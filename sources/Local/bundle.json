@@ -52,7 +52,8 @@
         "FieldHistory:market_rules:exchange"
       ],
       "integrations": {
-        "nautilus_catalog": "sources.LocalCNFutures.nautilus_catalog:stage_catalogs"
+        "nautilus_catalog": "sources.LocalCNFutures.nautilus_catalog:stage_catalogs",
+        "execution_inventory": "sources.LocalCNFutures.execution_inventory:inventory_contract_bars"
       },
       "update_policy": {
         "mode": "mutable_history",

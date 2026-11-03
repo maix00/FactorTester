@@ -135,3 +135,22 @@ CouchDB 报告回读。两产品各 10,000 根分钟 Bar，2024-01-02 至 2024-0
 成交校验与旧验收一致。回执 `/tmp/tr-saved-plan-20261028-p/receipt.json`。
 这是隔离进程的真实策略链路测试，非部署后浏览器端到端验收，也非原研报完整预热验收。
 发现并修复仅有公共模板绑定时漏编译，以及去重后的 Venue/路由读取缺口。
+
+## 2026-11-04：显式来源准入盘点（#443）
+
+`python -m scripts.server.execution_node_inventory` 读取明确给定的 Bundle 清单、
+安装身份和至多64条产品绑定，再调用所选成员声明的 `execution_inventory`。
+通用入口不理解 Parquet，也不自动探测网络来源；API、数据库和流式来源由其自身
+实现检查。安装版本/指纹不一致时，在激活源代码前拒绝。
+
+LocalCNFutures 的 ContractMIN1 实现只读取所选物理合约的 Parquet footer，
+累计 footer 上限8MiB、单文件1024 row groups；未知统计、错误时间单位、缺文件、
+路径越界及超限均逐对象报告，不创建可用 offer，不删除原对象。报告保留
+Manager/节点/owner/installation/Bundle/member/product 全部身份。覆盖只是 footer
+边界，不证明中间无缺口，也不证明历史交易规则、换月或原研报回测已经可运行。
+DAY1 未由该 inventory 实现声明。
+
+输出是 dry-run 候选，复用现有 `BarOffer` 和 `runtime_adapters` 格式，未创建新注册或
+同步协议，不自动写运行节点描述、不写 Keycloak、不在心跳或列表读取时重复盘点。
+注册节点的使用权限仍由 Keycloak 中的精确 execution_node 资源决定；Manager 管理权限
+不能替代节点 use 权限。缺少资源时应显式配置和审查授权，禁止在心跳中恢复被撤销的授权。
