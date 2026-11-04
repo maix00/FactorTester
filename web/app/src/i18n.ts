@@ -1,9 +1,11 @@
+import {dataSourceMessages} from "./data-source-messages.ts";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 
 export const resources = {
   zh: {
     common: {
+      dataSources: dataSourceMessages.zh,
       clientDownloads:{title:"客户端",version:"可用版本",downloadMac:"下载 macOS 客户端",preparing:"准备中",unavailable:"暂未发现可用客户端版本"},
       accountPermissions:{title:"会话级权限",administrative:"管理权限",granted:"已授予",none:"未授予",unreported:"服务器未提供明细",labels:{"admin_console:read":"读取管理控制台","admin_console:manage":"管理控制台","identity:manage":"管理机构身份","federation:manage":"管理服务器互联","public_server:login":"登录公网服务","factor:develop":"开发因子","agent_assistant:public:use":"使用公网智能体助手","agent_assistant:internal:use":"使用内网智能体助手","desktop_local_node:download":"下载个人桌面运行时"}},
       pageUnavailable:"此页面已移除，请从导航重新打开。",
@@ -82,6 +84,7 @@ export const resources = {
   },
   en: {
     common: {
+      dataSources: dataSourceMessages.en,
       clientDownloads:{title:"Client",version:"Available version",downloadMac:"Download for macOS",preparing:"Coming soon",unavailable:"No client release is currently available"},
       accountPermissions:{title:"Session permissions",administrative:"Admin permissions",granted:"Granted",none:"Not granted",unreported:"Not reported by server",labels:{"admin_console:read":"Admin console: read","admin_console:manage":"Admin console: manage","identity:manage":"Identity: manage","federation:manage":"Federation: manage","public_server:login":"Public server: login","factor:develop":"Develop factors","agent_assistant:public:use":"Public assistant","agent_assistant:internal:use":"Internal assistant","desktop_local_node:download":"Desktop runtime download"}},
       pageUnavailable:"This page is no longer available. Reopen it from navigation.",

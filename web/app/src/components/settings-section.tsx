@@ -6,6 +6,8 @@ import { DeviceSettings } from "./device-settings.tsx";
 import { SettingsFields } from "./settings-fields.tsx";
 import { ClientDownloads } from "./client-downloads.tsx";
 import { AccountSummary } from "./account-summary.tsx";
+import { DataSourceSettings } from "./data-source-settings.tsx";
+import "./data-source-settings.css";
 import { ResultView } from "./result-view.tsx";
 import { LanguageSwitch } from "./language-switch.tsx";
 import { AppearanceSettings } from "./appearance-settings.tsx";
@@ -58,7 +60,7 @@ function SettingsSectionContent({section,onResetLayout}:SettingsSectionProps):Re
     return ()=>controller.abort();
   }, [section,reload]);
  if(error && section!=="server")return <Alert type="error" message={error} action={<Button onClick={()=>{setError("");setReload(value=>value+1);}}>{t("retry")}</Button>}/>;
- return <>          {section === "appearance" ? <AppearanceSettings /> : section === "language" ? (
+ return <>          {section === "dataSources" ? <DataSourceSettings /> : section === "appearance" ? <AppearanceSettings /> : section === "language" ? (
             <SettingsFields items={[{key:"language",label:t("settingsPanel.language"),value:true,render:()=><LanguageSwitch compact/>}]}/>
           ) : section === "workspace" ? (
             <SettingsFields items={[{key:"layout",label:t("settingsPanel.layout"),value:true,render:()=><Button size="small" onClick={onResetLayout} disabled={!onResetLayout}>{t("resetLayout")}</Button>}]}/>

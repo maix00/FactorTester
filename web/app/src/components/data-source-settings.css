@@ -1,0 +1,7 @@
+.tr-data-sources-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tr-data-source-list{display:grid;gap:12px}
+.tr-data-source-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:4px}
+.tr-data-source-heading strong{font-weight:600;font-size:14px;min-width:0;overflow-wrap:anywhere}
+.tr-data-source-heading .ant-btn{font-size:13px}
+.tr-settings-body .tr-data-source-list .tr-settings-card{margin:0}
+@media(max-width:540px){.tr-data-source-heading{align-items:flex-start;flex-wrap:wrap}.tr-data-sources-toolbar .ant-select{max-width:100%}}

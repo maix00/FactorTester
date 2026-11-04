@@ -9,6 +9,7 @@ import { tradingSnapshot, type TradingMode } from "../trading-model.ts";
 import { usePageInstance } from "../page-instance.ts";
 import { LocalNodeAccess } from "../components/local-node-access.tsx";
 import { hasDesktopClientBridge } from "../desktop-client.ts";
+import {ClientBrokerAccounts} from "../components/client-broker-accounts.tsx";
 export function TradingPage(): React.ReactElement {
   const { t } = useTranslation(), instance = usePageInstance();
   const [mode, setMode] = useState<TradingMode>("paper"), [revision, setRevision] = useState(0);
@@ -34,7 +35,7 @@ export function TradingPage(): React.ReactElement {
         { title: t("jobs.status"), dataIndex: "status", render: (value) => <Tag>{t(`trading.${value}`)}</Tag> },
         { title: t("library.description"), dataIndex: "reason", render: (value) => value ? t(`trading.reasons.${value}`, { defaultValue: value }) : "—" },
       ]} /></Card>
-      <Card title={t("trading.accounts")}><Empty description={t("trading.accountUnreported")} /></Card>
+      <ClientBrokerAccounts/>
     </div></Spin>
     {capabilities && !error ? <Collapse ghost items={[{ key: "capabilities", label: t("trading.capabilities"), children: <ResultView value={capabilities} /> }]} /> : null}
   </FunctionPage>;
