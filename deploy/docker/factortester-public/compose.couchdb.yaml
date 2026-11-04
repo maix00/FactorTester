@@ -1,0 +1,41 @@
+# Standalone CouchDB on the existing public Manager private network.
+services:
+  couchdb:
+    image: ${TR_PUBLIC_COUCHDB_IMAGE:?set the reviewed local CouchDB image ID}
+    pull_policy: never
+    container_name: factortester-couchdb
+    restart: unless-stopped
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER:?load the current CouchDB user securely}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?load the current CouchDB password securely}
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 1
+    pids_limit: 128
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - type: bind
+        source: /opt/factortester-container/couchdb
+        target: /opt/couchdb/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /opt/factortester-container/couchdb/etc
+        target: /opt/couchdb/etc/local.d
+        bind:
+          create_host_path: false
+    networks:
+      - private
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://127.0.0.1:5984/_up]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+networks:
+  private:
+    external: true
+    name: factortester-public_private
