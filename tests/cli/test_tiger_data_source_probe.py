@@ -129,6 +129,24 @@ def test_sdk_errors_do_not_leak_credentials_or_raw_signed_messages(probe, monkey
     assert secret not in output and json.loads(output)['code'] == 'quote_permission_required'
 
 
+@pytest.mark.parametrize(('provider_code', 'public_code'), [
+    (1, 'provider_server_error'), (2, 'provider_network_timeout'),
+    (4, 'provider_access_forbidden'), (4000, 'quote_permission_required'),
+])
+def test_provider_errors_use_safe_categories(probe, monkeypatch, capsys, provider_code, public_code):
+    secret = 'SIGNED-REQUEST-MUST-NOT-LEAK'
+    class FakeApiException(Exception):
+        def __init__(self):
+            self.code = provider_code
+            super().__init__(f'code={provider_code} message={secret}')
+    monkeypatch.setattr(probe, 'perform', lambda _: (_ for _ in ()).throw(FakeApiException()))
+    monkeypatch.setattr(sys, 'stdin', SimpleNamespace(buffer=io.BytesIO(b'{}')))
+    probe.main()
+    output = capsys.readouterr().out
+    assert secret not in output
+    assert json.loads(output)['code'] == public_code
+
+
 def test_over_budget_frame_is_rejected_before_expensive_record_conversion(probe):
     class HugeFrame:
         def __len__(self): return probe.MAX_PRODUCTS + 1

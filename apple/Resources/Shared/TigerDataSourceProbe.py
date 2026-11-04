@@ -17,6 +17,36 @@ MAX_INPUT = 65536
 MAX_PRODUCTS = 20000
 MAX_CACHE_BYTES = 64 * 1024 * 1024
 _SYMBOL = re.compile(r'^[A-Za-z0-9._-]{1,64}$')
+_SAFE_ERRORS = {
+    'account_mode_mismatch', 'account_unavailable', 'unprotected_configuration',
+    'catalog_budget_exceeded', 'ambiguous_provider_identifier', 'unsupported_catalog_scope',
+    'invalid_provider_identifier', 'input_budget_exceeded', 'empty_catalog_uncertain',
+    'product_not_in_snapshot', 'configuration_changed', 'quote_identity_mismatch',
+}
+_PROVIDER_ERROR_CODES = {
+    1: 'provider_server_error',
+    2: 'provider_network_timeout',
+    4: 'provider_access_forbidden',
+    4000: 'quote_permission_required',
+}
+
+
+def _safe_error_code(error):
+    """Return a stable public category without exposing a signed SDK message."""
+    if isinstance(error, ValueError) and str(error) in _SAFE_ERRORS:
+        return str(error)
+    value = getattr(error, 'code', None)
+    if type(value) is int:
+        code = value
+    elif isinstance(value, str) and value.isascii() and value.isdigit():
+        code = int(value)
+    else:
+        code = None
+    if code in _PROVIDER_ERROR_CODES:
+        return _PROVIDER_ERROR_CODES[code]
+    if 'permission denied' in str(error).lower():
+        return 'quote_permission_required'
+    return 'tiger_request_failed'
 
 
 def _client(request):
@@ -235,14 +265,7 @@ def main():
         with open(os.devnull, 'w') as sink, contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
             result = perform(request)
     except Exception as error:
-        allowed = {'account_mode_mismatch', 'account_unavailable', 'unprotected_configuration',
-                   'catalog_budget_exceeded', 'ambiguous_provider_identifier', 'unsupported_catalog_scope',
-                   'invalid_provider_identifier', 'input_budget_exceeded', 'empty_catalog_uncertain', 'product_not_in_snapshot',
-                   'configuration_changed', 'quote_identity_mismatch'}
-        code = str(error) if isinstance(error, ValueError) and str(error) in allowed else 'tiger_request_failed'
-        if 'permission denied' in str(error).lower():
-            code = 'quote_permission_required'
-        result = {'status': 'error', 'code': code}
+        result = {'status': 'error', 'code': _safe_error_code(error)}
     value = json.dumps(result, allow_nan=False)
     if len(value.encode()) > MAX_INPUT:
         value = '{"status":"error","code":"output_budget_exceeded"}'
