@@ -9,6 +9,7 @@ import { DetailsPanel } from "./details-panel.tsx";
 export type TRPagination = {
   page: number;
   pageSize: number;
+  pageSizeOptions?: number[];
   total: number;
   mode?: "cursor";
   hasMore?: boolean;
@@ -55,6 +56,7 @@ export function TRDataTable<T extends object>({
       pagination={pagination.mode === "cursor" ? false : {
         current: pagination.page,
         pageSize: pagination.pageSize,
+        pageSizeOptions: pagination.pageSizeOptions,
         ...(clientFiltering ? {} : {total: pagination.total}),
         showSizeChanger: true,
         hideOnSinglePage: pagination.hideOnSinglePage,
