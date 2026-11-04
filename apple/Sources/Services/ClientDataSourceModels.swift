@@ -45,6 +45,58 @@ enum ClientDataSourceError: Error {
     case invalidRequest, invalidConfiguration, accountAttached, missingCredential, runtimeUnavailable
 }
 
+/// A device-owned Tiger Bundle is projected from the selected account and the
+/// packaged source contract. It is never registered as a Manager execution
+/// node or persisted to a server catalog.
+enum ClientTigerBundle {
+    static let bundleID = "TigerOpenAPI"
+    static let version = "1"
+    static let catalogMemberID = "tiger.product_catalog"
+    static let quoteMemberID = "tiger.quote_snapshot"
+
+    static var members: [[String: Any]] {
+        [
+            ["id": catalogMemberID, "kind": "product_catalog", "data_type": "product_ref",
+             "frequency": NSNull(), "sampling_mode": "paged", "delivery_mode": "request_response",
+             "market_depth": "none"],
+            ["id": quoteMemberID, "kind": "market_data", "data_type": "quote_snapshot",
+             "frequency": NSNull(), "sampling_mode": "on_demand", "delivery_mode": "request_response",
+             "market_depth": "level_1"],
+        ]
+    }
+
+    static func fingerprint() throws -> String {
+        let contract: [String: Any] = ["bundle_id": bundleID, "bundle_version": version,
+                                       "provider": "tiger", "members": members]
+        let data = try JSONSerialization.data(withJSONObject: contract, options: [.sortedKeys])
+        return "sha256:" + SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func installation(deviceID: String, source: ClientDataSourceConnection,
+                             account: ClientBrokerAccount) throws -> [String: Any] {
+        [
+            "bundle_id": bundleID,
+            "bundle_version": version,
+            "bundle_fingerprint": try fingerprint(),
+            "installation_id": "client:\(deviceID):tiger:\(source.id):\(account.mode.rawValue)",
+            "owner": "device:\(deviceID)",
+            "device_id": deviceID,
+            "source_id": source.id,
+            "account_id": account.id,
+            "account_mode": account.mode.rawValue,
+            "execution_location": "client",
+            "registered_node": false,
+            "members": members,
+        ]
+    }
+
+    static func sourceBinding(sourceID: String, memberID: String, productRef: String,
+                              installation: [String: Any]) -> [String: Any] {
+        ["source_id": sourceID, "member_id": memberID,
+         "source_product_ref": productRef, "installation": installation]
+    }
+}
+
 enum ClientDataSourcePaths {
     static var root: URL {
         FileManager.default.homeDirectoryForCurrentUser

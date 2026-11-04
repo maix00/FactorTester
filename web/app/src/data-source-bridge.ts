@@ -1,7 +1,8 @@
 export type BrokerMode = "paper" | "live";
 export type SourceAccount = {id:string;mode:BrokerMode;attached:boolean;connection:string;accountMask:string;quotePermissions:string[];errorCode?:string};
 export type SourceConnection = {id:string;name:string;provider:string;accounts:SourceAccount[]};
-export type SourceSnapshot = {connections:SourceConnection[];runtime_available:boolean;import_modes:BrokerMode[];deviceID:string};
+export type ClientBundleInstallation = {bundle_id:string;bundle_version:string;bundle_fingerprint:string;installation_id:string;owner:string;device_id:string;source_id:string;account_id:string;account_mode:BrokerMode;execution_location:"client";registered_node:false;members:{id:string;kind:string;data_type:string;frequency:string|null;sampling_mode:string;delivery_mode:string;market_depth:string}[]};
+export type SourceSnapshot = {connections:SourceConnection[];bundle_installations?:ClientBundleInstallation[];runtime_available:boolean;import_modes:BrokerMode[];deviceID:string};
 export type SourceTransport = {request:(message:Record<string,unknown>)=>Promise<Record<string,any>>};
 
 /** Common client contract; native shells supply transport and credential storage. */

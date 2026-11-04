@@ -40,6 +40,11 @@ final class ClientDataSourceStore {
         var result = try JSONSerialization.jsonObject(with: data) as! [String: Any]
         result["success"] = true
         result["presets"] = [["id": "tiger", "name": "Tiger Brokers"]]
+        result["bundle_installations"] = try document.connections.flatMap { source in
+            try source.accounts.map { account in
+                try ClientTigerBundle.installation(deviceID: document.deviceID, source: source, account: account)
+            }
+        }
         result["runtime_available"] = FileManager.default.isExecutableFile(atPath: ClientDataSourcePaths.tigerRuntime.path)
         result["import_modes"] = ClientBrokerMode.allCases.filter {
             ClientDataSourcePaths.isProtectedConfig(ClientDataSourcePaths.protectedTigerConfig($0))
@@ -204,6 +209,33 @@ final class ClientDataSourceStore {
             try persist(next)
             return try projection()
         }
-        return result
+        guard let currentSource = document.connections.first(where: { $0.id == sourceID }) else {
+            throw ClientDataSourceError.invalidConfiguration
+        }
+        guard let currentAccount = currentSource.accounts.first(where: { $0.id == accountID }) else {
+            throw ClientDataSourceError.invalidConfiguration
+        }
+        var projected = result
+        let installation = try ClientTigerBundle.installation(
+            deviceID: document.deviceID, source: currentSource, account: currentAccount)
+        projected["bundle_installation"] = installation
+        if operation == "catalog_page", var products = projected["products"] as? [[String: Any]] {
+            products = products.map { row in
+                var item = row
+                let productRef = String(row["source_product_ref"] as? String ?? row["product_ref"] as? String ?? "")
+                item["source_ids"] = [sourceID]
+                item["source_bindings"] = [ClientTigerBundle.sourceBinding(
+                    sourceID: sourceID, memberID: ClientTigerBundle.catalogMemberID,
+                    productRef: productRef, installation: installation)]
+                return item
+            }
+            projected["products"] = products
+        } else if operation == "quote_probe",
+                  let productRef = body["product_ref"] as? String {
+            projected["source_binding"] = ClientTigerBundle.sourceBinding(
+                sourceID: sourceID, memberID: ClientTigerBundle.quoteMemberID,
+                productRef: productRef, installation: installation)
+        }
+        return projected
     }
 }

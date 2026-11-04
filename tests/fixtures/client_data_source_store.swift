@@ -29,6 +29,22 @@ struct SourceStoreChecks {
         let accounts = connection["accounts"] as! [[String: Any]]
         let ids = accounts.map { $0["id"] as! String }
         precondition(ids.count == 2 && Set(ids).count == 2 && secrets.count == 2)
+        let bundles = result["bundle_installations"] as! [[String: Any]]
+        precondition(bundles.count == 2)
+        precondition(Set(bundles.compactMap { $0["installation_id"] as? String }).count == 2)
+        precondition(Set(bundles.compactMap { $0["bundle_id"] as? String }) == [ClientTigerBundle.bundleID])
+        precondition(Set(bundles.compactMap { $0["account_mode"] as? String }) == ["paper", "live"])
+        precondition(bundles.allSatisfy { $0["execution_location"] as? String == "client"
+            && $0["registered_node"] as? Bool == false && $0["node_id"] == nil })
+        let sharedProductBindings = bundles.map { bundle in
+            ClientTigerBundle.sourceBinding(sourceID: id, memberID: ClientTigerBundle.catalogMemberID,
+                                            productRef: "product:tiger:stock:HK:00700",
+                                            installation: bundle)
+        }
+        precondition(sharedProductBindings.allSatisfy { $0["source_product_ref"] as? String == "product:tiger:stock:HK:00700" })
+        precondition(Set(sharedProductBindings.compactMap {
+            ($0["installation"] as? [String: Any])?["installation_id"] as? String
+        }).count == 2)
         let path = root.appendingPathComponent("connections.json")
         let raw = try String(contentsOf: path, encoding: .utf8)
         for value in credential.values { precondition(!raw.contains(value)) }
