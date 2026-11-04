@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from "react";
 import {Alert,Button,Checkbox,Drawer,Empty,Form,Input,Modal,Radio,Select,Space,Spin,Tag,Tooltip} from "antd";
 import {PlusOutlined,ReloadOutlined} from "@ant-design/icons";
 import {useTranslation} from "react-i18next";
-import {type BrokerMode,type SourceConnection} from "../data-source-bridge.ts";
+import {type BrokerMode,type ClientBundleInstallation,type SourceConnection} from "../data-source-bridge.ts";
 import {useDataSources} from "./use-data-sources.ts";
 import {SettingsFields} from "./settings-fields.tsx";
 import {TRDataTable} from "./data-table.tsx";
@@ -13,6 +13,7 @@ export function DataSourceSettings():React.ReactElement {
  const [products,setProducts]=useState<SourceConnection|null>(null);
  const open=(value:SourceConnection|null)=>{setEntry(value||!sources.snapshot?.import_modes.length?"manual":"existing");form.resetFields();form.setFieldsValue({provider:"tiger",name:value?.name||"Tiger Brokers",modes:value?.accounts.map(a=>a.mode)||["paper"]});setEditor(value);};
  const failure=(code:string)=>t(`dataSources.errors.${code}`,{defaultValue:t("dataSources.requestFailed")});
+ const bundleFor=(accountID:string)=> (sources.snapshot?.bundle_installations||[]).find(item=>item.account_id===accountID);
  const save=async(values:Record<string,any>)=>{setSaving(true);try{
   const credentials:Record<string,unknown>={};for(const mode of values.modes as BrokerMode[])credentials[mode]={tiger_id:values.tiger_id||"",private_key:values.private_key||"",account:values[mode]||""};
   await sources.perform(entry==="existing"?"import_existing":"save",{name:values.name,provider:values.provider,modes:values.modes,...(editor?{id:editor.id}:{}),...(entry==="manual"?{credentials}:{})});
@@ -26,6 +27,7 @@ export function DataSourceSettings():React.ReactElement {
   <Spin spinning={sources.loading}>{sources.snapshot?.connections.length?<div className="tr-data-source-list">{sources.snapshot.connections.map(source=><section className="tr-settings-card" key={source.id}>
    <div className="tr-data-source-heading"><strong>{source.name}</strong><Space size={4}><Button type="text" onClick={()=>setProducts(source)}>{t("dataSources.products")}</Button><Button type="text" onClick={()=>open(source)}>{t("dataSources.edit")}</Button><Button type="text" onClick={()=>Modal.confirm({title:t("dataSources.removeTitle"),onOk:()=>sources.perform("remove",{id:source.id})})}>{t("dataSources.remove")}</Button></Space></div>
    <SettingsFields items={source.accounts.map(account=>({key:account.id,label:t(`dataSources.${account.mode}`),value:account,render:()=> <Space wrap size={8}>
+    {bundleFor(account.id)?<Tooltip title={`${bundleFor(account.id)?.owner} · ${bundleFor(account.id)?.installation_id} · ${bundleFor(account.id)?.bundle_fingerprint}`}><Tag>{bundleFor(account.id)?.bundle_id} · {account.mode}</Tag></Tooltip>:null}
     {account.accountMask?<span>{account.accountMask}</span>:null}<Tag color={account.mode==="live"?"orange":"blue"}>{t(`dataSources.${account.mode}`)}</Tag>
     <Tooltip title={account.quotePermissions.length?account.quotePermissions.join(" · "):t("dataSources.none")}><span>{t(`dataSources.${account.connection}`,{defaultValue:t("dataSources.not_checked")})}</span></Tooltip>
     <Button size="small" loading={busy===account.id} disabled={!!busy&&busy!==account.id} onClick={()=>void check(account.id)}>{t("dataSources.check")}</Button>
@@ -45,13 +47,14 @@ export function DataSourceSettings():React.ReactElement {
     </>:null}
    </Form>
   </Drawer>
-  {products?<DataSourceProducts source={products} perform={sources.perform} onClose={()=>setProducts(null)}/>:null}
+  {products?<DataSourceProducts source={products} installations={sources.snapshot?.bundle_installations||[]} perform={sources.perform} onClose={()=>setProducts(null)}/>:null}
  </section>;
 }
 
-function DataSourceProducts({source,perform,onClose}:{source:SourceConnection;perform:(action:string,payload?:Record<string,unknown>)=>Promise<Record<string,any>>;onClose:()=>void}):React.ReactElement {
+function DataSourceProducts({source,installations,perform,onClose}:{source:SourceConnection;installations:ClientBundleInstallation[];perform:(action:string,payload?:Record<string,unknown>)=>Promise<Record<string,any>>;onClose:()=>void}):React.ReactElement {
  const {t}=useTranslation();const [account,setAccount]=useState(source.accounts[0]?.id),[kind,setKind]=useState("stock"),[market,setMarket]=useState("HK"),[query,setQuery]=useState(""),[page,setPage]=useState(1),[loadedPage,setLoadedPage]=useState<{key:string;value:Record<string,any>}|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(false),[revision,setRevision]=useState(0),[exchanges,setExchanges]=useState<string[]>([]);
  const generation=useRef(0),scopeGeneration=useRef(0);const [pageSize,setPageSize]=useState(50);
+ const bundle=installations.find(item=>item.account_id===account);
  const [quotes,setQuotes]=useState<Record<string,string>>({}),[quoteBusy,setQuoteBusy]=useState("");
  const pageKey=JSON.stringify([account,kind,market,query,page,pageSize,revision]);
  const result=loadedPage?.key===pageKey?loadedPage.value:null;
@@ -81,7 +84,7 @@ function DataSourceProducts({source,perform,onClose}:{source:SourceConnection;pe
  const chooseKind=async(value:string)=>{const current=++scopeGeneration.current;setKind(value);setPage(1);if(value==="stock"){setMarket("HK");return;}
   setMarket("");try{const value=await perform("catalog_scopes",{account_id:account,kind:"future",market:"HK"});if(scopeGeneration.current!==current)return;const codes=value.exchanges as string[];setExchanges(codes);setMarket(codes[0]||"");}catch(reason){if(scopeGeneration.current===current)setError(reason instanceof Error?reason.message:"");}};
  const checkQuote=async(ref:string)=>{const current=generation.current;setQuoteBusy(ref);try{const value=await perform("quote_probe",{account_id:account,kind,market,product_ref:ref});if(current===generation.current)setQuotes(previous=>({...previous,[ref]:value.quote_status}));}catch(reason){if(current===generation.current)setError(reason instanceof Error?reason.message:"");}finally{setQuoteBusy("");}};
- return <Drawer open title={`${source.name} · ${t("dataSources.products")}`} onClose={onClose} width="min(820px,100vw)">
+ return <Drawer open title={<Space>{source.name} · {t("dataSources.products")}{bundle?<Tooltip title={`${bundle.owner} · ${bundle.installation_id} · ${bundle.bundle_fingerprint}`}><Tag>{bundle.bundle_id} · {bundle.account_mode}</Tag></Tooltip>:null}</Space>} onClose={onClose} width="min(820px,100vw)">
   <div className="tr-data-sources-toolbar"><Select aria-label={t("dataSources.accounts")} value={account} onChange={value=>{scopeGeneration.current++;setAccount(value);setKind("stock");setMarket("HK");setExchanges([]);setPage(1);}} options={source.accounts.map(a=>({value:a.id,label:t(`dataSources.${a.mode}`)}))}/>
    <Select value={kind} onChange={value=>void chooseKind(value)} options={[{value:"stock",label:t("dataSources.stock")},{value:"future",label:t("dataSources.future")}]}/>
    <Select aria-label={t("dataSources.market")} value={market||undefined} onChange={value=>{setMarket(value);setPage(1);}} options={(kind==="stock"?["HK","US","CN"]:exchanges).map(value=>({value,label:value}))}/>
