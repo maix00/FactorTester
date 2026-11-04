@@ -50,14 +50,35 @@ export function DataSourceSettings():React.ReactElement {
 }
 
 function DataSourceProducts({source,perform,onClose}:{source:SourceConnection;perform:(action:string,payload?:Record<string,unknown>)=>Promise<Record<string,any>>;onClose:()=>void}):React.ReactElement {
- const {t}=useTranslation();const [account,setAccount]=useState(source.accounts[0]?.id),[kind,setKind]=useState("stock"),[market,setMarket]=useState("HK"),[query,setQuery]=useState(""),[page,setPage]=useState(1),[result,setResult]=useState<Record<string,any>>({products:[],total:0}),[error,setError]=useState(""),[loading,setLoading]=useState(false),[revision,setRevision]=useState(0),[exchanges,setExchanges]=useState<string[]>([]);
+ const {t}=useTranslation();const [account,setAccount]=useState(source.accounts[0]?.id),[kind,setKind]=useState("stock"),[market,setMarket]=useState("HK"),[query,setQuery]=useState(""),[page,setPage]=useState(1),[loadedPage,setLoadedPage]=useState<{key:string;value:Record<string,any>}|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(false),[revision,setRevision]=useState(0),[exchanges,setExchanges]=useState<string[]>([]);
  const generation=useRef(0),scopeGeneration=useRef(0);const [pageSize,setPageSize]=useState(50);
  const [quotes,setQuotes]=useState<Record<string,string>>({}),[quoteBusy,setQuoteBusy]=useState("");
- useEffect(()=>{const current=++generation.current;setQuotes({});setLoading(true);setError("");if(!market){setLoading(false);return;};const timer=window.setTimeout(()=>{
-  void perform("catalog_page",{account_id:account,kind,market,query,page,limit:pageSize}).then(value=>{if(current===generation.current)setResult(value);}).catch(reason=>{if(current===generation.current)setError(reason.message);}).finally(()=>{if(current===generation.current)setLoading(false);});
- },200);return()=>{generation.current++;window.clearTimeout(timer);};},[account,kind,market,query,page,pageSize,revision,perform]);
- const refresh=async()=>{const current=++generation.current;setLoading(true);setError("");try{await perform("catalog_refresh",{account_id:account,kind,market});if(current===generation.current){setPage(1);setRevision(value=>value+1);}}catch(reason){setError(reason instanceof Error?reason.message:"");setLoading(false);}};
- const chooseKind=async(value:string)=>{const current=++scopeGeneration.current;setKind(value);setPage(1);setResult({products:[],total:0});if(value==="stock"){setMarket("HK");return;}
+ const pageKey=JSON.stringify([account,kind,market,query,page,pageSize,revision]);
+ const result=loadedPage?.key===pageKey?loadedPage.value:null;
+ useEffect(()=>{
+  const current=++generation.current;
+  setQuotes({});
+  setLoading(Boolean(market));
+  setError("");
+  const timer=market?window.setTimeout(()=>{
+   void perform("catalog_page",{account_id:account,kind,market,query,page,limit:pageSize})
+    .then(value=>{if(current===generation.current)setLoadedPage({key:pageKey,value});})
+    .catch(reason=>{if(current===generation.current)setError(reason.message);})
+    .finally(()=>{if(current===generation.current)setLoading(false);});
+  },200):undefined;
+  return()=>{generation.current++;window.clearTimeout(timer);};
+ },[account,kind,market,query,page,pageSize,pageKey,perform]);
+ const refresh=async()=>{
+  const current=++generation.current;
+  setLoading(true);setError("");
+  try{
+   await perform("catalog_refresh",{account_id:account,kind,market});
+   if(current===generation.current){setPage(1);setRevision(value=>value+1);}
+  }catch(reason){
+   if(current===generation.current){setError(reason instanceof Error?reason.message:"");setLoading(false);}
+  }
+ };
+ const chooseKind=async(value:string)=>{const current=++scopeGeneration.current;setKind(value);setPage(1);if(value==="stock"){setMarket("HK");return;}
   setMarket("");try{const value=await perform("catalog_scopes",{account_id:account,kind:"future",market:"HK"});if(scopeGeneration.current!==current)return;const codes=value.exchanges as string[];setExchanges(codes);setMarket(codes[0]||"");}catch(reason){if(scopeGeneration.current===current)setError(reason instanceof Error?reason.message:"");}};
  const checkQuote=async(ref:string)=>{const current=generation.current;setQuoteBusy(ref);try{const value=await perform("quote_probe",{account_id:account,kind,market,product_ref:ref});if(current===generation.current)setQuotes(previous=>({...previous,[ref]:value.quote_status}));}catch(reason){if(current===generation.current)setError(reason instanceof Error?reason.message:"");}finally{setQuoteBusy("");}};
  return <Drawer open title={`${source.name} · ${t("dataSources.products")}`} onClose={onClose} width="min(820px,100vw)">
@@ -67,6 +88,6 @@ function DataSourceProducts({source,perform,onClose}:{source:SourceConnection;pe
    <Button icon={<ReloadOutlined/>} disabled={!market} loading={loading} onClick={()=>void refresh()}>{t("dataSources.refresh")}</Button></div>
   <Input.Search aria-label={t("dataSources.query")} placeholder={t("dataSources.query")} value={query} onChange={event=>{setQuery(event.target.value);setPage(1);}}/>
   {error?<Alert type="error" message={t(`dataSources.errors.${error}`,{defaultValue:t("dataSources.requestFailed")})}/>:null}
-  <TRDataTable rows={result.products||[]} rowKey="product_ref" loading={loading} pagination={{page,pageSize,pageSizeOptions:[20,50],total:result.total||0,onChange:(value,size)=>{setPage(value);setPageSize(size);}}} columns={[{title:t("dataSources.symbol"),dataIndex:"source_product_ref"},{title:t("dataSources.name"),dataIndex:"name"},{title:t("dataSources.connection"),render:(_:unknown,row:any)=> <Space><Tooltip title={t("dataSources.catalogOnly")}>{quotes[row.product_ref]?t(`dataSources.${quotes[row.product_ref]}`):t("dataSources.unknownAvailability")}</Tooltip><Button type="text" loading={quoteBusy===row.product_ref} disabled={!!quoteBusy&&quoteBusy!==row.product_ref} onClick={()=>void checkQuote(row.product_ref)}>{t("dataSources.checkQuote")}</Button></Space>}]}/>
+  <TRDataTable rows={result?.products||[]} rowKey="product_ref" loading={loading} pagination={{page,pageSize,pageSizeOptions:[20,50],total:result?.total||0,onChange:(value,size)=>{setPage(value);setPageSize(size);}}} columns={[{title:t("dataSources.symbol"),dataIndex:"source_product_ref"},{title:t("dataSources.name"),dataIndex:"name"},{title:t("dataSources.connection"),render:(_:unknown,row:any)=> <Space><Tooltip title={t("dataSources.catalogOnly")}>{quotes[row.product_ref]?t(`dataSources.${quotes[row.product_ref]}`):t("dataSources.unknownAvailability")}</Tooltip><Button type="text" loading={quoteBusy===row.product_ref} disabled={!!quoteBusy&&quoteBusy!==row.product_ref} onClick={()=>void checkQuote(row.product_ref)}>{t("dataSources.checkQuote")}</Button></Space>}]}/>
  </Drawer>;
 }
