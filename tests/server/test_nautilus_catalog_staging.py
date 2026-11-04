@@ -126,7 +126,7 @@ def test_source_staging_spends_one_frozen_budget_across_products(monkeypatch, tm
     assert (tmp_path / 'CFFEX_F_TL_2403' / 'receipt').exists()
 
 
-def test_stage_catalogs_rejects_multiple_contracts_for_one_product(monkeypatch, tmp_path):
+def test_physical_staging_preserves_contracts_while_legacy_consumer_rejects_them(monkeypatch, tmp_path):
     import pytest
     from types import SimpleNamespace
     from server.services.nautilus_bridge import catalog_staging
@@ -162,6 +162,38 @@ def test_stage_catalogs_rejects_multiple_contracts_for_one_product(monkeypatch, 
             target_root=tmp_path,
         )
     assert len(calls) == 0
+
+    from traderesearch_data.nautilus import CatalogLoadRequest, CatalogStagingRequest
+
+    uids = tuple(row["uid"] for row in rows)
+    budgets = []
+
+    def stage(_source, target, **kwargs):
+        budgets.append(kwargs["max_bars"])
+        target.mkdir()
+        return SimpleNamespace(selected_count=3)
+
+    monkeypatch.setattr(nautilus_catalog, "stage_contract_minute_catalog", stage)
+    request = CatalogLoadRequest(
+        source_key="LocalCNFuturesContractMIN1",
+        frequency="MIN1",
+        bundle_id="Local",
+        bundle_version="test",
+        bundle_fingerprint="sha256:test",
+        member_id="LocalCNFuturesContractMIN1",
+        related_members=("FieldHistory:market_rules:exchange",),
+        staging_requests=(CatalogStagingRequest(uids), CatalogStagingRequest(uids[:1])),
+        start_utc="2024-01-02T00:00:00Z",
+        end_utc="2024-01-03T00:00:00Z",
+        start_ns=_ns("2024-01-02T00:00:00Z"),
+        end_ns=_ns("2024-01-03T00:00:00Z"),
+        target_root=tmp_path,
+        max_input_bars=6,
+    )
+    staged = nautilus_catalog.stage_contract_catalogs(request)
+    assert tuple(staged) == uids
+    assert [staged[uid]["contract_uid"] for uid in uids] == list(uids)
+    assert budgets == [6, 3]
 
 
 def test_stage_run_spec_catalogs_dispatches_day1_reader(monkeypatch, tmp_path):
