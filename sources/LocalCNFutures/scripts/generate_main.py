@@ -508,11 +508,19 @@ def generate_main_contract_series(contract_start_end_path: str|pd.DataFrame = CO
     info_df[BACKWARD_BASE_DATE_COL] = pd.to_datetime(info_df.groupby('BLOCK_ID')[BACKWARD_BASE_DATE_COL].ffill())
 
     def compute_factors(block):
+        # Map each later contract onto the prior contract's close basis:
+        # old_end * prior_factor == new_previous_close * current_factor.
+        # The causal backward factor is anchored at the first contract and
+        # depends only on roll transitions observed up to that contract.
         block['ADJ_RATIO'] = (block['END_CLOSE'].shift(1) / block['PREV_CLOSE']).fillna(1)
-        # 前复权：最新合约因子为 1，历史合约反向累积到最新合约价格水平。
-        block['FORWARD_FACTOR'] = block['ADJ_RATIO'].iloc[::-1].cumprod().shift(1).fillna(1).iloc[::-1]
-        # 后复权：首个合约因子为 1，后续合约向历史价格水平累积。
         block['BACKWARD_FACTOR'] = block['ADJ_RATIO'].cumprod()
+        # Front-adjusted factors use the latest contract as the price basis.
+        # Divide by the later transition ratio; multiplying by it reverses the
+        # continuity relation and creates an artificial jump at every roll.
+        latest_factor = block['BACKWARD_FACTOR'].iloc[-1]
+        if not np.isfinite(latest_factor) or latest_factor <= 0:
+            raise ValueError('roll adjustment requires a positive finite basis factor')
+        block['FORWARD_FACTOR'] = block['BACKWARD_FACTOR'] / latest_factor
         return block
     
     valid_rows = info_df[info_df['HAS_DATA']].groupby(['PRODUCT', BACKWARD_BASE_DATE_COL], group_keys=False).apply(compute_factors)
@@ -547,7 +555,7 @@ def generate_main_contract_series(contract_start_end_path: str|pd.DataFrame = CO
                 existing_df = (tdf := pd.read_parquet(save_path, filters=[('trading_day', '<', added_first[product]['STARTDATE'])])).assign(trading_day=pd.to_datetime(tdf['trading_day']))
                 added_scale = added_first[product]['FORWARD_FACTOR']
                 if product not in continued_products:
-                    added_scale *= added_first[product]['ADJ_RATIO']
+                    added_scale /= added_first[product]['ADJ_RATIO']
                 existing_df['adjustment_mul'] *= added_scale # 前复权：旧 parquet 历史段补乘新增切换因子
                 df_list = [existing_df] + df_list
             product_df = (
