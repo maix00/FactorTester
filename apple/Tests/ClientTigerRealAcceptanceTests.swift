@@ -69,7 +69,8 @@ final class ClientTigerRealAcceptanceTests: XCTestCase {
         let quote = try await store.requestAccount(
             ["account_id": id, "kind": "stock", "market": "HK",
              "product_ref": product["product_ref"] as! String], operation: "quote_probe")
-        XCTAssertEqual(quote["status"] as? String, "ok")
+        let quoteError = quote["code"] as? String ?? "missing_code"
+        XCTAssertEqual(quote["status"] as? String, "ok", "quote probe returned \(quoteError)")
         XCTAssertEqual(quote["realtime_validated"] as? Bool, false)
         XCTAssertEqual((quote["source_binding"] as? [String: Any])?["member_id"] as? String,
                        ClientTigerBundle.quoteMemberID)

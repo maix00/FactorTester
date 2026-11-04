@@ -17,11 +17,45 @@ MAX_INPUT = 65536
 MAX_PRODUCTS = 20000
 MAX_CACHE_BYTES = 64 * 1024 * 1024
 _SYMBOL = re.compile(r'^[A-Za-z0-9._-]{1,64}$')
+_SAFE_ERRORS = {
+    'account_mode_mismatch', 'account_unavailable', 'unprotected_configuration',
+    'catalog_budget_exceeded', 'ambiguous_provider_identifier', 'unsupported_catalog_scope',
+    'invalid_provider_identifier', 'input_budget_exceeded', 'empty_catalog_uncertain',
+    'product_not_in_snapshot', 'configuration_changed', 'quote_identity_mismatch',
+}
+_PROVIDER_ERROR_CODES = {
+    1: 'provider_server_error',
+    2: 'provider_network_timeout',
+    4: 'provider_access_forbidden',
+    4000: 'quote_permission_required',
+}
+
+
+def _safe_error_code(error):
+    """Return a stable public category without exposing a signed SDK message."""
+    if isinstance(error, ValueError) and str(error) in _SAFE_ERRORS:
+        return str(error)
+    value = getattr(error, 'code', None)
+    if type(value) is int:
+        code = value
+    elif isinstance(value, str) and value.isascii() and value.isdigit():
+        code = int(value)
+    else:
+        code = None
+    if code in _PROVIDER_ERROR_CODES:
+        return _PROVIDER_ERROR_CODES[code]
+    if 'permission denied' in str(error).lower():
+        return 'quote_permission_required'
+    return 'tiger_request_failed'
 
 
 def _client(request):
+    from tigeropen import tiger_open_config
     from tigeropen.quote.quote_client import QuoteClient
-    from tigeropen.tiger_open_config import TigerOpenClientConfig
+    # Tiger SDK's default getmac probe can stall while discovering the default
+    # interface on macOS. Its own fallback preserves the expected device_id
+    # format without making every local data-source request wait on that scan.
+    tiger_open_config.get_mac_address = tiger_open_config.fallback_get_mac_address
     credential = request['credential']
     # Do not inherit another connection's credential selection.
     for key in list(os.environ):
@@ -34,9 +68,10 @@ def _client(request):
             raise ValueError('unprotected_configuration')
         if hashlib.sha256(path.read_bytes()).hexdigest() != credential.get('properties_sha256'):
             raise ValueError('configuration_changed')
-        config = TigerOpenClientConfig(props_path=str(path), enable_dynamic_domain=False)
+        config = tiger_open_config.TigerOpenClientConfig(props_path=str(path), enable_dynamic_domain=False)
     else:
-        config = TigerOpenClientConfig(props_path='/nonexistent/traderesearch-config', enable_dynamic_domain=False)
+        config = tiger_open_config.TigerOpenClientConfig(
+            props_path='/nonexistent/traderesearch-config', enable_dynamic_domain=False)
         config.tiger_id = credential['tiger_id']
         config.private_key = credential['private_key']
         config.account = credential['account']
@@ -230,14 +265,7 @@ def main():
         with open(os.devnull, 'w') as sink, contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
             result = perform(request)
     except Exception as error:
-        allowed = {'account_mode_mismatch', 'account_unavailable', 'unprotected_configuration',
-                   'catalog_budget_exceeded', 'ambiguous_provider_identifier', 'unsupported_catalog_scope',
-                   'invalid_provider_identifier', 'input_budget_exceeded', 'empty_catalog_uncertain', 'product_not_in_snapshot',
-                   'configuration_changed', 'quote_identity_mismatch'}
-        code = str(error) if isinstance(error, ValueError) and str(error) in allowed else 'tiger_request_failed'
-        if 'permission denied' in str(error).lower():
-            code = 'quote_permission_required'
-        result = {'status': 'error', 'code': code}
+        result = {'status': 'error', 'code': _safe_error_code(error)}
     value = json.dumps(result, allow_nan=False)
     if len(value.encode()) > MAX_INPUT:
         value = '{"status":"error","code":"output_budget_exceeded"}'
