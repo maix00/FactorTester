@@ -45,6 +45,7 @@ def test_stage_run_spec_catalogs_writes_each_frozen_contract(monkeypatch, tmp_pa
     from types import SimpleNamespace
     from server.services.nautilus_bridge import catalog_staging
     from sources.LocalCNFutures import nautilus_catalog
+    monkeypatch.setattr(nautilus_catalog, "_physical_lifecycle", lambda uid: {})
 
     parent = SimpleNamespace(
         name="T.CFE", alias="T.CFE",
@@ -88,6 +89,7 @@ def test_source_staging_spends_one_frozen_budget_across_products(monkeypatch, tm
     from types import SimpleNamespace
     from server.services.nautilus_bridge import catalog_staging
     from sources.LocalCNFutures import nautilus_catalog
+    monkeypatch.setattr(nautilus_catalog, "_physical_lifecycle", lambda uid: {})
 
     contracts = [f'CFFEX|F|{code}|2403' for code in ('T', 'TL')]
     parent = SimpleNamespace(get_contract_list=lambda start, end: [
@@ -131,6 +133,7 @@ def test_physical_staging_preserves_contracts_while_legacy_consumer_rejects_them
     from types import SimpleNamespace
     from server.services.nautilus_bridge import catalog_staging
     from sources.LocalCNFutures import nautilus_catalog
+    monkeypatch.setattr(nautilus_catalog, "_physical_lifecycle", lambda uid: {})
 
     rows = [
         {"uid": "CFFEX|F|T|2403", "start_ts": 1700611200000, "end_ts": 1708387200000},
@@ -200,6 +203,7 @@ def test_stage_run_spec_catalogs_dispatches_day1_reader(monkeypatch, tmp_path):
     from types import SimpleNamespace
     from server.services.nautilus_bridge import catalog_staging
     from sources.LocalCNFutures import nautilus_catalog
+    monkeypatch.setattr(nautilus_catalog, "_physical_lifecycle", lambda uid: {})
 
     parent = SimpleNamespace(
         name="T.SHFE", alias="T.SHFE",
@@ -456,3 +460,19 @@ def test_bundle_resolves_products_once_per_run_and_uses_actual_run_window(monkey
     available[:] = ["CFFEX|F|T|2406"]
     assert _contract_requests(request)[0].paths == ("CFFEX|F|T|2406",)
     assert len(calls) == 2  # no stale expansion shared between executions
+
+def test_physical_lifecycle_uses_exchange_dates_and_local_timezone(monkeypatch):
+    import pandas as pd
+    from sources.LocalCNFutures.nautilus_catalog import _physical_lifecycle
+
+    def read(**kwargs):
+        assert kwargs == {"exchange": "CFFEX", "contract_code": "T2403", "readonly": True}
+        return pd.DataFrame([{
+            "list_date": "2023-06-12", "last_trading_date": "2024-03-08",
+            "source_function": "futures_contract_info_cffex",
+        }])
+
+    monkeypatch.setattr("sources.ContractLifecycle.lifecycle.read_contract_lifecycle", read)
+    row = _physical_lifecycle("CFFEX|F|T|2403")
+    assert row["start_ts"] * 1_000_000 == _ns("2023-06-11T16:00:00Z")
+    assert row["expiration_exclusive_ts"] * 1_000_000 == _ns("2024-03-08T16:00:00Z")

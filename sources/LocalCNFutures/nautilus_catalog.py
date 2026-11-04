@@ -6,7 +6,7 @@ selector needs to know this source's UID syntax or physical data paths.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from datetime import datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 import logging
 from pathlib import Path
@@ -39,6 +39,33 @@ def _finite_decimal(value: Any, name: str, contract_uid: str) -> Decimal:
     return number
 
 
+def _physical_lifecycle(contract_uid: str) -> dict[str, Any]:
+    from sources.ContractLifecycle.lifecycle import read_contract_lifecycle
+
+    exchange, _, product, month = contract_uid.split("|")
+    records = read_contract_lifecycle(
+        exchange=exchange, contract_code=product + month, readonly=True,
+    )
+    if len(records) != 1:
+        raise ValueError(f"missing physical contract lifecycle: {contract_uid}")
+    record = records.iloc[0]
+    try:
+        listed = date.fromisoformat(str(record["list_date"]))
+        last_trade = date.fromisoformat(str(record["last_trading_date"]))
+        if listed > last_trade:
+            raise ValueError("listing after last trade")
+        zone = ZoneInfo("Asia/Shanghai")
+        start = datetime.combine(listed, time.min, tzinfo=zone)
+        end = datetime.combine(last_trade + timedelta(days=1), time.min, tzinfo=zone)
+    except (ValueError, OverflowError) as exc:
+        raise ValueError(f"invalid physical contract lifecycle: {contract_uid}") from exc
+    return {
+        "start_ts": int(start.timestamp()) * 1000,
+        "expiration_exclusive_ts": int(end.timestamp()) * 1000,
+        "lifecycle_source": f"{record['source_function']} {listed}..{last_trade}",
+    }
+
+
 def build_contract_spec(
     contract_uid: str, *, product: Any, contract_row: dict[str, Any],
     spec_fields: dict[str, Any], source_key: str, frequency: str,
@@ -62,7 +89,13 @@ def build_contract_spec(
         source_key, frequency=frequency, product=product,
     )
     start_ns = int(contract_row["start_ts"]) * 1_000_000
-    end_ns = (int(contract_row["end_ts"]) + 86_400_000) * 1_000_000 - 1
+    exclusive_end = contract_row.get("expiration_exclusive_ts")
+    if exclusive_end is None:
+        exclusive_end = int(contract_row["end_ts"]) + 86_400_000
+    end_ns = int(exclusive_end) * 1_000_000 - 1
+    provenance = str(spec_fields.get("trading_spec_source") or "run_spec_product_catalog")
+    if contract_row.get("lifecycle_source"):
+        provenance += f"; lifecycle: {contract_row['lifecycle_source']}"
     return FuturesContractSpec(
         instrument_code=f"{underlying}{month}", venue=venue,
         underlying=underlying,
@@ -70,7 +103,7 @@ def build_contract_spec(
         multiplier=multiplier, currency="CNY",
         activation_ns=start_ns, expiration_ns=end_ns,
         margin_init=margin_init, margin_maint=margin_maint,
-        provenance=str(spec_fields.get("trading_spec_source") or "run_spec_product_catalog"),
+        provenance=provenance,
         resolved_source=resolved_source,
         min_quantity=(_finite_decimal(spec_fields["min_quantity"], "min_quantity", contract_uid)
                       if spec_fields.get("min_quantity") is not None else None),
@@ -204,11 +237,7 @@ def stage_catalogs(request: CatalogLoadRequest) -> dict[str, dict[str, str]]:
 
 
 def stage_contract_catalogs(request: CatalogLoadRequest) -> dict[str, dict[str, str]]:
-    """Stage each UID's source-listed window under one shared Bar budget.
-
-    The source list can describe continuous-series membership windows.
-    Its bounds do not establish the physical contract's trading lifecycle.
-    """
+    """Stage each physical contract within its listed trading dates and the requested window."""
     return _stage_contract_catalogs(request, _selected_contracts(request))
 
 
@@ -217,7 +246,6 @@ def _stage_contract_catalogs(
 ) -> dict[str, dict[str, str]]:
     frequency = request.frequency
     source_key = request.source_key
-    start_utc, end_utc = request.start_utc, request.end_utc
     start_ns, end_ns = request.start_ns, request.end_ns
     target_root = request.target_root
     remaining = request.max_input_bars
@@ -239,10 +267,7 @@ def _stage_contract_catalogs(
             if product is None:
                 raise ValueError(f"contract is not in the product catalog: {contract_uid}")
             parent = product.get_parent_product()
-            rows = parent.get_contract_list(start_utc[:10], end_utc[:10]) if parent else []
-            row = next((item for item in rows if str(item.get("uid")) == contract_uid), None)
-            if row is None:
-                raise ValueError(f"contract has no frozen lifecycle row: {contract_uid}")
+            row = _physical_lifecycle(contract_uid)
             fields = instrument_fields(product)
             if not fields or fields.get("multiplier") is None or fields.get("price_increment") is None:
                 raise ValueError(f"contract has no trading specification: {contract_uid}")
