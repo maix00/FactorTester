@@ -20,8 +20,12 @@ _SYMBOL = re.compile(r'^[A-Za-z0-9._-]{1,64}$')
 
 
 def _client(request):
+    from tigeropen import tiger_open_config
     from tigeropen.quote.quote_client import QuoteClient
-    from tigeropen.tiger_open_config import TigerOpenClientConfig
+    # Tiger SDK's default getmac probe can stall while discovering the default
+    # interface on macOS. Its own fallback preserves the expected device_id
+    # format without making every local data-source request wait on that scan.
+    tiger_open_config.get_mac_address = tiger_open_config.fallback_get_mac_address
     credential = request['credential']
     # Do not inherit another connection's credential selection.
     for key in list(os.environ):
@@ -34,9 +38,10 @@ def _client(request):
             raise ValueError('unprotected_configuration')
         if hashlib.sha256(path.read_bytes()).hexdigest() != credential.get('properties_sha256'):
             raise ValueError('configuration_changed')
-        config = TigerOpenClientConfig(props_path=str(path), enable_dynamic_domain=False)
+        config = tiger_open_config.TigerOpenClientConfig(props_path=str(path), enable_dynamic_domain=False)
     else:
-        config = TigerOpenClientConfig(props_path='/nonexistent/traderesearch-config', enable_dynamic_domain=False)
+        config = tiger_open_config.TigerOpenClientConfig(
+            props_path='/nonexistent/traderesearch-config', enable_dynamic_domain=False)
         config.tiger_id = credential['tiger_id']
         config.private_key = credential['private_key']
         config.account = credential['account']

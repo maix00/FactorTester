@@ -62,24 +62,43 @@ def test_unchanged_revision_does_not_rebuild_directory(probe, tmp_path):
 
 
 def test_probe_never_grabs_quote_permission_or_accepts_wrong_account_mode(probe, monkeypatch):
-    calls = []
+    quote_calls = []
+    fallback_calls = []
+    package = ModuleType('tigeropen')
+    package.__path__ = []
+    config_module = ModuleType('tigeropen.tiger_open_config')
+    def slow_mac_probe():
+        pytest.fail('blocking default-interface MAC discovery must not run')
+    def fallback_mac():
+        fallback_calls.append(True)
+        return 'fallback-device-id'
+    config_module.get_mac_address = slow_mac_probe
+    config_module.fallback_get_mac_address = fallback_mac
     class Config:
-        def __init__(self, **kwargs): self.is_paper = False
+        def __init__(self, **kwargs):
+            self.device_id = config_module.get_mac_address()
+            self.is_paper = False
         @property
         def account(self): return self._account
         @account.setter
         def account(self, value): self._account = value; self.is_paper = value.startswith('paper-')
     def client(config, *, is_grab_permission):
-        calls.append(is_grab_permission); return object()
-    for name, values in [('tigeropen.quote.quote_client', {'QuoteClient': client}),
-                         ('tigeropen.tiger_open_config', {'TigerOpenClientConfig': Config})]:
-        module = ModuleType(name); module.__dict__.update(values); monkeypatch.setitem(sys.modules, name, module)
+        quote_calls.append(is_grab_permission); return object()
+    config_module.TigerOpenClientConfig = Config
+    package.tiger_open_config = config_module
+    quote_module = ModuleType('tigeropen.quote.quote_client')
+    quote_module.QuoteClient = client
+    monkeypatch.setitem(sys.modules, 'tigeropen', package)
+    monkeypatch.setitem(sys.modules, 'tigeropen.tiger_open_config', config_module)
+    monkeypatch.setitem(sys.modules, 'tigeropen.quote', ModuleType('tigeropen.quote'))
+    monkeypatch.setitem(sys.modules, 'tigeropen.quote.quote_client', quote_module)
     credential = {'tiger_id': 'test-id', 'private_key': 'test-key', 'account': 'paper-account'}
     config, _ = probe._client({'mode': 'paper', 'credential': credential})
-    assert calls == [False] and config.account == 'paper-account'
+    assert config.device_id == 'fallback-device-id'
+    assert fallback_calls == [True] and quote_calls == [False] and config.account == 'paper-account'
     with pytest.raises(ValueError, match='account_mode_mismatch'):
         probe._client({'mode': 'live', 'credential': credential})
-    assert calls == [False]
+    assert fallback_calls == [True, True] and quote_calls == [False]
 
 
 def test_cached_page_does_not_import_sdk_or_open_credentials(probe, tmp_path, monkeypatch):
