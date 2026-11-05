@@ -8,6 +8,7 @@ import {TRDataTable} from "./data-table.tsx";
 export function ClientBrokerAccounts():React.ReactElement {
  const {t}=useTranslation();const sources=useDataSources(),[open,setOpen]=useState(false),[selected,setSelected]=useState<React.Key[]>([]),[busy,setBusy]=useState(false);
  const available=hasDataSourceBridge(window);
+ if(!available)return <></>;
  const rows=(sources.snapshot?.connections||[]).flatMap(source=>source.accounts.map(account=>({...account,sourceName:source.name,bundle:(sources.snapshot?.bundle_installations||[]).find(item=>item.account_id===account.id)})));
  const attach=async()=>{setBusy(true);try{await sources.perform("attach",{account_ids:selected});setOpen(false);setSelected([]);}catch{}finally{setBusy(false);}};
  const columns=[{title:t("dataSources.source"),dataIndex:"sourceName"},{title:t("dataSources.bundle"),dataIndex:"bundle",render:(value:ClientBundleInstallation|undefined)=>value?<Tooltip title={`${value.owner} · ${value.installation_id} · ${value.bundle_fingerprint}`}><Tag>{value.bundle_id} · {value.account_mode}</Tag></Tooltip>:"—"},{title:t("dataSources.accounts"),dataIndex:"mode",render:(mode:string)=><Tag color={mode==="live"?"orange":"blue"}>{t(`dataSources.${mode}`)}</Tag>},{title:t("dataSources.connection"),dataIndex:"connection",render:(value:string)=>t(`dataSources.${value}`,{defaultValue:t("dataSources.not_checked")})}];
