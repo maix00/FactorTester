@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import csv
+from calendar import timegm
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pyarrow as pa
@@ -32,14 +33,15 @@ from tests.nautilus_runtime import require_nautilus
 from tests.nautilus_source_fixture import resolved_contract_minute_source
 from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
 
+SHANGHAI = ZoneInfo("Asia/Shanghai")
+
 
 def _source_rows(contract_uid: str, instrument_id: str, *, count: int = 8):
-    timezone = ZoneInfo("Asia/Shanghai")
     start = datetime(2024, 1, 2, 9, 31)
     rows = []
     for index in range(count):
         close_time = start + timedelta(minutes=index)
-        close_ns = int(close_time.replace(tzinfo=ZoneInfo("Asia/Shanghai")).timestamp()) * 1_000_000_000
+        close_ns = int(close_time.replace(tzinfo=SHANGHAI).timestamp()) * 1_000_000_000
         close = 103.0 + index / 10
         rows.append({
             "trade_time": close_time,
@@ -61,7 +63,8 @@ def _timestamp_ns(value: str) -> int:
     parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
-    return int(parsed.timestamp() * 1_000_000_000)
+    normalized = parsed.astimezone(timezone.utc)
+    return timegm(normalized.utctimetuple()) * 1_000_000_000 + normalized.microsecond * 1_000
 
 
 def _contract_spec(month: str) -> FuturesContractSpec:
@@ -84,17 +87,14 @@ def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path):
     bars = {}
     for uid, month in ((uid_old, "2403"), (uid_new, "2406")):
         path = tmp_path / f"{month}.parquet"
-        pq.write_table(pa.Table.from_pylist(
-            _source_rows(uid, f"T{month}"),
-        ), path)
+        pq.write_table(pa.Table.from_pylist(_source_rows(uid, f"T{month}")), path)
         sources[uid] = path
         bars[uid] = list(iter_minute_bars(path, batch_size=8))
 
-    signal_uid_by_bar = [uid_old] * 4 + [uid_new] * 4
-    signal_rows = []
-    for index, uid in enumerate(signal_uid_by_bar):
-        row = _source_rows(uid, f"T{uid.rsplit('|', 1)[-1]}", count=8)[index]
-        signal_rows.append(row)
+    signal_rows = (
+        _source_rows(uid_old, "T2403")[:4]
+        + _source_rows(uid_new, "T2406")[4:]
+    )
     signal_source = tmp_path / "continuous.parquet"
     pq.write_table(pa.Table.from_pylist(signal_rows), signal_source)
     signal_bars = list(iter_minute_bars(
@@ -168,8 +168,6 @@ def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path):
         execution_inputs=execution_inputs,
         execution_routes=routes,
     )
-
-    import csv
 
     with (tmp_path / "reports" / "fills.csv").open(
         newline="", encoding="utf-8",
