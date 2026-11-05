@@ -195,3 +195,58 @@ def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path):
     assert min(_timestamp_ns(row["ts_event"]) for row in new_entry) >= max(
         _timestamp_ns(row["ts_event"]) for row in old_close
     )
+
+
+def test_native_contract_expiry_closes_an_open_futures_position():
+    from nautilus_trader.execution import MakerTakerFeeModel
+    from nautilus_trader.model import InstrumentClose, InstrumentCloseType, Price
+
+    from server.services.nautilus_bridge.market_data import to_nautilus_instrument
+    from tests.server.test_nautilus_bridge_historical_rule_events import (
+        _Probe,
+        _bars,
+        _engine,
+    )
+
+    require_nautilus()
+    first_bar_ns = 1_704_159_060_000_000_000
+    close_event_ns = first_bar_ns + 3 * 60_000_000_000 - 1
+    expiration_ns = close_event_ns + 1
+    instrument = to_nautilus_instrument(FuturesContractSpec(
+        instrument_code="T2403", venue="CFFEX", underlying="T",
+        price_increment=Decimal("0.005"), price_precision=3,
+        multiplier=Decimal("10000"), currency="CNY",
+        activation_ns=1, expiration_ns=expiration_ns,
+        margin_init=Decimal("0.02"), margin_maint=Decimal("0.02"),
+        provenance="synthetic expiry regression fixture",
+        resolved_source=resolved_contract_minute_source(),
+    ))
+    engine = _engine(instrument, MakerTakerFeeModel(
+        maker_rate=Decimal("0"), taker_rate=Decimal("0"),
+    ))
+    probe = _Probe.make(instrument, buy_at=1)
+    engine.add_strategy(probe)
+    try:
+        bars = _bars(instrument, count=3)
+        close = InstrumentClose(
+            instrument.id,
+            Price.from_str("103.000"),
+            InstrumentCloseType.CONTRACT_EXPIRED,
+            close_event_ns,
+            expiration_ns,
+        )
+        engine.add_data([*bars, close])
+        engine.run()
+        engine.end()
+
+        expiry_fills = [
+            event for event in probe.fills
+            if str(event.order_side).upper().endswith("SELL")
+        ]
+        assert expiry_fills
+        assert str(expiry_fills[-1].last_px) == "103.000"
+        assert not engine.cache.positions_open(
+            None, instrument.id, None, None, None,
+        )
+    finally:
+        engine.dispose()
