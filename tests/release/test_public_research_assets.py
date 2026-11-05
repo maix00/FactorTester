@@ -9,6 +9,9 @@ from tools.cli.release.research_reporting.public_research.projection import (
     read_local_asset,
     read_local_resource,
 )
+from tools.cli.release.research_reporting.authoring.bundle_source_attachments import (
+    git_blob_digest,
+)
 
 
 def test_public_research_asset_is_stored_and_read_with_visibility(tmp_path):
@@ -563,7 +566,7 @@ def test_public_research_sync_removes_unreferenced_attachment_files(tmp_path):
     assert not (attachment_dir / old_hash).exists()
 
 
-def test_upload_projection_attaches_matching_factor_blob(tmp_path, monkeypatch):
+def test_upload_projection_attaches_matching_factor_blob(tmp_path):
     package_root = tmp_path / "package"
     (package_root / "authoring").mkdir(parents=True)
     worktree = package_root / "factor-worktree"
@@ -571,10 +574,7 @@ def test_upload_projection_attaches_matching_factor_blob(tmp_path, monkeypatch):
     source = worktree / "public_factors" / "Example.py"
     source.parent.mkdir(parents=True)
     source.write_text("def Example():\n    return 1\n", encoding="utf-8")
-    monkeypatch.setattr(
-        "tools.cli.release.research_reporting.public_research.attachments._git_blob_at",
-        lambda _path: "a" * 40,
-    )
+    blob_hash = git_blob_digest(source.read_bytes())
     snapshot = {
         "paths": {"root": package_root / "authoring"},
         "head": {"report_id": "r", "title": "Report", "generation": 1},
@@ -584,7 +584,7 @@ def test_upload_projection_attaches_matching_factor_blob(tmp_path, monkeypatch):
             "kind": "factor", "target_ref": "factor:example",
             "label": "Example", "data": {
                 "relative_path": "public_factors/Example.py",
-                "blob_hash": "a" * 40, "revision": "b" * 40,
+                "blob_hash": blob_hash, "revision": "b" * 40,
                 "identity": "Example|P:CA", "scope": "profile-maxa",
             },
         }],
@@ -595,3 +595,4 @@ def test_upload_projection_attaches_matching_factor_blob(tmp_path, monkeypatch):
     assert payload["related_objects"][0]["resolution"] == "git_snapshot"
     assert payload["related_objects"][0]["attachment_refs"]
     assert payload["attachments"][0]["attachment_kind"] == "factor_source"
+    assert payload["attachments"][0]["git_blob"] == blob_hash

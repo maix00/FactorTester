@@ -6,6 +6,18 @@ from tools.cli.release.research_reporting.public_research.projection import (
 from tools.cli.release.research_reporting.public_research.library import PublicResearchLibrary
 
 
+def _can_read_fixture_report(record, viewer_ref):
+    return (
+        viewer_ref == record.get("owner_ref")
+        or record.get("visibility") == "public"
+        or viewer_ref in (record.get("authorized_users") or [])
+    )
+
+
+def _library(root):
+    return PublicResearchLibrary(root, read_authorizer=_can_read_fixture_report)
+
+
 def _projection():
     return {
         "schema_version": 2,
@@ -95,7 +107,7 @@ def test_component_projection_returns_only_requested_full_component():
 
 
 def test_public_library_exposes_index_and_chapter_reads(tmp_path):
-    library = PublicResearchLibrary(tmp_path / "public-research")
+    library = _library(tmp_path / "public-research")
     projection = _projection()
     result = library.sync({
         "report_id": "r", "owner_ref": "owner", "projection": projection,
@@ -134,7 +146,7 @@ def test_public_library_exposes_index_and_chapter_reads(tmp_path):
 
 
 def test_public_library_keeps_report_branches_as_distinct_projections(tmp_path):
-    library = PublicResearchLibrary(tmp_path / "public-research")
+    library = _library(tmp_path / "public-research")
     first = library.sync({
         "report_id": "r", "publication_key": "r:branch:first",
         "branch_ref": "first", "owner_ref": "owner",
@@ -155,7 +167,7 @@ def test_public_library_keeps_report_branches_as_distinct_projections(tmp_path):
 
 
 def test_public_library_index_uses_persisted_sidecar(tmp_path, monkeypatch):
-    library = PublicResearchLibrary(tmp_path / "public-research")
+    library = _library(tmp_path / "public-research")
     projection = _projection()
     result = library.sync({
         "report_id": "r", "owner_ref": "owner", "projection": projection,
@@ -175,7 +187,7 @@ def test_public_library_index_uses_persisted_sidecar(tmp_path, monkeypatch):
 
 
 def test_public_library_chapter_uses_persisted_sidecar(tmp_path, monkeypatch):
-    library = PublicResearchLibrary(tmp_path / "public-research")
+    library = _library(tmp_path / "public-research")
     projection = _projection()
     result = library.sync({
         "report_id": "r", "owner_ref": "owner", "projection": projection,
@@ -194,7 +206,7 @@ def test_public_library_chapter_uses_persisted_sidecar(tmp_path, monkeypatch):
 
 
 def test_public_library_visible_list_uses_registry_metadata(tmp_path, monkeypatch):
-    library = PublicResearchLibrary(tmp_path / "public-research")
+    library = _library(tmp_path / "public-research")
     projection = _projection()
     result = library.sync({
         "report_id": "r", "owner_ref": "owner", "projection": projection,
@@ -229,7 +241,7 @@ def test_report_content_time_survives_sync_retry_and_sharing_change(tmp_path, mo
     from tools.cli.release.research_reporting.public_research import library as module
     clock = [2000.0]
     monkeypatch.setattr(module.time, 'time', lambda: clock[0])
-    library = PublicResearchLibrary(tmp_path)
+    library = _library(tmp_path)
     projection = {**_projection(), 'updated_at': 1000.0}
     sent = {'owner_ref': 'alice', 'report_id': 'r', 'projection': projection}
     receipt = library.sync(sent)
