@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from "react";
 import {Alert,Button,Checkbox,Drawer,Empty,Form,Input,Modal,Radio,Select,Space,Spin,Tag,Tooltip} from "antd";
 import {PlusOutlined,ReloadOutlined} from "@ant-design/icons";
 import {useTranslation} from "react-i18next";
-import {type BrokerMode,type ClientBundleInstallation,type SourceConnection} from "../data-source-bridge.ts";
+import {hasDataSourceBridge,type BrokerMode,type ClientBundleInstallation,type SourceConnection} from "../data-source-bridge.ts";
 import {useDataSources} from "./use-data-sources.ts";
 import {SettingsFields} from "./settings-fields.tsx";
 import {TRDataTable} from "./data-table.tsx";
@@ -11,6 +11,7 @@ export function DataSourceSettings():React.ReactElement {
  const {t}=useTranslation(),sources=useDataSources();const [editor,setEditor]=useState<SourceConnection|null|false>(false),[saving,setSaving]=useState(false),[busy,setBusy]=useState("");
  const [entry,setEntry]=useState("existing"),[form]=Form.useForm(),modes=Form.useWatch("modes",form)||[];
  const [products,setProducts]=useState<SourceConnection|null>(null);
+ if(!hasDataSourceBridge(window))return <></>;
  const open=(value:SourceConnection|null)=>{setEntry(value||!sources.snapshot?.import_modes.length?"manual":"existing");form.resetFields();form.setFieldsValue({provider:"tiger",name:value?.name||"Tiger Brokers",modes:value?.accounts.map(a=>a.mode)||["paper"]});setEditor(value);};
  const failure=(code:string)=>t(`dataSources.errors.${code}`,{defaultValue:t("dataSources.requestFailed")});
  const bundleFor=(accountID:string)=> (sources.snapshot?.bundle_installations||[]).find(item=>item.account_id===accountID);
