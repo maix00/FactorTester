@@ -20,7 +20,7 @@ def _inputs(tmp_path):
     return inputs
 
 
-def _engine(rows):
+def _engine(rows, *, starting_balance="1000000 CNY"):
     from nautilus_trader.backtest import BacktestEngine
     from nautilus_trader.config import BacktestEngineConfig
     from nautilus_trader.execution import MakerTakerFeeModel
@@ -28,7 +28,7 @@ def _engine(rows):
     from decimal import Decimal
     engine=BacktestEngine(config=BacktestEngineConfig(bypass_logging=True,run_analysis=False))
     engine.add_venue(venue=Venue("CFFEX"),oms_type=OmsType.NETTING,account_type=AccountType.MARGIN,
-        base_currency=Currency.from_str("CNY"),starting_balances=[Money.from_str("1000000 CNY")],
+        base_currency=Currency.from_str("CNY"),starting_balances=[Money.from_str(starting_balance)],
         fee_model=MakerTakerFeeModel(maker_rate=Decimal(0),taker_rate=Decimal(0)))
     for row in rows: engine.add_instrument(row[3])
     return engine
@@ -73,7 +73,10 @@ def test_two_strategies_share_one_plan_and_native_replay(tmp_path):
     inputs=_inputs(tmp_path); rows=[_load_input(item) for item in inputs.values()]
     expression=CLOSE.rolling(2).semantics(min_periods=1).mean()
     spec,_=_frozen_shared_plan({"signal":expression},{"signal":"fixture"},tuple(inputs),None)
-    engine=_engine(rows)
+    # One 10,000-multiplier T/TL contract is roughly the full notional of the
+    # default 1m account used by the other callback tests.  Fund this order
+    # assertion enough to survive the native floor-to-lot target sizing.
+    engine=_engine(rows, starting_balance="10000000 CNY")
     try:
         consumers=[{"strategy_id":f"group-{index}","signal_output":0,"rule":{
             "kind":"cross_sectional_group","split_count":2,"group_index":index}} for index in (1,2)]

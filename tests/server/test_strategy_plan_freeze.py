@@ -40,7 +40,13 @@ def test_group_family_is_frozen_into_trade_research_plan():
     shared = {"factors": [{"alias": "momentum", "ref": "factor:v2:abc"}]}
     block = _strategy_execution_block(data, shared)
     assert block["kind"] == "cross_sectional_group"
-    assert block["parameters"] == {"split_count": 5, "group_index": 1}
+    assert block["parameters"] == {
+        "split_count": 5,
+        "group_index": 1,
+        "screen_rule": "disabled",
+        "screen_lower": 0.0,
+        "screen_upper": 0.0,
+    }
 
 
 def test_all_frozen_public_factor_families_are_preserved():

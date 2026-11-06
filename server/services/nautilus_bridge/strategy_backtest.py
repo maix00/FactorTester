@@ -977,13 +977,20 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             if execution_row is None:
                 raise ValueError("execution route references an unstaged physical catalog")
             instrument_id = str(execution_row[3].id)
+            execution_bar_type = str(execution_row[2].get("bar_type") or "") or None
         else:
             instrument_id = str(route["execution_instrument_id"])
+            execution_bar_type = route.get("execution_bar_type")
+            if execution_bar_type is None:
+                signal_row = opened.get(str(products[product_indices[product_ref]]))
+                if signal_row is not None and str(signal_row[3].id) == instrument_id:
+                    execution_bar_type = signal_row[2].get("bar_type")
         effective_at_ns = int(route["effective_at_ns"])
         observed_at_ns = int(route["observed_at_ns"])
         native_routes.append({
             "signal_index": product_indices[product_ref],
             "execution_instrument_id": instrument_id,
+            "execution_bar_type": execution_bar_type,
             "effective_at_ns": effective_at_ns,
             "observed_at_ns": observed_at_ns,
             "mapping_ref": str(route["mapping_ref"]),
@@ -992,6 +999,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             **{key: str(value) for key, value in route.get("identity", {}).items()},
             "product_ref": product_ref,
             "execution_instrument_id": instrument_id,
+            "execution_bar_type": execution_bar_type,
             "effective_at_ns": effective_at_ns,
             "observed_at_ns": observed_at_ns,
             "mapping_ref": str(route["mapping_ref"]),

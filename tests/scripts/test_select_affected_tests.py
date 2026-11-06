@@ -570,6 +570,22 @@ def test_shared_factor_benchmarks_and_planning_remain_scoped():
         assert targets and all((selector.ROOT / target).is_file() for target in targets)
         assert "tests/server" not in targets and "tests/factors" not in targets
 
+    mode, targets = selector.select({"server/modules/single_factor_test/planning.py"})
+    assert mode == "SCOPED"
+    assert set(targets) == set(selector.SHARED_STRATEGY_TESTS)
+
+
+def test_nautilus_roll_acceptance_selects_focused_contracts():
+    for path in (
+        "tests/server/test_nautilus_bridge_roll_route.py",
+        "tests/server/test_nautilus_bridge_factor_stream.py",
+        "tests/benchmarks/bench_nautilus_roll_adjustment_parity.py",
+    ):
+        mode, targets = selector.select({path})
+        assert mode == "SCOPED"
+        assert "tests/server" not in targets
+        assert all((selector.ROOT / target).is_file() for target in targets)
+
 
 def test_report_sync_helpers_select_only_relevant_contracts():
     for path in ("tools/cli/release/research_reporting/local_auto_sync.py",

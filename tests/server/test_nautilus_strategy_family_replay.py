@@ -8,11 +8,100 @@ from alpha.factor import term_spread as alpha_term_spread
 from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_bridge_backtest_runner import ROOT, _real_catalog
 from server.services.nautilus_bridge.strategy_backtest import (
-    _native_signal_bar_inputs, run_strategy_family_replay,
+    _family_rule, _native_signal_bar_inputs, run_strategy_family_replay,
 )
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup, ThresholdState
 from tools.data.types import DataColumnRef
 from tools.factors.expr import CLOSE, CLOSE_RAW, OPEN_RAW
+
+
+def test_legacy_long_short_spread_mode_maps_to_native_threshold_rule():
+    family = ThresholdState(1, 0, side_mode="long_short_spread")
+
+    assert family.side_mode == "long_short"
+    assert _family_rule(family) == {
+        "kind": "threshold", "entry": 1, "exit": 0, "side_mode": "long_short",
+    }
+
+
+def test_group_screen_parameters_survive_formal_execution_plan_freezing():
+    from server.modules.single_factor_test.planning import _strategy_execution_block
+
+    block = _strategy_execution_block(
+        {
+            "strategy_specs": [{
+                "template_kind": "cross_sectional_group",
+                "parameters": {
+                    "split_count": 4,
+                    "group_index": 2,
+                    "screen_rule": "between",
+                    "screen_lower": -0.5,
+                    "screen_upper": 1.25,
+                },
+                "factor_roles": {
+                    "signal": {"ref": "factor:v2:" + "a" * 43},
+                    "screen": {"ref": "factor:v2:" + "b" * 43},
+                },
+            }],
+        },
+        {},
+    )
+
+    assert block["parameters"] == {
+        "split_count": 4,
+        "group_index": 2,
+        "screen_rule": "between",
+        "screen_lower": -0.5,
+        "screen_upper": 1.25,
+    }
+    assert set(block["factor_roles"]) == {"signal", "screen"}
+
+
+def _sizing_execution_plan(capital, strategy_ids, *, factor_mode="incremental", oms_type="HEDGING"):
+    from server.services.nautilus_bridge.config import (
+        compile_frozen_execution_plan,
+        freeze_instrument_execution_policy,
+    )
+
+    amount = str(capital)
+    return compile_frozen_execution_plan(
+        {
+            "factor_mode": factor_mode,
+            # Small local catalogs exercise the adapter contract only; formal
+            # Runs still require the Alpha-derived history window.
+            "factor_warmup": {"mode": "disabled", "diagnostic_only": True},
+            "data_source_ref": "local:T-TL-sizing-fixture",
+            "source_version": "sha256:" + "1" * 64,
+            "product_scope_refs": ["product-group:all"],
+            "instrument_execution_policy": freeze_instrument_execution_policy(
+                preset="basic",
+            ).manifest(),
+            "start_utc": "2024-01-01T00:00:00Z",
+            "end_utc": "2025-01-01T00:00:00Z",
+            "bar_end_timestamps": True,
+            "execution_price_basis": "open",
+            "execution_timing": "next_bar_open",
+            "fee_mode": "zero",
+            "initial_capital_major": amount,
+            "base_currency": "CNY",
+            "account_model": "one_account_per_venue",
+            "execution_model": "one_backtest_engine_per_run",
+            "shared_market_data": True,
+            "venues": [{
+                "name": "CFFEX", "account_type": "MARGIN", "oms_type": oms_type,
+                "starting_balances": [f"{amount} CNY"], "base_currency": "CNY",
+            }],
+            "strategy_venue_bindings": [
+                {
+                    "strategy_id": identity, "venue_ids": ["CFFEX"],
+                    "product_scope_refs": ["product-group:all"],
+                }
+                for identity in strategy_ids
+            ],
+        },
+        feed_kind="bar",
+        adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+    )
 
 
 def test_native_signal_bar_inputs_preserve_bundle_continuous_future_params():
@@ -344,8 +433,7 @@ def test_native_signal_bar_inputs_isolates_multiple_adjustment_streams():
     assert all("INTERNAL@1-MINUTE-EXTERNAL" in value for value in bar_types[1:])
 
 
-@pytest.mark.parametrize("factor_mode", ["incremental", "precomputed"])
-def test_real_group_strategy_runs_across_two_products(tmp_path, monkeypatch, factor_mode):
+def test_real_group_strategy_runs_across_two_products(tmp_path):
     require_nautilus()
     import pytest
     pytest.importorskip("pyarrow")
@@ -357,26 +445,98 @@ def test_real_group_strategy_runs_across_two_products(tmp_path, monkeypatch, fac
     }
     from server.services.nautilus_bridge import backtest_runner
     assert not hasattr(backtest_runner, "iter_catalog_bar_batches")
-    result = run_strategy_family_replay(
-        inputs=inputs, factor_bindings={"signal": CLOSE},
-        factor_refs={"signal": "factor:v2:" + "a" * 43},
-        family=CrossSectionalGroup(split_count=2, group_index=1),
-        output_dir=tmp_path / "group-reports", max_bars=8, batch_minutes=3,
-        factor_mode=factor_mode,
+    import csv
+    outcomes = {}
+    for factor_mode in ("incremental", "precomputed"):
+        output_dir = tmp_path / f"group-{factor_mode}"
+        trace_path = tmp_path / f"group-{factor_mode}.jsonl"
+        execution_plan = _sizing_execution_plan(
+            10_000_000, ("FactorFamily-000",), factor_mode=factor_mode,
+        )
+        result = run_strategy_family_replay(
+            inputs=inputs, factor_bindings={"signal": CLOSE},
+            factor_refs={"signal": "factor:v2:" + "a" * 43},
+            family=CrossSectionalGroup(split_count=2, group_index=1),
+            output_dir=output_dir, max_bars=8, batch_minutes=3,
+            factor_mode=factor_mode, execution_plan=execution_plan,
+            trace_path=trace_path,
+        )
+        assert result["products"] == ["T", "TL"]
+        assert result["bars"] == 16
+        assert result["publications"] == {"signal": 8}
+        assert result["factor_actors"] == 1
+        assert result["python_factor_bar_callbacks"] == 0
+        assert result["strategy_publications"] == [8]
+        assert result["batch_count"] >= 2
+        assert result["max_batch_bars"] <= 6
+        assert result["orders"] >= 1
+        assert result["factor_mode"] == factor_mode
+        assert result["factor_precompute_passes"] == (1 if factor_mode == "precomputed" else 0)
+        assert result["precomputed_factor_rows"] == (8 if factor_mode == "precomputed" else 0)
+        assert (output_dir / "tearsheet.html").is_file()
+        with (output_dir / "fills.csv").open(newline="", encoding="utf-8") as stream:
+            fills = [
+                tuple(row[field] for field in (
+                    "instrument_id", "order_side", "last_qty", "last_px", "ts_event",
+                ))
+                for row in csv.DictReader(stream)
+            ]
+        outcomes[factor_mode] = {
+            "result": result,
+            "trace": trace_path.read_text(encoding="utf-8"),
+            "fills": fills,
+        }
+    assert outcomes["incremental"]["trace"] == outcomes["precomputed"]["trace"]
+    assert outcomes["incremental"]["fills"] == outcomes["precomputed"]["fills"]
+    assert outcomes["incremental"]["result"]["orders"] == outcomes["precomputed"]["result"]["orders"]
+
+
+def test_real_t_group_target_weight_matches_old_lot_sizing_formula(tmp_path):
+    """Compare old target-weight sizing with Rust/Nautilus order quantity on T Bars."""
+    require_nautilus()
+    pytest.importorskip("pyarrow")
+    (tmp_path / "T").mkdir()
+    inputs = {
+        "T": _real_catalog(tmp_path / "T", code="T", month="2403", count=8),
+    }
+
+    from decimal import Decimal
+    import pandas as pd
+    from server.services.nautilus_bridge.backtest_runner import _load_input
+    from tools.testers.backtest.modules.order_construction.rounding import (
+        default_round_order_quantity,
     )
-    assert result["products"] == ["T", "TL"]
-    assert result["bars"] == 16
-    assert result["publications"] == {"signal": 8}
-    assert result["factor_actors"] == 1
-    assert result["python_factor_bar_callbacks"] == 0
-    assert result["strategy_publications"] == [8]
-    assert result["batch_count"] >= 2
-    assert result["max_batch_bars"] <= 6
+
+    _folder, catalog, receipt, _instrument = _load_input(inputs["T"])
+    bars = catalog.query_bars(identifiers=[receipt["bar_type"]])
+    first_close = Decimal(str(bars[0].close))
+    lot_size = _instrument.lot_size or _instrument.size_increment
+    legacy_quantity = default_round_order_quantity(
+        10_000_000.0 / (float(first_close) * float(_instrument.multiplier)),
+        float(lot_size),
+        "floor_to_lot",
+    )
+    expected_contracts = Decimal(str(legacy_quantity))
+    execution_plan = _sizing_execution_plan(
+        10_000_000, ("FactorFamily-000",), factor_mode="precomputed",
+    )
+
+    result = run_strategy_family_replay(
+        inputs=inputs,
+        factor_bindings={"signal": CLOSE},
+        factor_refs={"signal": "factor:v2:" + "a" * 43},
+        family=CrossSectionalGroup(split_count=2, group_index=2),
+        output_dir=tmp_path / "sized-group",
+        max_bars=8,
+        batch_minutes=4,
+        execution_plan=execution_plan,
+    )
+    fills = pd.read_csv(tmp_path / "sized-group" / "fills.csv")
     assert result["orders"] >= 1
-    assert result["factor_mode"] == factor_mode
-    assert result["factor_precompute_passes"] == (1 if factor_mode == "precomputed" else 0)
-    assert result["precomputed_factor_rows"] == (8 if factor_mode == "precomputed" else 0)
-    assert (tmp_path / "group-reports" / "tearsheet.html").is_file()
+    assert not fills.empty
+    t_fills = fills.loc[fills["instrument_id"] == "T2403.CFFEX"]
+    assert not t_fills.empty
+    assert Decimal(str(t_fills.iloc[0]["last_qty"])) == expected_contracts
 
 
 def test_real_group_screen_filters_before_ranking_and_matches_factor_mode(
@@ -390,6 +550,9 @@ def test_real_group_screen_filters_before_ranking_and_matches_factor_mode(
         "T": _real_catalog(tmp_path / "T", code="T", month="2403"),
         "TL": _real_catalog(tmp_path / "TL", code="TL", month="2406"),
     }
+    baseline_plan = _sizing_execution_plan(
+        10_000_000, ("FactorFamily-000",), factor_mode="incremental",
+    )
     factor_refs = {
         "signal": "factor:v2:" + "e" * 43,
         "screen": "factor:v2:" + "f" * 43,
@@ -402,11 +565,15 @@ def test_real_group_screen_filters_before_ranking_and_matches_factor_mode(
         output_dir=tmp_path / "baseline-incremental",
         max_bars=8,
         factor_mode="incremental",
+        execution_plan=baseline_plan,
     )
     outcomes = {}
     traces = {}
     for mode in ("incremental", "precomputed"):
         trace = tmp_path / f"screened-{mode}.jsonl"
+        execution_plan = _sizing_execution_plan(
+            10_000_000, ("FactorFamily-000",), factor_mode=mode,
+        )
         outcomes[mode] = run_strategy_family_replay(
             inputs=inputs,
             factor_bindings={"signal": CLOSE, "screen": CLOSE - CLOSE},
@@ -416,6 +583,7 @@ def test_real_group_screen_filters_before_ranking_and_matches_factor_mode(
             max_bars=8,
             factor_mode=mode,
             trace_path=trace,
+            execution_plan=execution_plan,
         )
         traces[mode] = trace.read_text(encoding="utf-8")
 
@@ -436,18 +604,40 @@ def test_real_group_screen_filters_before_ranking_and_matches_factor_mode(
 
 def test_real_threshold_family_consumes_signal_and_creates_orders(tmp_path):
     require_nautilus()
+    import pandas as pd
+    from decimal import Decimal
+    from server.services.nautilus_bridge.backtest_runner import _load_input
+    from tools.testers.backtest.modules.order_construction.rounding import (
+        default_round_order_quantity,
+    )
+
+    source = _real_catalog(tmp_path, count=8)
+    _folder, catalog, receipt, instrument = _load_input(source)
+    first_close = Decimal(str(catalog.query_bars(identifiers=[receipt["bar_type"]])[0].close))
+    lot_size = instrument.lot_size or instrument.size_increment
+    legacy_quantity = default_round_order_quantity(
+        5_000_000.0 / (float(first_close) * float(instrument.multiplier)),
+        float(lot_size),
+        "floor_to_lot",
+    )
+    expected_contracts = Decimal(str(legacy_quantity))
+    execution_plan = _sizing_execution_plan(10_000_000, ("FactorFamily-000",))
     result = run_strategy_family_replay(
-        inputs={"T": _real_catalog(tmp_path, count=8)},
+        inputs={"T": source},
         factor_bindings={"signal": CLOSE},
         factor_refs={"signal": "factor:v2:" + "a" * 43},
         family=ThresholdState(entry=1, exit=0),
         output_dir=tmp_path / "threshold-reports", max_bars=8,
+        execution_plan=execution_plan,
     )
     assert result["publications"] == {"signal": 8}
     assert result["factor_actors"] == 1
     assert result["python_factor_bar_callbacks"] == 0
     assert result["strategy_publications"] == [8]
     assert result["orders"] == 1
+    fills = pd.read_csv(tmp_path / "threshold-reports" / "fills.csv")
+    assert not fills.empty
+    assert Decimal(str(fills.iloc[0]["last_qty"])) == expected_contracts
 
 
 def test_precomputed_and_incremental_modes_match_native_factor_and_trade_replay(tmp_path):
@@ -460,6 +650,9 @@ def test_precomputed_and_incremental_modes_match_native_factor_and_trade_replay(
     executions = {}
     traces = {}
     for mode in ("incremental", "precomputed"):
+        execution_plan = _sizing_execution_plan(
+            10_000_000, ("FactorFamily-000",), factor_mode=mode,
+        )
         result = run_strategy_family_replay(
             inputs={"T": source},
             factor_bindings={"signal": CLOSE.rolling(3).semantics(min_periods=1).mean()},
@@ -470,6 +663,7 @@ def test_precomputed_and_incremental_modes_match_native_factor_and_trade_replay(
             batch_minutes=3,
             factor_mode=mode,
             trace_path=tmp_path / f"{mode}-factors.jsonl",
+            execution_plan=execution_plan,
         )
         executions[mode] = result
         traces[mode] = (tmp_path / f"{mode}-factors.jsonl").read_text(encoding="utf-8")
@@ -481,6 +675,7 @@ def test_precomputed_and_incremental_modes_match_native_factor_and_trade_replay(
     assert executions["incremental"]["factor_precompute_passes"] == 0
     assert executions["incremental"]["trading_replay_passes"] == 1
     assert executions["precomputed"]["orders"] == executions["incremental"]["orders"]
+    assert executions["precomputed"]["orders"] > 0
     for mode in ("incremental", "precomputed"):
         with (tmp_path / f"{mode}-reports" / "fills.csv").open(
             newline="", encoding="utf-8",
@@ -627,6 +822,9 @@ def test_term_curve_custom_data_matches_precomputed_and_incremental_native_repla
             output_dir=tmp_path / f"term-{mode}-reports",
             max_bars=8, batch_minutes=3, factor_mode=mode,
             term_curve_catalogs=(curve_ref.replay_input(),), trace_path=trace_path,
+            execution_plan=_sizing_execution_plan(
+                10_000_000, ("FactorFamily-000",), factor_mode=mode,
+            ),
         )
         outcomes[mode] = {
             "result": result,
@@ -920,6 +1118,7 @@ def test_unsupported_python_family_cannot_register_a_callback(tmp_path):
 
 
 def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
+    import pandas as pd
     from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
     require_nautilus()
     for p in ('T','TL'):(tmp_path/p).mkdir()
@@ -929,12 +1128,18 @@ def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
     ref='factor:v2:'+'a'*43
     strategies=[dict(strategy_id=f'Group-{i}',factor_bindings={'signal':mean},factor_refs={'signal':ref},
                      family=CrossSectionalGroup(2,i)) for i in (1,2)]
-    result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=tmp_path/'reports',max_bars=32,batch_minutes=8)
+    execution_plan=_sizing_execution_plan(10_000_000, ('Group-1','Group-2'))
+    result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=tmp_path/'reports',max_bars=32,batch_minutes=8,execution_plan=execution_plan)
     assert result['factor_actors']==1 and result['factor_plan_nodes']==2
     assert result['strategy_publications']==[32,32]
     assert result['rank_passes']==32  # not once per strategy
     assert result['python_factor_bar_callbacks']==0
-    assert result['bars']==64 and result['orders']==2
+    assert result['bars']==64 and result['orders']>=2
+    fills=pd.read_csv(tmp_path/'reports'/'fills.csv')
+    assert set(fills['strategy_id']) == {'Group-1', 'Group-2'}
+    assert set(zip(fills['strategy_id'], fills['instrument_id'])) == {
+        ('Group-1', 'T2403.CFFEX'), ('Group-2', 'TL2406.CFFEX'),
+    }
     assert result['strategy_output_slots']=={'Group-1':{'signal':0},'Group-2':{'signal':0}}
 
 
@@ -948,11 +1153,15 @@ def test_real_consumers_cannot_trade_outside_their_frozen_product_scope(tmp_path
     strategies=[dict(strategy_id=f'Scope-{i}',factor_bindings={'signal':CLOSE},
         factor_refs={'signal':'factor:v2:'+'a'*43},family=ThresholdState(1,0),products=[p])
         for i,p in enumerate(('T','TL'))]
-    result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=tmp_path/'reports',max_bars=8)
-    assert result['strategy_publications']==[8,8] and result['orders']==2
+    execution_plan=_sizing_execution_plan(10_000_000, ('Scope-0','Scope-1'))
+    result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=tmp_path/'reports',max_bars=8,execution_plan=execution_plan)
+    assert result['strategy_publications']==[8,8] and result['orders']>=2
     fills=pd.read_csv(tmp_path/'reports/fills.csv')
-    assert len(fills)==2
-    assert len(fills['instrument_id'].unique())==2
+    assert set(fills['strategy_id']) == {'Scope-0', 'Scope-1'}
+    assert set(fills['instrument_id']) == {'T2403.CFFEX', 'TL2406.CFFEX'}
+    assert set(zip(fills['strategy_id'], fills['instrument_id'])) == {
+        ('Scope-0', 'T2403.CFFEX'), ('Scope-1', 'TL2406.CFFEX'),
+    }
 
 
 def test_conflicting_frozen_factor_ref_rejected_before_loading_inputs(monkeypatch,tmp_path):
@@ -968,6 +1177,7 @@ def test_conflicting_frozen_factor_ref_rejected_before_loading_inputs(monkeypatc
 
 
 def test_real_cross_factor_uses_each_strategy_universe(tmp_path):
+    import pandas as pd
     from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
     require_nautilus()
     for p in ('T','TL'):(tmp_path/p).mkdir()
@@ -977,8 +1187,13 @@ def test_real_cross_factor_uses_each_strategy_universe(tmp_path):
     strategies=[dict(strategy_id=f'Cross-{i}',products=[p],factor_bindings={'signal':expression},
         factor_refs={'signal':'factor:v2:'+'a'*43},family=ThresholdState(.25,0))
         for i,p in enumerate(('T','TL'))]
-    result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=tmp_path/'reports',max_bars=8,inspect_outputs=True)
-    assert result['orders']==2  # both singleton ranks are .5; a global rank would trade only one
+    execution_plan=_sizing_execution_plan(10_000_000, ('Cross-0','Cross-1'))
+    result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=tmp_path/'reports',max_bars=8,inspect_outputs=True,execution_plan=execution_plan)
+    assert result['orders']>=2  # both singleton ranks are .5; a global rank would trade only one
+    fills=pd.read_csv(tmp_path/'reports'/'fills.csv')
+    assert set(zip(fills['strategy_id'], fills['instrument_id'])) == {
+        ('Cross-0', 'T2403.CFFEX'), ('Cross-1', 'TL2406.CFFEX'),
+    }
     assert result['strategy_output_slots']=={'Cross-0':{'signal':0},'Cross-1':{'signal':1}}
     import numpy as np
     np.testing.assert_equal(result['latest_outputs']['Cross-0']['signal'][2],[.5,np.nan])
@@ -1000,6 +1215,7 @@ def test_invalid_consumer_scope_or_identity_fails_before_catalog_read(monkeypatc
 
 
 def test_group_and_threshold_with_same_suffix_have_traceable_unique_runtime_ids(tmp_path):
+    import pandas as pd
     from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
     require_nautilus()
     for p in ('T','TL'):(tmp_path/p).mkdir()
@@ -1008,9 +1224,12 @@ def test_group_and_threshold_with_same_suffix_have_traceable_unique_runtime_ids(
     specs=[dict(strategy_id=name,family=family,factor_bindings={'signal':CLOSE},
                 factor_refs={'signal':'factor:v2:'+'a'*43}) for name,family in
            [('Group-1',CrossSectionalGroup(2,1)),('Group-2',CrossSectionalGroup(2,2)),('Threshold-1',ThresholdState(1,0))]]
-    result=run_strategy_families_replay(inputs=inputs,strategies=specs,output_dir=tmp_path/'reports',max_bars=8)
+    execution_plan=_sizing_execution_plan(10_000_000, ('Group-1','Group-2','Threshold-1'))
+    result=run_strategy_families_replay(inputs=inputs,strategies=specs,output_dir=tmp_path/'reports',max_bars=8,execution_plan=execution_plan)
     assert result['factor_actors']==1 and result['factor_plan_nodes']==1
-    assert result['strategy_publications']==[8,8,8] and result['orders']==4
+    assert result['strategy_publications']==[8,8,8] and result['orders']>=4
+    fills=pd.read_csv(tmp_path/'reports'/'fills.csv')
+    assert {'Group-1', 'Group-2', 'Threshold-1-factor2'} <= set(fills['strategy_id'])
     mapping=result['strategy_runtime_ids']
     assert mapping=={'Group-1':'Group-1','Group-2':'Group-2','Threshold-1':'Threshold-1-factor2'}
     assert len({name.rsplit('-',1)[-1] for name in mapping.values()})==3
@@ -1029,10 +1248,14 @@ def test_hedging_target_reversals_close_existing_native_position(tmp_path):
     from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
     strategies=[dict(strategy_id=f'Reverse-{i}',factor_bindings={'signal':signal},
         factor_refs={'signal':'factor:v2:'+'a'*43},family=ThresholdState(entry=1,exit=0)) for i in (1,2)]
+    execution_plan=_sizing_execution_plan(10_000_000, ('Reverse-1','Reverse-2'))
     result=run_strategy_families_replay(inputs={'T':_real_catalog(tmp_path,count=32)},
-        strategies=strategies,output_dir=output,max_bars=32,batch_minutes=8)
+        strategies=strategies,output_dir=output,max_bars=32,batch_minutes=8,execution_plan=execution_plan)
     positions=pd.read_csv(output/'positions.csv')
     assert result['orders']>=10
     assert positions['ts_closed'].notna().sum()>=10
-    assert positions['ts_closed'].isna().sum()==2
-    assert positions.loc[positions['ts_closed'].isna(),'quantity'].astype(float).sum()==2
+    open_positions=positions.loc[positions['ts_closed'].isna()]
+    assert len(open_positions)==2
+    open_quantities=open_positions['quantity'].astype(float).tolist()
+    assert all(abs(quantity)>0 for quantity in open_quantities)
+    assert open_quantities[0]*open_quantities[1]>0

@@ -81,6 +81,51 @@ def _contract_spec(month: str) -> FuturesContractSpec:
     )
 
 
+def _execution_plan(strategy_id: str, factor_mode: str):
+    from server.services.nautilus_bridge.config import (
+        compile_frozen_execution_plan,
+        freeze_instrument_execution_policy,
+    )
+
+    capital = "10000000"
+    return compile_frozen_execution_plan(
+        {
+            "factor_mode": factor_mode,
+            # These eight-Bar catalogs are contract probes, not performance
+            # runs. Keep the production auto-warmup requirement intact.
+            "factor_warmup": {"mode": "disabled", "diagnostic_only": True},
+            "data_source_ref": "local:T-TL-roll-route-fixture",
+            "source_version": "sha256:" + "2" * 64,
+            "product_scope_refs": ["product-group:roll-route"],
+            "instrument_execution_policy": freeze_instrument_execution_policy(
+                preset="basic",
+            ).manifest(),
+            "start_utc": "2024-01-01T00:00:00Z",
+            "end_utc": "2025-01-01T00:00:00Z",
+            "bar_end_timestamps": True,
+            "execution_price_basis": "open",
+            "execution_timing": "next_bar_open",
+            "fee_mode": "zero",
+            "initial_capital_major": capital,
+            "base_currency": "CNY",
+            "account_model": "one_account_per_venue",
+            "execution_model": "one_backtest_engine_per_run",
+            "shared_market_data": True,
+            "venues": [{
+                "name": "CFFEX", "account_type": "MARGIN", "oms_type": "HEDGING",
+                "starting_balances": [f"{capital} CNY"], "base_currency": "CNY",
+            }],
+            "strategy_venue_bindings": [{
+                "strategy_id": strategy_id,
+                "venue_ids": ["CFFEX"],
+                "product_scope_refs": ["product-group:roll-route"],
+            }],
+        },
+        feed_kind="bar",
+        adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+    )
+
+
 @pytest.mark.parametrize("factor_mode", ["incremental", "precomputed"])
 def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path, factor_mode):
     require_nautilus()
@@ -122,9 +167,10 @@ def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path, fa
     )
 
     execution_inputs = {}
+    execution_receipts = {}
     for uid, month in ((uid_old, "2403"), (uid_new, "2406")):
         target = tmp_path / f"contract-{month}"
-        stage_contract_minute_catalog(
+        execution_receipts[uid] = stage_contract_minute_catalog(
             sources[uid],
             target,
             contract_uid=uid,
@@ -171,6 +217,7 @@ def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path, fa
         execution_inputs=execution_inputs,
         execution_routes=routes,
         factor_mode=factor_mode,
+        execution_plan=_execution_plan("Roll-Route", factor_mode),
     )
 
     with (tmp_path / "reports" / "fills.csv").open(
@@ -197,6 +244,14 @@ def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path, fa
     assert result["bars"] == 24
     assert result["factor_precompute_passes"] == (1 if factor_mode == "precomputed" else 0)
     assert old_entry and old_close and new_entry
+    route_types = {
+        route["execution_instrument_id"]: route["execution_bar_type"]
+        for route in result["execution_route_provenance"]
+    }
+    assert route_types == {
+        "T2403.CFFEX": execution_receipts[uid_old].bar_type,
+        "T2406.CFFEX": execution_receipts[uid_new].bar_type,
+    }
     assert min(_timestamp_ns(row["ts_event"]) for row in new_entry) >= max(
         _timestamp_ns(row["ts_event"]) for row in old_close
     )
@@ -278,6 +333,7 @@ def test_bundle_adjusted_data_column_reaches_native_precompute_and_trading_engin
             output_dir=reports, max_bars=8, max_total_bars=16, batch_minutes=2,
             execution_inputs={str(contract_dir): ReplayInput(contract_dir, uid)},
             execution_routes=routes, factor_mode=factor_mode, trace_path=trace_path,
+            execution_plan=_execution_plan("Bundle-Adjusted-Column", factor_mode),
         )
         with (reports / "fills.csv").open(newline="", encoding="utf-8") as stream:
             fills = [tuple(row[field] for field in (
@@ -632,6 +688,7 @@ def test_bridge_factor_modes_consume_nautilus_adjusted_continuous_bars(
                 execution_inputs=execution_inputs, execution_routes=routes,
                 factor_mode=factor_mode, trace_path=trace_path,
                 adjustment_ratio_overrides=ratio_overrides,
+                execution_plan=_execution_plan("Adjusted-Signal", factor_mode),
             )
             trace = trace_path.read_text(encoding="utf-8")
             rows = [json.loads(line) for line in trace.splitlines()]

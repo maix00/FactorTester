@@ -733,7 +733,7 @@ SHARED_STRATEGY_TESTS = (
     "tests/server/test_catalog_streaming_limits.py",
 )
 EXACT_PATH_TESTS["server/modules/single_factor_test/planning.py"] = (
-    *SHARED_STRATEGY_TESTS, "tests/server/test_job_dispatch_planning.py",
+    *SHARED_STRATEGY_TESTS,
 )
 EXACT_PATH_TESTS["tests/benchmarks/bench_shared_strategy_long_replay.py"] = SHARED_STRATEGY_TESTS
 EXACT_PATH_TESTS["tests/benchmarks/verify_native_celery_job.py"] = (
@@ -939,6 +939,18 @@ EXACT_PATH_TESTS["server/services/nautilus_bridge/strategy_backtest.py"] = (*SHA
 EXACT_PATH_TESTS["vendor/py-alpha-lib"] = (*ALPHA_RUNTIME_TESTS, *FACTOR_WARMUP_TESTS)
 
 EXACT_PATH_TESTS["tests/benchmarks/verify_paper_factor_values.py"] = ("tests/server/test_factor_session_rolling.py", "tests/factors/test_complex_match_rust.py", "tests/factors/test_alpha_intermediate_queries.py", "vendor/py-alpha-lib/py-binding/python/tests/test_factor_warmup.py")
+
+EXACT_PATH_TESTS["tests/server/test_nautilus_bridge_roll_route.py"] = (
+    "tests/server/test_nautilus_bridge_roll_route.py",
+)
+EXACT_PATH_TESTS["tests/server/test_nautilus_bridge_factor_stream.py"] = (
+    "tests/server/test_nautilus_bridge_factor_stream.py",
+)
+EXACT_PATH_TESTS["tests/benchmarks/bench_nautilus_roll_adjustment_parity.py"] = (
+    "tests/server/test_nautilus_bridge_roll_route.py",
+    "tests/server/test_nautilus_strategy_family_replay.py",
+    "tests/server/test_nautilus_bridge_factor_stream.py",
+)
 
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -39,5 +39,7 @@ class ThresholdState:
             raise ValueError("thresholds must be non-negative")
         if self.exit > self.entry:
             raise ValueError("exit threshold must not exceed entry threshold")
+        if self.side_mode == "long_short_spread":
+            object.__setattr__(self, "side_mode", "long_short")
         if self.side_mode not in {"long_short", "long_only", "short_only"}:
             raise ValueError("invalid side_mode")

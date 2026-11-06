@@ -79,7 +79,6 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
     source = contract.get("source_adapter")
     if not isinstance(settings, dict) or not isinstance(source, dict):
         raise ValueError("NautilusTrader RunSpec is missing its frozen source/settings")
-
     portable = bool(run_spec.get("data_requirements"))
     if portable:
         from types import SimpleNamespace
@@ -263,6 +262,9 @@ def _strategy_execution_block(data: dict[str, Any], shared: Any) -> dict[str, An
         family = {
             "split_count": parameters.get("split_count", 0),
             "group_index": parameters.get("group_index", 0),
+            "screen_rule": parameters.get("screen_rule", "disabled"),
+            "screen_lower": parameters.get("screen_lower", 0.0),
+            "screen_upper": parameters.get("screen_upper", 0.0),
         }
         kind = "cross_sectional_group"
     else:

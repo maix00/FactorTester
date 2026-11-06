@@ -578,10 +578,10 @@ staging/RunSpec/集成测试 50 项通过，其中多 Bundle 预算与冲突覆�
 | 手续费、历史交易规则、持仓 offset、日结和保证金 | `vendor/nautilus_trader/crates/backtest/tests/integration/fee_model.rs`、`vendor/nautilus_trader/python/tests/unit/portfolio/test_portfolio.py` | `tests/server/test_nautilus_bridge_historical_fees.py`、`tests/server/test_nautilus_bridge_historical_rule_events.py`、`tests/server/test_nautilus_bridge_position_offsets.py`、`tests/server/test_nautilus_bridge_dmtm.py` |
 | 到期关闭与连续信号的物理合约换月 | `vendor/nautilus_trader/crates/execution/tests/integration/matching_engine.rs` 中的 expiry cases | `tests/server/test_nautilus_bridge_roll_route.py`：用真实 BacktestEngine 验证 `CONTRACT_EXPIRED` 关闭与换月先平旧仓、再开新仓；本地来源如何把最后交易日转成关闭时点仍需独立验收 |
 | Alpha 因子图、批量/增量 Rust 算子、warmup | `vendor/py-alpha-lib/py-binding/python/tests/test_batch_signal_term.py`、`test_factor_warmup.py`、`vendor/py-alpha-lib/alpha-algo/src/algo/factor_plan.rs` | `tests/server/test_nautilus_strategy_family_replay.py`、`tests/server/test_nautilus_factor_warmup.py` 及 `tests/factors/` 的 Alpha API 对照测试 |
-| 产品组、阈值策略、多策略共享因子和产品范围 | Alpha 上游覆盖因子/截面算子；策略意图属于 TradeResearch 语义 | `tests/server/test_nautilus_strategy_family_replay.py` 覆盖当前 group/threshold 路径；当前 Rust `FamilyStrategy::submit_target` 把目标限定为 `-1/0/1` 手，而旧 `basic_size_order` 按 `target_weight × ledger equity ÷ (price × multiplier)` 计算目标手数。组策略的目标权重、持仓政策、调仓触发、因子 sizing、等保证金/波动率 sizing 尚未逐项迁移和对照，不能仅凭当前真实引擎回放或 Nautilus 通用 Strategy 测试移除其行为合同 |
+| 产品组、阈值策略、多策略共享因子和产品范围 | Alpha 上游覆盖因子/截面算子；策略意图属于 TradeResearch 语义 | `tests/server/test_nautilus_strategy_family_replay.py` 覆盖当前 group/threshold 路径；Rust 已把默认等名义目标权重按 Nautilus 账户权益、执行 Bar 收盘、合约乘数与 Instrument 最小手数换算为原生数量，并与旧 T 合约 `floor_to_lot` 公式做了逐合约对照。正式计划现保留 group screen 参数。`position_policy`、`rebalance_trigger`、`inverse_volatility`、`factor_sizing`、`equal_margin`、分位数阈值和独立 entry/exit 因子角色仍未逐项迁移和对照，不能移除其旧行为合同 |
 | RunSpec、数据源节点/Bundle 身份、费用/资金配置拒绝规则 | 不属于 Nautilus 上游职责 | `tests/server/test_nautilus_bridge_config.py`、`test_nautilus_bridge_run_spec.py`、`test_nautilus_catalog_staging.py` |
 
-当前 RunSpec 对组策略持仓、调仓和分配字段仍标记为 unsupported；这是未完成的适配实现，不是旧功能已被等价替代。不得把目标仓位配置继续挡在配置入口，也不得在权重到原生手数、仓位政策、等价订单/成交和报告验收完成前退役旧执行路径。
+当前 RunSpec 对组策略持仓、调仓和非默认分配字段仍标记为 unsupported；默认等名义 sizing 的 Rust 执行支持不等于这些字段已完成冻结映射。不得把未迁移策略配置继续挡在配置入口，也不得在剩余策略参数、仓位状态、等价订单/成交和报告合同完成前退役旧执行路径。
 
 2026-11-05 新增的换月与合约关闭桥接测试分别先于旧测试删除提交：
 `52abdaefc`、`4ebd5bbe6`。旧 `tests/backtest/**` 与旧执行器删除尚未提交；
@@ -616,3 +616,15 @@ Job 的完整策略/费率/资金复现，也不覆盖跨 Bundle 或跨节点比
 验收后已撤销隔离凭据并删除本地副本。
 官方语义说明：
 [NautilusTrader Continuous Futures](https://nautilustrader.io/docs/latest/concepts/continuous_futures/)。
+
+2026-11-07 增量执行验收：原生扩展按一个 Cargo 作业、3 GiB target/RSS 上限构建；target 峰值
+3068 MiB、进程树 RSS 峰值 1306 MiB。真实 LocalCNFutures T/TL 主力序列与物理合约的
+4 组有界换月测试，以及 group/threshold、账户数量和增量/预计算对照共 62 项通过；另有
+3 项正式策略计划冻结测试通过。T/TL 各使用 14 个信号 Bar、42 个回放 Bar，覆盖 2403→2406
+换月和 GenerateMain 默认比例、结算价乘二的复合比例。每种因子模式各运行 3 次；所有组的
+Rust 因子 trace、物理合约下单顺序和成交完全一致，撮合前 Alpha 预计算一次并生成 14 行，
+事件增量模式无预计算且只进行一遍撮合回放。三样本 nearest-rank p95（OS page cache 未控制）
+为增量 34.2–125.5 ms、预计算 37.4–47.4 ms；进程峰值 RSS 为 1,093,795,840 字节。
+这是有界本地诊断输入，不是原 Manager Job 完整收益复现；上表列出的策略字段、跨 Bundle/
+跨节点比例输入和完整历史结果等价仍未验收。该验收使用了桥接层已有的两阶段预计算路径；
+它不是本轮新建的功能。
