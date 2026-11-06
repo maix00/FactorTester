@@ -1,6 +1,4 @@
 import pytest
-
-import pytest
 from server.services.nautilus_bridge.catalog_staging import _ns
 
 
@@ -36,11 +34,921 @@ def test_session_summary_keeps_aggregate_state_for_overlapping_contracts():
     assert (session.start_ns, session.end_ns, session.bar_count) == (0, 10_000, 10_000)
 
 
+def test_localcn_signal_scan_leaves_roll_ratio_inputs_to_manager(tmp_path):
+    from datetime import date, datetime
+    from zoneinfo import ZoneInfo
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from sources.LocalCNFutures import nautilus_catalog
+
+    old_uid, new_uid = "CFFEX|F|T|2403", "CFFEX|F|T|2406"
+    start_ns = int(datetime(2024, 1, 3, 9, 31, tzinfo=ZoneInfo("Asia/Shanghai")).timestamp() * 1e9)
+    source = tmp_path / "signal.parquet"
+    local_times = [datetime(2024, 1, 3, 9, minute) for minute in (31, 32, 33)]
+    timestamps_ms = [
+        int(item.replace(tzinfo=ZoneInfo("Asia/Shanghai")).timestamp() * 1000)
+        for item in local_times
+    ]
+    pq.write_table(pa.table({
+        "trade_time": pa.array(local_times, type=pa.timestamp("ns")),
+        "trade_timestamp": timestamps_ms,
+        "trading_day": [date(2024, 1, 3)] * 3,
+        "contract_uid": [old_uid, new_uid, new_uid],
+        "instrument_id": ["T2403", "T2406", "T2406"],
+        "open_price": [100.0, 200.0, 201.0], "highest_price": [101.0, 201.0, 202.0],
+        "lowest_price": [99.0, 199.0, 200.0], "close_price": [100.0, 200.0, 201.0],
+        "volume": [10.0, 10.0, 10.0], "open_interest": [100.0, 100.0, 100.0],
+    }), source)
+    selection = {
+        "source_path": str(source), "backing_product_name": "T.CFE",
+        "price_basis": "raw", "series_ref": "Product/Futures/ContinuousSeries/_products/T.CFE::primary_raw",
+    }
+    rows = list(nautilus_catalog._iter_signal_bar_groups(
+        (selection,), start_ns=start_ns, end_ns=start_ns + 120_000_000_000,
+        backward_factors={},
+    ))
+    assert len(rows) == 3
+    assert [item[0].contract_uid for item in rows] == [old_uid, new_uid, new_uid]
+    assert all(item[0].continuous_product == selection["series_ref"] for item in rows)
+    assert all(not hasattr(item[0], "roll_adjustment_inputs") for item in rows)
+
+
+def test_localcn_history_prefetch_reads_session_index_and_skips_partial_day(tmp_path):
+    from datetime import date, datetime
+    from zoneinfo import ZoneInfo
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from sources.LocalCNFutures import nautilus_catalog
+    from traderesearch_data.nautilus import (
+        CatalogHistoryRequirement, CatalogLoadRequest, CatalogStagingRequest,
+    )
+
+    source = tmp_path / "history.parquet"
+    timestamps = []
+    days = []
+    for day_number in range(1, 6):
+        for minute in (31, 32, 33):
+            instant = datetime(2024, 1, day_number, 9, minute, tzinfo=ZoneInfo("Asia/Shanghai"))
+            timestamps.append(int(instant.timestamp() * 1000))
+            days.append(date(2024, 1, day_number))
+    pq.write_table(pa.table({
+        "trade_timestamp": timestamps,
+        "trading_day": pa.array(days, type=pa.date32()),
+    }), source, row_group_size=3)
+
+    performance_start_ns = int(
+        datetime(2024, 1, 5, 9, 32, tzinfo=ZoneInfo("Asia/Shanghai")).timestamp() * 1e9
+    )
+    request = CatalogLoadRequest(
+        source_key="LocalCNFuturesContractMIN1", frequency="MIN1",
+        bundle_id="Local", bundle_version="test",
+        bundle_fingerprint="sha256:" + "a" * 64,
+        member_id="LocalCNFuturesContractMIN1", related_members=(),
+        staging_requests=(CatalogStagingRequest(("signal:T",), role="signal"),),
+        start_utc="2024-01-05T01:32:00Z", end_utc="2024-01-06T00:00:00Z",
+        start_ns=performance_start_ns,
+        end_ns=performance_start_ns + 86_400_000_000_000,
+        target_root=tmp_path / "staged", signal_member_id="LocalCNFuturesMIN1",
+        performance_start_ns=performance_start_ns,
+        history_requirement=CatalogHistoryRequirement(source_bars=2, trading_days=1),
+    )
+
+    start_ns = nautilus_catalog._signal_history_start(str(source), request=request)
+    expected = int(
+        datetime(2024, 1, 3, 9, 30, tzinfo=ZoneInfo("Asia/Shanghai")).timestamp() * 1e9
+    )
+    assert start_ns == expected
+
+
+def test_localcn_term_curve_catalog_is_source_bound_and_uses_daily_close_asof(tmp_path):
+    from datetime import date, datetime
+    from types import SimpleNamespace
+    from zoneinfo import ZoneInfo
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from sources.LocalCNFutures import nautilus_catalog
+    from traderesearch_data.nautilus import (
+        CatalogLoadRequest, CatalogStagingRequest, SignalCatalogRef,
+    )
+
+    from tests.nautilus_runtime import require_nautilus
+    require_nautilus()
+
+    source = tmp_path / "term_structure.parquet"
+    pq.write_table(pa.table({
+        "PRODUCT": ["T.CFE"] * 4,
+        "TRADING_DAY": pa.array([
+            date(2024, 1, 2), date(2024, 1, 2),
+            date(2024, 1, 3), date(2024, 1, 3),
+        ], type=pa.date32()),
+        "TERM_RANK": [0, 1, 0, 1],
+        "DAYS_TO_MATURITY": [30.0, 90.0, 30.0, 90.0],
+        "CLOSE": [103.0, 101.0, 105.0, 102.0],
+        "VWAP": [102.0, 100.0, 104.0, 101.0],
+    }), source)
+    bundle_fingerprint = "sha256:" + "a" * 64
+    start_ns = int(datetime(2024, 1, 3, 9, tzinfo=ZoneInfo("Asia/Shanghai")).timestamp() * 1e9)
+    end_ns = int(datetime(2024, 1, 4, 0, tzinfo=ZoneInfo("Asia/Shanghai")).timestamp() * 1e9)
+    request = CatalogLoadRequest(
+        source_key="LocalCNFuturesContractMIN1", frequency="MIN1",
+        bundle_id="Local", bundle_version="1", bundle_fingerprint=bundle_fingerprint,
+        member_id="LocalCNFuturesContractMIN1",
+        related_members=("FieldHistory:market_rules:exchange", "LocalCNFuturesContractDAY1"),
+        staging_requests=(CatalogStagingRequest(("signal:T",), role="signal"),),
+        start_utc="2024-01-03T01:00:00Z", end_utc="2024-01-03T16:00:00Z",
+        start_ns=start_ns, end_ns=end_ns, target_root=tmp_path / "staging",
+        signal_member_id="LocalCNFuturesMIN1", term_columns=("VWAP", "CLOSE"),
+        source_authority="install-ref", source_manager_id="manager",
+        source_node_id="node", source_installation_ref="install-ref",
+    )
+    signal = SignalCatalogRef(
+        authority="install-ref", bundle_id="Local", member_id="LocalCNFuturesMIN1",
+        series_ref="Product/Futures/ContinuousSeries/_products/T.CFE::primary_raw",
+        product_ref="install-ref/Local@1/LocalCNFuturesMIN1/T.CFE::primary_raw",
+        source_product_ref="Product/Futures/CNFutures/_products/T.CFE",
+        instrument_id="SIG-T.CFFEX", catalog_dir=tmp_path / "signal",
+        bar_type="SIG-T.CFFEX-1-MINUTE-LAST-EXTERNAL", price_basis="raw",
+        bundle_version="1", bundle_fingerprint=bundle_fingerprint,
+        source_manager_id="manager", source_node_id="node",
+        source_installation_ref="install-ref",
+    )
+    product = SimpleNamespace(
+        trading_day_sessions="09:00-15:00", trading_day_close_time="15:00",
+        night_session="", get_term_structure_path=lambda: str(source),
+    )
+
+    ref = nautilus_catalog._stage_term_curve_catalog(
+        request, {"backing_product_name": "T.CFE"}, signal,
+        product, tmp_path / "curve-catalog",
+    )
+
+    assert ref.product_ref == signal.product_ref
+    assert ref.source_product_ref == signal.source_product_ref
+    assert (ref.authority, ref.bundle_id, ref.bundle_version, ref.member_id) == (
+        "install-ref", "Local", "1", "LocalCNFuturesContractDAY1",
+    )
+    assert ref.node_id == "node" and ref.manager_id == "manager"
+    assert ref.columns == ("VWAP", "CLOSE")
+    assert ref.count == 4  # two daily closes, one event per requested curve column
+    assert ref.last_available_ns > ref.first_available_ns
+    receipt = ref.replay_input()["receipt"]
+    assert len(receipt["catalog_files"]) == 1
+    assert receipt["catalog_files"][0]["sha256"]
+
+
+def test_typed_signal_calendar_and_run_inputs_keep_series_and_physical_routes_distinct(tmp_path):
+    import json
+    from traderesearch_data.nautilus import (
+        CatalogMemberRef, CatalogSet, ExecutionRouteRef, SignalCatalogRef,
+    )
+    from server.services.nautilus_bridge.catalog_staging import build_run_spec_session_calendar
+    from server.services.nautilus_bridge.strategy_backtest import _catalog_set_inputs
+
+    physical_dir = tmp_path / "contract"
+    physical_dir.mkdir()
+    physical = CatalogMemberRef(
+        authority="Local", bundle_id="Local", member_id="LocalCNFuturesContractMIN1",
+        product_ref="Local/LocalCNFuturesContractMIN1@1/T.CFE",
+        source_product_ref="Product/Futures/CNFutures/_products/T.CFE",
+        contract_uid="CFFEX|F|T|2403", catalog_dir=physical_dir,
+        bar_type="T2403.CFFEX-1-MINUTE-LAST-EXTERNAL", source_revision="physical-rev",
+    )
+    signals = []
+    routes = []
+    for variant in ("primary_raw", "primary_causal_back_adjusted"):
+        product_ref = f"Local/LocalCNFuturesMIN1@1/T.CFE/{variant}"
+        series_ref = f"Product/Futures/CNFutures/_products/T.CFE/_series/{variant}"
+        folder = tmp_path / variant
+        folder.mkdir()
+        receipt = {
+            "signal_product_ref": product_ref, "series_ref": series_ref,
+            "price_basis": "raw" if variant.endswith("raw") else "causal_back_adjusted",
+            "selected_count": 2, "selected_clock_sha256": "a" * 64,
+            "session_summaries": [{"trading_day": "2024-01-02", "start_ns": 1,
+                                   "end_ns": 3, "bar_count": 2}],
+            "route_observations": [{"contract_uid": "CFFEX|F|T|2403",
+                                    "effective_at_ns": 2, "observed_at_ns": 3,
+                                    "mapping_ref": "mapping"}],
+        }
+        (folder / "factor_tester_signal_catalog_receipt.json").write_text(
+            json.dumps(receipt), encoding="utf-8",
+        )
+        signal = SignalCatalogRef(
+            authority="Local", bundle_id="Local", member_id="LocalCNFuturesMIN1",
+            series_ref=series_ref, product_ref=product_ref,
+            source_product_ref="Product/Futures/CNFutures/_products/T.CFE",
+            instrument_id=f"SIG-{variant}.CFFEX", catalog_dir=folder,
+            bar_type=f"SIG-{variant}.CFFEX-1-MINUTE-LAST-EXTERNAL",
+            price_basis=receipt["price_basis"], source_revision=f"signal-{variant}",
+        )
+        signals.append(signal)
+        routes.append(ExecutionRouteRef(
+            signal_ref=signal, execution_ref=physical, effective_at_ns=2,
+            observed_at_ns=3, mapping_ref="mapping",
+            availability_basis="first_bar_observation",
+        ))
+    catalogs = CatalogSet((physical,), tuple(signals), tuple(routes))
+    calendar = build_run_spec_session_calendar(catalogs=catalogs)
+    assert calendar.sessions[0].bar_count == 2
+
+    inputs, execution_inputs, route_rows, _ = _catalog_set_inputs(catalogs)
+    assert len(inputs) == 2
+    assert len(execution_inputs) == 1
+    assert len(route_rows) == 2
+    assert {row["identity"]["execution_contract_uid"] for row in route_rows} == {
+        "CFFEX|F|T|2403",
+    }
+
+    altered = tmp_path / "primary_raw" / "factor_tester_signal_catalog_receipt.json"
+    bad_receipt = json.loads(altered.read_text())
+    bad_receipt["route_observations"][0]["mapping_ref"] = "different"
+    altered.write_text(json.dumps(bad_receipt), encoding="utf-8")
+    with pytest.raises(ValueError, match="route observations differ"):
+        _catalog_set_inputs(catalogs)
+
+
 def test_catalog_window_timestamp_is_utc():
     assert _ns("2024-01-02T00:00:00Z") == 1704153600000000000
 
 
-@pytest.mark.parametrize("selected", ["CFFEX|F|T|2403", "Product/Futures/CNFutures/_products/T.CFE"])
+def test_precomputed_series_adjustment_policies_follow_source_semantics():
+    from sources.LocalCNFutures.nautilus_catalog import _adjustment_policy_for_series
+    from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
+
+    assert _adjustment_policy_for_series("front_adjusted_future_dependent") == (
+        ContinuousAdjustmentPolicy.default()
+    )
+    assert _adjustment_policy_for_series("causal_back_adjusted") == (
+        ContinuousAdjustmentPolicy.causal()
+    )
+    assert _adjustment_policy_for_series("raw") == ContinuousAdjustmentPolicy.raw()
+    with pytest.raises(ValueError, match="unsupported signal adjustment basis"):
+        _adjustment_policy_for_series("untyped_adjustment")
+
+
+def test_signal_scan_is_columnar_bounded_and_applies_causal_contract_factor(tmp_path, monkeypatch):
+    from datetime import date, datetime, timezone
+    from decimal import Decimal
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from sources.LocalCNFutures import nautilus_catalog
+
+    source = tmp_path / "T.CFE.parquet"
+    local_times = [datetime(2024, 1, 2, 9, minute) for minute in (1, 2, 3)]
+    timestamps = [int(item.replace(tzinfo=timezone.utc).timestamp() * 1000) for item in local_times]
+    # These labels are exchange-local wall times. The UTC-equivalent raw value
+    # is 8 hours earlier than the naïve timestamp interpreted as UTC.
+    timestamps = [value - 8 * 60 * 60 * 1000 for value in timestamps]
+    pq.write_table(pa.table({
+        "trade_time": pa.array(local_times, type=pa.timestamp("ns")),
+        "trade_timestamp": pa.array(timestamps, type=pa.int64()),
+        "trading_day": pa.array([date(2024, 1, 2)] * 3, type=pa.date32()),
+        "contract_uid": ["CFFEX|F|T|2403", "CFFEX|F|T|2403", "CFFEX|F|T|2406"],
+        "instrument_id": ["T2403", "T2403", "T2406"],
+        "open_price": [100.0, 101.0, 102.0],
+        "highest_price": [101.0, 102.0, 103.0],
+        "lowest_price": [99.0, 100.0, 101.0],
+        "close_price": [100.5, 101.5, 102.5],
+        "volume": [1, 2, 3], "open_interest": [10.0, 11.0, 12.0],
+        "adjustment_mul": [0.5, 0.5, 0.5], "adjustment_add": [0.0, 0.0, 0.0],
+    }), source, row_group_size=2)
+    monkeypatch.setattr("sources.LocalCNFutures.CNFutures.data_dir_min", str(tmp_path))
+    selection = nautilus_catalog._signal_selection(
+        "Product/Futures/CNFutures/_products/T.CFE/_series/primary_causal_back_adjusted"
+    )
+    start_ns = timestamps[0] * 1_000_000
+    end_ns = timestamps[-1] * 1_000_000
+    bars = list(nautilus_catalog._iter_signal_bars(
+        selection, start_ns=start_ns, end_ns=end_ns,
+        backward_factors={"T.CFE": {
+            "CFFEX|F|T|2403": (
+                (date(2024, 1, 2),),
+                ((date(2024, 1, 2), date(2024, 1, 2), Decimal("1")),),
+            ),
+            "CFFEX|F|T|2406": (
+                (date(2024, 1, 2),),
+                ((date(2024, 1, 2), date(2024, 1, 2), Decimal("2")),),
+            ),
+        }},
+    ))
+    assert [bar.contract_uid for bar in bars] == [
+        "CFFEX|F|T|2403", "CFFEX|F|T|2403", "CFFEX|F|T|2406",
+    ]
+    assert [bar.close for bar in bars] == [Decimal("100.5"), Decimal("101.5"), Decimal("205.0")]
+    assert [bar.continuous_product for bar in bars] == [selection["series_ref"]] * 3
+    window_bars = list(nautilus_catalog._iter_signal_bars(
+        selection, start_ns=timestamps[1] * 1_000_000,
+        end_ns=timestamps[-1] * 1_000_000,
+        backward_factors={"T.CFE": {
+            "CFFEX|F|T|2403": ((date(2024, 1, 2),), (
+                (date(2024, 1, 2), date(2024, 1, 2), Decimal("1")),)),
+            "CFFEX|F|T|2406": ((date(2024, 1, 2),), (
+                (date(2024, 1, 2), date(2024, 1, 2), Decimal("2")),)),
+        }},
+    ))
+    assert [bar.row_number for bar in window_bars] == [2, 3]
+
+    raw_selection = dict(
+        selection, price_basis="raw",
+        series_ref="Product/Futures/ContinuousSeries/_products/T.CFE::primary_raw",
+    )
+    causal_selection = dict(
+        selection,
+        series_ref=(
+            "Product/Futures/ContinuousSeries/_products/"
+            "T.CFE::primary_causal_back_adjusted"
+        ),
+    )
+    import pyarrow.parquet as parquet_module
+    original_parquet_file = parquet_module.ParquetFile
+    opened_files = []
+
+    def counted_parquet_file(path, *args, **kwargs):
+        opened_files.append(str(path))
+        return original_parquet_file(path, *args, **kwargs)
+
+    monkeypatch.setattr(parquet_module, "ParquetFile", counted_parquet_file)
+    grouped_rows = list(nautilus_catalog._iter_signal_bar_groups(
+        (raw_selection, causal_selection),
+        start_ns=start_ns, end_ns=end_ns,
+        backward_factors={"T.CFE": {
+            "CFFEX|F|T|2403": ((date(2024, 1, 2),), (
+                (date(2024, 1, 2), date(2024, 1, 2), Decimal("1")),)),
+            "CFFEX|F|T|2406": ((date(2024, 1, 2),), (
+                (date(2024, 1, 2), date(2024, 1, 2), Decimal("2")),)),
+        }},
+    ))
+    assert len(opened_files) == 1
+    assert len(grouped_rows) == 3 and all(len(row) == 2 for row in grouped_rows)
+    assert [row[0].close for row in grouped_rows] == [
+        Decimal("100.5"), Decimal("101.5"), Decimal("102.5"),
+    ]
+    assert [row[1].close for row in grouped_rows] == [
+        Decimal("100.5"), Decimal("101.5"), Decimal("205.0"),
+    ]
+    assert [row[0].row_number for row in grouped_rows] == [1, 2, 3]
+    assert [row[0].continuous_product for row in grouped_rows] == [
+        raw_selection["series_ref"],
+    ] * 3
+    assert [row[1].continuous_product for row in grouped_rows] == [
+        causal_selection["series_ref"],
+    ] * 3
+
+    front_selection = nautilus_catalog._signal_selection(
+        "Product/Futures/CNFutures/_products/T.CFE/_series/primary_adjusted"
+    )
+    front_bars = list(nautilus_catalog._iter_signal_bars(
+        front_selection, start_ns=start_ns, end_ns=end_ns,
+        backward_factors={},
+    ))
+    assert front_selection["price_basis"] == "front_adjusted_future_dependent"
+    assert [row.close for row in front_bars] == [
+        Decimal("50.25"), Decimal("50.75"), Decimal("51.25"),
+    ]
+
+
+def test_canonical_series_product_path_retains_parent_source_provenance(tmp_path, monkeypatch):
+    from sources.LocalCNFutures import CNFutures as source
+    from sources.LocalCNFutures import nautilus_catalog
+
+    (tmp_path / "T_S.CFE.parquet").touch()
+    monkeypatch.setattr(source, "data_dir_min", str(tmp_path))
+
+    selection = nautilus_catalog._signal_selection(
+        "Product/Futures/ContinuousSeries/_products/T.CFE::secondary_raw",
+    )
+
+    assert selection["series_ref"] == (
+        "Product/Futures/ContinuousSeries/_products/T.CFE::secondary_raw"
+    )
+    assert selection["source_product_ref"] == (
+        "Product/Futures/CNFutures/_products/T.CFE"
+    )
+    assert selection["backing_product_name"] == "T_S.CFE"
+    assert selection["source_path"] == str(tmp_path / "T_S.CFE.parquet")
+
+
+def test_dual_plane_staging_keeps_series_refs_and_shares_one_physical_catalog(
+    tmp_path, monkeypatch,
+):
+    import json
+    from types import SimpleNamespace
+    from sources.LocalCNFutures import nautilus_catalog
+    from traderesearch_data.nautilus import (
+        CatalogHistoryRequirement, CatalogLoadRequest, CatalogStagingRequest, CatalogSet,
+    )
+
+    (tmp_path / "T.CFE.parquet").touch()
+    paths = (
+        "Product/Futures/CNFutures/_products/T.CFE/_series/primary_raw",
+        "Product/Futures/CNFutures/_products/T.CFE/_series/primary_causal_back_adjusted",
+    )
+    selections = {
+        paths[0]: {
+            "source_product_ref": "Product/Futures/CNFutures/_products/T.CFE",
+            "backing_product_name": "T.CFE", "series_ref": paths[0],
+            "price_basis": "raw", "source_path": str(tmp_path / "T.CFE.parquet"),
+        },
+        paths[1]: {
+            "source_product_ref": "Product/Futures/CNFutures/_products/T.CFE",
+            "backing_product_name": "T.CFE", "series_ref": paths[1],
+            "price_basis": "causal_back_adjusted", "source_path": str(tmp_path / "T.CFE.parquet"),
+        },
+    }
+    monkeypatch.setattr(nautilus_catalog, "_signal_selection", selections.__getitem__)
+    monkeypatch.setattr(nautilus_catalog, "_backward_adjustments", lambda products: {"T.CFE": {}})
+    signal_ranges = []
+    monkeypatch.setattr(nautilus_catalog, "_signal_history_start", lambda _source, *, request: 75)
+    monkeypatch.setattr(
+        nautilus_catalog, "_iter_signal_bar_groups",
+        lambda selections, **kwargs: signal_ranges.append(kwargs["start_ns"]) or iter(()),
+    )
+    signal_budgets = []
+    def stage_signal_group(_source, requests, _bar_rows, **kwargs):
+        signal_budgets.append(kwargs["max_total_bars"])
+        receipts = []
+        for index, write_request in enumerate(requests, start=1):
+            write_request.target_dir.mkdir()
+            receipts.append(SimpleNamespace(
+                selected_count=2,
+                instrument_id=f"SIGNAL-{index}.SIGNAL",
+                bar_type=f"SIGNAL-{index}.SIGNAL-1-MINUTE-LAST-EXTERNAL",
+                price_basis=write_request.price_basis, source_sha256="signal-sha",
+                adjustment_policy=write_request.adjustment_policy,
+                route_observations=({
+                    "contract_uid": "CFFEX|F|T|2403", "effective_at_ns": 100,
+                    "observed_at_ns": 120, "mapping_ref": f"mapping-{index}",
+                },),
+            ))
+        return tuple(receipts)
+    monkeypatch.setattr(
+        nautilus_catalog, "stage_signal_minute_catalog_group", stage_signal_group,
+    )
+    physical_budgets = []
+    physical_starts = []
+    def stage_physical(request, contracts):
+        physical_budgets.append(request.max_input_bars)
+        physical_starts.append(request.start_ns)
+        result = {}
+        target = request.target_root / "CFFEX_F_T_2403"
+        target.mkdir()
+        (target / "factor_tester_catalog_receipt.json").write_text(json.dumps({
+            "contract_uid": contracts[0], "bar_type": "T2403.CFFEX-1-MINUTE-LAST-EXTERNAL",
+            "source_sha256": "physical-sha",
+        }))
+        result[contracts[0]] = {"catalog_dir": str(target), "contract_uid": contracts[0]}
+        return result
+    monkeypatch.setattr(nautilus_catalog, "_stage_contract_catalogs", stage_physical)
+
+    request = CatalogLoadRequest(
+        source_key="LocalCNFuturesContractMIN1", frequency="MIN1",
+        bundle_id="Local", bundle_version="1", bundle_fingerprint="sha256:" + "a" * 64,
+        member_id="LocalCNFuturesContractMIN1", signal_member_id="LocalCNFuturesMIN1",
+        related_members=("FieldHistory:market_rules:exchange",),
+        staging_requests=(
+            CatalogStagingRequest(paths, role="signal"),
+            CatalogStagingRequest(("CFFEX|F|T|2403",), role="execution"),
+        ),
+        start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
+        start_ns=100, end_ns=10_000, performance_start_ns=5_000,
+        history_requirement=CatalogHistoryRequirement(source_bars=1),
+        target_root=tmp_path / "catalogs", max_input_bars=6,
+    )
+    result = nautilus_catalog.stage_catalogs(request)
+    assert isinstance(result, CatalogSet)
+    assert len(result.signal_refs) == 2
+    assert len(set(result.products())) == 2
+    assert len(result.refs) == 1
+    assert len(result.execution_routes) == 2
+    assert result.execution_routes[0].execution_ref is result.execution_routes[1].execution_ref
+    assert signal_budgets == [6]
+    assert physical_budgets == [2]
+    assert signal_ranges == [75]
+    assert physical_starts == [5_000]
+
+
+def test_same_named_series_from_different_nodes_keep_distinct_source_identity(tmp_path):
+    from traderesearch_data.nautilus import (
+        CatalogMemberRef, CatalogSet, ExecutionRouteRef, SignalCatalogRef,
+    )
+
+    series_path = "Product/Futures/ContinuousSeries/_products/T.CFE::primary_raw"
+    signals = []
+    physical_refs = []
+    routes = []
+    for node in ("node-a", "node-b"):
+        signal_dir = tmp_path / node / "signal"
+        physical_dir = tmp_path / node / "physical"
+        signal_dir.mkdir(parents=True)
+        physical_dir.mkdir()
+        signal = SignalCatalogRef(
+            authority=node, bundle_id="Local", member_id="LocalCNFuturesMIN1",
+            series_ref=series_path, product_ref=f"{node}/Local/{series_path}",
+            source_product_ref="Product/Futures/CNFutures/_products/T.CFE",
+            instrument_id=f"SIG-{node}.CFFEX", catalog_dir=signal_dir,
+            bar_type=f"SIG-{node}.CFFEX-1-MINUTE-LAST-EXTERNAL",
+            price_basis="raw", source_revision=f"signal-{node}",
+        )
+        physical = CatalogMemberRef(
+            authority=node, bundle_id="Local", member_id="LocalCNFuturesContractMIN1",
+            product_ref=f"{node}/Local/physical/T.CFE",
+            source_product_ref="Product/Futures/CNFutures/_products/T.CFE",
+            contract_uid="CFFEX|F|T|2403", catalog_dir=physical_dir,
+            bar_type=f"T2403-{node}.CFFEX-1-MINUTE-LAST-EXTERNAL",
+            source_revision=f"physical-{node}",
+        )
+        signals.append(signal)
+        physical_refs.append(physical)
+        routes.append(ExecutionRouteRef(
+            signal_ref=signal, execution_ref=physical, effective_at_ns=100,
+            observed_at_ns=120, mapping_ref=f"mapping-{node}",
+            availability_basis="first_bar_observation",
+        ))
+
+    catalog_set = CatalogSet(tuple(physical_refs), tuple(signals), tuple(routes))
+    assert len(catalog_set.signal_refs) == 2
+    assert len(catalog_set.refs) == 2
+    assert len(set(catalog_set.products())) == 2
+    assert {catalog_set.route_at(signal.product_ref, 120).execution_ref.authority
+            for signal in signals} == {"node-a", "node-b"}
+
+
+def test_portable_catalog_binding_selects_one_exact_offer_for_a_shared_product_path(
+    monkeypatch, tmp_path,
+):
+    from dataclasses import asdict, replace
+    from types import SimpleNamespace
+    from server.services.nautilus_bridge import catalog_staging
+    from sources.registry import installed_bundles
+    from traderesearch_data.bundles import bundle_content_fingerprint
+    from traderesearch_data.execution import BundleInstallation
+
+    base = installed_bundles()[0]
+    member = next(item for item in base.members if item.id == "LocalCNFuturesContractMIN1")
+    member = replace(member, integrations=(
+        ("nautilus_catalog", "example.catalog:stage"),
+        ("nautilus_signal_member", "sources.LocalCNFutures.nautilus_catalog:signal_member_id"),
+    ))
+    bundle = replace(base, members=tuple(
+        member if item.id == member.id else item for item in base.members
+    ))
+    decoy = replace(bundle, bundle_id=f"{bundle.bundle_id}-other")
+    monkeypatch.setattr(catalog_staging, "installed_bundles", lambda: (decoy, bundle))
+    captured = []
+
+    def stage(request):
+        captured.append(request)
+        return "staged"
+
+    real_import = catalog_staging.import_module
+
+    def activate(name):
+        if name == "example.catalog":
+            return SimpleNamespace(stage=stage)
+        return real_import(name)
+
+    monkeypatch.setattr(catalog_staging, "import_module", activate)
+    installation = BundleInstallation(
+        authority="manager-a", node_id="node-a", installation_id="install-a",
+        bundle_id=bundle.bundle_id, bundle_version=bundle.version,
+        bundle_fingerprint=bundle_content_fingerprint(bundle), owner="alice",
+    )
+    product_path = "Product/Futures/CNFutures/_products/T.CFE"
+    binding = {
+        "target": {"manager_id": "manager-a", "node_id": "node-a"},
+        "inputs": [{
+            "requirement": {"product_ref": product_path},
+            "offer": {"installation": asdict(installation)},
+            "source_ref": installation.source_ref(member.id),
+            "runtime_adapter": {"member_key": member.id, "frequency": "MIN1"},
+        }],
+    }
+
+    assert catalog_staging.stage_run_spec_catalogs(
+        staging_requests=[
+            {"role": "signal", "paths": [product_path]},
+            {"role": "execution", "paths": [product_path]},
+        ],
+        source_key=member.id, frequency="MIN1",
+        start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
+        target_root=tmp_path, execution_binding=binding,
+    ) == "staged"
+    assert len(captured) == 1
+    assert captured[0].bundle_id == installation.bundle_id
+    assert captured[0].source_authority == installation.installation_ref
+    with pytest.raises(ValueError, match="cover exactly the frozen catalog paths"):
+        catalog_staging.stage_run_spec_catalogs(
+            staging_requests=[{"role": "signal", "paths": ["another-product"]}],
+            source_key=member.id, frequency="MIN1",
+            start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
+            target_root=tmp_path, execution_binding=binding,
+        )
+    assert len(captured) == 1
+
+
+def test_portable_catalog_binding_rejects_cross_node_source_mix():
+    from dataclasses import asdict
+    from server.services.nautilus_bridge.catalog_staging import _bound_source_inputs
+    from traderesearch_data.execution import BundleInstallation
+
+    installation = BundleInstallation(
+        authority="manager-a", node_id="node-b", installation_id="install-b",
+        bundle_id="Local", bundle_version="1", bundle_fingerprint="sha256:" + "a" * 64,
+        owner="alice",
+    )
+    binding = {
+        "target": {"manager_id": "manager-a", "node_id": "node-a"},
+        "inputs": [{
+            "requirement": {"product_ref": "product-a"},
+            "offer": {"installation": asdict(installation)},
+            "runtime_adapter": {"member_key": "LocalCNFuturesContractMIN1", "frequency": "MIN1"},
+            "source_ref": installation.source_ref("LocalCNFuturesContractMIN1"),
+        }],
+    }
+    with pytest.raises(ValueError, match="another execution node"):
+        _bound_source_inputs(binding, frequency="MIN1")
+
+
+def test_portable_catalog_binding_rejects_installations_from_different_owners():
+    from dataclasses import asdict
+    from server.services.nautilus_bridge.catalog_staging import _bound_source_inputs
+    from traderesearch_data.execution import BundleInstallation
+
+    installations = [
+        BundleInstallation(
+            authority="manager-a", node_id="node-a", installation_id=f"install-{owner}",
+            bundle_id="Local", bundle_version="1", bundle_fingerprint="sha256:" + "a" * 64,
+            owner=owner,
+        )
+        for owner in ("alice", "bob")
+    ]
+    binding = {
+        "target": {"manager_id": "manager-a", "node_id": "node-a"},
+        "inputs": [{
+                "requirement": {"product_ref": f"product-{index}"},
+            "offer": {"installation": asdict(installation)},
+            "runtime_adapter": {"member_key": "LocalCNFuturesContractMIN1", "frequency": "MIN1"},
+            "source_ref": installation.source_ref("LocalCNFuturesContractMIN1"),
+            } for index, installation in enumerate(installations)],
+    }
+    with pytest.raises(ValueError, match="different owners"):
+        _bound_source_inputs(binding, frequency="MIN1")
+
+
+@pytest.mark.parametrize("duplicate_contract", [False, True])
+def test_portable_staging_groups_multiple_bundle_sources_and_shares_bar_budget(
+    monkeypatch, tmp_path, duplicate_contract,
+):
+    import json
+    from dataclasses import asdict, replace
+    from types import SimpleNamespace
+    from server.services.nautilus_bridge import catalog_staging
+    from sources.registry import installed_bundles
+    from traderesearch_data.bundles import bundle_content_fingerprint
+    from traderesearch_data.execution import BundleInstallation
+    from traderesearch_data.nautilus import (
+        CatalogMemberRef, CatalogSet, ExecutionRouteRef, SignalCatalogRef,
+    )
+
+    base = installed_bundles()[0]
+    member = next(item for item in base.members if item.id == "LocalCNFuturesContractMIN1")
+    other_member = replace(member, id="AlternateCNFuturesMIN1")
+    integration = (
+        ("nautilus_catalog", "example.catalog:stage"),
+        ("nautilus_signal_member", "sources.LocalCNFutures.nautilus_catalog:signal_member_id"),
+    )
+    member_a = replace(member, integrations=integration)
+    member_b = replace(other_member, integrations=integration)
+    bundle_a = replace(base, bundle_id="SourceA", version="1", members=tuple(
+        member_a if item.id == member.id else item for item in base.members
+    ))
+    bundle_b = replace(base, bundle_id="SourceB", version="1", members=tuple(
+        member_b if item.id == member.id else item for item in base.members
+    ))
+    monkeypatch.setattr(catalog_staging, "installed_bundles", lambda: (bundle_a, bundle_b))
+
+    calls = []
+
+    def stage(request):
+        calls.append(request)
+        signal_member_id = request.signal_member_id
+        authority = request.source_authority
+        physical_refs, signal_refs, routes = [], [], []
+        signal_paths = next(item.paths for item in request.staging_requests
+                            if item.role == "signal")
+        for index, path in enumerate(signal_paths):
+            suffix = path.rsplit("/", 1)[-1]
+            uid = (
+                f"CFFEX|F|{'T' if index == 0 else 'TL'}|2403"
+                if duplicate_contract
+                else f"CFFEX|F|{request.source_key}|{index + 1:04d}"
+            )
+            signal_dir = request.target_root / "signals" / suffix
+            physical_dir = request.target_root / "physical" / suffix
+            signal_dir.mkdir(parents=True)
+            physical_dir.mkdir(parents=True)
+            product_ref = (
+                f"{authority}/{request.bundle_id}@{request.bundle_version}/"
+                f"{signal_member_id}/{path}"
+            )
+            series_ref = f"{path}/_series/primary_causal_back_adjusted"
+            signal_receipt = {
+                "signal_product_ref": product_ref, "series_ref": series_ref,
+                "price_basis": "causal_back_adjusted", "selected_count": 3,
+            }
+            physical_bar_type = f"{uid}.CFFEX-1-MINUTE-LAST-EXTERNAL"
+            (signal_dir / "factor_tester_signal_catalog_receipt.json").write_text(
+                json.dumps(signal_receipt), encoding="utf-8",
+            )
+            (physical_dir / "factor_tester_catalog_receipt.json").write_text(
+                json.dumps({"contract_uid": uid, "selected_count": 2}), encoding="utf-8",
+            )
+            signal = SignalCatalogRef(
+                authority=authority, bundle_id=request.bundle_id,
+                member_id=signal_member_id, series_ref=series_ref,
+                product_ref=product_ref, source_product_ref=path,
+                instrument_id=f"SIG-{request.source_key}-{index}.CFFEX",
+                catalog_dir=signal_dir, bar_type=f"SIG-{request.source_key}-{index}-1-MINUTE",
+                price_basis="causal_back_adjusted", source_revision=f"signal-{suffix}",
+            )
+            physical = CatalogMemberRef(
+                authority=authority, bundle_id=request.bundle_id,
+                member_id=request.member_id,
+                product_ref=(
+                    f"{authority}/{request.bundle_id}@{request.bundle_version}/"
+                    f"{request.member_id}/{path}"
+                ),
+                source_product_ref=path, contract_uid=uid,
+                catalog_dir=physical_dir, bar_type=physical_bar_type,
+                source_revision=f"physical-{suffix}",
+            )
+            signal_refs.append(signal)
+            physical_refs.append(physical)
+            routes.append(ExecutionRouteRef(
+                signal_ref=signal, execution_ref=physical,
+                effective_at_ns=100, observed_at_ns=100,
+                mapping_ref=f"mapping-{suffix}",
+                availability_basis="first_bar_observation",
+            ))
+        return CatalogSet(tuple(physical_refs), tuple(signal_refs), tuple(routes))
+
+    real_import = catalog_staging.import_module
+
+    def activate(name):
+        if name == "example.catalog":
+            return SimpleNamespace(stage=stage)
+        return real_import(name)
+
+    monkeypatch.setattr(catalog_staging, "import_module", activate)
+
+    paths = ["products/A/one", "products/A/two", "products/B/one", "products/B/two"]
+    installations = [
+        BundleInstallation(
+            authority="manager-a", node_id="node-a", installation_id="install-a",
+            bundle_id=bundle_a.bundle_id, bundle_version=bundle_a.version,
+            bundle_fingerprint=bundle_content_fingerprint(bundle_a), owner="alice",
+        ),
+        BundleInstallation(
+            authority="manager-a", node_id="node-a", installation_id="install-b",
+            bundle_id=bundle_b.bundle_id, bundle_version=bundle_b.version,
+            bundle_fingerprint=bundle_content_fingerprint(bundle_b), owner="alice",
+        ),
+    ]
+    members = (member_a, member_b)
+    binding = {
+        "target": {"manager_id": "manager-a", "node_id": "node-a"},
+        "inputs": [{
+            "requirement": {"product_ref": path},
+            "offer": {"installation": asdict(installations[group])},
+            "source_ref": installations[group].source_ref(members[group].id),
+            "runtime_adapter": {"member_key": members[group].id, "frequency": "MIN1"},
+        } for path, group in zip(paths, (0, 0, 1, 1), strict=True)],
+    }
+    def stage_all():
+        return catalog_staging.stage_run_spec_catalogs(
+            staging_requests=[
+                {"role": "signal", "paths": paths},
+                {"role": "execution", "paths": paths},
+            ],
+            # The frozen per-path adapter identity is authoritative for portable runs.
+            source_key=member_a.id, frequency="MIN1",
+            start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
+            target_root=tmp_path, max_input_bars=25, execution_binding=binding,
+        )
+
+    if duplicate_contract:
+        with pytest.raises(ValueError, match="same physical contract"):
+            stage_all()
+        assert not list(tmp_path.glob("source-*"))
+        return
+
+    result = stage_all()
+    assert isinstance(result, CatalogSet)
+    assert len(calls) == 2  # two Bundles, each loaded once for two paths
+    assert {call.source_key for call in calls} == {member_a.id, member_b.id}
+    assert len({call.target_root for call in calls}) == 2
+    assert sorted(call.max_input_bars for call in calls) == [15, 25]
+    assert (len(result.signal_refs), len(result.refs), len(result.execution_routes)) == (4, 4, 4)
+    assert {ref.authority for ref in result.signal_refs} == {
+        item.installation_ref for item in installations
+    }
+
+
+def test_signal_routes_use_explicit_product_scope_for_contracts_missing_from_date_query(tmp_path):
+    from sources.LocalCNFutures.nautilus_catalog import _execution_contracts_for_routes
+    from traderesearch_data.nautilus import (
+        CatalogLoadRequest, CatalogStagingRequest, SignalCatalogRef,
+    )
+
+    signal = SignalCatalogRef(
+        authority="Local", bundle_id="Local", member_id="LocalCNFuturesMIN1",
+        series_ref="Product/Futures/CNFutures/_products/T.CFE/_series/secondary_raw",
+        product_ref="Local/LocalCNFuturesMIN1@1/T.CFE/secondary_raw",
+        source_product_ref="Product/Futures/CNFutures/_products/T.CFE",
+        instrument_id="SIG-T.CFFEX", catalog_dir=tmp_path / "signal",
+        bar_type="SIG-T.CFFEX-1-MINUTE-LAST-EXTERNAL", price_basis="raw",
+    )
+    observations = [
+        (signal, {"contract_uid": "CFFEX|F|T|2403"}),
+        (signal, {"contract_uid": "CFFEX|F|T|2506"}),
+    ]
+
+    def request(execution_path):
+        return CatalogLoadRequest(
+            source_key="LocalCNFuturesContractMIN1", frequency="MIN1",
+            bundle_id="Local", bundle_version="1", bundle_fingerprint="sha256:" + "a" * 64,
+            member_id="LocalCNFuturesContractMIN1",
+            related_members=("FieldHistory:market_rules:exchange",),
+            staging_requests=(
+                CatalogStagingRequest((signal.series_ref,), role="signal"),
+                CatalogStagingRequest((execution_path,), role="execution"),
+            ), start_utc="2024-01-01T00:00:00Z", end_utc="2025-01-01T00:00:00Z",
+            start_ns=1, end_ns=2, target_root=tmp_path / "catalogs",
+            signal_member_id="LocalCNFuturesMIN1",
+        )
+
+    candidates=("CFFEX|F|T|2403", "CFFEX|F|T|2406")
+    product_path="Product/Futures/CNFutures/_products/T.CFE"
+    assert _execution_contracts_for_routes(request(product_path),observations,candidates) == (
+        "CFFEX|F|T|2403", "CFFEX|F|T|2506",
+    )
+    with pytest.raises(ValueError, match="outside the frozen execution scope"):
+        _execution_contracts_for_routes(
+            request("CFFEX|F|T|2403"), observations, ("CFFEX|F|T|2403",),
+        )
+
+
+def test_same_product_term_curves_keep_bundle_and_node_identity(tmp_path):
+    from traderesearch_data.nautilus import CatalogSet, SignalCatalogRef, TermCurveCatalogRef
+
+    fingerprint = "sha256:" + "c" * 64
+    signals = []
+    for index, (manager, node) in enumerate((("manager-a", "node-a"), ("manager-b", "node-b"))):
+        installation = f"installation-{index}"
+        product_ref = f"{installation}/Local@1/LocalCNFuturesMIN1/T.CFE::primary_raw"
+        term = TermCurveCatalogRef(
+            authority=installation, bundle_id="Local", bundle_version="1",
+            bundle_fingerprint=fingerprint, signal_member_id="LocalCNFuturesMIN1",
+            member_id="LocalCNFuturesContractDAY1",
+            source_product_ref="Product/Futures/CNFutures/_products/T.CFE",
+            product_ref=product_ref, installation_ref=installation,
+            manager_id=manager, node_id=node, source_revision="sha256:" + "d" * 64,
+            catalog_dir=tmp_path / f"curve-{index}", columns=("CLOSE",),
+            catalog_files=(("custom/data.parquet", "FactorTermCurveSnapshot", 1, "e" * 64),),
+            count=1, first_available_ns=10, last_available_ns=10,
+        )
+        signals.append(SignalCatalogRef(
+            authority=installation, bundle_id="Local", member_id="LocalCNFuturesMIN1",
+            series_ref="Product/Futures/ContinuousSeries/_products/T.CFE::primary_raw",
+            product_ref=product_ref,
+            source_product_ref="Product/Futures/CNFutures/_products/T.CFE",
+            instrument_id=f"SIG{index}.CFFEX", catalog_dir=tmp_path / f"signal-{index}",
+            bar_type=f"SIG{index}.CFFEX-1-MINUTE-LAST-EXTERNAL", price_basis="raw",
+            bundle_version="1", bundle_fingerprint=fingerprint,
+            source_manager_id=manager, source_node_id=node,
+            source_installation_ref=installation, term_curve_catalog=term,
+        ))
+
+    catalogs = CatalogSet((), tuple(signals), ())
+
+    assert len(catalogs.signal_refs) == 2
+    assert {item.source_manager_id for item in catalogs.signal_refs} == {"manager-a", "manager-b"}
+    assert {item.term_curve_catalog.node_id for item in catalogs.signal_refs} == {"node-a", "node-b"}
+    assert len({item.term_curve_catalog.product_ref for item in catalogs.signal_refs}) == 2
+
+
+@pytest.mark.parametrize("selected", [
+    "CFFEX|F|T|2403",
+    "Product/Futures/CNFutures/_products/T.CFE",
+    "Product/Futures/CNFutures/_products/T.CFE/_series/primary_adjusted",
+])
 def test_stage_run_spec_catalogs_writes_each_frozen_contract(monkeypatch, tmp_path, selected):
     from types import SimpleNamespace
     from server.services.nautilus_bridge import catalog_staging
@@ -83,6 +991,49 @@ def test_stage_run_spec_catalogs_writes_each_frozen_contract(monkeypatch, tmp_pa
     assert captured["target"].endswith("CFFEX_F_T_2403")
     assert captured["contract_uid"] == "CFFEX|F|T|2403"
     assert len(calls) == 1
+
+
+def test_stage_run_spec_resolves_signal_member_from_the_same_bundle(monkeypatch, tmp_path):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from server.services.nautilus_bridge import catalog_staging
+    from sources.registry import installed_bundles
+    installed = installed_bundles()[0]
+    physical = next(item for item in installed.members if item.id == "LocalCNFuturesContractMIN1")
+    physical = replace(physical, integrations=(
+        ("nautilus_catalog", "example.catalog:stage"),
+        ("nautilus_signal_member", "sources.LocalCNFutures.nautilus_catalog:signal_member_id"),
+    ))
+    bundle = replace(installed, members=tuple(
+        physical if item.id == physical.id else item for item in installed.members
+    ))
+    monkeypatch.setattr(catalog_staging, "installed_bundles", lambda: (bundle,))
+    captured = []
+    def stage(request):
+        captured.append(request)
+        return "staged"
+    real_import = catalog_staging.import_module
+    def activate(name):
+        if name == "example.catalog":
+            return SimpleNamespace(stage=stage)
+        return real_import(name)
+    monkeypatch.setattr(catalog_staging, "import_module", activate)
+
+    result = catalog_staging.stage_run_spec_catalogs(
+        staging_requests=[
+            {"role": "signal", "paths": [
+                "Product/Futures/CNFutures/_products/T.CFE/_series/primary_raw",
+            ]},
+            {"role": "execution", "paths": ["CFFEX|F|T|2403"]},
+        ],
+        source_key="LocalCNFuturesContractMIN1", frequency="MIN1",
+        start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
+        target_root=tmp_path,
+    )
+    assert result == "staged"
+    assert len(captured) == 1
+    assert captured[0].signal_member_id == "LocalCNFuturesMIN1"
+    assert not hasattr(captured[0], "continuous_adjustment_policy")
 
 
 def test_source_staging_spends_one_frozen_budget_across_products(monkeypatch, tmp_path):
@@ -310,6 +1261,7 @@ def _bundle_with_loader():
 def test_staging_dispatches_source_owned_non_cn_loader(monkeypatch, tmp_path):
     from types import SimpleNamespace
     from server.services.nautilus_bridge import catalog_staging
+    from traderesearch_data.nautilus import CatalogHistoryRequirement
     bundle = _bundle_with_loader()
     monkeypatch.setattr(catalog_staging, "installed_bundles", lambda: (bundle,))
     captured = []
@@ -325,7 +1277,12 @@ def test_staging_dispatches_source_owned_non_cn_loader(monkeypatch, tmp_path):
     actual = catalog_staging.stage_run_spec_catalogs(
         staging_requests=requests, source_key="ExampleRates", frequency="MIN15",
         start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
-        target_root=tmp_path, max_input_bars=1234)
+        target_root=tmp_path, max_input_bars=1234,
+        performance_start_utc="2024-01-02T06:00:00Z",
+        history_requirement={"combined": {
+            "source_bars": 4, "trading_days": 2, "elapsed_ns": 0,
+            "full_partitions": 1, "blockers": [],
+        }})
     assert actual is result
     assert len(captured) == 1
     from dataclasses import FrozenInstanceError
@@ -343,6 +1300,10 @@ def test_staging_dispatches_source_owned_non_cn_loader(monkeypatch, tmp_path):
     assert captured[0].bundle_id == "external"
     assert captured[0].member_id == "ExampleRates"
     assert captured[0].bundle_fingerprint.startswith("sha256:")
+    assert captured[0].performance_start_ns == 1704175200000000000
+    assert captured[0].history_requirement == CatalogHistoryRequirement(
+        source_bars=4, trading_days=2, elapsed_ns=0, full_partitions=1,
+    )
 
 
 def test_invalid_source_selection_never_activates_or_creates_catalog(monkeypatch, tmp_path):

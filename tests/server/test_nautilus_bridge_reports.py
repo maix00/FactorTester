@@ -90,15 +90,16 @@ def test_account_scope_and_existing_destination_are_rejected(tmp_path, monkeypat
         reports.export_backtest_reports(_Engine(), output, venue="CFFEX")
 
 
-def test_capability_endpoint_requires_session_and_does_not_claim_live_support():
+def test_capability_endpoint_requires_session_and_does_not_claim_live_support(monkeypatch):
+    import server.modules.nautilus_workbench as workbench
+
     app = Flask(__name__)
     app.secret_key = "test-only"
     app.register_blueprint(nautilus_workbench_bp)
     client = app.test_client()
     assert client.get("/api/nautilus/capabilities").status_code == 401
 
-    with client.session_transaction() as session:
-        session["username"] = "test-user"
+    monkeypatch.setattr(workbench, "current_user", lambda: "test-user")
     result = client.get("/api/nautilus/capabilities")
     assert result.status_code == 200
     assert result.json["sandbox"]["available"] is False

@@ -16,7 +16,10 @@ if FACTOR_WORKSPACE:
     from .conditional import WhereOp, where
     from .core import EvaluateContext, FactorExpr
     from .cross_sectional import CrossSectionalOp
-    from .leaf import CategoryBoolRef, ColumnRef, ConstExpr, ParamRef, _to_expr
+    from .leaf import (
+        CategoryBoolRef, ColumnAdjustmentExpr, ColumnRef, ConstExpr, ParamRef,
+        _to_expr, adjust_column,
+    )
     from .lookback_scope import (
         BarCountScope,
         LookbackScope,
@@ -34,7 +37,6 @@ if FACTOR_WORKSPACE:
         WindowBarsExpr,
         _mask_outside_trunc,
         _resolve_windows,
-        _rolling_argmaxmin,
         window_bars,
         interval_bars,
     )
@@ -108,4 +110,5 @@ __factor_workspace__ = (
     "LOW_RAW",
     "CLOSE_RAW",
     "SMALL_VAL",
+    "adjust_column",
 )

@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from server.services.nautilus_bridge.native_configuration import NAUTILUS_BOOK_TYPES
+from traderesearch_data.bundles import BundleDataColumn
 from traderesearch_data.nautilus import NautilusAdapterContract as AdapterContract
 
 _NAUTILUS_BOOK_TYPES = frozenset(NAUTILUS_BOOK_TYPES)
@@ -43,6 +44,13 @@ class SourceCapability:
     bar_time_semantics: str = "unspecified"
     raw_timestamp_unit: str = "unspecified"
     supported_book_types: tuple[str, ...] = ()
+    bundle_id: str = ""
+    bundle_version: str = ""
+    bundle_content_fingerprint: str = ""
+    bundle_data_columns: tuple[BundleDataColumn, ...] = ()
+    bundle_label: str = ""
+    bundle_labels: tuple[tuple[str, str], ...] = ()
+    member_labels: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,8 +119,15 @@ class NautilusSourceRegistry:
     def __init__(
         self, declarations: Iterable[Any], adapters: Iterable[AdapterContract] = (),
         bundle_related: dict[str, tuple[str, ...]] | None = None,
+        bundle_metadata: dict[
+            tuple[
+                str, str, str, tuple[BundleDataColumn, ...], str,
+                tuple[tuple[str, str], ...], tuple[tuple[str, str], ...],
+            ]
+        ] | None = None,
     ) -> None:
         self._bundle_related = dict(bundle_related or {})
+        self._bundle_metadata = dict(bundle_metadata or {})
         bindings: dict[str, AdapterContract] = {}
         for adapter in adapters:
             if not adapter.member_key or adapter.member_key in bindings:
@@ -123,6 +138,20 @@ class NautilusSourceRegistry:
         for declaration in declarations:
             for member in declaration.members:
                 capability = _member_metadata(declaration.key, member)
+                bundle = self._bundle_metadata.get(
+                    (str(declaration.key), capability.member_key),
+                )
+                if bundle is not None:
+                    capability = replace(
+                        capability,
+                        bundle_id=bundle[0],
+                        bundle_version=bundle[1],
+                        bundle_content_fingerprint=bundle[2],
+                        bundle_data_columns=bundle[3],
+                        bundle_label=bundle[4],
+                        bundle_labels=bundle[5],
+                        member_labels=bundle[6],
+                    )
                 if not capability.member_key or capability.member_key in members:
                     raise ValueError(f"duplicate or empty source member: {capability.member_key!r}")
                 source_binding = getattr(member, "nautilus_adapter", None)
@@ -244,12 +273,22 @@ def from_server_sources(
     load_all_sources()
     declarations = data_source_declarations()
     registered = {member.key for declaration in declarations for member in declaration.members}
+    bundles = installed_bundles()
     bundle_related = {
         member.id: tuple(member.related_members)
-        for bundle in installed_bundles()
+        for bundle in bundles
+        for member in bundle.members
+    }
+    from traderesearch_data.bundles import bundle_content_fingerprint
+    bundle_metadata = {
+        (bundle.bundle_id, member.id): (
+            bundle.bundle_id, bundle.version, bundle_content_fingerprint(bundle),
+            member.data_columns, bundle.label, bundle.labels, member.labels,
+        )
+        for bundle in bundles
         for member in bundle.members
     }
     return NautilusSourceRegistry(
         declarations, (adapter for adapter in adapters if adapter.member_key in registered),
-        bundle_related=bundle_related,
+        bundle_related=bundle_related, bundle_metadata=bundle_metadata,
     )

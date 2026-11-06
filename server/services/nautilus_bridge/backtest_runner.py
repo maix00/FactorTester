@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import resource
+import re
 import sys
 import time
 from collections.abc import Mapping
@@ -33,6 +34,12 @@ def _rss_bytes() -> int:
 class ReplayInput:
     catalog_dir: Path
     expected_contract_uid: str
+
+
+@dataclass(frozen=True, slots=True)
+class SignalReplayInput:
+    catalog_dir: Path
+    expected_product_ref: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,18 +71,7 @@ class ReplayReceipt:
     reports: dict[str, object]
 
 
-def _load_input(item: ReplayInput):
-    from nautilus_trader.persistence import ParquetDataCatalog
-
-    folder = Path(item.catalog_dir).resolve(strict=True)
-    receipt_path = folder / "factor_tester_catalog_receipt.json"
-    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-    if receipt.get("engine") != f"NautilusTrader {NAUTILUS_VERSION}":
-        raise ValueError("catalog was not staged with pinned NautilusTrader")
-    if receipt.get("contract_uid") != item.expected_contract_uid:
-        raise ValueError("catalog contract UID does not match the requested identity")
-    if "|F|" not in str(item.expected_contract_uid):
-        raise ValueError("probe accepts futures contracts only")
+def _verify_catalog_files(folder: Path, receipt: dict) -> None:
     for file in receipt.get("catalog_files", ()):
         path = (folder / file["path"]).resolve(strict=True)
         if not path.is_relative_to(folder):
@@ -86,6 +82,52 @@ def _load_input(item: ReplayInput):
             digest = hashlib.file_digest(source, "sha256").hexdigest()
         if digest != file["sha256"]:
             raise ValueError("catalog hash differs from frozen receipt")
+
+
+def _load_input(item: ReplayInput | SignalReplayInput):
+    from nautilus_trader.persistence import ParquetDataCatalog
+
+    folder = Path(item.catalog_dir).resolve(strict=True)
+    is_signal = isinstance(item, SignalReplayInput)
+    receipt_name = (
+        "factor_tester_signal_catalog_receipt.json" if is_signal
+        else "factor_tester_catalog_receipt.json"
+    )
+    receipt_path = folder / receipt_name
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    if receipt.get("engine") != f"NautilusTrader {NAUTILUS_VERSION}":
+        raise ValueError("catalog was not staged with pinned NautilusTrader")
+    if is_signal:
+        if receipt.get("signal_product_ref") != item.expected_product_ref:
+            raise ValueError("signal catalog does not match the requested product identity")
+        price_basis = receipt.get("price_basis")
+        if price_basis not in {
+            "raw", "causal_back_adjusted", "front_adjusted_future_dependent",
+        }:
+            raise ValueError("backtest signal must use a declared continuous series")
+        if receipt.get("schema_version", 1) >= 2:
+            from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
+
+            expected_adjustment = {
+                "raw": ContinuousAdjustmentPolicy.raw(),
+                "causal_back_adjusted": ContinuousAdjustmentPolicy.causal(),
+                "front_adjusted_future_dependent": ContinuousAdjustmentPolicy.default(),
+            }[price_basis]
+            if receipt.get("adjustment_policy") != expected_adjustment.manifest():
+                raise ValueError(
+                    "signal adjustment metadata differs from its declared series"
+                )
+        if (type(receipt.get("source_ordinal_start")) is not int
+                or not re.fullmatch(
+                    r"[0-9a-f]{64}", str(receipt.get("selected_clock_sha256") or "")
+                )):
+            raise ValueError("signal catalog is missing its source clock receipt")
+    else:
+        if receipt.get("contract_uid") != item.expected_contract_uid:
+            raise ValueError("catalog contract UID does not match the requested identity")
+        if "|F|" not in str(item.expected_contract_uid):
+            raise ValueError("replay accepts futures contracts only")
+    _verify_catalog_files(folder, receipt)
     catalog = ParquetDataCatalog(str(folder))
     instruments = catalog.instruments(instrument_ids=[receipt["instrument_id"]])
     if len(instruments) != 1 or str(instruments[0].id) != receipt["instrument_id"]:
@@ -124,7 +166,8 @@ from traderesearch_data.shared_cache import batch_input_budget
 def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes: int = 20,
                            max_batch_bars: int = 250_000,
                            query_memory_limit_bytes: int = 128 * 1024 * 1024,
-                           input_transport: str = "catalog"):
+                           input_transport: str = "catalog",
+                           additional_catalogs=()):
     """Use Nautilus' native Catalog merge/replay on the configured engine.
 
     Only frozen receipt validation/configuration crosses Python here. Market
@@ -136,6 +179,21 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
         raise ValueError("unknown input transport")
     rows = tuple(opened)
     first, last, expected = preflight_catalogs(rows, max_input_bars=max_input_bars)
+    additional_catalogs = tuple(additional_catalogs)
+    # BacktestDataConfig currently enumerates market streams. Custom factor
+    # inputs use Nautilus Data batches through the same native merge loop.
+    if additional_catalogs:
+        input_transport = "shared"
+    additional_count = sum(int(item["count"]) for item in additional_catalogs)
+    if any(int(item["count"]) <= 0 for item in additional_catalogs):
+        raise ValueError("additional catalog event counts must be positive")
+    if additional_catalogs:
+        first = min(first, *(int(item["first_available_ns"]) for item in additional_catalogs))
+        last = max(last, *(int(item["last_available_ns"]) for item in additional_catalogs))
+    # Nautilus' catalog iterator treats query endpoints as exclusive. Widen by
+    # one nanosecond so the hash-verified first and last receipt rows survive.
+    query_start = max(0, first - 1)
+    query_end = last + 1
     if isinstance(max_batch_bars, bool) or not isinstance(max_batch_bars, int) or max_batch_bars < 1:
         raise ValueError("max_batch_bars must be a positive integer")
     if (isinstance(query_memory_limit_bytes, bool) or not isinstance(query_memory_limit_bytes, int)
@@ -149,8 +207,8 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
         # One streaming table per homogeneous catalog directory. The native
         # default opens one buffered query per file, multiplying prefetch/RSS.
         optimize_file_loading=True,
-        start_time=int(receipt["first_available_ns"]),
-        end_time=int(receipt["last_available_ns"]),
+        start_time=max(0, int(receipt["first_available_ns"]) - 1),
+        end_time=int(receipt["last_available_ns"]) + 1,
     ) for folder, _catalog, receipt, _instrument in rows]
     settlement_count = 0
     for folder, _catalog, receipt, instrument in rows:
@@ -162,31 +220,39 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
             data_type=NautilusDataType.InstrumentClose, catalog_path=str(folder),
             instrument_id=InstrumentId.from_str(str(instrument.id)),
             optimize_file_loading=True,
-            start_time=min(int(item["event_ns"]) for item in records),
-            end_time=max(int(item["event_ns"]) for item in records),
+            start_time=max(0, min(int(item["event_ns"]) for item in records) - 1),
+            end_time=max(int(item["event_ns"]) for item in records) + 1,
         ))
     chunk_size = min(batch_minutes * len(rows), max_batch_bars, 1_000_000)
     if input_transport == "shared":
         from .shared_inputs import replay_shared_catalogs
         total, batches, largest, source_counts = replay_shared_catalogs(engine, rows,
             chunk_size=chunk_size, max_chunk_events=max_batch_bars,
-            max_input_events=expected + settlement_count, start=first, end=last,
-            query_memory_limit_bytes=query_memory_limit_bytes)
+            max_input_events=expected + settlement_count + additional_count,
+            start=query_start, end=query_end,
+            query_memory_limit_bytes=query_memory_limit_bytes,
+            additional_catalogs=additional_catalogs)
     else:
         total, batches, largest, source_counts = engine.run_catalogs(
             data=data, chunk_size=chunk_size,
-            max_chunk_events=max_batch_bars, start=first, end=last,
+            max_chunk_events=max_batch_bars, start=query_start, end=query_end,
             query_memory_limit_bytes=max(1, query_memory_limit_bytes // len(rows)),
         )
     if total < settlement_count:
         raise ValueError("native replay total is smaller than settlement events")
-    total -= settlement_count
+    if total < settlement_count + additional_count:
+        raise ValueError("native replay total is smaller than additional catalog inputs")
+    total -= settlement_count + additional_count
     expected_source_counts = [int(row[2]["selected_count"]) for row in rows]
     expected_source_counts.extend(len(row[2]["settlement_records"])
         for row in rows if row[2].get("settlement_records"))
+    expected_source_counts.extend(int(item["count"]) for item in additional_catalogs)
     if list(source_counts) != expected_source_counts:
-        raise ValueError("native per-source replay counts differ from frozen receipts")
-    if total != expected or engine.get_result().iterations != expected + settlement_count:
+        raise ValueError(
+            "native per-source replay counts differ from frozen receipts: "
+            f"actual={list(source_counts)!r}, expected={expected_source_counts!r}"
+        )
+    if total != expected or engine.get_result().iterations != expected + settlement_count + additional_count:
         raise ValueError("native catalog replay count differs from the frozen receipts")
     source_inputs = tuple({
         "bundle_id": str(receipt.get("bundle_id") or ""),
@@ -194,8 +260,22 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
         "bundle_fingerprint": str(receipt.get("bundle_fingerprint") or ""),
         "member_id": str(receipt.get("member_id") or ""),
         "contract_uid": str(receipt.get("contract_uid") or ""),
+        "signal_product_ref": str(receipt.get("signal_product_ref") or ""),
+        "series_ref": str(receipt.get("series_ref") or ""),
+        "price_basis": str(receipt.get("price_basis") or ""),
+        "source_sha256": str(receipt.get("source_sha256") or ""),
     } for _folder, _catalog, receipt, _instrument in rows)
     return {"bars": total, "settlements": settlement_count,
+            "additional_events": additional_count,
+            "additional_inputs": tuple({
+                "type_name": str(item["type_name"]),
+                "count": int(item["count"]),
+                "first_available_ns": int(item["first_available_ns"]),
+                "last_available_ns": int(item["last_available_ns"]),
+                "product_refs": tuple(map(str, item.get("product_refs", ()))),
+                "columns": tuple(map(str, item.get("columns", ()))),
+                "identity": dict(item.get("identity") or {}),
+            } for item in additional_catalogs),
             "source_inputs": source_inputs,
             "batch_count": batches, "max_batch_bars": largest}
 

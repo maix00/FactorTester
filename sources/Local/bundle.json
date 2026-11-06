@@ -1,8 +1,12 @@
 {
-  "schema_version": 1,
+  "schema_version": 3,
   "bundle_id": "Local",
   "version": "1",
   "label": "服务器本地历史数据",
+  "labels": {
+    "zh": "服务器本地历史数据",
+    "en": "Server-local historical data"
+  },
   "provisioner": "platform",
   "execution_location": "server",
   "entrypoints": [
@@ -13,22 +17,55 @@
   "members": [
     {
       "id": "LocalCNFuturesMIN1",
+      "labels": {
+        "zh": "连续期货行情（分钟）",
+        "en": "Continuous futures signals (minute)"
+      },
       "kind": "market_data",
       "data_type": "bar",
       "frequency": "MIN1",
       "related_members": [
         "FieldHistory:market_rules:exchange"
       ],
-      "integrations": {},
+      "integrations": {
+        "nautilus_adjustment_reader": "sources.LocalCNFutures.nautilus_catalog:read_adjustment_inputs"
+      },
       "update_policy": {
         "mode": "mutable_history",
         "revision_policy": "unversioned",
         "max_staleness_seconds": 0,
         "replay_policy": "not_declared"
-      }
+      },
+      "data_columns": [
+        {
+          "key": "close_adjusted",
+          "value_type": "float64",
+          "source_column": "close_price_adjusted",
+          "native_column": "CA",
+          "factor_name_token": "CA",
+          "labels": {
+            "zh": "复权收盘价",
+            "en": "Adjusted close"
+          },
+          "adjustment": {
+            "state": "adjusted",
+            "method": "ratio",
+            "direction": "forward",
+            "price_basis": "previous_trading_day_close",
+            "anchor": "latest_contract",
+            "ratio_numerator": "previous_active_contract_end_close",
+            "ratio_denominator": "new_contract_previous_trading_day_close",
+            "provenance": "sources/LocalCNFutures/scripts/generate_main.py"
+          }
+        }
+      ]
     },
     {
       "id": "LocalCNFuturesDAY1",
+      "labels": {
+        "zh": "连续期货行情（日线）",
+        "en": "Continuous futures signals (daily)"
+      },
       "kind": "market_data",
       "data_type": "bar",
       "frequency": "DAY1",
@@ -41,29 +78,41 @@
         "revision_policy": "unversioned",
         "max_staleness_seconds": 0,
         "replay_policy": "not_declared"
-      }
+      },
+      "data_columns": []
     },
     {
       "id": "LocalCNFuturesContractMIN1",
+      "labels": {
+        "zh": "期货合约行情（分钟）",
+        "en": "Futures contract bars (minute)"
+      },
       "kind": "market_data",
       "data_type": "bar",
       "frequency": "MIN1",
       "related_members": [
-        "FieldHistory:market_rules:exchange"
+        "FieldHistory:market_rules:exchange",
+        "LocalCNFuturesContractDAY1"
       ],
       "integrations": {
         "nautilus_catalog": "sources.LocalCNFutures.nautilus_catalog:stage_catalogs",
-        "execution_inventory": "sources.LocalCNFutures.execution_inventory:inventory_contract_bars"
+        "execution_inventory": "sources.LocalCNFutures.execution_inventory:inventory_contract_bars",
+        "nautilus_signal_member": "sources.LocalCNFutures.nautilus_catalog:signal_member_id"
       },
       "update_policy": {
         "mode": "mutable_history",
         "revision_policy": "unversioned",
         "max_staleness_seconds": 0,
         "replay_policy": "not_declared"
-      }
+      },
+      "data_columns": []
     },
     {
       "id": "LocalCNFuturesContractDAY1",
+      "labels": {
+        "zh": "期货合约行情（日线）",
+        "en": "Futures contract bars (daily)"
+      },
       "kind": "market_data",
       "data_type": "bar",
       "frequency": "DAY1",
@@ -78,10 +127,15 @@
         "revision_policy": "unversioned",
         "max_staleness_seconds": 0,
         "replay_policy": "not_declared"
-      }
+      },
+      "data_columns": []
     },
     {
       "id": "FieldHistory:market_rules:exchange",
+      "labels": {
+        "zh": "交易规则历史",
+        "en": "Historical exchange rules"
+      },
       "kind": "historical_rules",
       "data_type": "trading_rule",
       "frequency": null,
@@ -92,7 +146,8 @@
         "revision_policy": "unversioned",
         "max_staleness_seconds": 0,
         "replay_policy": "not_declared"
-      }
+      },
+      "data_columns": []
     }
   ],
   "product_bindings": []

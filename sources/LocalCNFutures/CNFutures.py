@@ -13,7 +13,7 @@ from sources.LocalCNFutures import SOURCE_DATA_DIR, TERM_STRUCTURE_PATH
 from sources.LocalCNFutures.clearing_rules import register_local_cnfutures_exchange_rules
 from sources.LocalCNFutures.product_catalog import load_product_catalog
 from sources.LocalCNFutures.trading_sessions import infer_trading_day_close_time
-from sources.LocalCNFutures.nautilus_adapter import CONTRACT_DAY1, CONTRACT_MIN1
+from sources.LocalCNFutures.nautilus_adapter import CONTRACT_DAY1, CONTRACT_MIN1, SIGNAL_MIN1
 from sources.LocalCNFutures.contract_files import (
     contract_alias_from_path,
     contract_uid_from_exchange_contract,
@@ -40,6 +40,39 @@ data_dir_min = os.path.join(SOURCE_DATA_DIR, 'main_mink')
 data_path_day = os.path.join(SOURCE_DATA_DIR, 'main_series_adjusted.parquet')
 data_dir_day = os.path.join(SOURCE_DATA_DIR, 'main_dayk')
 data_type = 'parquet'
+
+
+@lru_cache(maxsize=8)
+def _series_parquet_stems(
+    directory: str, directory_mtime_ns: int, directory_size: int,
+) -> frozenset[str]:
+    """Index one series directory once per directory revision.
+
+    Product tree construction may enumerate thousands of products. Replacing
+    one ``isfile`` call per product with a cached filename set keeps that work
+    proportional to the directory listing, without opening or scanning bars.
+    """
+    del directory_mtime_ns, directory_size
+    try:
+        with os.scandir(directory) as entries:
+            return frozenset(
+                entry.name[:-len('.' + data_type)]
+                for entry in entries
+                if entry.name.endswith('.' + data_type)
+            )
+    except OSError:
+        return frozenset()
+
+
+def _has_series_parquet(directory: str, alias: str) -> bool:
+    try:
+        stat = os.stat(directory)
+    except OSError:
+        return False
+    stem = str(alias).replace('|', '_')
+    return stem in _series_parquet_stems(
+        directory, stat.st_mtime_ns, stat.st_size,
+    )
 
 file_list_min = [
     os.path.join(data_dir_min, f)
@@ -391,17 +424,47 @@ class CNFutures(Futures):
     def get_series_variants(self):
         from tools.products.series import ProductSeriesRef
 
-        variants = list(super().get_series_variants())
+        has_primary_minute_data = _has_series_parquet(data_dir_min, self.alias)
+        variants = [
+            ProductSeriesRef(
+                self, item.variant, {
+                    "primary_raw": "主连 · 原始",
+                    "primary_adjusted": "主连 · 前复权",
+                }.get(item.variant, item.label), item.backing_product_name,
+                adjusted=item.adjusted,
+                selectable_product=has_primary_minute_data,
+                source_member_id=(
+                    "LocalCNFuturesMIN1" if has_primary_minute_data else ""
+                ),
+            )
+            for item in super().get_series_variants()
+        ]
+        if self.supports_adjusted_price() and has_primary_minute_data:
+            variants.append(ProductSeriesRef(
+                self, "primary_causal_back_adjusted", "主连 · 因果后复权",
+                self.name, adjusted=True, selectable_product=True,
+                source_member_id="LocalCNFuturesMIN1",
+            ))
         secondary_name = self.alias.replace(".", "_S.", 1)
-        has_secondary = any(
-            os.path.isfile(os.path.join(folder, f"{secondary_name}.parquet"))
-            for folder in (data_dir_min, data_dir_day)
-        )
+        has_secondary = _has_series_parquet(data_dir_min, secondary_name)
         if has_secondary:
             variants.extend([
-                ProductSeriesRef(self, "secondary_raw", "次主连 · 原始", secondary_name),
-                ProductSeriesRef(self, "secondary_adjusted", "次主连 · 平滑复权", secondary_name, adjusted=True),
+                ProductSeriesRef(
+                    self, "secondary_raw", "次主连 · 原始", secondary_name,
+                    selectable_product=True, source_member_id="LocalCNFuturesMIN1",
+                ),
+                ProductSeriesRef(
+                    self, "secondary_adjusted", "次主连 · 前复权",
+                    secondary_name, adjusted=True, selectable_product=True,
+                    source_member_id="LocalCNFuturesMIN1",
+                ),
             ])
+            if self.supports_adjusted_price():
+                variants.append(ProductSeriesRef(
+                    self, "secondary_causal_back_adjusted", "次主连 · 因果后复权",
+                    secondary_name, adjusted=True, selectable_product=True,
+                    source_member_id="LocalCNFuturesMIN1",
+                ))
         return variants
 
     @staticmethod
@@ -710,6 +773,7 @@ def get_all_futures() -> List[CNFutures]:
         timezone = 'Asia/Shanghai',
         time_cols_mapping={'trade_time': '1min', 'trading_day': '1day'},
         data_cols_mapping=datacolumn_map_reversed,
+        nautilus_adapter=SIGNAL_MIN1,
     ), instrument_scope='continuous_signal', bar_time_semantics='interval_end',
         raw_timestamp_unit='ms')
     _declare_source_semantics(DataProviderProductTS(

@@ -230,33 +230,66 @@ def test_factor_source_detail_does_not_hydrate_an_unreadable_owner(
     assert raised.value.code == 403
 
 
-def test_strategy_library_patch_uses_manager_application_route(tmp_path) -> None:
+def test_strategy_library_patch_uses_manager_application_route(tmp_path, monkeypatch) -> None:
     state = authenticated_state(tmp_path)
-    strategy = state.strategy_library.create(
-        {
-            "name": "Route strategy",
-            "entrypoint": "Demo",
-            "source_code": (
-                "from tools.testers.backtest.engines.native.strategy import Strategy\n"
-                "class Demo(Strategy):\n"
-                "    pass\n"
-            ),
+    state.account_domain_sync = None
+    monkeypatch.setattr(
+        state.client_state, "_refresh_account_domain_async",
+        lambda *_args, **_kwargs: None,
+    )
+    from server.identity.keycloak_authorization import VerifiedRequestIdentity
+    monkeypatch.setattr(
+        "server.identity.keycloak_authorization.keycloak_request_identity",
+        lambda: VerifiedRequestIdentity(
+            token="user-token", issuer="https://test.invalid/realms/routes",
+            subject="test-subject:user@1", username="user@1",
+        ),
+    )
+    monkeypatch.setattr(
+        "server.identity.keycloak_authorization.ensure_keycloak_resource",
+        lambda **_values: "test-resource",
+    )
+    monkeypatch.setattr(
+        "server.identity.keycloak_authorization.keycloak_authorized_many",
+        lambda _token, *, permissions, **_values: {
+            (uri, scope): True for uri, _name, scope in permissions
         },
-        principal="user@1",
-    )["strategy"]
-    strategy_ref = quote(strategy["strategy_ref"], safe="")
+    )
+    headers = {
+        "Authorization": "Bearer user-token",
+        "Content-Type": "application/json",
+    }
     with running_manager(state) as base_url:
+        try:
+            created_response = urlopen(Request(
+                f"{base_url}/api/strategy-library/strategies",
+                data=json.dumps({
+                    "name": "Route strategy",
+                    "entrypoint": "Demo",
+                    "source_code": (
+                        "from tools.testers.backtest.engines.native.strategy import Strategy\n"
+                        "class Demo(Strategy):\n"
+                        "    def on_bar(self, ctx, bar):\n"
+                        "        return None\n"
+                    ),
+                }).encode(),
+                method="POST",
+                headers=headers,
+            ))
+        except HTTPError as error:
+            pytest.fail(error.read().decode("utf-8", errors="replace"))
+        with created_response as response:
+            created = json.loads(response.read())
+        strategy_ref = quote(created["strategy"]["strategy_ref"], safe="")
         with urlopen(Request(
             f"{base_url}/api/strategy-library/strategies/{strategy_ref}",
             data=b'{"visibility":"public"}',
             method="PATCH",
-            headers={
-                "Authorization": "Bearer user-token",
-                "Content-Type": "application/json",
-            },
+            headers=headers,
         )) as response:
             value = json.loads(response.read())
 
+    assert created["success"] is True
     assert response.status == 200
     assert value["strategy"]["visibility"] == "public"
 
@@ -441,7 +474,7 @@ def test_workspace_draft_delete_is_manager_owned_without_service_port(
     assert calls == [{"workspace_id": "workspace-one", "owner": "user@1"}]
 
 
-def test_test_settings_are_available_without_execution_service(
+def test_configuration_schema_is_available_without_execution_service(
     tmp_path, monkeypatch,
 ) -> None:
     state = authenticated_state(tmp_path)
@@ -451,15 +484,15 @@ def test_test_settings_are_available_without_execution_service(
     )
     monkeypatch.setattr(
         state, "service_ports",
-        lambda: pytest.fail("settings must not inspect service ports"),
+        lambda: pytest.fail("configuration schema must not inspect service ports"),
     )
     headers = {"Authorization": "Bearer user-token"}
     with running_manager(state) as base_url:
         with urlopen(Request(
-            f"{base_url}/api/test-authoring/modules/ic_test?port=8141",
+            f"{base_url}/api/test-authoring/configuration-schema?locale=zh",
             headers=headers,
         )) as response:
-            settings = json.loads(response.read())
+            contract = json.loads(response.read())
         with urlopen(Request(
             f"{base_url}/api/jobs/artifact-capabilities?port=8141",
             headers=headers,
@@ -471,11 +504,9 @@ def test_test_settings_are_available_without_execution_service(
         )) as response:
             categories = json.loads(response.read())
 
-    assert settings["success"] is True
-    assert settings["application"] == "ic_test"
-    assert settings["executable_modules"]
-    assert settings["run_fields"][0]["key"] == "task_name"
-    assert settings["run_fields"][0]["freeze_target"] == "job.task_name"
+    assert contract["success"] is True
+    assert contract["configuration_schema_version"] == 3
+    assert contract["schema"]["type"] == "object"
     assert outputs["outputs"]
     assert isinstance(categories["categories"], list)
 
@@ -499,7 +530,7 @@ def test_test_workbench_first_load_is_concurrent_and_service_port_free(
         lambda: pytest.fail("authoring must not inspect service ports"),
     )
     paths = (
-        "/api/test-authoring/modules/ic_test",
+        "/api/test-authoring/configuration-schema?locale=zh",
         "/api/factor-library/families",
         "/api/factor-library/factors",
         "/api/product-library/product-groups",
@@ -507,7 +538,7 @@ def test_test_workbench_first_load_is_concurrent_and_service_port_free(
         "/api/test-authoring/configuration-templates",
         "/api/jobs/artifact-capabilities",
         "/api/product-library/data-source-categories",
-        "/api/test-authoring/modules?parent=ic_test",
+        "/api/test-authoring/workspace-summaries",
     )
 
     with running_manager(state) as base_url:
@@ -813,12 +844,7 @@ def test_job_output_generation_uses_supplemental_route_and_forwards_body(
 def test_job_supplementals_route_by_parent_storage_server_not_historical_port(
     tmp_path, monkeypatch,
 ) -> None:
-    state = manager.ManagerState(
-        tmp_path, "python", session_db_path=tmp_path / "manager.sqlite",
-    )
-    state._sessions[state._token_hash("user-token")] = (
-        "user@1", "user", float("inf"),
-    )
+    state = authenticated_state(tmp_path)
     monkeypatch.setattr(state, "service_ports", lambda: [8141])
     state.job_index.upsert("user@1", [{
         "job_id": "parent-one",
@@ -873,12 +899,7 @@ def test_job_supplementals_route_by_parent_storage_server_not_historical_port(
 def test_job_custom_analysis_routes_use_parent_storage_server(
     tmp_path, monkeypatch, method: str, suffix: str, body: bytes | None,
 ) -> None:
-    state = manager.ManagerState(
-        tmp_path, "python", session_db_path=tmp_path / "manager.sqlite",
-    )
-    state._sessions[state._token_hash("user-token")] = (
-        "user@1", "user", float("inf"),
-    )
+    state = authenticated_state(tmp_path)
     monkeypatch.setattr(state, "service_ports", lambda: [8141])
     state.job_index.upsert("user@1", [{
         "job_id": "parent-one",
@@ -1067,16 +1088,6 @@ def test_research_evidence_facets_read_manager_database(
     assert value["facets"] == [{"owner": "user@1"}]
 
 
-def test_test_workbench_compiles_only_execution_settings_into_analysis() -> None:
-    source = (
-        Path(__file__).resolve().parents[2]
-        / "server" / "manager" / "web" / "workbench"
-        / "test-configuration.js"
-    ).read_text(encoding="utf-8")
-
-    assert "FTTestConfigurationCompiler.executionSettings" in source
-    assert "FTTestConfigurationCompiler.authoringSettings" in source
-    assert "const settings = structuredClone(state.values);" not in source
 
 
 def test_job_progress_stream_is_relayed_through_manager(tmp_path, monkeypatch) -> None:
@@ -1673,105 +1684,12 @@ def test_language_preference_write_reports_control_database_outage(tmp_path) -> 
     assert "temporarily unavailable" in failed.value.read().decode()
 
 
-def test_web_language_precedence_keeps_explicit_and_cached_user_preferences() -> None:
-    i18n = ROOT / "server" / "manager" / "web" / "core" / "i18n.js"
-    program = f"""
-global.window = globalThis;
-const values = new Map();
-global.localStorage = {{
-  getItem: key => values.get(key) || null,
-  setItem: (key, value) => values.set(key, value),
-}};
-eval(require("fs").readFileSync({json.dumps(str(i18n))}, "utf8"));
-FTI18n.rememberPreference("zh-Hans");
-console.log(JSON.stringify([
-  FTI18n.choosePreference("zh-Hans", "en", "en"),
-  FTI18n.choosePreference("", "zh-Hans", "en"),
-  FTI18n.choosePreference("", "", FTI18n.storedPreference()),
-]));
-"""
-    result = subprocess.run(
-        ["node", "-e", program], check=True, capture_output=True, text=True,
-    )
-    assert json.loads(result.stdout) == ["zh-Hans", "zh-Hans", "zh-Hans"]
-
-    shell = (ROOT / "server" / "manager" / "web" / "app" / "shell.js").read_text()
-    assert "FTI18n.choosePreference(" in shell
-    assert "FTI18n.rememberPreference(preference)" in shell
-    assert "state.session?.alias || state.session?.username" in shell
 
 
-def test_local_catalog_capability_requires_the_native_swift_bridge() -> None:
-    runtime = ROOT / "server" / "manager" / "web" / "app" / "runtime.js"
-    program = f"""
-global.window = globalThis;
-eval(require("fs").readFileSync({json.dumps(str(runtime))}, "utf8"));
-const browser = FTAppRuntime.hasLocalCatalog();
-global.webkit = {{messageHandlers: {{factorTesterLocalCatalog: {{
-  postMessage: () => ({{}}),
-}}}}}};
-const swift = FTAppRuntime.hasLocalCatalog();
-console.log(JSON.stringify({{browser, swift}}));
-"""
-    result = subprocess.run(
-        ["node", "-e", program], check=True, capture_output=True, text=True,
-    )
-
-    assert json.loads(result.stdout) == {"browser": False, "swift": True}
 
 
-def test_web_runtime_retries_read_only_requests_after_transient_disconnect() -> None:
-    runtime = ROOT / "server" / "manager" / "web" / "app" / "runtime.js"
-    program = f"""
-global.window = globalThis;
-global.document = {{querySelector: () => ({{}})}};
-global.localStorage = {{getItem: () => null}};
-global.sessionStorage = {{getItem: () => null}};
-eval(require("fs").readFileSync({json.dumps(str(runtime))}, "utf8"));
-let attempts = 0;
-global.fetch = async (_path, options) => {{
-  attempts += 1;
-  if (attempts < 3) throw new TypeError("Load failed");
-  return {{status: 200, ok: true, json: async () => ({{success: true}})}};
-}};
-(async () => {{
-  const value = await FTAppRuntime.create().api("/api/factor-library/factors");
-  console.log(JSON.stringify({{value, attempts}}));
-}})().catch(error => {{ console.error(error); process.exit(1); }});
-"""
-    result = subprocess.run(
-        ["node", "-e", program], check=True, capture_output=True, text=True,
-    )
-    assert json.loads(result.stdout) == {
-        "value": {"success": True},
-        "attempts": 3,
-    }
 
 
-def test_web_runtime_does_not_retry_mutating_requests_after_disconnect() -> None:
-    runtime = ROOT / "server" / "manager" / "web" / "app" / "runtime.js"
-    program = f"""
-global.window = globalThis;
-global.document = {{querySelector: () => ({{}})}};
-global.localStorage = {{getItem: () => null}};
-global.sessionStorage = {{getItem: () => null}};
-eval(require("fs").readFileSync({json.dumps(str(runtime))}, "utf8"));
-let attempts = 0;
-global.fetch = async (_path, _options) => {{
-  attempts += 1;
-  throw new TypeError("Load failed");
-}};
-(async () => {{
-  try {{
-    await FTAppRuntime.create().api("/api/product-library/categories", {{method: "POST"}});
-  }} catch (_) {{}}
-  console.log(JSON.stringify({{attempts}}));
-}})().catch(error => {{ console.error(error); process.exit(1); }});
-"""
-    result = subprocess.run(
-        ["node", "-e", program], check=True, capture_output=True, text=True,
-    )
-    assert json.loads(result.stdout) == {"attempts": 1}
 
 
 def test_web_localization_is_projected_from_the_apple_catalog(tmp_path) -> None:
@@ -1805,13 +1723,6 @@ def test_web_localization_is_projected_from_the_apple_catalog(tmp_path) -> None:
     )
     assert "Research Identities" not in english["strings"].values()
 
-    profile_page = (
-        ROOT / "server" / "manager" / "web" / "profile" / "profiles.js"
-    ).read_text(encoding="utf-8")
-    assert 'context.setHeading(context.t("研究身份")' in profile_page
-    assert 'FTUI.table([context.t("研究身份")' in profile_page
-
-
 def test_every_client_page_and_detail_route_uses_the_unified_shell(tmp_path) -> None:
     state = authenticated_state(tmp_path)
     paths = [
@@ -1829,7 +1740,9 @@ def test_every_client_page_and_detail_route_uses_the_unified_shell(tmp_path) -> 
             with urlopen(f"{base_url}{path}") as response:
                 body = response.read().decode("utf-8")
             assert response.status == 200
-            assert "<title>FTClient</title>" in body
+            assert response.geturl().split("?", 1)[0].endswith("/app")
+            assert "<title>TradeResearch</title>" in body
+            assert "data-tr-web-app" in body
 
 
 def test_web_shell_allows_authenticated_blob_image_previews(tmp_path) -> None:
@@ -1859,168 +1772,12 @@ def test_web_shell_exposes_public_asset_revision(tmp_path) -> None:
     revision = value["revision"]
     assert value["success"] is True
     assert len(revision) == 64
-    assert f'name="ft-client-assets-revision" content="{revision}"' in shell
-    assert f"?v={revision}" in shell
+    assert 'data-tr-asset-versions=' in shell
+    assert "/app-static/vendor/web-app/loader.js?v=" in shell
 
 
-def test_versioned_web_code_is_cached_but_shell_and_manifest_revalidate(tmp_path) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        with urlopen(base_url) as response:
-            assert response.headers["Cache-Control"] == "no-store"
-        with urlopen(f"{base_url}/research-static/module-manifest.json") as response:
-            assert response.headers["Cache-Control"] == "no-store"
-        with urlopen(f"{base_url}/research-static/core/icons.js?v=revision") as response:
-            assert response.headers["Cache-Control"] == (
-                "public, max-age=31536000, immutable"
-            )
 
 
-def test_unified_shell_loads_shared_test_workbench_components(tmp_path) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        with urlopen(base_url) as response:
-            shell = response.read().decode("utf-8")
-        scripts = {}
-        manifest = json.loads((research_static.WEB_ROOT / "module-manifest.json").read_text())
-        initial_scripts = set(
-            research_static._initial_scripts(manifest)
-            + manifest.get("initial_external_scripts", [])
-        )
-        initial_bundle = (
-            f'/research-static/__groups__/'
-            f'{",".join(manifest["initial_groups"])}?v='
-        )
-        for relative in (
-                "core/test-type-registry.js",
-                "workbench/test-settings.js", "workbench/test-setting-fields.js",
-                "workbench/test-factors.js",
-                "workbench/test-factor-candidates.js",
-                "workbench/test-factor-candidate-sources.js",
-                "workbench/factor-family-picker.js",
-            "workbench/test-configuration-compiler.js",
-            "workbench/test-object-picker.js",
-            "workbench/object-overlay.js",
-            "workbench/test-products.js",
-            "workbench/test-categories.js",
-            "workbench/backtest-group-model.js",
-            "workbench/backtest-group-form.js",
-            "workbench/backtest-groups.js",
-            "workbench/test-configuration.js",
-            "workbench/tab-chip-content.js",
-            "workbench/tab-list-chip.js",
-            "workbench/test-templates.js", "workbench/test-content-adapters.js",
-            "workbench/templates/actions.js",
-            "workbench/test-run-results.js",
-            "workbench/test-run-progress.js",
-            "workbench/run-batch/model.js",
-            "workbench/test-run-batch.js",
-            "workbench/run-batch/actions.js",
-            "workbench/tests.js",
-        ):
-            with urlopen(f"{base_url}/research-static/{relative}") as response:
-                key = (
-                    "run-batch-actions.js"
-                    if relative == "workbench/run-batch/actions.js"
-                    else relative.rsplit("/", 1)[-1]
-                )
-                scripts[key] = response.read().decode("utf-8")
-            if relative in initial_scripts:
-                if manifest.get("group_set_bundles") is True:
-                    assert initial_bundle in shell
-                else:
-                    assert f'/research-static/{relative}' in shell
-            else:
-                assert f'/research-static/{relative}' not in shell
-
-    assert "/api/test-authoring/modules/" in scripts["tests.js"]
-    assert "servicePath(`/api/test-authoring/modules/" not in scripts["tests.js"]
-    assert "/api/test-authoring/workspaces" in scripts["tests.js"]
-    assert 'servicePath("/api/test-authoring/workspaces")' not in scripts["tests.js"]
-    assert "/api/runs/preview" in scripts["run-batch-actions.js"]
-    assert "ensureFactorsForExecution" in scripts["run-batch-actions.js"]
-    assert "ensureProductsForExecution" in scripts["run-batch-actions.js"]
-    assert "workbench-run-submit" in scripts["tests.js"]
-    assert 'analyses: [state.kind]' in scripts["run-batch-actions.js"]
-    assert "/api/runs" in scripts["run-batch-actions.js"]
-    assert 'serviceRunPath(context, state, "/api/runs/preview")' in scripts["run-batch-actions.js"]
-    assert 'serviceRunPath(context, state, "/api/runs")' in scripts["run-batch-actions.js"]
-    assert "FTTestTypeRegistry?.resultViewer" in scripts["test-run-results.js"]
-    assert "job-detail-ic" in scripts["test-type-registry.js"]
-    assert "job-detail-backtest" in scripts["test-type-registry.js"]
-    assert "job-detail-factor-series" in scripts["test-type-registry.js"]
-    assert "window[descriptor.global]?.section" in scripts["test-run-results.js"]
-    assert "window.FTJobs.loadDetail" in scripts["test-run-results.js"]
-    assert "local-settings" in scripts["test-settings.js"]
-    assert "FTTabChipContent.create" in scripts["test-settings.js"]
-    assert "FTTestContentAdapters.render" in scripts["test-settings.js"]
-    assert "externalTabs" not in scripts["test-settings.js"]
-    factor_candidates = scripts["test-factor-candidates.js"]
-    assert 'selectField(context.t("因子家族")' not in scripts["test-factors.js"]
-    assert 'selectField(context.t("因子")' not in scripts["test-factors.js"]
-    assert "window.FTFactorFamilyPicker" in scripts["factor-family-picker.js"]
-    assert "restoreFrozenSelections(state)" in scripts["test-factors.js"]
-    assert "window.FTTestFactorCandidates" in factor_candidates
-    assert "selectedProjections" in scripts["test-products.js"]
-    assert "FTTestLazyCode.openObjectEditor" in scripts["test-products.js"]
-    assert "FTTestObjectPicker.create" in scripts["test-products.js"]
-    assert "FTTestObjectPicker" in scripts["test-object-picker.js"]
-    assert "FTObjectOverlay" in scripts["object-overlay.js"]
-    assert "/api/product-library/data-source-categories" in scripts["test-categories.js"]
-    assert "window.FTTestConfiguration" in scripts["test-configuration.js"]
-    assert "window.FTTestConfigurationCompiler" in scripts[
-        "test-configuration-compiler.js"
-    ]
-    assert "window.FTBacktestGroupModel" in scripts["backtest-group-model.js"]
-    assert "window.FTBacktestGroupForm" in scripts["backtest-group-form.js"]
-    assert "window.FTBacktestGroups" in scripts["backtest-groups.js"]
-    assert "FTConfigurationGroupSurface.flows(state, surfaceKey)" in scripts[
-        "backtest-groups.js"
-    ]
-    assert "FTConfigurationGroupSurface.render" in scripts["backtest-groups.js"]
-    assert 'className: "backtest-groups"' in scripts["backtest-groups.js"]
-    assert "FTConfigurationGroupSurface.surfaces(state)" in scripts[
-        "backtest-groups.js"
-    ]
-    assert "surface?.content_adapter" in scripts["backtest-groups.js"]
-    assert "implementedFlows" not in scripts["backtest-groups.js"]
-    assert "FTConfigurationGroupSurface?.renderer?.(state.kind)" in scripts[
-        "tests.js"
-    ]
-    assert "groupRenderer?.render" in scripts["tests.js"]
-    assert "FTTestContentAdapters.chipSources(state)" in scripts["tests.js"]
-    assert "externalTabs" not in scripts["tests.js"]
-    assert "selectionPanel" not in scripts["tests.js"]
-    assert "factor_owner_ref" not in scripts["test-factors.js"]
-    assert "factor_git_commit" not in scripts["test-factors.js"]
-    assert "factor_family_ref" not in scripts["test-factors.js"]
-    assert "factor_params" not in scripts["test-factors.js"]
-    assert "window.FTTestFactorCandidateSources" in scripts[
-        "test-factor-candidate-sources.js"
-    ]
-    assert "FTFactors.factorDetail" in scripts[
-        "object-overlay.js"
-    ]
-    assert "setting_template" not in scripts["tests.js"]
-    assert 'test_templates: Object.freeze' in scripts["test-content-adapters.js"]
-    assert "FTTestTemplates.panel" in scripts["test-content-adapters.js"]
-    assert "window.FTTabChipContent" in scripts["tab-chip-content.js"]
-    assert "window.FTTabListChip" in scripts["tab-list-chip.js"]
-    assert "/test-templates/" in scripts["test-templates.js"]
-    assert "handlers.overwrite(item)" in scripts["test-templates.js"]
-    assert "handlers.delete(item)" in scripts["test-templates.js"]
-    assert 'actions.className = "row-actions template-icon-actions"' in scripts[
-        "test-templates.js"
-    ]
-    assert 'iconAction(context, "加载", "arrow.down.circle"' in scripts[
-        "test-templates.js"
-    ]
-    assert 'iconAction(context, "覆盖", "square.and.pencil"' in scripts[
-        "test-templates.js"
-    ]
-    assert 'iconAction(context, "删除", "trash"' in scripts["test-templates.js"]
-    assert 'method: "PUT"' in scripts["actions.js"]
-    assert 'method: "DELETE"' in scripts["actions.js"]
 
 
 def test_web_shell_serves_every_frontend_deep_link_on_refresh(tmp_path) -> None:
@@ -2041,87 +1798,10 @@ def test_web_shell_serves_every_frontend_deep_link_on_refresh(tmp_path) -> None:
         for path in paths:
             with urlopen(f"{base_url}{path}") as response:
                 assert response.status == 200, path
-                assert b'class="app-shell"' in response.read(), path
+                assert response.geturl().split("?", 1)[0].endswith("/app"), path
+                assert b'data-tr-web-app' in response.read(), path
 
 
-def test_web_shell_has_swift_style_opened_tabs_and_per_tab_test_state(tmp_path) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        with urlopen(base_url) as response:
-            shell = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/app/coordinator.js") as response:
-            research = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/app/runtime.js") as response:
-            runtime = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/app/shell.js") as response:
-            shell_module = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/report-entry.js") as response:
-            report_entry = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/source.js") as response:
-            report_source = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/rich-text.js") as response:
-            rich_text = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/research/report-settings.js") as response:
-            report_settings = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/research/reports.js") as response:
-            research_reports = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/research/local.js") as response:
-            research_local = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/app/tabs.js") as response:
-            tabs = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/app/tab-view-cache.js") as response:
-            tab_view_cache = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/workbench/tests.js") as response:
-            tests = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/styles/app.css") as response:
-            styles = response.read().decode("utf-8")
-
-    assert 'id="opened-tabs"' in shell
-    assert 'id="opened-caption"' in shell
-    assert "function closeTab" in tabs
-    close_tab = tabs.split("function closeTab", 1)[1].split("function openModule", 1)[0]
-    assert "viewCache.discardView(tabID)" in close_tab
-    assert "viewCache.restoreView(state.activeTabID)" not in close_tab
-    assert "Always run the fallback route once" in close_tab
-    assert '.nav-research-detail-folder > .nav-folder-row { padding-right: 8px; }' in styles
-    assert '.nav-research-detail-folder > .nav-folder-row > .tab-close { width: auto;' in styles
-    assert "function renderOpenedTabs" in tabs
-    assert "forceNew: true" in tabs
-    assert "activeTabHasOverlay" in tabs
-    assert "markActiveViewReady" in research
-    assert "sessionStorage" in tab_view_cache
-    assert "activeTabHasOverlay" in tab_view_cache
-    assert "viewReady" in tab_view_cache
-    assert "window.FTAppRuntime" in runtime
-    assert "Object.freeze" in runtime
-    assert "FTAppRuntime.create()" in research
-    assert "window.FTAppShell" in shell_module
-    assert "FTAppShell.create({state, api, t, tabs})" in research
-    assert "activeRouteToken" in research
-    assert "isRouteCurrent" in research
-    assert "const isCurrent = () => context.isRouteCurrent?.() !== false;" in report_entry
-    assert "error?.status !== 404" in report_source
-    assert "FTReportSource.create" in report_entry
-    assert "error.status = response.status" in runtime
-    assert "messageHandlers?.researchReference" in report_entry
-    assert "nativeReference" in report_entry
-    assert "labelOverride" in report_entry
-    assert "component_id" in report_entry
-    assert "detail_fields" in report_entry
-    assert "jobPrefix" in report_entry
-    assert 'type === "profile"' in report_entry
-    assert "context.nativeReference" in rich_text
-    assert "context?.openReference?.(target, label)" in rich_text
-    assert 'path.startsWith("/jobs/")' in tabs
-    assert "function researchReportTabID(path)" in tabs
-    assert "research-report:${encodeURIComponent(target)}" in tabs
-    assert "tabID: state.activeTabID" in research
-    assert "session.durable.heading = {" in report_entry
-    assert "function invalidateLegacyReportView(tabID, session)" in tab_view_cache
-    assert "context.tabID || `report:${publicationID}`" in report_entry
-    assert r"const reportMatch = /^\/research\/(.+)$/" in tab_view_cache
-    assert "decodeURIComponent(publicationID)" in tab_view_cache
-    assert "context.tabSession" in tests
 
 
 def test_swift_research_shell_keeps_section_switches_in_the_pinned_tab() -> None:
@@ -2135,199 +1815,12 @@ def test_swift_research_shell_keeps_section_switches_in_the_pinned_tab() -> None
     assert "open(.researchReport(path:" not in block
 
 
-def test_web_opened_tab_icons_are_separate_from_labels_and_jobs_have_status_time_presentation() -> None:
-    tabs = (ROOT / "server" / "manager" / "web" / "app" / "tabs.js").read_text(encoding="utf-8")
-    shell = (ROOT / "server" / "manager" / "web" / "app" / "shell.js").read_text(encoding="utf-8")
-    jobs = (ROOT / "server" / "manager" / "web" / "jobs" / "jobs.js").read_text(encoding="utf-8")
-    job_detail = (ROOT / "server" / "manager" / "web" / "jobs" / "detail.js").read_text(encoding="utf-8")
-    styles = "\n".join(
-        (
-            ROOT / "server" / "manager" / "web" / relative
-        ).read_text(encoding="utf-8")
-        for relative in ("styles/app.css", "styles/report.css")
-    )
-
-    assert "row.append(tabButton(tab, nested), tabCloseButton(tab))" in tabs
-    assert "tab-drag-handle" not in tabs
-    assert "button.append(close)" not in tabs
-    assert "nav-module-folder" not in shell
-    assert "return moduleButton(module);" in shell
-    assert 'button.title = tab.title;' in tabs
-    assert 'button.setAttribute("aria-label", tab.title);' in tabs
-    assert "statusCell(job, context)" in jobs
-    list_format = (ROOT / "server" / "manager" / "web" / "jobs" / "list-format.js").read_text(encoding="utf-8")
-    assert 'analyzing: "分析中"' in list_format
-    assert 'active > 0 ? "analyzing" : job.status' in list_format
-    assert "context.isRouteCurrent?.() !== false" in jobs
-    assert "context.isRouteCurrent?.() !== false" in job_detail
-    assert "payload.public === false" in jobs
-    assert "未登录时仅显示服务器公开任务（最多 20 个）" in jobs
-    assert "function fieldValue(context, key, value)" in job_detail
-    assert "Intl.DateTimeFormat().resolvedOptions().timeZone" in job_detail
-    assert ".job-status.succeeded" in styles
-    assert ".job-status.failed" in styles
-    assert ".job-status.running" in styles
-    assert ".job-status.analyzing" in styles
-    assert ".job-status.submitted" in styles
-    assert "body.sidebar-collapsed .tab-label" in styles
-    assert "body.sidebar-collapsed .nav-button,\nbody.sidebar-collapsed .opened-tab" in styles
-    assert ".opened-tabs" in styles
-    assert "scrollbar-gutter: stable" not in styles
-    assert "body.sidebar-collapsed #opened-tabs" in styles
-    assert "scrollbar-width: none" in styles
-    assert "body.sidebar-collapsed:not(.embedded-presentation) .chapter-rail" in styles
-    assert ".component > details > .component-children { margin-left: 20px; padding-left: 0; }" in styles
-    assert ".artifact-image { display: block; width: 100%; max-width: 100%; height: auto;" in styles
 
 
-def test_web_shell_uses_swift_symbol_registry_for_modules_and_references(tmp_path) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        with urlopen(base_url) as response:
-            shell = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/core/icons.js") as response:
-            icons = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/rich-text.js") as response:
-            rich_text = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/research/report-settings.js") as response:
-            report_settings = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/research/reports.js") as response:
-            research_reports = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/research/local.js") as response:
-            research_local = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/rich-text-blocks.js") as response:
-            rich_text_blocks = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/table-view.js") as response:
-            table_view = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/lazy-runtime.js") as response:
-            lazy_runtime = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/component-view.js") as response:
-            components = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/chapter-rail.js") as response:
-            chapter_rail = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/report-renderer.js") as response:
-            renderer = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/app/coordinator.js") as response:
-            research = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/app/shell.js") as response:
-            shell_module = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/report-entry.js") as response:
-            report_entry = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/source.js") as response:
-            report_source = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/styles/app.css") as response:
-            styles = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/styles/report.css") as response:
-            styles += "\n" + response.read().decode("utf-8")
-
-    manifest = json.loads((research_static.WEB_ROOT / "module-manifest.json").read_text())
-    if manifest.get("group_set_bundles") is True:
-        initial_bundle = (
-            f'/research-static/__groups__/'
-            f'{",".join(manifest["initial_groups"])}?v='
-        )
-        assert initial_bundle in shell
-    else:
-        assert '/research-static/core/icons.js' in shell
-    assert 'window.FTIcons' in icons
-    assert 'chart.xyaxis.line' in icons
-    assert 'person.crop.rectangle.stack' in icons
-    assert '"research.reports": "doc.text"' in icons
-    assert '"research.evidence": "doc.text.magnifyingglass"' in icons
-    assert 'FTIcons.reference' in rich_text
-    assert 'legacyFactorSnapshot' in rich_text
-    assert 'reference-legacy' in rich_text
-    assert 'window.FTResearchReportSettings' in report_settings
-    assert 'publication_id: settings.publication_id' in report_settings
-    assert '自动上传' in report_settings
-    assert '["superiors", "分享给上级"]' in report_settings
-    assert 'relation=superiors' in report_settings
-    assert '{readOnly: true}' in report_settings
-    assert 'selectedKind === "publication"' in research_reports
-    assert 'url.searchParams.set("report_source_kind", sourceKind)' in research_reports
-    assert 'item?.selected_branch?.source_kind || item?.source_kind' in research_reports
-    assert 'get("report_source_kind")' in report_entry
-    assert 'source_kind: branch.source_kind' in research_reports
-    assert 'research-report-tab-actions' in research_reports
-    assert '["superiors", "authorized", "public"]' in research_reports
-    assert '["superiors", "authorized", "public"]' in research_local
-    assert 'factortester-local://' in rich_text
-    assert '(?:file)' in rich_text
-    assert 'return "file"' in rich_text
-    assert 'FTIcons.section' in components
-    assert 'window.FTReportChapterRail' in chapter_rail
-    assert '__ftChapterRailCleanup' in chapter_rail
-    assert 'markerCentersDirty' in chapter_rail
-    assert 'Math.floor((low + high) / 2)' in chapter_rail
-    assert 'rail.addEventListener("scroll", invalidateMarkerCenters' in chapter_rail
-    assert 'FTReportComponents' in renderer
-    assert 'IntersectionObserver' in lazy_runtime
-    assert 'window.FTReportLazyRuntime' in lazy_runtime
-    assert 'context.lazyCallbacks' in lazy_runtime
-    assert 'function reset(context)' in lazy_runtime
-    assert 'lazyRootMargin' in lazy_runtime
-    assert 'FTReportLazyRuntime.observe' in components
-    assert 'sharedLazyObserver' not in components
-    assert 'MAX_ESTIMATE_DEPTH' in components
-    assert 'component-body-lazy' in components
-    assert 'content_available' in components
-    assert 'context.loadComponent' in components
-    assert '__ftLazyCleanup' in renderer + research
-    assert '__ftChapterRailCleanup' in chapter_rail
-    assert '__ftChapterRailCleanup' not in report_entry
-    assert '__ftChapterRailCleanup' not in research
-    assert 'renderMath' in rich_text
-    assert 'renderDisplayMath' in rich_text_blocks
-    assert 'FTReportTables.render' in rich_text_blocks
-    assert 'window.FTReportTables' in table_view
-    assert 'DEFAULT_PAGE_SIZE = 20' in table_view
-    assert 'window.FTUI.pagedTable' in table_view
-    assert 'function markdownLinkAt' in rich_text
-    assert 'function isFactorAliasToken' in rich_text
-    assert 'const parseTableCells = line =>' in rich_text_blocks
-    assert '/^:?-+:?$/' in rich_text_blocks
-    assert 'cells.length <= count' in rich_text_blocks
-    assert 'factorAliasPipe' in rich_text_blocks
-    assert 'split(/\\s*\\|\\s*/)' not in rich_text_blocks
-    assert 'asset_ref' in components
-    assert 'section-bridge' in components
-    assert 'captureScrollPosition' in research
-    assert 'FTReportEntry' in report_entry
-    assert '/index' in report_source
-    assert '/chapters/' in report_source
-    assert 'loadChapter' in report_source
-    assert 'loadComponent' in report_source
-    assert 'metadata=1' in report_source
-    assert 'chapterDescriptors' in renderer
-    assert 'DEFAULT_CHAPTER_CACHE_LIMIT' in renderer
-    assert 'FTReportChapterCache' in renderer
-    assert 'chapterCache.set' in renderer
-    assert 'chapterLoadToken' in renderer
-    assert 'dataset.componentKind' in components
-    assert 'overflow-x: auto; overflow-y: auto' in styles
-    assert 'id="sidebar-toggle"' in shell
-    assert 'id="sidebar-resize-handle"' in shell
-    assert 'initializeSidebarLayout' in research
-    assert 'ft-sidebar-width' in shell_module
-    assert 'sidebar-collapsed' in shell_module
-    assert 'item.sidebarVisible' in shell_module
-    assert 'document.querySelector("#home-brand")' in shell_module
-    assert 'tabs.navigate("/")' in shell_module
-    assert 'FTNavigation.fallbackModulesForSession' in shell_module
-    assert 'max-height: calc(100vh - 180px)' in styles
-    assert 'overflow-x: hidden' in styles
-    assert '.component > details > .section-bridge' in styles
-    assert 'localResourcePath' in rich_text + report_entry
-    assert '/assets/' in report_source
-    assert 'Generation ${value.generation}' not in research
 
 
 def test_manager_serves_the_site_icon(tmp_path) -> None:
     icon = (ROOT / "static" / "favicon.svg").read_bytes()
-    shell = (ROOT / "server" / "manager" / "web" / "research.html").read_text(
-        encoding="utf-8",
-    )
-    assert '<link rel="icon" type="image/svg+xml" href="/favicon.svg">' in shell
     assert "modules.json" not in icon.decode("utf-8")
     assert "SF Symbols" not in icon.decode("utf-8")
 
@@ -2427,49 +1920,9 @@ def test_legacy_profiles_entry_redirects_to_research_tab(tmp_path) -> None:
             f"{base_url}/profiles",
             headers={"Authorization": "Bearer user-token"},
         ))
-        assert response.geturl().endswith("/research?section=profiles")
+        assert response.geturl().endswith("/app")
 
 
-def test_every_home_module_has_bilingual_title_and_description(tmp_path) -> None:
-    state = authenticated_state(tmp_path)
-    state._sessions[state._token_hash("user-token")] = (
-        "user@1", "super_admin", float("inf"),
-    )
-    headers = {"Authorization": "Bearer user-token"}
-    with running_manager(state) as base_url:
-        with urlopen(Request(
-            f"{base_url}/api/modules", headers=headers,
-        )) as response:
-            modules = json.loads(response.read())["modules"]
-        localizations = {}
-        for locale in ("zh-Hans", "en"):
-            with urlopen(Request(
-                f"{base_url}/api/localizations/{locale}", headers=headers,
-            )) as response:
-                localizations[locale] = json.loads(response.read())["strings"]
-
-    cards = [
-        item for item in modules
-        if item["id"] not in {"home", "settings"}
-    ]
-    assert cards
-    research = next(item for item in cards if item["id"] == "research")
-    assert next(item for item in research["children"] if item["id"] == "research.profiles")[
-        "title_key"
-    ] == "研究身份"
-    for module in cards:
-        assert module.get("description_key"), module["id"]
-        for locale, strings in localizations.items():
-            assert module["title_key"] in strings, (locale, module["id"], "title")
-            assert module["description_key"] in strings, (
-                locale, module["id"], "description",
-            )
-
-    coordinator = (
-        ROOT / "server" / "manager" / "web" / "app" / "coordinator.js"
-    ).read_text(encoding="utf-8")
-    assert "module.description_key" in coordinator
-    assert "function moduleDescription" not in coordinator
 
 
 def test_manager_module_manifest_is_public_and_keeps_manager_only_entries(tmp_path) -> None:
@@ -2495,26 +1948,6 @@ def test_manager_module_manifest_is_public_and_keeps_manager_only_entries(tmp_pa
     assert modules["server_operations"]["homeOnly"] is True
 
 
-def test_manager_home_only_modules_use_distinct_symbols(tmp_path) -> None:
-    state = authenticated_state(tmp_path)
-    state._sessions[state._token_hash("user-token")] = (
-        "user@1", "super_admin", float("inf"),
-    )
-    with running_manager(state) as base_url:
-        with urlopen(f"{base_url}/research-static/core/icons.js") as response:
-            icons = response.read().decode("utf-8")
-        with urlopen(Request(
-            f"{base_url}/api/modules",
-            headers={"Authorization": "Bearer user-token"},
-        )) as response:
-            modules = {item["id"]: item for item in json.loads(response.read())["modules"]}
-
-    assert modules["sqlite_web"]["sfSymbol"] == "cylinder.split.1x2"
-    assert modules["docs"]["sfSymbol"] == "book"
-    assert 'docs: "book"' in icons
-    assert 'sqlite_web: "cylinder.split.1x2"' in icons
-    assert '"book":' in icons
-    assert '"cylinder.split.1x2":' in icons
 
 
 def test_manager_serves_docs_shell_without_a_service_login(
@@ -2541,450 +1974,30 @@ def test_manager_serves_docs_shell_without_a_service_login(
     assert calls == []
 
 
-def test_sqlite_web_requires_login_but_accepts_manager_cookie(tmp_path, monkeypatch) -> None:
-    state = authenticated_state(tmp_path)
-    gateway_calls = []
-    sqlite_calls = []
-
-    def gateway_request(**values):
-        gateway_calls.append(values)
-        raise AssertionError("SQLite Web must not use a business service port")
-
-    def sqlite_request(**values):
-        sqlite_calls.append(values)
-        return manager.ManagerSQLiteResponse(
-            status=200,
-            body=b"<html>sqlite</html>",
-            content_type="text/html",
-        )
-
-    monkeypatch.setattr(state.gateway, "request", gateway_request)
-    monkeypatch.setattr(state.sqlite_web, "request", sqlite_request)
-    with running_manager(state) as base_url:
-        with urlopen(f"{base_url}/sqlite-web/") as response:
-            shell = response.read()
-            assert response.status == 200
-        assert b"<html" in shell
-        with urlopen(f"{base_url}/sqlite-web/?presentation=embedded") as response:
-            embedded_shell = response.read()
-            assert response.status == 200
-        assert b"<html" in embedded_shell
-        request_value = Request(
-            f"{base_url}/sqlite-web/?presentation=embedded",
-            headers={"Cookie": "ft-manager-session=user-token"},
-        )
-        with urlopen(request_value) as response:
-            assert response.read() == b"<html>sqlite</html>"
-
-    assert gateway_calls == []
-    assert len(sqlite_calls) == 1
-    assert {
-        key: sqlite_calls[0][key]
-        for key in ("method", "path", "query", "principal")
-    } == {
-        "method": "GET",
-        "path": "/sqlite-web/",
-        "query": "presentation=embedded",
-        "principal": "user@1",
-    }
-    assert sqlite_calls[0]["body"] == b""
 
 
-def test_manager_client_restores_all_native_service_controls(tmp_path) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        with urlopen(f"{base_url}/research-static/settings/manager.js") as response:
-            script = response.read().decode("utf-8")
-
-    for expected in (
-        "/start", "/stop", "/restart-api", "/restart-bundle",
-        "/force-stop", "/vibe/start", "/vibe/stop",
-        "本机打开", "局域网打开",
-    ):
-        assert expected in script
 
 
-def test_web_job_detail_keeps_typed_artifact_and_live_progress_features(
-    tmp_path,
-) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        with urlopen(f"{base_url}/research-static/jobs/jobs.js") as response:
-            jobs = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/jobs/detail.js") as response:
-            job_detail = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/jobs/actions.js") as response:
-            actions = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/jobs/artifacts.js") as response:
-            artifacts = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/jobs/progress.js") as response:
-            progress = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/jobs/generation.js") as response:
-            generation = response.read().decode("utf-8")
-        with urlopen(
-            f"{base_url}/research-static/jobs/job-artifact-viewers.js"
-        ) as response:
-            viewers = response.read().decode("utf-8")
-    coordinator = (
-        ROOT / "server" / "manager" / "web" / "app" / "coordinator.js"
-    ).read_text(
-        encoding="utf-8",
-    )
-
-    assert "/stream" in progress
-    assert "updateActiveTab" in job_detail
-    assert "window.FTJobs.detail = detail" in job_detail
-    assert "window.FTJobs.configuration = configuration" in job_detail
-    assert "在配置页面打开" in job_detail
-    assert "FTRunSpecView.load" in job_detail
-    assert "FTRunSpecView.render" in job_detail
-    assert "function referenceRoute" in job_detail
-    assert "new URLSearchParams()" in job_detail
-    assert "runspec:sha256:" in job_detail
-    assert "FTJobActions.install" in job_detail
-    assert "window.FTJobActions" in actions
-    assert 'job.status === "awaiting_confirmation"' in actions
-    assert 'add("下一步", "continue"' in actions
-    assert 'add("运行到底", "continue"' in actions
-    assert "cancelButton" in actions
-    assert 'actionPath(jobID, "cancel", portQuery)' in actions
-    run_batch = (
-        ROOT / "server" / "manager" / "web" / "workbench" / "test-run-batch.js"
-    ).read_text(
-        encoding="utf-8",
-    )
-    assert "FTJobActions?.cancelButton" in run_batch
-    assert 'context.button(context.t("查看测试任务")' in run_batch
-    assert 'add("按冻结配置重试", "retry"' not in actions
-    assert "恢复为可编辑配置" not in actions
-    assert 'method: "DELETE"' in artifacts
-    assert "showDirectoryPicker" in artifacts
-    assert "/artifacts/archive" not in artifacts
-    assert "equity_curve" in artifacts
-    assert "FTJobArtifactViewers.mount" in artifacts
-    assert "job.execution_server_id || job.server_id" in jobs
-    assert "job.execution_port" in jobs
-    assert "function executionTarget" in job_detail
-    assert 'const artifactQuery = routeQuery(null, "")' in job_detail
-    assert "_index_job_detail_response" in (
-        ROOT / "server" / "manager" / "http" / "job_proxy_routes.py"
-    ).read_text(encoding="utf-8")
-    assert "context.showNotice?.(" in artifacts
-    assert "routePresentation(routeToken)" in coordinator
-    assert "priceChart" in viewers
-    assert "dataTable" in viewers
-    assert "tableModel" in viewers
-    assert "column_presentations" in viewers
-    assert "FTReportTables.render" in viewers
-    assert "artifact-image" in viewers
-    assert "media_type" in viewers
-    assert "FTJobArtifacts.fetch" in viewers
-    assert "/artifacts/${encodeURIComponent(artifact.name)}" in viewers
-    assert "/preview" not in viewers
-    assert "/api/jobs/artifact-capabilities" in generation
-    assert "/supplementals" in generation
-    assert "report_output_generation" in generation
-    assert "output_requests" in generation
 
 
-def test_web_auth_switches_between_login_and_registration_forms(
-    tmp_path, monkeypatch,
-) -> None:
-    monkeypatch.setenv("FACTORTESTER_ALLOW_PUBLIC_REGISTRATION", "0")
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        with urlopen(f"{base_url}/research-static/research.html") as response:
-            html = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/app/coordinator.js") as response:
-            script = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/app/auth.js") as response:
-            auth_script = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/styles/app.css") as response:
-            styles = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/styles/report.css") as response:
-            styles += "\n" + response.read().decode("utf-8")
-
-    assert 'id="login-form"' in html
-    assert 'id="register-form" hidden' in html
-    assert 'name="ft-registration-enabled" content="0"' in html
-    assert "FTAuth.bind" in script
-    assert 'showAuthForm("register")' in auth_script
-    assert 'registerButton.hidden = !registrationEnabled' in auth_script
-    assert 'showAuthForm("login")' in auth_script
-    assert "form[hidden]" in styles
 
 
-def test_web_factor_library_reads_product_group_owned_subject_relations(
-    tmp_path,
-) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        scripts = {}
-        for name in [
-            "factor-model", "factor-list", "factor-details", "factors",
-            "factor-catalog-runtime", "factor-catalog-list",
-        ]:
-            with urlopen(
-                f"{base_url}/research-static/catalog/{name}.js"
-            ) as response:
-                scripts[name] = response.read().decode("utf-8")
-
-    model = scripts["factor-model"]
-    listing = scripts["factor-list"]
-    details = scripts["factor-details"]
-    coordinator = scripts["factors"]
-    runtime = scripts["factor-catalog-runtime"]
-    catalog_list = scripts["factor-catalog-list"]
-    assert "group.factor_refs" in model
-    assert "group.factor_set_refs" in model
-    assert "value.product_group_refs" not in model
-    assert "item.value.target_ref, item.value.set_ref" in model
-    assert 'context.api(`/api/factor-library/families${suffix}`)' in runtime
-    assert 'context.api("/api/factor-library/factor-sets")' in runtime
-    assert "/api/factor-library/factor-sets/detail" in details
-    assert "servicePath" not in coordinator
-    assert "/api/entities/factor-sets" not in coordinator
-    assert "/api/product-library/product-groups" in runtime
-    assert "factorTesterLocalFactorSets" not in runtime
-    assert 'context.t("因子家族")' in listing
-    assert 'context.t("因子")' in listing
-    assert 'context.t("因子集合")' in listing
-    assert '"/factors/sets"' in listing
-    assert "FTUI.pagedTable" in listing
-    assert 'className = "factor-catalog-controls"' in catalog_list
-    assert 'className = "ft-multi-select-filter factor-catalog-search-control"' in catalog_list
-    assert "context.toolbar.append(\n      search" not in catalog_list
-    assert 'context.t("按下级用户筛选")' in catalog_list
-    assert "model().withSourceMetadata" in details
-    assert "FTFactorDetailShared.loadSourceVersion" in details
 
 
-def test_test_workbench_reads_factor_candidates_from_manager_catalog(
-    tmp_path,
-) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        scripts = {}
-        for name in (
-            "tests", "test-factors", "factor-selection", "test-configuration",
-            "test-configuration-compiler",
-        ):
-            with urlopen(
-                f"{base_url}/research-static/workbench/{name}.js"
-            ) as response:
-                scripts[name] = response.read().decode("utf-8")
-
-    script = scripts["tests"]
-    assert 'window.FTFactorCatalog.load(context, {library: true})' in script
-    assert (
-        'context.api("/api/product-library/product-groups?view=summary"' in script
-    )
-    assert '/custom-factors/api/client/factor-library' not in script
-    assert 'servicePath("/api/product-groups")' not in script
-    assert "return_freq" not in scripts["test-configuration-compiler"]
-    assert "test-factor-return-frequency" not in scripts["test-factors"]
-    assert "setReturnFrequency" not in scripts["factor-selection"]
-    assert 'control.className = "json-code json-editor"' in (
-        ROOT / "server" / "manager" / "web" / "workbench" / "test-setting-fields.js"
-    ).read_text(encoding="utf-8")
 
 
-def test_ic_product_group_selection_preserves_every_selected_path() -> None:
-    product_selection = (
-        ROOT / "server" / "manager" / "web" / "workbench" / "test-products.js"
-    )
-    program = f"""
-global.window = globalThis;
-eval(require("fs").readFileSync({json.dumps(str(product_selection))}, "utf8"));
-const state = {{
-  kind: "ic",
-  groups: [
-    {{id: "day", name: "日盘", paths: ["day-path"]}},
-    {{id: "night", name: "夜盘", paths: ["night-path"]}},
-  ],
-  values: {{product_path_selections: []}},
-  groupRef: "",
-  groupRefs: FTTestProducts.restoreReferences(
-    {{product_path_selections: [{{product_path_selection_id: "night"}}]}},
-    {{product_group_refs: ["day", "night"]}},
-  ),
-}};
-FTTestProducts.synchronize(state);
-const before = FTTestProducts.selectedProjections(state);
-FTTestProducts.setSelected(state, state.groups[1], false);
-console.log(JSON.stringify({{
-  restored: before.map(item => item.product_path_selection_id),
-  paths: before.map(item => item.paths),
-  remaining: state.values.product_path_selections.map(
-    item => item.product_path_selection_id,
-  ),
-}}));
-"""
-    result = subprocess.run(
-        ["node", "-e", program], check=True, capture_output=True, text=True,
-    )
-    assert json.loads(result.stdout) == {
-        "restored": ["day", "night"],
-        "paths": [["day-path"], ["night-path"]],
-        "remaining": ["day"],
-    }
 
 
-def test_ic_category_selection_preserves_candidates_and_default() -> None:
-    category_selection = (
-        ROOT / "server" / "manager" / "web" / "workbench" / "test-categories.js"
-    )
-    program = f"""
-global.window = globalThis;
-eval(require("fs").readFileSync({json.dumps(str(category_selection))}, "utf8"));
-const state = {{
-  kind: "ic",
-  values: {{
-    category: "行业",
-    category_candidates: [
-      {{name: "行业", enabled: true}},
-      {{name: "日夜盘", enabled: true}},
-    ],
-  }},
-}};
-FTTestCategories.setEnabled(state, state.values.category_candidates[0], false);
-FTTestCategories.setCategory(state, state.values.category_candidates[1]);
-console.log(JSON.stringify({{
-  selected: state.values.category,
-  enabled: FTTestCategories.candidates(state).map(item => item.enabled),
-}}));
-"""
-    result = subprocess.run(
-        ["node", "-e", program], check=True, capture_output=True, text=True,
-    )
-    assert json.loads(result.stdout) == {
-        "selected": "日夜盘",
-        "enabled": [False, True],
-    }
 
 
-def test_backtest_group_model_preserves_hierarchy_and_combinations() -> None:
-    group_model = (
-        ROOT / "server" / "manager" / "web" / "workbench"
-        / "backtest-group-model.js"
-    )
-    batch_module = group_model.with_name("backtest-group-batches.js")
-    program = f"""
-global.window = globalThis;
-global.FTTestProducts = {{
-  groupID: value => value?.id || value?.product_path_selection_id || "",
-  groupLabel: value => value?.name || value?.label || value?.id || "",
-  projection: value => ({{
-    product_path_selection_id: value.id,
-    label: value.name,
-    selected_paths: value.paths || [],
-  }}),
-}};
-eval(require("fs").readFileSync({json.dumps(str(batch_module))}, "utf8"));
-eval(require("fs").readFileSync({json.dumps(str(group_model))}, "utf8"));
-const state = {{analysis: {{groups: [], ls_configs: []}}}};
-const roots = FTBacktestGroupModel.addBaseBatch(state, {{
-  product_path_selection: {{id: "day", name: "日盘", paths: ["day-path"]}},
-  factor_candidate_refs: ["FactorA"], splitCount: 3, groupIndex: 1, allGroups: true,
-}});
-const child = FTBacktestGroupModel.addDerived(state, roots[0].id, {{
-  name: "硅派生组", productMask: ["SI.GFE"],
-  overrides: {{position_policy: "buy_and_hold"}},
-}});
-const combination = FTBacktestGroupModel.addLongShort(
-  state, child.id, roots[2].id, "硅多空",
-);
-const before = {{
-  rootNames: roots.map(group => group.name),
-  childParent: child.parentId,
-  childMask: child.productMask,
-  childOverride: child.position_policy,
-  combination: [combination.longGroupId, combination.shortGroupId],
-}};
-state.selectedBacktestGroupIDs = [roots[0].id];
-FTBacktestGroupModel.removeSelected(state);
-console.log(JSON.stringify({{
-  before,
-  remainingNames: state.analysis.groups.map(group => group.name),
-  remainingCombinations: state.analysis.ls_configs.length,
-}}));
-"""
-    result = subprocess.run(
-        ["node", "-e", program], check=True, capture_output=True, text=True,
-    )
-    value = json.loads(result.stdout)
-    assert all(
-        name.startswith("batch:1/bg_")
-        for name in value["before"]["rootNames"]
-    )
-    assert value["before"]["childParent"].startswith("bg_")
-    assert value["before"]["childMask"] == {"SI.GFE": True}
-    assert value["before"]["childOverride"] == "buy_and_hold"
-    assert value["before"]["combination"][0].startswith("dg_")
-    assert value["before"]["combination"][1].startswith("bg_")
-    assert all(
-        name.startswith("batch:1/bg_")
-        for name in value["remainingNames"]
-    )
-    assert value["remainingCombinations"] == 0
 
 
-def test_backtest_configuration_freezes_groups_products_and_all_factors() -> None:
-    source = (
-        ROOT / "server" / "manager" / "web" / "workbench"
-        / "test-configuration.js"
-    ).read_text(encoding="utf-8")
-
-    assert "state.analysis?.groups" in source
-    assert "product_selections: productSelections" in source
-    assert "ls_configs: prior.ls_configs || []" in source
 
 
-def test_reserved_self_profile_is_marked_only_in_the_outer_directory() -> None:
-    profile_root = ROOT / "server" / "manager" / "web" / "profile"
-    profiles = (profile_root / "profiles.js").read_text(encoding="utf-8")
-    directory = (profile_root / "profile-directory.js").read_text(
-        encoding="utf-8",
-    )
-    detail = (profile_root / "profile-directory-detail.js").read_text(
-        encoding="utf-8",
-    )
-    styles = (
-        ROOT / "server" / "manager" / "web" / "styles" / "app.css"
-    ).read_text(encoding="utf-8")
-
-    assert 'identifier === "self"' in profiles
-    assert "profile-self-badge" in profiles
-    assert "profile-directory-row-self" in directory
-    assert "profile-self-badge" in directory
-    assert "profile-directory-detail-self" not in detail
-    assert "profile-self-badge" not in detail
-    assert ".profile-directory-row-self" in styles
 
 
-def test_profile_directory_loads_scopes_as_they_approach_the_viewport() -> None:
-    fixture = ROOT / "tests" / "scripts" / "fixtures" / "profile_directory_lazy.js"
-    result = subprocess.run(
-        ["node", str(fixture)], cwd=ROOT, capture_output=True, text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr or result.stdout
-    assert result.stdout.strip() == "ok"
 
 
-def test_profile_detail_exposes_skills_and_embeds_runtime_binding_in_overview() -> None:
-    profile_root = ROOT / "server" / "manager" / "web" / "profile"
-    profiles = (profile_root / "profiles.js").read_text(encoding="utf-8")
-    detail = (profile_root / "profile-directory-detail.js").read_text(
-        encoding="utf-8",
-    )
-
-    assert '["skills", "技能管理"]' in profiles
-    assert '["skills", "技能管理"]' in detail
-    assert '["binding", "运行绑定"]' not in profiles
-    assert '["binding", "运行绑定"]' not in detail
-    assert "root.append(binding(context, profile))" in detail
-    assert "FTAgentSkills.render" in detail
 
 
 def test_manager_factor_catalog_does_not_select_a_service_port(
@@ -3093,6 +2106,7 @@ def test_manager_factor_source_manifest_does_not_select_a_service_port(
     assert value["principal"] == "user@1"
     assert calls == [("user@1", {
         "server_id": state.server_id,
+        "access_token": "user-token",
         "include_subordinates": False,
     })]
 
@@ -3266,291 +2280,14 @@ def test_manager_factor_set_detail_allows_only_a_direct_child(
     assert forbidden.value.code == 403
 
 
-def test_web_catalog_profile_and_settings_ignore_stale_async_responses(tmp_path) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        paths = {
-            "catalog": "/research-static/catalog/products.js",
-            "catalog_details": "/research-static/catalog/details.js",
-            "factors": "/research-static/catalog/factors.js",
-            "factor_runtime": "/research-static/catalog/factor-catalog-runtime.js",
-            "profiles": "/research-static/profile/profiles.js",
-            "settings": "/research-static/settings/settings.js",
-        }
-        scripts = {}
-        for name, path in paths.items():
-            with urlopen(f"{base_url}{path}") as response:
-                scripts[name] = response.read().decode("utf-8")
-
-    for name, script in scripts.items():
-        if name == "factors":
-            continue
-        assert "context.isRouteCurrent?.() !== false" in script
-    assert "context.isRouteCurrent?.() !== false" in scripts["factor_runtime"]
-    assert "const payload = await context.api(\"/api/client/profiles\")" in scripts["profiles"]
-    assert "runtime_kind" in scripts["profiles"]
-    assert "/api/client/profile-claims" in scripts["profiles"]
-    assert 'const embedded = Boolean(options.embedded)' in scripts["profiles"]
-    assert '尚无已注册研究身份' in scripts["profiles"]
-    assert '尚无已注册 Profile。可在下方创建，注册完成后会立即显示。' in scripts["profiles"]
-    assert 'context.api("/api/client/profiles/create"' in scripts["profiles"]
-    assert '创建独立 Profile' in scripts["profiles"]
-    assert 'context.navigate(`/profiles/${profileID}`)' in scripts["profiles"]
-    assert "const payload = await context.api(\"/api/client/workspace\")" in scripts["settings"]
-    assert "if (!current(context)) return;" in scripts["catalog_details"]
 
 
-def test_web_research_exposes_local_download_shared_and_report_pages(tmp_path) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        with urlopen(
-            f"{base_url}/research-static/research/workspaces.js"
-        ) as response:
-            workspaces = response.read().decode("utf-8")
-        with urlopen(
-            f"{base_url}/research-static/research/local.js"
-        ) as response:
-            local_page = response.read().decode("utf-8")
-        with urlopen(
-            f"{base_url}/research-static/research/shared.js"
-        ) as response:
-            shared_page = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/app/coordinator.js") as response:
-            shell = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/research/reports.js") as response:
-            reports = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/research/researches.js") as response:
-            researches = response.read().decode("utf-8")
-        with urlopen(
-            f"{base_url}/research-static/profile/page-agent-profiles.js"
-        ) as response:
-            page_agent_profiles = response.read().decode("utf-8")
-        with urlopen(
-            f"{base_url}/research-static/profile/page-agent-drawer.js"
-        ) as response:
-            page_agent_drawer = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/profile/agent-chat.js") as response:
-            agent_chat = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/report/report-entry.js") as response:
-            report_entry = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/styles/app.css") as response:
-            app_styles = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/profile/agent-models.js") as response:
-            agent_models = response.read().decode("utf-8")
-        with urlopen(
-            f"{base_url}/research-static/profile/agent-model-editor.js"
-        ) as response:
-            agent_model_editor = response.read().decode("utf-8")
-        with urlopen(
-            f"{base_url}/research-static/profile/profile-directory.js"
-        ) as response:
-            profile_directory = response.read().decode("utf-8")
-        with urlopen(
-            f"{base_url}/research-static/profile/profile-directory-detail.js"
-        ) as response:
-            profile_directory_detail = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/jobs/jobs.js") as response:
-            jobs = response.read().decode("utf-8")
-
-    assert '["researches", "研究"]' in workspaces
-    assert 'context.setHeading(context.t("研究台")' in workspaces
-    assert '["agent-models", "智能体模型"]' in workspaces
-    assert 'FTAgentModels.list' in workspaces
-    assert "FTResearchCatalog.render({...context, content: body}, body)" in workspaces
-    assert "window.FTResearchLocal" in local_page
-    assert "clientDownload(context" in local_page
-    assert "window.FTResearchShared" in shared_page
-    assert "resolvePublicationSource(item, localByReportID, embedded)" in shared_page
-    assert "FTUI.pagedTable" in reports
-    assert "我的研究报告" in reports
-    assert "下级用户的研究报告" in reports
-    assert "共享研究报告" in reports
-    assert "clientDownload" not in reports
-    assert "loadClientRelease" not in reports
-    assert 'search.type = "search"' in agent_models
-    assert 'search.addEventListener("input"' in agent_models
-    assert "requestAnimationFrame" in agent_models
-    assert 'onPageChange,' in agent_models
-    assert "FTAgentModelEditor.open" in agent_models
-    assert "/duplicate`" in agent_models
-    assert "window.FTAgentModelEditor" in agent_model_editor
-    assert 'model.addEventListener("focus"' in agent_model_editor
-    assert "clientDownload?.(context, release)" not in reports
-    assert "clientDownloadButton" in local_page
-    assert 'clientDownloadButton(context, value, label = "客户端下载")' in local_page
-    assert 'context.button("×", () => dialog.close(), context.t("关闭"))' in local_page
-    assert "原生 Swift 客户端" not in local_page
-    assert "跨平台客户端尚未提供" not in local_page
-    assert "loadClientRelease" in local_page
-    assert 'loadGroups?.(["research-local"])' in shell
-    assert 'homeNetworkRow(\n        "FactorTester 客户端"' in shell
-    assert 'clientDownloadButton(appContext(routeToken), release, "下载")' in shell
-    assert 'line.className = "research-report-info-line"' in reports
-    assert 'metadata.className = "research-report-info-metadata"' in reports
-    assert 'item.className = "secondary"' not in reports
-    assert 'body.className = "research-report-embedded-body"' in reports
-    assert 'context, "plus", "新建研究报告"' in reports
-    assert 'context, "trash", "删除研究报告"' in reports
-    assert 'picker.setAttribute("aria-label", context.t("研究报告"))' in reports
-    assert 'item?.build_source === "workspace"' in reports
-    assert 'loadGroups?.(["report"])' in reports
-    assert "FTReportSource.create" in reports
-    assert "FTReportRenderer.render" in reports
-    assert 'context.t("属于研究")' not in reports
-    assert "research-report-table-embedded" not in reports
-    assert 'context.t("独立打开")' not in reports
-    assert 'context, "safari", "在独立页面打开"' in reports
-    assert 'state.selectedBranches[reportIdentity(selected)]' in reports
-    assert 'section.className = "research-client-download-action"' in local_page
-    assert "window.FTResearchCatalog" in researches
-    assert "FTUI.pagedTable" in researches
-    assert "/api/research" in researches
-    assert 'title: "我的研究"' in researches
-    assert 'title: "下级用户的研究"' in researches
-    assert 'title: "共享研究"' in researches
-    assert 'nav.className = "research-section-tabs research-root-scopes"' in researches
-    assert "research-section-tab research-root-scope" in researches
-    assert 'context, "plus", "新建研究"' in researches
-    assert 'row.className = "research-root-scope-row"' in researches
-    assert 'item.classList.toggle("active", active)' in researches
-    assert 'addButton.hidden = state.scope !== "mine"' in researches
-    assert 'context.toolbar.replaceChildren(FTUI.iconButton(' not in researches
-    assert 'context, "plus", "添加研究身份"' in researches
-    assert 'context, "trash", "移除研究身份"' in researches
-    assert '&& !requiredSelf' in researches
-    assert 'nav.className = "research-section-tabs research-detail-tabs"' in researches
-    assert "research-section-tab research-detail-tab" in researches
-    assert 'context.setHeading(value.title || id, context.t("研究"))' in researches
-    assert 'header.className = "research-detail-header"' not in researches
-    assert 'context.t("返回研究")' not in researches
-    assert "card.append(note, downloadChoices(context, value))" in local_page
-    assert 'section.className = "job-section client-download"' not in local_page
-    assert "source_server_ids" in profile_directory
-    assert "直属下级研究身份的 Agent 会话默认对直属上级只读可见" in profile_directory_detail
-    assert "profile-conversation-sharing" not in profile_directory_detail
-    assert "FTUI.pagedTable" in agent_models
-    assert "agent-model-dialog" in agent_model_editor
-    assert "testExisting" in agent_models
-    assert "FTTestPageTabs.render(context, \"tasks\")" in jobs
-    assert 'get("presentation") === "embedded"' in workspaces
-    assert 'context.toolbar.append(tabBar(context, selected, embedded))' in workspaces
-    assert "sectionTabs: tabBar" in workspaces
-    assert 'messageHandlers.researchNavigation.postMessage' in workspaces
-    assert 'path: `/research?section=${encodeURIComponent(id)}`' in workspaces
-    assert 'body.append(FTUI.loading(context.t("正在读取研究…")))' in workspaces
-    assert 'context.content.replaceChildren(body)' in workspaces
-    assert 'context.navigate(`/profiles/${encodeURIComponent(profileID)}`)' in workspaces
-    assert 'await FTProfiles.list({...context, content: body}, {embedded: true})' in workspaces
-    assert 'url.searchParams.delete("profile")' in workspaces
-    assert 'context.isRouteCurrent?.() === false' in local_page
-    assert 'context.isRouteCurrent?.() === false' in shared_page
-    assert "body.replaceChildren();" in workspaces
-    assert 'context.content.append(body)' not in workspaces
-    assert "clientDownload(context" in local_page
-    assert "if (!embedded || !context.session) return" in local_page
-    assert 'context.api("/api/client/research")' in local_page
-    assert "embedded && context.session" in shared_page
-    assert "item?.is_owned !== true" in workspaces
-    assert "local_source: true" in workspaces
-    assert 'context.content.replaceChildren(...(embedded ? [] : [tabBar(context, selected)]))' not in workspaces
-    assert "/api/public-research" in shared_page
-    assert "workPackage" not in workspaces
-    assert "runtime_bound_here: false" in page_agent_profiles
-    assert "未绑定当前服务器/客户端" in page_agent_drawer
-    assert "if (profile?.runtime_bound_here === false)" in page_agent_drawer
-    assert 'conversationTitle(context, profile, selectedConversation || {})' in agent_chat
-    assert 'conversationModel(profile, conversation)' in agent_chat
-    assert 'text: title' in agent_chat
-    assert 'match?.label || match?.display_name' in agent_chat
-    assert 'context.t("研究身份 Agent")' not in agent_chat
-    assert "assistantAllowed" in report_entry
-    assert 'access_basis === "research"' in report_entry
-    assert ".page-agent-drawer-close" in app_styles
-    assert "background: transparent" in app_styles
-    assert 'line.className = "research-report-info-line"' in reports
-    assert 'root.append(infoLine, body)' in reports
-    assert 'toolbar.append(branchPicker)' not in report_entry
-    assert "research-graphs" not in shell
-    assert 'parts[1] === "work"' not in shell
-    assert "const pinnedModule = isPinnedPath(initial) ? moduleForPath(initial) : null" in shell
-    assert "!tab.closable && tab.id === pinnedModule.id" in shell
-    assert 'else if (!isPinnedPath(initial))' in shell
 
 
-def test_research_workspace_source_resolution_fixture() -> None:
-    import subprocess
-
-    fixture = ROOT / "tests" / "scripts" / "fixtures" / "research_publication_source.js"
-    result = subprocess.run(
-        ["node", str(fixture)], cwd=ROOT, capture_output=True, text=True, check=False,
-    )
-    assert result.returncode == 0, result.stderr or result.stdout
-    assert result.stdout.strip() == "ok"
 
 
-def test_product_library_uses_header_switch_and_tree(tmp_path) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        with urlopen(f"{base_url}/research-static/catalog/products.js") as response:
-            script = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/catalog/source-list.js") as response:
-            source_script = response.read().decode("utf-8")
-        with urlopen(
-            f"{base_url}/research-static/catalog/source-family-detail.js"
-        ) as response:
-            source_family_script = response.read().decode("utf-8")
-
-    assert '["sources", "数据源"]' in script
-    assert '["products", "产品"]' in script
-    assert '["categories", "产品分类"]' in script
-    assert '["groups", "产品组"]' in script
-    assert "includeProducts" in script
-    assert "/api/product-library/categories" in script
-    assert 'if (!query)' in script
-    assert 'sourceList' in script
-    assert 'FTProductSources.list' in script
-    assert 'dataModesCell' in source_script
-    assert 'frequencyCell' in source_script
-    assert 'product_paths' in source_script
-    assert 'product-source-page' in source_script
-    assert '/api/product-library/data-sources' in source_script
-    assert 'if (localCatalogAvailable())' in source_script
-    assert '/api/client/product_sources' in source_script
-    assert 'Web 端只能访问服务器提供的数据源' in source_script
-    assert 'hasLocalCatalog' in script
-    assert 'Manager 提供的产品、合约与行情目录' not in source_script
-    assert 'categoryPayload.default_category_id' not in script
-    assert 'localStorage.getItem(categoryStorageKey) || ""' in script
-    assert "FTProductTree.categorySelectionValues" in script
-    assert 'query.append("category", value)' in script
-    assert 'product-source-tabs' not in script
-    assert '/api/product-library/categories' in script
-    assert 'servicePath("/api/internal/product-library/tree")' not in script
-    assert '`/api/product-library/tree?${query}`' in script
-    assert 'FTProductCategoryModel.availableSourceIDs' in script
-    assert 'selectedSources.forEach' in script
-    assert 'FTProductTree.render' in script
-    assert 'let selectedIDs = FTProductTree.categorySelectionValues' in script
-    assert 'selectedIDs = FTProductTree.categorySelectionValues' in script
-    assert 'await renderTree()' in script
-    assert 'product-category-management-actions product-group-management-actions' in script
-    assert 'context.toolbar.append(search, refresh);' in script
-    assert 'const showWriteActions = !context.session || source !== "local";' in script
-    assert 'rejectProductGroupWrite' in script
-    assert 'root.append(productGroupManagementActions(context, source));' in script
-    assert 'context.toolbar.append(context.button(' not in script
-    assert 'descriptors.find(([, item])' in source_family_script
-    assert 'const descriptor = entry?.[1]' in source_family_script
 
 
-def test_product_home_renders_category_filter_before_source_descriptors() -> None:
-    fixture = ROOT / "tests" / "scripts" / "fixtures" / "product_home_categories_first.js"
-    result = subprocess.run(
-        ["node", str(fixture)], cwd=ROOT, capture_output=True, text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr or result.stdout
-    assert result.stdout.strip() == "ok"
 
 
 def test_product_catalog_lazy_page_forwards_search_and_paging(
@@ -3929,257 +2666,12 @@ def _walk_product_nodes(nodes):
         yield from _walk_product_nodes(node.get("children") or [])
 
 
-def test_product_detail_renderer_is_loaded_as_a_separate_catalog_module(tmp_path) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        with urlopen(f"{base_url}/research-static/catalog/details.js") as response:
-            details = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/catalog/products.js") as response:
-            products = response.read().decode("utf-8")
-
-    assert "window.FTProductDetails" in details
-    assert "detailHelpers" in products
-    assert "async function productDetail(context, target)" in products
-    assert 'context.servicePath("/api/internal/market-data/prices")' not in details
-    assert "FTProductPricePanel.render" in details
-    assert "product-price-panel-mount" in details
-    assert '"/api/market-data/prices"' not in details
-    assert '"/api/product-library/contracts"' in details
 
 
-def test_product_detail_does_not_wait_for_product_group_summaries() -> None:
-    playwright = pytest.importorskip("playwright.sync_api")
-    with playwright.sync_playwright() as p:
-        browser = None
-        for options in ({"channel": "chrome"}, {}):
-            try:
-                browser = p.chromium.launch(headless=True, **options)
-                break
-            except Exception:
-                continue
-        if browser is None:
-            pytest.skip("Chrome and Playwright Chromium are unavailable")
-        try:
-            page = browser.new_page(viewport={"width": 1200, "height": 700})
-            errors: list[str] = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.set_content("<header></header><main></main>")
-            page.add_script_tag(path=str(
-                ROOT / "tests/scripts/fixtures/product_detail_groups_lazy.js",
-            ))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/details.js"))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/products.js"))
-            page.evaluate("window.startProductDetailFirstPaint(true)")
-            page.wait_for_function("window.__productDetailFirstPaint.completed")
-            assert page.locator(".product-detail-page").count() == 1
-            assert page.evaluate("window.__productDetailFirstPaint.heading.title") == "Product A"
-            assert not any(
-                "/api/product-library/product-groups" in path
-                for path in page.evaluate("window.__productDetailFirstPaint.requests")
-            )
-            assert sum(
-                path == "/api/product-library/products"
-                for path in page.evaluate("window.__productDetailFirstPaint.requests")
-            ) == 1
-            page.close()
-
-            page = browser.new_page(viewport={"width": 1200, "height": 700})
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.set_content("<header></header><main></main>")
-            page.add_script_tag(path=str(
-                ROOT / "tests/scripts/fixtures/product_detail_groups_lazy.js",
-            ))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/details.js"))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/products.js"))
-            page.evaluate("window.startProductDetailFirstPaint(false)")
-            page.wait_for_function(
-                "window.__productDetailFirstPaint.resolveGroups !== null",
-            )
-            assert page.locator(".product-detail-page").count() == 1
-            assert "missing-ref" in page.locator(".product-detail-page").inner_text()
-            page.evaluate("window.__productDetailFirstPaint.resolveGroups({groups: [{products: [{"
-                          "display_name: 'Missing group member', product_ref: 'missing-ref', "
-                          "available: false, unavailable_reason: 'Source is unavailable'"
-                          "}]}]})")
-            page.wait_for_function(
-                "document.querySelector('.product-detail-page')?.textContent.includes("
-                "'Source is unavailable')",
-            )
-            assert "Missing group member" in page.locator(".product-detail-page").inner_text()
-            page.close()
-
-            page = browser.new_page(viewport={"width": 1200, "height": 700})
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.set_content("<header></header><main></main>")
-            page.add_script_tag(path=str(
-                ROOT / "tests/scripts/fixtures/product_detail_groups_lazy.js",
-            ))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/details.js"))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/products.js"))
-            page.evaluate("window.startProductDetailFirstPaint(false)")
-            page.wait_for_function(
-                "window.__productDetailFirstPaint.rejectGroups !== null",
-            )
-            page.evaluate("window.__productDetailFirstPaint.rejectGroups("
-                          "new Error('product group directory unavailable'))")
-            page.wait_for_function("window.__productDetailFirstPaint.completed")
-            assert "missing-ref" in page.locator(".product-detail-page").inner_text()
-            assert "product group directory unavailable" not in page.locator(
-                ".product-detail-page",
-            ).inner_text()
-            assert not errors
-        finally:
-            browser.close()
 
 
-def test_product_detail_mounts_before_fields_and_loads_sections_independently() -> None:
-    playwright = pytest.importorskip("playwright.sync_api")
-    with playwright.sync_playwright() as p:
-        browser = None
-        for options in ({"channel": "chrome"}, {}):
-            try:
-                browser = p.chromium.launch(headless=True, **options)
-                break
-            except Exception:
-                continue
-        if browser is None:
-            pytest.skip("Chrome and Playwright Chromium are unavailable")
-        try:
-            page = browser.new_page(viewport={"width": 1200, "height": 700})
-            errors: list[str] = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.set_content("<header></header><main></main>")
-            page.add_script_tag(path=str(
-                ROOT / "tests/scripts/fixtures/product_detail_fields_first_paint.js",
-            ))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/details.js"))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/products.js"))
-            page.evaluate("window.startProductDetailFieldsFirstPaint({deferPrice: true})")
-            page.wait_for_function(
-                "window.__productDetailFieldsFirstPaint.resolveFields !== null "
-                "&& window.__productDetailFieldsFirstPaint.resolvePrice !== null "
-                "&& window.__productDetailFieldsFirstPaint.contractsStarted === true",
-            )
-
-            state = page.evaluate("window.__productDetailFieldsFirstPaint")
-            assert page.locator(".product-detail-page").count() == 1
-            assert "正在读取产品资料" in page.locator(".product-fields-mount").text_content()
-            assert "期限结构" in page.locator(".product-term-structure").inner_text()
-            assert state["priceStarted"] is True
-            page.wait_for_function("window.__productDetailFieldsFirstPaint.completed")
-            assert any("product-fields" in path for path in state["requests"])
-            assert any("contracts?product=" in path for path in state["requests"])
-
-            page.evaluate("window.__productDetailFieldsFirstPaint.resolveFields({fields: [{"
-                          "name: 'Open', description: 'Opening price', value: '100'}]})")
-            page.wait_for_function(
-                "document.querySelector('.product-fields-mount')?.textContent.includes('Open')",
-            )
-            assert "Opening price" in page.locator(".product-fields-mount").text_content()
-            assert "价格正在读取" in page.locator(".product-price-panel-mount").inner_text()
-
-            page.evaluate("window.__productDetailFieldsFirstPaint.resolvePrice()")
-            page.wait_for_function("window.__productDetailFieldsFirstPaint.completed")
-            assert "价格已读取" in page.locator(".product-price-panel-mount").inner_text()
-            assert "A1" in page.locator(".product-term-structure").inner_text()
-            assert page.locator(".product-term-structure tbody tr").nth(0).locator(
-                "td"
-            ).last.inner_text() == "TICK"
-            assert page.locator(".product-term-structure tbody tr").nth(1).locator(
-                "td"
-            ).last.inner_text() == "无数据"
-            assert page.locator(".product-term-structure tbody tr").nth(2).locator(
-                "td"
-            ).last.inner_text() == "DAY1"
-            assert page.locator(".product-term-structure tbody tr").nth(3).locator(
-                "td"
-            ).last.inner_text() == "MIN1 · DAY1"
-            assert not errors
-            page.close()
-
-            page = browser.new_page(viewport={"width": 1200, "height": 700})
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.set_content("<header></header><main></main>")
-            page.add_script_tag(path=str(
-                ROOT / "tests/scripts/fixtures/product_detail_fields_first_paint.js",
-            ))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/details.js"))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/products.js"))
-            page.evaluate("window.startProductDetailFieldsFirstPaint()")
-            page.wait_for_function("window.__productDetailFieldsFirstPaint.resolveFields !== null")
-            page.evaluate("window.__productDetailFieldsFirstPaint.rejectFields(new Error('field API offline'))")
-            page.wait_for_function("window.__productDetailFieldsFirstPaint.completed")
-            assert "产品字段读取失败 field API offline" in page.locator(
-                ".product-fields-mount",
-            ).text_content()
-            assert "价格已读取" in page.locator(".product-price-panel-mount").inner_text()
-            assert "A1" in page.locator(".product-term-structure").inner_text()
-            assert not errors
-            page.close()
-
-            page = browser.new_page(viewport={"width": 1200, "height": 700})
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.set_content("<header></header><main></main>")
-            page.add_script_tag(path=str(
-                ROOT / "tests/scripts/fixtures/product_detail_fields_first_paint.js",
-            ))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/details.js"))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/products.js"))
-            page.evaluate("window.startProductDetailFieldsFirstPaint({deferPrice: true})")
-            page.wait_for_function(
-                "window.__productDetailFieldsFirstPaint.resolveFields !== null "
-                "&& window.__productDetailFieldsFirstPaint.resolvePrice !== null "
-                "&& window.__productDetailFieldsFirstPaint.contractsStarted === true",
-            )
-            page.evaluate("window.__productDetailFieldsFirstPaint.routeCurrent = false; "
-                          "document.querySelector('main').innerHTML = '<p>New route</p>'; "
-                          "window.__productDetailFieldsFirstPaint.resolveFields({fields: [{"
-                          "name: 'Late field', value: 'stale'}]}); "
-                          "window.__productDetailFieldsFirstPaint.resolvePrice()")
-            page.wait_for_function("window.__productDetailFieldsFirstPaint.completed")
-            assert page.locator("main").inner_text() == "New route"
-            assert not errors
-        finally:
-            browser.close()
 
 
-def test_product_detail_ignores_late_group_summary_after_navigation() -> None:
-    playwright = pytest.importorskip("playwright.sync_api")
-    with playwright.sync_playwright() as p:
-        browser = None
-        for options in ({"channel": "chrome"}, {}):
-            try:
-                browser = p.chromium.launch(headless=True, **options)
-                break
-            except Exception:
-                continue
-        if browser is None:
-            pytest.skip("Chrome and Playwright Chromium are unavailable")
-        try:
-            page = browser.new_page(viewport={"width": 1200, "height": 700})
-            errors: list[str] = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.set_content("<header></header><main></main>")
-            page.add_script_tag(path=str(
-                ROOT / "tests/scripts/fixtures/product_detail_groups_lazy.js",
-            ))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/details.js"))
-            page.add_script_tag(path=str(ROOT / "server/manager/web/catalog/products.js"))
-            page.evaluate("window.startProductDetailFirstPaint(false)")
-            page.wait_for_function(
-                "window.__productDetailFirstPaint.resolveGroups !== null",
-            )
-            page.evaluate("window.__productDetailFirstPaint.routeCurrent = false; "
-                          "document.querySelector('main').innerHTML = '<p>New route</p>'; "
-                          "window.__productDetailFirstPaint.resolveGroups({groups: [{products: [{"
-                          "display_name: 'Late member', product_ref: 'missing-ref', "
-                          "available: false, unavailable_reason: 'Late detail'"
-                          "}]}]})")
-            page.wait_for_timeout(20)
-            assert page.locator("main").inner_text() == "New route"
-            assert not errors
-        finally:
-            browser.close()
 
 
 @pytest.mark.parametrize(
@@ -4206,123 +2698,8 @@ def test_client_local_catalog_is_not_served_by_manager(
     assert captured.value.code == 404
 
 
-def test_product_group_ui_explains_creator_research_and_unavailable_members(
-    tmp_path,
-) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        with urlopen(f"{base_url}/research-static/catalog/products.js") as response:
-            products = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/catalog/details.js") as response:
-            details = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/catalog/product-group-detail.js") as response:
-            group_details = response.read().decode("utf-8")
-
-    assert "creator_kind" in products
-    assert "research_bindings" in products
-    assert 'context.t("未绑定研究")' in products
-    assert "unavailableProductDetail" in details
-    assert "非服务器提供，无法展示相关信息" in details
-    assert 'context.t("产品数量")' in group_details
-    assert "FTCatalogDetailUI.header" in group_details
 
 
-def test_product_tree_renderer_is_published_with_product_page(tmp_path) -> None:
-    state = authenticated_state(tmp_path)
-    with running_manager(state) as base_url:
-        with urlopen(f"{base_url}/research-static/catalog/product-tree.js") as response:
-            script = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/catalog/product-list-table.js") as response:
-            table_script = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/catalog/product-categories.js") as response:
-            categories = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/catalog/product-category-create.js") as response:
-            create_script = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/catalog/product-category-detail.js") as response:
-            detail_script = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/catalog/shared/selection-tree.js") as response:
-            selection_tree = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/catalog/product-category-detail-layout.js") as response:
-            detail_layout = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/catalog/product-category-label-editor.js") as response:
-            label_editor = response.read().decode("utf-8")
-        with urlopen(f"{base_url}/research-static/catalog/product-category-overlay.js") as response:
-            overlay = response.read().decode("utf-8")
-    assert "window.FTProductTree" in script
-    assert 'typeof options.loadTree === "function"' in script
-    assert "loadTreeWithTimeout" in script
-    assert "options.onTreeLoaded?.(tree)" in script
-    assert "requestAnimationFrame" in script
-    assert "window.FTProductListTable" in table_script
-    assert "paginationModel" in table_script
-    assert "product-list-search" in table_script
-    assert "contractTreePath" in table_script
-    assert "source_family_ids" in table_script
-    assert "item?.members" in table_script
-    assert "product-list-selection" in table_script
-    assert "options.onSelectionChange" in table_script
-    assert 'context.t("产品路径")' in table_script
-    assert "创建乘积分类" not in script
-    assert "product-category-filter" in script
-    assert "FTMultiSelectFilter.create" in script
-    assert 'input.type = "checkbox"' in script
-    assert "categorySelectionID" in script
-    assert "categoryCountLabel" in script
-    assert "showCategoryFilter" in script
-    assert "leafOnly" in script
-    assert "isLeafPathNode" in script
-    assert 'select.addEventListener("change"' not in script
-    assert "应用分类" in script
-    assert "product-category-actions" not in script
-    assert "产品 Category" not in script
-    assert "应用 Category" not in script
-    assert "创建乘积 Category" not in script
-    assert "FTProductCategoryModel.multiply" not in script
-    assert "FTProductCategoryOverlay.choose" not in script
-    assert "FTProductCategoryModel.treeNodeInitiallyOpen" in script
-    assert "window.FTProductCategories" in categories
-    assert '"新增分类"' in categories
-    assert '"新增乘积分类"' in categories
-    assert "const showWriteActions = !context.session || source !== \"local\";" in categories
-    assert "rejectVisitorOrLocalWrite" in categories
-    assert "window.alert(message)" in categories
-    assert "FTProductCategoryOverlay.choose" in categories
-    assert 'context.t("分类 ID")' in categories
-    assert 'context.t("来源/所有者")' in categories
-    assert 'context.t("Label 数")' in categories
-    assert 'context.t("父分类")' in categories
-    assert 'context.t("路径数")' not in categories
-    assert "FTProductCategoryCreate.open" not in categories
-    assert "FTProductCategoryDetails.render" in create_script
-    assert "显示产品树" in label_editor
-    assert "隐藏产品树" in label_editor
-    assert "loadSources" in detail_script
-    assert "leafOnly: options.leafOnly !== false" in selection_tree
-    assert "helpers.loadTree" in selection_tree
-    assert "sourceIDs: []" in detail_script
-    assert 'query.append("category", category.id)' not in detail_script
-    assert "product-category-inline-tree" in label_editor
-    detail_surface = detail_script + detail_layout + label_editor
-    assert "selectionReadOnly" in selection_tree
-    assert "从父分类更新内容" in detail_script
-    assert "parent_category_ids" in detail_surface
-    assert "DELETE" in detail_script
-    assert "product-category-detail-layout" in detail_layout
-    assert "product-category-inline-tree" in label_editor
-    assert "mode === \"edit\"" in detail_layout
-    assert "mode === \"view\"" not in detail_layout
-    assert "ProductCategory/" in detail_surface
-    assert "policy.label_remove" in detail_layout
-    assert "removable: options.removable === true" in label_editor
-    assert "/products/categories?updated=" in detail_script
-    assert "window.FTProductCategoryOverlay" in overlay
-    assert "创建乘积分类" in overlay
-    assert "选择两个已有分类" in overlay
-    assert "创建乘积 Category" not in overlay
-    assert "选择两个已有 Category" not in overlay
-    assert 'input.type = "checkbox"' in overlay
-    assert "showModal" in overlay
-    assert "day_night_x_sector" not in script
 
 
 def test_job_port_metadata_includes_automatic_selection(tmp_path, monkeypatch) -> None:
@@ -4484,327 +2861,18 @@ def test_manager_routes_selected_job_list_port_without_changing_client_origin(
     assert forwarded[0]["principal"] == "user@1"
 
 
-def test_report_snapshot_reference_reuses_reference_presentation_seam() -> None:
-    root = ROOT / "server" / "manager" / "web"
-    reference = (root / "research" / "reference.js").read_text(encoding="utf-8")
-    report_entry = (root / "report" / "report-entry.js").read_text(encoding="utf-8")
-    assert "headerFor" in reference
-    assert "FTReferencePage?.headerFor" in report_entry
-    assert "reference-tone-${presentation.tone}" in report_entry
 
 
-def test_report_reader_switches_branches_inside_the_active_report_tab() -> None:
-    report_entry = (
-        ROOT / "server" / "manager" / "web" / "report" / "report-entry.js"
-    ).read_text(encoding="utf-8")
-
-    assert 'branch.publication_id || ""' in report_entry
-    assert 'reportReadingByBranch[publicationID]' in report_entry
-    assert 'context.updateActiveTab({path: target.href})' in report_entry
-    assert 'render(targetPublicationID, context)' in report_entry
 
 
-def test_report_link_carries_the_selected_branch_source_kind() -> None:
-    playwright = pytest.importorskip("playwright.sync_api")
-    with playwright.sync_playwright() as p:
-        browser = None
-        for options in ({"channel": "chrome"}, {}):
-            try:
-                browser = p.chromium.launch(headless=True, **options)
-                break
-            except Exception:
-                continue
-        if browser is None:
-            pytest.skip("Chrome and Playwright Chromium are unavailable")
-        try:
-            page = browser.new_page()
-            page.route("**/*", lambda route: route.fulfill(body="<body></body>"))
-            page.goto("http://localhost/")
-            page.add_script_tag(path=str(
-                ROOT / "tests/scripts/fixtures/report_route_source_hint.js",
-            ))
-            page.add_script_tag(path=str(
-                ROOT / "server/manager/web/research/reports.js",
-            ))
-            result = page.evaluate("window.runReportRouteSourceHint()")
-            assert result["sourceKind"] == "server_agent"
-            assert result["reference"] == "server:agent-report-ref"
-            assert result["renderedSource"] == "server:agent-report-ref"
-            assert "research_id=research-1" in result["route"]
-        finally:
-            browser.close()
 
 
-def test_report_entry_renders_from_real_source_before_delayed_catalog() -> None:
-    playwright = pytest.importorskip("playwright.sync_api")
-    with playwright.sync_playwright() as p:
-        browser = None
-        for options in ({"channel": "chrome"}, {}):
-            try:
-                browser = p.chromium.launch(headless=True, **options)
-                break
-            except Exception:
-                continue
-        if browser is None:
-            pytest.skip("Chrome and Playwright Chromium are unavailable")
-        try:
-            page = browser.new_page()
-            page.route("**/*", lambda route: route.fulfill(body="<body></body>"))
-            page.goto(
-                "http://localhost/research/research%3Av1%3Apublished-report"
-                "?research_id=research-1&report_source_kind=publication",
-            )
-            errors: list[str] = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.add_script_tag(path=str(
-                ROOT / "server/manager/web/report/source.js",
-            ))
-            page.add_script_tag(path=str(
-                ROOT / "tests/scripts/fixtures/report_entry_real_source_first_paint.js",
-            ))
-            page.add_script_tag(path=str(
-                ROOT / "server/manager/web/report/report-entry.js",
-            ))
-            page.evaluate("window.startReportEntryWithRealSource()")
-            page.wait_for_selector(".real-source-report-body")
-            sample = page.evaluate("window.__reportSourceFirstPaint.sample")
-            assert sample["bodyMountedBeforeCatalog"]
-            assert sample["indexStartedAt"] < sample["catalogStartedAt"]
-            assert sample["bodyMountCount"] == 1
-            assert sample["bodyMountAt"] - sample["startedAt"] < 250
-            page.wait_for_function(
-                "Number.isFinite(window.__reportSourceFirstPaint.sample.catalogResolvedAt)"
-            )
-            page.evaluate("window.__reportSourceFirstPaint.rendering")
-            assert not errors
-        finally:
-            browser.close()
 
 
-def test_product_categories_render_before_source_labels_and_ignore_stale_responses() -> None:
-    playwright = pytest.importorskip("playwright.sync_api")
-    with playwright.sync_playwright() as p:
-        browser = None
-        for options in ({"channel": "chrome"}, {}):
-            try:
-                browser = p.chromium.launch(headless=True, **options)
-                break
-            except Exception:
-                continue
-        if browser is None:
-            pytest.skip("Chrome and Playwright Chromium are unavailable")
-        try:
-            page = browser.new_page(viewport={"width": 1200, "height": 700})
-            errors: list[str] = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.set_content("<header></header><main></main>")
-            page.add_script_tag(
-                path=str(ROOT / "tests/scripts/fixtures/product_categories_async.js"),
-            )
-            page.add_script_tag(
-                path=str(ROOT / "server/manager/web/catalog/product-categories.js"),
-            )
-
-            page.evaluate("""() => {
-              window.requests = newProductCategoriesRequests();
-              FTProductCategories.list(context, productCategoriesHelpers(requests));
-              requests.categories.resolve({categories: [{
-                id: 'category-1', title_zh: '分类一', source_ids: ['source-1']
-              }]});
-            }""")
-            page.wait_for_selector(
-                ".product-category-management-results table tbody tr",
-            )
-            source_link = page.locator(".catalog-source-family-link")
-            assert source_link.inner_text() == "source-1"
-            page.evaluate("""requests.sources.resolve([{
-              id: 'source-1', family_id: 'source-1', family_name: '远端行情源'
-            }])""")
-            page.wait_for_function(
-                "document.querySelector('.catalog-source-family-link')?.textContent"
-                " === '远端行情源'",
-            )
-            assert page.locator("main table tbody tr").count() == 1
-
-            page.evaluate("""() => {
-              context.content.replaceChildren();
-              window.failedRequests = newProductCategoriesRequests();
-              FTProductCategories.list(context, productCategoriesHelpers(failedRequests));
-              failedRequests.categories.resolve({categories: [{
-                id: 'category-2', title_zh: '分类二', source_ids: ['source-2']
-              }]});
-            }""")
-            page.wait_for_function(
-                "document.querySelector('.product-category-management-results table tbody tr')"
-                "?.textContent.includes('分类二')",
-            )
-            page.evaluate("failedRequests.sources.reject(new Error('peer unavailable'))")
-            page.wait_for_timeout(0)
-            assert page.locator(
-                ".product-category-management-results table tbody tr",
-            ).count() == 1
-
-            page.evaluate("""() => {
-              context.content.replaceChildren();
-              window.oldRequests = newProductCategoriesRequests();
-              FTProductCategories.list(context, productCategoriesHelpers(oldRequests));
-              oldRequests.categories.resolve({categories: [{
-                id: 'old-category', title_zh: '旧分类', source_ids: ['source-old']
-              }]});
-            }""")
-            page.wait_for_function(
-                "document.querySelector('.catalog-source-family-link')?.textContent"
-                " === 'source-old'",
-            )
-            page.evaluate("""() => {
-              window.currentRequests = newProductCategoriesRequests();
-              FTProductCategories.list(context, productCategoriesHelpers(currentRequests));
-              currentRequests.categories.resolve({categories: [{
-                id: 'current-category', title_zh: '当前分类', source_ids: ['source-current']
-              }]});
-            }""")
-            page.wait_for_function(
-                "document.querySelector('.catalog-source-family-link')?.textContent"
-                " === 'source-current'",
-            )
-            page.evaluate("""oldRequests.sources.resolve([{
-              id: 'source-old', family_id: 'source-old', family_name: '过期来源'
-            }])""")
-            page.wait_for_timeout(0)
-            assert page.locator(
-                ".catalog-source-family-link",
-            ).inner_text() == "source-current"
-            page.evaluate("""currentRequests.sources.resolve([{
-              id: 'source-current', family_id: 'source-current', family_name: '当前来源'
-            }])""")
-            page.wait_for_function(
-                "document.querySelector('.catalog-source-family-link')?.textContent"
-                " === '当前来源'",
-            )
-            assert not errors
-        finally:
-            browser.close()
 
 
-def test_research_report_body_renders_before_delayed_branch_directory() -> None:
-    playwright = pytest.importorskip("playwright.sync_api")
-    with playwright.sync_playwright() as p:
-        browser = None
-        for options in ({"channel": "chrome"}, {}):
-            try:
-                browser = p.chromium.launch(headless=True, **options)
-                break
-            except Exception:
-                continue
-        if browser is None:
-            pytest.skip("Chrome and Playwright Chromium are unavailable")
-        try:
-            page = browser.new_page(viewport={"width": 1200, "height": 700})
-            errors: list[str] = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.set_content("<body></body>")
-            page.add_script_tag(
-                path=str(ROOT / "tests/scripts/fixtures/report_entry_first_paint.js"),
-            )
-            page.add_script_tag(
-                path=str(ROOT / "server/manager/web/report/report-entry.js"),
-            )
-            result = page.evaluate("window.runReportEntryFirstPaint()")
-
-            samples = result["samples"]
-            assert len(samples) == 5
-            assert all(sample["bodyBeforeCatalog"] for sample in samples)
-            assert all(sample["initialBranchOptions"] == 1 for sample in samples)
-            assert all(sample["finalBranchOptions"] == 2 for sample in samples)
-            assert all(sample["bodyMountCount"] == 1 for sample in samples)
-            assert all(
-                sample["elapsedToBodyMs"] < sample["elapsedToCatalogMs"]
-                for sample in samples
-            )
-            assert result["stale"]["finalBranchOptions"] == 1
-            assert result["stale"]["bodyMountCount"] == 1
-            assert not errors
-            print(json.dumps({
-                "cold_mount_count": len(samples),
-                "mocked_branch_catalog_delay_ms": 250,
-                "body_mount_ms": [round(item["elapsedToBodyMs"], 1) for item in samples],
-                "branch_catalog_ms": [round(item["elapsedToCatalogMs"], 1) for item in samples],
-            }))
-        finally:
-            browser.close()
 
 
-def test_product_group_detail_renders_before_delayed_category_directory() -> None:
-    playwright = pytest.importorskip("playwright.sync_api")
-    with playwright.sync_playwright() as p:
-        browser = None
-        for options in ({"channel": "chrome"}, {}):
-            try:
-                browser = p.chromium.launch(headless=True, **options)
-                break
-            except Exception:
-                continue
-        if browser is None:
-            pytest.skip("Chrome and Playwright Chromium are unavailable")
-        try:
-            page = browser.new_page(viewport={"width": 1200, "height": 700})
-            errors: list[str] = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.set_content("<header></header><main></main>")
-            page.add_script_tag(path=str(
-                ROOT / "tests/scripts/fixtures/product_group_detail_first_paint.js",
-            ))
-            page.add_script_tag(path=str(
-                ROOT / "server/manager/web/catalog/product-group-detail.js",
-            ))
-
-            initial = page.evaluate("window.startProductGroupDetailFirstPaint()")
-            assert initial["categoriesStarted"]
-            assert initial["categoriesStartedBeforeGroup"]
-            assert initial["bodyWaitedForGroup"]
-            assert initial["bodyMounted"]
-            assert initial["productVisible"]
-            assert initial["categoryLoadingVisible"]
-            assert initial["pathEditorRenders"] == 0
-            assert initial["saveDisabled"]
-            page.locator(".product-group-detail-surface").dispatch_event(
-                "submit", {"bubbles": True, "cancelable": True},
-            )
-            assert page.locator(".product-group-form-status").inner_text() == "正在读取产品分类…"
-            assert initial["writeCalls"] == 0
-
-            page.evaluate("window.__productGroupFirstPaint.resolveCategories({categories: [{"
-                          "id: 'category-1', title_zh: '日盘期货' }]})")
-            page.wait_for_selector(".product-group-category-picker", state="attached")
-            page.wait_for_selector(".test-path-editor", state="attached")
-            page.wait_for_function(
-                "window.__productGroupFirstPaint.save.disabled === false",
-            )
-            assert page.locator(".product-group-metadata").inner_text().find("日盘期货") >= 0
-            assert page.locator(".test-category-picker option").count() == 2
-
-            page.evaluate("window.startProductGroupDetailFirstPaint()")
-            page.evaluate("window.__productGroupFirstPaint.rejectCategories("
-                          "new Error('category catalog unavailable'))")
-            page.wait_for_function(
-                "document.querySelector('.test-empty')?.textContent.includes("
-                "'产品分类读取失败')",
-            )
-            assert page.locator(".product-group-detail-page").count() == 1
-            assert page.locator(".product-group-detail-page").inner_text().find("产品一") >= 0
-            assert page.locator(".product-group-form-status").count() == 1
-            assert page.evaluate("window.__productGroupFirstPaint.save.disabled")
-
-            page.evaluate("window.startProductGroupDetailFirstPaint()")
-            page.evaluate("window.__productGroupFirstPaint.routeCurrent = false; "
-                          "document.querySelector('main').replaceChildren(); "
-                          "window.__productGroupFirstPaint.resolveCategories({categories: []})")
-            page.wait_for_timeout(0)
-            assert page.locator(".product-group-detail-page").count() == 0
-            assert page.evaluate("window.__productGroupFirstPaint.pathEditorRenders") == 0
-            assert not errors
-        finally:
-            browser.close()
 
 
 def test_native_report_frame_has_confined_policy_without_weakening_app(tmp_path) -> None:

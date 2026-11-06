@@ -1,5 +1,6 @@
 from datetime import date, datetime, time
 from decimal import Decimal
+import hashlib
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -56,6 +57,10 @@ def test_daily_settlement_events_are_consumed_by_native_replay(tmp_path):
         "bundle_fingerprint": "sha256:" + "c" * 64,
         "member_id": "LocalCNFuturesContractDAY1",
         "contract_uid": "CFFEX|F|T|2403",
+        "signal_product_ref": "",
+        "series_ref": "",
+        "price_basis": "",
+        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
     },)
     assert receipt.input_bars == 2
     assert receipt.native_settlements == 2
@@ -175,4 +180,7 @@ def test_live_source_change_between_runs_is_not_rejected(tmp_path):
             tmp_path / f"out-{index}", max_input_bars=2,
         ))
     assert [item.native_settlements for item in receipts] == [2, 2]
-    assert receipts[0].source_inputs == receipts[1].source_inputs
+    first_source, second_source = (item.source_inputs[0] for item in receipts)
+    assert first_source["bundle_id"] == second_source["bundle_id"] == "Local"
+    assert first_source["member_id"] == second_source["member_id"] == "LocalCNFuturesContractDAY1"
+    assert first_source["source_sha256"] != second_source["source_sha256"]

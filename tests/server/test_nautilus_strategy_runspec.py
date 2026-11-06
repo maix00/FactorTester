@@ -9,6 +9,51 @@ from server.services.nautilus_bridge import strategy_backtest
 from tools.factors.expr import CLOSE
 
 
+def test_cross_sectional_screen_policy_is_frozen_in_native_rule():
+    from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
+
+    assert strategy_backtest._family_rule(CrossSectionalGroup(
+        3, 2, "between", 0.1, 0.9,
+    )) == {
+        "kind": "cross_sectional_group",
+        "split_count": 3,
+        "group_index": 2,
+        "screen_rule": "between",
+        "screen_lower": 0.1,
+        "screen_upper": 0.9,
+    }
+
+
+def test_native_group_screen_golden_matches_legacy_filter_order():
+    from tools.testers.backtest.policies.factor_roles import screen_ranking_values
+
+    signal = {2: 0.1, 0: 0.2, 1: 0.3, 3: 0.4}
+    screen = {0: 0.6, 1: 0.4, 2: 0.8, 3: float("nan")}
+    legacy = screen_ranking_values(
+        signal, screen, rule="gte", lower=0.5, upper=0.0,
+    )
+    legacy_ranked = sorted(legacy, key=legacy.__getitem__)
+    assert legacy_ranked == [2, 0]
+
+    from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
+
+    assert strategy_backtest._family_rule(CrossSectionalGroup(
+        2, 1, "gte", 0.5, 0.0,
+    ))["screen_rule"] == "gte"
+
+
+@pytest.mark.parametrize(("rule", "lower", "upper"), [
+    ("unknown", 0.0, 1.0),
+    ("between", 2.0, 1.0),
+    ("gte", float("nan"), 1.0),
+])
+def test_cross_sectional_screen_policy_rejects_invalid_bounds(rule, lower, upper):
+    from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
+
+    with pytest.raises(ValueError):
+        CrossSectionalGroup(2, 1, rule, lower, upper)
+
+
 def test_frozen_catalog_frequency_drives_time_window_compilation():
     def opened(*bar_types):
         return {str(i): (None, None, {"bar_type": bar_type}, None)
@@ -35,14 +80,19 @@ def test_strategy_replay_uses_frozen_catalog_frequency_before_compilation(monkey
     from server.services.nautilus_bridge.strategy_families import ThresholdState
 
     monkeypatch.setattr(_libnautilus, "attach_factor_family", lambda **kwargs: None, raising=False)
+    from types import SimpleNamespace
     monkeypatch.setattr(strategy_backtest, "_load_input", lambda _: (
-        None, None, {"bar_type": "T2403.CFFEX-30-MINUTE-LAST-EXTERNAL"}, None,
+        None, None, {
+            "bar_type": "T2403.CFFEX-30-MINUTE-LAST-EXTERNAL",
+            "selected_count": 1,
+        },
+        SimpleNamespace(id="T2403.CFFEX"),
     ))
     monkeypatch.setattr(strategy_backtest, "preflight_catalogs", lambda *args, **kwargs: None)
     class StopAfterCompilation(Exception): pass
     original = strategy_backtest._compile_frozen_roots
-    def check_compile(expressions, products, calendar, *, source_freq):
-        spec, _ = original(expressions, products, calendar, source_freq=source_freq)
+    def check_compile(expressions, products, calendar, **kwargs):
+        spec, _ = original(expressions, products, calendar, **kwargs)
         assert next(node for node in spec["nodes"] if node["kind"] == "rolling")["window"] == 2
         raise StopAfterCompilation
     monkeypatch.setattr(strategy_backtest, "_compile_frozen_roots", check_compile)
@@ -101,10 +151,14 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
     plan = {
         "strategy": {
             "kind": "cross_sectional_group",
-            "parameters": {"split_count": 2, "group_index": 1},
+            "parameters": {
+                "split_count": 2, "group_index": 1,
+                "screen_rule": "between", "screen_lower": -0.25,
+                "screen_upper": 0.75,
+            },
             "factor_roles": {
                 "signal": {"ref": "factor:v2:" + "a" * 43},
-                "confirm": {"ref": "factor:v2:" + "b" * 43},
+                "screen": {"ref": "factor:v2:" + "c" * 43},
             },
         },
         "catalog_inputs": {
@@ -116,10 +170,16 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
         job_spec=job_spec, plan=plan, output_dir=tmp_path / "out",
     )
     assert result == {"ok": True}
-    assert sorted(captured["factor_bindings"]) == ["confirm", "signal"]
-    assert captured["factor_refs"] == {"signal": "factor:v2:" + "a" * 43, "confirm": "factor:v2:" + "b" * 43}
+    assert sorted(captured["factor_bindings"]) == ["screen", "signal"]
+    assert captured["factor_refs"] == {
+        "signal": "factor:v2:" + "a" * 43,
+        "screen": "factor:v2:" + "c" * 43,
+    }
     assert captured["family"].split_count == 2
     assert captured["family"].group_index == 1
+    assert captured["family"].screen_rule == "between"
+    assert captured["family"].screen_lower == -0.25
+    assert captured["family"].screen_upper == 0.75
     assert captured["max_total_bars"] == 8
 
 
@@ -161,6 +221,7 @@ def test_strategy_family_compiles_run_spec_execution_plan(monkeypatch, tmp_path)
 
 
 @pytest.mark.parametrize(("warmup", "expected_start"), [
+    ({"mode": "auto"}, "2025-04-01T01:00:00Z"),
     ({"mode": "custom", "data_start_utc": "2024-01-02T01:30:00Z"}, "2024-01-02T01:30:00+00:00"),
     ({"mode": "disabled", "diagnostic_only": True}, "2025-04-01T01:00:00Z"),
     ({"mode": "custom", "data_start_utc": "2025-04-02T01:00:00Z"}, None),
@@ -188,6 +249,7 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
         "shared": {"factors": []},
         "analyses": {"backtest": {"execution": {"nautilus_contract": {"settings": settings}}}},
     }}}
+    source_binding = {"target": {"manager_id": "manager-a", "node_id": "node-a"}, "inputs": []}
     plan = {
         "strategy": {"kind": "threshold", "parameters": {},
                      "factor_roles": {"signal": {"ref": "factor:v2:" + "a" * 43}}},
@@ -196,6 +258,7 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
         "catalog_staging": [{"paths": ["CFFEX|F|T|2403"]}],
         "session_calendar": object(),
         "max_input_bars": 1234,
+        "execution_binding": source_binding,
     }
     if expected_start is None:
         with pytest.raises(ValueError, match="custom warmup starts after the run window"):
@@ -206,6 +269,15 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
     assert calls["start_utc"] == expected_start
     assert calls["end_utc"] == settings["end_utc"]
     assert calls["max_input_bars"] == result["max_total_bars"] == 1234
+    assert calls["execution_binding"] is source_binding
+    assert calls["performance_start_utc"] == result["execution_plan"].start_utc
+    if warmup["mode"] == "auto":
+        assert calls["history_requirement"]["combined"] == {
+            "source_bars": 0, "trading_days": 0, "elapsed_ns": 0,
+            "full_partitions": 0, "blockers": [],
+        }
+    else:
+        assert calls["history_requirement"] is None
     assert result["execution_plan"].start_utc == "2025-04-01T01:00:00+00:00"
 
 

@@ -5,7 +5,9 @@
 # 定义全项目支持的数据列。使用自定义元类 (DataColumnMeta) 支持多种写法直接访问枚举成员：
 #   DataColumn('OPEN') / DataColumn('O') / DataColumn('DataColumn.OPEN') / DataColumn['OPEN']
 # =============================================================================
+from dataclasses import dataclass
 from enum import EnumMeta, Enum
+from collections.abc import Mapping
 from typing import Any
 
 import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).parent.parent.parent))
@@ -74,6 +76,151 @@ class DataColumn(Enum, metaclass=DataColumnMeta):
     CLOSE_ADJUSTED = 'CA'       # 复权收盘价
     ADJUST_SUFFIX = 'ADJ'       # 复权后缀标记
     PRODUCT_NAME = 'PN'         # 品种名称（用于多品种合并表中过滤）
+
+
+@dataclass(frozen=True, slots=True)
+class DataColumnRef:
+    """One exact source-bound data column, including its series and policy.
+
+    ``DataColumn`` remains the closed set of TradeResearch-native columns.
+    This reference represents Bundle-owned additions and is intentionally
+    qualified by installation and node so two columns named ``CA`` never
+    collapse across sources.
+    """
+
+    column_key: str
+    factor_name_token: str
+    value_type: str
+    authority: str
+    bundle_id: str
+    bundle_version: str
+    bundle_fingerprint: str
+    member_id: str
+    installation_ref: str
+    node_id: str
+    product_ref: str
+    series_ref: str | None = None
+    source_column: str | None = None
+    native_column: str | None = None
+    adjustment: tuple[tuple[str, str | None], ...] = ()
+    schema_version: int = 1
+
+    def __post_init__(self) -> None:
+        if type(self.schema_version) is not int or self.schema_version != 1:
+            raise ValueError("unsupported data column reference version")
+        required = (
+            "column_key", "factor_name_token", "value_type", "authority",
+            "bundle_id", "bundle_version", "member_id", "installation_ref",
+            "node_id", "product_ref",
+        )
+        for name in required:
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"data column {name} must be a non-empty string")
+        digest = (
+            self.bundle_fingerprint.removeprefix("sha256:")
+            if isinstance(self.bundle_fingerprint, str) else ""
+        )
+        if (len(digest) != 64
+                or any(char not in "0123456789abcdefABCDEF" for char in digest)
+                or not self.bundle_fingerprint.startswith("sha256:")):
+            raise ValueError("data column bundle_fingerprint must be sha256")
+        if self.series_ref is not None and (
+            not isinstance(self.series_ref, str) or not self.series_ref.strip()
+        ):
+            raise ValueError("data column series_ref must be non-empty or None")
+        for name in ("source_column", "native_column"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"data column {name} must be non-empty or None")
+        if self.source_column is None and self.native_column is None:
+            raise ValueError("data column requires source_column or native_column")
+        adjustment = self.adjustment
+        if adjustment is None:
+            adjustment = ()
+            object.__setattr__(self, "adjustment", adjustment)
+        if isinstance(adjustment, Mapping):
+            adjustment = tuple(sorted(
+                (str(key), None if value is None else str(value))
+                for key, value in adjustment.items()
+            ))
+            object.__setattr__(self, "adjustment", adjustment)
+        if not isinstance(adjustment, tuple) or any(
+            not isinstance(item, tuple) or len(item) != 2
+            or not isinstance(item[0], str)
+            or (item[1] is not None and not isinstance(item[1], str))
+            for item in adjustment
+        ):
+            raise TypeError("data column adjustment must be a mapping or canonical tuple")
+        if len({key for key, _value in adjustment}) != len(adjustment):
+            raise ValueError("data column adjustment keys must be unique")
+        canonical_adjustment = tuple(sorted(adjustment))
+        if adjustment != canonical_adjustment:
+            object.__setattr__(self, "adjustment", canonical_adjustment)
+
+    @property
+    def name(self) -> str:
+        """Compatibility name used by legacy expression inspection code."""
+        return self.native_column or self.source_column or self.column_key
+
+    @property
+    def value(self) -> str:
+        """Factor-name token declared by the source, such as ``CA``."""
+        return self.factor_name_token
+
+    def manifest(self) -> dict[str, Any]:
+        return {
+            "schema_version": self.schema_version,
+            "column_key": self.column_key,
+            "factor_name_token": self.factor_name_token,
+            "value_type": self.value_type,
+            "authority": self.authority,
+            "bundle_id": self.bundle_id,
+            "bundle_version": self.bundle_version,
+            "bundle_fingerprint": self.bundle_fingerprint,
+            "member_id": self.member_id,
+            "installation_ref": self.installation_ref,
+            "node_id": self.node_id,
+            "product_ref": self.product_ref,
+            "series_ref": self.series_ref,
+            "source_column": self.source_column,
+            "native_column": self.native_column,
+            "adjustment": dict(self.adjustment),
+        }
+
+    @classmethod
+    def from_value(cls, value: object) -> "DataColumnRef":
+        if isinstance(value, cls):
+            return value
+        if not isinstance(value, Mapping):
+            raise ValueError("typed data column reference must be an object")
+        allowed = {
+            "schema_version", "column_key", "factor_name_token", "value_type",
+            "authority", "bundle_id", "bundle_version", "bundle_fingerprint",
+            "member_id", "installation_ref", "node_id", "product_ref",
+            "series_ref", "source_column", "native_column", "adjustment",
+        }
+        if set(value) - allowed:
+            raise ValueError("typed data column reference has unsupported fields")
+        fields = dict(value)
+        if "adjustment" in fields and isinstance(fields["adjustment"], Mapping):
+            fields["adjustment"] = tuple(sorted(
+                (str(key), None if item is None else str(item))
+                for key, item in fields["adjustment"].items()
+            ))
+        try:
+            return cls(**fields)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"invalid typed data column reference: {exc}") from exc
+
+
+def normalize_data_column(value: Any) -> DataColumn | DataColumnRef:
+    """Read a legacy enum/string or a fully source-qualified column ref."""
+    if isinstance(value, (DataColumn, DataColumnRef)):
+        return value
+    if isinstance(value, Mapping):
+        return DataColumnRef.from_value(value)
+    return DataColumn(value)
 
 if __name__ == '__main__':
     DataColumn('OPEN')

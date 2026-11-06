@@ -6,18 +6,19 @@ import pytest
 
 from server.manager.services.test_authoring import TestAuthoringService as AuthoringService
 from server.manager.services.test_authoring import TestAuthoringError as AuthoringError
-from tools.testers.settings import backtest_setting_registry
+from tools.testers.settings.applications import nautilus_configuration_registry
 from tools.testers.settings.json_schema import configuration_editor_contract
 
 
 def test_registry_projection_preserves_each_registered_execution_field():
     contract = configuration_editor_contract()
     fields = contract["schema"]["properties"]["analyses"]["properties"]["backtest"]["properties"]["execution"]["properties"]["settings"]["properties"]
-    app = backtest_setting_registry.get("group_test")
+    app = nautilus_configuration_registry.get("group_test")
     expected = {key for key, setting in app.settings.items()
                 if setting.execution_policy == "include" and not setting.adapter_managed}
     assert set(fields) == expected
-    assert fields["split_count"]["default"] == app.settings["split_count"].default
+    assert fields["factor_mode"]["default"] == "precomputed"
+    assert "allow_bundle_adjusted_data" not in fields
     for row in contract["catalog"]:
         if row["analysis"] == "backtest":
             assert row["scope_policy"] == app.settings[row["key"]].scope_policy.value
@@ -46,7 +47,7 @@ def test_authenticated_authoring_dispatch_exposes_schema_without_workspace_reads
 
 def test_suggested_defaults_are_copies_of_the_registered_values():
     contract = configuration_editor_contract()
-    app = backtest_setting_registry.get("group_test")
+    app = nautilus_configuration_registry.get("group_test")
     for item in contract["catalog"]:
         if item["analysis"] == "backtest":
             assert item["value"] == app.settings[item["key"]].default

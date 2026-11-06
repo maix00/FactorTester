@@ -12,7 +12,7 @@ class _CountingOverview:
     def __init__(self) -> None:
         self.calls = 0
 
-    def __call__(self, username, include_subordinates=False):
+    def __call__(self, username, include_subordinates=False, authorized_owners=()):
         self.calls += 1
         return {"factors": [], "families": []}
 
@@ -21,6 +21,12 @@ class _CountingOverview:
 def counting(monkeypatch):
     counter = _CountingOverview()
     monkeypatch.setattr(resolver, "build_factor_library_overview", counter)
+    from server.modules.custom_factors import factor_library_service
+    monkeypatch.setattr(
+        factor_library_service,
+        "authorized_factor_library_owners",
+        lambda *_args, **_kwargs: ("GTHT@MaxJJW",),
+    )
     return counter
 
 

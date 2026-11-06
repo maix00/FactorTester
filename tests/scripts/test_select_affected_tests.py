@@ -12,7 +12,10 @@ def test_configuration_editor_selects_schema_and_real_frontend_checks():
         "SCOPED", ["tests/release/test_configuration_editor_frontend.py"],
     )
     assert selector.select({"static/vendor/web-app/configuration-code.js"}) == (
-        "SCOPED", ["tests/release/test_configuration_editor_frontend.py"],
+        "SCOPED", [
+            "tests/release/test_configuration_editor_frontend.py",
+            "tests/server/test_asset_bundles.py",
+        ],
     )
 
 
@@ -82,9 +85,20 @@ def test_shared_and_unclassified_paths_fail_closed():
 
 
 def test_factor_plan_changes_select_concrete_consumers_without_full_suite():
-    mode, targets = selector.select({"tools/factors/alpha_plan.py", "vendor/py-alpha-lib/alpha-algo/src/algo/panel_plan.rs"})
+    mode, targets = selector.select({
+        "tools/factors/alpha_plan.py",
+        "tools/factors/FactorExpr.py",
+        "tools/factors/expr/rolling_arg_extrema.py",
+        "tools/factors/factor_param_resolution.py",
+        "vendor/py-alpha-lib/alpha-algo/src/algo/panel_plan.rs",
+    })
     assert mode == "SCOPED"
-    assert set(targets) == set(selector.FACTOR_PLAN_TESTS) | {"tests/server/test_nautilus_strategy_runspec.py"}
+    assert set(targets) == set(selector.FACTOR_PLAN_TESTS) | {
+        "tests/server/test_nautilus_strategy_runspec.py",
+        "tests/server/test_factor_param_resolver.py",
+        "tests/server/test_factor_param_dependency_ref_resolution.py",
+        "tests/server/test_factor_param_resolution_caching.py",
+    }
     assert selector.select({"tools/cli/app.py", "mystery/new.py"}) == ("FULL", [])
 
 
@@ -118,21 +132,21 @@ def test_rename_considers_both_paths():
 
 
 def test_js_only_change_has_no_python_target():
-    assert selector.select({"tests/js/test_report_export.js"}) == (
-        "SCOPED", ["tests/js/test_report_export.js"],
+    assert selector.select({"tests/js/test_compat_module_loader.js"}) == (
+        "SCOPED", ["tests/js/test_compat_module_loader.js"],
     )
 
 
 def test_mixed_python_and_js_change_selects_both_runners():
-    mode, targets = selector.select({"tools/cli/app.py", "tests/js/test_report_export.js"})
+    mode, targets = selector.select({"tools/cli/app.py", "tests/js/test_compat_module_loader.js"})
     assert mode == "SCOPED"
     assert set(selector.CLI_NAMING_TESTS).issubset(targets)
-    assert "tests/js/test_report_export.js" in targets
+    assert "tests/js/test_compat_module_loader.js" in targets
     assert all((selector.ROOT / path).exists() for path in targets)
 
 
 def test_unmapped_server_change_fails_closed_instead_of_expanding_to_many_suites():
-    assert selector.select({"server/manager/web/report/report.js"}) == ("FULL", [])
+    assert selector.select({"server/manager/unclassified/report.py"}) == ("FULL", [])
 
 
 def test_versioning_and_strategy_change_selects_only_direct_domain_tests():
@@ -162,22 +176,24 @@ def test_js_runner_change_checks_conda_playwright_module_resolution():
     )
 
 
-def test_strategy_web_edits_select_individual_contract_tests():
+def test_retired_frontend_and_app_assets_select_retirement_contract_tests():
     mode, targets = selector.select({
-        "server/manager/web/catalog/strategy-library-list.js",
-        "server/manager/web/catalog/strategy-library-runtime.js",
-        "server/manager/http/strategy_library_routes.py",
+        "server/manager/web/app/route-dispatch.js",
+        "server/manager/web/assets.py",
+        "server/manager/http/core_get_routes.py",
+        "server/manager/http/request_security.py",
+        "static/vendor/web-app/compat/core/module-loader.js",
     })
     assert mode == "SCOPED"
     assert set(targets) == {
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_strategy_list_keeps_compact_batch_and_inline_name_interactions",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_strategy_binding_panel_only_routes_library_strategies_to_venues",
-        "tests/scripts/test_worktree_manager_client_app.py::test_strategy_library_patch_uses_manager_application_route",
-        "tests/server/test_strategy_library.py",
+        "tests/server/test_asset_bundles.py",
+        "tests/server/test_response_compression.py",
+        "tests/server/test_public_client_access_policy.py",
+        "tests/js/test_compat_module_loader.js",
     }
 
 
-def test_nautilus_run_spec_and_source_ui_select_focused_tests():
+def test_nautilus_run_spec_and_bundle_source_select_focused_tests():
     mode, targets = selector.select({
         "server/services/nautilus_bridge/config.py",
         "server/services/nautilus_bridge/native_configuration.py",
@@ -185,13 +201,8 @@ def test_nautilus_run_spec_and_source_ui_select_focused_tests():
         "server/services/nautilus_bridge/source_registry.py",
         "server/services/nautilus_bridge/capabilities.py",
         "server/services/product_catalog_projection.py",
-        "server/manager/web/catalog/source-list.js",
-        "server/manager/web/catalog/source-family-detail.js",
-        "server/manager/web/workbench/object-overlay.js",
-        "server/manager/web/styles/app.css",
         "server/manager/http/job_proxy_routes.py",
         "tests/nautilus_source_fixture.py",
-        "tests/scripts/fixtures/nautilus_source_overlay.js",
         "sources/LocalCNFutures/CNFutures.py",
         "sources/LocalCNFutures/nautilus_adapter.py",
         "sources/registry.py",
@@ -206,10 +217,85 @@ def test_nautilus_run_spec_and_source_ui_select_focused_tests():
         "tests/server/test_nautilus_source_capabilities.py",
         "tests/server/test_nautilus_source_registry.py",
         "tests/server/test_nautilus_source_declarations.py",
+        "tests/server/test_bundle_data_column_declarations.py",
         "tests/products/test_product_source_projection.py",
-        "tests/scripts/test_nautilus_source_overlay.py",
         "tests/server/test_nautilus_preview_routes.py",
         "tests/server/test_alpha_formula_preview.py",
+    }
+    assert all((selector.ROOT / path).is_file() for path in targets)
+
+
+def test_bundle_column_declaration_changes_select_metadata_contract_tests():
+    mode, targets = selector.select({
+        "traderesearch_data/bundles.py",
+        "traderesearch_data/__init__.py",
+        "sources/Local/bundle.json",
+        "server/services/nautilus_bridge/source_registry.py",
+        "server/services/nautilus_bridge/capabilities.py",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == {
+        "tests/server/test_bundle_data_column_declarations.py",
+        "tests/server/test_source_bundle_manifests.py",
+        "tests/server/test_nautilus_source_registry.py",
+        "tests/server/test_nautilus_source_declarations.py",
+        "tests/server/test_nautilus_source_capabilities.py",
+    }
+    assert all((selector.ROOT / path).is_file() for path in targets)
+
+
+def test_nautilus_adjustment_and_node_routes_select_contract_tests():
+    mode, targets = selector.select({
+        "server/jobs/dispatch/node_market.py",
+        "server/jobs/dispatch/node_service.py",
+        "server/jobs/dispatch/remote.py",
+        "server/manager/http/catalog_routes.py",
+        "server/manager/http/federation/public_data.py",
+        "server/manager/services/execution_adjustments.py",
+        "server/modules/single_factor_test/execution_nodes.py",
+        "server/services/nautilus_bridge/__init__.py",
+        "server/services/nautilus_bridge/adjustment_inputs.py",
+        "server/services/nautilus_bridge/catalog_plan.py",
+        "server/services/nautilus_bridge/factor_execution.py",
+        "server/services/nautilus_bridge/shared_inputs.py",
+        "server/services/nautilus_bridge/term_curve_data.py",
+        "tools/parameters/DataColumnParam.py",
+        "traderesearch_data/nautilus.py",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == {
+        "tests/server/test_execution_node_market.py",
+        "tests/server/test_job_dispatch_preflight.py",
+        "tests/server/test_job_dispatch_executors.py",
+        "tests/server/test_execution_node_transport.py",
+        "tests/server/test_job_dispatch_celery.py",
+        "tests/server/test_manager_catalog_installed_bundles.py",
+        "tests/server/test_product_market_data_projections.py",
+        "tests/server/test_product_path_selection_series.py",
+        "tests/server/test_product_tree_bounded_projection.py",
+        "tests/server/test_product_tree_page_index.py",
+        "tests/server/test_federated_public_data.py",
+        "tests/server/test_nautilus_bridge_adjustment_inputs.py",
+        "tests/server/test_execution_adjustment_inputs.py",
+        "tests/server/test_execution_node_data_columns.py",
+        "tests/server/test_nautilus_bridge_extension_surface.py",
+        "tests/server/test_nautilus_bridge_config.py",
+        "tests/server/test_nautilus_catalog_plan.py",
+        "tests/server/test_nautilus_catalog_staging.py",
+        "tests/server/test_nautilus_bridge_catalog.py",
+        "tests/server/test_nautilus_strategy_runspec.py",
+        "tests/server/test_nautilus_bridge_factor_stream.py",
+        "tests/server/test_nautilus_strategy_backtest.py",
+        "tests/factors/test_alpha_factor_public_api.py",
+        "tests/factors/test_rust_plan.py",
+        "tests/server/test_nautilus_bridge_shared_inputs.py",
+        "tests/factors/test_alpha_plan_bundle_adjustment.py",
+        "tests/factors/test_bundle_data_column_refs.py",
+        "tests/factors/test_generic_term_curve_batch.py",
+        "tests/server/test_nautilus_bridge_data_contract.py",
+        "tests/server/test_bundle_data_column_declarations.py",
+        "tests/server/test_nautilus_source_registry.py",
+        "tests/server/test_nautilus_source_declarations.py",
     }
     assert all((selector.ROOT / path).is_file() for path in targets)
 
@@ -285,47 +371,6 @@ def test_nautilus_runspec_freezing_and_preview_select_focused_tests():
     assert all((selector.ROOT / path).is_file() for path in targets)
 
 
-def test_nautilus_strategy_review_report_and_trading_ui_select_focused_tests():
-    mode, targets = selector.select({
-        "server/manager/web/workbench/backtest-group-form.js",
-        "server/manager/web/workbench/backtest-groups.js",
-        "server/manager/web/workbench/strategy-binding-panel.js",
-        "server/manager/web/workbench/nautilus-configuration.js",
-        "server/manager/web/workbench/test-settings.js",
-        "server/manager/web/workbench/test-configuration.js",
-        "server/manager/web/app/route-dispatch.js",
-        "server/manager/web/module-manifest.json",
-        "server/manager/web/styles/workbench-settings.css",
-        "server/manager/web/styles/workbench.css",
-        "server/manager/web/trading/workbench.js",
-        "server/manager/web/trading/workbench.css",
-        "server/manager/web/jobs/artifacts.js",
-        "server/manager/web/jobs/job-artifact-viewers.js",
-        "server/manager/web/test-modules/backtest/results/view.js",
-        "tests/scripts/test_worktree_manager_web_manifest.py",
-        "tests/scripts/fixtures/backtest_group_form.js",
-        "tests/scripts/fixtures/backtest_group_surfaces.js",
-        "tests/scripts/fixtures/nautilus_config_review.js",
-        "tests/scripts/fixtures/nautilus_report_viewer.js",
-        "tests/scripts/fixtures/nautilus_trading_workbench.js",
-    })
-    assert mode == "SCOPED"
-    assert set(targets) == {
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_backtest_group_forms_mount_shared_picker_elements",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_backtest_strategy_surfaces_follow_backend_adapter_and_selection_contract",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_strategy_binding_panel_only_routes_library_strategies_to_venues",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_test_workbench_defers_catalog_data_until_needed",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_strategy_list_keeps_compact_batch_and_inline_name_interactions",
-        "tests/scripts/test_nautilus_config_review.py",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_manifest_matches_html_script_order_and_files",
-        "tests/js/test_strategy_binding_venues.js",
-        "tests/js/test_route_dispatch_nav.js",
-        "tests/scripts/test_nautilus_trading_workbench.py",
-        "tests/scripts/test_nautilus_report_viewer.py",
-    }
-    assert all((selector.ROOT / path.split("::", 1)[0]).is_file() for path in targets)
-
-
 def test_selector_change_runs_its_own_contract_test_not_full_suite():
     assert selector.select({"scripts/select_affected_tests.py"}) == (
         "SCOPED", ["tests/scripts/test_select_affected_tests.py"],
@@ -350,9 +395,56 @@ def test_isolated_nautilus_report_routes_select_their_boundary_test():
 
 
 def test_strategy_group_setting_registry_selects_its_contract_test():
-    assert selector.select({"tools/testers/settings/applications.py"}) == (
-        "SCOPED", ["tests/backtest/test_setting_surfaces.py"],
-    )
+    mode, targets = selector.select({
+        "tools/testers/settings/applications.py",
+        "tools/testers/settings/resolver.py",
+        "tools/testers/settings/__init__.py",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == {
+        "tests/backtest/test_setting_surfaces.py",
+        "tests/server/test_configuration_editor_schema.py",
+        "tests/backtest/native/test_effective_runtime_settings.py",
+        "tests/backtest/test_setting_registry.py",
+        "tests/server/test_group_research_run_module.py",
+        "tests/server/test_run_group_test_core.py",
+    }
+
+
+def test_data_column_and_series_catalog_changes_select_typed_contracts():
+    mode, targets = selector.select({
+        "tools/data/types/__init__.py",
+        "tools/data/types/product_ts_data_col.py",
+        "sources/LocalCNFutures/nautilus_catalog.py",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == {
+        "tests/factors/test_bundle_data_column_refs.py",
+        "tests/factors/test_adjusted_data_column_composition.py",
+        "tests/server/test_bundle_data_column_declarations.py",
+        "tests/server/test_product_market_data_projections.py",
+        "tests/server/test_nautilus_catalog_staging.py",
+        "tests/server/test_local_cnfutures_series_catalog.py",
+        "tests/server/test_nautilus_bridge_catalog.py",
+        "tests/server/test_source_bundle_manifests.py",
+        "tests/products/test_product_source_projection.py",
+    }
+
+
+def test_factor_batch_and_parameter_resolution_select_direct_consumers():
+    mode, targets = selector.select({
+        "tools/factors/evaluation/batch.py",
+        "tools/factors/factor_param_resolution.py",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == set(selector.LATEX_QUERY_TESTS) | {
+        "tests/factors/test_ic_batch_evaluation.py",
+        "tests/factors/test_ic_batch_release.py",
+        "tests/server/test_factor_evaluation_frozen_input.py",
+        "tests/server/test_factor_param_resolver.py",
+        "tests/server/test_factor_param_dependency_ref_resolution.py",
+        "tests/server/test_factor_param_resolution_caching.py",
+    }
 
 
 def test_factor_expr_streaming_changes_select_bounded_contract_tests():
@@ -499,13 +591,7 @@ def test_report_sync_helpers_select_only_relevant_contracts():
 
 def test_manager_token_migration_avoids_unrelated_test_directories():
     for path in ("apple/Sources/Networking/ManagerSessionTokenStore.swift",
-                 "apple/Tests/ManagerSessionTokenMigrationTests.swift",
                  "tests/fixtures/manager_session_token_isolation.swift"):
         mode, targets = selector.select({path})
-        assert mode == "SCOPED" and set(targets) == {"tests/scripts/test_native_session_restore.py",
-                                                      "tests/release/test_manager_session_token_isolation.py"}
-    for path in (
-                 "apple/Sources/Services/ManagerDeviceKeyStore.swift",
-                 "apple/Tests/ManagerDeviceKeyMigrationTests.swift"):
-        mode, targets = selector.select({path})
-        assert mode == "SCOPED" and targets == ["tests/scripts/test_native_session_restore.py"]
+        assert mode == "SCOPED"
+        assert targets == ["tests/release/test_manager_session_token_isolation.py"]

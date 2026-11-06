@@ -27,7 +27,6 @@ from alpha.factor.annotations import copy_annotation
 from .core import FactorExpr, EvaluateContext
 from .operands import OperandExpr
 from .leaf import ConstExpr, _to_expr
-from .rolling_arg_extrema import rolling_argmaxmin as _rolling_argmaxmin
 from .rolling_statistics import ROLLING_STATISTICS, apply_rolling_statistic
 from .window_semantics import DEFAULT_MIN_PERIODS, DEFAULT_NAN_POLICY, NanPolicy, default_min_periods
 
@@ -395,6 +394,10 @@ class RollingOp(OperandExpr):
         'rolling_argmin_raw': 'argmin_raw', 'rolling_argmax_raw': 'argmax_raw',
         'rolling_median': 'median', 'rolling_quantile': 'quantile',
         'rolling_rank': 'rank', 'rolling_mad': 'mad',
+        'rolling_linreg_slope': 'linreg_slope',
+        'rolling_linreg_r2': 'linreg_r2',
+        'rolling_linreg_tstat': 'linreg_tstat',
+        'rolling_linreg_resid_std': 'linreg_resid_std',
     }
 
     def _min_periods_value(self, window: int) -> int:
@@ -493,13 +496,14 @@ class RollingOp(OperandExpr):
             rust = self._rust_rolling(window, dfs[0], quantile)
             if rust is not None:
                 return rust
-        # argmax/argmin：全向量化，不依赖 rolling()
+        # Arg-extrema belong to Alpha's Rust factor plan. Reaching this legacy
+        # evaluator means the expression could not be compiled; never substitute
+        # the removed Python implementation with different NaN/tie semantics.
         if self.op in ('rolling_argmax', 'rolling_argmin',
                        'rolling_argmax_raw', 'rolling_argmin_raw'):
-            normalize = self.op in ('rolling_argmax', 'rolling_argmin')
-            return _rolling_argmaxmin(dfs[0], window, self.op, normalize=normalize,
-                                      trunc_start=trunc_start_arr,
-                                      trunc_end=trunc_end_arr)
+            raise RuntimeError(
+                f"{self.op} is Alpha-owned and requires a compiled Rust factor plan"
+            )
 
         # 有截断时的处理：mask 后做 rolling（仅对支持 NaN 聚合的算子）
         if trunc_start_arr is not None or trunc_end_arr is not None:

@@ -44,8 +44,8 @@ def test_incremental_window_statistics_match_batch_with_missing_and_large_values
     if operation.startswith("rolling_arg"):
         close[40:45, 0] = 1.0e4 + 0.25
 
-    close_ref = ColumnRef(DataColumn.CLOSE_ADJUSTED)
-    open_ref = ColumnRef(DataColumn.OPEN_ADJUSTED)
+    close_ref = ColumnRef(DataColumn.CLOSE)
+    open_ref = ColumnRef(DataColumn.OPEN)
     if operation in {"rolling_cov", "rolling_corr"}:
         if operation == "rolling_cov":
             expression = RollingOp(
@@ -64,8 +64,8 @@ def test_incremental_window_statistics_match_batch_with_missing_and_large_values
     preloaded = {
         (product, DataFreq.MIN1.name): pd.DataFrame(
             {
-                DataColumn.CLOSE_ADJUSTED.name: close[:, column],
-                DataColumn.OPEN_ADJUSTED.name: opening[:, column],
+                DataColumn.CLOSE.name: close[:, column],
+                DataColumn.OPEN.name: opening[:, column],
             },
             index=index,
         )
@@ -90,8 +90,8 @@ def test_incremental_window_statistics_match_batch_with_missing_and_large_values
             timestamp,
             {
                 product: {
-                    DataColumn.CLOSE_ADJUSTED.name: close[position, column],
-                    DataColumn.OPEN_ADJUSTED.name: opening[position, column],
+                    DataColumn.CLOSE.name: close[position, column],
+                    DataColumn.OPEN.name: opening[position, column],
                 }
                 for column, product in enumerate(products)
             },

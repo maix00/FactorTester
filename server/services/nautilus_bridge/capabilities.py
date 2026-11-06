@@ -2,47 +2,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-import importlib
+from dataclasses import asdict
 from importlib import metadata
 from typing import Any
 
 from server.services.nautilus_bridge.native_configuration import native_configuration_schema
-
-
-NAUTILUS_BACKTEST_RUNNER_PATH = (
-    "server.modules.single_factor_test.process_runners:run_group"
+from server.services.nautilus_bridge.job_executor import (
+    NAUTILUS_BACKTEST_RUNNER_PATH,
+    execute_nautilus_job,
 )
 
 
 def nautilus_backtest_submission_capability() -> dict[str, object]:
-    """Report Job submission only when the registered runner declares readiness.
-
-    Importability of the legacy ``run_group`` wrapper is not enough: it used
-    to exist while intentionally rejecting Nautilus Runs.  The process-runner
-    module owns the readiness contract and must explicitly report that its
-    Nautilus execution path and runtime dependencies are available.
-    """
-    reason = "NautilusTrader Job runner is not registered or ready"
-    available = False
-    try:
-        runners = importlib.import_module(
-            "server.modules.single_factor_test.process_runners"
-        )
-        status_provider = getattr(runners, "nautilus_backtest_runner_status", None)
-        if callable(status_provider):
-            status = status_provider()
-            if isinstance(status, Mapping):
-                ready = status.get("available")
-                reason = str(status.get("reason") or reason)
-            else:
-                ready = getattr(status, "available", None)
-                reason = str(getattr(status, "reason", None) or reason)
-            available = ready is True
-    except Exception:
-        # Capability discovery must fail closed and must not make Manager
-        # startup depend on optional execution imports.
-        pass
+    """Report whether the registered Nautilus executor and engine are usable."""
+    reason = "NautilusTrader Job executor is unavailable"
+    available = callable(getattr(execute_nautilus_job, "execute", None))
 
     try:
         version = metadata.version("nautilus_trader")
@@ -71,6 +45,11 @@ def market_data_source_capabilities() -> dict[str, Any]:
         rows.append({
             "family_key": item.family_key,
             "member_key": item.member_key,
+            "bundle_id": item.bundle_id,
+            "bundle_label": item.bundle_label,
+            "bundle_labels": dict(item.bundle_labels),
+            "bundle_version": item.bundle_version,
+            "bundle_content_fingerprint": item.bundle_content_fingerprint,
             "frequency": item.frequency,
             "sampling_mode": item.sampling_mode,
             "data_kind": item.data_kind,
@@ -82,6 +61,11 @@ def market_data_source_capabilities() -> dict[str, Any]:
             "naming_scheme": item.naming_scheme,
             "time_columns": dict(item.time_columns),
             "data_columns": dict(item.data_columns),
+            "bundle_data_columns": [{
+                **asdict(column),
+                "labels": dict(column.labels),
+            } for column in item.bundle_data_columns],
+            "member_labels": dict(item.member_labels),
             "instrument_scope": item.instrument_scope,
             "bar_time_semantics": item.bar_time_semantics,
             "raw_timestamp_unit": item.raw_timestamp_unit,

@@ -276,6 +276,8 @@ def test_timedelta_window_can_drive_dynamic_truncation_offsets():
     window = WindowParam("DynamicTruncWindow", default_value="3m")
     volume = _FrameExpr(pd.DataFrame({"P": [5.0, 4.0, 3.0, 2.0, 1.0]}))
     close = _FrameExpr(pd.DataFrame({"P": [10.0, 11.0, 12.0, 13.0, 14.0]}))
+    volume._rust_frame_input = True
+    close._rust_frame_input = True
     volume_window = volume.rolling(window)
     peak = volume_window.argmax_raw()
     rise = volume_window.truncate(0, peak - 1).argmin_raw()
@@ -285,11 +287,14 @@ def test_timedelta_window_can_drive_dynamic_truncation_offsets():
     expr = (rise_close - fall_close) / (fall - rise + 1e-10)
 
     resolved = expr.resolve(param_values={"DynamicTruncWindow": pd.Timedelta("3m")})
-    result = resolved.evaluate(
-        ctx=EvaluateContext(["P"], DataFreq.MIN1, None, {}, None, None)
+    from tools.factors.expr.rust_plan import evaluate_rust_plan
+
+    result = evaluate_rust_plan(
+        [resolved], EvaluateContext(["P"], DataFreq.MIN1, None, {}, None, None)
     )
 
-    assert not result.empty
+    assert result is not None
+    assert not result[0].empty
 
 
 def test_window_param_numeric_string_is_bar_count_integer():

@@ -9,6 +9,25 @@ from .contracts import ScopePolicy, SettingDefinition
 from .registry import ApplicationSettings
 
 
+# These inputs remain accepted by the old in-process backtest modules while
+# their execution path is being replaced. They are deliberately absent from
+# the new client schema, so they cannot reappear as user-facing settings.
+_LEGACY_BACKTEST_RUNTIME_DEFAULTS = {
+    "engine": "native",
+    "engine_mode": "auto",
+    "cost_basis_method": "auto",
+    "daily_mark_to_market_enabled": "auto",
+    "use_int_position": "auto",
+    "use_minor_units": "auto",
+    "historical_field_policy": "auto",
+}
+_LEGACY_BASIC_ENGINE_DEFAULTS = {
+    "cost_basis_method": "WeightAverage",
+    "daily_mark_to_market_enabled": "false",
+    "use_int_position": "false",
+}
+
+
 def resolve_group_settings(
     application: ApplicationSettings,
     *,
@@ -17,10 +36,11 @@ def resolve_group_settings(
     group_ids: Sequence[str],
 ) -> dict[str, dict[str, Any]]:
     """Build complete settings using default -> local -> group precedence."""
-    unknown_local = set(local_values) - application.settings.keys()
+    legacy_keys = _LEGACY_BACKTEST_RUNTIME_DEFAULTS.keys()
+    unknown_local = set(local_values) - application.settings.keys() - legacy_keys
     unknown_group = {
         key for values in group_values.values() for key in values
-    } - application.settings.keys()
+    } - application.settings.keys() - legacy_keys
     if unknown_local or unknown_group:
         raise ValueError(
             f"unknown backtest settings: {sorted(unknown_local | unknown_group)}"
@@ -29,10 +49,17 @@ def resolve_group_settings(
         raise ValueError("group settings contain unknown group ids")
 
     resolved: dict[str, dict[str, Any]] = {}
-    engine = str(local_values.get("engine", _default(application.settings["engine"])))
+    engine = str(local_values.get("engine", _LEGACY_BACKTEST_RUNTIME_DEFAULTS["engine"]))
     for group_id in group_ids:
         overrides = group_values.get(group_id, {})
-        values: dict[str, Any] = {}
+        values: dict[str, Any] = dict(_LEGACY_BACKTEST_RUNTIME_DEFAULTS)
+        values.update({key: value for key, value in local_values.items() if key in legacy_keys})
+        if "engine_mode" in overrides:
+            values["engine_mode"] = overrides["engine_mode"]
+        if str(values["engine_mode"]).lower() == "basic":
+            for key, value in _LEGACY_BASIC_ENGINE_DEFAULTS.items():
+                if key not in local_values and key not in overrides:
+                    values[key] = value
         setting_fallbacks: list[dict[str, Any]] = []
         for key, definition in application.settings.items():
             user_provided = _effective_user_value_present(

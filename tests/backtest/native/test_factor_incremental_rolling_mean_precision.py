@@ -19,10 +19,10 @@ def test_incremental_rolling_sum_kernels_do_not_accumulate_large_offset_drift(
     values[::173] = np.inf
     index = pd.date_range("2026-01-05 09:00", periods=len(values), freq="min")
     frame = pd.DataFrame(
-        {DataColumn.CLOSE_ADJUSTED.name: values},
+        {DataColumn.CLOSE.name: values},
         index=index,
     )
-    expression = getattr(ColumnRef(DataColumn.CLOSE_ADJUSTED), operation)(3)
+    expression = getattr(ColumnRef(DataColumn.CLOSE), operation)(3)
     batch = expression.evaluate(
         ctx=EvaluateContext(
             products=("P",),
@@ -41,7 +41,7 @@ def test_incremental_rolling_sum_kernels_do_not_accumulate_large_offset_drift(
     for position, (timestamp, value) in enumerate(zip(index, values, strict=True)):
         executor.on_bar(
             timestamp,
-            {"P": {DataColumn.CLOSE_ADJUSTED.name: value}},
+            {"P": {DataColumn.CLOSE.name: value}},
         )
         live[position] = executor.on_signal(timestamp)["P"]
 

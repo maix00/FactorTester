@@ -12,7 +12,7 @@ from typing import (
     Optional, Sequence, Set, Tuple, Union, cast
 )
 
-from tools.data.types import DataColumn
+from tools.data.types import DataColumn, DataColumnRef
 from tools.data.types import DataFreq
 
 if TYPE_CHECKING:
@@ -106,6 +106,11 @@ class TermStructureOp(OperandExpr):
     @staticmethod
     def _column_name(expr: FactorExpr) -> str:
         if isinstance(expr, ColumnRef):
+            if isinstance(expr.column, DataColumnRef):
+                raise ValueError(
+                    "term-structure operators do not yet support source-bound Bundle "
+                    "data columns; select a native DataColumn or add a source adapter"
+                )
             return TermStructureOp._term_structure_column_name(expr.column)
         if isinstance(expr, ConstExpr):
             return TermStructureOp._term_structure_column_name(DataColumn(expr.value))

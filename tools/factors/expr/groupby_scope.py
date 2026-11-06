@@ -213,7 +213,11 @@ class GroupByScopeOp(OperandExpr):
         scope = self.scope
         return (
             type(self).__name__, self.op, type(scope).__name__,
-            str(getattr(scope, "gap", "")), getattr(scope, "count", None),
+            str(getattr(scope, "gap", "")),
+            (
+                scope.structural_key()
+                if callable(getattr(scope, "structural_key", None)) else None
+            ),
             self.min_periods, self.nan_policy.value,
         )
 

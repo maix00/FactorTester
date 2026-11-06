@@ -194,7 +194,7 @@ def test_factor_calculation_key_separates_market_data_source_and_frequency():
 def test_live_market_data_resolves_exact_factor_column_names():
     factor = (ColumnRef(DataColumn.CLOSE_ADJUSTED) + ColumnRef(DataColumn.VOLUME)) / 2
 
-    assert set(_factor_required_columns(factor)) == {"CLOSE_ADJUSTED", "VOLUME"}
+    assert set(_factor_required_columns(factor)) == {"CLOSE", "VOLUME"}
 
 
 def test_live_factor_compile_receives_strategy_resolved_bar_frequency():

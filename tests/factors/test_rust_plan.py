@@ -20,8 +20,8 @@ def _ctx(values: np.ndarray) -> EvaluateContext:
 def test_shared_plan_executes_multiple_factors_and_cse_once():
     values = np.linspace(1.0, 100.0, 400)
     close = ColumnRef(DataColumn.CLOSE)
-    first = close.rolling(20).mean()
-    second = first.rolling(10).std()
+    first = close.rolling(20).semantics(min_periods=1).mean()
+    second = first.rolling(10).semantics(min_periods=2).std()
     combined = second + first
 
     outputs = evaluate_rust_plan([first, second, combined], _ctx(values))
@@ -41,7 +41,7 @@ def test_shared_plan_executes_multiple_factors_and_cse_once():
 def test_plan_reuses_a_repeated_subexpression_in_the_same_dag():
     values = np.linspace(1.0, 100.0, 200)
     close = ColumnRef(DataColumn.CLOSE)
-    first = close.rolling(20).mean()
+    first = close.rolling(20).semantics(min_periods=1).mean()
     repeated = first + first
     outputs = evaluate_rust_plan([first, repeated], _ctx(values))
     assert outputs is not None
@@ -55,7 +55,7 @@ def test_plan_supports_where_and_comparison_nodes():
 
     values = np.linspace(1.0, 100.0, 120)
     close = ColumnRef(DataColumn.CLOSE)
-    mean = close.rolling(10).mean()
+    mean = close.rolling(10).semantics(min_periods=1).mean()
     expression = where(close > 50, mean, 0.0)
     outputs = evaluate_rust_plan([expression], _ctx(values))
     assert outputs is not None
@@ -68,8 +68,8 @@ def test_plan_supports_extrema_and_ema_rolling_ops():
     close = ColumnRef(DataColumn.CLOSE)
     series = pd.Series(values)
     cases = {
-        'min': (close.rolling(20).min(), series.rolling(20, min_periods=1).min()),
-        'max': (close.rolling(20).max(), series.rolling(20, min_periods=1).max()),
+        'min': (close.rolling(20).semantics(min_periods=1).min(), series.rolling(20, min_periods=1).min()),
+        'max': (close.rolling(20).semantics(min_periods=1).max(), series.rolling(20, min_periods=1).max()),
     }
     outputs = evaluate_rust_plan([expr for expr, _ in cases.values()], _ctx(values))
     assert outputs is not None
@@ -80,7 +80,9 @@ def test_plan_supports_extrema_and_ema_rolling_ops():
 def test_plan_supports_ema_rolling_op():
     values = np.linspace(1.0, 100.0, 300)
     close = ColumnRef(DataColumn.CLOSE)
-    outputs = evaluate_rust_plan([close.rolling(20).ema()], _ctx(values))
+    outputs = evaluate_rust_plan([
+        close.rolling(20).semantics(min_periods=1).ema(),
+    ], _ctx(values))
     assert outputs is not None
     expected = pd.Series(values).ewm(span=20, min_periods=1, adjust=False).mean()
     np.testing.assert_allclose(outputs[0]['A'].to_numpy(), expected.to_numpy(), rtol=1e-10)
@@ -95,11 +97,22 @@ def test_batch_and_incremental_plans_share_node_identity():
     close = ColumnRef(DataColumn.CLOSE)
     first = close.rolling(20).mean()
     second = first.rolling(10).std()
-    batch_keys = {key for key in plan_identity([first, second]) if key[0] != 'ConstExpr'}
+    from tools.factors.expr.core import semantic_structural_key
+
+    batch_keys = {
+        semantic_structural_key(key)
+        for key in plan_identity([first, second])
+        if key[0] != 'ConstExpr'
+    }
     streaming = compile_incremental_factors(
         {'first': first, 'second': second}, ('A',), source_freq=DataFreq.MIN1,
     )
-    streaming_keys = set(streaming._plan.plans[0].node_keys) | set(streaming._plan.plans[1].node_keys)
+    streaming_keys = {
+        key[0] if len(key) == 2 and key[1] == "" else key
+        for plan in streaming._plan.plans
+        for key in plan.node_keys
+    }
+    streaming_keys = {key for key in streaming_keys if key[0] != "ConstExpr"}
     assert batch_keys == streaming_keys
 
 
@@ -107,7 +120,7 @@ def test_plan_supports_unary_and_shift_nodes():
     values = np.linspace(1.0, 100.0, 200)
     close = ColumnRef(DataColumn.CLOSE)
     shifted = close.shift(3)
-    negated = (close.rolling(10).mean()).neg()
+    negated = close.rolling(10).semantics(min_periods=1).mean().neg()
     outputs = evaluate_rust_plan([shifted, negated], _ctx(values))
     assert outputs is not None
     assert np.isnan(outputs[0]['A'].to_numpy()[:3]).all()
@@ -194,6 +207,95 @@ def test_existing_tools_factor_can_emit_bridge_plan_json():
     assert spec is not None
     assert spec['columns'] == ['CLOSE']
     assert [node['kind'] for node in spec['nodes']] == ['column', 'rolling', 'const', 'binary']
+
+
+def test_bridge_plan_preserves_both_inputs_of_rolling_pair_operators():
+    from tools.factors.alpha_plan import alpha_plan_spec
+    from tools.factors.expr.leaf import ConstExpr
+    from tools.factors.expr.rolling import RollingOp
+
+    close = ColumnRef(DataColumn.CLOSE)
+    opening = ColumnRef(DataColumn.OPEN)
+    expressions = (
+        close.rolling_corr(opening, 5),
+        RollingOp("rolling_cov", ConstExpr(5), close, opening),
+    )
+
+    for expression, operation in zip(expressions, ("corr", "cov"), strict=True):
+        spec = alpha_plan_spec(expression, source_freq=DataFreq.MIN1, products=("A",))
+
+        assert spec is not None
+        pair = spec["nodes"][-1]
+        assert pair["kind"] == "rolling_pair"
+        assert pair["op"] == operation
+        assert pair["left"] != pair["right"]
+
+
+def test_bridge_plan_compiles_legacy_rolling_extrema_and_regression_to_alpha_nodes():
+    from tools.factors.alpha_plan import alpha_plan_spec
+
+    close = ColumnRef(DataColumn.CLOSE)
+    expressions = {
+        "argmax": close.rolling(5).argmax(),
+        "argmin_raw": close.rolling(5).argmin_raw(),
+        "linreg_slope": close.rolling(5).linreg_slope(),
+        "linreg_r2": close.rolling(5).linreg_r2(),
+        "linreg_tstat": close.rolling(5).linreg_tstat(),
+        "linreg_resid_std": close.rolling(5).linreg_resid_std(),
+    }
+
+    for operation, expression in expressions.items():
+        spec = alpha_plan_spec(
+            expression, source_freq=DataFreq.MIN1, products=("A",),
+        )
+
+        assert spec is not None, operation
+        assert spec["nodes"][-1]["op"] == operation
+
+
+def test_bridge_plan_compiles_product_specific_duration_regression_windows():
+    from types import SimpleNamespace
+
+    from tools.factors.alpha_plan import alpha_plan_spec
+
+    class Product:
+        def __init__(self, day_periods):
+            self.MIN1 = SimpleNamespace(day_periods=day_periods)
+
+    products = (Product(390), Product(480))
+    expression = ColumnRef(DataColumn.CLOSE).rolling(pd.Timedelta(days=1)).linreg_slope()
+    spec = alpha_plan_spec(
+        expression, source_freq=DataFreq.MIN1, products=products,
+    )
+
+    assert spec is not None
+    assert spec["nodes"][-1] == {
+        "kind": "rolling_dynamic", "child": 0, "windows": [390, 480],
+        "op": "linreg_slope", "quantile": None,
+        "min_periods": 1, "propagate_nan": True,
+    }
+
+
+def test_warmup_only_plan_resolves_session_windows_without_runtime_calendar():
+    from alpha.factor import warmup_requirements
+    from tools.factors.alpha_plan import alpha_plan_spec
+
+    expression = ColumnRef(DataColumn.CLOSE).rolling(
+        pd.Timedelta(days=2),
+    ).mean().rolling(5).std()
+    spec = alpha_plan_spec(
+        expression, source_freq=DataFreq.MIN1, products=("T",),
+        warmup_only=True,
+    )
+
+    assert spec is not None
+    sessions = [node for node in spec["nodes"] if node["kind"] == "session_rolling"]
+    assert len(sessions) == 1
+    assert sessions[0]["lookback_sessions"] == 2
+    assert sessions[0]["sessions"] == []
+    requirement = warmup_requirements(spec)["combined"]
+    assert requirement["trading_days"] == 2
+    assert requirement["source_bars"] == 4
 
 
 def test_compat_plan_rejects_truncated_but_compiles_match_distance():

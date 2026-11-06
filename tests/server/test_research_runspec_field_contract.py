@@ -16,6 +16,9 @@ from server.services.run_input_inspection import instantiate_factor_metadata
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
+    # Exercise RunSpec compilation with the explicit local session contract;
+    # production Keycloak enforcement is covered by the identity route tests.
+    monkeypatch.setattr("server.identity.auth_mode.keycloak_enabled", lambda: False)
     # These lifecycle fixtures use synthetic product identities. Real category
     # expansion and membership drift are covered by test_product_scope_snapshot.
     monkeypatch.setattr(
@@ -150,10 +153,16 @@ def _update(client, workspace) -> None:
 
 def _run_control_keys(application_name: str) -> set[str]:
     from tools.testers.settings import backtest_setting_registry
+    from tools.testers.settings.applications import nautilus_configuration_registry
 
+    registry = (
+        nautilus_configuration_registry
+        if application_name == "group_test"
+        else backtest_setting_registry
+    )
     return {
         field["freeze_target"].removeprefix("run_spec.").split(".", 1)[0]
-        for field in backtest_setting_registry.get(application_name).manifest()["run_fields"]
+        for field in registry.get(application_name).manifest()["run_fields"]
         if field["freeze_target"].startswith("run_spec.")
     }
 
@@ -190,7 +199,8 @@ def test_backtest_runspec_contains_exactly_its_registered_run_controls(client) -
     run_spec = prepared["run_spec"]
     controls = {"retention_mode", "step_mode", "output_requests"}
     assert {key for key in run_spec if key in controls} == _run_control_keys("group_test")
-    assert run_spec["step_mode"] is False
+    assert "step_mode" not in run_spec
+    assert "continuous_adjustment_policy" not in run_spec
     assert run_spec["run_spec_version"] == 4
     assert "factor_families" not in run_spec["configuration"]["shared"]
     group = run_spec["configuration"]["analyses"]["backtest"]["groups"][0]

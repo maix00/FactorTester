@@ -2,7 +2,9 @@
 
 No formatting, labeling, computation or result storage is implemented here.
 """
-from tools.data.types import DataColumn
+from types import SimpleNamespace
+
+from tools.data.types import DataColumn, DataColumnRef, normalize_data_column
 
 
 def describe(expression):
@@ -11,13 +13,21 @@ def describe(expression):
     if kind=='WhereOp':
         kind='OperandExpr'
     if kind=='ColumnRef':
-        fields['column']=expression.column
+        column=expression.column
+        fields['column']=(
+            SimpleNamespace(value=column.factor_name_token)
+            if isinstance(column,DataColumnRef) else column
+        )
     elif kind=='ParamRef':
         from tools.parameters import DataColumnParam, FactorParam
         fields['param']=expression.param
         fields['indexed_parameter']=isinstance(expression.param,(DataColumnParam,FactorParam))
         if isinstance(expression.param,DataColumnParam):
-            fields['bound_column']=lambda value: DataColumn(value)
+            def bound_column(value):
+                column=normalize_data_column(value)
+                return (SimpleNamespace(value=column.factor_name_token)
+                        if isinstance(column,DataColumnRef) else column)
+            fields['bound_column']=bound_column
         default=expression.param.default_value
         # Declarations may carry deferred transport refs. Formula export never
         # invokes a remote resolver; a hydrated Factor supplies these fields.

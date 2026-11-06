@@ -69,10 +69,24 @@ def test_registered_contract_day1_feed_has_a_verified_adapter_without_file_probe
     assert daily.adapter_id == "local_cnfutures_contract_daily_term_structure_v1"
     assert daily.raw_timestamp_unit == "date_label"
     assert daily.reason == ""
+    signal = capabilities["LocalCNFuturesMIN1"]
+    assert signal.adapter_id == "local_cnfutures_continuous_signal_minute_parquet_v1"
+    assert signal.instrument_scope == "continuous_signal"
+    assert signal.reason == ""
+
+
+def test_local_cnfutures_exposes_causal_adjustment_as_a_distinct_series():
+    from sources.LocalCNFutures.CNFutures import CNFutures
+
+    variants = {item.variant: item for item in CNFutures("T.CFE").get_series_variants()}
+    assert variants["primary_causal_back_adjusted"].adjusted is True
+    assert variants["secondary_causal_back_adjusted"].adjusted is True
+    assert variants["secondary_causal_back_adjusted"].backing_product_name == "T_S.CFE"
 
 
 def test_field_history_is_lazy_strict_historical_and_preserves_raw_mapping(monkeypatch):
     from tools.data import field_history
+    from tools.data.hub import DataHub
 
     member = _members()["LocalCNFuturesContractMIN1"]
     assert member.trading_field_provider_ref == "FieldHistory:market_rules:exchange"
@@ -81,6 +95,10 @@ def test_field_history_is_lazy_strict_historical_and_preserves_raw_mapping(monke
     assert member.data_columns["trade_timestamp"] == "TIMESTAMP"
     calls = []
     sentinel = object()
+    def no_store(cls):
+        raise RuntimeError("no configured store")
+
+    monkeypatch.setattr(DataHub, "get_instance", classmethod(no_store))
     monkeypatch.setattr(field_history, "load_market_rule_field_provider", lambda **kwargs: (
         calls.append(kwargs), sentinel,
     )[-1])

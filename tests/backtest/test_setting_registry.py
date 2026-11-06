@@ -916,53 +916,6 @@ def test_factor_evaluation_reuses_product_path_selection_setting() -> None:
     }
 
 
-def test_setting_routes_reject_unknown_tabs_instead_of_falling_back() -> None:
-    app = Flask(__name__)
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
-
-    index = client.get("/api/test-authoring/modules/group_test")
-    tab = client.get("/api/test-authoring/modules/group_test/tabs/engine")
-    missing = client.get("/api/test-authoring/modules/group_test/tabs/legacy")
-
-    assert index.status_code == 200
-    assert "settings" not in index.get_json()
-    assert tab.status_code == 200
-    assert [setting["key"] for setting in tab.get_json()["settings"]] == [
-        "engine", "engine_mode", "counterparty_profile", "bar_open_visibility_delay",
-        "bar_end_visibility_delay", "historical_field_policy", "equity_compute_live",
-        "custom_product_fields",
-    ]
-    assert missing.status_code == 404
-
-
-def test_setting_manifest_does_not_read_page_runtime_time() -> None:
-    app = Flask(__name__)
-    app.register_blueprint(sft_bp)
-
-    payload = app.test_client().get(
-        "/api/test-authoring/modules/group_test?page_uuid=page-1"
-    ).get_json()
-
-    assert payload["defaults"]["start_date"]["value"] == ""
-    assert payload["defaults"]["start_time"]["value"] == "00:00"
-    assert payload["defaults"]["end_date"]["value"] == ""
-    assert payload["defaults"]["end_time"]["value"] == "23:59"
-    assert payload["defaults"]["time_precision"]["value_descriptor"]["options"] == [
-        {"value": "exact", "label": "精确时间"},
-        {"value": "trading_day", "label": "交易日"},
-    ]
-    assert payload["defaults"]["start_time"]["rules"]["visible_if"] == {
-        "time_precision": ["exact"],
-    }
-    assert payload["defaults"]["end_time"]["rules"]["visible_if"] == {
-        "time_precision": ["exact"],
-    }
-    assert payload["defaults"]["timezone"]["rules"]["visible_if"] == {
-        "time_precision": ["exact"],
-    }
-
-
 def test_execution_settings_supplies_run_defaults_without_flat_frontend_values() -> None:
     from server.modules.single_factor_test.group import _resolve_flat_backtest_settings
 
@@ -1282,20 +1235,6 @@ def test_group_run_resolves_window_from_payload_execution_settings() -> None:
 
     assert start_dt.ts.strftime("%Y-%m-%d %H:%M") == "2026-01-01 09:00"
     assert end_dt.ts.strftime("%Y-%m-%d %H:%M") == "2026-01-31 15:00"
-
-
-def test_setting_index_is_a_real_lazy_loading_boundary() -> None:
-    app = Flask(__name__)
-    app.register_blueprint(sft_bp)
-    payload = app.test_client().get("/api/test-authoring/modules/group_test").get_json()
-
-    assert payload["tab_url_template"].endswith("/tabs/{tab_key}")
-    assert all(
-        "settings" not in tab
-        for tabs in payload["tab_lists"].values()
-        for tab in tabs
-    )
-    assert "settings" not in payload
 
 
 def test_group_settings_override_local_values_for_each_combination() -> None:

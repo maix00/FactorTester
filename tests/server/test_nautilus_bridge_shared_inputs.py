@@ -102,6 +102,7 @@ def test_actual_nautilus_replay_consumes_data_io_socket_handles(tmp_path, monkey
     import json
     import threading
     import time
+    from uuid import uuid4
     from nautilus_trader import _libnautilus as native
     from server.data_io.service import DataIOService
     from server.services.nautilus_bridge.backtest_runner import _load_input, replay_catalog_batches
@@ -119,7 +120,7 @@ def test_actual_nautilus_replay_consumes_data_io_socket_handles(tmp_path, monkey
         folder = tmp_path/code; folder.mkdir()
         rows.append(_load_input(_real_catalog(folder,code=code,month=month,count=8)))
 
-    socket_path = tmp_path/'run'/'data.sock'
+    socket_path = Path('/tmp') / f"ft-dataio-{uuid4().hex[:8]}.sock"
     service = DataIOService(socket_path=socket_path, allowed_roots=[tmp_path],
                             cache_factory=lambda: cache, max_requests=2)
     server = service.bind()

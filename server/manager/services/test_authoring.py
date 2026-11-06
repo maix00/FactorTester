@@ -68,14 +68,6 @@ class TestAuthoringService:
     )
     _TEMPLATE_RE = re.compile(r"/api/test-authoring/configuration-templates/([^/]{1,128})")
     _RESTORE_JOB_RE = re.compile(r"/api/test-authoring/jobs/([^/]{1,128})/restore")
-    _SETTINGS_RE = re.compile(r"/api/test-authoring/modules/([^/]{1,128})")
-    _SETTINGS_SUMMARY_RE = re.compile(
-        r"/api/test-authoring/modules/([^/]{1,128})/summary"
-    )
-    _SETTINGS_TAB_RE = re.compile(
-        r"/api/test-authoring/modules/([^/]{1,128})/tabs/([^/]{1,128})"
-    )
-
     @classmethod
     def handles(cls, path: str, method: str) -> bool:
         if method == "GET":
@@ -86,13 +78,10 @@ class TestAuthoringService:
                     "/api/test-authoring/configuration-templates",
                     "/api/product-library/data-source-categories",
                     "/api/jobs/artifact-capabilities",
-                    "/api/test-authoring/modules",
                     "/api/test-authoring/configuration-schema",
                     "/api/test-authoring/execution-targets",
+                    "/api/test-authoring/data-column-options",
                 }
-                or cls._SETTINGS_RE.fullmatch(path)
-                or cls._SETTINGS_SUMMARY_RE.fullmatch(path)
-                or cls._SETTINGS_TAB_RE.fullmatch(path)
                 or cls._WORKSPACE_RE.fullmatch(path)
                 or cls._CONFIG_RE.fullmatch(path)
                 or cls._STRATEGIES_RE.fullmatch(path)
@@ -100,12 +89,13 @@ class TestAuthoringService:
             )
         if method == "POST":
             return bool(
-                path in {"/api/test-authoring/workspaces", "/api/runs", "/api/runs/preview", "/api/test-authoring/execution-plan/resolve"}
+                path in {"/api/test-authoring/workspaces", "/api/test-authoring/execution-plan/resolve"}
                 or cls._SAVE_TEMPLATE_RE.fullmatch(path)
                 or cls._LOAD_TEMPLATE_RE.fullmatch(path)
                 or cls._STRATEGIES_RE.fullmatch(path)
                 or cls._SNAPSHOT_RE.fullmatch(path)
                 or cls._RESTORE_JOB_RE.fullmatch(path)
+                or path in {"/api/runs", "/api/runs/preview"}
             )
         if method == "PUT":
             return bool(
@@ -163,40 +153,20 @@ class TestAuthoringService:
         if path == "/api/test-authoring/execution-targets":
             from server.modules.single_factor_test.execution_nodes import visible_targets
             return TestAuthoringResponse({"success": True, "targets": visible_targets(owner)})
+        if path == "/api/test-authoring/data-column-options":
+            from server.modules.single_factor_test.execution_nodes import data_column_options_for_query
+            try:
+                return TestAuthoringResponse({
+                    "success": True,
+                    **data_column_options_for_query(owner, query or {}),
+                })
+            except ValueError as exc:
+                raise TestAuthoringError(str(exc), 400) from exc
         if path == "/api/test-authoring/configuration-schema":
             from tools.testers.settings.json_schema import configuration_editor_contract
 
             locale = str((query or {}).get("locale", ["zh"])[0])
             return TestAuthoringResponse({"success": True, **configuration_editor_contract(locale=locale)})
-        if path == "/api/test-authoring/modules":
-            from server.modules.single_factor_test.backtest_settings import (
-                _navigation_children,
-            )
-            from tools.testers.home import HomeModuleRegistry
-
-            values = query or {}
-            parent = str(values.get("parent", [""])[0] or "").strip()
-            try:
-                modules = _navigation_children(HomeModuleRegistry(), parent)
-            except KeyError as exc:
-                raise TestAuthoringError(str(exc), 404) from exc
-            return TestAuthoringResponse({
-                "success": True,
-                "parent": parent or None,
-                "modules": modules,
-            })
-        if match := self._SETTINGS_SUMMARY_RE.fullmatch(path):
-            return TestAuthoringResponse(self._settings_manifest(
-                unquote(match.group(1)), mode="summary",
-            ))
-        if match := self._SETTINGS_TAB_RE.fullmatch(path):
-            return TestAuthoringResponse(self._settings_tab_manifest(
-                unquote(match.group(1)), unquote(match.group(2)),
-            ))
-        if match := self._SETTINGS_RE.fullmatch(path):
-            return TestAuthoringResponse(self._settings_manifest(
-                unquote(match.group(1)),
-            ))
         if path == "/api/product-library/data-source-categories":
             from server.modules.single_factor_test.category_routes import (
                 list_data_source_categories,
@@ -511,49 +481,6 @@ class TestAuthoringService:
                     "success": True, "configuration_id": configuration_id,
                 })
         raise TestAuthoringError("test authoring route not found", 404)
-
-    @staticmethod
-    def _settings_manifest(
-        application: str, *, mode: str = "full",
-    ) -> dict[str, Any]:
-        from tools.testers.backtest.modules.registry import BacktestModuleRegistry
-        from tools.testers.home import HomeModuleRegistry
-        from tools.testers.settings import backtest_setting_registry
-
-        try:
-            app = backtest_setting_registry.get(application)
-            manifest = app.summary() if mode == "summary" else app.manifest()
-        except KeyError as exc:
-            raise TestAuthoringError(str(exc), 404) from exc
-        module = HomeModuleRegistry().find(application)
-        registry = (
-            module.sub_registry
-            if module is not None
-            and isinstance(module.sub_registry, BacktestModuleRegistry)
-            else BacktestModuleRegistry()
-        )
-        manifest["executable_modules"] = registry.module_manifest()
-        return {"success": True, **manifest}
-
-    @staticmethod
-    def _settings_tab_manifest(application: str, tab_key: str) -> dict[str, Any]:
-        from tools.testers.backtest.modules.registry import BacktestModuleRegistry
-        from tools.testers.home import HomeModuleRegistry
-        from tools.testers.settings import backtest_setting_registry
-
-        try:
-            manifest = backtest_setting_registry.get(application).tab_manifest(tab_key)
-        except KeyError as exc:
-            raise TestAuthoringError(str(exc), 404) from exc
-        module = HomeModuleRegistry().find(application)
-        registry = (
-            module.sub_registry
-            if module is not None
-            and isinstance(module.sub_registry, BacktestModuleRegistry)
-            else BacktestModuleRegistry()
-        )
-        manifest["executable_modules"] = registry.module_manifest()
-        return {"success": True, **manifest}
 
     @staticmethod
     def _required_int(payload: dict[str, Any], key: str) -> int:

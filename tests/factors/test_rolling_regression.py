@@ -59,13 +59,17 @@ def test_rolling_linear_regression_requires_three_finite_observations():
 
 
 def test_rolling_linear_regression_preserves_missing_bar_positions():
+    from tools.factors.expr.window_semantics import NanPolicy
+
     values = _FrameExpr(
         pd.DataFrame({"A": [1.0, float("nan"), 3.0, 5.0]})
     )
+    slope = values.rolling(4).semantics(
+        min_periods=3, nan_policy=NanPolicy.SKIP,
+    ).linreg_slope()
+    residual_std = values.rolling(4).semantics(
+        min_periods=3, nan_policy=NanPolicy.SKIP,
+    ).linreg_resid_std()
 
-    assert _evaluate(
-        values.rolling_linreg_slope(4)
-    ).iloc[-1, 0] == pytest.approx(9 / 7)
-    assert _evaluate(
-        values.rolling_linreg_resid_std(4)
-    ).iloc[-1, 0] == pytest.approx(0.5345224838248488)
+    assert _evaluate(slope).iloc[-1, 0] == pytest.approx(9 / 7)
+    assert _evaluate(residual_std).iloc[-1, 0] == pytest.approx(0.5345224838248488)

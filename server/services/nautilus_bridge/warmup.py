@@ -103,6 +103,42 @@ def resolve_run_warmup(spec,receipts, *, policy, trading_start_utc,end_utc):
     return result
 
 
+def derive_catalog_history_requirement(expressions, *, source_freq, products, factor_mode=None):
+    """Ask Alpha for the full-window input bound before any source staging."""
+    from alpha.factor import warmup_requirements
+    from tools.factors.alpha_plan import alpha_plan_spec
+
+    maxima = {name: 0 for name in (
+        'source_bars', 'trading_days', 'elapsed_ns', 'full_partitions',
+    )}
+    blockers = set()
+    seen = set()
+    for expression in expressions:
+        fingerprint = expression.semantic_fingerprint()
+        if fingerprint in seen:
+            continue
+        seen.add(fingerprint)
+        plan = alpha_plan_spec(
+            expression, source_freq=source_freq, products=products,
+            factor_mode=factor_mode, warmup_only=True,
+        )
+        if plan is None:
+            raise ValueError(
+                'Alpha could not resolve factor history before source staging; '
+                'choose an explicit custom data start or make the factor plan resolvable'
+            )
+        combined = warmup_requirements(plan)['combined']
+        blockers.update(combined.get('blockers') or ())
+        for name in maxima:
+            maxima[name] = max(maxima[name], int(combined.get(name, 0)))
+    if blockers:
+        raise ValueError(
+            'Alpha factor history needs explicit source coverage before staging: '
+            + ', '.join(sorted(blockers))
+        )
+    return {'version': 1, 'combined': {**maxima, 'blockers': []}}
+
+
 def warmup_configuration_schema():
     return [dict(path='factor_warmup.mode',type='enum',default='auto',options=['auto','custom','disabled'],
                  label='因子预热',label_key='backtest.warmup.mode',section='data',

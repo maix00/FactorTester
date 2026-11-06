@@ -22,8 +22,9 @@ class NanPolicy(str, Enum):
     SKIP = "skip"
 
 
-# Upstream ta_ma/ta_sum/ta_stddev default: full window, NaN propagates.
-DEFAULT_MIN_PERIODS: int | None = None  # None means the upstream op default
+# By default a rolling result is available only after its full window exists.
+# Callers can opt into warm-up values with an explicit min_periods value.
+DEFAULT_MIN_PERIODS: int | None = None  # None means the full window
 DEFAULT_NAN_POLICY = NanPolicy.PROPAGATE
 
 
@@ -75,11 +76,7 @@ class PartitionSemantics:
         return self.nan_policy is NanPolicy.PROPAGATE
 
 
-# Upstream ta_ma/ta_sum/ta_ema/ta_min/ta_max start at min_periods=1;
-# ta_stddev/ta_var need 2; ta_skew needs 3.
-_UPSTREAM_MIN_PERIODS = {"var": 2, "std": 2, "skew": 3}
-
-
 def default_min_periods(op: str, window: int) -> int:
-    name = op.removeprefix("rolling_")
-    return min(max(1, int(window)), _UPSTREAM_MIN_PERIODS.get(name, 1))
+    """Require a complete window unless the expression selects a lower minimum."""
+    del op
+    return max(1, int(window))

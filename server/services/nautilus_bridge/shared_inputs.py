@@ -42,13 +42,17 @@ def catalog_input_handles(folder, receipt, event_type):
 
 
 def replay_shared_catalogs(engine, rows, *, chunk_size, max_chunk_events,
-                           max_input_events, start, end, query_memory_limit_bytes):
+                           max_input_events, start, end, query_memory_limit_bytes,
+                           additional_catalogs=()):
     from nautilus_trader._libnautilus import replay_shared_inputs
     from nautilus_trader.model import NautilusDataType
     sources = [(NautilusDataType.Bar, catalog_input_handles(folder, receipt, 'Bar'))
                for folder, _catalog, receipt, _instrument in rows]
     sources.extend((NautilusDataType.InstrumentClose, catalog_input_handles(folder, receipt, 'InstrumentClose'))
         for folder, _catalog, receipt, _instrument in rows if receipt.get('settlement_records'))
+    sources.extend((NautilusDataType.Custom(str(item['type_name'])),
+                    catalog_input_handles(item['root'], item['receipt'], item['type_name']))
+                   for item in additional_catalogs)
     try:
         return replay_shared_inputs(engine, sources, chunk_size=chunk_size,
             max_chunk_events=max_chunk_events, max_input_events=max_input_events,

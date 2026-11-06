@@ -149,12 +149,100 @@ def test_filtered_tree_reuses_support_checks_and_refresh_invalidates(monkeypatch
 def test_member_family_mapping_does_not_project_product_availability(monkeypatch):
     from server.services import product_catalog_projection as projection
     projection.source_member_families.cache_clear()
+
+
+def test_series_path_uses_its_declared_member_for_source_filtering(monkeypatch):
+    from server.services import product_catalog_projection as projection
+    from tools.products.series import ProductSeriesRef
+    from server.modules.shared.price_services import cached_products
+
+    parent = cached_products()[0]
+    series = ProductSeriesRef(
+        parent, "primary_raw", "主序列 · 原始", parent.name,
+        selectable_product=True, source_member_id="bundle/minute",
+    )
+    source = SimpleNamespace(
+        key="bundle", supports_product=lambda _product: pytest.fail(
+            "series source filtering must use the cached member binding"
+        ),
+    )
+    monkeypatch.setattr(projection, "source_member_families", lambda: {
+        "bundle/minute": "bundle",
+    })
+    assert projection._supports(source, series)
+    monkeypatch.setattr(projection, "product_catalog_revision", lambda: 992)
+    monkeypatch.setattr(projection, "normalize_source_ids", lambda ids: tuple(ids))
+    monkeypatch.setattr(projection, "_visible_source_index", lambda: {"bundle": source})
+    tree = {"$OBJECTS$": [series]}
+    filtered = projection.filter_product_tree(tree, ("bundle",))
+    assert filtered["$OBJECTS$"] == [series]
+    projection._FILTERED_TREES.clear()
+
+
+def test_source_member_descriptor_declares_the_continuous_series_path(monkeypatch):
+    from server.services import product_catalog_projection as projection
+    from tools.products.classifier_paths import CONTINUOUS_SERIES_CLASS_PATH
+    from tools.products.series import ProductSeriesRef
+    from server.modules.shared.price_services import cached_products
+
+    parent = cached_products()[0]
+    series = ProductSeriesRef(
+        parent, "primary_raw", "主序列 · 原始", parent.name,
+        selectable_product=True, source_member_id="bundle/minute",
+    )
+    member = SimpleNamespace(
+        key="bundle/minute", label="minute", frequency="MIN1", timezone="",
+        time_columns={}, data_columns={}, dimensions={}, naming_scheme="series",
+        mode=SimpleNamespace(as_dict=lambda: {"frequency": "MIN1"}),
+    )
+    monkeypatch.setattr(projection, "_available_products", lambda *_: ())
+    monkeypatch.setattr(projection, "_supported_products", lambda *_: ())
+
+    descriptor = projection._member_descriptor(
+        member, (), series_products=(series,),
+    )
+
+    assert descriptor["product_paths"] == [CONTINUOUS_SERIES_CLASS_PATH]
     monkeypatch.setattr(projection, "load_all_sources", lambda: None)
     sources = (SimpleNamespace(key="bundle-a", members=(SimpleNamespace(key="a/minute"),)),
                SimpleNamespace(key="bundle-b", members=(SimpleNamespace(key="b/day"),)))
     monkeypatch.setattr(projection, "data_source_declarations", lambda: sources)
     assert projection.source_family_ids_for_member_ids(["a/minute", "b/day"]) == ("bundle-a", "bundle-b")
     projection.source_member_families.cache_clear()
+
+
+def test_member_origins_keep_bundle_versions_separate(monkeypatch):
+    from types import SimpleNamespace
+    from server.services import product_catalog_projection as projection
+
+    bundles = (
+        SimpleNamespace(
+            bundle_id="BundleA", version="1", execution_location="server",
+            members=(SimpleNamespace(id="shared-minute"),),
+        ),
+        SimpleNamespace(
+            bundle_id="BundleB", version="2", execution_location="server",
+            members=(SimpleNamespace(id="shared-minute"),),
+        ),
+        SimpleNamespace(
+            bundle_id="ClientOnly", version="9", execution_location="client",
+            members=(SimpleNamespace(id="shared-minute"),),
+        ),
+    )
+    monkeypatch.setattr(projection, "installed_bundles", lambda: bundles)
+    monkeypatch.setattr(
+        projection, "bundle_content_fingerprint",
+        lambda bundle: f"fingerprint-{bundle.bundle_id}",
+    )
+    projection.source_member_installations.cache_clear()
+    try:
+        origins = projection.source_member_installations()["shared-minute"]
+    finally:
+        projection.source_member_installations.cache_clear()
+
+    assert [(item["bundle_id"], item["bundle_version"]) for item in origins] == [
+        ("BundleA", "1"), ("BundleB", "2"),
+    ]
 
 
 def test_bundle_inventory_replacement_advances_epoch(monkeypatch):

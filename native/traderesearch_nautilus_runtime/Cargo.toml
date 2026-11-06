@@ -10,31 +10,57 @@ crate-type = ["cdylib"]
 
 [features]
 default = []
-extension-module = ["nautilus-pyo3/extension-module"]
-arrow = ["nautilus-pyo3/arrow"]
-betfair = ["nautilus-pyo3/betfair"]
-coinapi = ["nautilus-pyo3/coinapi"]
-high-precision = ["nautilus-pyo3/high-precision"]
-mimalloc = ["nautilus-pyo3/mimalloc"]
-redis = ["nautilus-pyo3/redis"]
-postgres = ["nautilus-pyo3/postgres"]
-defi = ["nautilus-pyo3/defi"]
-hypersync = ["nautilus-pyo3/hypersync"]
-tracing-bridge = ["nautilus-pyo3/tracing-bridge"]
+extension-module = [
+  "nautilus-analysis/extension-module",
+  "nautilus-backtest/extension-module",
+  "nautilus-common/extension-module",
+  "nautilus-core/extension-module",
+  "nautilus-data/extension-module",
+  "nautilus-execution/extension-module",
+  "nautilus-live/extension-module",
+  "nautilus-model/extension-module",
+  "nautilus-persistence/extension-module",
+  "nautilus-portfolio/extension-module",
+  "nautilus-risk/extension-module",
+  "nautilus-serialization/extension-module",
+  "nautilus-system/extension-module",
+  "nautilus-trading/extension-module",
+  "pyo3/extension-module",
+]
+arrow = ["nautilus-serialization/arrow"]
+high-precision = [
+  "nautilus-model/high-precision",
+  "nautilus-serialization/high-precision",
+]
+mimalloc = ["dep:mimalloc"]
+tracing-bridge = ["nautilus-common/tracing-bridge"]
 
 [dependencies]
-nautilus-pyo3 = { path = "../../vendor/nautilus_trader/crates/pyo3", features = ["embedding"] }
+nautilus-analysis = { path = "../../vendor/nautilus_trader/crates/analysis", features = ["python"] }
 nautilus-backtest = { path = "../../vendor/nautilus_trader/crates/backtest", features = ["python", "streaming"] }
-nautilus-model = { path = "../../vendor/nautilus_trader/crates/model" }
+nautilus-common = { path = "../../vendor/nautilus_trader/crates/common", features = ["python"] }
+nautilus-core = { path = "../../vendor/nautilus_trader/crates/core", features = ["python"] }
+nautilus-data = { path = "../../vendor/nautilus_trader/crates/data", features = ["python"] }
+nautilus-execution = { path = "../../vendor/nautilus_trader/crates/execution", features = ["python"] }
+nautilus-live = { path = "../../vendor/nautilus_trader/crates/live", features = ["python"] }
+nautilus-model = { path = "../../vendor/nautilus_trader/crates/model", features = ["python"] }
 nautilus-factor-bridge = { path = "../../vendor/py-alpha-lib/adapters/nautilus", features = ["nautilus-backtest"] }
-pyo3 = { version = "0.30.1", features = ["macros", "extension-module"] }
+pyo3 = { version = "0.30.1", features = ["macros"] }
 serde_json = "1"
 anyhow = "1"
 traderesearch-data-io = { path = "../../traderesearch_data/rust" }
-nautilus-core = { path = "../../vendor/nautilus_trader/crates/core" }
-nautilus-data = { path = "../../vendor/nautilus_trader/crates/data" }
-nautilus-serialization = { path = "../../vendor/nautilus_trader/crates/serialization", features = ["arrow"] }
-nautilus-persistence = { path = "../../vendor/nautilus_trader/crates/persistence" }
+nautilus-persistence = { path = "../../vendor/nautilus_trader/crates/persistence", features = ["python"] }
+nautilus-portfolio = { path = "../../vendor/nautilus_trader/crates/portfolio", features = ["python"] }
+nautilus-risk = { path = "../../vendor/nautilus_trader/crates/risk", features = ["python"] }
+nautilus-serialization = { path = "../../vendor/nautilus_trader/crates/serialization", features = ["python"] }
+nautilus-system = { path = "../../vendor/nautilus_trader/crates/system", features = ["python", "streaming"] }
+nautilus-trading = { path = "../../vendor/nautilus_trader/crates/trading", features = ["python"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+mimalloc = { version = "0.1.52", features = ["local_dynamic_tls", "v2"], optional = true }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+mimalloc = { version = "0.1.52", features = ["local_dynamic_tls"], optional = true }
 
 [patch.crates-io]
 nautilus-trading = { path = "../../vendor/nautilus_trader/crates/trading" }

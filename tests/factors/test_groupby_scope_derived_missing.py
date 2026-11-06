@@ -23,7 +23,7 @@ def test_incremental_group_scope_counts_bars_with_derived_warmup_nan(
     values = np.asarray([1.0, 9.0, 2.0, 8.0, 3.0, 7.0, 4.0, 6.0, 5.0, 10.0, 1.0, 9.0])
     frames = {
         product: pd.DataFrame(
-            {DataColumn.CLOSE_ADJUSTED.name: values},
+            {DataColumn.CLOSE.name: values},
             index=index,
         )
         for product in products
@@ -33,7 +33,7 @@ def test_incremental_group_scope_counts_bars_with_derived_warmup_nan(
         for product in products
     }
     timeline = build_panel_timeline(products, DataFreq.MIN1, preloaded)
-    grouped = ColumnRef(DataColumn.CLOSE_ADJUSTED).rolling_mean(4).groupby_scope(
+    grouped = ColumnRef(DataColumn.CLOSE).rolling_mean(4).groupby_scope(
         scope_bars(4),
     )
     expression = getattr(grouped, operation)()
@@ -55,7 +55,7 @@ def test_incremental_group_scope_counts_bars_with_derived_warmup_nan(
         executor.on_bar(
             timestamp,
             {
-                product: {DataColumn.CLOSE_ADJUSTED.name: value}
+                product: {DataColumn.CLOSE.name: value}
                 for product in products
             },
         )

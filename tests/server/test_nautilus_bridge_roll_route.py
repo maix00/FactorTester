@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pytest
 
 from server.services.nautilus_bridge.backtest_runner import (
     ReplayInput,
@@ -28,7 +29,8 @@ from server.services.nautilus_bridge.strategy_backtest import (
     run_strategy_families_replay,
 )
 from server.services.nautilus_bridge.strategy_families import ThresholdState
-from tools.factors.expr import CLOSE
+from tools.data.types import DataColumn, DataColumnRef
+from tools.factors.expr import CLOSE_RAW, ColumnRef, adjust_column
 from tests.nautilus_runtime import require_nautilus
 from tests.nautilus_source_fixture import resolved_contract_minute_source
 from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
@@ -79,7 +81,8 @@ def _contract_spec(month: str) -> FuturesContractSpec:
     )
 
 
-def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path):
+@pytest.mark.parametrize("factor_mode", ["incremental", "precomputed"])
+def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path, factor_mode):
     require_nautilus()
     uid_old = "CFFEX|F|T|2403"
     uid_new = "CFFEX|F|T|2406"
@@ -157,7 +160,7 @@ def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path):
         strategies=[{
             "strategy_id": "Roll-Route",
             "products": (signal_product_ref,),
-            "factor_bindings": {"signal": CLOSE.rolling(2).semantics(min_periods=1).mean()},
+            "factor_bindings": {"signal": CLOSE_RAW.rolling(2).semantics(min_periods=1).mean()},
             "factor_refs": {"signal": "factor:v2:" + "c" * 43},
             "family": ThresholdState(entry=0.0, exit=0.0, side_mode="long_only"),
         }],
@@ -167,6 +170,7 @@ def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path):
         batch_minutes=2,
         execution_inputs=execution_inputs,
         execution_routes=routes,
+        factor_mode=factor_mode,
     )
 
     with (tmp_path / "reports" / "fills.csv").open(
@@ -189,10 +193,499 @@ def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path):
         and _timestamp_ns(row["ts_event"]) >= roll_observed_at_ns
     ]
     assert result["execution_route_count"] == 2
+    assert result["factor_mode"] == factor_mode
+    assert result["bars"] == 24
+    assert result["factor_precompute_passes"] == (1 if factor_mode == "precomputed" else 0)
     assert old_entry and old_close and new_entry
     assert min(_timestamp_ns(row["ts_event"]) for row in new_entry) >= max(
         _timestamp_ns(row["ts_event"]) for row in old_close
     )
+
+
+def test_bundle_adjusted_data_column_reaches_native_precompute_and_trading_engine(
+    tmp_path,
+):
+    """An opted-in, receipt-matched Bundle column uses the same native factor path."""
+    require_nautilus()
+    from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
+    from tools.data.types import DataColumn
+
+    uid = "CFFEX|F|T|2403"
+    source = tmp_path / "bundle-source.parquet"
+    pq.write_table(pa.Table.from_pylist(_source_rows(uid, "T2403")), source)
+    bars = list(iter_minute_bars(source, batch_size=8))
+    contract_dir = tmp_path / "bundle-contract"
+    stage_contract_minute_catalog(
+        source, contract_dir, contract_uid=uid,
+        instrument_spec=_contract_spec("2403"),
+        start_ns=bars[0].clock.interval_end_ns,
+        end_ns=bars[-1].clock.interval_end_ns,
+        max_bars=8, batch_bars=4,
+    )
+
+    series_ref = "Product/Futures/ContinuousSeries/_products/T.CFE::front_adjusted"
+    signal_product_ref = "Local/TestBundle@1/Signal/T.CFE::front_adjusted"
+    signal_dir = tmp_path / "bundle-signal"
+    policy = ContinuousAdjustmentPolicy.default()
+    fingerprint = "sha256:" + "a" * 64
+    stage_signal_minute_catalog(
+        source, signal_dir, signal_product_ref=signal_product_ref,
+        series_ref=series_ref, price_basis="front_adjusted_future_dependent",
+        adjustment_policy=policy, bars=iter_minute_bars(
+            source, batch_size=8, continuous_product=series_ref,
+        ), max_bars=8, batch_bars=4,
+        bundle_id="Local", bundle_version="1", bundle_fingerprint=fingerprint,
+        member_id="LocalCNFuturesMIN1", source_manager_id="manager-a",
+        source_node_id="node-a", source_installation_ref="install-a",
+        source_product_ref="Product/Futures/CNFutures/_products/T.CFE",
+    )
+    adjustment = {"state": "adjusted", **policy.manifest()}
+    reference = DataColumnRef(
+        column_key="close_adjusted", factor_name_token="CA",
+        value_type="float64", authority="manager-a", bundle_id="Local",
+        bundle_version="1", bundle_fingerprint=fingerprint,
+        member_id="LocalCNFuturesMIN1", installation_ref="install-a",
+        node_id="node-a",
+        product_ref="Product/Futures/ContinuousSeries/_products/T.CFE",
+        series_ref=series_ref, source_column="close_price_adjusted",
+        native_column="CA", adjustment=adjustment,
+    )
+    expression = adjust_column(
+        ColumnRef(DataColumn.CLOSE), policy.manifest(),
+        bundle_adjusted_data=ColumnRef(reference), reuse_source_data=True,
+    ).rolling(2).semantics(min_periods=1).mean()
+    routes = ({
+        "product_ref": signal_product_ref,
+        "execution_catalog_key": str(contract_dir),
+        "effective_at_ns": bars[0].clock.interval_open_ns,
+        "observed_at_ns": bars[0].clock.available_at_ns + 1,
+        "mapping_ref": "fixture:T2403",
+    },)
+
+    outcomes = {}
+    for factor_mode in ("incremental", "precomputed"):
+        trace_path = tmp_path / f"bundle-{factor_mode}.jsonl"
+        reports = tmp_path / f"bundle-{factor_mode}-reports"
+        run = run_strategy_families_replay(
+            inputs={signal_product_ref: SignalReplayInput(signal_dir, signal_product_ref)},
+            strategies=[{
+                "strategy_id": "Bundle-Adjusted-Column",
+                "products": (signal_product_ref,),
+                "factor_bindings": {"signal": expression},
+                "factor_refs": {"signal": "factor:v2:" + "d" * 43},
+                "family": ThresholdState(entry=100, exit=0, side_mode="long_only"),
+            }],
+            output_dir=reports, max_bars=8, max_total_bars=16, batch_minutes=2,
+            execution_inputs={str(contract_dir): ReplayInput(contract_dir, uid)},
+            execution_routes=routes, factor_mode=factor_mode, trace_path=trace_path,
+        )
+        with (reports / "fills.csv").open(newline="", encoding="utf-8") as stream:
+            fills = [tuple(row[field] for field in (
+                "instrument_id", "order_side", "last_qty", "last_px", "ts_event",
+            )) for row in csv.DictReader(stream)]
+        outcomes[factor_mode] = {
+            "result": run, "trace": trace_path.read_text(encoding="utf-8"),
+            "fills": fills,
+        }
+
+    incremental = outcomes["incremental"]
+    precomputed = outcomes["precomputed"]
+    assert incremental["trace"] == precomputed["trace"]
+    assert incremental["result"]["orders"] == precomputed["result"]["orders"] > 0
+    assert incremental["fills"] == precomputed["fills"]
+    assert incremental["result"]["factor_precompute_passes"] == 0
+    assert precomputed["result"]["factor_precompute_passes"] == 1
+    assert incremental["result"]["precomputed_factor_rows"] == 0
+    assert precomputed["result"]["precomputed_factor_rows"] == 8
+    assert precomputed["result"]["bars"] == 16
+    assert precomputed["result"]["factor_precompute_replay"]["bars"] == 8
+    assert all(
+        item["result"]["python_factor_bar_callbacks"] == 0
+        for item in outcomes.values()
+    )
+
+
+def test_native_precompute_keeps_same_product_bundle_columns_bound_to_their_node(
+    tmp_path,
+):
+    """A same-named series from another node must not fill a typed factor input."""
+    require_nautilus()
+    uid = "CFFEX|F|T|2403"
+    series_ref = (
+        "Product/Futures/ContinuousSeries/_products/T.CFE::front_adjusted"
+    )
+    fingerprint = "sha256:" + "b" * 64
+    source_inputs = {}
+    source_refs = {}
+    for node, installation, offset in (
+        ("node-a", "install-a", 0.0),
+        ("node-b", "install-b", 1000.0),
+    ):
+        source_rows = _source_rows(uid, "T2403")
+        for row in source_rows:
+            for name in ("open_price", "highest_price", "lowest_price", "close_price"):
+                row[name] += offset
+        source_path = tmp_path / f"{node}.parquet"
+        pq.write_table(pa.Table.from_pylist(source_rows), source_path)
+        product_ref = f"manager-a/Local@1/{node}/LocalCNFuturesMIN1/{series_ref}"
+        catalog_dir = tmp_path / f"{node}-catalog"
+        receipt = stage_signal_minute_catalog(
+            source_path, catalog_dir,
+            signal_product_ref=product_ref, series_ref=series_ref,
+            price_basis="front_adjusted_future_dependent",
+            adjustment_policy=ContinuousAdjustmentPolicy.default(),
+            bars=iter_minute_bars(
+                source_path, batch_size=8, continuous_product=series_ref,
+            ),
+            max_bars=8, batch_bars=4, bundle_id="Local", bundle_version="1",
+            bundle_fingerprint=fingerprint, member_id="LocalCNFuturesMIN1",
+            source_manager_id="manager-a", source_node_id=node,
+            source_installation_ref=installation,
+            source_product_ref="Product/Futures/CNFutures/_products/T.CFE",
+        )
+        source_inputs[product_ref] = SignalReplayInput(catalog_dir, product_ref)
+        source_refs[node] = receipt
+
+    reference = DataColumnRef(
+        column_key="close_adjusted", factor_name_token="CA",
+        value_type="float64", authority="manager-a", bundle_id="Local",
+        bundle_version="1", bundle_fingerprint=fingerprint,
+        member_id="LocalCNFuturesMIN1", installation_ref="install-a",
+        node_id="node-a",
+        product_ref="Product/Futures/ContinuousSeries/_products/T.CFE",
+        series_ref=series_ref, source_column="close_price_adjusted",
+        native_column="CA",
+        adjustment={"state": "adjusted", **ContinuousAdjustmentPolicy.default().manifest()},
+    )
+    factor = ColumnRef(reference)
+    outcomes = {}
+    for factor_mode in ("incremental", "precomputed"):
+        reports = tmp_path / f"node-bound-{factor_mode}-reports"
+        trace = tmp_path / f"node-bound-{factor_mode}.jsonl"
+        result = run_strategy_families_replay(
+            inputs=source_inputs,
+            strategies=[{
+                "strategy_id": "Node-Bound-Column",
+                "factor_bindings": {"signal": factor},
+                "factor_refs": {"signal": "factor:v2:" + "f" * 43},
+                "family": ThresholdState(entry=0, exit=0, side_mode="long_only"),
+            }],
+            output_dir=reports, max_bars=8, max_total_bars=16,
+            batch_minutes=2, factor_mode=factor_mode, trace_path=trace,
+        )
+        with (reports / "fills.csv").open(newline="", encoding="utf-8") as stream:
+            fills = [row["instrument_id"] for row in csv.DictReader(stream)]
+        outcomes[factor_mode] = {
+            "result": result, "trace": trace.read_text(encoding="utf-8"),
+            "fills": fills,
+        }
+
+    incremental = outcomes["incremental"]
+    precomputed = outcomes["precomputed"]
+    assert incremental["trace"] == precomputed["trace"]
+    assert incremental["result"]["orders"] == precomputed["result"]["orders"] > 0
+    assert incremental["fills"] == precomputed["fills"]
+    assert set(incremental["fills"]) == {source_refs["node-a"].instrument_id}
+    assert incremental["result"]["factor_precompute_passes"] == 0
+    assert precomputed["result"]["factor_precompute_passes"] == 1
+    assert precomputed["result"]["precomputed_factor_rows"] == 8
+    assert precomputed["result"]["factor_precompute_replay"]["bars"] == 16
+    assert all(
+        item["result"]["python_factor_bar_callbacks"] == 0
+        for item in outcomes.values()
+    )
+
+
+@pytest.mark.parametrize("direction", ["forward", "backward", "mixed"])
+@pytest.mark.parametrize(
+    ("numerator_column", "denominator_column", "ratio"),
+    [("CLOSE", "CLOSE", 2.0), ("VWAP", "VWAP", 2.5), ("CLOSE", "VWAP", 2.5)],
+)
+def test_bridge_factor_modes_consume_nautilus_adjusted_continuous_bars(
+    tmp_path, direction, numerator_column, denominator_column, ratio,
+):
+    """Direction and selected ratio columns reach Nautilus in both factor modes."""
+    import json
+
+    require_nautilus()
+    uid_old = "CFFEX|F|T|2403"
+    uid_new = "CFFEX|F|T|2406"
+    source_paths = {}
+    source_bars = {}
+    for uid, month, offset in (
+        (uid_old, "2403", 0.0), (uid_new, "2406", 100.0),
+    ):
+        path = tmp_path / f"adjustment-{month}.parquet"
+        rows = _source_rows(uid, f"T{month}")
+        for row in rows:
+            for name in ("open_price", "highest_price", "lowest_price", "close_price"):
+                row[name] += offset
+        pq.write_table(pa.Table.from_pylist(rows), path)
+        source_paths[uid] = path
+        source_bars[uid] = list(iter_minute_bars(path, batch_size=8))
+
+    signal_rows = _source_rows(uid_old, "T2403")[:4]
+    signal_rows.extend(
+        {
+            **row,
+            **{
+                name: row[name] + 100.0
+                for name in ("open_price", "highest_price", "lowest_price", "close_price")
+            },
+        }
+        for row in _source_rows(uid_new, "T2406")[4:]
+    )
+    signal_path = tmp_path / "adjustment-signal.parquet"
+    pq.write_table(pa.Table.from_pylist(signal_rows), signal_path)
+    signal_bars = [bar for bar in iter_minute_bars(
+        signal_path,
+        batch_size=8,
+        continuous_product="Product/Futures/ContinuousSeries/_products/T.CFE::test_roll",
+    ) if isinstance(bar, MarketBar)]
+    typed_custom_numerator = (
+        numerator_column == denominator_column == "VWAP"
+        and direction == "backward"
+    )
+    composite_alpha = composite_legacy = None
+    composite_operator_manifests = ()
+    if typed_custom_numerator:
+        from alpha.factor import (
+            ColumnRef as AlphaColumnRef,
+            ContinuousAdjustmentOperator,
+            adjust_column as alpha_adjust_column,
+        )
+
+        composite_alpha = alpha_adjust_column(
+            AlphaColumnRef(DataColumn.CLOSE), ContinuousAdjustmentOperator(),
+            direction="backward",
+            ratio_numerator=AlphaColumnRef(DataColumn.CLOSE) * 2,
+            ratio_denominator=AlphaColumnRef(DataColumn.VWAP),
+        )
+        composite_legacy = ColumnRef(DataColumn.CLOSE_ADJUSTED).resolve(
+            param_values={
+                "ContinuousAdjustmentDirection": "backward",
+                "ContinuousAdjustmentNumerator": ColumnRef(DataColumn.CLOSE) * 2,
+                "ContinuousAdjustmentDenominator": ColumnRef(DataColumn.VWAP),
+            },
+        )
+        composite_operator_manifests = (
+            composite_alpha.operator.manifest(), dict(composite_legacy.policy),
+        )
+    numerator_selector = (
+        "previous_active_contract_end_bundle:vwap_auction"
+        if typed_custom_numerator
+        else f"previous_active_contract_end_{numerator_column.lower()}"
+    )
+    selector = (
+        f"{numerator_selector}|"
+        f"new_contract_previous_trading_day_{denominator_column.lower()}"
+    )
+    close_selector = (
+        "previous_active_contract_end_close|"
+        "new_contract_previous_trading_day_close"
+    )
+    vwap_selector = (
+        "previous_active_contract_end_vwap|"
+        "new_contract_previous_trading_day_vwap"
+    )
+    close_vwap_selector = (
+        "previous_active_contract_end_close|"
+        "new_contract_previous_trading_day_vwap"
+    )
+    adjustment_inputs = {
+        close_selector: (Decimal("100"), Decimal("200")),
+        # Deliberately differs from GenerateMain's default close ratio.
+        vwap_selector: (Decimal("100"), Decimal("250")),
+        close_vwap_selector: (Decimal("100"), Decimal("250")),
+        "previous_active_contract_end_bundle:vwap_auction|"
+        "new_contract_previous_trading_day_vwap": (
+            Decimal("100"), Decimal("250"),
+        ),
+    }
+    for operator in composite_operator_manifests:
+        adjustment_inputs[
+            f"{operator['ratio_numerator']}|{operator['ratio_denominator']}"
+        ] = (Decimal("200"), Decimal("250"))
+    signal_product_ref = "Local/TestBundle@1/Signal/T.CFE::test_roll"
+    ratio_overrides = {signal_product_ref: {
+        (uid_new, signal_bars[4].clock.interval_open_ns, key): pair
+        for key, pair in adjustment_inputs.items()
+    }}
+    signal_dir = tmp_path / "adjustment-signal-catalog"
+    staged_signal = stage_signal_minute_catalog(
+        signal_path, signal_dir,
+        signal_product_ref=signal_product_ref,
+        series_ref="Product/Futures/ContinuousSeries/_products/T.CFE::test_roll",
+        price_basis="raw",
+        adjustment_policy=ContinuousAdjustmentPolicy.raw(),
+        bundle_id="Local", bundle_version="1",
+        bundle_fingerprint="sha256:" + "c" * 64,
+        member_id="LocalCNFuturesMIN1", source_manager_id="manager-a",
+        source_node_id="node-a", source_installation_ref="install-a",
+        source_product_ref="Product/Futures/CNFutures/_products/T.CFE",
+        bars=iter(signal_bars), max_bars=8, batch_bars=4,
+    )
+
+    execution_inputs = {}
+    for uid, month in ((uid_old, "2403"), (uid_new, "2406")):
+        target = tmp_path / f"adjustment-contract-{month}"
+        stage_contract_minute_catalog(
+            source_paths[uid], target, contract_uid=uid,
+            instrument_spec=_contract_spec(month),
+            start_ns=source_bars[uid][0].clock.interval_end_ns,
+            end_ns=source_bars[uid][-1].clock.interval_end_ns,
+            batch_bars=4, max_bars=8,
+        )
+        execution_inputs[str(target)] = ReplayInput(target, uid)
+
+    receipt_path = signal_dir / "factor_tester_signal_catalog_receipt.json"
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    new_route = next(
+        item for item in receipt["route_observations"]
+        if item["contract_uid"] == uid_new
+    )
+    assert new_route["pre_contract_uid"] == uid_old
+    assert new_route["post_contract_uid"] == uid_new
+    assert new_route["pre_instrument_id"] == "T2403.CFFEX"
+    assert new_route["post_instrument_id"] == "T2406.CFFEX"
+    assert "adjustment_inputs" not in new_route
+    receipt_path.write_text(
+        json.dumps(receipt, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    numerator = ColumnRef(DataColumn[numerator_column])
+    if (numerator_column, denominator_column, direction) == ("VWAP", "VWAP", "backward"):
+        numerator = ColumnRef(DataColumnRef(
+            # The Bundle's auction VWAP is a distinct data column even though
+            # its Nautilus Bar adapter projects the numeric input through VWAP.
+            column_key="vwap_auction", factor_name_token="VW", value_type="float64",
+            authority="manager-a", bundle_id="Local", bundle_version="1",
+            bundle_fingerprint="sha256:" + "c" * 64,
+            member_id="LocalCNFuturesMIN1", installation_ref="install-a",
+            node_id="node-a",
+            product_ref="Product/Futures/ContinuousSeries/_products/T.CFE",
+            series_ref="Product/Futures/ContinuousSeries/_products/T.CFE::test_roll",
+            source_column="VWAP", native_column="VWAP",
+            adjustment={
+                "state": "raw", "method": "none", "direction": "none",
+                "price_basis": "raw_close", "anchor": "none",
+            },
+        ))
+    denominator = ColumnRef(DataColumn[denominator_column])
+
+    def adjusted(direction_value):
+        return ColumnRef(DataColumn.CLOSE_ADJUSTED).resolve(param_values={
+            "ContinuousAdjustmentDirection": direction_value,
+            "ContinuousAdjustmentNumerator": numerator,
+            "ContinuousAdjustmentDenominator": denominator,
+        })
+
+    if direction == "mixed":
+        adjusted_close = CLOSE_RAW + adjusted("forward") + adjusted("backward")
+    else:
+        adjusted_close = adjusted(direction)
+
+    expressions = {"legacy": adjusted_close}
+    if typed_custom_numerator:
+        expressions["alpha"] = alpha_adjust_column(
+            AlphaColumnRef(DataColumn.CLOSE), ContinuousAdjustmentOperator(),
+            direction="backward",
+            ratio_numerator=AlphaColumnRef(numerator.column),
+            ratio_denominator=AlphaColumnRef(DataColumn.VWAP),
+        )
+        expressions["legacy-composite"] = composite_legacy
+        expressions["alpha-composite"] = composite_alpha
+
+    routes = (
+        {
+            "product_ref": signal_product_ref,
+            "execution_catalog_key": str(tmp_path / "adjustment-contract-2403"),
+            "effective_at_ns": signal_bars[0].clock.interval_open_ns,
+            "observed_at_ns": signal_bars[0].clock.interval_end_ns,
+            "mapping_ref": "fixture:T2403",
+        },
+        {
+            "product_ref": signal_product_ref,
+            "execution_catalog_key": str(tmp_path / "adjustment-contract-2406"),
+            "effective_at_ns": signal_bars[4].clock.interval_open_ns,
+            "observed_at_ns": signal_bars[4].clock.available_at_ns + 1,
+            "mapping_ref": "fixture:T2406",
+        },
+    )
+    outcomes = {}
+    for graph_name, expression in expressions.items():
+        for factor_mode in ("incremental", "precomputed"):
+            trace_path = tmp_path / f"adjusted-{graph_name}-{factor_mode}.jsonl"
+            report_dir = tmp_path / f"adjusted-{graph_name}-{factor_mode}-reports"
+            result = run_strategy_families_replay(
+                inputs={signal_product_ref: SignalReplayInput(signal_dir, signal_product_ref)},
+                strategies=[{
+                    "strategy_id": "Adjusted-Signal",
+                    "products": (signal_product_ref,),
+                    "factor_bindings": {"signal": expression},
+                    "factor_refs": {"signal": "factor:v2:" + "e" * 43},
+                    "family": ThresholdState(entry=0, exit=0, side_mode="long_only"),
+                }],
+                output_dir=report_dir,
+                max_bars=8, max_total_bars=24, batch_minutes=2,
+                execution_inputs=execution_inputs, execution_routes=routes,
+                factor_mode=factor_mode, trace_path=trace_path,
+                adjustment_ratio_overrides=ratio_overrides,
+            )
+            trace = trace_path.read_text(encoding="utf-8")
+            rows = [json.loads(line) for line in trace.splitlines()]
+            with (report_dir / "fills.csv").open(
+                newline="", encoding="utf-8",
+            ) as stream:
+                fill_rows = list(csv.DictReader(stream))
+            outcomes[(graph_name, factor_mode)] = {
+                "result": result,
+                "trace": trace,
+                "values": [value for row in rows for value in row.get("values", ())],
+                "fills": [tuple(row[field] for field in (
+                    "instrument_id", "order_side", "last_qty", "last_px", "ts_event",
+                )) for row in fill_rows],
+            }
+
+    incremental = outcomes[("legacy", "incremental")]
+    precomputed = outcomes[("legacy", "precomputed")]
+    for graph_name in expressions:
+        assert outcomes[(graph_name, "incremental")]["trace"] == outcomes[(graph_name, "precomputed")]["trace"]
+        assert outcomes[(graph_name, "incremental")]["fills"] == outcomes[(graph_name, "precomputed")]["fills"]
+    if "alpha" in expressions:
+        for factor_mode in ("incremental", "precomputed"):
+            assert outcomes[("alpha", factor_mode)]["trace"] == outcomes[("legacy", factor_mode)]["trace"]
+            assert outcomes[("alpha", factor_mode)]["fills"] == outcomes[("legacy", factor_mode)]["fills"]
+            assert outcomes[("alpha-composite", factor_mode)]["trace"] == outcomes[("legacy-composite", factor_mode)]["trace"]
+            assert outcomes[("alpha-composite", factor_mode)]["fills"] == outcomes[("legacy-composite", factor_mode)]["fills"]
+    assert incremental["result"]["bars"] == precomputed["result"]["bars"] == 24
+    assert incremental["result"]["factor_precompute_passes"] == 0
+    assert precomputed["result"]["factor_precompute_passes"] == 1
+    assert incremental["result"]["precomputed_factor_rows"] == 0
+    assert precomputed["result"]["precomputed_factor_rows"] == 8
+    assert precomputed["result"]["factor_precompute_replay"]["bars"] == 24
+    assert precomputed["result"]["trading_replay_passes"] == 1
+    assert precomputed["result"]["python_factor_bar_callbacks"] == 0
+    assert incremental["trace"] == precomputed["trace"]
+    assert incremental["result"]["orders"] == precomputed["result"]["orders"]
+    assert incremental["result"]["orders"] > 0
+    assert incremental["fills"] == precomputed["fills"]
+    values = incremental["values"]
+    assert len(values) == 8
+    if direction == "forward":
+        expected = [ratio * (103.0 + index / 10) for index in range(4)] + [
+            203.4 + index / 10 for index in range(4)
+        ]
+    elif direction == "backward":
+        expected = [103.0 + index / 10 for index in range(4)] + [
+            (203.4 + index / 10) / ratio for index in range(4)
+        ]
+    else:
+        expected = [(2.0 + ratio) * (103.0 + index / 10) for index in range(4)] + [
+            (2.0 + 1.0 / ratio) * (203.4 + index / 10) for index in range(4)
+        ]
+    assert values == pytest.approx(expected)
 
 
 def test_native_contract_expiry_closes_an_open_futures_position():

@@ -1,6 +1,8 @@
 """Real HTTP chart forwarding; deterministic provider and OIDC introspection."""
 from dataclasses import asdict
+import json
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from types import SimpleNamespace
 import threading
 import time
@@ -14,9 +16,28 @@ from server.identity.service_access import ServiceHTTPClient, ServiceTokenVerifi
 from server.manager.services.execution_market import read_node_market
 from tests.server.test_execution_data_binding import _offer,_target
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 def read_chart(*,offer,query):
     return {"data":[{"time":123,"close":1}],"product":offer.product_ref}
+
+
+def read_adjustment_rows(*, offer, column_ref, contract_uids, start_date, end_date, max_rows):
+    assert offer.installation.node_id == "node-b"
+    assert column_ref["column_key"] == "close_adjusted"
+    assert contract_uids == ["CFFEX|F|T|2403"]
+    assert (start_date, end_date, max_rows) == ("2024-02-01", "2024-02-05", 500)
+    return {
+        "contract_intervals": [{
+            "contract_uid": "CFFEX|F|T|2403",
+            "start_day": "2024-02-01", "end_day": "2024-02-05",
+        }],
+        "rows": [{
+            "contract_uid": "CFFEX|F|T|2403",
+            "trading_day": "2024-02-05", "value": "100.25",
+        }],
+    }
 
 
 @pytest.fixture
@@ -46,6 +67,95 @@ def test_manager_forwards_bounded_exact_source_to_node(node):
     value=read_node_market(state,principal='alice',payload=payload)
     assert len(value['data'])==1 and value['source_ref']==payload['source_ref']
     assert value['node_id']=='node-b'
+
+
+def test_node_serves_bounded_bundle_declared_adjustment_history(tmp_path, monkeypatch):
+    from dataclasses import asdict
+    from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
+    from traderesearch_data.execution import BarOffer, BundleInstallation
+    from tools.data.types import DataColumnRef
+
+    raw = json.loads((ROOT / "sources/Local/bundle.json").read_text())
+    member = next(item for item in raw["members"] if item["id"] == "LocalCNFuturesMIN1")
+    member["integrations"]["nautilus_adjustment_reader"] = (
+        "tests.server.test_execution_node_market:read_adjustment_rows"
+    )
+    bundle = parse_bundle_manifest(raw)
+    fingerprint = bundle_content_fingerprint(bundle)
+    installation = BundleInstallation(
+        authority="manager-a", node_id="node-b", installation_id="local-b",
+        bundle_id=bundle.bundle_id, bundle_version=bundle.version,
+        bundle_fingerprint=fingerprint, owner="platform",
+    )
+    offer = BarOffer(
+        installation=installation, member_id="LocalCNFuturesMIN1",
+        product_ref="product:Product/Futures/ContinuousSeries/_products/T.CFE::main",
+        bar_spec="1-MINUTE-LAST-EXTERNAL", price_basis="raw",
+        time_semantics="interval_end", fields=("close",),
+        coverage_start_ns=1, coverage_end_ns=2, available=True,
+    )
+    column = bundle.members[0].data_columns[0]
+    reference = DataColumnRef(
+        column_key=column.key, factor_name_token=column.factor_name_token,
+        value_type=column.value_type, authority=installation.authority,
+        bundle_id=installation.bundle_id, bundle_version=installation.bundle_version,
+        bundle_fingerprint=installation.bundle_fingerprint, member_id=offer.member_id,
+        installation_ref=installation.installation_ref, node_id=installation.node_id,
+        product_ref=offer.product_ref, series_ref=offer.product_ref,
+        source_column=column.source_column, native_column=column.native_column,
+        adjustment=asdict(column.adjustment),
+    )
+    descriptor = {
+        "target": asdict(_target()), "service_port": 8000,
+        "offers": [{**asdict(offer), "source_ref": offer.source_ref}],
+        "runtime_adapters": {}, "market_endpoint": "",
+    }
+
+    class Identity:
+        manager = "manager-a"
+        def client_credentials(self, **_):
+            return {"access_token": "test-token", "expires_in": 60}
+        def introspect(self, _):
+            return {
+                "active": True, "iss": "https://identity/realms/test",
+                "aud": ["market"], "exp": time.time() + 60,
+                "sub": "manager", "tr_manager_id": self.manager,
+                "tr_principals": ["alice"], "scope": "tr:market:read",
+            }
+
+    identity = Identity()
+    Handler = type("AdjustmentHandler", (NodeMarketHandler,), {})
+    Handler.state = SimpleNamespace(
+        descriptors=lambda: [descriptor],
+        execution_token_verifier=ServiceTokenVerifier(
+            identity, issuer="https://identity/realms/test", audience="market",
+        ),
+    )
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    monkeypatch.setattr("sources.registry.installed_bundles", lambda: (bundle,))
+    try:
+        client = ServiceHTTPClient(
+            f"http://127.0.0.1:{server.server_port}", oidc=identity,
+            response_limit=4 * 1024 * 1024, scope="tr:market:read",
+        )
+        result = client.post_json("/api/execution/market/adjustment-inputs", {
+            "principal": "alice", "source_ref": offer.source_ref,
+            "product_ref": offer.product_ref,
+            "installation": asdict(installation),
+            "column_ref": reference.manifest(),
+            "contract_uids": ["CFFEX|F|T|2403"],
+            "start_date": "2024-02-01", "end_date": "2024-02-05",
+            "max_rows": 500,
+        })
+    finally:
+        server.shutdown(); server.server_close(); thread.join()
+
+    assert result["node_id"] == "node-b"
+    assert result["source_ref"] == offer.source_ref
+    assert result["column_ref"] == reference.manifest()
+    assert result["rows"][0]["value"] == "100.25"
 
 
 @pytest.mark.parametrize('change,principal', [({'max_points':5001},'alice'),({'chart_range':'all'},'alice'),({'source_ref':'other'},'alice'),({},'bob')])

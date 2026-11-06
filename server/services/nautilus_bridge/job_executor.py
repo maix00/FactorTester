@@ -26,6 +26,10 @@ from server.services.research_run_identity import (
     hash_run_spec,
 )
 
+NAUTILUS_BACKTEST_RUNNER_PATH = (
+    "server.services.nautilus_bridge.job_executor:execute_nautilus_job"
+)
+
 
 class NautilusJobValidationError(ValueError):
     """A durable JobAttempt no longer matches its dispatched identity."""
@@ -62,7 +66,7 @@ def _verify_dispatch(record: JobRecord, message: DispatchMessage) -> dict[str, A
         raise NautilusJobValidationError("JobAttempt has no immutable execution plan")
     if canonical_hash(record.execution_plan) != record.execution_plan_hash:
         raise NautilusJobValidationError("execution plan hash differs from durable Job data")
-    if record.runner_path != "server.modules.single_factor_test.process_runners:run_group":
+    if record.runner_path != NAUTILUS_BACKTEST_RUNNER_PATH:
         raise NautilusJobValidationError("JobAttempt is not bound to the Nautilus backtest runner")
     return run_spec
 
@@ -147,7 +151,7 @@ class _DispatchEventSink:
 
 
 class _RunnerSinkAdapter:
-    """Normalize the legacy runner's error keyword without changing Job events."""
+    """Normalize bridge runner errors without changing Job events."""
 
     def __init__(self, sink: Any) -> None:
         self._sink = sink
@@ -276,8 +280,33 @@ class _StrategyRunner:
         )
         output.parent.mkdir(parents=True, exist_ok=True)
         try:
+            target = (
+                (self.record.job_spec.get("execution_binding") or {}).get("target")
+                or (plan.get("execution_binding") or {}).get("target")
+                or {}
+            )
+            manager_id = str(target.get("manager_id") or "")
+            if not manager_id:
+                raise ValueError("strategy Job has no owning Manager identity")
+            repository = self.context.repository
+            remote_reader = getattr(repository, "read_adjustment_inputs", None)
+            if callable(remote_reader):
+                adjustment_reader = lambda **request: remote_reader(
+                    self.record, **request,
+                )
+            else:
+                from server.manager.services.execution_adjustments import (
+                    read_job_adjustment_inputs,
+                )
+
+                adjustment_reader = lambda **request: read_job_adjustment_inputs(
+                    repository, manager_id=manager_id,
+                    job_id=self.record.job_id, attempt=self.record.attempt,
+                    request=request,
+                )
             result = run_strategy_family_run_spec(
                 job_spec=self.record.job_spec, plan=plan, output_dir=output,
+                adjustment_reader=adjustment_reader,
             )
         except Exception as exc:
             sink.emit_error(
@@ -300,7 +329,7 @@ class _StrategyRunner:
 
 
 class NautilusJobExecutor:
-    """Execute one verified Nautilus RunSpec through FactorTester's runner API."""
+    """Execute one verified Nautilus RunSpec through the native bridge."""
 
     def __init__(self, runner: Any = None) -> None:
         self._runner = runner
@@ -349,9 +378,10 @@ class NautilusJobExecutor:
             ):
                 runner = _StrategyRunner(record, context)
             else:
-                from server.modules.single_factor_test.process_runners import run_group
-
-                runner = run_group
+                return ExecutionOutcome({}, error={
+                    "code": "nautilus_execution_invalid_plan",
+                    "message": f"unsupported Nautilus execution plan kind: {plan_kind or '<empty>'}",
+                })
         runner(payload, runner_sink, sink.cancel_event)
 
         if receiver.cancelled or context.cancel_requested():

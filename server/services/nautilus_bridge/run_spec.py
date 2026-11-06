@@ -64,6 +64,19 @@ def freeze_execution_contract(
         fields.append({"path": path, "status": "unsupported", "reason": reason})
         blockers.append({"path": path, "reason": reason})
 
+    from .factor_execution import freeze_factor_execution_mode
+    try:
+        target["factor_mode"] = freeze_factor_execution_mode(
+            settings.get("factor_mode"),
+        )
+        mapped(
+            "factor_mode",
+            "预计算或事件增量计算由回测 RunSpec 冻结；复权策略随因子算子冻结",
+        )
+    except ValueError as error:
+        target["factor_mode"] = "precomputed"
+        blocked("factor_mode", str(error))
+
     from .warmup import freeze_warmup_settings,warmup_configuration_schema
     try:
         target['factor_warmup']=freeze_warmup_settings(settings.get('factor_warmup')).manifest()
@@ -626,7 +639,7 @@ def _authoring_setting_disposition(
     if key=='warmup_window':
         if str(settings.get('warmup_mode') or 'auto')!='fixed':return 'not_applicable','自动模式使用alpha需求；旧固定窗口未启用'
         return 'unsupported','固定窗口改为factor_warmup的显式源数据起点'
-    if key in {"factor_mode", "signal_freq", "basepoint", "daily_basepoint",
+    if key in {"signal_freq", "basepoint", "daily_basepoint",
                "calendar_frequency",
                "end_session_skip", "end_session_gap"}:
         return "unsupported", "因子计算/交易日历字段尚未全部接入 Nautilus 事件驱动 FactorExpr 发布器"

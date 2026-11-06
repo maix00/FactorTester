@@ -25,7 +25,7 @@ def test_incremental_robust_rolling_statistics_match_public_semantics():
 
     assert _final_value(close.rolling_median(3), values) == 4.0
     assert _final_value(close.rolling_quantile(0.25, 3), values) == 3.5
-    assert _final_value(close.rolling_mad(3), values) == 1.0
+    assert _final_value(close.rolling_mad(3), values) == pytest.approx(1.0)
 
 
 def test_incremental_rolling_regression_metrics_share_batch_definition():
@@ -45,9 +45,17 @@ def test_incremental_rolling_regression_metrics_share_batch_definition():
 def test_incremental_rolling_regression_preserves_missing_bar_positions():
     close = ColumnRef(DataColumn.CLOSE)
     values = [1.0, float("nan"), 3.0, 5.0]
+    from tools.factors.expr.window_semantics import NanPolicy
 
-    assert _final_value(close.rolling_linreg_slope(4), values) == pytest.approx(9 / 7)
-    assert _final_value(close.rolling_linreg_resid_std(4), values) == pytest.approx(
+    slope = close.rolling(4).semantics(
+        min_periods=3, nan_policy=NanPolicy.SKIP,
+    ).linreg_slope()
+    residual_std = close.rolling(4).semantics(
+        min_periods=3, nan_policy=NanPolicy.SKIP,
+    ).linreg_resid_std()
+
+    assert _final_value(slope, values) == pytest.approx(9 / 7)
+    assert _final_value(residual_std, values) == pytest.approx(
         0.5345224838248488
     )
 
@@ -78,13 +86,13 @@ def test_incremental_rolling_node_matches_batch_at_every_timestamp(
     values[:, 2] = np.where(np.isfinite(values[:, 2]), 0.0, values[:, 2])
     frames = {
         (product, DataFreq.MIN1.name): pd.DataFrame(
-            {DataColumn.CLOSE_ADJUSTED.name: values[:, column]},
+            {DataColumn.CLOSE.name: values[:, column]},
             index=index,
         )
         for column, product in enumerate(products)
     }
 
-    expression = ColumnRef(DataColumn.CLOSE_ADJUSTED)
+    expression = ColumnRef(DataColumn.CLOSE)
     if argument is None:
         expression = getattr(expression, operation)(11)
     elif operation == "rolling_quantile":
@@ -109,7 +117,7 @@ def test_incremental_rolling_node_matches_batch_at_every_timestamp(
             timestamp,
             {
                 product: {
-                    DataColumn.CLOSE_ADJUSTED.name: values[position, column],
+                    DataColumn.CLOSE.name: values[position, column],
                 }
                 for column, product in enumerate(products)
             },

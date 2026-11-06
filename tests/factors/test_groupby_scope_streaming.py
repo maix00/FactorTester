@@ -231,7 +231,9 @@ def test_rolling_slides_while_scope_resets_within_partition():
 
     column = DataColumn.CLOSE
     rolling = compile_incremental_factor(
-        "rolling-3", ColumnRef(column).rolling_mean(3), ("A",),
+        "rolling-3", ColumnRef(column).rolling(3).semantics(
+            min_periods=1,
+        ).mean(), ("A",),
         source_freq=DataFreq.MIN1,
     )
     scoped = compile_incremental_factor(

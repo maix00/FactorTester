@@ -68,6 +68,9 @@ def test_run_spec_freezes_one_native_account_per_venue_and_one_engine():
     contract = _compile()
     assert contract["blockers"] == []
     settings = _execution_settings(contract)
+    assert settings["factor_mode"] == "precomputed"
+    assert "allow_bundle_adjusted_data" not in settings
+    assert "adjustment_data_mode" not in settings
     venue = settings["venues"][0]
     assert {key: venue[key] for key in (
         "name", "account_type", "oms_type", "starting_balances", "base_currency",
@@ -91,6 +94,14 @@ def test_run_spec_freezes_one_native_account_per_venue_and_one_engine():
     assert plan.manifest()["venues"] == settings["venues"]
     assert plan.manifest()["account_model"] == "one_account_per_venue"
     assert "account_hierarchy" not in plan.manifest()
+
+
+def test_factor_timing_run_spec_does_not_freeze_adjustment_source_policy():
+    for mode in ("precomputed", "incremental"):
+        contract = _compile(_settings(factor_mode=mode))
+        assert contract["settings"]["factor_mode"] == mode
+        assert "allow_bundle_adjusted_data" not in contract["settings"]
+        assert "adjustment_data_mode" not in contract["settings"]
 
 
 def test_run_spec_projects_native_venue_schema_values_and_adapter_statuses():

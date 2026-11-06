@@ -1,6 +1,6 @@
 import pytest
 from alpha.factor import warmup_requirements
-from server.services.nautilus_bridge.warmup import bind_observed_source_clock,freeze_warmup_settings,require_observed_clock_runtime,resolve_run_warmup,warmup_configuration_schema
+from server.services.nautilus_bridge.warmup import bind_observed_source_clock,derive_catalog_history_requirement,freeze_warmup_settings,require_observed_clock_runtime,resolve_run_warmup,warmup_configuration_schema
 
 
 def test_observed_clock_binds_frozen_ordinal_only_when_product_clocks_and_phases_match():
@@ -48,6 +48,23 @@ def test_calendar_history_is_checked_before_engine_and_formal_window_is_distinct
     assert result['performance_eligible']
     with pytest.raises(ValueError,match='insufficient warmup'):
         resolve_run_warmup(spec,{'A':receipt},policy=policy,trading_start_utc='1970-01-01T00:00:00.000000010Z',end_utc='1970-01-01T00:00:00.000000290Z')
+
+
+def test_alpha_history_requirement_is_derived_before_source_staging():
+    import pandas as pd
+    from tools.data.types import DataColumn, DataFreq
+    from tools.factors.expr.leaf import ColumnRef
+
+    expression = ColumnRef(DataColumn.CLOSE).rolling(5).mean().rolling(
+        pd.Timedelta(days=2),
+    ).max()
+    requirement = derive_catalog_history_requirement(
+        (expression,), source_freq=DataFreq.MIN1, products=("T",),
+    )
+    assert requirement["combined"] == {
+        "source_bars": 4, "trading_days": 2, "elapsed_ns": 0,
+        "full_partitions": 0, "blockers": [],
+    }
 
 
 def test_paper_requires_composed_250_plus_20_days_not_250_calendar_days():

@@ -1150,7 +1150,15 @@ class CatalogRoutesMixin:
 
     def _serve_test_authoring(self, parsed, *, method: str) -> bool:
         """Serve test editing state locally; never consult a worker port."""
-        if not self.state.test_authoring.handles(parsed.path, method):
+        selected_manager = parse_qs(parsed.query).get(
+            "server_id", [self.state.server_id],
+        )[0]
+        manager_run_path = parsed.path in {"/api/runs", "/api/runs/preview"}
+        remote_run = (
+            method == "POST" and manager_run_path
+            and selected_manager not in {"", "local", self.state.server_id}
+        )
+        if not self.state.test_authoring.handles(parsed.path, method) and not remote_run:
             return False
         session = self._session()
         visitor = self._visitor_mode()
@@ -1164,6 +1172,11 @@ class CatalogRoutesMixin:
             if session is None and visitor is not None
             else str(session["username"])
         )
+        # Local Run requests must pass through service selection and the
+        # capability preflight in _proxy_service_write. Remote Manager
+        # submissions use the federated execution-node flow below.
+        if method == "POST" and manager_run_path and not remote_run:
+            return False
         try:
             if method == "POST" and parsed.path == "/api/test-authoring/execution-plan/resolve":
                 from server.manager.services.execution_plan_resolution import resolve
@@ -1171,14 +1184,19 @@ class CatalogRoutesMixin:
                                 delegated_user_token=self._bearer_token())
                 json_response(self, value)
                 return True
-            selected_manager = parse_qs(parsed.query).get("server_id", [self.state.server_id])[0]
             if (selected_manager not in {"", "local", self.state.server_id}
-                    and parsed.path in {"/api/test-authoring/execution-targets", "/api/runs", "/api/runs/preview"}):
+                    and parsed.path in {"/api/test-authoring/execution-targets", "/api/test-authoring/data-column-options", "/api/runs", "/api/runs/preview"}):
                 from server.modules.single_factor_test.execution_nodes import peer_execution_route
                 route = peer_execution_route(self.state, selected_manager)
                 if method == "GET":
-                    value = self.state.federation_gateway.public_data(route, kind="execution", operation="targets",
-                        principal=principal, delegated_user_token=self._bearer_token())
+                    operation = "data-column-options" if parsed.path.endswith("/data-column-options") else "targets"
+                    filters = {key: values[0] for key, values in parse_qs(parsed.query, keep_blank_values=True).items()}
+                    payload = {} if operation == "targets" else {"filters": filters}
+                    value = self.state.federation_gateway.public_data(
+                        route, kind="execution", operation=operation,
+                        principal=principal, payload=payload,
+                        delegated_user_token=self._bearer_token(),
+                    )
                 else:
                     from server.services.research_run_context import MANAGER_RUN_CONTEXT_KEY
                     payload = self._json_body(1024*1024)

@@ -344,6 +344,21 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         for key in ordered_keys:
             value = normalized[key]
             param = self.params_dict[key]
+            # Native adjusted-column defaults are part of the stable CA/OA/HA/LA
+            # column identity. Include these parameters in aliases only when a
+            # caller changes their value; otherwise a default CA alias would
+            # expand into implementation details and break stored references.
+            if (
+                key in {
+                    "BundleAdjustedDataColumn",
+                    "ContinuousAdjustmentDirection",
+                    "ContinuousAdjustmentNumerator",
+                    "ContinuousAdjustmentDenominator",
+                    "ReuseBundleAdjustedData",
+                }
+                and value == param.default_value
+            ):
+                continue
             val_alias = param._value_space.alias(value)
             if val_alias:
                 if key == '$Rev':

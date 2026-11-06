@@ -94,6 +94,9 @@ def rolling_linear_metric(
     intercept = (sum_y - slope * sum_x) / count
     sse = (sum_y2 - intercept * sum_y - slope * sum_xy).clip(lower=0.0)
     eligible = (count >= minimum) & (centered_xx > 0)
+    if propagate_nan:
+        available = np.minimum(np.arange(1, len(values) + 1), window)[:, None]
+        eligible &= count.to_numpy(dtype=float, copy=False) == available
 
     if metric == "rolling_linreg_slope":
         result = slope

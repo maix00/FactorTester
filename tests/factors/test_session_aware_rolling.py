@@ -28,7 +28,11 @@ def _timeline(data, products):
 
 
 def _mean(data, products, window):
-    return RollingExpr(ConstExpr(data), ConstExpr(window)).mean().evaluate(
+    # These cases assert explicit warm-up behavior; make partial periods part
+    # of the expression contract instead of relying on a hidden default.
+    return RollingExpr(ConstExpr(data), ConstExpr(window)).semantics(
+        min_periods=1,
+    ).mean().evaluate(
         products=products, freq=DataFreq.MIN1, panel_timeline=_timeline(data, products),
     )
 

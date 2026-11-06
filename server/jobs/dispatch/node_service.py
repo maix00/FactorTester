@@ -153,6 +153,19 @@ class ExecutionNodeService:
                 handle.seek(offset)
                 block = handle.read(256*1024)
             return {"data": base64.b64encode(block).decode("ascii")}
+        if action == "adjustment_inputs":
+            if record.status not in {JobStatus.PLANNING, JobStatus.RUNNING}:
+                raise ValueError("adjustment inputs require an active JobAttempt")
+            from types import SimpleNamespace
+            from server.manager.services.execution_adjustments import (
+                read_bound_adjustment_inputs,
+            )
+            state = SimpleNamespace(
+                server_id=self.manager_id, job_repository=self.repository,
+            )
+            return {"value": read_bound_adjustment_inputs(
+                state, record=record, request=args,
+            )}
         if action == "claim":
             # Revalidate live deployment/source before claiming or loading data.
             binding = record.job_spec["execution_binding"]

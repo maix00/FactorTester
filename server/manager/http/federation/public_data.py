@@ -141,6 +141,12 @@ class FederationPublicDataRoutesMixin:
             if operation == "targets":
                 from server.modules.single_factor_test.execution_nodes import visible_targets
                 return {"targets": visible_targets(viewer), "manager_id": self.state.server_id}
+            if operation == "data-column-options":
+                from server.modules.single_factor_test.execution_nodes import data_column_options_for_query
+                filters = payload.get("filters")
+                if not isinstance(filters, dict):
+                    raise ValueError("data-column option filters are required")
+                return data_column_options_for_query(viewer, filters)
             if operation in {"preview", "submit"}:
                 path = "/api/runs/preview" if operation == "preview" else "/api/runs"
                 request = payload.get("request")

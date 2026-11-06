@@ -1,0 +1,381 @@
+from __future__ import annotations
+
+from dataclasses import asdict, replace
+from datetime import date, datetime, timezone
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+from alpha.factor import (
+    ColumnRef as AlphaColumnRef, ContinuousAdjustmentOperator, adjust_column,
+)
+
+from server.services.nautilus_bridge.adjustment_inputs import (
+    build_adjustment_ratio_overrides,
+)
+from server.services.nautilus_bridge.strategy_backtest import (
+    _required_adjustment_data_columns, _required_adjustment_input_plans,
+    _required_adjustment_operators,
+)
+from tools.data.types import DataColumn, DataColumnRef
+
+
+PRODUCT = "Product/Futures/ContinuousSeries/_products/T.CFE"
+SERIES = PRODUCT + "::primary_raw"
+SOURCE_PRODUCT = "Product/Futures/CNFutures/_products/T.CFE"
+OLD = "CFFEX|F|T|2403"
+NEW = "CFFEX|F|T|2406"
+ROLL_NS = int(datetime(2024, 1, 4, 7, tzinfo=timezone.utc).timestamp() * 1e9)
+
+
+def _ref(*, bundle: str, node: str, install: str) -> DataColumnRef:
+    return DataColumnRef(
+        column_key="daily_vwap", factor_name_token="VW",
+        value_type="float64", authority="manager-a", bundle_id=bundle,
+        bundle_version="1", bundle_fingerprint="sha256:" + node[-1] * 64,
+        member_id="daily", installation_ref=install, node_id=node,
+        product_ref=PRODUCT, series_ref=SERIES,
+        source_column="VWAP", native_column="VWAP",
+        adjustment={
+            "state": "raw", "method": "none", "direction": "none",
+            "price_basis": "raw", "anchor": "none",
+        },
+    )
+
+
+def _manager_reader_for(references, monkeypatch):
+    from server.manager.services import execution_adjustments
+    from traderesearch_data.execution import BarOffer, BundleInstallation
+
+    bindings = []
+    node_rows = []
+    by_endpoint = {}
+    for index, reference in enumerate(references):
+        installation = BundleInstallation(
+            authority=reference.authority,
+            node_id=reference.node_id,
+            installation_id=f"installation-{index}",
+            bundle_id=reference.bundle_id,
+            bundle_version=reference.bundle_version,
+            bundle_fingerprint=reference.bundle_fingerprint,
+            owner="alice",
+        )
+        reference = replace(
+            reference, installation_ref=installation.installation_ref,
+        )
+        offer = BarOffer(
+            installation=installation, member_id=reference.member_id,
+            product_ref=reference.product_ref, bar_spec="1-DAY-LAST-EXTERNAL",
+            price_basis="raw", time_semantics="interval_end",
+            fields=(reference.native_column.lower(),),
+            coverage_start_ns=1, coverage_end_ns=2, available=True,
+        )
+        offer_data = asdict(offer)
+        source_ref = offer.source_ref
+        bindings.append({
+            "column_ref": reference.manifest(),
+            "source_ref": source_ref,
+            "offer": offer_data,
+        })
+        endpoint = f"https://{reference.node_id}.internal"
+        node_rows.append({
+            "online": True,
+            "capabilities": {
+                "execution_target": {
+                    "manager_id": reference.authority,
+                    "node_id": reference.node_id,
+                },
+                "offers": [offer_data],
+                "market_endpoint": endpoint,
+            },
+        })
+        values = (
+            {OLD: (90, 100), NEW: (45, 50)}
+            if index == 0 else {OLD: (80, 90), NEW: (40, 50)}
+        )
+        by_endpoint[endpoint] = (reference.manifest(), source_ref, values)
+
+    class Repository:
+        def list_worker_targets(self):
+            return node_rows
+
+    calls = []
+
+    class Client:
+        def __init__(self, endpoint, **_):
+            self.endpoint = endpoint
+
+        def post_json(self, path, payload):
+            assert path == "/api/execution/market/adjustment-inputs"
+            reference, source_ref, values = by_endpoint[self.endpoint]
+            assert payload["column_ref"] == reference
+            calls.append((self.endpoint, reference))
+            rows = [
+                {"contract_uid": uid, "trading_day": day, "value": str(value)}
+                for uid, prices in values.items()
+                for day, value in zip(("2024-01-02", "2024-01-03"), prices)
+            ]
+            return {
+                "column_ref": reference,
+                "source_ref": source_ref,
+                "node_id": self.endpoint.split("//", 1)[1].split(".", 1)[0],
+                "contract_intervals": [
+                    {"contract_uid": uid, "start_day": "2024-01-01", "end_day": None}
+                    for uid in payload["contract_uids"]
+                ],
+                "rows": rows,
+            }
+
+    monkeypatch.setattr(execution_adjustments, "ServiceHTTPClient", Client)
+    monkeypatch.setattr(
+        execution_adjustments, "configured_client", lambda _name: object(),
+    )
+    record = SimpleNamespace(
+        owner="alice",
+        job_spec={"execution_binding": {"adjustment_inputs": bindings}},
+    )
+    state = SimpleNamespace(server_id="manager-a", job_repository=Repository())
+
+    def reader(**request):
+        return execution_adjustments.read_bound_adjustment_inputs(
+            state, record=record, request=request,
+        )
+
+    return tuple(
+        DataColumnRef.from_value(bindings[index]["column_ref"])
+        for index, _reference in enumerate(references)
+    ), reader, calls, bindings
+
+
+def test_roll_ratio_aggregates_two_bundle_nodes_and_evaluates_composite_in_alpha_rust(
+    tmp_path: Path, monkeypatch,
+):
+    numerator = _ref(bundle="BundleA", node="node-a", install="install-a")
+    denominator = _ref(bundle="BundleB", node="node-b", install="install-b")
+    (numerator, denominator), reader, calls, bound = _manager_reader_for(
+        (numerator, denominator), monkeypatch,
+    )
+    policy = ContinuousAdjustmentOperator()
+    expression = adjust_column(
+        AlphaColumnRef(DataColumn.CLOSE), policy,
+        ratio_numerator=AlphaColumnRef(numerator) * 2,
+        ratio_denominator=AlphaColumnRef(denominator),
+    ).rolling(2).semantics(min_periods=1).mean()
+    plans = _required_adjustment_input_plans(
+        (expression,), products=(SERIES,), factor_mode="precomputed",
+    )
+    data_columns = _required_adjustment_data_columns(
+        (expression,), adjustment_input_plans=plans,
+    )
+    operators = _required_adjustment_operators((expression,))
+    assert len(plans) == 1 and plans[0]["role"] == "ratio_numerator"
+    assert {json.dumps(item, sort_keys=True) for item in data_columns} == {
+        json.dumps(numerator.manifest(), sort_keys=True),
+        json.dumps(denominator.manifest(), sort_keys=True),
+    }
+
+    receipt_dir = tmp_path / "signal"
+    receipt_dir.mkdir()
+    (receipt_dir / "factor_tester_signal_catalog_receipt.json").write_text(
+        json.dumps({
+            "route_observations": [{
+                "pre_contract_uid": OLD, "contract_uid": NEW,
+                "effective_at_ns": ROLL_NS,
+            }],
+        }),
+        encoding="utf-8",
+    )
+    signal = SimpleNamespace(
+        product_ref=PRODUCT, series_ref=SERIES,
+        source_product_ref=SOURCE_PRODUCT, catalog_dir=receipt_dir,
+    )
+    overrides, metrics = build_adjustment_ratio_overrides(
+        signal_refs=(signal,), operators=operators, plans=plans,
+        data_columns=data_columns, bound_inputs=bound, reader=reader,
+        start_date=date(2024, 1, 1), end_date=date(2024, 1, 5),
+    )
+
+    selector = f"{operators[0]['ratio_numerator']}|{operators[0]['ratio_denominator']}"
+    assert len(overrides[PRODUCT]) == 1  # inputs are frozen once per observed roll
+    assert overrides[PRODUCT][(NEW, ROLL_NS, selector)] == ("200.0", "50")
+    assert {item[0] for item in calls} == {
+        "https://node-a.internal", "https://node-b.internal",
+    }
+    assert metrics["source_rows"] == 8
+    assert metrics["source_reader_calls"] == 2
+    assert metrics["rust_plan_evaluations"] == 1
+    assert metrics["source_bytes"] > 0
+
+
+def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
+    tmp_path: Path, monkeypatch,
+):
+    from traderesearch_data.nautilus import CatalogSet, SignalCatalogRef
+
+    from server.services.nautilus_bridge import strategy_backtest as bridge
+
+    numerator = _ref(bundle="BundleA", node="node-a", install="install-a")
+    denominator = _ref(bundle="BundleB", node="node-b", install="install-b")
+    (numerator, denominator), reader, calls, bound = _manager_reader_for(
+        (numerator, denominator), monkeypatch,
+    )
+    expression = adjust_column(
+        AlphaColumnRef(DataColumn.CLOSE), ContinuousAdjustmentOperator(),
+        ratio_numerator=AlphaColumnRef(numerator) * 2,
+        ratio_denominator=AlphaColumnRef(denominator),
+    ).rolling(2).semantics(min_periods=1).mean()
+    factor_ref = "factor:v2:" + "e" * 43
+
+    class Resolver:
+        def __init__(self, **_):
+            pass
+
+        def resolve(self, **_):
+            return SimpleNamespace(expr=expression)
+
+    signal_dir = tmp_path / "signal"
+    signal_dir.mkdir()
+    (signal_dir / "factor_tester_signal_catalog_receipt.json").write_text(
+        json.dumps({"route_observations": [{
+            "pre_contract_uid": OLD, "contract_uid": NEW,
+            "effective_at_ns": ROLL_NS,
+        }]}),
+        encoding="utf-8",
+    )
+    signal_ref = SignalCatalogRef(
+        authority="manager-a", bundle_id="SignalBundle", member_id="signal",
+        series_ref=SERIES, product_ref=PRODUCT, source_product_ref=SOURCE_PRODUCT,
+        instrument_id="T.CONTINUOUS", catalog_dir=signal_dir,
+        bar_type="T.CONTINUOUS-1-MINUTE-LAST-EXTERNAL",
+        price_basis="causal_back_adjusted",
+    )
+    catalogs = CatalogSet((), (signal_ref,), ())
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.runtime_status.nautilus_runtime_status",
+        lambda: {"compatible": True, "version": "2.0.0rc8", "expected": "2.0.0rc8"},
+    )
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.config.compile_frozen_execution_plan",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            factor_mode="precomputed", strategy_venue_bindings=(),
+            factor_warmup=SimpleNamespace(mode="fixed"), start_utc="2024-01-01T00:00:00Z",
+        ),
+    )
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs",
+        lambda **_kwargs: catalogs,
+    )
+    monkeypatch.setattr(
+        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
+        Resolver,
+    )
+    monkeypatch.setattr(
+        bridge, "_catalog_set_inputs",
+        lambda _catalogs: ({PRODUCT: object()}, {}, (), catalogs),
+    )
+    replay_call = {}
+
+    def replay(**kwargs):
+        replay_call.update(kwargs)
+        return {"accepted": True}
+
+    monkeypatch.setattr(bridge, "run_strategy_families_replay", replay)
+    job_spec = {
+        "owner": "alice",
+        "run_spec": {"configuration": {
+            "shared": {"factors": [{"ref": factor_ref}]},
+            "analyses": {"backtest": {"execution": {
+                "nautilus_contract": {"settings": {"factor_mode": "precomputed"}},
+            }}},
+        }},
+    }
+    plan = {
+        "strategy_families": [{
+            "strategy_id": "T-roll",
+            "kind": "threshold",
+            "parameters": {"entry_threshold": 0.5, "exit_threshold": 0.5},
+            "factor_roles": {"signal": {"ref": factor_ref}},
+        }],
+        "catalog_inputs": {},
+        "catalog_staging": [{"role": "signal", "paths": [PRODUCT]}],
+        "execution_binding": {"adjustment_inputs": bound},
+        "run_window": {
+            "start": "2024-01-01T00:00:00Z",
+            "end": "2024-01-05T00:00:00Z",
+        },
+        "session_calendar": object(),
+        "source_adapter": {},
+    }
+
+    result = bridge.run_strategy_family_run_spec(
+        job_spec=job_spec, plan=plan, output_dir=tmp_path / "run",
+        adjustment_reader=reader,
+    )
+
+    selector = (
+        f"{_required_adjustment_operators((expression,))[0]['ratio_numerator']}|"
+        f"{_required_adjustment_operators((expression,))[0]['ratio_denominator']}"
+    )
+    assert result == {"accepted": True}
+    assert replay_call["adjustment_ratio_overrides"][PRODUCT][
+        (NEW, ROLL_NS, selector)
+    ] == ("200.0", "50")
+    assert replay_call["adjustment_input_metrics"]["source_reader_calls"] == 2
+    assert replay_call["adjustment_input_metrics"]["rust_plan_evaluations"] == 1
+    assert {item[0] for item in calls} == {
+        "https://node-a.internal", "https://node-b.internal",
+    }
+
+
+def test_native_ratio_selector_stages_only_selected_source_columns(tmp_path: Path):
+    from server.modules.single_factor_test.execution_nodes import (
+        _prepared_adjustment_input_sources,
+    )
+
+    expression = adjust_column(
+        AlphaColumnRef(DataColumn.CLOSE), ContinuousAdjustmentOperator(),
+        ratio_numerator=AlphaColumnRef(DataColumn.CLOSE),
+        ratio_denominator=AlphaColumnRef(DataColumn.VWAP),
+    )
+    factor_ref = "factor:v2:" + "a" * 43
+
+    class Resolver:
+        def __init__(self, **_):
+            pass
+
+        def resolve(self, **_):
+            return SimpleNamespace(expr=expression)
+
+    from unittest.mock import patch
+
+    prepared = {
+        "owner": "alice",
+        "run_spec": {"configuration": {
+            "shared": {
+                "factors": [{"ref": factor_ref}],
+                "product_selections": {"group": {"paths": [PRODUCT]}},
+            },
+            "analyses": {"backtest": {"factor_strategy_bindings": [{
+                "factor_bindings": {"signal": factor_ref},
+                "product_group_ref": "group",
+            }]}},
+        }},
+    }
+    with patch(
+        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver", Resolver,
+    ):
+        typed, native = _prepared_adjustment_input_sources(prepared)
+
+    assert typed == ()
+    assert {item["column"] for item in native} == {"CLOSE", "VWAP"}
+    assert {item["product_ref"] for item in native} == {PRODUCT}
+
+
+def test_legacy_adjusted_column_resolves_to_alpha_owned_roll_operator():
+    from tools.factors.expr import CLOSE
+
+    operators = _required_adjustment_operators((CLOSE.rolling(2).mean(),))
+
+    assert len(operators) == 1
+    assert operators[0]["ratio_numerator"] == "previous_active_contract_end_close"
+    assert operators[0]["ratio_denominator"] == "new_contract_previous_trading_day_close"

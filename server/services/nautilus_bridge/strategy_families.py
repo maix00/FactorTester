@@ -3,18 +3,28 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 
 
 @dataclass(frozen=True, slots=True)
 class CrossSectionalGroup:
     split_count: int
     group_index: int
+    screen_rule: str = "disabled"
+    screen_lower: float = 0.0
+    screen_upper: float = 0.0
 
     def __post_init__(self) -> None:
         if self.split_count < 2:
             raise ValueError("split_count must be >= 2")
         if not 1 <= self.group_index <= self.split_count:
             raise ValueError("group_index must be within split_count")
+        if self.screen_rule not in {"disabled", "gte", "lte", "between"}:
+            raise ValueError("invalid screen_rule")
+        if not math.isfinite(self.screen_lower) or not math.isfinite(self.screen_upper):
+            raise ValueError("screen bounds must be finite")
+        if self.screen_rule == "between" and self.screen_lower > self.screen_upper:
+            raise ValueError("screen_lower must be <= screen_upper")
 
 
 

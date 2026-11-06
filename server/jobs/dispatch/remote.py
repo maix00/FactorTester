@@ -117,6 +117,15 @@ class RemoteJobRepository:
     def list_artifacts(self, *, job_id, owner):
         return self.input_manifests.get(job_id, [])
 
+    def read_adjustment_inputs(self, record, *, column_ref, contract_uids,
+                               start_date, end_date, max_rows):
+        """Request one frozen roll-input panel through the owning Manager."""
+        return self._rpc(
+            "adjustment_inputs", record.job_id,
+            column_ref=column_ref, contract_uids=contract_uids,
+            start_date=start_date, end_date=end_date, max_rows=max_rows,
+        )["value"]
+
     def source_context(self, record):
         from contextlib import contextmanager
         @contextmanager

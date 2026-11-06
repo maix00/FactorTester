@@ -72,7 +72,7 @@ def test_incremental_nested_signal_align_holds_last_formed_value():
     observed = []
     for minute, close in enumerate([1.0, 2.0, 3.0, 4.0], start=1):
         timestamp = pd.Timestamp(f"2024-01-01 09:0{minute}:00")
-        executor.on_bar(timestamp, {"P1": {"CLOSE_ADJUSTED": close}})
+        executor.on_bar(timestamp, {"P1": {"CLOSE": close}})
         observed.append(executor.on_signal(timestamp)["P1"])
 
     np.testing.assert_allclose(
@@ -104,7 +104,7 @@ def test_incremental_nested_signal_align_resets_cadence_at_session_gap():
         [1.0, 2.0, 3.0, 4.0, 5.0],
         strict=True,
     ):
-        executor.on_bar(timestamp, {"P1": {"CLOSE_ADJUSTED": close}})
+        executor.on_bar(timestamp, {"P1": {"CLOSE": close}})
         observed.append(executor.on_signal(timestamp)["P1"])
 
     np.testing.assert_allclose(
@@ -127,8 +127,8 @@ def test_incremental_factor_supports_category_boolean_mask_leaf():
         products=("P1", "P2"),
     )
     executor.on_bar("2024-01-01", {
-        "P1": {"CLOSE_ADJUSTED": 10.0},
-        "P2": {"CLOSE_ADJUSTED": 30.0},
+        "P1": {"CLOSE": 10.0},
+        "P2": {"CLOSE": 30.0},
     })
 
     result = executor.on_signal("2024-01-01")
@@ -277,7 +277,7 @@ def test_incremental_shared_nested_signal_advances_cadence_once_per_bar():
     observed = []
     for minute, close in enumerate([1.0, 2.0, 3.0, 4.0], start=1):
         timestamp = pd.Timestamp(f"2024-01-01 09:0{minute}:00")
-        executor.on_bar(timestamp, {"P1": {"CLOSE_ADJUSTED": close}})
+        executor.on_bar(timestamp, {"P1": {"CLOSE": close}})
         observed.append(executor.on_signal(timestamp)["P1"])
 
     np.testing.assert_allclose(

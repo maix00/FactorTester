@@ -1,6 +1,10 @@
 """Scalar default transport only. Search evaluation is owned by the Rust Plan."""
+from __future__ import annotations
+
 import numpy as np
-from .core import FactorExpr
+import pandas as pd
+
+from .core import EvaluateContext, FactorExpr
 from .leaf import ConstExpr
 
 def scalar_default(expr: FactorExpr) -> float | None:

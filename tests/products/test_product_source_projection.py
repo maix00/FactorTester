@@ -29,6 +29,7 @@ def test_contract_source_member_projects_contract_catalog_and_data() -> None:
     assert "local_cnfutures_contract_uid_v1" in descriptor["naming_schemes"]
     assert descriptor["product_paths"] == [
         "Product/Futures/CNFutures",
+        "Product/Futures/ContinuousSeries",
         "Product/FuturesContract/CNFuturesContract",
     ]
 

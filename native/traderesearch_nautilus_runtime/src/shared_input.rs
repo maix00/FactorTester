@@ -8,12 +8,16 @@ use nautilus_backtest::{
 use nautilus_core::UnixNanos;
 use nautilus_data::replay::ReplayBatch;
 use nautilus_model::data::{
-    Bar, DataBatch, HasTsInit, InstrumentClose, InstrumentStatus, IntoDataBatch, NautilusDataType,
-    QuoteTick, TradeTick,
+    Bar, CustomData, Data, DataBatch, HasTsInit, InstrumentClose, InstrumentStatus,
+    IntoDataBatch, NautilusDataType, QuoteTick, TradeTick,
 };
 use nautilus_model::python::data::PyNautilusDataType;
 use nautilus_persistence::common::datafusion::cast_record_batch_to_schema;
-use nautilus_serialization::arrow::{DecodeFromRecordBatch, schema_without_identifier_column};
+use nautilus_serialization::arrow::{
+    schema_without_identifier_column, ArrowSchemaProvider, DecodeDataFromRecordBatch,
+    DecodeFromRecordBatch,
+};
+use nautilus_serialization::arrow::custom::CustomDataDecoder;
 use pyo3::{
     exceptions::{PyRuntimeError, PyStopIteration},
     prelude::*,
@@ -31,6 +35,7 @@ struct SharedStream {
     max_events: usize,
     max_batch: usize,
     max_bytes: usize,
+    custom_type_name: Option<String>,
     failed: bool,
 }
 
@@ -93,6 +98,63 @@ impl SharedStream {
         self.total.set(total);
         self.count.set(count);
         Ok(T::into_batch(rows))
+    }
+
+    fn decode_custom(&mut self, input: &MappedIpc) -> anyhow::Result<DataBatch> {
+        anyhow::ensure!(input.len() == 1, "cache publication must contain exactly one batch");
+        let batch = input.batch(0)?;
+        anyhow::ensure!(batch.num_rows() <= self.max_batch, "shared input batch exceeds hard bound");
+        let mut metadata = batch.schema().metadata().clone();
+        let type_name = self
+            .custom_type_name
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("custom input type name is missing"))?;
+        metadata.insert("type_name".to_owned(), type_name.clone());
+        let schema = schema_without_identifier_column(&CustomDataDecoder::get_schema(Some(
+            metadata.clone(),
+        )));
+        let batch = cast_record_batch_to_schema(&batch, &schema)?;
+        let order = schema
+            .fields()
+            .iter()
+            .map(|field| batch.schema().index_of(field.name()))
+            .collect::<Result<Vec<_>, _>>()?;
+        let batch = batch.project(&order)?;
+        let decoded = CustomDataDecoder::decode_data_batch(&metadata, batch)?;
+        let mut rows = decoded
+            .into_iter()
+            .map(|item| match item {
+                Data::Custom(custom) if custom.data.type_name() == type_name => Ok(custom),
+                _ => anyhow::bail!("custom input decoder returned a different data type"),
+            })
+            .collect::<anyhow::Result<Vec<CustomData>>>()?;
+        for row in &rows {
+            let timestamp = row.ts_init().as_u64();
+            anyhow::ensure!(
+                self.previous.is_none_or(|previous| previous <= timestamp),
+                "shared input must be ordered by ts_init"
+            );
+            self.previous = Some(timestamp);
+        }
+        rows.retain(|row| {
+            self.start
+                .is_none_or(|start| row.ts_init().as_u64() >= start)
+                && self.end.is_none_or(|end| row.ts_init().as_u64() <= end)
+        });
+        let count = self
+            .count
+            .get()
+            .checked_add(rows.len())
+            .ok_or_else(|| anyhow::anyhow!("shared input count overflow"))?;
+        let total = self
+            .total
+            .get()
+            .checked_add(rows.len())
+            .ok_or_else(|| anyhow::anyhow!("combined shared input count overflow"))?;
+        anyhow::ensure!(total <= self.max_events, "shared input event budget exceeded");
+        self.total.set(total);
+        self.count.set(count);
+        Ok(CustomData::into_batch(rows))
     }
 
     fn next_input(&mut self) -> anyhow::Result<Option<ReplayBatch>> {
@@ -195,13 +257,16 @@ pub fn replay_shared_inputs(
         );
         let decoders = sources
             .iter()
-            .map(|(kind, _)| -> anyhow::Result<Decoder> {
+            .map(|(kind, _)| -> anyhow::Result<(Decoder, Option<String>)> {
                 Ok(match kind {
-                    NautilusDataType::Bar => SharedStream::decode::<Bar>,
-                    NautilusDataType::QuoteTick => SharedStream::decode::<QuoteTick>,
-                    NautilusDataType::TradeTick => SharedStream::decode::<TradeTick>,
-                    NautilusDataType::InstrumentClose => SharedStream::decode::<InstrumentClose>,
-                    NautilusDataType::InstrumentStatus => SharedStream::decode::<InstrumentStatus>,
+                    NautilusDataType::Bar => (SharedStream::decode::<Bar>, None),
+                    NautilusDataType::QuoteTick => (SharedStream::decode::<QuoteTick>, None),
+                    NautilusDataType::TradeTick => (SharedStream::decode::<TradeTick>, None),
+                    NautilusDataType::InstrumentClose => (SharedStream::decode::<InstrumentClose>, None),
+                    NautilusDataType::InstrumentStatus => (SharedStream::decode::<InstrumentStatus>, None),
+                    NautilusDataType::Custom { type_name } => {
+                        (SharedStream::decode_custom, Some(type_name.clone()))
+                    }
                     other => anyhow::bail!("unsupported shared input event type {other:?}"),
                 })
             })
@@ -212,10 +277,11 @@ pub fn replay_shared_inputs(
             .into_iter()
             .enumerate()
             .map(|(index, (kind, source))| {
+                let (decoder, custom_type_name) = decoders[index].clone();
                 (
                     format!("shared {index} ({kind})"),
                     SharedStream {
-                        decoder: decoders[index],
+                        decoder,
                         source,
                         start,
                         end,
@@ -225,6 +291,7 @@ pub fn replay_shared_inputs(
                         max_events: max_input_events,
                         max_batch: max_chunk_events,
                         max_bytes: max_input_batch_bytes,
+                        custom_type_name,
                         failed: false,
                     },
                 )

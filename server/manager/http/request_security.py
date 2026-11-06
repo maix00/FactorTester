@@ -742,7 +742,7 @@ class RequestSecurityMixin:
         if method == "GET" and (
             path == "/app"
             or path.startswith("/app/")
-            or path.startswith("/research-static/")
+            or path.startswith("/app-static/")
         ):
             # The React shell is public but inert. Its unauthenticated overlay
             # reads the compliance notice and returns 401 from every data API.

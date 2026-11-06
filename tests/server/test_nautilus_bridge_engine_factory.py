@@ -23,6 +23,7 @@ def _plan():
         "start_utc": "2025-04-01T01:00:00Z", "end_utc": "2025-04-02T07:00:00Z",
         "bar_end_timestamps": True, "execution_price_basis": "open",
         "execution_timing": "next_bar_open", "fee_mode": "zero",
+        "factor_mode": "incremental",
         "initial_capital_major": "1000000", "base_currency": "CNY",
         "account_model": "one_account_per_venue",
         "execution_model": "one_backtest_engine_per_run", "shared_market_data": True,
@@ -93,6 +94,7 @@ def _install_nautilus_fakes(monkeypatch):
     backtest.BacktestEngine = _FakeEngine
     config = ModuleType("nautilus_trader.config")
     config.BacktestEngineConfig = lambda **kwargs: kwargs
+    config.DataEngineConfig = lambda **kwargs: kwargs
     execution = ModuleType("nautilus_trader.execution")
     execution.ExecutionEngineConfig = lambda **kwargs: kwargs
     execution_names = (

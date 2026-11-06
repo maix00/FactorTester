@@ -124,6 +124,7 @@ class EvaluateContext(NamedTuple):
     run_result: Optional[Any] = None
     panel_timeline: Optional['PanelTimeline'] = None
     shared_cache_keys: Optional[frozenset[Tuple[Any, ...]]] = None
+    execution_mode: str = "backtest"
 
 
 
@@ -261,6 +262,7 @@ class FactorExpr(ExpressionAnnotations):
         factor_alias: str = "factor",
         products: Sequence['Product'],
         source_freq: DataFreq | str | None = None,
+        execution_mode: str = "backtest",
     ) -> Any:
         """Compile this FactorExpr into a run-scoped incremental executor."""
         from tools.factors.expr.streaming.incremental import (
@@ -277,6 +279,7 @@ class FactorExpr(ExpressionAnnotations):
             self,
             tuple(products),
             source_freq=source_freq,
+            execution_mode=execution_mode,
         )
 
     def evaluate(self, *args, ctx: Optional['EvaluateContext'] = None, **kwargs) -> pd.DataFrame:
@@ -299,6 +302,15 @@ class FactorExpr(ExpressionAnnotations):
                 run_result=kwargs.get('run_result', None),
                 panel_timeline=kwargs.get('panel_timeline', None),
                 shared_cache_keys=kwargs.get('shared_cache_keys', None),
+                execution_mode=kwargs.get('execution_mode', 'backtest'),
+            )
+        execution_mode = getattr(ctx, "execution_mode", "backtest")
+        if execution_mode not in {"backtest", "paper", "live"}:
+            raise ValueError(f"unsupported factor execution mode: {execution_mode!r}")
+        if execution_mode in {"paper", "live"}:
+            raise RuntimeError(
+                f"FactorExpr.evaluate is a historical batch API and cannot calculate "
+                f"{execution_mode} signals; use the incremental Rust factor runtime"
             )
         cache = ctx.cache
         sk = self._structural_key()
@@ -307,12 +319,22 @@ class FactorExpr(ExpressionAnnotations):
         )
         if cacheable and cache is not None and sk in cache:
             return cache[sk]
+        from .rust_plan import (
+            requires_rust_plan, try_evaluate_rust_plan, unsupported_plan_nodes,
+        )
+        rust_required = bool(getattr(self, "_rust_only", False)) or requires_rust_plan(self)
         try:
-            from .rust_plan import try_evaluate_rust_plan
             planned = try_evaluate_rust_plan(self, ctx)
         except Exception:
-            if getattr(self,"_rust_only",False):raise
+            if rust_required:
+                raise
             planned = None
+        if planned is None and rust_required:
+            blockers = unsupported_plan_nodes(self, ctx)
+            details = ", ".join(blockers) if blockers else "Rust planner returned no result"
+            raise RuntimeError(
+                "source-bound factor parameters must execute in Rust; " + details
+            )
         result = planned if planned is not None else self._evaluate(ctx)
         if cacheable and cache is not None:
             cache[sk] = result

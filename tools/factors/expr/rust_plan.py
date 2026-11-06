@@ -11,9 +11,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from tools.data.types import DataFreq, finest_index
+from tools.data.types import DataColumnRef, DataFreq, finest_index
 from .core import EvaluateContext, FactorExpr
-from .leaf import ColumnRef, ConstExpr, CategoryBoolRef
+from .leaf import ColumnAdjustmentExpr, ColumnRef, ConstExpr, CategoryBoolRef
 from .composite import CompositeExpr
 from .rolling import RollingOp, WindowBarsExpr, IntervalBarsExpr, _resolve_windows
 from .conditional import WhereOp
@@ -77,11 +77,30 @@ class _PlanBuilder:
         self.aligned: dict[tuple, _Ref] = {}
         self.products = tuple(ctx.products)
         self.frames = {}
-        for expr in _walk(expressions):
+
+        def collect_input_frames(expr):
+            key = expr._structural_key()
+            if key in self.frames:
+                return
+            if isinstance(expr, ColumnAdjustmentExpr):
+                if _matches_precomputed_adjustment(expr, ctx):
+                    role_values = dict(zip(expr.input_roles, expr.operands[1:]))
+                    collect_input_frames(role_values["bundle_adjusted_data"])
+                return
             if isinstance(expr, ColumnRef):
-                self.frames[expr._structural_key()] = expr._evaluate(ctx)
-            elif getattr(expr,'_rust_frame_input',False) and isinstance(getattr(expr,'frame',None),pd.DataFrame) and not getattr(expr,'_operands',()):
-                self.frames[expr._structural_key()] = expr.frame
+                self.frames[key] = expr._evaluate(ctx)
+                return
+            if (getattr(expr, '_rust_frame_input', False)
+                    and isinstance(getattr(expr, 'frame', None), pd.DataFrame)
+                    and not getattr(expr, '_operands', ())):
+                self.frames[key] = expr.frame
+                return
+            if not isinstance(expr, TermStructureOp):
+                for operand in getattr(expr, '_operands', ()):
+                    collect_input_frames(operand)
+
+        for expression in expressions:
+            collect_input_frames(expression)
         if ctx.panel_timeline is not None:
             index = ctx.panel_timeline.index
         elif self.frames:
@@ -335,7 +354,15 @@ class _PlanBuilder:
         key = expr._structural_key()
         if key in self.memo:
             return self.memo[key]
-        if isinstance(expr, ColumnRef):
+        if isinstance(expr, ColumnAdjustmentExpr):
+            if not _matches_precomputed_adjustment(expr, self.ctx):
+                raise TypeError(
+                    "ColumnAdjustmentExpr requires a Rust adjustment operator "
+                    "unless an exact precomputed backtest column is available"
+                )
+            role_values = dict(zip(expr.input_roles, expr.operands[1:]))
+            result = self.build(role_values["bundle_adjusted_data"])
+        elif isinstance(expr, ColumnRef):
             frame = self.frames[key].reindex(index=self.index, columns=self.products)
             result = self.add('column', params=[self.input(frame.to_numpy(dtype=float).T)])
         elif isinstance(expr, ConstExpr):
@@ -363,8 +390,30 @@ class _PlanBuilder:
             result=self.search(expr)
         elif isinstance(expr, (RollingOp, GroupByScopeOp)):
             children = [self.build(c) for c in expr.operands[expr._data_start:expr._data_start + expr._n_data]]
-            grid, signal = self.common(children)
-            children = [self.align(c, grid) for c in children]
+            dynamic_truncation = isinstance(expr, RollingOp) and any(
+                boundary is not None and not (
+                    isinstance(boundary, ConstExpr)
+                    and isinstance(boundary.value, int)
+                    and not isinstance(boundary.value, bool)
+                )
+                for boundary in (expr.trunc_start, expr.trunc_end)
+            )
+            truncation_refs = []
+            if dynamic_truncation:
+                truncation_refs = [
+                    self.build(boundary)
+                    for boundary in (expr.trunc_start, expr.trunc_end)
+                    if boundary is not None and not (
+                        isinstance(boundary, ConstExpr)
+                        and isinstance(boundary.value, int)
+                        and not isinstance(boundary.value, bool)
+                    )
+                ]
+            all_children = [*children, *truncation_refs]
+            grid, signal = self.common(all_children)
+            all_children = [self.align(c, grid) for c in all_children]
+            children = all_children[:len(children)]
+            truncation_refs = all_children[len(children):]
             session_window = False
             if isinstance(expr, RollingOp):
                 timeline = getattr(self.ctx, "panel_timeline", None)
@@ -410,8 +459,56 @@ class _PlanBuilder:
                 end = float(expr.trunc_end.value) if isinstance(expr.trunc_end, ConstExpr) else -1.0
                 params = [*scope, minimum, float(expr.nan_policy.value == 'propagate'),
                           0.5 if quantile is None else float(quantile), start, end]
-                result = self.add(('rolling:' if isinstance(expr, RollingOp) else 'scope:') + expr.op.removeprefix('rolling_'),
-                                  children, params, grid=grid, signal=signal, columns=children[0].columns)
+                if dynamic_truncation:
+                    if expr._n_data != 1:
+                        raise TypeError('dynamic truncation requires a unary rolling operator')
+                    import json
+
+                    column_nodes = [
+                        {'kind': 'column', 'index': index}
+                        for index in range(1 + len(truncation_refs))
+                    ]
+                    child_offsets = []
+                    ref_index = 1
+                    start_offset = end_offset = -1
+                    for boundary, slot in ((expr.trunc_start, 0), (expr.trunc_end, 1)):
+                        if boundary is None:
+                            child_offsets.append(None)
+                        elif (
+                            isinstance(boundary, ConstExpr)
+                            and isinstance(boundary.value, int)
+                            and not isinstance(boundary.value, bool)
+                        ):
+                            if slot == 0:
+                                start_offset = int(boundary.value)
+                            else:
+                                end_offset = int(boundary.value)
+                            child_offsets.append(None)
+                        else:
+                            child_offsets.append(ref_index)
+                            ref_index += 1
+                    operation = expr.op.removeprefix('rolling_')
+                    rolling_node = {
+                        'kind': 'rolling', 'child': 0, 'window': int(scope[1]),
+                        'op': operation, 'min_periods': int(minimum),
+                        'propagate_nan': expr.nan_policy.value == 'propagate',
+                        'trunc_start': start_offset, 'trunc_end': end_offset,
+                        'trunc_start_child': child_offsets[0],
+                        'trunc_end_child': child_offsets[1],
+                    }
+                    if operation == 'quantile':
+                        rolling_node['quantile'] = float(quantile)
+                    column_nodes.append(rolling_node)
+                    index = self.plan.add_kernel(
+                        json.dumps({'nodes': column_nodes, 'outputs': [len(column_nodes) - 1]},
+                                   allow_nan=False),
+                        [child.id for child in all_children], grid.id,
+                        len(self.products),
+                    )
+                    result = _Ref(index, grid, signal, False, children[0].columns)
+                else:
+                    result = self.add(('rolling:' if isinstance(expr, RollingOp) else 'scope:') + expr.op.removeprefix('rolling_'),
+                                      children, params, grid=grid, signal=signal, columns=children[0].columns)
         elif isinstance(expr, CrossSectionalOp):
             children = [self.build(c) for c in expr.operands]
             grid, signal = self.common(children)
@@ -456,9 +553,15 @@ class _PlanBuilder:
 
 def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> list[pd.DataFrame] | None:
     """Execute once for all products and outputs, sharing repeated subgraphs."""
+    execution_mode = getattr(ctx, "execution_mode", "backtest")
+    if execution_mode in {"paper", "live"}:
+        raise RuntimeError(
+            f"Rust panel plans are historical batch computations and cannot calculate "
+            f"{execution_mode} signals; use the incremental Rust factor runtime"
+        )
     if not expressions or any(isinstance(e, ConstExpr) for e in expressions) or (len(expressions)==1 and isinstance(expressions[0],ColumnRef)):
         return None
-    if any(unsupported_plan_nodes(e) for e in expressions):
+    if any(unsupported_plan_nodes(e, ctx) for e in expressions):
         return None
     builder = _PlanBuilder(ctx, expressions)
     outputs = [builder.build(expr) for expr in expressions]
@@ -477,12 +580,116 @@ def plan_identity(expressions: list[FactorExpr]) -> tuple[tuple, ...]:
     return tuple(node._structural_key() for node in _walk(expressions))
 
 
+def requires_rust_plan(expression: FactorExpr) -> bool:
+    """Prevent source-bound factor inputs from falling back to Python math."""
+    nodes = tuple(_walk([expression]))
+    has_typed_input = any(
+        isinstance(node, ColumnAdjustmentExpr)
+        or isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef)
+        for node in nodes
+    )
+    if not has_typed_input:
+        return False
+    if any(isinstance(node, ColumnAdjustmentExpr) for node in nodes):
+        return True
+    # A bare column read is I/O only; once an operator is present, the complete
+    # expression must compile as one Rust plan or fail closed.
+    return any(not isinstance(node, (ColumnRef, ConstExpr)) for node in nodes)
+
+
+def _matches_precomputed_adjustment(
+    expression: ColumnAdjustmentExpr,
+    ctx: EvaluateContext | None,
+) -> bool:
+    """Allow backtests to reuse a Bundle column only for identical semantics."""
+    if getattr(ctx, "execution_mode", "backtest") != "backtest":
+        return False
+    if dict(expression.policy).get("reuse_source_data") is not True:
+        return False
+    role_values = dict(zip(expression.input_roles, expression.operands[1:]))
+    source = role_values.get("bundle_adjusted_data")
+    if not isinstance(source, ColumnRef) or not isinstance(source.column, DataColumnRef):
+        return False
+    actual = dict(source.column.adjustment)
+    expected = {
+        key: value for key, value in dict(expression.policy).items()
+        if key != "reuse_source_data"
+    }
+    required = {"method", "direction", "price_basis", "anchor"}
+    known = {
+        "state", "method", "direction", "price_basis", "anchor",
+        "ratio_numerator", "ratio_denominator", "provenance", "schema_version",
+    }
+    if (
+        actual.get("state") != "adjusted"
+        or not required.issubset(expected)
+        or set(actual) - known
+        or set(expected) - known
+        or any(not isinstance(expected.get(key), str) or not expected[key].strip()
+               for key in required)
+        or any(str(value) != "1" for value in (
+            actual.get("schema_version", 1), expected.get("schema_version", 1),
+        ))
+    ):
+        return False
+    compared = required | {
+        "ratio_numerator", "ratio_denominator", "provenance",
+    }
+    return all(actual.get(key) == expected.get(key) for key in compared)
+
+
 _PLAN_SUPPORTED = (ColumnRef, ConstExpr, RollingOp, WindowBarsExpr, IntervalBarsExpr, CompositeExpr, WhereOp, ShiftOp,
                    GroupByScopeOp, BarSinceOp, BarDistanceOp, CrossSectionalOp,
                    SignalAlign, CategoryBoolRef, MatchValueRef, ScopeLengthDefault,
                    TermStructureOp)
 
 
-def unsupported_plan_nodes(expression: FactorExpr) -> tuple[str, ...]:
-    return tuple(dict.fromkeys(type(node).__name__ for node in _walk([expression])
-                               if not isinstance(node, _PLAN_SUPPORTED) and not (isinstance(getattr(node,"frame",None),pd.DataFrame) and not getattr(node,"_operands",()))))
+def unsupported_plan_nodes(
+    expression: FactorExpr,
+    ctx: EvaluateContext | None = None,
+) -> tuple[str, ...]:
+    unsupported = []
+    source = getattr(ctx, 'source', None)
+
+    def plan_nodes(root):
+        seen = set()
+
+        def visit(node):
+            key = node._structural_key()
+            if key in seen:
+                return
+            seen.add(key)
+            yield node
+            # Until a Rust adjustment operator exists, retain its nested factor
+            # parameter as one explicit unsupported node. Never let a source
+            # adapter calculate the expression in Python.
+            if (isinstance(node, ColumnAdjustmentExpr)
+                    and not _matches_precomputed_adjustment(node, ctx)):
+                return
+            if isinstance(node, TermStructureOp):
+                return
+            for operand in getattr(node, '_operands', ()):
+                yield from visit(operand)
+
+        yield from visit(root)
+
+    for node in plan_nodes(expression):
+        if isinstance(node, ColumnAdjustmentExpr):
+            if not _matches_precomputed_adjustment(node, ctx):
+                if getattr(ctx, "execution_mode", "backtest") in {"paper", "live"}:
+                    unsupported.append(
+                        "precomputed adjusted Bundle columns are backtest-only; "
+                        "real-time adjustment requires a Rust adjustment operator"
+                    )
+                else:
+                    unsupported.append(
+                        "ColumnAdjustmentExpr requires a Rust adjustment operator"
+                    )
+        elif isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef):
+            if not callable(getattr(source, 'resolve_data_column_ref', None)):
+                unsupported.append("source-bound Bundle DataColumnRef")
+        elif (not isinstance(node, _PLAN_SUPPORTED)
+              and not (isinstance(getattr(node, "frame", None), pd.DataFrame)
+                       and not getattr(node, "_operands", ()))):
+            unsupported.append(type(node).__name__)
+    return tuple(dict.fromkeys(unsupported))

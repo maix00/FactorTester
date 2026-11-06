@@ -60,6 +60,13 @@ EXACT_PATH_TESTS = {
     "environment.yml": ("tests/scripts/test_nautilus_extension_build.py",),
     "scripts/test.sh": ("tests/scripts/test_nautilus_extension_build.py",),
     "scripts/build_nautilus_extension.sh": ("tests/scripts/test_nautilus_extension_build.py",),
+    "scripts/xpert-chatkit/build.py": (
+        "tests/scripts/test_xpert_chatkit.py",
+        "tests/server/test_asset_bundles.py",
+    ),
+    "scripts/chart-workbench/vendor_lightweight_charts.py": (
+        "tests/server/test_asset_bundles.py",
+    ),
     "server/services/nautilus_bridge/version.py": (
         "tests/server/test_nautilus_bridge_version.py",
     ),
@@ -213,51 +220,6 @@ EXACT_PATH_TESTS = {
     "server/modules/nautilus_workbench/__init__.py": (
         "tests/server/test_nautilus_manager_preview.py",
     ),
-    "server/manager/web/workbench/backtest-group-form.js": (
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_backtest_group_forms_mount_shared_picker_elements",
-    ),
-    "server/manager/web/workbench/backtest-groups.js": (
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_backtest_strategy_surfaces_follow_backend_adapter_and_selection_contract",
-    ),
-    "server/manager/web/workbench/strategy-binding-panel.js": (
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_strategy_binding_panel_only_routes_library_strategies_to_venues",
-        "tests/js/test_strategy_binding_venues.js",
-    ),
-    "server/manager/web/workbench/nautilus-configuration.js": (
-        "tests/scripts/test_nautilus_config_review.py",
-    ),
-    "server/manager/web/workbench/test-settings.js": (
-        "tests/scripts/test_nautilus_config_review.py",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_manifest_matches_html_script_order_and_files",
-    ),
-    "server/manager/web/workbench/test-configuration.js": (
-        "tests/scripts/test_nautilus_config_review.py",
-    ),
-    "server/manager/web/module-manifest.json": (
-        "tests/scripts/test_nautilus_config_review.py",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_manifest_matches_html_script_order_and_files",
-    ),
-    "server/manager/web/styles/workbench-settings.css": (
-        "tests/scripts/test_nautilus_config_review.py",
-    ),
-    "server/manager/web/styles/workbench.css": (
-        "tests/scripts/test_nautilus_config_review.py",
-    ),
-    "server/manager/web/trading/workbench.js": (
-        "tests/scripts/test_nautilus_trading_workbench.py",
-    ),
-    "server/manager/web/trading/workbench.css": (
-        "tests/scripts/test_nautilus_trading_workbench.py",
-    ),
-    "server/manager/web/jobs/artifacts.js": (
-        "tests/scripts/test_nautilus_report_viewer.py",
-    ),
-    "server/manager/web/jobs/job-artifact-viewers.js": (
-        "tests/scripts/test_nautilus_report_viewer.py",
-    ),
-    "server/manager/web/test-modules/backtest/results/view.js": (
-        "tests/scripts/test_nautilus_report_viewer.py",
-    ),
     "server/manager/http/job_list_routes.py": (
         "tests/server/test_nautilus_report_route.py",
     ),
@@ -295,38 +257,91 @@ EXACT_PATH_TESTS = {
     ),
     "tools/testers/settings/applications.py": (
         "tests/backtest/test_setting_surfaces.py",
+        "tests/server/test_configuration_editor_schema.py",
+        "tests/backtest/native/test_effective_runtime_settings.py",
+    ),
+    "tools/testers/settings/resolver.py": (
+        "tests/backtest/test_setting_registry.py",
+        "tests/backtest/native/test_effective_runtime_settings.py",
+        "tests/server/test_group_research_run_module.py",
+        "tests/server/test_run_group_test_core.py",
+    ),
+    "tools/testers/settings/__init__.py": (
+        "tests/backtest/test_setting_registry.py",
+        "tests/backtest/test_setting_surfaces.py",
+        "tests/server/test_configuration_editor_schema.py",
+    ),
+    "server/manager/web/assets.py": (
+        "tests/server/test_asset_bundles.py",
+    ),
+    "server/manager/http/core_get_routes.py": (
+        "tests/server/test_asset_bundles.py",
+        "tests/server/test_response_compression.py",
+    ),
+    "server/manager/http/request_security.py": (
+        "tests/server/test_asset_bundles.py",
+        "tests/server/test_public_client_access_policy.py",
     ),
     "server/services/nautilus_bridge/capabilities.py": (
         "tests/server/test_nautilus_source_capabilities.py",
+        "tests/server/test_bundle_data_column_declarations.py",
+    ),
+    "server/services/nautilus_bridge/__init__.py": (
+        "tests/server/test_nautilus_bridge_extension_surface.py",
+        "tests/server/test_nautilus_bridge_config.py",
+    ),
+    "server/services/nautilus_bridge/adjustment_inputs.py": (
+        "tests/server/test_nautilus_bridge_adjustment_inputs.py",
+        "tests/server/test_execution_adjustment_inputs.py",
+    ),
+    "server/services/nautilus_bridge/catalog_plan.py": (
+        "tests/server/test_nautilus_catalog_plan.py",
+        "tests/server/test_nautilus_catalog_staging.py",
+        "tests/server/test_nautilus_bridge_catalog.py",
+        "tests/server/test_nautilus_strategy_runspec.py",
+    ),
+    "server/services/nautilus_bridge/factor_execution.py": (
+        "tests/server/test_nautilus_bridge_factor_stream.py",
+        "tests/server/test_nautilus_strategy_backtest.py",
+        "tests/factors/test_alpha_factor_public_api.py",
+        "tests/factors/test_rust_plan.py",
+    ),
+    "server/services/nautilus_bridge/shared_inputs.py": (
+        "tests/server/test_nautilus_bridge_shared_inputs.py",
+        "tests/server/test_nautilus_bridge_factor_stream.py",
+        "tests/factors/test_alpha_plan_bundle_adjustment.py",
+        "tests/factors/test_bundle_data_column_refs.py",
+    ),
+    "server/services/nautilus_bridge/term_curve_data.py": (
+        "tests/factors/test_generic_term_curve_batch.py",
+        "tests/server/test_nautilus_bridge_data_contract.py",
     ),
     "server/services/nautilus_bridge/source_registry.py": (
         "tests/server/test_nautilus_source_registry.py",
         "tests/server/test_nautilus_source_declarations.py",
+        "tests/server/test_bundle_data_column_declarations.py",
+    ),
+    "traderesearch_data/bundles.py": (
+        "tests/server/test_bundle_data_column_declarations.py",
+        "tests/server/test_source_bundle_manifests.py",
+    ),
+    "traderesearch_data/__init__.py": (
+        "tests/server/test_bundle_data_column_declarations.py",
+        "tests/server/test_source_bundle_manifests.py",
+    ),
+    "sources/Local/bundle.json": (
+        "tests/server/test_bundle_data_column_declarations.py",
+        "tests/server/test_source_bundle_manifests.py",
     ),
     "tests/nautilus_source_fixture.py": (
         "tests/server/test_nautilus_source_registry.py",
         "tests/server/test_nautilus_source_declarations.py",
     ),
-    "tests/scripts/fixtures/nautilus_source_overlay.js": (
-        "tests/scripts/test_nautilus_source_overlay.py",
-    ),
     "server/services/product_catalog_projection.py": (
         "tests/products/test_product_source_projection.py",
     ),
-    "server/manager/web/catalog/source-list.js": (
-        "tests/scripts/test_nautilus_source_overlay.py",
-    ),
     "server/manager/http/job_proxy_routes.py": (
         "tests/server/test_nautilus_preview_routes.py",
-    ),
-    "server/manager/web/catalog/source-family-detail.js": (
-        "tests/scripts/test_nautilus_source_overlay.py",
-    ),
-    "server/manager/web/workbench/object-overlay.js": (
-        "tests/scripts/test_nautilus_source_overlay.py",
-    ),
-    "server/manager/web/styles/app.css": (
-        "tests/scripts/test_nautilus_source_overlay.py",
     ),
     "sources/LocalCNFutures/CNFutures.py": (
         "tests/server/test_nautilus_source_registry.py",
@@ -337,6 +352,26 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_source_registry.py",
         "tests/server/test_nautilus_source_declarations.py",
         "tests/products/test_product_source_projection.py",
+    ),
+    "sources/LocalCNFutures/nautilus_catalog.py": (
+        "tests/server/test_local_cnfutures_series_catalog.py",
+        "tests/server/test_nautilus_catalog_staging.py",
+        "tests/server/test_nautilus_bridge_catalog.py",
+        "tests/server/test_source_bundle_manifests.py",
+        "tests/products/test_product_source_projection.py",
+    ),
+    "tools/data/types/__init__.py": (
+        "tests/factors/test_bundle_data_column_refs.py",
+        "tests/factors/test_adjusted_data_column_composition.py",
+        "tests/server/test_bundle_data_column_declarations.py",
+        "tests/server/test_product_market_data_projections.py",
+    ),
+    "tools/data/types/product_ts_data_col.py": (
+        "tests/factors/test_bundle_data_column_refs.py",
+        "tests/factors/test_adjusted_data_column_composition.py",
+        "tests/server/test_bundle_data_column_declarations.py",
+        "tests/server/test_product_market_data_projections.py",
+        "tests/server/test_nautilus_catalog_staging.py",
     ),
     "sources/registry.py": (
         "tests/server/test_nautilus_source_registry.py",
@@ -352,6 +387,49 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_source_registry.py",
         "tests/server/test_nautilus_source_declarations.py",
         "tests/products/test_product_source_projection.py",
+    ),
+    "server/jobs/dispatch/node_market.py": (
+        "tests/server/test_execution_node_market.py",
+        "tests/server/test_job_dispatch_preflight.py",
+        "tests/server/test_job_dispatch_executors.py",
+    ),
+    "server/jobs/dispatch/node_service.py": (
+        "tests/server/test_execution_node_transport.py",
+        "tests/server/test_job_dispatch_executors.py",
+    ),
+    "server/jobs/dispatch/remote.py": (
+        "tests/server/test_execution_node_transport.py",
+        "tests/server/test_job_dispatch_executors.py",
+        "tests/server/test_job_dispatch_celery.py",
+    ),
+    "server/manager/http/catalog_routes.py": (
+        "tests/server/test_manager_catalog_installed_bundles.py",
+        "tests/server/test_product_market_data_projections.py",
+        "tests/server/test_product_path_selection_series.py",
+        "tests/server/test_product_tree_bounded_projection.py",
+        "tests/server/test_product_tree_page_index.py",
+    ),
+    "server/manager/http/federation/public_data.py": (
+        "tests/server/test_federated_public_data.py",
+        "tests/server/test_nautilus_bridge_adjustment_inputs.py",
+    ),
+    "server/manager/services/execution_adjustments.py": (
+        "tests/server/test_execution_adjustment_inputs.py",
+        "tests/server/test_nautilus_bridge_adjustment_inputs.py",
+    ),
+    "server/modules/single_factor_test/execution_nodes.py": (
+        "tests/server/test_execution_node_data_columns.py",
+        "tests/server/test_execution_node_market.py",
+        "tests/server/test_bundle_data_column_declarations.py",
+    ),
+    "tools/parameters/DataColumnParam.py": (
+        "tests/factors/test_bundle_data_column_refs.py",
+        "tests/server/test_bundle_data_column_declarations.py",
+        "tests/server/test_nautilus_bridge_catalog.py",
+    ),
+    "traderesearch_data/nautilus.py": (
+        "tests/server/test_nautilus_source_registry.py",
+        "tests/server/test_nautilus_source_declarations.py",
     ),
     "server/manager/http/strategy_library_routes.py": (
         "tests/server/test_strategy_library.py",
@@ -373,50 +451,6 @@ EXACT_PATH_TESTS = {
     ),
     "server/manager/storage/account_domain/strategy_sync.py": (
         "tests/server/test_strategy_catalog_sync.py",
-    ),
-    "server/manager/web/app/coordinator.js": (
-        "tests/js/test_route_dispatch_nav.js",
-    ),
-    "server/manager/web/app/navigation.js": (
-        "tests/js/test_route_dispatch_nav.js",
-        "tests/js/test_tab_nav_highlight.js",
-    ),
-    "server/manager/web/app/route-dispatch.js": (
-        "tests/js/test_route_dispatch_nav.js",
-    ),
-    "server/manager/web/app/webmcp.js": (
-        "tests/js/test_app_shell_startup.js",
-    ),
-    "server/manager/web/catalog/strategy-library-list.js": (
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_strategy_list_keeps_compact_batch_and_inline_name_interactions",
-    ),
-    "server/manager/web/catalog/strategy-library-runtime.js": (
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_strategy_list_keeps_compact_batch_and_inline_name_interactions",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_strategy_binding_panel_only_routes_library_strategies_to_venues",
-    ),
-    "tests/scripts/test_worktree_manager_web_manifest.py": (
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_manifest_matches_html_script_order_and_files",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_backtest_strategy_surfaces_follow_backend_adapter_and_selection_contract",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_backtest_group_forms_mount_shared_picker_elements",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_strategy_binding_panel_only_routes_library_strategies_to_venues",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_test_workbench_defers_catalog_data_until_needed",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_strategy_list_keeps_compact_batch_and_inline_name_interactions",
-    ),
-    "tests/scripts/fixtures/backtest_group_form.js": (
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_backtest_group_forms_mount_shared_picker_elements",
-    ),
-    "tests/scripts/fixtures/backtest_group_surfaces.js": (
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_backtest_strategy_surfaces_follow_backend_adapter_and_selection_contract",
-        "tests/scripts/test_worktree_manager_web_manifest.py::test_strategy_binding_panel_only_routes_library_strategies_to_venues",
-    ),
-    "tests/scripts/fixtures/nautilus_config_review.js": (
-        "tests/scripts/test_nautilus_config_review.py",
-    ),
-    "tests/scripts/fixtures/nautilus_report_viewer.js": (
-        "tests/scripts/test_nautilus_report_viewer.py",
-    ),
-    "tests/scripts/fixtures/nautilus_trading_workbench.js": (
-        "tests/scripts/test_nautilus_trading_workbench.py",
     ),
     "server/services/factor_strategy_templates.py": (
         "tests/server/test_strategy_library.py",
@@ -471,6 +505,9 @@ FACTOR_PLAN_TESTS = (
 )
 for _path in (
     "tools/factors/alpha_plan.py",
+    "tools/factors/FactorExpr.py",
+    "tools/factors/__init__.py",
+    "tools/factors/expr/__init__.py",
     "tools/factors/expr/rust_plan.py",
     "tools/factors/expr/groupby_scope_eval.py",
     "tools/factors/expr/timeline.py",
@@ -478,6 +515,10 @@ for _path in (
     "vendor/py-alpha-lib/py-binding/python/alpha/factor/plan.py",
     "vendor/py-alpha-lib/py-binding/python/alpha/factor/scope.py",
     "tools/factors/expr/rolling.py",
+    "tools/factors/expr/rolling_arg_extrema.py",
+    "tools/factors/expr/rolling_regression.py",
+    "tools/factors/expr/window_semantics.py",
+    "tools/factors/factor_param_resolution.py",
     "tools/factors/expr/streaming/rust_incremental.py",
     "tools/factors/expr/streaming/incremental.py",
     "tools/factors/expr/streaming/__init__.py",
@@ -510,6 +551,17 @@ for _path in (
     "vendor/py-alpha-lib/alpha-algo/examples/bench_window_memory.rs",
 ):
     EXACT_PATH_TESTS[_path] = FACTOR_PLAN_TESTS
+EXACT_PATH_TESTS["tools/factors/evaluation/batch.py"] = (
+    "tests/factors/test_ic_batch_evaluation.py",
+    "tests/factors/test_ic_batch_release.py",
+    "tests/server/test_factor_evaluation_frozen_input.py",
+)
+EXACT_PATH_TESTS["tools/factors/factor_param_resolution.py"] = (
+    *FACTOR_PLAN_TESTS,
+    "tests/server/test_factor_param_resolver.py",
+    "tests/server/test_factor_param_dependency_ref_resolution.py",
+    "tests/server/test_factor_param_resolution_caching.py",
+)
 # Alpha is now a gitlink. Legacy paths remain mapped only for removal diffs.
 ALPHA_RUNTIME_TESTS = (*FACTOR_PLAN_TESTS,
     "tests/scripts/test_nautilus_extension_build.py",
@@ -551,8 +603,7 @@ for _path in (
     EXACT_PATH_TESTS[_path] = LATEX_QUERY_TESTS
 for _path in (
     "server/modules/shared/factor_preview_latex.py", "server/modules/factors/formula.py",
-    "server/modules/factors/__init__.py", "server/manager/web/catalog/factor-detail-shared.js",
-    "server/manager/web/catalog/factor-editor.js", "tests/scripts/fixtures/factor_preview_latex_probe.js",
+    "server/modules/factors/__init__.py",
 ):
     EXACT_PATH_TESTS[_path] = ("tests/server/test_alpha_formula_preview.py",
         "tests/scripts/test_factor_preview_latex_consistency.py")
@@ -660,18 +711,9 @@ for _path in (
         "tests/server/test_client_server_research_import.py",
         "tests/server/test_client_local_report_publication.py",
     )
-for _path in (
-    "apple/Sources/Networking/ManagerSessionTokenStore.swift",
-    "apple/Tests/ManagerSessionTokenMigrationTests.swift",
-    "apple/Sources/Services/ManagerDeviceKeyStore.swift",
-    "apple/Tests/ManagerDeviceKeyMigrationTests.swift",
-):
-    EXACT_PATH_TESTS[_path] = ("tests/scripts/test_native_session_restore.py",)
 for _path in ("apple/Sources/Networking/ManagerSessionTokenStore.swift",
-              "apple/Tests/ManagerSessionTokenMigrationTests.swift",
               "tests/fixtures/manager_session_token_isolation.swift"):
-    EXACT_PATH_TESTS[_path] = ("tests/scripts/test_native_session_restore.py",
-                               "tests/release/test_manager_session_token_isolation.py")
+    EXACT_PATH_TESTS[_path] = ("tests/release/test_manager_session_token_isolation.py",)
 EXACT_PATH_TESTS["tools/factors/alpha_plan.py"] = (*FACTOR_PLAN_TESTS,"tests/server/test_nautilus_strategy_runspec.py")
 EXACT_PATH_TESTS[".gitmodules"] = ("tests/scripts/test_nautilus_extension_build.py",)
 EXACT_PATH_TESTS["scripts/test_alpha_nautilus_adapter.py"] = ("tests/scripts/test_nautilus_extension_build.py",)
@@ -712,7 +754,15 @@ PREFIX_PATH_TESTS = {
     "native/traderesearch_nautilus_runtime/": ALPHA_RUNTIME_TESTS,
     "native/nautilus_factor_bridge/": ALPHA_RUNTIME_TESTS,
     "web/app/": ("tests/release/test_configuration_editor_frontend.py",),
-    "static/vendor/web-app/": ("tests/release/test_configuration_editor_frontend.py",),
+    "server/manager/web/": ("tests/server/test_asset_bundles.py",),
+    "static/vendor/web-app/compat/": (
+        "tests/server/test_asset_bundles.py",
+        "tests/js/test_compat_module_loader.js",
+    ),
+    "static/vendor/web-app/": (
+        "tests/server/test_asset_bundles.py",
+        "tests/release/test_configuration_editor_frontend.py",
+    ),
     "tools/testers/backtest/engines/factors/": (
         "tests/factors/test_factor_expr_incremental.py",
         "tests/factors/test_groupby_scope_derived_missing.py",

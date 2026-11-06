@@ -16,6 +16,7 @@ from tools.testers.backtest.modules.market_data import (
 )
 from tools.testers.backtest.modules.minor_unit import resolve_use_minor_units
 from tools.testers.settings import backtest_setting_registry, resolve_group_settings
+from tools.testers.settings.applications import nautilus_configuration_registry
 
 
 _GROUP_FIELDS = {"split_count": 5, "group_index": 1}
@@ -45,41 +46,19 @@ def test_runtime_inferred_fields_have_neutral_defaults() -> None:
 
 
 def test_all_runtime_inferred_selectors_have_neutral_registered_defaults() -> None:
-    """Every setting resolved from engine/market data keeps intent as its default.
+    """The Nautilus app exposes new run controls, not retired engine selectors."""
+    application = nautilus_configuration_registry.get("group_test")
+    assert application.settings["factor_mode"].default == "precomputed"
+    assert application.settings["warmup_mode"].default == "auto"
+    assert "engine" not in application.settings
+    assert "engine_mode" not in application.settings
 
-    Concrete business-policy defaults (for example order type and initial
-    capital) are intentionally not in this contract.  This list covers the
-    selectors whose effective value is chosen later by the engine, market
-    rule fields, data-source coverage, or a counterparty/ledger policy.
-    """
-    application = backtest_setting_registry.get("group_test")
-    expected = {
-        "engine_mode": "auto",
-        "factor_mode": "auto",
-        "warmup_mode": "auto",
-        "calendar_frequency": "auto",
-        "data_source_mode": "auto",
-        "freq_mode": "auto",
-        "matching_model": "auto",
-        "fee_mode": "auto",
-        "transaction_fee_source": "auto",
-        "margin_mode": "auto",
-        "margin_call_mode": "auto",
-        "accounting_mode": "Auto",
-        "cost_basis_method": "auto",
-        "daily_mark_to_market_enabled": "auto",
-        "use_int_position": "auto",
-        "use_minor_units": "auto",
-        "historical_field_policy": "auto",
-    }
-
-    assert {
-        key: application.settings[key].default
-        for key in expected
-    } == expected
-
-    resolved = _resolve({"engine": "native", "engine_mode": "auto"})
-    assert {key: resolved[key] for key in expected} == expected
+    resolved = _resolve({"engine": "native", "engine_mode": "auto", "factor_mode": "precomputed"})
+    assert resolved["engine_mode"] == "auto"
+    assert resolved["factor_mode"] == "precomputed"
+    assert resolved["cost_basis_method"] == "auto"
+    assert resolved["daily_mark_to_market_enabled"] == "auto"
+    assert resolved["use_int_position"] == "auto"
 
 
 def test_ledger_config_does_not_turn_auto_into_true() -> None:

@@ -10,6 +10,7 @@ from server.jobs.dispatch.contract import DispatchMessage
 from server.jobs.models import JobRecord
 from server.jobs.states import JobStatus
 from server.services.nautilus_bridge.job_executor import (
+    NAUTILUS_BACKTEST_RUNNER_PATH,
     NautilusJobExecutor,
     NautilusJobValidationError,
 )
@@ -31,7 +32,7 @@ class _Context:
         return True
 
 
-def _job(*, runner_path="server.modules.single_factor_test.process_runners:run_group"):
+def _job(*, runner_path=NAUTILUS_BACKTEST_RUNNER_PATH):
     run_spec = {"run_spec_version": 10}
     job_spec = {"_owner": "owner", "run_spec": run_spec}
     plan = {"plan_version": 1, "kind": "backtest"}

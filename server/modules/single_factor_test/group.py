@@ -75,7 +75,6 @@ from tools.products.product_utils import product_display_name
 from tools.testers.settings import backtest_setting_registry
 from tools.testers.settings.resolver import resolve_group_settings
 from tools.testers.backtest.modules.registry import GroupTestModuleRegistry
-from . import sft_bp
 import server.services.page_runtime as runtime_state
 from server.services.session_runtime import current_user, current_user_obj
 from server.modules.shared.price_data_helpers import to_epoch_ms
@@ -1692,7 +1691,6 @@ def _request_has_group_job_selector(data: dict[str, Any]) -> bool:
     )
 
 
-@sft_bp.route('/get_group_snapshot', methods=['POST'])
 def get_group_snapshot():
     """获取某个时刻各分组的产品列表及与上一时刻的进出变化。
     
@@ -1860,7 +1858,6 @@ def get_group_snapshot():
         return jsonify({'success': False, 'error': str(e), 'traceback': traceback.format_exc()})
 
 
-@sft_bp.route('/get_group_order_flow', methods=['POST'])
 def get_group_order_flow():
     """Return order lifecycle trace for one group from the latest event run."""
     data = request.get_json() or {}
@@ -2538,7 +2535,6 @@ def _event_group_ranking_detail(
     return build_group_ranking_detail(aligned.to_numpy(), list(aligned.index))
 
 
-@sft_bp.route('/get_group_detail', methods=['POST'])
 def get_group_detail():
     """Return first-phase detail analytics for one group from the latest run."""
     data = request.get_json() or {}
@@ -2576,7 +2572,6 @@ def get_group_detail():
 
 
 
-@sft_bp.route('/get_group_ranking_detail', methods=['POST'])
 def get_group_ranking_detail():
     """Return second-phase whole-test ranking analytics from the latest run."""
     data = request.get_json() or {}
@@ -2618,7 +2613,6 @@ def get_group_ranking_detail():
         return jsonify({'success': False, 'error': str(e), 'traceback': traceback.format_exc()})
 
 
-@sft_bp.route('/get_product_path_selection_session_info', methods=['POST'])
 def get_product_path_selection_session_info():
     """返回产品路径选择运行摘要信息（供第3层策略通知表格使用）。
 

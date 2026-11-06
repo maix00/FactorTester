@@ -55,7 +55,7 @@ def _field_schema(setting: Any, *, english: bool) -> dict[str, Any]:
 
 
 def configuration_editor_contract(*, locale: str = "zh") -> dict[str, Any]:
-    from .applications import backtest_setting_registry
+    from .applications import backtest_setting_registry, nautilus_configuration_registry
 
     english = locale.startswith("en")
     applications = {"backtest": "group_test", "ic": "ic_test",
@@ -64,7 +64,11 @@ def configuration_editor_contract(*, locale: str = "zh") -> dict[str, Any]:
     analyses: dict[str, Any] = {}
     catalog = []
     for kind, application in applications.items():
-        app = backtest_setting_registry.get(application)
+        app = (
+            nautilus_configuration_registry.get(application)
+            if kind == "backtest"
+            else backtest_setting_registry.get(application)
+        )
         properties = {}
         for key, setting in app.settings.items():
             if setting.execution_policy != "include" or setting.adapter_managed:

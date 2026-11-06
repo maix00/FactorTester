@@ -122,7 +122,7 @@ def build_backtest_engine(
         )
 
     from nautilus_trader.backtest import BacktestEngine
-    from nautilus_trader.config import BacktestEngineConfig
+    from nautilus_trader.config import BacktestEngineConfig, DataEngineConfig
     from nautilus_trader.execution import (
         BestPriceFillModel,
         CappedOptionFeeModel,
@@ -177,6 +177,9 @@ def build_backtest_engine(
     engine = BacktestEngine(config=BacktestEngineConfig(
         trader_id=TraderId.from_str(trader_id),
         exec_engine=execution_config,
+        # Keep internally aggregated continuous Bars aligned to actual source
+        # events across trading-session gaps.
+        data_engine=DataEngineConfig(time_bars_build_with_no_updates=False),
     ))
     try:
         for name, config in venues.items():

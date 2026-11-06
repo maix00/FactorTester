@@ -21,7 +21,7 @@ def _ctx(values):
 
 def test_alpha_factor_public_api_evaluates_without_factortester_objects():
     values = np.arange(20, dtype=float)
-    expression = ColumnRef('CLOSE').rolling(3).mean()
+    expression = ColumnRef('CLOSE').rolling(3).semantics(min_periods=1).mean()
     result = expression.evaluate(_ctx(values))
     expected = pd.Series(values).rolling(3, min_periods=1).mean().to_numpy()
     np.testing.assert_allclose(result['A'].to_numpy(), expected)
@@ -31,7 +31,9 @@ def test_alpha_factor_public_api_supports_parameters_and_composition():
     parameter = TypeParam('N', default_value=3, typ=int)
     resolved = ParamRef(parameter).resolve()
     assert resolved.value == 3
-    expression = (ColumnRef('CLOSE').rolling(3).mean() + 1.0).shift(1)
+    expression = (
+        ColumnRef('CLOSE').rolling(3).semantics(min_periods=1).mean() + 1.0
+    ).shift(1)
     result = expression.evaluate(_ctx(np.arange(10, dtype=float)))
     assert np.isnan(result['A'].iloc[0])
     assert result['A'].iloc[1] == 1.0
@@ -49,7 +51,7 @@ def test_alpha_factor_window_semantics():
         .mean()
         .evaluate(ctx)['A'].to_numpy()
     )
-    np.testing.assert_allclose(default, [1.0, np.nan, np.nan, 3.5], equal_nan=True)
+    np.testing.assert_allclose(default, [np.nan, np.nan, np.nan, 3.5], equal_nan=True)
     np.testing.assert_allclose(skip, [1.0, 1.0, 3.0, 3.5])
 
 
@@ -158,7 +160,10 @@ def test_alpha_factor_incremental_plan_uses_shared_rust_kernel():
 
     close = ColumnRef('CLOSE')
     plan = IncrementalFactorPlan(
-        {'mean': close.rolling(2).mean(), 'sum': close.rolling(2).sum()},
+        {
+            'mean': close.rolling(2).semantics(min_periods=1).mean(),
+            'sum': close.rolling(2).semantics(min_periods=1).sum(),
+        },
         ('A',),
     )
     assert plan.update([1.0]) == {'mean': {'A': 1.0}, 'sum': {'A': 1.0}}
@@ -475,7 +480,7 @@ def test_alpha_factor_ema_executes_in_rust_kernel():
     import json
     from alpha import FactorPlanState
 
-    spec = ColumnRef('CLOSE').rolling(3).ema().to_plan_spec()
+    spec = ColumnRef('CLOSE').rolling(3).semantics(min_periods=1).ema().to_plan_spec()
     state = FactorPlanState(json.dumps(spec), 1)
     values = [float(state.update(np.array([value]))[0]) for value in (1.0, 3.0, 5.0)]
     assert values[0] == 1.0

@@ -121,9 +121,11 @@ def _preload(
     start_dt: Any, end_dt: Any, warmup_window: Any,
 ) -> dict[Any, pd.DataFrame]:
     from tools.data.views.ProductDataView import ProductDataView
+    from tools.data.types import DataColumn
 
     columns = sorted({
         ref.column.name for factor in factors for ref in factor._expr.column_refs
+        if isinstance(ref.column, DataColumn)
     })
     if not columns:
         return {}

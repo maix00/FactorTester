@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from decimal import Decimal
+from dataclasses import replace
 from itertools import islice
 from pathlib import Path
 
@@ -12,12 +13,14 @@ import pytest
 
 from server.services.nautilus_bridge.catalog import (
     load_catalog_settlement_records, stage_contract_daily_catalog,
-    stage_contract_minute_catalog,
+    stage_contract_minute_catalog, stage_signal_minute_catalog,
+    SignalCatalogWriteRequest, stage_signal_minute_catalog_group,
 )
 from server.services.nautilus_bridge.market_data import (
     FuturesContractSpec,
     iter_minute_bars,
 )
+from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
 from tests.nautilus_runtime import require_nautilus
 from tests.nautilus_source_fixture import resolved_contract_minute_source
 
@@ -93,6 +96,103 @@ def test_real_three_bar_native_catalog_readback_and_receipt(
             start_ns=bars[0].clock.interval_end_ns,
             end_ns=bars[-1].clock.interval_end_ns,
         )
+
+
+@pytest.mark.parametrize(("code", "month"), [("T", "2403"), ("TL", "2406")])
+def test_real_signal_catalog_preserves_source_ordinal_and_clock(tmp_path, code, month):
+    from dataclasses import replace
+
+    require_nautilus()
+    source = ROOT / f"data_mink_product/CFFEX_F_{code}_{month}.parquet"
+    if not source.is_file():
+        pytest.skip("read-only local T/TL source unavailable")
+    bars = [replace(bar, continuous_product=(
+        f"Product/Futures/CNFutures/_products/{code}.CFE/"
+        "_series/primary_causal_back_adjusted"
+    )) for bar in islice(iter_minute_bars(source, batch_size=2), 3)]
+    target = tmp_path / f"signal-{code}"
+    receipt = stage_signal_minute_catalog(
+        source, target,
+        signal_product_ref=f"Local/LocalCNFuturesMIN1@1/{code}/causal",
+        series_ref=bars[0].continuous_product,
+        price_basis="causal_back_adjusted", bars=iter(bars),
+        max_bars=3, batch_bars=2, bundle_id="Local", bundle_version="1",
+        bundle_fingerprint="sha256:" + "a" * 64, member_id="LocalCNFuturesMIN1",
+    )
+    expected_clock = hashlib.sha256()
+    for bar in bars:
+        expected_clock.update(bar.clock.interval_end_ns.to_bytes(8, "big", signed=True))
+    assert receipt.selected_count == len(bars)
+    assert receipt.source_ordinal_start == bars[0].row_number - 1
+    assert receipt.selected_clock_sha256 == expected_clock.hexdigest()
+    assert sum(item["bar_count"] for item in receipt.session_summaries) == len(bars)
+    assert not hasattr(receipt, "contract_uid")
+    from nautilus_trader.persistence import ParquetDataCatalog
+    catalog = ParquetDataCatalog(str(target))
+    assert len(catalog.query_bars(identifiers=[receipt.bar_type])) == len(bars)
+
+
+def test_real_signal_catalog_group_stages_two_bases_from_one_source(tmp_path):
+    require_nautilus()
+    pytest.importorskip("pyarrow")
+    from nautilus_trader.persistence import ParquetDataCatalog
+
+    source = ROOT / "data_mink_product/CFFEX_F_T_2403.parquet"
+    if not source.is_file():
+        pytest.skip("read-only local T source unavailable")
+    raw_bars = list(islice(iter_minute_bars(source, batch_size=2), 3))
+    assert len(raw_bars) == 3
+    raw_ref = "Product/Futures/ContinuousSeries/_products/T.CFE::primary_raw"
+    causal_ref = (
+        "Product/Futures/ContinuousSeries/_products/"
+        "T.CFE::primary_causal_back_adjusted"
+    )
+    rows = []
+    for bar in raw_bars:
+        raw = replace(bar, continuous_product=raw_ref)
+        causal = replace(
+            bar, continuous_product=causal_ref,
+            open=bar.open * 2, high=bar.high * 2,
+            low=bar.low * 2, close=bar.close * 2,
+        )
+        rows.append((raw, causal))
+    raw_target, causal_target = tmp_path / "raw", tmp_path / "causal"
+    requests = (
+        SignalCatalogWriteRequest(
+            raw_target, "node/Local/minute/primary_raw", raw_ref, "raw",
+            bundle_id="Local", bundle_version="1",
+            bundle_fingerprint="sha256:" + "a" * 64,
+            member_id="LocalCNFuturesMIN1",
+            adjustment_policy=ContinuousAdjustmentPolicy.raw(),
+        ),
+        SignalCatalogWriteRequest(
+            causal_target, "node/Local/minute/primary_causal", causal_ref,
+            "causal_back_adjusted", bundle_id="Local", bundle_version="1",
+            bundle_fingerprint="sha256:" + "a" * 64,
+            member_id="LocalCNFuturesMIN1",
+            adjustment_policy=ContinuousAdjustmentPolicy.causal(),
+        ),
+    )
+
+    receipts = stage_signal_minute_catalog_group(
+        source, requests, iter(rows), max_bars=3, max_total_bars=6,
+        batch_bars=2,
+    )
+
+    assert len(receipts) == 2
+    assert [item.selected_count for item in receipts] == [3, 3]
+    assert receipts[0].source_sha256 == receipts[1].source_sha256
+    assert [item.series_ref for item in receipts] == [raw_ref, causal_ref]
+    assert receipts[0].adjustment_policy == ContinuousAdjustmentPolicy.raw()
+    assert all(item.source_ordinal_start == raw_bars[0].row_number - 1 for item in receipts)
+    assert all(not hasattr(item, "contract_uid") for item in receipts)
+    assert not list(tmp_path.glob(".*-staging-*"))
+    raw_catalog = ParquetDataCatalog(str(raw_target))
+    causal_catalog = ParquetDataCatalog(str(causal_target))
+    raw_readback = raw_catalog.query_bars(identifiers=[receipts[0].bar_type])
+    causal_readback = causal_catalog.query_bars(identifiers=[receipts[1].bar_type])
+    assert [Decimal(str(item.close)) for item in raw_readback] == [bar.close for bar in raw_bars]
+    assert [Decimal(str(item.close)) for item in causal_readback] == [bar.close * 2 for bar in raw_bars]
 
 
 def test_daily_catalog_uses_trading_day_labels_and_exchange_close(tmp_path):

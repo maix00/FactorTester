@@ -12,8 +12,27 @@ def test_defaults_follow_upstream_full_window_nan_propagation():
     semantics = WindowSemantics(20)
     assert DEFAULT_MIN_PERIODS is None
     assert DEFAULT_NAN_POLICY is NanPolicy.PROPAGATE
-    assert semantics.effective_min_periods() == 1
+    assert semantics.effective_min_periods() == 20
     assert semantics.propagate_nan is True
+
+
+def test_partial_warmup_requires_an_explicit_minimum():
+    import pandas as pd
+
+    from tools.data.types import DataFreq
+    from tools.factors.expr.core import EvaluateContext
+    from tools.factors.expr.leaf import ConstExpr
+    from tools.factors.expr.rolling import RollingExpr
+
+    frame = pd.DataFrame({"A": [1.0, 2.0, 3.0]})
+    context = EvaluateContext(products=["A"], freq=DataFreq.MIN1, cache={})
+    default = RollingExpr(ConstExpr(frame), ConstExpr(3)).mean().evaluate(ctx=context)
+    partial = RollingExpr(ConstExpr(frame), ConstExpr(3)).semantics(
+        min_periods=1,
+    ).mean().evaluate(ctx=context)
+
+    assert default["A"].isna().tolist() == [True, True, False]
+    assert partial["A"].tolist() == [1.0, 1.5, 2.0]
 
 
 def test_explicit_partial_window_and_skip_nan():

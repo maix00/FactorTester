@@ -52,9 +52,9 @@ def test_real_family_has_no_python_bar_callback_and_matches_asof_where(tmp_path)
                 calls.append((frame.f_code.co_filename,frame.f_code.co_name))
     previous=sys.getprofile();sys.setprofile(profile)
     try:
-        result=run_strategy_family_replay(inputs=inputs,factor_bindings={"signal":expression,"confirm":expression},
-            factor_refs={"signal":"factor:v2:fixture","confirm":"factor:v2:fixture"},
-            family=CrossSectionalGroup(2,1),output_dir=tmp_path/"reports",max_bars=8,
+        result=run_strategy_family_replay(inputs=inputs,factor_bindings={"signal":expression,"screen":expression},
+            factor_refs={"signal":"factor:v2:fixture","screen":"factor:v2:fixture"},
+            family=CrossSectionalGroup(2,1,"gte",-1.0),output_dir=tmp_path/"reports",max_bars=8,
             batch_minutes=1,trace_path=tmp_path/"factor.jsonl")
     finally: sys.setprofile(previous)
     assert calls==[]
@@ -63,7 +63,7 @@ def test_real_family_has_no_python_bar_callback_and_matches_asof_where(tmp_path)
     assert [row["timestamp_ns"] for row in rows]==times.tolist()
     assert [row["available_at_ns"] for row in rows]==[max(int(source[index].ts_init) for source in bars) for index in range(8)]
     assert result["factor_actors"]==1 and result["strategy_publications"]==[8]
-    assert result["publications"]=={"signal":8,"confirm":8}
+    assert result["publications"]=={"signal":8,"screen":8}
     assert not (Path(__file__).parents[2]/"server/services/nautilus_bridge/factor_stream.py").exists()
 
 

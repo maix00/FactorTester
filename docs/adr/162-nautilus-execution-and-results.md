@@ -69,25 +69,24 @@ FactorTester 的因果连续产品身份、不同数据源成员的来源绑定�
 因子定义可以声明默认的数据列 ref；FactorParam 也可引用另一列或嵌套因子表达式。
 复合算子的输出属于 alpha 因子依赖图，不伪装成旧枚举成员或用显示别名拼成新列名。
 
-当前实现审计发现，工作区中的 `tools/factors/expr/leaf.py` 仍定义本地
-`ColumnAdjustmentExpr`，`tools/factors/alpha_plan.py` 与 `tools/factors/expr/rust_plan.py`
-仍识别该本地节点；这是错误的所有权位置。该节点当前不能由 Rust adjustment kernel
-执行，不能视为已实现。固定的 alpha vendor `78008d8` 暴露通用 `alpha.factor` DSL 和
-Rust FactorPlan，但未暴露连续合约复权算子；其 split/dividend 算子不是连续合约换月
-复权的等价语义。正式实现必须由 alpha vendor 提供对应算子及测试，TradeResearch
-本地层仅保留 typed source/ref 适配；在 vendor API 可用前，复权计算路径必须明确失败，
-不能退回 Python 或冒称 Nautilus split 算子可替代。
+连续合约复权算子的语义与计算由 alpha vendor 的
+`alpha.factor.ContinuousAdjustmentExpr`、`ContinuousAdjustmentOperator` 和 Rust
+FactorPlan 所有；它不是 Nautilus split/dividend 算子。TradeResearch bridge 负责把
+typed source/ref、比例输入计划和换月时钟绑定到运行，而不在本地做逐 Bar 价格运算。
+`tools/factors/expr/leaf.py` 中的 `ColumnAdjustmentExpr` 是尚待退役的旧表达式兼容层：
+它的 `_evaluate` 会失败关闭，现有 Rust 编译器仍保留它的迁移入口。后续需逐项证明旧
+冻结定义、FactorParam 输入和因子展示都能通过 Alpha DSL 读取后，再删除该兼容路径；
+不能把它当作权威算子或继续添加本地复权数学。
 
 因子定义默认值直接遵循 `LocalCNFutures/scripts/generate_main.py`：比例调整，
 用前一活动合约区间末收盘价 `END_CLOSE` 除以新合约前一交易日收盘价 `PREV_CLOSE`；
-因果方向锚定首个合约，将已观察到的转换比例累乘到新合约及后续区间。回测可独立
-选择因子预计算/事件增量计算，以及复用 Bundle 已提供的复权数据/自行复权。只有当
-来源 Bundle member 声明的列、方向、价格口径、锚点和比例选择器与因子算子完全匹配，且
-`allow_bundle_adjusted_data=true`，才可直接读取，不能再复权一次。该选项默认 `false`，
-此时必须使用 Rust 因子算子和原始列/点时换月输入计算；若任一路径输入不齐备就阻止执行，
-不能静默改走另一条路径。模拟交易/实盘固定事件增量计算和自行复权；即使 Bundle 提供了
-历史复权列，也不把它当作实时复权结果。所有路径缺少可用输入时明确阻止，不猜测、不
-静默回退。
+因果方向锚定首个合约，将已观察到的转换比例累乘到新合约及后续区间。回测通过
+RunSpec 的 `factor_mode` 选择因子预计算或事件增量计算；RunSpec 不再保存复权政策。
+复用 Bundle 已复权列由 Alpha 调整算子的 `reuse_source_data` 输入控制，默认 `false`。
+启用时必须精确匹配来源 Bundle/member、执行节点、列 ref 与方向、价格口径、锚点、
+比例选择器及 provenance；否则拒绝。纸面模拟/实盘固定事件增量计算与 Nautilus 原生
+Rust 实时复权，即使 Bundle 提供历史复权列也不把它当作实时结果。所有路径缺少输入时
+明确阻止，不猜测、不静默回退。
 
 数据列引用是版本化 typed ref，而不是 `DataColumn` 固定枚举的封闭集合。它至少
 绑定来源 authority、Bundle/member、执行节点、产品/连续序列 ref、来源列 key、数据类型
@@ -95,10 +94,10 @@ Rust FactorPlan，但未暴露连续合约复权算子；其 split/dividend 算�
 列、同名品种和连续序列保持不同身份。来源通过能力描述声明额外列及其时点/复权语义；
 前端从服务端 schema 和能力清单渲染选项，不维护本地枚举副本。
 
-回测在 `factor_mode` 和 `allow_bundle_adjusted_data` 上有三种有效配置：预计算并
-显式允许复用精确匹配的 Bundle 列、预计算并由 Rust 因子算子计算、事件增量并由 Rust
-实时复权。增量模式下若仍提交 `allow_bundle_adjusted_data=true` 必须拒绝，不能忽略。
-纸面模拟和实盘不展示此选项，固定为事件增量因子与 Rust 实时复权。
+回测以 `factor_mode` 冻结预计算或事件增量；复权算子可在因子图内选择默认的 Rust
+计算，或显式复用符合完整 typed identity/policy 的 Bundle 列。无独立的
+`allow_bundle_adjusted_data` RunSpec 字段。纸面模拟和实盘不展示回测模式选择，固定为
+事件增量因子与 Nautilus Rust 实时复权；任何历史复权源列都不能替代实时更新。
 
 因子预计算与事件增量因子必须在同一冻结因子/参数、数据列 ref 和复权策略下得到
 相同值；两种真实计算模式均在 Rust 因子运行时执行，预计算只表示在回测撮合开始前
@@ -106,11 +105,17 @@ Rust FactorPlan，但未暴露连续合约复权算子；其 split/dividend 算�
 因果回测、模拟盘或实盘策略信号。若当前 native adapter 不能消费某种来源列或嵌套 ref，
 必须在编译阶段给出精确 blocker；不能把其压平成普通 `CLOSE` 并宣称语义相同。
 
-当前实现状态：`factor_mode` 已进入 Nautilus RunSpec；`allow_bundle_adjusted_data` 已加入
-回测表单和冻结合同，默认关闭，并在增量模式下拒绝启用。Bundle 精确复用与 Rust
-`ColumnAdjustmentExpr` 自算、预计算因子回放尚未完整接入 Nautilus 执行器。LocalCNFutures
-暂存路径仍需移除逐 Bar Python 复权。故冻结字段目前只是配置合同，不能称为真实回测已支持；
-在执行器完成并验证前，相关复权表达式必须在 Job 规划阶段阻止。
+当前桥接已接通 Alpha Rust 预计算、事件增量计划、因子 trace 消费和 Nautilus 撮合回放；
+`factor_warmup.mode=auto` 会在源数据暂存前由 Alpha 因子图推导所需历史，并把预热与正式
+绩效区间分开。复权算子自身及换月比例输入计划由 Alpha vendor 提供；Nautilus Rust
+运行时应用事件复权。LocalCNFutures 不经 Python 在每个 Bar 计算复权。仍须退役本地
+`ColumnAdjustmentExpr` 兼容编译层，并继续用已保存 Manager Job 核对完整冻结配置、费用、
+资金、样本区间和报告；一份诊断策略的真实源验收不替代这些历史结果。
+
+`factor_warmup` 只约束数据源必须提供的历史范围，不改变因子表达式的窗口语义。Alpha
+默认要求完整滚动窗口；窗口尚未完整时结果为 NaN。只有冻结表达式显式设置较小的
+`min_periods`，才允许使用部分窗口值。自动预热先按 Alpha 的嵌套依赖计算所需历史，
+再从对应来源读取；不得用填值或延续上一个结果来伪造预热完成。
 
 本 Issue 固定的 FactorTester Nautilus fork 提交 `fd9b4e1` 名为
 “Expose native replay and Arrow normalization hooks”：其改动把 `merge_streams`、
@@ -360,8 +365,8 @@ FactorTester 历史零费模型中位 340.864 ms，分别约 273.3/273.3 MB 峰�
 | `product_path_candidates`, `product_path_selection`, 策略内 `productMask`、分类/产品组 | FactorTester 冻结成员与连续主力到可交易合约映射；NautilusTrader 接收真实合约。缺规格、成员、换月表或合约映射时拒绝。 |
 | `start_date`, `end_date`, `time_precision`, `start_time`, `end_time`, `timezone`, `evaluation_split` | FactorTester 将交易日或精确时刻转成 UTC，映射 `BacktestRunConfig.start/end` 与数据查询边界；样本切分仍是研究合同。交易日收盘、时区或切分不明确时拒绝。 |
 | `signal_freq`, `basepoint`, `daily_basepoint`, `end_session_skip`, `end_session_gap`, `calendar_frequency`, `bar_open_visibility_delay`, `bar_end_visibility_delay` | FactorTester 事件时钟与 `ts_event/ts_init` 可用时刻适配器驱动 NautilusTrader 回调。引擎有 Bar 回调、指标更新和定时器，但没有可替代嵌套因子可用时刻的全局开关；夜盘、跨频因果、bar 内可见性未对照的组合拒绝。 |
-| `factor_candidates`, `factor_source_selections`, `factor_set_selections`, `factor_role_bindings`, `factor_mode`, `allow_bundle_adjusted_data`, `warmup_mode`, `warmup_window` | 回测选择预计算或事件增量因子；另有默认关闭的 Bundle 复权列复用选项，仅对预计算模式有效，且必须精确匹配因子算子语义与来源身份。默认由 Rust 因子算子计算。纸面模拟/实盘固定为事件增量与 Rust 实时复权，不展示该选项。当前 Rust 复权算子、Bundle 复用与完整因子回放尚未接入，执行前必须 fail-closed。 |
-| `strategy_intent_mode`, `split_count`, `group_index`, `screen_rule`, `screen_lower`, `screen_upper`, `threshold_mode`, `entry_threshold`, `exit_threshold`, `quantile_entry`, `quantile_exit`, `side_mode`, `term_carry_near_rank`, `term_carry_far_rank`, `term_carry_entry_threshold`, `term_carry_exit_threshold`, `term_carry_gross_weight` | FactorTester 公共策略库的版本化分组、阈值及 Term Carry 模板计算意图，NautilusTrader `Strategy` 发单。模板、因子角色或范围无效时拒绝。 |
+| `factor_candidates`, `factor_source_selections`, `factor_set_selections`, `factor_role_bindings`, `factor_mode`, `factor_warmup` | 回测在预计算和事件增量之间选择；两个模式都由 Alpha Rust 因子计划计算，预计算先批量生成整段因子值再启动 Nautilus 撮合回放。`factor_warmup.mode=auto` 根据冻结因子图的嵌套窗口向 Alpha 查询所需历史，先作为数据覆盖要求解析，再确定正式绩效区间；custom 只能显式延长数据起点，disabled 仅用于诊断且不产生正式绩效。数据源复权列复用是复权算子的参数 `reuse_source_data`，默认关闭，只有精确匹配 typed ref、Bundle/member、执行节点及完整复权策略时才可复用。纸面模拟/实盘固定为事件增量与 Nautilus Rust 实时复权，不展示回测模式选项。 |
+| `split_count`, `group_index`, `screen_rule`, `screen_lower`, `screen_upper` | 公共横截面分组策略 v2 把可选 `screen` 因子角色和 `disabled/gte/lte/between` 策略冻结到 RunSpec；Alpha/Nautilus Adapter 在共享排序后、分组前以 Rust 筛选，缺失/非有限筛选值按旧语义排除；网页编辑器按规则显示并要求筛选因子。Python 合同、Alpha Rust golden 与真实引擎回放均已通过；策略配置契约、真实 T/TL roll 回放和 `incremental`/`precomputed` 因子输出对照也已验收。其余 `strategy_intent_mode`、阈值/分位数、Term Carry 与策略范围需要各自完成等价实现和回放后才能移除旧路径。 |
 | `position_policy`, `rebalance_trigger`, `allocation_policy`, `sizing_transform`, `volatility_lookback`, `volatility_warmup`, `target_margin_utilization`, `max_margin_utilization`, `margin_utilization_tolerance` | 目标头寸、调仓和预算仍属 FactorTester 策略适配器，读取 NautilusTrader 账户与持仓。未验证杠杆、权重、保证金限额等价时拒绝。 |
 | `initial_capital_major`, `base_currency`, `venues`, `strategy_venue_bindings` | RunSpec 固定 Nautilus 原生 Venue、账户类型、OMS 类型、每个 Venue 的 `starting_balances`，以及策略到 Venue 的多对多路由。每个回测 Venue 一份模拟账户；全 Run 使用一个 BacktestEngine，共享行情输入。同 Venue 策略共用账户与撮合状态。Venue 初始余额之和必须等于总资金；跨币种估值及跨 Venue 现金划转当前不支持。 |
 | `margin_mode`, `fixed_margin_ratio`, `collateral_fraction`, `margin_call_mode`, `liquidation_target_buffer`, `margin_custom_product_fields` | NautilusTrader 已有 `MARGIN` 账户、`StandardMarginModel`/`LeveragedMarginModel` 及 `liquidation_enabled/liquidation_trigger_ratio`；优先复用。历史保证金变动和旧缓冲/追缴模式仍须逐事件对照，不能假定参数名称相似即等价。 |
@@ -573,13 +578,41 @@ staging/RunSpec/集成测试 50 项通过，其中多 Bundle 预算与冲突覆�
 | 手续费、历史交易规则、持仓 offset、日结和保证金 | `vendor/nautilus_trader/crates/backtest/tests/integration/fee_model.rs`、`vendor/nautilus_trader/python/tests/unit/portfolio/test_portfolio.py` | `tests/server/test_nautilus_bridge_historical_fees.py`、`tests/server/test_nautilus_bridge_historical_rule_events.py`、`tests/server/test_nautilus_bridge_position_offsets.py`、`tests/server/test_nautilus_bridge_dmtm.py` |
 | 到期关闭与连续信号的物理合约换月 | `vendor/nautilus_trader/crates/execution/tests/integration/matching_engine.rs` 中的 expiry cases | `tests/server/test_nautilus_bridge_roll_route.py`：用真实 BacktestEngine 验证 `CONTRACT_EXPIRED` 关闭与换月先平旧仓、再开新仓；本地来源如何把最后交易日转成关闭时点仍需独立验收 |
 | Alpha 因子图、批量/增量 Rust 算子、warmup | `vendor/py-alpha-lib/py-binding/python/tests/test_batch_signal_term.py`、`test_factor_warmup.py`、`vendor/py-alpha-lib/alpha-algo/src/algo/factor_plan.rs` | `tests/server/test_nautilus_strategy_family_replay.py`、`tests/server/test_nautilus_factor_warmup.py` 及 `tests/factors/` 的 Alpha API 对照测试 |
-| 产品组、阈值策略、多策略共享因子和产品范围 | Alpha 上游覆盖因子/截面算子；策略意图属于 TradeResearch 语义 | `tests/server/test_nautilus_strategy_family_replay.py` 覆盖当前 group/threshold 路径；旧引擎中的动态筛选、按因子 sizing、等保证金/波动率 sizing 等未逐项证明等价，不能仅凭 Nautilus 通用 Strategy 测试移除其行为合同 |
+| 产品组、阈值策略、多策略共享因子和产品范围 | Alpha 上游覆盖因子/截面算子；策略意图属于 TradeResearch 语义 | `tests/server/test_nautilus_strategy_family_replay.py` 覆盖当前 group/threshold 路径；当前 Rust `FamilyStrategy::submit_target` 把目标限定为 `-1/0/1` 手，而旧 `basic_size_order` 按 `target_weight × ledger equity ÷ (price × multiplier)` 计算目标手数。组策略的目标权重、持仓政策、调仓触发、因子 sizing、等保证金/波动率 sizing 尚未逐项迁移和对照，不能仅凭当前真实引擎回放或 Nautilus 通用 Strategy 测试移除其行为合同 |
 | RunSpec、数据源节点/Bundle 身份、费用/资金配置拒绝规则 | 不属于 Nautilus 上游职责 | `tests/server/test_nautilus_bridge_config.py`、`test_nautilus_bridge_run_spec.py`、`test_nautilus_catalog_staging.py` |
+
+当前 RunSpec 对组策略持仓、调仓和分配字段仍标记为 unsupported；这是未完成的适配实现，不是旧功能已被等价替代。不得把目标仓位配置继续挡在配置入口，也不得在权重到原生手数、仓位政策、等价订单/成交和报告验收完成前退役旧执行路径。
 
 2026-11-05 新增的换月与合约关闭桥接测试分别先于旧测试删除提交：
 `52abdaefc`、`4ebd5bbe6`。旧 `tests/backtest/**` 与旧执行器删除尚未提交；
-删除前还需逐组核实上表中未等价的旧策略语义已由新入口覆盖，或新入口已明确
-fail-closed 并且不再呈现该选项。只由 Alpha `BatchPlan` 存在不能证明 Nautilus bridge
-实现回测前批量预计算：当前 bridge 编译并附加事件增量 Rust 因子 actor，
-`factor_mode=precomputed` 尚未接到独立的回放前执行阶段；相关旧预计算测试不应据此
-宣称已迁移。
+删除前还需逐组核实上表中未等价的旧策略语义已由新入口覆盖。桥接层早已有
+`factor_mode=precomputed` 的两阶段执行：Alpha Rust 因子计划先批量生成序列，之后
+Nautilus 单独回放撮合；`incremental` 则随行情事件更新同一 Rust 计划。此前把预计算
+路径说成不存在是不准确的。仍须逐项验证 RunSpec 到 Alpha 计划、Bundle 输入和回放
+消费的完整接线及结果等价，不能只凭入口或 `BatchPlan` 存在就移除旧执行行为。
+
+连续合约复权的价格比例只在来源报告的合约切换事件上取样。来源适配器为该事件提供
+冻结的分子和分母；Nautilus Rust 聚合器按选定的方向累计 ratio/spread 并转换后续 Bar。
+复合 FactorExpr 比例输入在这些切换采样点经 Alpha Rust 计划求值并缓存，不在每个
+分钟 Bar 上重算，也不由 Python 计算价格比值。2026-11-06 使用本机 LocalCNFutures
+真实 T/TL 主力序列与上市合约，在 Nautilus BacktestEngine 上完成了四组有界验收：
+GenerateMain 默认比例，以及后向调整、结算价乘二/新合约前收盘的复合比例；每组各跑
+3 次增量和 3 次预计算。每个窗口覆盖 14 个信号 Bar、42 个回放 Bar 和两个实际合约，
+四组均得到相同的增量/预计算时间戳因子 trace、3 个订单及完全一致的成交；预计算均在
+撮合前执行一次 Alpha Rust 批处理并产出 14 行，增量模式不执行预计算，撮合各执行一遍。
+源读取报告约 10.1 MB，最终暂存 catalog 约 30 KB，暂存耗时 0.32--0.76 秒，进程峰值
+RSS 为 1,049,886,720 字节；每个临时 catalog/report/trace 目录都在运行结束时删除。
+回放计时为三次样本且 OS page cache 未控制：增量 p95 为 45--195 ms，预计算 p95 为
+48--55 ms。验收环境为 macOS 26.5 arm64、Python 3.14.0、NautilusTrader 2.0.0rc8
+（本仓 fork `fd9b4e1`）。这是单一 Local Bundle 上的真实源诊断策略，不是已保存 Manager
+Job 的完整策略/费率/资金复现，也不覆盖跨 Bundle 或跨节点比例输入；这些仍须单独验收。
+2026-11-07 从公网 Manager 只读核对到历史 T/TL Job：T `185e2647d1264a8b83f06866ddc53789`
+与 TL `c43ac500483c4b7da23aee9d59f1229a` 均成功，使用同一因子 ref、相同正式日期
+`2025-02-03` 至 `2026-05-27`，各有 2702 行收益序列，源码 revision 均为
+`f1eaeae57bf4806f7a9ed6e0a7bd954fbe18e7cf`。冻结配置并非同参数对照：T 的配置 revision
+305、目标/最大保证金利用率 `0.02/0.03`；TL revision 322、`0.035/0.045`。因此两份 Job
+用于历史来源与冻结配置核对，不能作为直接数值等价或性能 A/B；保留的策略分析与净值产物
+也没有可用于重放比较的完整因子值/逐笔交易序列。公网登录和 7997 下载均使用端点绑定证书，
+验收后已撤销隔离凭据并删除本地副本。
+官方语义说明：
+[NautilusTrader Continuous Futures](https://nautilustrader.io/docs/latest/concepts/continuous_futures/)。

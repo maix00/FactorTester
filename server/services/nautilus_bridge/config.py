@@ -22,7 +22,7 @@ CapacityKind = Literal[
 DailySettlementPolicy = Literal["eligible_products", "disabled"]
 PositionCostBasis = Literal["WEIGHTED_AVERAGE", "FIFO", "LIFO", "HIFO"]
 _FROZEN_EXECUTION_KEYS = frozenset({
-    "factor_warmup", "data_requirement_ref", "data_source_ref", "source_version", "product_scope_refs", "start_utc", "end_utc",
+    "factor_mode", "factor_warmup", "data_requirement_ref", "data_source_ref", "source_version", "product_scope_refs", "start_utc", "end_utc",
     "bar_end_timestamps", "execution_price_basis", "execution_timing",
     "fee_mode", "fee_per_contract", "fee_currency",
     "fee_schedule_ref", "venues", "strategy_venue_bindings", "account_model",
@@ -678,6 +678,7 @@ class FrozenExecutionPlan:
     start_utc: str
     end_utc: str
     bar_end_timestamps: bool
+    factor_mode: Literal["precomputed", "incremental"]
     timing: Literal["next_bar_open"]
     fee: Literal["per_venue"]
     fee_details: tuple[tuple[str, str], ...]
@@ -721,6 +722,7 @@ class FrozenExecutionPlan:
             "start_utc": self.start_utc,
             "end_utc": self.end_utc,
             "bar_end_timestamps": self.bar_end_timestamps,
+            "factor_mode": self.factor_mode,
             "timing": self.timing,
             "fee": {
                 "mode": self.fee,
@@ -797,6 +799,13 @@ def compile_frozen_execution_plan(
     if settings.get("bar_end_timestamps") is not True:
         raise UnsupportedExecutionConfig(
             "bar_end_timestamps", "must explicitly confirm source bar timestamps denote completed bars",
+        )
+
+    factor_mode = str(settings.get("factor_mode") or "").strip().lower()
+    if factor_mode not in {"precomputed", "incremental"}:
+        raise UnsupportedExecutionConfig(
+            "factor_mode",
+            "must freeze to precomputed or incremental; adjustment policy belongs to the FactorExpr",
         )
 
     venues = _parse_native_venues(
@@ -894,6 +903,7 @@ def compile_frozen_execution_plan(
         start_utc=start,
         end_utc=end,
         bar_end_timestamps=True,
+        factor_mode=factor_mode,  # type: ignore[arg-type]
         timing="next_bar_open",
         fee="per_venue",
         fee_details=fee_details,

@@ -6,7 +6,13 @@ from server.services.nautilus_bridge.strategy_families import CrossSectionalGrou
 
 def test_group_configuration_is_frozen_without_python_decision_path():
     group = CrossSectionalGroup(5, 2)
-    assert asdict(group) == {"split_count": 5, "group_index": 2}
+    assert asdict(group) == {
+        "split_count": 5,
+        "group_index": 2,
+        "screen_rule": "disabled",
+        "screen_lower": 0.0,
+        "screen_upper": 0.0,
+    }
     assert not hasattr(group, "members")
     with pytest.raises(ValueError): CrossSectionalGroup(5, 6)
 

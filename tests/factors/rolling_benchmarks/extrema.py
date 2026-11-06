@@ -16,7 +16,6 @@ _ROOT = Path(__file__).resolve().parents[3]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-import tools.factors.expr.rolling_arg_extrema as rolling_module
 from tests.factors._scope_extrema_oracle import _prefix_arg_extreme_loop
 from tools.factors.expr.streaming.rolling_extrema import RollingMinMaxState
 
@@ -80,35 +79,31 @@ def _benchmark_long_minmax(rng: np.random.Generator) -> None:
         )
 
 
-def _benchmark_bounded_arg_extrema(rng: np.random.Generator) -> None:
+def _benchmark_alpha_arg_extrema(rng: np.random.Generator) -> None:
+    from alpha import interval_rolling
+
     rows, width, window = 12_000, 8, 255
     values = rng.normal(size=(rows, width))
     values[::113, 0] = np.nan
     values[::157, 1] = np.inf
-    frame = pd.DataFrame(values)
-    previous_budget = rolling_module._ARG_EXTREMA_TEMP_BUDGET_BYTES
-    expected = None
-    print(f"batch argmax shape={rows}x{width}, W={window}; temporary budget sweep")
-    try:
-        for budget_mib in (2, 8, 32):
-            rolling_module._ARG_EXTREMA_TEMP_BUDGET_BYTES = budget_mib * 1024 * 1024
+    empty = np.empty(0, dtype=np.uint64)
 
-            def run() -> np.ndarray:
-                return rolling_module.rolling_argmaxmin(
-                    frame,
-                    window,
-                    "rolling_argmax",
-                ).to_numpy()
+    def run() -> np.ndarray:
+        return np.column_stack([
+            interval_rolling(
+                values[:, column], empty, empty, "argmax", None,
+                window, window, False,
+            )
+            for column in range(width)
+        ])
 
-            result = run()
-            if expected is None:
-                expected = result
-            else:
-                np.testing.assert_allclose(result, expected, equal_nan=True)
-            elapsed = _measure(run)
-            print(f"budget={budget_mib:2d} MiB elapsed={elapsed:7.4f}s")
-    finally:
-        rolling_module._ARG_EXTREMA_TEMP_BUDGET_BYTES = previous_budget
+    expected = run()
+    np.testing.assert_allclose(run(), expected, equal_nan=True)
+    elapsed = _measure(run)
+    print(
+        f"Alpha Rust rolling argmax shape={rows}x{width}, W={window}; "
+        f"elapsed={elapsed:7.4f}s"
+    )
 
 
 def _legacy_truncated_arg_extreme(
@@ -176,7 +171,7 @@ def main() -> None:
     )
     rng = np.random.default_rng(423_14)
     _benchmark_long_minmax(rng)
-    _benchmark_bounded_arg_extrema(rng)
+    _benchmark_alpha_arg_extrema(rng)
     _benchmark_truncated_arg_extreme_tail(rng)
 
 

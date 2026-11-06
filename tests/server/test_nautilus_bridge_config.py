@@ -216,6 +216,7 @@ def _policy(**overrides):
 
 def _minimal_frozen(**overrides):
     return {
+        "factor_mode": "precomputed",
         "data_source_ref": "LocalCNFuturesMIN1@revision-1",
         "source_version": "sha256:abc",
         "product_scope_refs": ["product-group:treasuries"],
@@ -264,6 +265,8 @@ def test_frozen_plan_records_data_and_execution_assumptions():
         "bar_volume_remainder_to": "close",
     }
     assert manifest["timing"] == "next_bar_open"
+    assert manifest["factor_mode"] == "precomputed"
+    assert "allow_bundle_adjusted_data" not in manifest
     assert manifest["account_model"] == "one_account_per_venue"
     assert manifest["execution_model"] == "one_backtest_engine_per_run"
     assert manifest["shared_market_data"] is True
@@ -275,6 +278,49 @@ def test_frozen_plan_records_data_and_execution_assumptions():
     assert policy["settlement_rule_set_ref"] == "ExchangeRules:CFFEX@sha256:abc"
     assert policy["position_cost_basis"]["default"] == "WEIGHTED_AVERAGE"
     assert "instrument_ids" not in manifest
+
+
+@pytest.mark.parametrize("mode", ["precomputed", "incremental"])
+def test_runspec_freezes_one_factor_execution_mode(mode):
+    plan = compile_frozen_execution_plan(
+        _minimal_frozen(factor_mode=mode),
+        feed_kind="bar",
+        adapter_capabilities=frozenset({"native_bar_open_market_orders", "daily_settlement"}),
+    )
+
+    assert plan.factor_mode == mode
+    assert plan.manifest()["factor_mode"] == mode
+
+
+def test_runspec_does_not_own_bundle_adjusted_data_reuse_permission():
+    with pytest.raises(UnsupportedExecutionConfig, match="unmapped execution fields"):
+        compile_frozen_execution_plan(
+            _minimal_frozen(allow_bundle_adjusted_data=True),
+            feed_kind="bar",
+            adapter_capabilities=frozenset({"native_bar_open_market_orders", "daily_settlement"}),
+        )
+
+
+@pytest.mark.parametrize("mode", ["auto", "bundle", "compute", "", None])
+def test_runspec_rejects_adjustment_source_as_a_global_execution_field(mode):
+    settings = _minimal_frozen()
+    settings["adjustment_data_mode"] = mode
+
+    with pytest.raises(UnsupportedExecutionConfig, match="unmapped execution fields"):
+        compile_frozen_execution_plan(
+            settings,
+            feed_kind="bar",
+            adapter_capabilities=frozenset({"native_bar_open_market_orders", "daily_settlement"}),
+        )
+
+
+def test_runspec_rejects_unresolved_factor_mode():
+    with pytest.raises(UnsupportedExecutionConfig, match="factor_mode"):
+        compile_frozen_execution_plan(
+            _minimal_frozen(factor_mode="unknown"),
+            feed_kind="bar",
+            adapter_capabilities=frozenset({"native_bar_open_market_orders", "daily_settlement"}),
+        )
 
 
 def test_native_venue_accounts_split_run_capital_explicitly():

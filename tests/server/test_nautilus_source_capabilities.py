@@ -20,7 +20,9 @@ def test_market_data_capabilities_are_source_declared_without_product_probes(mon
         data_columns=(("close", "CLOSE"),), instrument_scope="physical_contract",
         bar_time_semantics="interval_end", raw_timestamp_unit="s",
         adapter_id="example_adapter_v1", reason="",
-        supported_book_types=("L1_MBP",),
+        supported_book_types=("L1_MBP",), bundle_id="", bundle_version="",
+        bundle_content_fingerprint="", bundle_data_columns=(), bundle_label="",
+        bundle_labels=(), member_labels=(),
     )
     registry = SimpleNamespace(capabilities=lambda: (row,))
     monkeypatch.setattr(source_registry, "from_server_sources", lambda: registry)
@@ -35,6 +37,9 @@ def test_market_data_capabilities_are_source_declared_without_product_probes(mon
             "delivery_mode": "historical_snapshot", "mode_available": True,
             "timezone": "UTC", "layout": "arrow", "naming_scheme": "canonical",
             "time_columns": {"time": "MIN15"}, "data_columns": {"close": "CLOSE"},
+            "bundle_id": "", "bundle_label": "", "bundle_labels": {},
+            "bundle_version": "", "bundle_content_fingerprint": "",
+            "bundle_data_columns": [], "member_labels": {},
             "instrument_scope": "physical_contract",
             "bar_time_semantics": "interval_end", "raw_timestamp_unit": "s",
             "adapter_id": "example_adapter_v1", "adapter_available": True,
@@ -70,29 +75,26 @@ def test_backtest_submission_requires_explicit_runner_readiness(monkeypatch):
         lambda: {"native_version": "2.0.0rc7"},
     )
     monkeypatch.setattr(
-        "server.modules.single_factor_test.process_runners.nautilus_backtest_runner_status",
-        lambda: SimpleNamespace(available=False, reason="worker dependencies missing"),
-        raising=False,
+        capabilities, "execute_nautilus_job", SimpleNamespace(),
     )
 
     unavailable = nautilus_backtest_submission_capability()
     assert unavailable["available"] is False
-    assert unavailable["reason"] == "worker dependencies missing"
+    assert unavailable["reason"] == "NautilusTrader Job executor is unavailable"
     assert unavailable["runner_path"] == (
-        "server.modules.single_factor_test.process_runners:run_group"
+        "server.services.nautilus_bridge.job_executor:execute_nautilus_job"
     )
 
     monkeypatch.setattr(
-        "server.modules.single_factor_test.process_runners.nautilus_backtest_runner_status",
-        lambda: SimpleNamespace(available=True, reason=""),
-        raising=False,
+        capabilities, "execute_nautilus_job",
+        SimpleNamespace(execute=lambda *_args, **_kwargs: None),
     )
     available = nautilus_backtest_submission_capability()
     assert available["available"] is True
     assert available["reason"] == ""
 
 
-def test_native_capabilities_do_not_advertise_unregistered_backtest_runner(monkeypatch):
+def test_native_capabilities_advertise_the_registered_nautilus_job_runner(monkeypatch):
     import server.services.nautilus_bridge.capabilities as capabilities
 
     monkeypatch.setattr(
@@ -107,14 +109,13 @@ def test_native_capabilities_do_not_advertise_unregistered_backtest_runner(monke
         lambda: {"available": True, "members": []},
     )
     monkeypatch.setattr(
-        "server.modules.single_factor_test.process_runners.nautilus_backtest_runner_status",
-        lambda: SimpleNamespace(available=False, reason="runner not registered"),
-        raising=False,
+        capabilities, "execute_nautilus_job",
+        SimpleNamespace(execute=lambda *_args, **_kwargs: None),
     )
 
     result = native_capabilities()
     assert result["backtest_submission"] == {
-        "available": False,
-        "runner_path": "server.modules.single_factor_test.process_runners:run_group",
-        "reason": "runner not registered",
+        "available": True,
+        "runner_path": "server.services.nautilus_bridge.job_executor:execute_nautilus_job",
+        "reason": "",
     }

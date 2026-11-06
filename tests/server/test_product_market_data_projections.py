@@ -273,6 +273,19 @@ def test_daily_full_history_fits_explicit_chart_budget() -> None:
     assert count == 3980 and result.index[0] == dates[0]
 
 
+def test_chart_never_substitutes_front_adjusted_data_for_causal_back_adjustment():
+    product = SimpleNamespace(get_series_variants=lambda: [SimpleNamespace(
+        variant="primary_causal_back_adjusted",
+        adjusted=True,
+        backing_product_name="TEST.LOCAL",
+    )])
+
+    with pytest.raises(ProductMarketDataError, match="不会回退为前复权"):
+        product_projection._series_product(
+            product, "TEST.LOCAL", {"series_variant": "primary_causal_back_adjusted"},
+        )
+
+
 def test_product_recent_range_uses_source_coverage(monkeypatch, tmp_path) -> None:
     dates = pd.bdate_range("2020-01-01", "2025-05-23")
     frame = pd.DataFrame({"OPEN": 1.0, "HIGH": 2.0, "LOW": 1.0,

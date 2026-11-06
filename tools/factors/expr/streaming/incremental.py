@@ -42,12 +42,14 @@ def compile_incremental_factor(
     session_calendar: Any = None,
     event_line: Any = None,
     require_rust: bool = False,
+    execution_mode: str = "backtest",
 ) -> SingleFactorIncrementalExecutor:
     """Compile one author-facing FactorExpr into a run-scoped executor."""
 
     multi = compile_incremental_factors(
         {factor_alias: expression}, products, source_freq=source_freq,
         session_calendar=session_calendar, event_line=event_line,
+        execution_mode=execution_mode,
         require_rust=require_rust,
     )
     return SingleFactorIncrementalExecutor(factor_alias, multi)
@@ -65,6 +67,7 @@ def compile_incremental_factors(
     session_calendar: Any = None,
     event_line: Any = None,
     require_rust: bool = False,
+    execution_mode: str = "backtest",
 ):
     """Compile several factors into one shared Rust incremental DAG."""
     if not expressions:
@@ -76,6 +79,7 @@ def compile_incremental_factors(
         return compile_rust_incremental(
             expressions, products, source_freq=source_freq,
             session_calendar=session_calendar, event_line=event_line,
+            execution_mode=execution_mode,
         )
     except Exception as error:
         LAST_RUST_PLAN_ERROR = f"{type(error).__name__}: {error}"
