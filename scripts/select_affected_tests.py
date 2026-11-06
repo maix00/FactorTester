@@ -566,9 +566,11 @@ CLI_NAMING_TESTS = (
     "tests/cli/test_manager_commands.py", "tests/cli/test_manager_cli_subprocess.py",
     "tests/cli/test_manager_access.py", "tests/release/test_client_package_layout.py",
     "tests/release/test_bundled_runtime_activation.py",
+    "tests/cli/test_manager_tls_trust.py",
 )
 for _path in (
     "tools/cli/app.py", "tools/cli/manager_app.py", "tools/cli/__init__.py",
+    "tools/cli/manager/client.py",
     "tools/cli/core/display.py", "tools/cli/http.py", "tools/cli/pyproject.toml",
     "tools/cli/bootstrap/__init__.py", "tools/cli/manager/config.py",
     "tools/cli/manager/commands.py", "tools/cli/manager/factortester_commands.py",

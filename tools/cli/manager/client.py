@@ -353,6 +353,7 @@ class ManagerClient:
         if not isinstance(access, dict) or not isinstance(artifact, dict):
             raise ValueError("artifact transfer authorization is incomplete")
         from tools.cli.capability_download import download_capability_to_path
+        from tools.cli.native_session import transfer_tls_context
 
         return {
             "job_id": str(job_id),
@@ -364,6 +365,9 @@ class ManagerClient:
                 expected_sha256=str(artifact.get("content_hash") or ""),
                 content_type=str(
                     artifact.get("content_type") or "application/octet-stream"
+                ),
+                tls_context=transfer_tls_context(
+                    str(access.get("url") or ""), self.config.base_url
                 ),
             ),
         }

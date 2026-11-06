@@ -34,7 +34,27 @@ def test_builder_uses_vendor_toolchain_and_reused_dev_target():
     assert 'CARGO_TARGET_DIR="${HOST_TARGET}"' in builder
     assert ".artifacts/runtime-receipts/" in builder
     assert 'CARGO_PROFILE_DEV_OPT_LEVEL="${DEV_OPT_LEVEL}"' in builder
-    assert "maturin develop --profile dev --locked" in builder
+    assert "prune_incremental_cache()" in builder
+    assert '"${HOST_TARGET}/debug/incremental"' in builder
+    assert "Cargo incremental compiler state pruned" in builder
+    assert 'BUILD_JOBS="${CARGO_BUILD_JOBS:-1}"' in builder
+    assert 'NAUTILUS_HOST_CACHE_MAX_GB:-3' in builder
+    assert 'NAUTILUS_HOST_CACHE_TOLERANCE_KB:-64' in builder
+    assert 'NAUTILUS_BUILD_RSS_MAX_GB:-3' in builder
+    assert 'NAUTILUS_BUILD_DISK_RESERVE_MB:-64' in builder
+    assert 'NAUTILUS_BUILD_MONITOR_INTERVAL_MS:-250' in builder
+    assert 'CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"' in builder
+    assert 'time.sleep(interval_ms / 1000)' in builder
+    assert 'disk_stop_kb = max(target_stop_kb, initial_disk_kb)' in builder
+    assert "no build artifacts were deleted" in builder
+    assert "cargo clean" not in builder
+    assert "DISK_RESERVE_KB=$(( DISK_RESERVE_MB * 1024 ))" in builder
+    assert "CACHE_LIMIT_KB=$(( CACHE_LIMIT_GB * 1024 * 1024 + CACHE_TOLERANCE_KB ))" in builder
+    assert "RSS_RESERVE_KB=$(( 64 * 1024 ))" in builder
+    assert "start_new_session=True" in builder
+    assert "def process_tree_rss_kb(root_pid):" in builder
+    assert "os.killpg(process.pid" in builder
+    assert '"maturin", "develop", "--profile", "dev", "--locked"' in builder
     assert 'getattr(native, "__file__", None)' in builder
     assert "_libnautilus" in builder
     assert "traderesearch_nautilus_runtime" in builder
@@ -84,11 +104,18 @@ def test_composition_preserves_upstream_features_version_and_dev_profile():
     native=tomllib.loads((ROOT/"vendor/nautilus_trader/python/pyproject.toml").read_text())
     composition=tomllib.loads((ROOT/"native/traderesearch_nautilus_runtime/pyproject.toml").read_text())
     assert composition["project"]["version"]==native["project"]["version"]
-    assert composition["tool"]["maturin"]["features"]==native["tool"]["maturin"]["features"]
+    assert composition["tool"]["maturin"]["features"] == [
+        "extension-module",
+        "arrow",
+        "high-precision",
+        "mimalloc",
+        "tracing-bridge",
+    ]
     upstream=tomllib.loads((ROOT/"vendor/nautilus_trader/Cargo.toml").read_text())
     wrapper=tomllib.loads((ROOT/"native/traderesearch_nautilus_runtime/Cargo.toml").read_text())
     assert wrapper["profile"]["dev"]==upstream["profile"]["dev"]
     assert "nautilus-factor-bridge" not in upstream.get("workspace",{}).get("dependencies",{})
+    assert "nautilus-pyo3" not in wrapper["dependencies"]
 
 
 def test_alpha_owns_adapter_and_public_strategies_without_a_second_copy():

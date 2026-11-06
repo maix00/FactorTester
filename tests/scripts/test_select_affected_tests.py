@@ -332,6 +332,13 @@ def test_selector_change_runs_its_own_contract_test_not_full_suite():
     )
 
 
+def test_manager_cli_http_client_selects_its_boundary_tests():
+    mode, targets = selector.select({"tools/cli/manager/client.py"})
+    assert mode == "SCOPED"
+    assert "tests/cli/test_manager_tls_trust.py" in targets
+    assert "tests/server" not in targets
+
+
 def test_isolated_nautilus_report_routes_select_their_boundary_test():
     mode, targets = selector.select({
         "server/manager/http/job_list_routes.py",
