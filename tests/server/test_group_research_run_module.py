@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import subprocess
 import sys
 from pathlib import Path
@@ -55,3 +56,28 @@ def test_group_research_run_import_does_not_load_page_runtime() -> None:
     )
 
     assert probe.returncode == 0, probe.stderr
+
+
+def test_group_research_run_has_no_legacy_backtest_imports() -> None:
+    package = (
+        REPOSITORY_ROOT / "tools/factors/tester_calc/single_factor_test/group"
+        / "research_run"
+    )
+    for source_path in package.glob("*.py"):
+        tree = ast.parse(
+            source_path.read_text(encoding="utf-8"), filename=str(source_path),
+        )
+        imported = {
+            node.module
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom) and node.module
+        }
+        imported.update(
+            alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Import)
+            for alias in node.names
+        )
+        assert not any(
+            module.startswith("tools.testers.backtest") for module in imported
+        ), source_path
