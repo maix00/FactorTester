@@ -12,6 +12,8 @@ from tools.factors.expr import ColumnRef, ConstExpr
 def test_host_rolling_builder_exposes_alpha_operator_inventory():
     expression = ColumnRef(DataColumn.CLOSE).rolling(5)
     assert isinstance(expression, RollingBuilderAdapter)
+    assert issubclass(HostRollingOp, RollingOp)
+    assert "_evaluate" not in HostRollingOp.__dict__
     assert {
         name for name in ROLLING_AGGREGATIONS if callable(getattr(expression, name, None))
     } == set(ROLLING_AGGREGATIONS)
