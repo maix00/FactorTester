@@ -12,7 +12,10 @@ import numpy as np
 import pandas as pd
 
 from tools.data.types import DataColumnRef, DataFreq, finest_index
-from alpha.factor import POINTWISE_OPS, ConstExpr as AlphaConstExpr
+from alpha.factor import (
+    POINTWISE_OPS, CompositeExpr as AlphaCompositeExpr,
+    ConstExpr as AlphaConstExpr, MatchValueRef, WhereOp as AlphaWhereOp,
+)
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnAdjustmentExpr, ColumnRef, ConstExpr, CategoryBoolRef
 from tools.factors.expr.composite import CompositeExpr
@@ -24,7 +27,6 @@ from tools.factors.expr.cross_sectional import CrossSectionalOp
 from tools.factors.expr.bar_search import BarSinceOp, BarDistanceOp, ScopeLengthDefault
 from tools.factors.expr.lookback_scope import BarCountScope, TradingDayScope, SessionScope
 from tools.factors.expr.signal_align import SignalAlign, _index_level_freqs, _named_time_index
-from tools.factors.expr.match_refs import MatchValueRef
 from tools.factors.expr.term_structure import TermStructureOp
 
 
@@ -303,12 +305,13 @@ class _PlanBuilder:
         raise TypeError(f'unsupported scope {scope!r}')
 
     def match_predicate(self,expr,grid,dependencies):
-        if isinstance(expr,MatchValueRef):return {'op':expr.role}
-        if isinstance(expr,ConstExpr):return {'op':'const','value':None if np.isnan(float(expr.value)) else float(expr.value)}
-        if isinstance(expr,WhereOp):
+        if isinstance(expr,MatchValueRef):return {'op':expr.kind}
+        if isinstance(expr,(ConstExpr,AlphaConstExpr)):
+            return {'op':'const','value':None if np.isnan(float(expr.value)) else float(expr.value)}
+        if isinstance(expr,(WhereOp,AlphaWhereOp)):
             c,a,b=[self.match_predicate(x,grid,dependencies) for x in expr.operands]
             return dict(op='where',condition=c,when_true=a,when_false=b)
-        if type(expr) is CompositeExpr and expr.op in POINTWISE_OPS:
+        if isinstance(expr,(CompositeExpr,AlphaCompositeExpr)) and expr.op in POINTWISE_OPS:
             args=[self.match_predicate(x,grid,dependencies) for x in expr.operands]
             op={'bimax':'max','bimin':'min'}.get(expr.op,expr.op)
             if len(args)==1:return dict(op='unary',kind=op,a=args[0])
@@ -776,7 +779,7 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, RollingOp, WindowBarsExpr, IntervalBarsExpr, CompositeExpr, WhereOp, ShiftOp,
+_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, RollingOp, WindowBarsExpr, IntervalBarsExpr, CompositeExpr, AlphaCompositeExpr, WhereOp, AlphaWhereOp, ShiftOp,
                    GroupByScopeOp, BarSinceOp, BarDistanceOp, CrossSectionalOp,
                    SignalAlign, CategoryBoolRef, MatchValueRef, ScopeLengthDefault,
                    TermStructureOp)

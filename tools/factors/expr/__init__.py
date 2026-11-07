@@ -29,7 +29,7 @@ if FACTOR_WORKSPACE:
         scope_session,
         scope_trading_day,
     )
-    from .match_refs import CANDIDATE, CURRENT, MatchValueRef
+    from alpha.factor import CANDIDATE, CURRENT, MatchValueRef
     from .operands import OperandExpr
     from .rolling import (
         RollingExpr,

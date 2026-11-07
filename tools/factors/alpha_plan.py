@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import json
 import pandas as pd
-from alpha.factor import POINTWISE_OPS
+from alpha.factor import (
+    POINTWISE_OPS, CompositeExpr as AlphaCompositeExpr,
+    ConstExpr as AlphaConstExpr, MatchValueRef, WhereOp as AlphaWhereOp,
+)
 
 from typing import Any
 from tools.data.types import DataColumn, DataColumnRef
@@ -27,7 +30,6 @@ from tools.factors.expr.rolling import IntervalBarsExpr, RollingOp, WindowBarsEx
 from tools.factors.expr.shift import ShiftOp
 from tools.factors.expr.term_structure import TermStructureOp
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
-from tools.factors.expr.match_refs import MatchValueRef
 from tools.factors.expr.signal_align import SignalAlign
 
 _BINARY = {"add", "sub", "mul", "div", "gt", "lt", "ge", "le", "eq", "ne"}
@@ -35,15 +37,15 @@ _UNARY = {"abs", "sign", "sqrt", "log", "tanh"}
 
 
 def _match_predicate(expr, external=None) -> dict:
-    if isinstance(expr, MatchValueRef):return {"op":expr.role}
-    if isinstance(expr, ConstExpr):
+    if isinstance(expr, MatchValueRef):return {"op":expr.kind}
+    if isinstance(expr, (ConstExpr, AlphaConstExpr)):
         import math
         value=float(expr.value)
         return {"op":"const","value":None if math.isnan(value) else value}
-    if isinstance(expr,WhereOp):
+    if isinstance(expr,(WhereOp,AlphaWhereOp)):
         c,a,b=[_match_predicate(x,external) for x in expr.operands]
         return dict(op='where',condition=c,when_true=a,when_false=b)
-    if type(expr) is CompositeExpr and expr.op in POINTWISE_OPS:
+    if isinstance(expr,(CompositeExpr,AlphaCompositeExpr)) and expr.op in POINTWISE_OPS:
         args=[_match_predicate(x,external) for x in expr.operands]
         op={'bimax':'max','bimin':'min'}.get(expr.op,expr.op)
         if len(args)==1:return dict(op='unary',kind=op,a=args[0])

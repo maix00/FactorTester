@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 from alpha.factor.annotations import copy_annotation
 from alpha.factor.adjustment import ContinuousAdjustmentOperator
 from alpha.factor import (
+    FactorExpr as AlphaFactorExpr,
     ColumnRef as AlphaColumnRef,
     ConstExpr as AlphaConstExpr,
     ParamRef as AlphaParamRef,
@@ -743,7 +744,7 @@ class ConstExpr(FactorExpr, AlphaConstExpr):
 
 def _to_expr(value: Any) -> FactorExpr:
     """将非 FactorExpr 值包装为 ConstExpr，将 Parameter 转为 ParamRef。"""
-    if isinstance(value, FactorExpr):
+    if isinstance(value, AlphaFactorExpr):
         return value
     from tools.parameters.Parameter import Parameter
     if isinstance(value, Parameter):

@@ -235,7 +235,7 @@ class FactorExpr(AlphaFactorExpr):
         if cacheable and cache is not None and sk in cache:
             return cache[sk]
         from .leaf import ColumnRef, ConstExpr, ParamRef
-        from .match_refs import MatchValueRef
+        from alpha.factor import MatchValueRef
         from tools.factors.evaluation.rust_batch_plan import try_evaluate_rust_plan, unsupported_plan_nodes
 
         # Parameters are bound before a numerical plan is built. Resolving a
@@ -244,7 +244,7 @@ class FactorExpr(AlphaFactorExpr):
             result = self.resolve().evaluate(ctx=ctx)
         elif isinstance(self, MatchValueRef):
             raise ValueError(
-                f"{self.role.upper()} is only valid inside FactorExpr.bar_distance condition"
+                f"{self.kind.upper()} is only valid inside FactorExpr.bar_distance condition"
             )
         else:
             # Every non-leaf factor operation must execute in Alpha's Rust
@@ -353,10 +353,25 @@ class FactorExpr(AlphaFactorExpr):
     @property
     def param_deps(self) -> Set['Parameter']:
         """返回此节点依赖的参数集合。"""
-        params: Set['Parameter'] = set()
-        for ref in self.get_ref_types(_lazy()['ParamRef']):
-            params.add(ref.param)
-        return params
+        from alpha.factor import ParamRef as AlphaParamRef
+
+        params: dict[str, 'Parameter'] = {}
+        seen: set[tuple] = set()
+        stack = [self]
+        while stack:
+            node = stack.pop()
+            key = node._structural_key()
+            if key in seen:
+                continue
+            seen.add(key)
+            if isinstance(node, AlphaParamRef):
+                parameter = getattr(node, 'param', None)
+                if parameter is None:
+                    parameter = getattr(node, 'parameter', None)
+                if parameter is not None:
+                    params[parameter.alias] = parameter
+            stack.extend(reversed(list(getattr(node, '_operands', ()))))
+        return set(params.values())
 
     @property
     def ordered_param_deps(self) -> List['Parameter']:
@@ -378,7 +393,10 @@ class FactorExpr(AlphaFactorExpr):
             seen.add(sk)
             ops = getattr(node, '_operands', [])
             ops_list = list(ops)
-            is_leaf = node.is_leaf_ref
+            # Alpha-owned expression nodes may participate in a TradeResearch
+            # graph without inheriting this compatibility base. Treat their
+            # explicit operand contract as the source of leaf-ness.
+            is_leaf = getattr(node, 'is_leaf_ref', not ops_list)
 
             if isinstance(node, typ) and (not leaf_only or is_leaf):
                 result.add(node)
