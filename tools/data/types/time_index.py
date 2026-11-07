@@ -32,6 +32,16 @@ _SIGNAL_PREFIX = "_SIGNAL@"
 _DAY_LEVEL_PREFIXES = ('DAY', 'WEEK', 'MONTH', 'YEAR')
 
 
+def signal_time_value(value: Any) -> Any:
+    """Extract the final time value from a multi-level index item.
+
+    Panel indices may include additional grouping levels before their event
+    timestamp. Consumers that serialize one timestamp should use this helper
+    instead of depending on FactorTester runtime utilities.
+    """
+    return value[-1] if isinstance(value, tuple) else value
+
+
 def _is_day_level_name(name: str) -> bool:
     """判断层级名是否表示天倍数级别（如 _SIGNAL@DAY1 / _SIGNAL@WEEK1）。"""
     from .time_freq import DataFreq

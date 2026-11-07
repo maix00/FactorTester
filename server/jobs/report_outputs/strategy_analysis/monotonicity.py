@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from tools.factors.FactorTester import _signal_time
+from tools.data.types.time_index import signal_time_value
 
 
 def _safe_float(value: Any) -> float | None:
@@ -60,12 +60,12 @@ def build_group_ranking_detail(group_returns_np: np.ndarray, index_list: list | 
             spread = float(row[0] - row[-1])
             running_nav *= 1.0 + spread
             spread_series.append({
-                'timestamp': pd.Timestamp(_signal_time(idx_entry)).isoformat(),
+                'timestamp': pd.Timestamp(signal_time_value(idx_entry)).isoformat(),
                 'spread': spread,
                 'cumulative_return': running_nav,
             })
             monotonic_series.append({
-                'timestamp': pd.Timestamp(_signal_time(idx_entry)).isoformat(),
+                'timestamp': pd.Timestamp(signal_time_value(idx_entry)).isoformat(),
                 'is_monotonic': is_descending or is_ascending,
                 'is_descending': is_descending,
             })

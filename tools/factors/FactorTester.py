@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any, Callable, ClassVar, Optional, Sequence
 from weakref import WeakValueDictionary
 
 from tools.data.types import UniqueNameObject
+from tools.data.types.time_index import signal_time_value as _signal_time
 
 from tools.factors import factor_tester_tasks as _tasks
 from tools.factors.factor_tester_state import FactorTesterState
@@ -38,11 +39,6 @@ if TYPE_CHECKING:
 # 由 FactorTester / FactorFamily.test() 设置，Factor / ProductDataView 读取
 _active_tester: ContextVar[Optional['FactorTester']] = ContextVar('_active_tester', default=None)
 _active_user_prefix: ContextVar[str] = ContextVar('_active_user_prefix', default='$COMMON')
-
-
-def _signal_time(obj: Any) -> Any:
-    """从索引项中提取最末一级时间戳（兼容 tuple 多级索引和单值索引）。"""
-    return obj[-1] if isinstance(obj, tuple) else obj
 
 
 def _align_ts(lhs: Any, rhs: Any) -> Any:

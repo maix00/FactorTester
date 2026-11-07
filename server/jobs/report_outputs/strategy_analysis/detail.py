@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from tools.factors.FactorTester import _signal_time
+from tools.data.types.time_index import signal_time_value
 from tools.products.product_utils import product_display_name
 
 
@@ -93,12 +93,12 @@ def build_group_detail(
             continue
         cumulative_return *= 1.0 + float(value)
         return_series.append({
-            'timestamp': pd.Timestamp(_signal_time(idx_entry)).isoformat(),
+            'timestamp': pd.Timestamp(signal_time_value(idx_entry)).isoformat(),
             'return': float(value),
             'cumulative_return': cumulative_return,
         })
         periods.append({
-            'timestamp': pd.Timestamp(_signal_time(idx_entry)).isoformat(),
+            'timestamp': pd.Timestamp(signal_time_value(idx_entry)).isoformat(),
             'return': float(value),
             'products': [_display_with_fee(product, product_fee_rates) for product in group_products.get(idx_entry, [])],
         })
