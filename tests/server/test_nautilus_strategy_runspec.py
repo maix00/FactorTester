@@ -99,6 +99,25 @@ def test_alpha_plan_preserves_explicit_source_bar_window():
         strategy_backtest._source_frequency(opened("T2403.CFFEX-1-TICK-LAST-EXTERNAL"))
 
 
+def test_nautilus_alpha_plan_freezes_signal_cadence_from_actual_source_frequency():
+    from tools.data.types import DataFreq
+
+    expression = SignalAlign(
+        CLOSE, "2m", end_session_skip=True, end_session_gap="3h",
+    )
+    spec, _ = strategy_backtest._compile_frozen_roots(
+        {"signal": expression}, ("T",), None,
+        source_freq=DataFreq.MIN1,
+    )
+    signal = next(node for node in spec["nodes"] if node["kind"] == "signal")
+
+    assert signal["observed_period"] == 2
+    assert signal["gap_ns"] == 10_800_000_000_000
+    assert spec["adjustment_operators"][0]["price_basis"] == (
+        "previous_trading_day_close"
+    )
+
+
 def test_signal_schedule_is_frozen_and_parsed_for_alpha_calendar_events():
     from server.services.nautilus_bridge.config import parse_frozen_signal_schedule
     from server.services.nautilus_bridge.run_spec import (
