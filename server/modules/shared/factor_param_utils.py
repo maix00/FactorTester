@@ -13,12 +13,23 @@ from tools.cli.release.research_reporting.references.factor_formula import (
 )
 from tools.factors.formula_identity import freeze_factor_identity
 from tools.factors.formula_identity import require_frozen_factor
-from tools.parameters import FactorParam, TypeParam
+from tools.parameters import DataColumnParam, FactorParam, FinRangeParam, TypeParam
+from tools.parameters.DataColumnParam import data_column_parameter_manifest
 from server.modules.shared.factor_preview_latex import RESOLVED_MATH_EXPR_VERSION
 
 
 def _coerce_transport_value(param, value):
     """Convert text controls for numeric TypeParam values before validation."""
+    if isinstance(param, DataColumnParam):
+        return param._value_space.rectify(value)
+    if isinstance(param, FinRangeParam) and isinstance(value, str):
+        choices = getattr(param, "value_space", ())
+        if any(type(choice) is bool for choice in choices):
+            normalized = value.strip().lower()
+            if normalized in {"true", "1"}:
+                return True
+            if normalized in {"false", "0"}:
+                return False
     if not isinstance(param, TypeParam) or not isinstance(value, str):
         return value
 
@@ -190,7 +201,11 @@ def factor_param_value_display(param, value) -> str:
 
 
 def factor_param_value_storage(param, value):
-    """Store FactorParam dependencies by opaque v2 ref, never nested inline."""
+    """Store parameter values as JSON-safe, identity-preserving data."""
+    if isinstance(param, DataColumnParam):
+        return data_column_parameter_manifest(value)
+    if isinstance(param, FinRangeParam) and type(value) is bool:
+        return value
     if isinstance(param, FactorParam):
         frozen = frozen_factor_record(value)
         if frozen is not None:
@@ -608,13 +623,20 @@ def build_factor_param_item(
     config = config or {}
     owner_username = owner_acct.get('username') or ''
     normalized_row = normalize_factor_param_row(factor_family, params)
-    params_display = [
-        {
-            'alias': p.alias,
-            'value': factor_param_value_display(p, normalized_row.get(p.alias)),
+    params_display = []
+    for parameter in factor_family.params:
+        value = normalized_row.get(parameter.alias)
+        row = {
+            'alias': parameter.alias,
+            'value': factor_param_value_display(parameter, value),
         }
-        for p in factor_family.params
-    ]
+        if isinstance(parameter, DataColumnParam):
+            stored = factor_param_value_storage(parameter, value)
+            if isinstance(stored, dict):
+                # Keep the human-facing alias short while giving editors the
+                # exact Bundle/node/product reference needed to round-trip it.
+                row['value_ref'] = stored
+        params_display.append(row)
     source = meta.get('source') or 'unknown'
     family_alias = getattr(factor_family, 'alias', None) or meta.get('name') or ''
     factor = factor_family.get_factor(**normalized_row)

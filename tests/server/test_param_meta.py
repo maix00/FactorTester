@@ -6,10 +6,14 @@ from server.modules.shared.factor_param_resolver import resolve_factor_param_val
 from server.modules.shared.factor_param_utils import (
     factor_param_value_storage,
     frozen_factor_dependencies,
+    normalize_factor_param_row,
 )
 from server.modules.shared.param_meta import serialize_param_meta
+from server.services.run_input_inspection import instantiate_factor_metadata
+from tools.data.types import DataColumnRef
 from tools.factors.formula_identity import freeze_factor_identity
-from tools.factors.FactorExpr import ConstExpr
+from tools.factors import FactorFamily
+from tools.factors.FactorExpr import ConstExpr, ColumnRef, adjust_column
 from tools.parameters import (
     DataColumnParam,
     DataTimeParam,
@@ -133,6 +137,80 @@ def test_factor_param_storage_reduces_const_expr_to_json_scalar():
     assert frozen_factor_dependencies(
         [parameter], {"ScalarExpression": ConstExpr(0.9)},
     ) == []
+
+
+def _bundle_column_ref() -> DataColumnRef:
+    return DataColumnRef(
+        column_key="settlement-adjusted-close",
+        factor_name_token="CA",
+        value_type="price",
+        authority="manager:alpha",
+        bundle_id="tiger-market-data",
+        bundle_version="3.2.1",
+        bundle_fingerprint="sha256:" + "a" * 64,
+        member_id="tiger-cn-futures-daily",
+        installation_ref="bundle-installation:alpha:node-a:tiger-market-data",
+        node_id="node-a",
+        product_ref="SHFE/RB/continuous/backward-ratio",
+        series_ref="backward-ratio",
+        source_column="adj_close",
+        adjustment={
+            "state": "adjusted",
+            "method": "ratio",
+            "direction": "backward",
+            "price_basis": "previous_trading_day_close",
+            "anchor": "first_contract",
+            "provenance": "GenerateMain",
+        },
+    )
+
+
+def test_bundle_data_column_param_storage_round_trips_source_identity():
+    ref = _bundle_column_ref()
+    parameter = DataColumnParam("BundleColumn", default_value=ref)
+    stored = factor_param_value_storage(parameter, ref)
+
+    restored = normalize_factor_param_row(
+        type("Family", (), {
+            "params": [parameter],
+            "params_dict": {parameter.alias: parameter},
+            "_normalize_param_kwargs": lambda self, **values: values,
+            "_check_in_space": lambda self, **_values: None,
+        })(),
+        {parameter.alias: stored},
+    )[parameter.alias]
+
+    assert stored == ref.manifest()
+    assert restored == ref
+
+
+def test_nested_column_adjustment_storage_round_trips_run_spec_formula():
+    ref = _bundle_column_ref()
+
+    class CompositeDataColumnFamily(FactorFamily):
+        @staticmethod
+        def factor_expr():
+            from tools.parameters import DataColumnParam
+
+            return DataColumnParam("P", default_value="CA") + 0
+
+    family = CompositeDataColumnFamily()
+    nested = adjust_column(ColumnRef(ref), {
+        "method": "ratio",
+        "direction": "backward",
+        "price_basis": "previous_trading_day_close",
+    })
+    metadata = instantiate_factor_metadata(family, {"P": nested})
+    stored = metadata["normalized_params_storage"]["P"]
+
+    restored = normalize_factor_param_row(family, metadata["normalized_params_storage"])
+    factor = family.get_factor(**restored)
+    expression = getattr(factor, "_source_expr", None) or factor.expr
+
+    assert stored["schema"] == "traderesearch.data-column-expression"
+    assert expression.semantic_fingerprint() == metadata["self_formula_fingerprint"]
+    assert metadata["normalized_params"]["P"] == nested._get_alias()
+    assert r"previous\_trading\_day\_close" in metadata["resolved_math_expr"]
 
 
 def test_factor_param_dependencies_are_flattened_and_deduplicated():

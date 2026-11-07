@@ -6,6 +6,7 @@ from typing import Any
 
 from server.modules.shared.factor_param_utils import (
     factor_param_value_display,
+    factor_param_value_storage,
     frozen_factor_dependencies,
     frozen_factor_records_from_values,
     normalize_factor_param_row,
@@ -85,6 +86,15 @@ def instantiate_factor_metadata(
         "self_formula_fingerprint": expression.semantic_fingerprint(),
         "normalized_params": {
             parameter.alias: factor_param_value_display(
+                parameter, normalized.get(parameter.alias),
+            )
+            for parameter in family.params
+        },
+        # The display map intentionally keeps concise aliases. Freeze the
+        # JSON-safe values separately so source-qualified columns and nested
+        # adjustment expressions survive RunSpec hydration.
+        "normalized_params_storage": {
+            parameter.alias: factor_param_value_storage(
                 parameter, normalized.get(parameter.alias),
             )
             for parameter in family.params

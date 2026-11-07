@@ -292,7 +292,9 @@ def _load_revision_definition(
                 "self_formula_fingerprint": metadata[
                     "self_formula_fingerprint"
                 ],
-                "params": metadata["normalized_params"],
+                "params": metadata.get(
+                    "normalized_params_storage", metadata["normalized_params"],
+                ),
                 "column_refs": sorted(column_refs),
             })
     return {
