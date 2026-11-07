@@ -4,8 +4,6 @@
 # =============================================================================
 from __future__ import annotations
 
-from typing import Any
-
 from alpha.factor import CompositeExpr as AlphaCompositeExpr
 
 from .core import FactorExpr, semantic_structural_key

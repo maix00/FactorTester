@@ -5,15 +5,8 @@
 from __future__ import annotations
 
 import pandas as pd
-from typing import (
-    TYPE_CHECKING, Union
-)
 
 from alpha.factor import ShiftOp as AlphaShiftOp
-
-if TYPE_CHECKING:
-    from tools.parameters.Parameter import Parameter
-
 
 from .core import FactorExpr
 from .leaf import ConstExpr, _to_expr
