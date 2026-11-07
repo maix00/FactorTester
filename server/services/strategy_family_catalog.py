@@ -19,7 +19,11 @@ PUBLIC_STRATEGY_FAMILIES = (
         "family_id": "cross_sectional_group",
         "name": "因子分组第N组策略家族",
         "description": "按因子横截面排序分组，交易指定第 N 组。",
-        "parameters": ("split_count", "group_index"),
+        "parameters": (
+            "split_count", "group_index", "screen_rule", "screen_lower", "screen_upper",
+            "position_policy", "rebalance_trigger", "allocation_policy",
+            "sizing_transform", "volatility_lookback", "volatility_warmup",
+        ),
     },
 )
 

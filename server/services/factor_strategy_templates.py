@@ -16,15 +16,46 @@ from typing import Any
 _TEMPLATES: tuple[dict[str, Any], ...] = (
     {
         "template_ref": "nautilus-factor-strategy:cross-sectional-group",
-        "revision_ref": "nautilus-factor-strategy-revision:cross-sectional-group:1",
-        "version": 1,
+        "revision_ref": "nautilus-factor-strategy-revision:cross-sectional-group:3",
+        "family_revision_ref": "nautilus-strategy-family-revision:factor-cross-sectional-group:3",
+        "version": 3,
         "kind": "cross_sectional_group",
         "name": "因子横截面分组第 N 组",
-        "description": "在每个已完成的横截面时点按因子值稳定排序并等分产品，生成指定组的目标成员。",
-        "factor_roles": [{"key": "signal", "label": "分组因子", "required": True}],
+        "description": "可先按筛选因子确定候选产品，再按信号因子排序分组。",
+        "factor_roles": [
+            {"key": "signal", "label": "分组因子", "required": True},
+            {"key": "ranking", "label": "排序因子", "required": False},
+            {"key": "screen", "label": "筛选因子", "required": False,
+             "visible_when": {"screen_rule": ["gte", "lte", "between"]},
+             "required_when": {"screen_rule": ["gte", "lte", "between"]}},
+            {"key": "sizing", "label": "权重因子", "required": False,
+             "visible_when": {"allocation_policy": ["factor_sizing"]},
+             "required_when": {"allocation_policy": ["factor_sizing"]}},
+        ],
         "parameters": [
             {"key": "split_count", "label": "分组数", "type": "integer", "minimum": 2, "maximum": 100, "default": 5},
             {"key": "group_index", "label": "第 N 组", "type": "integer", "minimum": 1, "maximum_from": "split_count", "default": 1},
+            {"key": "screen_rule", "label": "筛选规则", "type": "enum", "values": ["disabled", "gte", "lte", "between"], "default": "disabled"},
+            {"key": "screen_lower", "label": "筛选下限", "type": "number", "default": 0,
+             "visible_when": {"screen_rule": ["gte", "between"]}},
+            {"key": "screen_upper", "label": "筛选上限", "type": "number", "default": 0,
+             "visible_when": {"screen_rule": ["lte", "between"]}},
+            {"key": "position_policy", "label": "持仓政策", "type": "enum",
+             "values": ["rebalance_to_target", "buy_and_hold", "incremental_buy_and_hold_fixed_leverage"],
+             "default": "rebalance_to_target"},
+            {"key": "rebalance_trigger", "label": "调仓触发", "type": "enum",
+             "values": ["on_factor_signal", "membership_change"], "default": "on_factor_signal"},
+            {"key": "allocation_policy", "label": "目标分配", "type": "enum",
+             "values": ["equal_notional", "inverse_volatility", "equal_margin", "factor_sizing"],
+             "default": "equal_notional"},
+            {"key": "sizing_transform", "label": "权重变换", "type": "enum",
+             "values": ["proportional", "inverse"], "default": "proportional",
+             "visible_when": {"allocation_policy": ["factor_sizing"]}},
+            {"key": "volatility_lookback", "label": "波动窗口", "type": "integer", "minimum": 2,
+             "default": 20, "visible_when": {"allocation_policy": ["inverse_volatility"]}},
+            {"key": "volatility_warmup", "label": "波动预热", "type": "enum",
+             "values": ["equal_notional", "error"], "default": "equal_notional",
+             "visible_when": {"allocation_policy": ["inverse_volatility"]}},
         ],
         "execution": "nautilus_strategy",
         "batch_optimization": "同一因子、产品范围、时点和分组数只计算一次因子横截面排序；结果分发给各组策略。",
@@ -47,13 +78,55 @@ _TEMPLATES: tuple[dict[str, Any], ...] = (
     },
 )
 _BY_REF = {item["template_ref"]: item for item in _TEMPLATES}
+_HISTORICAL_TEMPLATES: tuple[dict[str, Any], ...] = (
+    {
+        "template_ref": "nautilus-factor-strategy:cross-sectional-group",
+        "revision_ref": "nautilus-factor-strategy-revision:cross-sectional-group:2",
+        "family_revision_ref": "nautilus-strategy-family-revision:factor-cross-sectional-group:2",
+        "version": 2,
+        "kind": "cross_sectional_group",
+        "name": "因子横截面分组第 N 组",
+        "description": "可先按筛选因子确定候选产品，再按信号因子排序分组。",
+        "factor_roles": [
+            {"key": "signal", "label": "分组因子", "required": True},
+            {"key": "screen", "label": "筛选因子", "required": False,
+             "visible_when": {"screen_rule": ["gte", "lte", "between"]},
+             "required_when": {"screen_rule": ["gte", "lte", "between"]}},
+        ],
+        "parameters": [
+            {"key": "split_count", "label": "分组数", "type": "integer", "minimum": 2, "maximum": 100, "default": 5},
+            {"key": "group_index", "label": "第 N 组", "type": "integer", "minimum": 1, "maximum_from": "split_count", "default": 1},
+            {"key": "screen_rule", "label": "筛选规则", "type": "enum", "values": ["disabled", "gte", "lte", "between"], "default": "disabled"},
+            {"key": "screen_lower", "label": "筛选下限", "type": "number", "default": 0,
+             "visible_when": {"screen_rule": ["gte", "between"]}},
+            {"key": "screen_upper", "label": "筛选上限", "type": "number", "default": 0,
+             "visible_when": {"screen_rule": ["lte", "between"]}},
+        ],
+        "execution": "nautilus_strategy",
+    },
+    {
+        "template_ref": "nautilus-factor-strategy:cross-sectional-group",
+        "revision_ref": "nautilus-factor-strategy-revision:cross-sectional-group:1",
+        "family_revision_ref": "nautilus-strategy-family-revision:factor-cross-sectional-group:1",
+        "version": 1,
+        "kind": "cross_sectional_group",
+        "factor_roles": [{"key": "signal", "label": "分组因子", "required": True}],
+        "parameters": [
+            {"key": "split_count", "label": "分组数", "type": "integer", "minimum": 2, "maximum": 100, "default": 5},
+            {"key": "group_index", "label": "第 N 组", "type": "integer", "minimum": 1, "maximum_from": "split_count", "default": 1},
+        ],
+    },
+)
+_BY_REVISION = {
+    item["revision_ref"]: item for item in (*_TEMPLATES, *_HISTORICAL_TEMPLATES)
+}
 _FACTOR_REF = re.compile(r"^factor:v2:[A-Za-z0-9_-]{43}$")
 _ROLE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 
 _FAMILY_DEFINITIONS: dict[str, dict[str, Any]] = {
     "cross_sectional_group": {
         "family_ref": "nautilus-strategy-family:factor-cross-sectional-group",
-        "family_revision_ref": "nautilus-strategy-family-revision:factor-cross-sectional-group:1",
+        "family_revision_ref": "nautilus-strategy-family-revision:factor-cross-sectional-group:3",
         "name": "因子横截面分组",
         "description": "按因子横截面排序形成可独立回测的分组策略。",
     },
@@ -75,6 +148,8 @@ def _configuration_schema(template: Mapping[str, Any]) -> dict[str, Any]:
             "type": "factor_ref",
             "required": bool(role.get("required", False)),
             "section": "因子",
+            **({"visible_when": dict(role["visible_when"])} if role.get("visible_when") else {}),
+            **({"required_when": dict(role["required_when"])} if role.get("required_when") else {}),
         }
         for role in template["factor_roles"]
     ]
@@ -174,8 +249,10 @@ def normalize_factor_strategy_binding(
     if template is None:
         raise ValueError(f"unknown public factor strategy template: {template_ref}")
     revision_ref = str(raw.get("revision_ref") or "").strip()
-    if revision_ref != template["revision_ref"]:
+    revision_template = _BY_REVISION.get(revision_ref)
+    if revision_template is None or revision_template["template_ref"] != template_ref:
         raise ValueError("public factor strategy revision is missing or unsupported")
+    template = revision_template
     strategy_id = str(raw.get("strategy_id") or raw.get("target_strategy_id") or "").strip()
     binding_id = str(raw.get("binding_id") or "").strip()
     if not strategy_id or len(strategy_id) > 256 or any(ord(c) < 32 or ord(c) == 127 for c in strategy_id):
@@ -183,6 +260,13 @@ def normalize_factor_strategy_binding(
     if not binding_id or len(binding_id) > 256 or any(ord(c) < 32 or ord(c) == 127 for c in binding_id):
         raise ValueError("factor strategy requires a bounded binding_id")
     factor_bindings = normalize_factor_bindings(raw.get("factor_bindings"))
+    allowed_roles = {str(item["key"]) for item in template["factor_roles"]}
+    unknown_roles = set(factor_bindings) - allowed_roles
+    if unknown_roles:
+        raise ValueError(
+            "factor strategy contains unsupported factor roles: "
+            + ", ".join(sorted(unknown_roles))
+        )
     required_roles = {
         str(item["key"]) for item in template["factor_roles"] if item.get("required")
     }
@@ -196,6 +280,23 @@ def normalize_factor_strategy_binding(
     if not isinstance(parameters, Mapping):
         raise ValueError("factor strategy parameters must be an object")
     normalized_parameters = _normalize_parameters(template, parameters)
+    for role in template["factor_roles"]:
+        role_key = str(role["key"])
+        condition = role.get("required_when") or role.get("visible_when")
+        if not condition:
+            continue
+        enabled = all(
+            normalized_parameters.get(key) in allowed
+            for key, allowed in condition.items()
+        )
+        if enabled != (role_key in factor_bindings):
+            label = " and ".join(
+                f"{key}={','.join(map(str, allowed))}"
+                for key, allowed in condition.items()
+            )
+            raise ValueError(
+                f"{role_key} factor role must be bound exactly when {label}"
+            )
     product_group_ref = str(raw.get("product_group_ref") or "").strip()
     if not product_group_ref or len(product_group_ref) > 512:
         raise ValueError("product_group_ref must identify one selected product group")
@@ -210,7 +311,10 @@ def normalize_factor_strategy_binding(
         "strategy_ref": template_ref,
         "strategy_revision_ref": revision_ref,
         "family_ref": _FAMILY_DEFINITIONS[template["kind"]]["family_ref"],
-        "family_revision_ref": _FAMILY_DEFINITIONS[template["kind"]]["family_revision_ref"],
+        "family_revision_ref": template.get(
+            "family_revision_ref",
+            _FAMILY_DEFINITIONS[template["kind"]]["family_revision_ref"],
+        ),
         "configuration_schema_ref": _configuration_schema(template)["schema_ref"],
         "product_group_ref": product_group_ref,
         "factor_bindings": factor_bindings,
@@ -280,8 +384,11 @@ def _normalize_parameters(template: Mapping[str, Any], raw: Mapping[str, Any]) -
     result: dict[str, Any] = {}
     for key, spec in specs.items():
         if key not in raw:
-            raise ValueError(f"factor strategy parameter is required: {key}")
-        value = raw[key]
+            if "default" not in spec:
+                raise ValueError(f"factor strategy parameter is required: {key}")
+            value = spec["default"]
+        else:
+            value = raw[key]
         kind = spec["type"]
         if kind == "integer":
             if isinstance(value, bool):
@@ -321,6 +428,12 @@ def _normalize_parameters(template: Mapping[str, Any], raw: Mapping[str, Any]) -
         raise ValueError("exit_threshold must not exceed entry_threshold")
     if template["kind"] == "cross_sectional_group" and result["group_index"] > result["split_count"]:
         raise ValueError("group_index must not exceed split_count")
+    if template["kind"] == "cross_sectional_group":
+        if (
+            result.get("rebalance_trigger") == "membership_change"
+            and result.get("allocation_policy") != "equal_notional"
+        ):
+            raise ValueError("membership_change requires equal_notional allocation")
     return result
 
 

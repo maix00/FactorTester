@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appendStrategy, patchStrategy, configurationStrategies, strategyDefaults, strategySchema, TEMPLATE_PATH, LIBRARY_PATH, type StrategyChoice } from "./strategies.ts";
+import { appendStrategy, patchStrategy, configurationStrategies, strategyDefaults, strategySchema, templateInputs, visibleStrategyFields, TEMPLATE_PATH, LIBRARY_PATH, type StrategyChoice } from "./strategies.ts";
 import { parseDraft, readPath } from "./draft.ts";
 
 const choice: StrategyChoice = { strategy_ref: "public:group", template_ref: "public:group", revision_ref: "public:group:1", name: "Group",
@@ -12,12 +12,74 @@ const choice: StrategyChoice = { strategy_ref: "public:group", template_ref: "pu
   ] } };
 const factor = { schema_version: 2, ref: "factor:v2:example", identity: { immutable: true } };
 const text = JSON.stringify({ shared: { factors: [] }, analyses: {}, extension: { preserve: [0, false, null] } });
+const screenedChoice: StrategyChoice = { ...choice, configuration_schema: { fields: [
+  { key: "signal", label: "Signal", type: "factor_ref", required: true },
+  { key: "screen", label: "Screen", type: "factor_ref", required_when: { screen_rule: ["gte", "lte", "between"] }, visible_when: { screen_rule: ["gte", "lte", "between"] } },
+  { key: "product_group_ref", label: "Products", type: "product_group_ref", required: true },
+  { key: "split_count", label: "Count", type: "integer", default: 5 },
+  { key: "group_index", label: "Index", type: "integer", default: 1, maximum_from: "split_count" },
+  { key: "screen_rule", label: "Screen rule", type: "enum", values: ["disabled", "gte", "lte", "between"], default: "disabled" },
+  { key: "screen_lower", label: "Lower", type: "number", default: 0, visible_when: { screen_rule: ["gte", "between"] } },
+  { key: "screen_upper", label: "Upper", type: "number", default: 0, visible_when: { screen_rule: ["lte", "between"] } },
+] } };
+const policyChoice: StrategyChoice = { ...choice, configuration_schema: { fields: [
+  { key: "signal", label: "Signal", type: "factor_ref", required: true },
+  { key: "sizing", label: "Sizing", type: "factor_ref", required_when: { allocation_policy: ["factor_sizing"] }, visible_when: { allocation_policy: ["factor_sizing"] } },
+  { key: "product_group_ref", label: "Products", type: "product_group_ref", required: true },
+  { key: "allocation_policy", label: "Allocation", type: "enum", values: ["equal_notional", "factor_sizing", "inverse_volatility"], default: "equal_notional" },
+  { key: "sizing_transform", label: "Transform", type: "enum", values: ["proportional", "inverse"], default: "proportional", visible_when: { allocation_policy: ["factor_sizing"] } },
+  { key: "volatility_lookback", label: "Lookback", type: "integer", minimum: 2, default: 20, visible_when: { allocation_policy: ["inverse_volatility"] } },
+] } };
 
 test("strategy metadata supplies defaults, required roles and dependent bounds", () => {
   assert.deepEqual(strategyDefaults(choice), { split_count: 5, group_index: 1 });
   const schema = strategySchema(choice, { split_count: 8 });
   assert.deepEqual(schema.required, ["signal", "product_group_ref"]);
   assert.equal((schema.properties as any).group_index.maximum, 8);
+});
+
+test("screen fields appear and become required only while the screen rule is active", () => {
+  const disabledValues = strategyDefaults(screenedChoice);
+  const disabled = strategySchema(screenedChoice, disabledValues) as any;
+  assert.deepEqual(disabled.required, ["signal", "product_group_ref"]);
+  assert.equal("screen" in disabled.properties, false);
+  assert.equal("screen_lower" in disabled.properties, false);
+
+  const activeValues = { ...disabledValues, screen_rule: "between" };
+  const active = strategySchema(screenedChoice, activeValues) as any;
+  assert.deepEqual(active.required, ["signal", "screen", "product_group_ref"]);
+  assert.equal("screen_lower" in active.properties, true);
+  assert.equal("screen_upper" in active.properties, true);
+  assert.deepEqual(templateInputs(screenedChoice, {
+    ...activeValues, signal: factor.ref, screen: "", product_group_ref: "products:rates",
+  }).factor_bindings, { signal: factor.ref, screen: "" });
+
+  assert.deepEqual(templateInputs(screenedChoice, {
+    ...disabledValues, signal: factor.ref, screen: factor.ref, product_group_ref: "products:rates",
+  }).factor_bindings, { signal: factor.ref });
+});
+
+test("strategy-owned policy schema reveals only conditional sizing inputs", () => {
+  const defaults = strategyDefaults(policyChoice);
+  assert.deepEqual(visibleStrategyFields(policyChoice, defaults).map((field) => field.key), [
+    "signal", "product_group_ref", "allocation_policy",
+  ]);
+  assert.deepEqual(strategySchema(policyChoice, defaults).required, ["signal", "product_group_ref"]);
+
+  const sizingValues = { ...defaults, allocation_policy: "factor_sizing" };
+  assert.deepEqual(visibleStrategyFields(policyChoice, sizingValues).map((field) => field.key), [
+    "signal", "sizing", "product_group_ref", "allocation_policy", "sizing_transform",
+  ]);
+  assert.deepEqual(strategySchema(policyChoice, sizingValues).required, [
+    "signal", "sizing", "product_group_ref",
+  ]);
+  assert.deepEqual(templateInputs(policyChoice, {
+    ...sizingValues, signal: factor.ref, sizing: "factor:v2:sizing", product_group_ref: "products:rates",
+  }).factor_bindings, { signal: factor.ref, sizing: "factor:v2:sizing" });
+
+  const volatilityValues = { ...defaults, allocation_policy: "inverse_volatility" };
+  assert.equal(visibleStrategyFields(policyChoice, volatilityValues).some((field) => field.key === "volatility_lookback"), true);
+  assert.equal(visibleStrategyFields(policyChoice, volatilityValues).some((field) => field.key === "sizing"), false);
 });
 
 test("public strategy owns factor bindings and retains frozen dependencies and extensions", () => {

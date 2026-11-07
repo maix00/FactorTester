@@ -10,7 +10,10 @@ from server.services.nautilus_bridge.config import (
     compile_frozen_execution_plan,
     freeze_instrument_execution_policy,
 )
-from server.services.nautilus_bridge.run_spec import freeze_execution_contract
+from server.services.nautilus_bridge.run_spec import (
+    _authoring_setting_disposition,
+    freeze_execution_contract,
+)
 from server.services.nautilus_bridge.native_configuration import native_configuration_schema
 from server.services.nautilus_bridge.venues import (
     UnsupportedVenuePlan,
@@ -341,6 +344,71 @@ def test_run_spec_projection_reports_legacy_fee_slippage_and_matching_gaps():
     assert {
         "venues.native_config.fee_model", "slippage_mode", "matching_model/liquidity_mode",
     } <= paths
+
+
+@pytest.mark.parametrize("value", [
+    "rebalance_to_target", "buy_and_hold",
+    "incremental_buy_and_hold_fixed_leverage",
+])
+def test_run_spec_does_not_accept_group_position_policy_as_global(value):
+    status, note = _authoring_setting_disposition("position_policy", value, {})
+    if value == "rebalance_to_target":
+        assert status == "not_applicable"
+        assert "strategy binding" in note
+    else:
+        assert status == "unsupported"
+
+
+@pytest.mark.parametrize("value", [
+    "equal_notional", "inverse_volatility", "equal_margin", "factor_sizing",
+])
+def test_run_spec_does_not_accept_group_allocation_policy_as_global(value):
+    status, _ = _authoring_setting_disposition("allocation_policy", value, {})
+    assert status == ("not_applicable" if value == "equal_notional" else "unsupported")
+
+
+@pytest.mark.parametrize("value", ["on_factor_signal", "membership_change"])
+def test_run_spec_does_not_accept_group_rebalance_trigger_as_global(value):
+    status, _ = _authoring_setting_disposition("rebalance_trigger", value, {})
+    assert status == ("not_applicable" if value == "on_factor_signal" else "unsupported")
+
+
+def test_run_spec_does_not_map_unimplemented_group_policy_values():
+    assert _authoring_setting_disposition(
+        "position_policy", "unknown", {},
+    )[0] == "unsupported"
+    assert _authoring_setting_disposition(
+        "rebalance_trigger", "scheduled", {},
+    )[0] == "unsupported"
+    assert _authoring_setting_disposition(
+        "rebalance_trigger", "membership_change", {"allocation_policy": "inverse_volatility"},
+    )[0] == "unsupported"
+
+
+def test_run_spec_rejects_unrepresentable_group_screen_bounds():
+    assert _authoring_setting_disposition(
+        "screen_lower", 10**400, {},
+    )[0] == "unsupported"
+
+
+def test_run_spec_maps_group_allocation_parameters_and_factor_roles():
+    assert _authoring_setting_disposition("sizing_transform", "proportional", {})[0] == "not_applicable"
+    assert _authoring_setting_disposition("sizing_transform", "inverse", {})[0] == "unsupported"
+    assert _authoring_setting_disposition("volatility_lookback", 20, {})[0] == "not_applicable"
+    assert _authoring_setting_disposition("volatility_lookback", 21, {})[0] == "unsupported"
+    assert _authoring_setting_disposition("volatility_lookback", 2.5, {})[0] == "unsupported"
+    assert _authoring_setting_disposition("split_count", 2.5, {})[0] == "unsupported"
+    assert _authoring_setting_disposition(
+        "group_index", 1.5, {"split_count": 2},
+    )[0] == "unsupported"
+    assert _authoring_setting_disposition("volatility_warmup", "equal_notional", {})[0] == "not_applicable"
+    assert _authoring_setting_disposition("volatility_warmup", "error", {})[0] == "unsupported"
+    assert _authoring_setting_disposition(
+        "factor_role_bindings", {"signal": "a", "ranking": "b", "sizing": "c"}, {},
+    )[0] == "mapped"
+    assert _authoring_setting_disposition(
+        "factor_role_bindings", {"signal": "a", "entry": "b"}, {},
+    )[0] == "unsupported"
 
 
 def test_run_spec_blocks_unreviewed_authoring_fields():
