@@ -249,6 +249,30 @@ def test_calendar_group_scope_routes_through_alpha_rust(monkeypatch):
     )
 
 
+def test_fixed_group_quantile_routes_through_alpha_rust(monkeypatch):
+    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
+    from tools.factors.adapters.lookback_scope import scope_bars
+
+    values = np.arange(1.0, 9.0)
+    expression = GroupByScopeExprAdapter(
+        scope_bars(4), ColumnRef(DataColumn.CLOSE),
+    ).quantile(0.5)
+
+    def reject_host_builder(*args, **kwargs):
+        raise AssertionError("host group-quantile plan was used")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_host_builder,
+    )
+    outputs = evaluate_rust_plan([expression], _ctx(values))
+
+    assert outputs is not None
+    np.testing.assert_allclose(
+        outputs[0]["A"].to_numpy(), [1.0, 1.5, 2.0, 2.5, 5.0, 5.5, 6.0, 6.5],
+    )
+
+
 def test_fixed_group_scope_bridge_serializes_through_alpha():
     from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
     from tools.factors.adapters.lookback_scope import scope_bars
@@ -265,6 +289,26 @@ def test_fixed_group_scope_bridge_serializes_through_alpha():
     assert spec["nodes"][-1] == {
         "kind": "scope", "child": 0, "count": 3, "op": "mean",
         "min_periods": 1, "propagate_nan": True, "sessions": [],
+    }
+
+
+def test_fixed_group_quantile_bridge_serializes_through_alpha():
+    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
+    from tools.factors.adapters.lookback_scope import scope_bars
+    from tools.factors.alpha_plan import alpha_plan_spec
+
+    expression = GroupByScopeExprAdapter(
+        scope_bars(3), ColumnRef(DataColumn.CLOSE),
+    ).quantile(0.75)
+    spec = alpha_plan_spec(
+        expression, source_freq=DataFreq.MIN1, products=("A",),
+    )
+
+    assert spec is not None
+    assert spec["nodes"][-1] == {
+        "kind": "scope", "child": 0, "count": 3, "op": "quantile",
+        "min_periods": 1, "propagate_nan": True, "sessions": [],
+        "quantile": 0.75,
     }
 
 
