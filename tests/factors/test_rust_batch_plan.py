@@ -142,6 +142,40 @@ def test_plan_supports_ema_rolling_op():
     np.testing.assert_allclose(outputs[0]['A'].to_numpy(), expected.to_numpy(), rtol=1e-10)
 
 
+def test_fixed_rolling_quantile_routes_through_alpha_rust(monkeypatch):
+    values = np.arange(1.0, 9.0)
+    expression = (
+        ColumnRef(DataColumn.CLOSE).rolling(4)
+        .semantics(min_periods=2).quantile(0.25)
+    )
+
+    def reject_host_builder(*args, **kwargs):
+        raise AssertionError("host rolling-quantile plan was used")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_host_builder,
+    )
+    outputs = evaluate_rust_plan([expression], _ctx(values))
+
+    assert outputs is not None
+    expected = pd.Series(values).rolling(4, min_periods=2).quantile(0.25)
+    np.testing.assert_allclose(
+        outputs[0]["A"].to_numpy(), expected.to_numpy(), equal_nan=True,
+    )
+
+    from tools.factors.alpha_plan import alpha_plan_spec
+
+    spec = alpha_plan_spec(
+        expression, source_freq=DataFreq.MIN1, products=("A",),
+    )
+    assert spec is not None
+    assert spec["nodes"][-1] == {
+        "kind": "rolling", "child": 0, "window": 4, "op": "quantile",
+        "min_periods": 2, "propagate_nan": True, "quantile": 0.25,
+    }
+
+
 def test_batch_and_incremental_plans_share_node_identity():
     from tools.factors.evaluation.rust_batch_plan import plan_identity
     from tools.factors.evaluation.incremental import (
