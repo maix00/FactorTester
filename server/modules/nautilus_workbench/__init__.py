@@ -18,6 +18,11 @@ from server.services.session_runtime import current_user
 
 nautilus_workbench_bp = Blueprint("nautilus_workbench", __name__)
 
+# Node discovery, typed Bundle column options, and native factor input binding
+# belong to the Nautilus workbench boundary, not the retired single-factor
+# test package.
+from . import execution_nodes  # noqa: F401,E402
+
 
 @nautilus_workbench_bp.get("/api/nautilus/capabilities")
 def capabilities():

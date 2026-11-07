@@ -101,7 +101,7 @@ def test_signed_peer_report_uses_delegated_target_identity_and_live_decisions(tm
 def test_browser_remote_report_does_not_fall_back_to_local_or_stale(tmp_path, monkeypatch, source_kind):
     from server.identity import server_admission
     from server.manager.http import research_catalog_routes as routes
-    from server.modules.single_factor_test import execution_nodes
+    from server.modules.nautilus_workbench import execution_nodes
     session = {'username': 'source-name'}
     calls, responses = [], []
     gateway = SimpleNamespace(public_data=lambda route, **kw: calls.append((route, kw)) or {

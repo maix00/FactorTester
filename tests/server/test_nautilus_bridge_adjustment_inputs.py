@@ -328,7 +328,7 @@ def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
 
 
 def test_native_ratio_selector_stages_only_selected_source_columns(tmp_path: Path):
-    from server.modules.single_factor_test.execution_nodes import (
+    from server.modules.nautilus_workbench.execution_nodes import (
         _prepared_adjustment_input_sources,
     )
 

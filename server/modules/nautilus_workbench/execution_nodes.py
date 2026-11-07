@@ -6,7 +6,7 @@ from flask import jsonify, request
 from server.jobs.dispatch.node_service import ExecutionNodeService
 from server.jobs.repository.sqlite import JobRepository
 from server.jobs.assurance import canonical_hash
-from server.modules.single_factor_test import sft_bp
+from server.modules.nautilus_workbench import nautilus_workbench_bp
 from server.services.session_runtime import require_user
 
 
@@ -571,7 +571,7 @@ def bind_prepared_execution(prepared, selection):
     return bound
 
 
-@sft_bp.get("/api/test-authoring/execution-targets")
+@nautilus_workbench_bp.get("/api/test-authoring/execution-targets")
 def execution_targets():
     from server.identity.keycloak_authorization import AuthorizationUnavailable
     try:
@@ -582,7 +582,7 @@ def execution_targets():
                         "error": "execution node authorization is unavailable"}), 503
 
 
-@sft_bp.get("/api/test-authoring/data-column-options")
+@nautilus_workbench_bp.get("/api/test-authoring/data-column-options")
 def execution_data_column_options():
     from server.identity.keycloak_authorization import AuthorizationUnavailable
     try:

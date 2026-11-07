@@ -132,7 +132,8 @@ def test_execution_api_rejects_invalid_oidc_bearer(transport):
 
 
 def test_saved_automatic_binding_is_revalidated_even_without_client_hash(transport, monkeypatch):
-    from server.modules.single_factor_test import research_jobs, execution_nodes
+    from server.modules.single_factor_test import research_jobs
+    from server.modules.nautilus_workbench import execution_nodes
     from server.identity import keycloak_authorization as authz
     from server.services.research_run_context import RunRequestError
     _, _, service, binding, _ = transport

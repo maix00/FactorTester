@@ -199,7 +199,7 @@ def main():
             from server.services import research_configurations
             from server.services.execution_plans import document
             from server.manager.services.execution_plan_resolution import resolve
-            from server.modules.single_factor_test.execution_nodes import visible_targets
+            from server.modules.nautilus_workbench.execution_nodes import visible_targets
             stored=research_configurations.create_workspace_configuration(owner='alice',workspace_id='remote-fixture',payload=configuration)
             editable=document(configuration)
             editable['execution']={'mode':'auto','manager_id':manager,'bundles':[{'bundle_id':'Local','owner':'platform'}]}

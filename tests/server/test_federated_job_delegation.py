@@ -193,7 +193,8 @@ def test_federated_frozen_context_keeps_source_owner_for_validation(monkeypatch)
 
 def test_federated_node_access_uses_target_account_without_rewriting_source_context(monkeypatch):
     from flask import Flask, g
-    from server.modules.single_factor_test import execution_nodes, research_jobs
+    from server.modules.nautilus_workbench import execution_nodes
+    from server.modules.single_factor_test import research_jobs
 
     run_spec = {"owner": "source-name", "nested": {"owner": "source-name"}}
     prepared = {"owner": "source-name", "run_spec": run_spec,

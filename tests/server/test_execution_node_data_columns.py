@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from server.modules.single_factor_test import execution_nodes
+from server.modules.nautilus_workbench import execution_nodes
 from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
 from traderesearch_data.execution import BarOffer, BundleInstallation
 
@@ -185,7 +185,7 @@ def test_prepared_backtest_binds_only_selected_factors_roll_input_columns(monkey
     from types import SimpleNamespace
     from alpha.factor import ColumnRef as AlphaColumnRef, ContinuousAdjustmentOperator, adjust_column
     from tools.data.types import DataColumnRef
-    from server.modules.single_factor_test.execution_nodes import (
+    from server.modules.nautilus_workbench.execution_nodes import (
         _prepared_adjustment_data_columns,
     )
 

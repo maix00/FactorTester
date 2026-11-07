@@ -417,7 +417,7 @@ EXACT_PATH_TESTS = {
         "tests/server/test_execution_adjustment_inputs.py",
         "tests/server/test_nautilus_bridge_adjustment_inputs.py",
     ),
-    "server/modules/single_factor_test/execution_nodes.py": (
+    "server/modules/nautilus_workbench/execution_nodes.py": (
         "tests/server/test_execution_node_data_columns.py",
         "tests/server/test_execution_node_market.py",
         "tests/server/test_bundle_data_column_declarations.py",

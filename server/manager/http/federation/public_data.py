@@ -128,7 +128,7 @@ class FederationPublicDataRoutesMixin:
             if viewer is None:
                 raise PermissionError("execution nodes require an account identity")
             if operation == "resolve-selection":
-                from server.modules.single_factor_test.execution_nodes import bind_prepared_execution
+                from server.modules.nautilus_workbench.execution_nodes import bind_prepared_execution
                 prepared = payload["prepared"]
                 if not isinstance(prepared,dict):raise ValueError("input requirements are required")
                 prepared = {**prepared,"owner":viewer}
@@ -139,10 +139,10 @@ class FederationPublicDataRoutesMixin:
                     job_id=str(payload.get("job_id") or ""), suffix=suffix, owner=viewer)
                 return {"response": value.payload, "status": value.status}
             if operation == "targets":
-                from server.modules.single_factor_test.execution_nodes import visible_targets
+                from server.modules.nautilus_workbench.execution_nodes import visible_targets
                 return {"targets": visible_targets(viewer), "manager_id": self.state.server_id}
             if operation == "data-column-options":
-                from server.modules.single_factor_test.execution_nodes import data_column_options_for_query
+                from server.modules.nautilus_workbench.execution_nodes import data_column_options_for_query
                 filters = payload.get("filters")
                 if not isinstance(filters, dict):
                     raise ValueError("data-column option filters are required")

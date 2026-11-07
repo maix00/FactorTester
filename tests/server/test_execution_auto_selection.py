@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 from server.jobs.dispatch.node_service import ExecutionNodeService
 from server.jobs.repository.sqlite import JobRepository
-from server.modules.single_factor_test import execution_nodes
+from server.modules.nautilus_workbench import execution_nodes
 from tests.server.test_execution_data_binding import _offer,_target,_requirement
 
 

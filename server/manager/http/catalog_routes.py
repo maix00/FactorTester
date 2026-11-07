@@ -1186,7 +1186,7 @@ class CatalogRoutesMixin:
                 return True
             if (selected_manager not in {"", "local", self.state.server_id}
                     and parsed.path in {"/api/test-authoring/execution-targets", "/api/test-authoring/data-column-options", "/api/runs", "/api/runs/preview"}):
-                from server.modules.single_factor_test.execution_nodes import peer_execution_route
+                from server.modules.nautilus_workbench.execution_nodes import peer_execution_route
                 route = peer_execution_route(self.state, selected_manager)
                 if method == "GET":
                     operation = "data-column-options" if parsed.path.endswith("/data-column-options") else "targets"

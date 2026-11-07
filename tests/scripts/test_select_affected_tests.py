@@ -252,7 +252,7 @@ def test_nautilus_adjustment_and_node_routes_select_contract_tests():
         "server/manager/http/catalog_routes.py",
         "server/manager/http/federation/public_data.py",
         "server/manager/services/execution_adjustments.py",
-        "server/modules/single_factor_test/execution_nodes.py",
+        "server/modules/nautilus_workbench/execution_nodes.py",
         "server/services/nautilus_bridge/__init__.py",
         "server/services/nautilus_bridge/adjustment_inputs.py",
         "server/services/nautilus_bridge/catalog_plan.py",

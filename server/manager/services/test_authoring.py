@@ -151,10 +151,10 @@ class TestAuthoringService:
         query: dict[str, list[str]] | None = None,
     ) -> TestAuthoringResponse:
         if path == "/api/test-authoring/execution-targets":
-            from server.modules.single_factor_test.execution_nodes import visible_targets
+            from server.modules.nautilus_workbench.execution_nodes import visible_targets
             return TestAuthoringResponse({"success": True, "targets": visible_targets(owner)})
         if path == "/api/test-authoring/data-column-options":
-            from server.modules.single_factor_test.execution_nodes import data_column_options_for_query
+            from server.modules.nautilus_workbench.execution_nodes import data_column_options_for_query
             try:
                 return TestAuthoringResponse({
                     "success": True,

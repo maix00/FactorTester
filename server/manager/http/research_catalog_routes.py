@@ -178,7 +178,7 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                     raise ValueError('invalid report reader view')
                 if server_id and server_id not in {'local', self.state.server_id}:
                     from server.identity.server_admission import server_admission
-                    from server.modules.single_factor_test.execution_nodes import peer_execution_route
+                    from server.modules.nautilus_workbench.execution_nodes import peer_execution_route
                     route = peer_execution_route(self.state, server_id)
                     value = self.state.federation_gateway.public_data(route, kind='shared-report', operation='read',
                         principal=viewer, delegated_user_token=self._bearer_token(), payload={

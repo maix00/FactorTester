@@ -371,7 +371,7 @@ def _prepare_local_research_run_request(
     directory = data.get("_execution_capability_directory")
     known_product_refs = frozenset()
     if data.get("execution_selection", {}).get("bundles"):
-        from server.modules.single_factor_test.execution_nodes import visible_targets
+        from server.modules.nautilus_workbench.execution_nodes import visible_targets
         if directory is None:
             directory = visible_targets(owner)
             data = {**data,"_execution_capability_directory":directory}
@@ -418,7 +418,7 @@ def _prepare_local_research_run_request(
             )
 
             if data.get("execution_selection", {}).get("bundles") and not data.get("data_requirements"):
-                from server.modules.single_factor_test.execution_nodes import requirements_for_configuration, visible_targets
+                from server.modules.nautilus_workbench.execution_nodes import requirements_for_configuration, visible_targets
                 directory = data.get("_execution_capability_directory")
                 if directory is None:
                     directory = visible_targets(owner)
@@ -726,7 +726,7 @@ def _prepare_research_run_request(data: dict, *, owner: str) -> dict:
         prepared = _prepare_local_research_run_request(data, owner=owner)
     selected_execution = prepared.get("execution_selection") or data.get("execution_selection")
     if selected_execution:
-        from server.modules.single_factor_test.execution_nodes import bind_prepared_execution
+        from server.modules.nautilus_workbench.execution_nodes import bind_prepared_execution
         from server.identity.keycloak_authorization import AuthorizationUnavailable
         try:
             # The frozen context retains its source-realm owner. Node and

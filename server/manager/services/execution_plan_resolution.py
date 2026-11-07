@@ -3,7 +3,7 @@ from server.jobs.assurance import canonical_hash
 from server.services.execution_plans import encode
 from server.services.research_configurations import load_workspace_configuration
 from server.services.frozen_product_scope import freeze_product_scope
-from server.modules.single_factor_test.execution_nodes import (
+from server.modules.nautilus_workbench.execution_nodes import (
     visible_targets,peer_execution_route,requirements_for_configuration,bind_prepared_execution,
 )
 

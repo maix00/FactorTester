@@ -78,7 +78,7 @@ class JobProxyRoutesMixin:
         manager = query.get("server_id", [self.state.server_id])[0]
         try:
             if manager not in {"", "local", self.state.server_id}:
-                from server.modules.single_factor_test.execution_nodes import peer_execution_route
+                from server.modules.nautilus_workbench.execution_nodes import peer_execution_route
                 route = peer_execution_route(self.state, manager)
                 value = self.state.federation_gateway.public_data(route, kind="execution", operation="job",
                     principal=owner, payload={"job_id": match.group(1), "suffix": suffix},
