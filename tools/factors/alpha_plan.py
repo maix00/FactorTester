@@ -22,7 +22,7 @@ from tools.factors.adapters.bar_search import BarDistanceOp, BarSinceOp, ScopeLe
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.composite import CompositeExpr as HostCompositeExpr
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
-from tools.factors.expr.groupby_scope import GroupByScopeOp
+from tools.factors.adapters.groupby_scope import GroupByScopeOp
 from tools.factors.expr.leaf import (
     CategoryBoolRef, ColumnAdjustmentExpr, ColumnRef, ConstExpr,
 )

@@ -74,3 +74,11 @@ def test_bar_search_implementation_lives_outside_expr_package() -> None:
     assert importlib.util.find_spec("tools.factors.adapters.bar_search") is not None
     assert not hasattr(expr, "BarSinceOp")
     assert not hasattr(expr, "BarDistanceOp")
+
+
+def test_group_scope_operator_lives_in_adapter_layer() -> None:
+    from tools.factors.expr import groupby_scope
+    from tools.factors.adapters.groupby_scope import GroupByScopeOp
+
+    assert groupby_scope.GroupByScopeOp.__module__ == GroupByScopeOp.__module__
+    assert GroupByScopeOp.__module__ == "tools.factors.adapters.groupby_scope"

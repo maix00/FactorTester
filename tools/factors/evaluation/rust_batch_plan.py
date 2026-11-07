@@ -24,7 +24,7 @@ from tools.factors.adapters.composite import CompositeExpr as HostCompositeExpr
 from tools.factors.expr.rolling import WindowBarsExpr, IntervalBarsExpr, _resolve_windows
 from tools.factors.adapters.rolling import RollingExprAdapter
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
-from tools.factors.expr.groupby_scope import GroupByScopeOp
+from tools.factors.adapters.groupby_scope import GroupByScopeOp
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.adapters.bar_search import BarSinceOp, BarDistanceOp, ScopeLengthDefault
 from tools.factors.expr.lookback_scope import BarCountScope, TradingDayScope, SessionScope

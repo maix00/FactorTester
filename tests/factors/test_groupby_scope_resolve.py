@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from tools.data.types import DataColumn
-from tools.factors.expr.groupby_scope import GroupByScopeOp
+from tools.factors.adapters.groupby_scope import GroupByScopeOp
 from tools.factors.expr.leaf import ColumnRef
 from tools.factors.expr.lookback_scope import scope_trading_day
 
