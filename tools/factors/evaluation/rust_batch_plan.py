@@ -14,12 +14,13 @@ import pandas as pd
 from tools.data.types import DataColumnRef, DataFreq, finest_index
 from alpha.factor import (
     POINTWISE_OPS, CompositeExpr as AlphaCompositeExpr,
-    ConstExpr as AlphaConstExpr, MatchValueRef, ShiftOp as AlphaShiftOp,
+    ConstExpr as AlphaConstExpr, ContinuousAdjustmentExpr,
+    MatchValueRef, ShiftOp as AlphaShiftOp,
     WhereOp as AlphaWhereOp,
 )
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.expr.core import EvaluateContext, FactorExpr
-from tools.factors.expr.leaf import ColumnAdjustmentExpr, ColumnRef, ConstExpr, CategoryBoolRef
+from tools.factors.expr.leaf import ColumnRef, ConstExpr, CategoryBoolRef
 from tools.factors.adapters.composite import CompositeExpr as HostCompositeExpr
 from tools.factors.expr.rolling import WindowBarsExpr, IntervalBarsExpr, _resolve_windows
 from tools.factors.adapters.rolling import RollingExprAdapter
@@ -87,10 +88,9 @@ class _PlanBuilder:
             key = expr._structural_key()
             if key in self.frames:
                 return
-            if isinstance(expr, ColumnAdjustmentExpr):
+            if isinstance(expr, ContinuousAdjustmentExpr):
                 if _matches_precomputed_adjustment(expr, ctx):
-                    role_values = dict(zip(expr.input_roles, expr.operands[1:]))
-                    collect_input_frames(role_values["bundle_adjusted_data"])
+                    collect_input_frames(expr.bundle_adjusted_data)
                 return
             if isinstance(expr, ColumnRef):
                 self.frames[key] = expr._evaluate(ctx)
@@ -434,14 +434,13 @@ class _PlanBuilder:
         key = expr._structural_key()
         if key in self.memo:
             return self.memo[key]
-        if isinstance(expr, ColumnAdjustmentExpr):
+        if isinstance(expr, ContinuousAdjustmentExpr):
             if not _matches_precomputed_adjustment(expr, self.ctx):
                 raise TypeError(
-                    "ColumnAdjustmentExpr requires a Rust adjustment operator "
-                    "unless an exact precomputed backtest column is available"
+                    "the historical matrix planner cannot execute Alpha adjustment; "
+                    "use the Alpha/Nautilus plan or an exact precomputed backtest column"
                 )
-            role_values = dict(zip(expr.input_roles, expr.operands[1:]))
-            result = self.build(role_values["bundle_adjusted_data"])
+            result = self.build(expr.bundle_adjusted_data)
         elif isinstance(expr, ColumnRef):
             frame = self.frames[key].reindex(index=self.index, columns=self.products)
             result = self.add('column', params=[self.input(frame.to_numpy(dtype=float).T)])
@@ -742,21 +741,21 @@ def plan_identity(expressions: list[FactorExpr]) -> tuple[tuple, ...]:
 
 
 def _matches_precomputed_adjustment(
-    expression: ColumnAdjustmentExpr,
+    expression: ContinuousAdjustmentExpr,
     ctx: EvaluateContext | None,
 ) -> bool:
     """Allow backtests to reuse a Bundle column only for identical semantics."""
     if getattr(ctx, "execution_mode", "backtest") != "backtest":
         return False
-    if dict(expression.policy).get("reuse_source_data") is not True:
+    operator = expression.operator.manifest()
+    if operator.get("reuse_source_data") is not True:
         return False
-    role_values = dict(zip(expression.input_roles, expression.operands[1:]))
-    source = role_values.get("bundle_adjusted_data")
+    source = expression.bundle_adjusted_data
     if not isinstance(source, ColumnRef) or not isinstance(source.column, DataColumnRef):
         return False
     actual = dict(source.column.adjustment)
     expected = {
-        key: value for key, value in dict(expression.policy).items()
+        key: value for key, value in operator.items()
         if key != "reuse_source_data"
     }
     required = {"method", "direction", "price_basis", "anchor"}
@@ -804,10 +803,10 @@ def unsupported_plan_nodes(
                 return
             seen.add(key)
             yield node
-            # Until a Rust adjustment operator exists, retain its nested factor
-            # parameter as one explicit unsupported node. Never let a source
-            # adapter calculate the expression in Python.
-            if (isinstance(node, ColumnAdjustmentExpr)
+            # This compatibility planner only reuses an exact stored column.
+            # Alpha/Nautilus owns operator execution; do not traverse into
+            # ratio inputs and accidentally evaluate them in a Python adapter.
+            if (isinstance(node, ContinuousAdjustmentExpr)
                     and not _matches_precomputed_adjustment(node, ctx)):
                 return
             if isinstance(node, TermStructureOp):
@@ -818,16 +817,17 @@ def unsupported_plan_nodes(
         yield from visit(root)
 
     for node in plan_nodes(expression):
-        if isinstance(node, ColumnAdjustmentExpr):
+        if isinstance(node, ContinuousAdjustmentExpr):
             if not _matches_precomputed_adjustment(node, ctx):
                 if getattr(ctx, "execution_mode", "backtest") in {"paper", "live"}:
                     unsupported.append(
                         "precomputed adjusted Bundle columns are backtest-only; "
-                        "real-time adjustment requires a Rust adjustment operator"
+                        "paper/live execution uses the Alpha/Nautilus native stream"
                     )
                 else:
                     unsupported.append(
-                        "ColumnAdjustmentExpr requires a Rust adjustment operator"
+                        "historical matrix planner cannot execute Alpha adjustment; "
+                        "use the Alpha/Nautilus plan or an exact precomputed backtest column"
                     )
         elif isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef):
             if not callable(getattr(source, 'resolve_data_column_ref', None)):

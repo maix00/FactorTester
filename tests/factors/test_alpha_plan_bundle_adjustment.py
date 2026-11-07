@@ -27,6 +27,21 @@ def test_adjusted_bar_defaults_to_alpha_operator_and_native_replay_stream():
     assert plan["adjustment_operators"] == [policy]
 
 
+def test_adjusted_alpha_rolling_compiles_through_native_bridge_plan():
+    from tools.factors.alpha_plan import alpha_plan_spec
+
+    expression, policy = _adjusted_close_expression()
+    plan = alpha_plan_spec(
+        expression, source_freq=DataFreq.MIN1, products=("T",),
+        factor_mode="incremental",
+    )
+
+    assert plan is not None
+    assert plan["adjustment_operators"] == [policy]
+    assert plan["nodes"][-1]["kind"] == "rolling"
+    assert plan["columns"] == ["CLOSE"]
+
+
 def _bundle_column_ref(**overrides):
     values = {
         "column_key": "close_adjusted",

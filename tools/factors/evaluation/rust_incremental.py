@@ -11,6 +11,7 @@ import pandas as pd
 
 from tools.factors.alpha_plan import alpha_plan_spec
 from .incremental import UnsupportedStreamingFactor
+from alpha.factor.adjustment import ContinuousAdjustmentExpr
 
 
 class UnsupportedByRustPlan(UnsupportedStreamingFactor):
@@ -19,7 +20,7 @@ class UnsupportedByRustPlan(UnsupportedStreamingFactor):
 
 def _realtime_input_blockers(expressions: Mapping[str, Any]) -> tuple[str, ...]:
     from tools.data.types import DataColumn, DataColumnRef
-    from tools.factors.expr.leaf import ColumnAdjustmentExpr, ColumnRef
+    from tools.factors.expr.leaf import ColumnRef
 
     adjusted_native = {
         DataColumn.OPEN_ADJUSTED, DataColumn.HIGH_ADJUSTED,
@@ -34,18 +35,12 @@ def _realtime_input_blockers(expressions: Mapping[str, Any]) -> tuple[str, ...]:
         if identity in seen:
             return
         seen.add(identity)
-        if isinstance(node, ColumnAdjustmentExpr):
-            blockers.append(
-                "nested adjustment requires a Rust incremental adjustment operator"
-            )
+        if isinstance(node, ContinuousAdjustmentExpr):
+            pass  # Alpha freezes the operator; Nautilus applies it on the native stream.
         elif isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef):
             if dict(node.column.adjustment).get("state") != "raw":
                 blockers.append(
                     "precomputed or unspecified Bundle adjustment columns are backtest-only"
-                )
-            else:
-                blockers.append(
-                    "raw Bundle columns are not yet bound to the incremental Rust stream"
                 )
         elif isinstance(node, ColumnRef) and node.column in adjusted_native:
             blockers.append(

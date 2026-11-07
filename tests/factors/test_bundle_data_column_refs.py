@@ -7,7 +7,8 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataColumnRef, DataFreq
-from tools.factors.expr import ColumnAdjustmentExpr, ColumnRef, ParamRef, adjust_column
+from alpha.factor import ContinuousAdjustmentExpr
+from tools.factors.expr import ColumnRef, ParamRef, adjust_column
 from tools.factors.expr.core import EvaluateContext
 from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan, unsupported_plan_nodes
 from tools.parameters import DataColumnParam
@@ -103,18 +104,18 @@ def test_adjustment_operator_stays_nested_when_used_as_a_column_parameter():
     parameter = DataColumnParam("NestedColumn", default_value=nested)
     resolved = ParamRef(parameter).resolve()
 
-    assert isinstance(resolved, ColumnAdjustmentExpr)
-    assert isinstance(resolved.operands[0], ColumnRef)
-    assert resolved.operands[0].column == _column_ref()
+    assert isinstance(resolved, ContinuousAdjustmentExpr)
+    assert isinstance(resolved.operand, ColumnRef)
+    assert resolved.operand.column == _column_ref()
     assert resolved._structural_key() != adjust_column(
         ColumnRef(_column_ref()), {**policy, "price_basis": "vwap"},
     )._structural_key()
     assert any(
-        "ColumnAdjustmentExpr" in blocker
+        "historical matrix planner cannot execute Alpha adjustment" in blocker
         for blocker in unsupported_plan_nodes(resolved)
     )
-    with pytest.raises(ValueError, match="requires a Rust factor-plan operator"):
-        resolved._evaluate(SimpleNamespace(source=None))
+    with pytest.raises(ValueError, match="requires the Nautilus native data engine"):
+        resolved.evaluate(SimpleNamespace(source=None))
 
 
 def test_rust_plan_resolves_exact_bundle_column_as_an_input_frame():
@@ -149,33 +150,19 @@ def test_backtest_does_not_reuse_adjusted_bundle_column_by_default():
         "price_basis": "previous_trading_day_close",
         "anchor": "first_contract",
     }, bundle_adjusted_data=ColumnRef(ref)).rolling(3).mean()
-    context = EvaluateContext(
-        products=("A",), freq=DataFreq.MIN1, source=SimpleNamespace(
-            resolve_data_column_ref=lambda *_args, **_kwargs: pd.DataFrame({"A": [1.0]}),
-        ), cache={}, preloaded={},
-    )
+    from tools.factors.evaluation.rust_incremental import shared_factor_plan_spec
 
-    assert unsupported_plan_nodes(expression, context) == (
-        "ColumnAdjustmentExpr requires a Rust adjustment operator",
+    plan, _ = shared_factor_plan_spec(
+        {"adjusted": expression}, ("A",), source_freq=DataFreq.MIN1,
+        factor_mode="precomputed",
     )
+    assert plan["columns"] == ["CLOSE"]
+    assert plan["adjustment_operators"][0]["reuse_source_data"] is False
 
 
 def test_backtest_reuses_adjusted_bundle_column_only_for_exact_policy_when_enabled():
     ref = _column_ref()
-    values = np.arange(1.0, 9.0)
-    calls = []
-
-    class Source:
-        def resolve_data_column_ref(self, requested, *, context):
-            calls.append((requested, context.products))
-            return pd.DataFrame({"A": values})
-
-        def apply_column_adjustment(self, *_args, **_kwargs):
-            pytest.fail("matched precomputed adjustment should be imported directly")
-
-    ctx = EvaluateContext(
-        products=("A",), freq=DataFreq.MIN1, source=Source(), cache={}, preloaded={},
-    )
+    from tools.factors.evaluation.rust_incremental import shared_factor_plan_spec
     exact_policy = {
         "method": "ratio",
         "direction": "backward",
@@ -190,12 +177,14 @@ def test_backtest_reuses_adjusted_bundle_column_only_for_exact_policy_when_enabl
         bundle_adjusted_data=ColumnRef(ref), reuse_source_data=True,
     ).rolling(3).semantics(min_periods=1).mean()
 
-    assert unsupported_plan_nodes(expression, ctx) == ()
-    result = expression.evaluate(ctx=ctx)
-    assert calls == [(ref, ("A",))]
-    np.testing.assert_allclose(
-        result["A"].to_numpy(), pd.Series(values).rolling(3, min_periods=1).mean(),
+    plan, _ = shared_factor_plan_spec(
+        {"adjusted": expression}, ("A",), source_freq=DataFreq.MIN1,
+        factor_mode="precomputed",
     )
+    assert plan["columns"] == ["close_price_adjusted"]
+    assert plan["column_refs"] == [ref.manifest()]
+    assert plan["adjustment_operators"] == []
+    assert plan["column_reuse_policies"][0]["reuse_source_data"] is True
 
 
 def test_generate_main_default_matches_source_metadata_including_ratio_selectors():
@@ -215,27 +204,26 @@ def test_generate_main_default_matches_source_metadata_including_ratio_selectors
         ColumnRef(DataColumn.CLOSE), ContinuousAdjustmentPolicy.default(),
         bundle_adjusted_data=ColumnRef(ref), reuse_source_data=True,
     ).rolling(2).mean()
-    context = EvaluateContext(
-        products=("A",), freq=DataFreq.MIN1,
-        source=SimpleNamespace(
-            resolve_data_column_ref=lambda *_args, **_kwargs: pd.DataFrame({
-                "A": [1.0, 2.0],
-            }),
-        ),
-        cache={}, preloaded={},
-    )
+    from tools.factors.evaluation.rust_incremental import shared_factor_plan_spec
 
-    assert unsupported_plan_nodes(expression, context) == ()
-    assert evaluate_rust_plan([expression], context) is not None
+    plan, _ = shared_factor_plan_spec(
+        {"adjusted": expression}, ("A",), source_freq=DataFreq.MIN1,
+        factor_mode="precomputed",
+    )
+    assert plan["columns"] == ["close_price_adjusted"]
+    assert plan["adjustment_operators"] == []
 
     wrong_policy = ContinuousAdjustmentPolicy.causal()
     mismatched = adjust_column(
         ColumnRef(DataColumn.CLOSE), wrong_policy,
         bundle_adjusted_data=ColumnRef(ref), reuse_source_data=True,
     ).rolling(2).mean()
-    assert unsupported_plan_nodes(mismatched, context) == (
-        "ColumnAdjustmentExpr requires a Rust adjustment operator",
+    mismatched_plan, _ = shared_factor_plan_spec(
+        {"adjusted": mismatched}, ("A",), source_freq=DataFreq.MIN1,
+        factor_mode="precomputed",
     )
+    assert mismatched_plan["columns"] == ["CLOSE"]
+    assert mismatched_plan["adjustment_operators"][0]["direction"] == "backward"
 
 
 def test_source_bound_factor_never_falls_back_to_python_math(monkeypatch):
@@ -266,33 +254,26 @@ def test_legacy_batch_preload_does_not_guess_bundle_column_source():
 
 
 def test_nested_adjustment_is_not_evaluated_by_a_python_source_adapter():
-    ref = _column_ref()
+    ref = _column_ref(adjustment={
+        "state": "raw", "method": "none", "direction": "none",
+        "price_basis": "raw_close", "anchor": "none",
+    })
     policy = {
         "method": "ratio",
         "direction": "backward",
         "price_basis": "settlement_price",
         "anchor": "first_contract",
     }
-    calls = []
-
-    class Source:
-        def apply_column_adjustment(self, operand, *, policy, context):
-            calls.append((operand, policy, context.products))
-
     nested = adjust_column(ColumnRef(ref), policy)
     expression = nested.rolling(3).mean()
-    ctx = EvaluateContext(
-        products=("A",), freq=DataFreq.MIN1, source=Source(), cache={}, preloaded={},
-    )
+    from tools.factors.evaluation.rust_incremental import shared_factor_plan_spec
 
-    assert unsupported_plan_nodes(expression) == (
-        "ColumnAdjustmentExpr requires a Rust adjustment operator",
+    plan, _ = shared_factor_plan_spec(
+        {"nested": expression}, ("A",), source_freq=DataFreq.MIN1,
+        factor_mode="incremental",
     )
-    assert unsupported_plan_nodes(expression, ctx) == (
-        "ColumnAdjustmentExpr requires a Rust adjustment operator",
-    )
-    assert evaluate_rust_plan([expression], ctx) is None
-    assert calls == []
+    assert plan["adjustment_operators"][0]["direction"] == "backward"
+    assert plan["column_refs"] == [ref.manifest()]
 
 
 @pytest.mark.parametrize("mode", ["paper", "live"])
@@ -317,19 +298,18 @@ def test_paper_and_live_reject_precomputed_adjusted_columns(mode):
             "anchor": "first_contract",
         },
     ).rolling(2).mean()
-    assert unsupported_plan_nodes(expression, ctx) == (
-        "precomputed adjusted Bundle columns are backtest-only; "
-        "real-time adjustment requires a Rust adjustment operator",
+    from tools.factors.evaluation.rust_incremental import (
+        UnsupportedByRustPlan, shared_factor_plan_spec,
     )
-
-    with pytest.raises(RuntimeError, match="historical batch API"):
-        expression.evaluate(ctx=ctx)
-    with pytest.raises(RuntimeError, match="historical batch computations"):
-        evaluate_rust_plan([expression], ctx)
+    with pytest.raises(UnsupportedByRustPlan, match="not representable"):
+        shared_factor_plan_spec(
+            {"adjusted": expression}, ("A",), source_freq=DataFreq.MIN1,
+            factor_mode="incremental",
+        )
 
 
 @pytest.mark.parametrize("mode", ["paper", "live"])
-def test_incremental_realtime_mode_rejects_precomputed_adjustment_and_unwired_bundle(mode):
+def test_incremental_realtime_mode_rejects_precomputed_but_plans_raw_adjustment(mode):
     from tools.factors.evaluation.incremental import (
         UnsupportedStreamingFactor, compile_incremental_factor,
     )
@@ -351,10 +331,16 @@ def test_incremental_realtime_mode_rejects_precomputed_adjustment_and_unwired_bu
             "anchor": "first_contract",
         },
     ).rolling(2).mean()
-    with pytest.raises(UnsupportedStreamingFactor, match="raw Bundle columns are not yet bound"):
-        compile_incremental_factor(
-            "nested", nested, ("A",), execution_mode=mode,
-        )
+    from tools.factors.evaluation.rust_incremental import (
+        _realtime_input_blockers, shared_factor_plan_spec,
+    )
+    assert _realtime_input_blockers({"nested": nested}) == ()
+    plan, _ = shared_factor_plan_spec(
+        {"nested": nested}, ("A",), source_freq=DataFreq.MIN1,
+        factor_mode="incremental",
+    )
+    assert plan["adjustment_operators"]
+    assert plan["column_refs"] == [raw_ref.manifest()]
 
 
 def test_bundle_column_adapter_must_return_every_requested_product():

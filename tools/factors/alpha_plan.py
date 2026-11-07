@@ -10,7 +10,8 @@ import json
 import pandas as pd
 from alpha.factor import (
     POINTWISE_OPS, CompositeExpr as AlphaCompositeExpr,
-    ConstExpr as AlphaConstExpr, MatchValueRef, ShiftOp as AlphaShiftOp,
+    ConstExpr as AlphaConstExpr, ContinuousAdjustmentExpr, MatchValueRef,
+    ShiftOp as AlphaShiftOp,
     WhereOp as AlphaWhereOp,
 )
 
@@ -24,7 +25,7 @@ from tools.factors.adapters.composite import CompositeExpr as HostCompositeExpr
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.adapters.groupby_scope import GroupByScopeOp
 from tools.factors.expr.leaf import (
-    CategoryBoolRef, ColumnAdjustmentExpr, ColumnRef, ConstExpr,
+    CategoryBoolRef, ColumnRef, ConstExpr,
 )
 from tools.factors.expr.lookback_scope import BarCountScope, SessionScope, TradingDayScope
 from tools.factors.expr.rolling import IntervalBarsExpr, WindowBarsExpr, _resolve_windows
@@ -32,6 +33,7 @@ from tools.factors.adapters.rolling import RollingExprAdapter
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.adapters.term_structure import TermStructureOp
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
+from alpha.factor.core import RollingOp as AlphaRollingOp, RollingPairOp as AlphaRollingPairOp
 from tools.factors.adapters.signal_align import SignalAlign
 
 _BINARY = {"add", "sub", "mul", "div", "gt", "lt", "ge", "le", "eq", "ne"}
@@ -149,12 +151,11 @@ def alpha_plan_spec(
                 1.0 if expr.category.is_in_category(expr.category_name, product) else 0.0
                 for product in products
             ]}
-        elif isinstance(expr, ColumnAdjustmentExpr):
-            if not expr.operands or not isinstance(expr.operands[0], ColumnRef):
+        elif isinstance(expr, ContinuousAdjustmentExpr):
+            if not isinstance(expr.operand, ColumnRef):
                 return None
-            policy = dict(expr.policy)
-            role_values = dict(zip(expr.input_roles, expr.operands[1:]))
-            bundle_source = role_values.get("bundle_adjusted_data")
+            policy = expr.operator.manifest()
+            bundle_source = expr.bundle_adjusted_data
             bundle_ref = (
                 bundle_source.column
                 if isinstance(bundle_source, ColumnRef)
@@ -173,7 +174,7 @@ def alpha_plan_spec(
                 column_reuse_policies[nodes[result]["index"]] = policy
                 memo[key] = result
                 return result
-            raw_ref = expr.operands[0].column
+            raw_ref = expr.operand.column
             if isinstance(raw_ref, DataColumnRef) and (
                 dict(raw_ref.adjustment).get("state") == "adjusted"
             ):
@@ -183,7 +184,7 @@ def alpha_plan_spec(
             policy["reuse_source_data"] = False
             operator_stream_key, _operator_index = stream_for_policy(policy)
             for role in ("ratio_numerator", "ratio_denominator"):
-                ratio_expression = role_values.get(role)
+                ratio_expression = getattr(expr, role)
                 if ratio_expression is None or isinstance(ratio_expression, ColumnRef):
                     continue
                 ratio_plan = alpha_plan_spec(
@@ -205,7 +206,7 @@ def alpha_plan_spec(
                         "continuous adjustment operator has conflicting ratio input plans"
                     )
                 adjustment_input_plans[input_key] = definition
-            result = build(expr.operands[0], operator_stream_key)
+            result = build(expr.operand, operator_stream_key)
             if result is None:
                 return None
             memo[key] = result
@@ -269,6 +270,39 @@ def alpha_plan_spec(
             if not common:
                 return None
             node = {"kind": "const", "value": float(count)}
+        elif isinstance(expr, AlphaRollingPairOp):
+            window = expr.window.value if isinstance(expr.window, ConstExpr) else expr.window
+            if isinstance(window, bool) or not isinstance(window, int) or window < 1:
+                return None
+            left = build(expr.left)
+            right = build(expr.right)
+            if left is None or right is None:
+                return None
+            node = {
+                "kind": "rolling_pair", "left": left, "right": right,
+                "window": int(window), "op": expr.op,
+                "min_periods": expr.semantics.min_periods_for(expr.op),
+                "propagate_nan": expr.semantics.nan_policy.value == "propagate",
+            }
+        elif isinstance(expr, AlphaRollingOp) and not isinstance(expr, RollingExprAdapter):
+            window = expr.window.value if isinstance(expr.window, ConstExpr) else expr.window
+            if isinstance(window, bool) or not isinstance(window, int) or window < 1:
+                return None
+            child = build(expr.data)
+            if child is None:
+                return None
+            op, _, embedded_quantile = expr.op.removeprefix("rolling_").partition(":")
+            node = {
+                "kind": "rolling", "child": child, "window": int(window),
+                "op": op,
+                "min_periods": expr.semantics.min_periods_for(op),
+                "propagate_nan": expr.semantics.nan_policy.value == "propagate",
+            }
+            if op == "quantile":
+                try:
+                    node["quantile"] = float(embedded_quantile)
+                except (TypeError, ValueError):
+                    return None
         elif isinstance(expr, RollingExprAdapter):
             if expr._n_data == 2:
                 if expr.op not in {"rolling_corr", "rolling_cov"}:
