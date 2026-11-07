@@ -11,6 +11,11 @@ from typing import (
 
 from tools.data.types import DataColumn, DataColumnRef
 from tools.data.types import DataFreq
+from alpha.factor import (
+    TERM_DEPTH_OPS as DEPTH_TERM_STRUCTURE_OPS,
+    TERM_PAIR_OPS as PAIR_TERM_STRUCTURE_OPS,
+    TERM_RANK_OPS as RANK_TERM_STRUCTURE_OPS,
+)
 
 if TYPE_CHECKING:
     from tools.products.Product import Product
@@ -19,12 +24,6 @@ if TYPE_CHECKING:
 from .core import FactorExpr
 from .operands import OperandExpr
 from .leaf import ConstExpr, ColumnRef, _to_expr
-from .term_structure_math import (
-    DEPTH_TERM_STRUCTURE_OPS,
-    PAIR_TERM_STRUCTURE_OPS,
-    RANK_TERM_STRUCTURE_OPS,
-)
-
 class TermStructureOp(OperandExpr):
     """Futures term-structure snapshot operator.
 

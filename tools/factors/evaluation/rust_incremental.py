@@ -358,7 +358,7 @@ class RustIncrementalExecutor:
         stamp = pd.Timestamp(timestamp).value
         curves = []
         if self._term_columns:
-            from tools.factors.expr.term_structure_math import normalize_term_curve
+            from tools.factors.evaluation.term_curve import normalize_term_curve
             from tools.products.AdjustableTermStructure import TERM_DAYS_TO_MATURITY_COL
             if term_curves_by_product is None or any(product not in term_curves_by_product for product in self._products):
                 raise KeyError("TERM_STRUCTURE snapshot is missing curve")

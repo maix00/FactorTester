@@ -570,6 +570,7 @@ INCREMENTAL_FACTOR_TESTS = (*FACTOR_PLAN_TESTS,
 )
 EXACT_PATH_TESTS["tools/factors/evaluation/incremental.py"] = INCREMENTAL_FACTOR_TESTS
 EXACT_PATH_TESTS["tools/factors/evaluation/rust_incremental.py"] = INCREMENTAL_FACTOR_TESTS
+EXACT_PATH_TESTS["tools/factors/evaluation/term_curve.py"] = INCREMENTAL_FACTOR_TESTS
 EXACT_PATH_TESTS["tools/factors/evaluation/calendar_window.py"] = (
     "tests/server/test_factor_calendar_window.py",
     "tests/server/test_factor_session_rolling.py",
