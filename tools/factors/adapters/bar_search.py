@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, cast
 
+import pandas as pd
 from alpha.factor import (
     BarSinceExpr as AlphaBarSinceExpr,
     DEFAULT_NAN_POLICY,
@@ -12,8 +13,13 @@ from alpha.factor import (
 )
 
 from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.leaf import _to_expr
-from tools.factors.adapters.lookback_scope import LookbackScope
+from tools.factors.expr.leaf import ConstExpr, _to_expr
+from tools.factors.adapters.lookback_scope import (
+    BarCountScope,
+    LookbackScope,
+    SessionScope,
+    TradingDayScope,
+)
 
 Selection = Literal["nearest", "farthest"]
 
@@ -68,10 +74,60 @@ def _legacy_key(
     return identity + (nan_policy.value,)
 
 
+def _resolve_search_count(
+    expression: Any,
+    *,
+    source_freq: Any,
+    products: tuple[Any, ...],
+) -> int:
+    value = expression.value if isinstance(expression, ConstExpr) else expression
+    scope = BarCountScope(_to_expr(value))
+    return scope.resolved_count(source_freq=source_freq, products=products)
+
+
+def _search_plan_fields(
+    scope: LookbackScope | None,
+    lookback: FactorExpr | None,
+    *,
+    source_freq: Any,
+    products: tuple[Any, ...],
+) -> dict[str, Any]:
+    resolved_lookback = (
+        None if lookback is None else _resolve_search_count(
+            lookback, source_freq=source_freq, products=products,
+        )
+    )
+    partition = None
+    gap_ns = None
+    boundary = None
+
+    if isinstance(scope, BarCountScope):
+        raw_count = scope.count.value if isinstance(scope.count, ConstExpr) else None
+        count = scope.resolved_count(source_freq=source_freq, products=products)
+        if isinstance(raw_count, (str, pd.Timedelta)):
+            resolved_lookback = (
+                count if resolved_lookback is None
+                else min(resolved_lookback, count)
+            )
+        else:
+            partition = count
+    elif isinstance(scope, SessionScope):
+        gap_ns = int(pd.Timedelta(scope.gap).value)
+    elif isinstance(scope, TradingDayScope):
+        boundary = "trading_day_start"
+    elif scope is not None:
+        raise TypeError(f"unsupported bar-search scope {type(scope).__name__}")
+
+    return {
+        "partition": partition,
+        "lookback": resolved_lookback,
+        "gap_ns": gap_ns,
+        "boundary": boundary,
+    }
+
+
 class BarSinceOp(FactorExpr, AlphaBarSinceExpr):
     """Host-context facade; Alpha owns search fields and node resolution."""
-
-    _alpha_source_adapter = True
 
     def __init__(
         self,
@@ -112,6 +168,14 @@ class BarSinceOp(FactorExpr, AlphaBarSinceExpr):
             include_current=self.include_current, nan_policy=self.nan_policy,
         )
 
+    def alpha_search_plan_fields(
+        self, *, source_freq: Any, products: tuple[Any, ...],
+    ) -> dict[str, Any]:
+        return _search_plan_fields(
+            self.scope, self.lookback,
+            source_freq=source_freq, products=products,
+        )
+
     @property
     def op_name(self) -> str:
         return "BAR_SINCE"
@@ -122,8 +186,6 @@ class BarSinceOp(FactorExpr, AlphaBarSinceExpr):
 
 class BarDistanceOp(FactorExpr, AlphaMatchBarDistanceExpr):
     """Host constructor for Alpha's CURRENT/CANDIDATE match node."""
-
-    _alpha_source_adapter = True
 
     def __init__(
         self,
@@ -164,6 +226,14 @@ class BarDistanceOp(FactorExpr, AlphaMatchBarDistanceExpr):
             type(self).__name__, self.op, self.operands,
             scope=self.scope, lookback=self.lookback, select=self.select,
             include_current=None, nan_policy=self.nan_policy,
+        )
+
+    def alpha_search_plan_fields(
+        self, *, source_freq: Any, products: tuple[Any, ...],
+    ) -> dict[str, Any]:
+        return _search_plan_fields(
+            self.scope, self.lookback,
+            source_freq=source_freq, products=products,
         )
 
     @property

@@ -132,7 +132,51 @@ def test_trade_research_bar_search_nodes_are_alpha_owned():
     from tools.factors.evaluation.rust_incremental import _contains_alpha_source_adapter
 
     nested = CompositeExprAdapter("add", distance, ConstExpr(1))
-    assert _contains_alpha_source_adapter(nested)
+    assert not _contains_alpha_source_adapter(nested)
+
+
+def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback(monkeypatch):
+    from alpha.factor import CANDIDATE, CURRENT
+    from alpha.factor.spec import to_plan_spec
+    from tools.factors.adapters.bar_search import bar_distance, bar_since
+    from tools.factors.adapters.lookback_scope import (
+        scope_bars, scope_session, scope_trading_day,
+    )
+    from tools.factors.evaluation.rust_incremental import shared_factor_plan_spec
+
+    close = ColumnRef(DataColumn.CLOSE)
+    cases = (
+        (bar_since(close > 0, scope=scope_bars(3)), {"partition": 3}),
+        (
+            bar_distance(close, CANDIDATE < CURRENT, scope=scope_bars("1h")),
+            {"lookback": 60},
+        ),
+        (bar_since(close > 0, scope=scope_session(gap="3h")), {"gap_ns": 10_800_000_000_000}),
+        (bar_since(close > 0, scope=scope_trading_day()), {"boundary_kind": "boundary"}),
+    )
+
+    for expression, expected in cases:
+        spec = to_plan_spec(
+            [expression], products=("A",), source_freq=DataFreq.MIN1,
+        )
+        assert spec is not None
+        search = spec["nodes"][spec["outputs"][0]]
+        for field, value in expected.items():
+            if field == "boundary_kind":
+                assert spec["nodes"][search["boundary"]]["kind"] == value
+            else:
+                assert search[field] == value
+
+    # A supported host scope must stay on Alpha's serializer in the shared
+    # incremental plan; the duplicate host factor-plan walker is not needed.
+    monkeypatch.setattr(
+        "tools.factors.alpha_plan.alpha_plan_spec",
+        lambda *args, **kwargs: pytest.fail("host plan serializer was used"),
+    )
+    combined, _ = shared_factor_plan_spec(
+        {"since": cases[0][0]}, ("A",), source_freq=DataFreq.MIN1,
+    )
+    assert combined["nodes"][combined["outputs"][0]]["kind"] == "search"
 
 
 def test_semantic_fingerprint_is_stable_and_normalizes_symmetric_operands():

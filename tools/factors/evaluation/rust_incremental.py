@@ -110,6 +110,7 @@ def shared_factor_plan_spec(
             from alpha.factor.spec import to_plan_spec
             spec = to_plan_spec(
                 [expression], products=products, factor_mode=factor_mode,
+                source_freq=source_freq,
             )
         if spec is None:
             # Some host adapters already inherit Alpha's node contract while
