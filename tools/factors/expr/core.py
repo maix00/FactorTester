@@ -101,7 +101,7 @@ def _alpha_batch_plan_context(ctx: EvaluateContext):
 
 
 def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
-    """Keep host windows, scoped aggregations and adjustments on their bridge."""
+    """Keep duration/truncated windows, scoped aggregation and adjustments adapted."""
     from alpha.factor.core import (
         ColumnRef as AlphaColumnRef,
         CompositeExpr as AlphaCompositeExpr,
@@ -122,6 +122,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
+    from tools.factors.expr.leaf import ConstExpr as HostConstExpr
 
     supported = (
         AlphaColumnRef, AlphaConstExpr, AlphaCompositeExpr, AlphaShiftOp,
@@ -137,10 +138,31 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         if identity in seen:
             return True
         seen.add(identity)
+        if isinstance(node, HostRollingOp):
+            window = node.window
+            if isinstance(window, HostConstExpr):
+                window = window.value
+            minimum = node.min_periods
+            if isinstance(minimum, HostConstExpr):
+                minimum = minimum.value
+            if (
+                isinstance(window, bool)
+                or not isinstance(window, (int, np.integer))
+                or int(window) <= 0
+                or node._n_data != 1
+                or node.trunc_start is not None
+                or node.trunc_end is not None
+                or node.op.removeprefix("rolling_") == "quantile"
+                or (minimum is not None and (
+                    isinstance(minimum, bool)
+                    or not isinstance(minimum, (int, np.integer))
+                ))
+            ):
+                return False
         if (
             not isinstance(node, supported)
             or isinstance(node, (
-                HostRollingOp, HostGroupByScopeOp, ContinuousAdjustmentExpr,
+                HostGroupByScopeOp, ContinuousAdjustmentExpr,
             ))
         ):
             return False
