@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from tools.factors.tester_calc.single_factor_test.group.research_run.projection import (
+from server.jobs.report_outputs.grouped_research.projection import (
     serialize_event_execution,
 )
 from tools.factors.tester_calc.single_factor_test.quantile_portfolio import (

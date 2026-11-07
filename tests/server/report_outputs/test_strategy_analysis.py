@@ -12,9 +12,7 @@ def test_strategy_analysis_is_owned_by_job_report_outputs():
     import importlib.util
 
     retired_modules = (
-        "tools.factors.tester_calc.single_factor_test.group.detail",
-        "tools.factors.tester_calc.single_factor_test.group.monotonicity",
-        "tools.factors.tester_calc.single_factor_test.group.strategy_analysis",
+        "tools.factors.tester_calc.single_factor_test.group",
     )
     assert all(importlib.util.find_spec(name) is None for name in retired_modules)
 

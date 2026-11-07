@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from tools.factors.tester_calc.single_factor_test.group.research_run import settings
+from server.jobs.planning.grouped_research import settings
 from tools.factors.formula_identity import freeze_factor_identity
 
 

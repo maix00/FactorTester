@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from server.modules.single_factor_test.group import _resolve_group_strategy_settings
+from server.jobs.planning.grouped_research.settings import resolve_group_strategy_settings
 from tools.factors.formula_identity import freeze_factor_identity
 
 
@@ -32,7 +32,7 @@ def test_group_run_resolves_frozen_external_factor_before_registry(monkeypatch) 
         ),
     )
 
-    settings = _resolve_group_strategy_settings(
+    settings = resolve_group_strategy_settings(
         {
             "id": "group-1",
             "name": "external",

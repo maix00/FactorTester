@@ -4,7 +4,7 @@ from tools.testers.backtest.engines.native.result_store import ResultStore
 from tools.strategies.actor import Strategy
 from tools.testers.backtest.engines.native.events import EventKind
 from tools.testers.backtest.modules.target import TargetStore
-from tools.factors.tester_calc.single_factor_test.group.research_run.projection import _trace_checksum
+from server.jobs.report_outputs.grouped_research.projection import _trace_checksum
 import pandas as pd
 
 

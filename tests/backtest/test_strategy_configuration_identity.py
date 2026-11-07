@@ -1,4 +1,4 @@
-from tools.factors.tester_calc.single_factor_test.group.research_run.strategy_identity import (
+from server.jobs.planning.grouped_research.strategy_identity import (
     strategy_configuration_id,
 )
 

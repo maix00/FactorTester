@@ -50,12 +50,12 @@ from server.jobs.report_outputs.strategy_analysis.detail import (
     _build_product_fee_rates,
     _display_with_fee as _display_product_with_fee,
 )
-from tools.factors.tester_calc.single_factor_test.group.metadata import GROUP_TEST_METRICS_META
+from server.jobs.report_outputs.grouped_research.metadata import GROUP_TEST_METRICS_META
 from server.jobs.report_outputs.strategy_analysis.monotonicity import build_group_ranking_detail
-from tools.factors.tester_calc.single_factor_test.group.research_run.projection import (
+from server.jobs.report_outputs.grouped_research.projection import (
     serialize_event_execution as _serialize_event_execution,
 )
-from tools.factors.tester_calc.single_factor_test.group.research_run.settings import (
+from server.jobs.planning.grouped_research.settings import (
     build_group_owner_rows as _build_group_owner_rows,
     build_long_short_owner_rows as _build_long_short_owner_rows,
     long_short_strategy_id as _long_short_strategy_id,

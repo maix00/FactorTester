@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.factors.tester_calc.single_factor_test.group.research_run.strategy_plan import (
+from server.jobs.planning.grouped_research.strategy_plan import (
     apply_custom_strategy_overrides,
     strategy_aliases_for_plan,
     strategy_plan_from_payload,
@@ -66,13 +66,12 @@ def test_group_research_plan_import_does_not_load_native_strategy_runtime():
             "-c",
             (
                 "import sys; "
-                "from tools.factors.tester_calc.single_factor_test.group "
-                "import research_run; "
-                "assert callable(research_run.prepare_group_run_spec); "
-                "assert 'tools.factors.tester_calc.single_factor_test.group."
-                "research_run.strategy_plan' in sys.modules; "
-                "assert 'tools.factors.tester_calc.single_factor_test.group."
-                "research_run.strategy_plan_runtime' not in sys.modules"
+                "from server.jobs.planning import grouped_research; "
+                "assert callable(grouped_research.prepare_group_run_spec); "
+                "assert 'server.jobs.planning.grouped_research."
+                "strategy_plan' in sys.modules; "
+                "assert 'server.jobs.planning.grouped_research."
+                "strategy_plan_runtime' not in sys.modules"
             ),
         ],
         cwd=REPOSITORY_ROOT,
@@ -82,6 +81,6 @@ def test_group_research_plan_import_does_not_load_native_strategy_runtime():
     )
     assert probe.returncode == 0, probe.stderr
 
-    source = (REPOSITORY_ROOT / "tools/factors/tester_calc/single_factor_test/group"
-              / "research_run/strategy_plan.py").read_text(encoding="utf-8")
+    source = (REPOSITORY_ROOT / "server/jobs/planning/grouped_research/strategy_plan.py")
+    source = source.read_text(encoding="utf-8")
     assert "tools.testers.backtest.engines.native" not in source

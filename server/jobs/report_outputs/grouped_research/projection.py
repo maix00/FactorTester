@@ -16,7 +16,9 @@ from tools.factors.tester_calc.single_factor_test.portfolio_metrics import (
     infer_periods_per_year,
 )
 
-from .strategy_identity import strategy_configuration_id
+from server.jobs.planning.grouped_research.strategy_identity import (
+    strategy_configuration_id,
+)
 
 
 def _safe_float(value: Any) -> float | None:

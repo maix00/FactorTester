@@ -1,8 +1,8 @@
-from server.modules.single_factor_test.group import _groups_with_parent_fallback
+from server.jobs.planning.grouped_research.settings import groups_with_parent_fallback
 
 
 def test_derived_group_inherits_missing_parent_settings_for_run_view():
-    groups = _groups_with_parent_fallback([
+    groups = groups_with_parent_fallback([
         {
             "id": "parent",
             "testerId": "sel-parent",
