@@ -82,3 +82,14 @@ def test_group_scope_operator_lives_in_adapter_layer() -> None:
 
     assert groupby_scope.GroupByScopeOp.__module__ == GroupByScopeOp.__module__
     assert GroupByScopeOp.__module__ == "tools.factors.adapters.groupby_scope"
+
+
+def test_signal_alignment_operator_lives_in_adapter_layer() -> None:
+    import importlib
+
+    from tools.factors.adapters.signal_align import SignalAlign
+    from tools.factors.expr import signal_align
+
+    assert SignalAlign.__module__ == "tools.factors.adapters.signal_align"
+    assert not hasattr(importlib.import_module("tools.factors.expr.signal_align"), "SignalAlign")
+    assert callable(signal_align)

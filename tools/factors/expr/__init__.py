@@ -37,7 +37,8 @@ if FACTOR_WORKSPACE:
         window_bars,
         interval_bars,
     )
-    from .signal_align import SignalAlign, signal_align
+    from tools.factors.adapters.signal_align import SignalAlign
+    from .signal_align import signal_align
     from tools.factors.adapters.term_structure import (
         term_carry_annualized,
         term_contango,

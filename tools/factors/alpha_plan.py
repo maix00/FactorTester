@@ -32,7 +32,7 @@ from tools.factors.adapters.rolling import RollingExprAdapter
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.adapters.term_structure import TermStructureOp
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
-from tools.factors.expr.signal_align import SignalAlign
+from tools.factors.adapters.signal_align import SignalAlign
 
 _BINARY = {"add", "sub", "mul", "div", "gt", "lt", "ge", "le", "eq", "ne"}
 _UNARY = {"abs", "sign", "sqrt", "log", "tanh"}
