@@ -1,6 +1,10 @@
 """Registered user-facing fields for the built-in group intent policy."""
 
 from tools.testers.backtest.engines.native.fields import FieldDefinition
+from tools.strategies.parameter_contract import (
+    STRATEGY_PARAMETER_DEFAULTS,
+    STRATEGY_PARAMETER_OPTIONS,
+)
 
 
 def group_policy_fields() -> dict[str, FieldDefinition]:
@@ -26,43 +30,60 @@ def group_policy_fields() -> dict[str, FieldDefinition]:
             tab_label="订单执行", tab_order=120,
         ),
         "position_policy": FieldDefinition(
-            public=True, label="持仓", default="rebalance_to_target", editor="select",
-            tab="position_policy", options=(("rebalance_to_target", "按目标调仓"), ("buy_and_hold", "买入持有"), ("incremental_buy_and_hold_fixed_leverage", "增量式 Hold（固定杠杆）")),
+            public=True, label="持仓", default=STRATEGY_PARAMETER_DEFAULTS["position_policy"], editor="select",
+            tab="position_policy", options=tuple(zip(
+                STRATEGY_PARAMETER_OPTIONS["position_policy"],
+                ("按目标调仓", "买入持有", "增量式 Hold（固定杠杆）"), strict=True,
+            )),
             chip_template="持仓: {value}", tab_label="持仓政策", tab_order=80,
         ),
         "rebalance_trigger": FieldDefinition(
-            public=True, label="调仓", default="on_factor_signal", editor="select",
-            tab="rebalance_trigger", options=(("on_factor_signal", "因子信号事件"), ("membership_change", "成员变化事件")),
+            public=True, label="调仓", default=STRATEGY_PARAMETER_DEFAULTS["rebalance_trigger"], editor="select",
+            tab="rebalance_trigger", options=tuple(zip(
+                STRATEGY_PARAMETER_OPTIONS["rebalance_trigger"],
+                ("因子信号事件", "成员变化事件"), strict=True,
+            )),
             chip_template="调仓: {value}", tab_label="调仓触发", tab_order=70,
         ),
         "allocation_policy": FieldDefinition(
-            public=True, label="分配", default="equal_notional", editor="select", tab="target_allocation",
-            options=(("equal_notional", "等名义敞口"), ("inverse_volatility", "等风险（波动率倒数）"),
-                     ("equal_margin", "等保证金（对照）"), ("factor_sizing", "按 sizing 因子")),
+            public=True, label="分配", default=STRATEGY_PARAMETER_DEFAULTS["allocation_policy"], editor="select", tab="target_allocation",
+            options=tuple(zip(
+                STRATEGY_PARAMETER_OPTIONS["allocation_policy"],
+                ("等名义敞口", "等风险（波动率倒数）", "等保证金（对照）", "按 sizing 因子"),
+                strict=True,
+            )),
             chip_template="分配: {value}", tab_label="目标分配", tab_order=60,
         ),
         "sizing_transform": FieldDefinition(
-            public=True, label="权重变换", default="proportional", editor="select",
-            tab="target_allocation", options=(("proportional", "正值比例"), ("inverse", "正值倒数")),
+            public=True, label="权重变换", default=STRATEGY_PARAMETER_DEFAULTS["sizing_transform"], editor="select",
+            tab="target_allocation", options=tuple(zip(
+                STRATEGY_PARAMETER_OPTIONS["sizing_transform"], ("正值比例", "正值倒数"), strict=True,
+            )),
             visible_if={"allocation_policy": ("factor_sizing",)}, chip_template="权重变换: {value}",
             tab_label="目标分配", tab_order=60,
             help_text="只在已入选品种内归一化；缺失、非有限或非正值权重为零。",
         ),
         "volatility_lookback": FieldDefinition(
-            public=True, label="波动窗口", default=20, editor="number", tab="target_allocation",
+            public=True, label="波动窗口", default=STRATEGY_PARAMETER_DEFAULTS["volatility_lookback"], editor="number", tab="target_allocation",
             visible_if={"allocation_policy": ("inverse_volatility",)}, chip_template="波动窗口: {value}",
             tab_label="目标分配", tab_order=60,
         ),
         "volatility_warmup": FieldDefinition(
-            public=True, label="预热", default="equal_notional", editor="select", tab="target_allocation",
-            options=(("equal_notional", "预热期使用等名义敞口并记录"), ("error", "数据不足即报错")),
+            public=True, label="预热", default=STRATEGY_PARAMETER_DEFAULTS["volatility_warmup"], editor="select", tab="target_allocation",
+            options=tuple(zip(
+                STRATEGY_PARAMETER_OPTIONS["volatility_warmup"],
+                ("预热期使用等名义敞口并记录", "数据不足即报错"), strict=True,
+            )),
             visible_if={"allocation_policy": ("inverse_volatility",)}, chip_template="预热: {value}",
             tab_label="目标分配", tab_order=60,
         ),
         "product_mask_names": FieldDefinition(public=False, label="品种范围", default=None),
         "screen_rule": FieldDefinition(
-            public=True, label="动态筛选", default="disabled", editor="select", tab="group_strategy",
-            options=(("disabled", "关闭"), ("gte", "大于等于下限"), ("lte", "小于等于上限"), ("between", "区间内")),
+            public=True, label="动态筛选", default=STRATEGY_PARAMETER_DEFAULTS["screen_rule"], editor="select", tab="group_strategy",
+            options=tuple(zip(
+                STRATEGY_PARAMETER_OPTIONS["screen_rule"],
+                ("关闭", "大于等于下限", "小于等于上限", "区间内"), strict=True,
+            )),
             chip_template="动态筛选: {value}", tab_label="分组数量", tab_order=90,
             help_text="每个信号时点先按 screen 因子生成 eligibility universe，再在其中排名分组。",
         ),

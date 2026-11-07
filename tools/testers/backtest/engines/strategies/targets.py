@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from tools.testers.settings.strategy_fields import (
+from tools.strategies.parameter_contract import (
     ALLOCATION_POLICY,
     POSITION_POLICY,
     REBALANCE_TRIGGER,
