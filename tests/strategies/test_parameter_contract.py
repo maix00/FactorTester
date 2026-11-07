@@ -82,3 +82,22 @@ def test_strategy_parameter_contract_does_not_import_legacy_settings_registry() 
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
+
+
+def test_old_settings_owned_strategy_fields_path_is_removed() -> None:
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import importlib.util; "
+                "assert importlib.util.find_spec("
+                "'tools.testers.settings.strategy_fields') is None"
+            ),
+        ],
+        cwd=REPOSITORY_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
