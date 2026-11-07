@@ -82,3 +82,36 @@ def test_category_label_selection_returns_category_boolean_factor_expr_leaf():
 
     assert isinstance(sector["metal"], CategoryBoolRef)
     assert sector["metal"]._get_alias() == "CAT_LeafResearchSector_metal"
+
+
+def test_category_membership_uses_shared_alpha_rust_plan(monkeypatch):
+    copper = _Product(name="CU.SHF")
+    soybean = _Product(name="M.DCE")
+    sector = Category.from_members(
+        alias="RustResearchSector",
+        type=_Product,
+        labels={"metal": ["CU.SHF"]},
+    )
+    expression = sector["metal"]
+
+    from tools.factors.expr import rust_plan
+
+    planned = []
+    original = rust_plan.try_evaluate_rust_plan
+
+    def observe_plan(expr, context):
+        planned.append(expr)
+        return original(expr, context)
+
+    monkeypatch.setattr(rust_plan, "try_evaluate_rust_plan", observe_plan)
+    result = expression.evaluate(
+        ctx=EvaluateContext(
+            products=[copper, soybean],
+            freq=DataFreq.MIN1,
+            cache={},
+            panel_timeline=_timeline([copper, soybean]),
+        )
+    )
+
+    assert planned == [expression]
+    assert result.iloc[0].to_dict() == {copper: True, soybean: False}

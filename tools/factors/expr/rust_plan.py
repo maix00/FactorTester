@@ -25,7 +25,7 @@ from .lookback_scope import BarCountScope, TradingDayScope, SessionScope
 from .signal_align import SignalAlign, _index_level_freqs, _named_time_index
 from .match_refs import MatchValueRef
 from .term_structure import TermStructureOp
-from .pointwise import POINTWISE_OPS
+from .op_schema import POINTWISE_OPS
 
 
 @dataclass(eq=False)

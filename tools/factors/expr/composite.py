@@ -1,21 +1,15 @@
 # =============================================================================
 # tools/factors/expr/composite.py
-# 因子表达式系统 — 从 FactorExpr.py 拆分
+# Compatibility expression labels and structural simplifications.
 # =============================================================================
 from __future__ import annotations
 
-import numpy as np
 from typing import Any, cast
 
 
 from .core import FactorExpr
 from .operands import OperandExpr
 from .leaf import ConstExpr
-from .pointwise import apply_pointwise
-
-def _reduce_biop(op: str, args: tuple) -> Any:
-    """从左到右依次用 _biOps[op] 折叠 args，正确处理 DataFrame+scalar 混合。"""
-    return apply_pointwise(op, args)
 
 
 class CompositeExpr(OperandExpr):
@@ -34,48 +28,39 @@ class CompositeExpr(OperandExpr):
 
 
     _biOps = {
-        'bimax': {
-            'symb': 'max',
-            'nop': 2,
-            'func': lambda a, b: apply_pointwise('bimax', (a, b)),
-        },
-        'bimin': {
-            'symb': 'min',
-            'nop': 2,
-            'func': lambda a, b: apply_pointwise('bimin', (a, b)),
-        },
+        'bimax': {'symb': 'max', 'nop': 2},
+        'bimin': {'symb': 'min', 'nop': 2},
     }
 
     _Ops = {
-        'add': {'symb': '+', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('add', (a, b))},
-        'sub': {'symb': '-', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('sub', (a, b))},
-        'mul': {'symb': '*', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('mul', (a, b))},
-        'div': {'symb': '/', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('div', (a, b))},
-        'gt': {'symb': '>', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('gt', (a, b))},
-        'lt': {'symb': '<', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('lt', (a, b))},
-        'ge': {'symb': '>=', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('ge', (a, b))},
-        'le': {'symb': '<=', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('le', (a, b))},
-        'eq': {'symb': '==', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('eq', (a, b))},
-        'ne': {'symb': '!=', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('ne', (a, b))},
-        'and': {'symb': '&', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('and', (a, b))},
-        'or': {'symb': '|', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('or', (a, b))},
-        'neg': {'symb': '-', 'nop': 1, 'func': lambda a, *args: apply_pointwise('neg', (a,))},
-        'abs': {'symb': 'abs', 'nop': 1, 'func': lambda a, *args: apply_pointwise('abs', (a,))},
-        'not': {'symb': '~', 'nop': 1, 'func': lambda a, *args: apply_pointwise('not', (a,))},
-        'log': {'symb': 'log', 'nop': 1, 'func': lambda a, *args: apply_pointwise('log', (a,))},
-        'sign': {'symb': 'sign', 'nop': 1, 'func': lambda a, *args: apply_pointwise('sign', (a,))},
-        'sqrt': {'symb': 'sqrt', 'nop': 1, 'func': lambda a, *args: apply_pointwise('sqrt', (a,))},
-        'tanh': {'symb': 'tanh', 'nop': 1, 'func': lambda a, *args: apply_pointwise('tanh', (a,))},
-        'pow': {'symb': '**', 'nop': 2, 'func': lambda a, b, *args: apply_pointwise('pow', (a, b))},
-        'max': {'symb': 'max', 'nop': -1, 'func': lambda *args: _reduce_biop('bimax', args)},
-        'min': {'symb': 'min', 'nop': -1, 'func': lambda *args: _reduce_biop('bimin', args)},
+        'add': {'symb': '+', 'nop': 2},
+        'sub': {'symb': '-', 'nop': 2},
+        'mul': {'symb': '*', 'nop': 2},
+        'div': {'symb': '/', 'nop': 2},
+        'gt': {'symb': '>', 'nop': 2},
+        'lt': {'symb': '<', 'nop': 2},
+        'ge': {'symb': '>=', 'nop': 2},
+        'le': {'symb': '<=', 'nop': 2},
+        'eq': {'symb': '==', 'nop': 2},
+        'ne': {'symb': '!=', 'nop': 2},
+        'and': {'symb': '&', 'nop': 2},
+        'or': {'symb': '|', 'nop': 2},
+        'neg': {'symb': '-', 'nop': 1},
+        'abs': {'symb': 'abs', 'nop': 1},
+        'not': {'symb': '~', 'nop': 1},
+        'log': {'symb': 'log', 'nop': 1},
+        'sign': {'symb': 'sign', 'nop': 1},
+        'sqrt': {'symb': 'sqrt', 'nop': 1},
+        'tanh': {'symb': 'tanh', 'nop': 1},
+        'pow': {'symb': '**', 'nop': 2},
+        'max': {'symb': 'max', 'nop': -1},
+        'min': {'symb': 'min', 'nop': -1},
     }
 
 
     def __new__(cls, op: str, *operands: FactorExpr, **kwargs) -> 'FactorExpr':
-        """表达式规范化：常量折叠 + 等价化简，在构造前归并。
+        """Normalize expression structure without evaluating factor data.
 
-        常量折叠：所有 operand 为 ConstExpr → 直接求值为 ConstExpr。
         等价化简：
           - neg(neg(a))         → a
           - neg(sub(a, b))      → sub(b, a)
@@ -89,18 +74,6 @@ class CompositeExpr(OperandExpr):
           - sub(a, Const(c))    → add(a, Const(-c))
           - div(a, Const(c))    → mul(a, Const(1/c))
         """
-        # ── 常量折叠 ──
-        if operands and all(isinstance(opnd, ConstExpr) for opnd in operands):
-            values = [cast(ConstExpr, opnd).value for opnd in operands]
-            # Constant folding is limited to scalar definition metadata. Arrays
-            # and labelled data belong to Alpha's compiled numerical plan.
-            if all(np.isscalar(value) for value in values) and op in cls._Ops:
-                result = cls._Ops[op]['func'](*values)
-                return ConstExpr(result)
-            if all(np.isscalar(value) for value in values) and op in cls._biOps:
-                result = cls._biOps[op]['func'](*values)
-                return ConstExpr(result)
-
         # ── 等价化简 ──
         if op == 'neg' and len(operands) == 1:
             inner = operands[0]

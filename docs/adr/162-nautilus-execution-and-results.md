@@ -578,10 +578,10 @@ staging/RunSpec/集成测试 50 项通过，其中多 Bundle 预算与冲突覆�
 | 手续费、历史交易规则、持仓 offset、日结和保证金 | `vendor/nautilus_trader/crates/backtest/tests/integration/fee_model.rs`、`vendor/nautilus_trader/python/tests/unit/portfolio/test_portfolio.py` | `tests/server/test_nautilus_bridge_historical_fees.py`、`tests/server/test_nautilus_bridge_historical_rule_events.py`、`tests/server/test_nautilus_bridge_position_offsets.py`、`tests/server/test_nautilus_bridge_dmtm.py` |
 | 到期关闭与连续信号的物理合约换月 | `vendor/nautilus_trader/crates/execution/tests/integration/matching_engine.rs` 中的 expiry cases | `tests/server/test_nautilus_bridge_roll_route.py`：用真实 BacktestEngine 验证 `CONTRACT_EXPIRED` 关闭与换月先平旧仓、再开新仓；本地来源如何把最后交易日转成关闭时点仍需独立验收 |
 | Alpha 因子图、批量/增量 Rust 算子、warmup | `vendor/py-alpha-lib/py-binding/python/tests/test_batch_signal_term.py`、`test_factor_warmup.py`、`vendor/py-alpha-lib/alpha-algo/src/algo/factor_plan.rs` | `tests/server/test_nautilus_strategy_family_replay.py`、`tests/server/test_nautilus_factor_warmup.py` 及 `tests/factors/` 的 Alpha API 对照测试 |
-| 产品组、阈值策略、多策略共享因子和产品范围 | Alpha 上游覆盖因子/截面算子；策略意图属于 TradeResearch 语义 | `tests/server/test_nautilus_strategy_family_replay.py` 覆盖当前 group/threshold 路径；Rust 已把默认等名义目标权重按 Nautilus 账户权益、执行 Bar 收盘、合约乘数与 Instrument 最小手数换算为原生数量，并与旧 T 合约 `floor_to_lot` 公式做了逐合约对照。正式计划现保留 group screen 参数。`position_policy`、`rebalance_trigger`、`inverse_volatility`、`factor_sizing`、`equal_margin`、分位数阈值和独立 entry/exit 因子角色仍未逐项迁移和对照，不能移除其旧行为合同 |
+| 产品组、阈值策略、多策略共享因子和产品范围 | Alpha 上游覆盖因子/截面算子；Nautilus 上游覆盖撮合/账户；策略意图属于 TradeResearch 语义 | `tests/server/test_nautilus_strategy_family_replay.py`、`tests/server/test_nautilus_strategy_families.py` 与 `tests/server/bench_nautilus_real_t_tl_policy_matrix.py`。Rust 按 Nautilus 权益、执行 Bar 收盘、合约乘数与 Instrument 最小手数换算原生数量；group 的 `position_policy`、`rebalance_trigger`、`allocation_policy` 及 sizing/volatility 参数现随策略定义冻结，由 Rust family adapter 执行，不增加顶层 RunSpec 开关 |
 | RunSpec、数据源节点/Bundle 身份、费用/资金配置拒绝规则 | 不属于 Nautilus 上游职责 | `tests/server/test_nautilus_bridge_config.py`、`test_nautilus_bridge_run_spec.py`、`test_nautilus_catalog_staging.py` |
 
-当前 RunSpec 对组策略持仓、调仓和非默认分配字段仍标记为 unsupported；默认等名义 sizing 的 Rust 执行支持不等于这些字段已完成冻结映射。不得把未迁移策略配置继续挡在配置入口，也不得在剩余策略参数、仓位状态、等价订单/成交和报告合同完成前退役旧执行路径。
+2026-11-07 的有界真实源矩阵覆盖完整可用 LocalCNFutures T/TL 主力序列与上市合约（2024-01 至 2026-05），30 个 group policy case 分别运行 `incremental` 与 `precomputed`，共 60 次 Nautilus 回放；所有 case 的 Alpha 因子 trace、订单语义和成交语义在两种模式间一致。矩阵还检查物理合约路由、非空筛选结果、风险拒单和撮合前一次 Rust 批量预计算。观测峰值 RSS 约 2.08 GB，临时产物峰值 40,191,374 字节并在运行结束后删除。此矩阵证明当前两个因子执行模式在这些策略配置下相互一致；它没有把旧自建引擎的逐 Bar 意图、旧订单/账本结果或原始 T/TL Job 做差分。因此旧路径仍保留，直至这些策略和账本能力分别完成旧/新等价对照及历史 Job 读取验收。
 
 2026-11-05 新增的换月与合约关闭桥接测试分别先于旧测试删除提交：
 `52abdaefc`、`4ebd5bbe6`。旧 `tests/backtest/**` 与旧执行器删除尚未提交；
@@ -589,7 +589,7 @@ staging/RunSpec/集成测试 50 项通过，其中多 Bundle 预算与冲突覆�
 `factor_mode=precomputed` 的两阶段执行：Alpha Rust 因子计划先批量生成序列，之后
 Nautilus 单独回放撮合；`incremental` 则随行情事件更新同一 Rust 计划。此前把预计算
 路径说成不存在是不准确的。仍须逐项验证 RunSpec 到 Alpha 计划、Bundle 输入和回放
-消费的完整接线及结果等价，不能只凭入口或 `BatchPlan` 存在就移除旧执行行为。
+消费的完整接线及旧/新行为等价，不能只凭入口或 `BatchPlan` 存在就移除旧执行行为。
 
 连续合约复权的价格比例只在来源报告的合约切换事件上取样。来源适配器为该事件提供
 冻结的分子和分母；Nautilus Rust 聚合器按选定的方向累计 ratio/spread 并转换后续 Bar。
@@ -642,3 +642,36 @@ Rust 因子 trace、物理合约下单顺序和成交完全一致，撮合前 Al
   对照时发现 Rust 增量回归在近线性短窗口的残差标准差/t 值精度差异，
   旧回归状态测试和实现暂留；必须修正 native 数值误差并通过原容差后删除。
 - 变更可通过对应 #443 本地提交整体 revert 恢复，不涉及数据或 Job 迁移。
+
+### 2026-11-07：业务规则所有权与热路径
+
+策略规则仍由 TradeResearch 拥有：分组筛选、目标权重/数量、调仓触发、换月路由、
+历史交易日历及中国期货费用/结算口径都属于本产品的冻结策略或来源合同。把它们
+整体搬入 Nautilus fork 会将应用语义耦合到上游版本，增加每次同步上游时的冲突面，
+也不能单凭语言变化证明更快。Alpha vendor 拥有通用因子表达式、因子算子和批量/
+增量 Rust 计算；Nautilus 上游拥有通用行情事件、订单、撮合、持仓、账户和报告机制。
+
+性能边界按运行时而非规则名称划分：解析/验证和 schema 转换可在 Python 执行一次，
+随后冻结为不可变、类型化的策略计划；逐 Bar 因子、筛选、截面排序/分配、换月输入
+聚合及其他高频规则应留在 Alpha Rust、Nautilus Rust，或 TradeResearch 的
+`traderesearch_nautilus_runtime` Rust 适配层。热循环中不得逐 Bar 往返 Python↔Rust，
+重建 DataFrame/Arrow 面板，或重复解析同一配置。Rust 适配只计算策略意图并提交
+Nautilus 原生订单，不得另建撮合、填单、账户或账本语义，也不得改变撮合器标准。
+
+只有在代表性 T/TL 数据和生产目标规模上记录 CPU 时间、每 Bar/每策略耗时、吞吐、
+分配次数、峰值 RSS、冷/热缓存状态及样本数后，才按实测瓶颈把仍在 Python 的热段
+下沉到 Rust。可配置的通用能力优先调用 Nautilus/Alpha 上游 API；当缺少通用扩展点
+且基准表明确有收益时，才增加范围窄、可重放、有等价测试的 Rust 补丁。中国期货
+或产品特有的规则留在 TradeResearch 契约中，避免将业务策略写进通用 vendor。
+
+旧执行框架与因子兼容 AST 只有在 RunSpec→冻结计划→Rust 执行→Nautilus 撮合的
+真实 T/TL 回放逐层等价、旧 Job 仍可读取，且剩余策略/账本/订单语义均有等价测试后
+才能删除。旧 Web 页面与路由已单独按 React 替代与显式兼容资源白名单验收；该删除
+不证明旧策略执行框架或所有历史 Job 都已迁移。
+
+2026-11-07 继续移除了 `tools/factors/expr/pointwise.py` 中的 Python DataFrame/NumPy
+因子执行核及表达式构造阶段的数值常量折叠；Rust plan adapter 仅保留操作名 schema，
+计算由 Alpha Rust plan 执行。`CategoryBoolRef` 也改为共享 Alpha Rust 计划，只有在
+返回边界恢复公开的 bool dtype。`tests/factors` 515 项及 Nautilus family/bridge 87 项
+通过。旧表达式树和 `alpha_plan_spec` 兼容编译器仍被 FactorFamily、冻结定义和历史
+Job 路径使用；本次没有宣称这些输入表示已迁入 Alpha，也没有移除旧回测框架。

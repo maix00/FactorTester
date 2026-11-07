@@ -563,21 +563,9 @@ class CategoryBoolRef(FactorExpr):
     def is_leaf_ref(self) -> bool:
         return True
 
-    def evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        return self._evaluate(ctx)
-
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        timeline = ctx.panel_timeline
-        if timeline is None:
-            raise ValueError(
-                "CategoryBoolRef requires EvaluateContext.panel_timeline so its "
-                "boolean panel has a concrete evaluation index"
-            )
-        index = timeline.index
-        result = pd.DataFrame(index=index, columns=list(ctx.products), dtype=bool)
-        for product in ctx.products:
-            result[product] = self.category.is_in_category(self.category_name, product)
-        return result.astype(bool)
+    def evaluate(self, *args: Any, **kwargs: Any) -> pd.DataFrame:
+        """Return the Rust-planned membership panel with its public bool dtype."""
+        return super().evaluate(*args, **kwargs).astype(bool)
 
     @property
     def op_name(self) -> str:

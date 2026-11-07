@@ -42,7 +42,7 @@ def _match_predicate(expr, external=None) -> dict:
     if isinstance(expr,WhereOp):
         c,a,b=[_match_predicate(x,external) for x in expr.operands]
         return dict(op='where',condition=c,when_true=a,when_false=b)
-    from tools.factors.expr.pointwise import POINTWISE_OPS
+    from tools.factors.expr.op_schema import POINTWISE_OPS
     if type(expr) is CompositeExpr and expr.op in POINTWISE_OPS:
         args=[_match_predicate(x,external) for x in expr.operands]
         op={'bimax':'max','bimin':'min'}.get(expr.op,expr.op)

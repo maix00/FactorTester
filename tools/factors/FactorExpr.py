@@ -3,7 +3,7 @@
 # 因子表达式系统 — 向后兼容重导入层
 #
 # 核心代码已迁移到 tools/factors/expr/ 文件夹：
-#   core.py, operands.py, leaf.py, pointwise.py, rolling.py, shift.py,
+#   core.py, operands.py, leaf.py, rolling.py, shift.py,
 #   cross_sectional.py, composite.py, conditional.py,
 #   term_structure.py, signal_align.py, visual_groups.py
 #
@@ -74,7 +74,6 @@ if FACTOR_WORKSPACE:
         WhereOp,
         WindowBarsExpr,
         _is_zero_shift_period,
-        _reduce_biop,
         _resolve_windows,
         _strip_latex_time_subscript,
         _to_expr,
@@ -134,7 +133,6 @@ __all__ = [
     "_strip_latex_time_subscript",
     "CrossSectionalOp",
     "CompositeExpr",
-    "_reduce_biop",
     "expr_max",
     "expr_min",
     "WhereOp",
