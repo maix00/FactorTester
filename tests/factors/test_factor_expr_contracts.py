@@ -4,8 +4,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from alpha.factor.identity import semantic_structural_key as alpha_semantic_structural_key
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
+from tools.factors.expr.core import semantic_structural_key
 from tools.factors.FactorExpr import (
     ColumnRef,
     CompositeExpr,
@@ -36,6 +38,10 @@ def test_structural_key_is_stable_for_equivalent_trees():
 
 def test_structural_key_changes_when_formula_changes():
     assert _expr()._structural_key() != _expr(seed=2)._structural_key()
+
+
+def test_trade_research_uses_alpha_structural_identity_contract():
+    assert semantic_structural_key is alpha_semantic_structural_key
 
 
 def test_semantic_fingerprint_is_stable_and_normalizes_symmetric_operands():
