@@ -50,7 +50,7 @@ def test_legacy_long_short_spread_mode_maps_to_native_threshold_rule():
 
 
 def test_group_screen_parameters_survive_formal_execution_plan_freezing():
-    from server.modules.single_factor_test.planning import _strategy_execution_block
+    from server.jobs.planning.research_execution import _strategy_execution_block
 
     block = _strategy_execution_block(
         {

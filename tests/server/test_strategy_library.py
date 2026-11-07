@@ -530,7 +530,7 @@ def test_group_strategy_v3_freezes_strategy_policies_and_conditional_factor_role
 
 
 def test_strategy_family_policy_values_compile_under_the_strategy_not_global_runspec() -> None:
-    from server.modules.single_factor_test.planning import _strategy_execution_block
+    from server.jobs.planning.research_execution import _strategy_execution_block
     from server.services.factor_strategy_templates import compile_factor_strategy_bindings
 
     factor_ref = f"factor:v2:{'A' * 43}"

@@ -28,7 +28,7 @@ def plan_job(payload: dict[str, Any], sink: Any, cancel_event: Any) -> None:
             "shared", {},
         ).get("factors") or spec.get("factors") or []
         register_factor_param_resolver_for_user(owner, frozen_factors)
-    from server.modules.single_factor_test.planning import build_execution_plan
+    from server.jobs.planning.research_execution import build_execution_plan
 
     with transient_factor_source_scope(
         str(payload.get("transient_factor_source_scope_id") or ""),

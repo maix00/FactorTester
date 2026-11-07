@@ -1,4 +1,4 @@
-from server.modules.single_factor_test.planning import _strategy_execution_block
+from server.jobs.planning.research_execution import _strategy_execution_block
 
 
 def test_threshold_family_is_frozen_into_trade_research_plan():
@@ -46,11 +46,17 @@ def test_group_family_is_frozen_into_trade_research_plan():
         "screen_rule": "disabled",
         "screen_lower": 0.0,
         "screen_upper": 0.0,
+        "position_policy": "rebalance_to_target",
+        "rebalance_trigger": "on_factor_signal",
+        "allocation_policy": "equal_notional",
+        "sizing_transform": "proportional",
+        "volatility_lookback": 20,
+        "volatility_warmup": "equal_notional",
     }
 
 
 def test_all_frozen_public_factor_families_are_preserved():
-    from server.modules.single_factor_test.planning import _strategy_execution_blocks
+    from server.jobs.planning.research_execution import _strategy_execution_blocks
     ref='factor:v2:'+'a'*43
     specs=[dict(strategy_id=f'Group-{i}',strategy_kind='factor_template',template_kind='cross_sectional_group',
                 parameters={'split_count':2,'group_index':i},factor_bindings={'signal':ref}) for i in (1,2)]

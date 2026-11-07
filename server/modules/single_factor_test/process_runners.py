@@ -40,7 +40,7 @@ def _factor_runtime_scope(payload: dict[str, Any]):
 
 
 def _run_analysis(payload: dict[str, Any], sink: Any, cancel_event: Any, *, kind: str) -> None:
-    from server.modules.single_factor_test.planning import verify_execution_plan
+    from server.jobs.planning.research_execution import verify_execution_plan
 
     scope = _factor_runtime_scope(payload)
     with scope:
@@ -167,7 +167,7 @@ def _typed_ic_execution_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_ic(payload: dict[str, Any], sink: Any, cancel_event: Any) -> None:
-    from server.modules.single_factor_test.planning import verify_execution_plan
+    from server.jobs.planning.research_execution import verify_execution_plan
     from server.modules.single_factor_test.ic import execute_ic_run_spec
 
     scope = _factor_runtime_scope(payload)
