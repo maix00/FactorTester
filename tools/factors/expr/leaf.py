@@ -25,7 +25,11 @@ if TYPE_CHECKING:
 
 from alpha.factor.annotations import copy_annotation
 from alpha.factor.adjustment import ContinuousAdjustmentOperator
-from alpha.factor import ColumnRef as AlphaColumnRef
+from alpha.factor import (
+    ColumnRef as AlphaColumnRef,
+    ConstExpr as AlphaConstExpr,
+    ParamRef as AlphaParamRef,
+)
 
 from .core import FactorExpr, EvaluateContext
 from .operands import OperandExpr
@@ -586,7 +590,7 @@ class CategoryBoolRef(FactorExpr):
             self.category_name,
         )
 
-class ParamRef(FactorExpr):
+class ParamRef(FactorExpr, AlphaParamRef):
     """
     参数引用 — 表达式树的叶子节点，运行时从 FactorFamily 注册表取参数值。
 
@@ -603,6 +607,7 @@ class ParamRef(FactorExpr):
     """
 
     def __init__(self, param: 'Parameter'):
+        AlphaParamRef.__init__(self, param)
         self.param = param
         self._nested_param_refs = None
 
@@ -680,7 +685,7 @@ class ParamRef(FactorExpr):
         key = ('ParamRef', self.param.alias)
         return key + (('nested_param_inputs', nested),) if nested else key
 
-class ConstExpr(FactorExpr):
+class ConstExpr(FactorExpr, AlphaConstExpr):
     """
     常量表达式 — 标量、固定值或窗口/位移参数的叶子节点。
 

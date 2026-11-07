@@ -8,6 +8,8 @@ from alpha.factor.identity import semantic_structural_key as alpha_semantic_stru
 from alpha.factor import (
     ColumnRef as AlphaColumnRef,
     CompositeExpr as AlphaCompositeExpr,
+    ConstExpr as AlphaConstExpr,
+    ParamRef as AlphaParamRef,
     SYMMETRIC_FACTOR_OPS,
     ShiftOp as AlphaShiftOp,
     WhereOp as AlphaWhereOp,
@@ -58,6 +60,7 @@ def test_trade_research_composite_is_an_alpha_node_with_local_identity():
     expression = close + open_
 
     assert isinstance(close, AlphaColumnRef)
+    assert isinstance(ConstExpr(1), AlphaConstExpr)
     assert isinstance(expression, AlphaCompositeExpr)
     assert (expression + ConstExpr(0)) is expression
     assert (expression - ConstExpr(2)).op == "add"
@@ -72,6 +75,7 @@ def test_trade_research_shift_is_an_alpha_node_and_resolves_period_input():
     )
 
     assert isinstance(expression, AlphaShiftOp)
+    assert isinstance(ParamRef(period), AlphaParamRef)
     assert expression._operands == expression.operands
     resolved = expression.resolve(param_values={"ShiftPeriod": 3})
     assert isinstance(resolved, AlphaShiftOp)
