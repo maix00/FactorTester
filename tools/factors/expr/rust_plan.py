@@ -101,6 +101,20 @@ class _PlanBuilder:
 
         for expression in expressions:
             collect_input_frames(expression)
+        term_nodes = [
+            node
+            for expression in expressions
+            for node in _walk([expression])
+            if isinstance(node, TermStructureOp)
+        ]
+        self._term_source_indexes = {}
+        if not self.frames and not ctx.preloaded and ctx.panel_timeline is None and term_nodes:
+            for product in self.products:
+                source_index = term_nodes[0]._time_index_for_product(
+                    product, ctx.freq, ctx.preloaded,
+                )
+                if len(source_index):
+                    self._term_source_indexes[product] = source_index
         if ctx.panel_timeline is not None:
             index = ctx.panel_timeline.index
         elif self.frames:
@@ -111,6 +125,11 @@ class _PlanBuilder:
                 frame = ctx.preloaded.get((product, ctx.freq.name))
                 if frame is not None:
                     index = index.union(frame.index, sort=False)
+        elif self._term_source_indexes:
+            index = next(iter(self._term_source_indexes.values()))
+            for source_index in self._term_source_indexes.values():
+                if not index.equals(source_index):
+                    index = index.union(source_index, sort=False)
         else:
             raise ValueError('a Rust panel plan requires a concrete source timeline')
         for frame in self.frames.values():
@@ -137,9 +156,17 @@ class _PlanBuilder:
             self.days = pd.factorize(day_values, sort=False)[0].astype(np.int64)
         else:
             self.observed = np.ones((len(self.products), len(index)), dtype=np.uint8)
-            if ctx.preloaded:
+            if self._term_source_indexes:
+                self.observed = np.zeros((len(self.products), len(index)), dtype=np.uint8)
+                for g, product in enumerate(self.products):
+                    source_index = self._term_source_indexes.get(product)
+                    if source_index is not None:
+                        self.observed[g] = index.isin(source_index)
+            elif ctx.preloaded:
                 for g, product in enumerate(self.products):
                     frame = ctx.preloaded.get((product, ctx.freq.name))
+                    if frame is None:
+                        frame = ctx.preloaded.get(product)
                     if frame is not None:
                         self.observed[g] = index.isin(frame.index)
             day_values = index.get_level_values(0) if isinstance(index, pd.MultiIndex) else index
@@ -216,6 +243,53 @@ class _PlanBuilder:
         columns = max(refs, key=lambda ref: len(ref.columns) if not ref.scalar else 0).columns
         return self.add(op, [self.align(ref, grid) for ref in refs], grid=grid,
                         signal=signal, scalar=all(ref.scalar for ref in refs), columns=columns)
+
+    def select_product_lanes(self, value, selected_products, fallback, *, grid, signal=None):
+        selected = set(selected_products)
+        condition = self.add(
+            'product',
+            params=[float(product in selected) for product in self.products],
+            grid=grid,
+        )
+        return self.add(
+            'where', [condition, value, fallback], grid=grid,
+            signal=signal, columns=value.columns,
+        )
+
+    def rolling_by_product_window(self, expr, children, truncation_refs, product_periods,
+                                  *, grid, signal):
+        """Compile heterogeneous bar windows as Rust lane plans.
+
+        Product metadata resolves a duration to one of a small number of bar
+        counts. Keep all arithmetic in the Rust PanelPlan: each unique count
+        gets a native rolling node and a product-lane mask selects its result.
+        """
+        if expr._n_data != 1:
+            raise ValueError('heterogeneous rolling windows require a unary operator')
+        if truncation_refs:
+            raise ValueError('heterogeneous rolling windows do not support dynamic truncation')
+
+        fallback = self.add('const', params=[float('nan')], scalar=True, columns=(), grid=grid)
+        result = fallback
+        groups = {}
+        for product, count in product_periods.items():
+            groups.setdefault(int(count), []).append(product)
+        for count, products in sorted(groups.items()):
+            if count <= 0:
+                raise ValueError('rolling window must resolve to a positive bar count')
+            minimum = expr._min_periods_value(count)
+            quantile = expr.quantile
+            params = [0, count, 0, minimum,
+                      float(expr.nan_policy.value == 'propagate'),
+                      0.5 if quantile is None else float(quantile), -1.0, -1.0]
+            rolling = self.add(
+                'rolling:' + expr.op.removeprefix('rolling_'), children, params,
+                grid=grid, signal=signal, columns=children[0].columns,
+            )
+            result = self.select_product_lanes(
+                rolling, products, result, grid=grid, signal=signal,
+            )
+        return result
 
     def scope(self, scope):
         if isinstance(scope, BarCountScope):
@@ -372,7 +446,7 @@ class _PlanBuilder:
                 raise ValueError('window_bars requires a resolved window')
             common, count, _ = _resolve_windows(expr.window.value, self.ctx.freq, self.products)
             if not common:
-                raise ValueError('window_bars requires a common scalar count across products')
+                raise ValueError('window_bars cannot resolve a scalar bar count across products')
             result = self.add('product', params=[float(count)] * len(self.products))
         elif isinstance(expr, IntervalBarsExpr):
             source_index = finest_index(self.index) if isinstance(self.index, pd.MultiIndex) else self.index
@@ -415,14 +489,15 @@ class _PlanBuilder:
             children = all_children[:len(children)]
             truncation_refs = all_children[len(children):]
             session_window = False
+            compiled_window = False
             if isinstance(expr, RollingOp):
                 timeline = getattr(self.ctx, "panel_timeline", None)
                 window = expr.window.window if isinstance(expr.window, WindowBarsExpr) else expr.window
                 value = window.value if isinstance(window, ConstExpr) else None
                 duration = pd.Timedelta(value) if isinstance(value, (str, pd.Timedelta)) else None
-                if duration is not None and duration >= pd.Timedelta(days=1) and timeline is not None:
-                    if duration % pd.Timedelta(days=1):
-                        raise ValueError('session window must contain whole trading days')
+                if (duration is not None and duration >= pd.Timedelta(days=1)
+                        and duration % pd.Timedelta(days=1) == pd.Timedelta(0)
+                        and timeline is not None):
                     if expr._n_data != 1 or expr.trunc_start is not None or expr.trunc_end is not None:
                         raise ValueError('session rolling does not support multiple inputs or truncation')
                     lookback = int(duration / pd.Timedelta(days=1))
@@ -437,24 +512,39 @@ class _PlanBuilder:
                         columns=children[0].columns,
                     )
                     session_window = True
-                elif isinstance(expr.window, WindowBarsExpr):
+                elif (duration is not None and duration >= pd.Timedelta(days=1)
+                      and timeline is None and isinstance(expr.window, WindowBarsExpr)):
                     raise TypeError('trading-day rolling requires panel timeline')
             if isinstance(expr, RollingOp) and not session_window:
                 if not isinstance(expr.window, ConstExpr):
-                    raise TypeError('rolling window must resolve to a constant')
-                common, count, _ = _resolve_windows(expr.window.value, self.ctx.freq, self.products)
+                    if not isinstance(expr.window, WindowBarsExpr) or not isinstance(expr.window.window, ConstExpr):
+                        raise TypeError('rolling window must resolve to a constant')
+                    window_value = expr.window.window.value
+                else:
+                    window_value = expr.window.value
+                window_products = [product for product in self.products if product in children[0].columns]
+                common, count, product_periods = _resolve_windows(
+                    window_value, self.ctx.freq, window_products,
+                )
                 if not common:
-                    raise ValueError('rolling duration differs across products; use explicit bar counts')
-                scope = (0, count, 0)
-                minimum = expr._min_periods_value(count)
-                quantile = expr.quantile
+                    if isinstance(expr.window, WindowBarsExpr):
+                        raise ValueError('window_bars cannot resolve a scalar bar count across products')
+                    result = self.rolling_by_product_window(
+                        expr, children, truncation_refs, product_periods,
+                        grid=grid, signal=signal,
+                    )
+                    compiled_window = True
+                else:
+                    scope = (0, count, 0)
+                    minimum = expr._min_periods_value(count)
+                    quantile = expr.quantile
             elif isinstance(expr, GroupByScopeOp):
                 scope = self.scope(expr.scope)
                 minimum = expr.min_periods if expr.min_periods is not None else 1
                 quantile = expr.quantile_value
                 if isinstance(quantile, ConstExpr):
                     quantile = quantile.value
-            if not session_window:
+            if not session_window and not compiled_window:
                 start = float(expr.trunc_start.value) if isinstance(expr.trunc_start, ConstExpr) else -1.0
                 end = float(expr.trunc_end.value) if isinstance(expr.trunc_end, ConstExpr) else -1.0
                 params = [*scope, minimum, float(expr.nan_policy.value == 'propagate'),
@@ -526,11 +616,38 @@ class _PlanBuilder:
                               columns=('IC',) if expr.op in {'cs_corr', 'cs_spearman'} else self.products)
         elif isinstance(expr, ShiftOp):
             child = self.build(expr.operand)
-            periods = int(expr.periods.value)
-            if periods < 0:
-                raise ValueError('negative shift is not a causal factor')
-            result = self.add('shift', [child], [periods], grid=child.grid,
-                              signal=child.signal, columns=child.columns)
+            period_value = expr.periods.value
+            window_products = [product for product in self.products if product in child.columns]
+            common, common_periods, product_periods = _resolve_windows(
+                period_value, self.ctx.freq, window_products,
+                allow_zero=True, allow_negative=True,
+            )
+            if common and common_periods >= 0:
+                result = self.add('shift', [child], [common_periods], grid=child.grid,
+                                  signal=child.signal, columns=child.columns)
+            else:
+                rows = len(child.grid.index)
+                width = len(child.columns)
+                mapping = np.full((width, rows), -1, dtype=np.int64)
+                if width == len(self.products):
+                    observed = self.observed[:, child.grid.positions]
+                elif common:
+                    observed = np.ones((width, rows), dtype=np.uint8)
+                else:
+                    raise ValueError('product-specific shift requires the full product axis')
+                for lane in range(width):
+                    product = child.columns[lane]
+                    periods = common_periods if common else product_periods[product]
+                    source_rows = np.flatnonzero(observed[lane])
+                    target_ordinals = np.arange(len(source_rows), dtype=np.int64)
+                    source_ordinals = target_ordinals - int(periods)
+                    valid = (source_ordinals >= 0) & (source_ordinals < len(source_rows))
+                    target_rows = source_rows[valid]
+                    mapping[lane, target_rows] = source_rows[source_ordinals[valid]]
+                result = self.add(
+                    'reindex', [child], indices=mapping.reshape(-1).tolist(),
+                    grid=child.grid, signal=child.signal, columns=child.columns,
+                )
         elif isinstance(expr, WhereOp):
             result = self.point('where', [self.build(c) for c in expr.operands])
         elif type(expr) is CompositeExpr and expr.op in POINTWISE_OPS:
@@ -542,8 +659,8 @@ class _PlanBuilder:
                 result = children[0]
                 for child in children[1:]:
                     result = self.point(op, [result, child])
-        elif getattr(expr,'_rust_frame_input',False) and isinstance(getattr(expr,'frame',None),pd.DataFrame) and not getattr(expr,'_operands',()):
-            frame=expr.frame.reindex(index=self.index,columns=self.products)
+        elif key in self.frames and getattr(expr,'_rust_frame_input',False) and not getattr(expr,'_operands',()):
+            frame=self.frames[key].reindex(index=self.index,columns=self.products)
             result=self.add('column',params=[self.input(frame.to_numpy(dtype=float).T)])
         else:
             raise TypeError(f'unsupported Rust plan node: {type(expr).__name__}')
@@ -564,11 +681,42 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
     if any(unsupported_plan_nodes(e, ctx) for e in expressions):
         return None
     builder = _PlanBuilder(ctx, expressions)
-    outputs = [builder.build(expr) for expr in expressions]
-    arrays = builder.plan.execute_panel(builder.inputs, [ref.id for ref in outputs], len(builder.products))
-    return [pd.DataFrame(np.asarray(values).reshape(len(ref.columns), len(ref.grid.index)).T,
-                         index=ref.grid.index, columns=ref.columns)
-            for values, ref in zip(arrays, outputs, strict=True)]
+    results: list[pd.DataFrame | None] = [None] * len(expressions)
+    planned_indices = []
+    for index, expression in enumerate(expressions):
+        if isinstance(expression, CrossSectionalOp) and expression.op in {
+            "cs_corr", "cs_spearman",
+        }:
+            left = builder.frames.get(expression.left._structural_key())
+            right = builder.frames.get(expression.right._structural_key())
+            if (
+                left is not None and right is not None
+                and (
+                    not len(left.columns.intersection(right.columns))
+                    or not len(left.index.intersection(right.index))
+                )
+            ):
+                # Preserve the public IC contract for disjoint source panels:
+                # the Rust kernel produces per-time NaN for an undefined
+                # correlation, while this input has no shared panel to index.
+                results[index] = pd.DataFrame(
+                    {"IC": pd.Series(dtype=float)}, index=left.index[:0],
+                )
+                continue
+        planned_indices.append(index)
+    if planned_indices:
+        outputs = [builder.build(expressions[index]) for index in planned_indices]
+        arrays = builder.plan.execute_panel(
+            builder.inputs, [ref.id for ref in outputs], len(builder.products),
+        )
+        for index, values, ref in zip(planned_indices, arrays, outputs, strict=True):
+            results[index] = pd.DataFrame(
+                np.asarray(values).reshape(len(ref.columns), len(ref.grid.index)).T,
+                index=ref.grid.index, columns=ref.columns,
+            )
+    if any(result is None for result in results):
+        raise RuntimeError("Rust factor plan did not produce every requested output")
+    return [result for result in results if result is not None]
 
 
 def try_evaluate_rust_plan(expression: FactorExpr, ctx: EvaluateContext) -> pd.DataFrame | None:
@@ -578,23 +726,6 @@ def try_evaluate_rust_plan(expression: FactorExpr, ctx: EvaluateContext) -> pd.D
 
 def plan_identity(expressions: list[FactorExpr]) -> tuple[tuple, ...]:
     return tuple(node._structural_key() for node in _walk(expressions))
-
-
-def requires_rust_plan(expression: FactorExpr) -> bool:
-    """Prevent source-bound factor inputs from falling back to Python math."""
-    nodes = tuple(_walk([expression]))
-    has_typed_input = any(
-        isinstance(node, ColumnAdjustmentExpr)
-        or isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef)
-        for node in nodes
-    )
-    if not has_typed_input:
-        return False
-    if any(isinstance(node, ColumnAdjustmentExpr) for node in nodes):
-        return True
-    # A bare column read is I/O only; once an operator is present, the complete
-    # expression must compile as one Rust plan or fail closed.
-    return any(not isinstance(node, (ColumnRef, ConstExpr)) for node in nodes)
 
 
 def _matches_precomputed_adjustment(

@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
-from tools.data.types import DataFreq
-from tools.factors.FactorExpr import ConstExpr, ShiftOp, build_panel_timeline
+from tools.data.types import DataColumn, DataFreq
+from tools.factors.FactorExpr import ColumnRef, ConstExpr, FactorExpr, ShiftOp, build_panel_timeline
 
 
 class _Product:
@@ -16,13 +17,28 @@ class _Product:
         return self.name
 
 
+class _FrameInput(FactorExpr):
+    _rust_frame_input = True
+
+    def __init__(self, frame: pd.DataFrame):
+        self.frame = frame
+
+    def _structural_key(self):
+        return (
+            "SessionAwareShiftFrameInput", tuple(self.frame.columns),
+            tuple(map(str, self.frame.index)),
+            tuple(map(str, self.frame.dtypes)),
+            self.frame.to_numpy().tobytes(),
+        )
+
+
 def _frame(times: list[str], values: list[float]) -> pd.DataFrame:
     return pd.DataFrame({"CLOSE": values}, index=pd.to_datetime(times))
 
 
 def _evaluate(data, products, preloaded, periods):
     timeline = build_panel_timeline(products, DataFreq.MIN1, preloaded)
-    return ShiftOp("shift", ConstExpr(periods), ConstExpr(data)).evaluate(
+    return ShiftOp("shift", ConstExpr(periods), _FrameInput(data)).evaluate(
         products=products, freq=DataFreq.MIN1, panel_timeline=timeline,
     )
 
@@ -80,3 +96,17 @@ def test_async_day_window_uses_each_products_resolved_bar_count():
     assert result.loc[index[3], short] == 1.0
     assert result.loc[index[3], long] == 10.0
     assert np.isnan(result.loc[index[5], short])
+
+
+def test_incremental_runtime_rejects_forward_shift():
+    from tools.factors.expr.streaming.incremental import compile_incremental_factor
+
+    product = _Product("p")
+    expression = ShiftOp("shift", ConstExpr(-1), ColumnRef(DataColumn.CLOSE))
+
+    # Forward shifts are valid for historical batch labels, but are lookahead
+    # and cannot enter an incremental strategy signal plan.
+    with pytest.raises(ValueError):
+        compile_incremental_factor(
+            "future", expression, (product,), source_freq=DataFreq.MIN1,
+        )

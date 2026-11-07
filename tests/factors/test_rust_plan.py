@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr.core import EvaluateContext
+from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnRef
 from tools.factors.expr.rust_plan import evaluate_rust_plan
 
@@ -152,6 +152,39 @@ def test_unsupported_nodes_are_explicit_blockers():
 
     blocker = ParamRef(TypeParam("M", default_value=1, typ=int))
     assert "ParamRef" in unsupported_plan_nodes(blocker)
+
+
+def test_public_evaluate_never_falls_back_to_python_factor_math():
+    import pytest
+
+    class UnsupportedFactor(FactorExpr):
+        def _structural_key(self):
+            return (type(self).__name__,)
+
+        def _evaluate(self, ctx):
+            raise AssertionError("legacy Python factor evaluation was invoked")
+
+    with pytest.raises(RuntimeError, match="no Alpha Rust execution plan"):
+        UnsupportedFactor().evaluate(ctx=_ctx(np.arange(4, dtype=float)))
+
+
+def test_public_evaluate_compiles_supported_factor_math_to_rust(monkeypatch):
+    import pytest
+
+    from tools.factors.expr.rolling import RollingOp
+
+    expression = ColumnRef(DataColumn.CLOSE).rolling(3).mean()
+    monkeypatch.setattr(
+        RollingOp, "_evaluate",
+        lambda *_args, **_kwargs: pytest.fail("Python factor math was invoked"),
+    )
+    values = np.arange(8, dtype=float)
+    result = expression.evaluate(ctx=_ctx(values))
+    np.testing.assert_allclose(
+        result["A"].to_numpy(),
+        pd.Series(values).rolling(3).mean().to_numpy(),
+        equal_nan=True,
+    )
 
 
 def test_all_rolling_operators_enter_the_plan_without_a_whitelist():

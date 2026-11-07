@@ -13,6 +13,8 @@ class _Product(UniqueNameObject):
 
 
 class _FrameExpr(FactorExpr):
+    _rust_frame_input = True
+
     def __init__(self, frame: pd.DataFrame):
         self.frame = frame
 
@@ -20,7 +22,12 @@ class _FrameExpr(FactorExpr):
         return self.frame
 
     def _structural_key(self):
-        return ("FrameExpr",)
+        return (
+            "FrameExpr", tuple(self.frame.columns),
+            tuple(map(str, self.frame.index)),
+            tuple(map(str, self.frame.dtypes)),
+            self.frame.to_numpy().tobytes(),
+        )
 
     @property
     def op_name(self):

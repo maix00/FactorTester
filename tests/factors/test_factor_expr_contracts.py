@@ -122,11 +122,18 @@ def test_signal_latex_keeps_return_intermediate_and_colors_only_signal_reverse()
 
 
 class _FrameExpr(FactorExpr):
+    _rust_frame_input = True
+
     def __init__(self, frame: pd.DataFrame):
         self.frame = frame
 
     def _structural_key(self):
-        return ("FrameExpr",)
+        return (
+            "FrameExpr", tuple(self.frame.columns),
+            tuple(map(str, self.frame.index)),
+            tuple(map(str, self.frame.dtypes)),
+            self.frame.to_numpy().tobytes(),
+        )
 
     def _evaluate(self, ctx):
         return self.frame
@@ -165,7 +172,7 @@ def test_tanh_public_api_preserves_dataframe_shape_and_metadata():
     assert expr.to_latex() == r"\tanh\left(F_t\right)"
 
 
-def test_batch_cache_reuses_structurally_equal_unmarked_expression():
+def test_batch_rust_plan_does_not_call_python_source_evaluation():
     values = pd.DataFrame({"A": [1.0, 2.0]})
     left = _CountingFrameExpr(values)
     right = _CountingFrameExpr(values)
@@ -175,9 +182,13 @@ def test_batch_cache_reuses_structurally_equal_unmarked_expression():
         shared_cache_keys=frozenset({left._structural_key()}),
     )
 
-    pd.testing.assert_frame_equal(left.evaluate(ctx=context), right.evaluate(ctx=context))
+    from tools.factors.expr.rust_plan import evaluate_rust_plan
 
-    assert _CountingFrameExpr.calls == 1
+    outputs = evaluate_rust_plan([left.tanh(), right.tanh()], context)
+    assert outputs is not None
+    pd.testing.assert_frame_equal(outputs[0], outputs[1])
+
+    assert _CountingFrameExpr.calls == 0
 
 
 def test_where_public_api_matches_direct_node_contract_and_dataframe_semantics():

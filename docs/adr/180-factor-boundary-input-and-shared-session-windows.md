@@ -350,8 +350,11 @@ Celery/RabbitMQ、公网、CouchDB 或原研报收益，也未推送或部署。
 逐文件与迁移前相同，不重写算法、缓存、撮合或策略决策。
 
 alpha 核心工作区排除 adapter，保持不依赖任何回测框架。adapter 是独立 Cargo
-工作区，通过可选 feature 依赖 Nautilus 包。当前接口要求 0.67.0 及本项目固定
-修订的配置引擎回放 API；不能仅凭同版本号就认定任意发布 wheel 兼容。
+工作区，通过可选 feature 依赖 Nautilus 包。当前 checkout 的 Nautilus Rust crate
+元数据为 0.67.0，且 adapter 依赖本项目 fork 的配置引擎回放 API；这是该 checkout
+的实现约束，不是永久上游版本目标。升级须与 fork 同步任务一起更新 Cargo 依赖、
+接口和验收，不能仅凭相同 crate 版本号认定任意发布 wheel 兼容；上游更新方法见
+[ADR-162](162-nautilus-execution-and-results.md)。
 `native/traderesearch_nautilus_runtime` 是宿主组合根，将 adapter 的 Nautilus
 依赖 patch 到同一 submodule 源码，与原有 Python 功能链接成唯一扩展。
 `test_alpha_nautilus_adapter.py` 从该 manifest 提取 source patches 后运行
@@ -452,3 +455,59 @@ Python 搜索数学实现删除；保留的 observed-mask 函数仅适配网格�
 本轮聚焦测试92项通过，包括分区/回看反例、夜盘交易日、嵌套3分钟信号
 在1分钟搜索中的逐前缀 batch/增量对账。此回执尚不代表新 Search 节点
 已通过真实 Celery Job、重建后的 Nautilus 组合扩展或长任务容量验收。
+
+## 2026-11-07 本机真实 T/TL 策略矩阵与桥接预计算
+
+可复现入口：`tests/server/bench_nautilus_real_t_tl_policy_matrix.py`。使用
+LocalCNFutures 的 T、TL `primary_causal_back_adjusted` MIN1 源序列及来源路由的
+上市合约。窗口为 2024-01-01 至 2026-05-28；每条连续序列 147,390 根，实际路由
+22 个 T/TL 物理合约。矩阵覆盖 3 种持仓策略、equal-notional / inverse-volatility /
+equal-margin / factor-sizing（proportional、inverse）分配、两种换仓触发，以及
+disabled / gte / lte / between 筛选；筛选阈值从两条实际序列首根收盘价
+118.58348106 与 102.494852039 计算；另覆盖 inverse-volatility 的 `equal_notional`
+与 `error` 两种预热策略。共 30 个策略配置，分别运行 group 1、group 2，合计
+60 个策略案例；每例分别进行 incremental 与 precomputed 回放，共 120 次引擎运行。
+
+信号使用 `CLOSE_RAW.rolling(2).mean(min_periods=1)`，其中 `CLOSE_RAW` 直接读取
+Bundle 已声明的因果复权序列，避免二次复权。执行价为下一 Bar 开盘；每个策略案例
+使用独立账户、1,000 万 CNY、零手续费，以隔离策略间的资金竞争并保持 Nautilus
+自身的最大数量、风险检查与撮合行为。它是完整本机行情上的策略执行验收，不是原
+T/TL 历史 Job 的冻结因子、账户成本或收益复现。
+
+两种因子执行模式各处理 69,247,800 根源 Bar、生成 1,139 笔订单和 1,111 笔成交，
+无 risk-denied 订单。60 个预计算案例均恰好先完成一次 Alpha Rust 因子预计算，再
+进行一次 Nautilus 交易回放；每例最多保存 147,390 行、7,664,280 字节因子输出，
+低于 256 MiB 预算。因子轨迹哈希及规范化订单、成交在两模式间全部一致，成交只指向
+冻结的物理合约。9 种持仓策略×筛选规则组合都至少有一个分组产生实际订单；
+另一分组按筛选条件自然为空。增量累计回放 142.289 秒，
+预计算累计 180.098 秒；额外全量 pass
+使预计算模式更慢，此结果不支持“预计算总是更快”的结论。
+
+分批目录读取之前因 24 个输入目录平分 128 MiB，单目录约 5.3 MiB，触发过
+DataFusion SortPreservingMergeExec 分配失败。bridge 默认预算现在按回放阶段输入源数
+计算：最低 128 MiB、每源目标 12 MiB、硬上限 256 MiB；因此 24 源运行使用上限
+256 MiB。预计算和交易回放各自计算预算，单源预计算仍为 128 MiB；显式调用预算继续
+优先。聚焦测试覆盖分段值、硬上限、无效输入和显式覆盖。
+
+完整 60 例在单次脚本运行中通过。暂存 Catalog 为 11,196,423 字节，临时报告/轨迹峰值
+40,191,378 字节，进程峰值 RSS 2,096,136,192 字节；脚本结束后临时目录自动移除。
+此轮复用了既有本机原生
+扩展，没有重新构建 wheel，Cargo target 仍为 2,977,336 KiB；验收时磁盘可用空间
+约 70 GiB。容量值对应本机 macOS arm64、GTHT Python 3.14、NautilusTrader 2.0.0rc8，
+不是公网 Linux/Celery 工作负载测量。
+
+`FactorExpr.evaluate` 现在要求派生因子必须编译成 Alpha Rust plan；无法编译时报告阻塞节点，
+不再调用 Python `_evaluate` 数学回退。列读取、常量物化及参数绑定保留为输入/绑定边界。
+异步产品的非整日时长窗口按各自 `DataMeta` 换算为 bar 数，在 `PanelPlan` 中按唯一窗口
+生成 Rust rolling 节点并通过产品 lane 选择结果；shift 则按各产品 observed ordinal 构造 Rust
+reindex 映射。历史 batch 可以表达前移序列供标签使用，Alpha 增量计划拒绝负 shift，避免
+前视值进入策略信号。回归覆盖不同产品窗口、union 空行、batch 前移及实时增量拒绝前移。
+回归覆盖常见 rolling、窗口、跨品种、信号对齐、分组、曲线、调整输入和搜索语义。
+但 `tools.factors.expr` 的旧表达式类型仍被研究与桥接代码引用；关闭 Python 数学回退
+不等于移除了旧表达式图。
+
+删除所有旧回测与旧表达式路径的门槛仍未满足：运行时引用检查显示
+`server/modules/single_factor_test`、`tools/factors/tester_calc` 和测试设置仍使用
+`tools/testers/backtest`。bridge 策略回放与本机完整 T/TL 策略矩阵已经走 Alpha Rust 和
+Nautilus，但不能据此声称旧因子研究入口和历史 Job 因子定义已迁移。还需把这些活跃入口
+迁入 Alpha/Nautilus、补等价回放后再删除相应实现；本轮不以拒绝配置或删路径代替迁移。

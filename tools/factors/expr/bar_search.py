@@ -48,8 +48,6 @@ def _validate_select(select: str) -> Selection:
 
 
 class BarSinceOp(OperandExpr):
-    _rust_only = True
-
     def __init__(
         self,
         condition: FactorExpr,
@@ -132,8 +130,6 @@ def bar_since(
 
 
 class BarDistanceOp(OperandExpr):
-    _rust_only = True
-
     def __init__(
         self,
         value: FactorExpr,

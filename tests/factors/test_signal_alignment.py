@@ -9,11 +9,13 @@ from tools.factors.expr.timeline import PanelTimeline
 
 
 class _FrameExpr(FactorExpr):
+    _rust_frame_input = True
+
     def __init__(self, value: pd.DataFrame):
-        self.value = value
+        self.frame = value
 
     def _evaluate(self, ctx):
-        return self.value
+        return self.frame
 
     def _structural_key(self):
         return ("frame", id(self))

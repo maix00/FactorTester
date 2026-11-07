@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataFreq
-from tools.factors.FactorExpr import ConstExpr, build_panel_timeline
+from tools.factors.FactorExpr import ConstExpr, FactorExpr, build_panel_timeline
 from tools.factors.expr.shift import ShiftOp
 from tools.factors.expr.rolling import RollingExpr
 
@@ -19,6 +19,21 @@ class _Product:
         return self.name
 
 
+class _FrameInput(FactorExpr):
+    _rust_frame_input = True
+
+    def __init__(self, frame: pd.DataFrame):
+        self.frame = frame
+
+    def _structural_key(self):
+        return (
+            "SessionAwareFrameInput", tuple(self.frame.columns),
+            tuple(map(str, self.frame.index)),
+            tuple(map(str, self.frame.dtypes)),
+            self.frame.to_numpy().tobytes(),
+        )
+
+
 def _timeline(data, products):
     preloaded = {
         (product, "MIN1"): data.loc[data[product].notna(), [product]].rename(columns={product: "CLOSE"})
@@ -30,7 +45,7 @@ def _timeline(data, products):
 def _mean(data, products, window):
     # These cases assert explicit warm-up behavior; make partial periods part
     # of the expression contract instead of relying on a hidden default.
-    return RollingExpr(ConstExpr(data), ConstExpr(window)).semantics(
+    return RollingExpr(_FrameInput(data), ConstExpr(window)).semantics(
         min_periods=1,
     ).mean().evaluate(
         products=products, freq=DataFreq.MIN1, panel_timeline=_timeline(data, products),
@@ -63,7 +78,7 @@ def test_numeric_window_requires_resolved_frequency():
     data = pd.DataFrame({product: [1.0, 2.0, 3.0]})
 
     with pytest.raises(ValueError, match="裸数字滚动窗口需要先解析数据频率"):
-        RollingExpr(ConstExpr(data), ConstExpr("2")).mean().evaluate(
+        RollingExpr(_FrameInput(data), ConstExpr("2")).mean().evaluate(
             products=[product], freq=None,
         )
 
@@ -72,7 +87,7 @@ def test_shift_zero_is_current_bar_not_invalid_window():
     product = _Product("p")
     data = pd.DataFrame({product: [1.0, 2.0, 3.0]})
 
-    result = ShiftOp("shift", ConstExpr(0), ConstExpr(data)).evaluate(
+    result = ShiftOp("shift", ConstExpr(0), _FrameInput(data)).evaluate(
         products=[product], freq=DataFreq.MIN1,
     )
 
@@ -83,7 +98,7 @@ def test_shift_negative_bar_count_is_forward_shift():
     product = _Product("p")
     data = pd.DataFrame({product: [1.0, 2.0, 3.0]})
 
-    result = ShiftOp("shift", ConstExpr(-1), ConstExpr(data)).evaluate(
+    result = ShiftOp("shift", ConstExpr(-1), _FrameInput(data)).evaluate(
         products=[product], freq=DataFreq.MIN1,
     )
 
@@ -128,7 +143,7 @@ def test_async_rolling_argmin_uses_compacted_matrix():
     index = pd.to_datetime(["2026-05-25 09:00", "2026-05-25 09:01", "2026-05-25 09:02"])
     data = pd.DataFrame({short: [5.0, np.nan, 1.0], long: [8.0, 4.0, 3.0]}, index=index)
 
-    result = RollingExpr(ConstExpr(data), ConstExpr(2)).argmin_raw().evaluate(
+    result = RollingExpr(_FrameInput(data), ConstExpr(2)).argmin_raw().evaluate(
         products=[short, long], freq=DataFreq.MIN1,
         panel_timeline=_timeline(data, [short, long]),
     )
@@ -139,9 +154,12 @@ def test_async_rolling_argmin_uses_compacted_matrix():
 def test_bars_rejects_async_day_window():
     short = _Product("short", day_periods=2)
     long = _Product("long", day_periods=3)
-    operand = ConstExpr(pd.DataFrame({"dummy": [1.0]}))
+    index = pd.to_datetime(["2026-05-25 09:00"])
+    data = pd.DataFrame({short: [1.0], long: [2.0]}, index=index)
+    timeline = _timeline(data, [short, long])
 
     with pytest.raises(ValueError, match="scalar bar count"):
-        RollingExpr(operand, ConstExpr(pd.Timedelta(days=1))).bars.evaluate(
+        RollingExpr(_FrameInput(data), ConstExpr(pd.Timedelta(days=1))).bars.evaluate(
             products=[short, long], freq=DataFreq.MIN1,
+            panel_timeline=timeline,
         )

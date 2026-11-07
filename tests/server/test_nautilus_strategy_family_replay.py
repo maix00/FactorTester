@@ -15,6 +15,17 @@ from tools.data.types import DataColumnRef
 from tools.factors.expr import CLOSE, CLOSE_RAW, OPEN_RAW
 
 
+def _semantic_fills(path):
+    """Read fill outputs without per-run UUID event correlation IDs."""
+    import csv
+
+    with path.open(newline="", encoding="utf-8") as stream:
+        return [
+            {key: value for key, value in row.items() if key != "event_id"}
+            for row in csv.DictReader(stream)
+        ]
+
+
 def test_legacy_long_short_spread_mode_maps_to_native_threshold_rule():
     family = ThresholdState(1, 0, side_mode="long_short_spread")
 
@@ -37,10 +48,18 @@ def test_group_screen_parameters_survive_formal_execution_plan_freezing():
                     "screen_rule": "between",
                     "screen_lower": -0.5,
                     "screen_upper": 1.25,
+                    "position_policy": "incremental_buy_and_hold_fixed_leverage",
+                    "rebalance_trigger": "membership_change",
+                    "allocation_policy": "equal_notional",
+                    "sizing_transform": "inverse",
+                    "volatility_lookback": 32,
+                    "volatility_warmup": "error",
                 },
                 "factor_roles": {
                     "signal": {"ref": "factor:v2:" + "a" * 43},
+                    "ranking": {"ref": "factor:v2:" + "c" * 43},
                     "screen": {"ref": "factor:v2:" + "b" * 43},
+                    "sizing": {"ref": "factor:v2:" + "d" * 43},
                 },
             }],
         },
@@ -53,8 +72,44 @@ def test_group_screen_parameters_survive_formal_execution_plan_freezing():
         "screen_rule": "between",
         "screen_lower": -0.5,
         "screen_upper": 1.25,
+        "position_policy": "incremental_buy_and_hold_fixed_leverage",
+        "rebalance_trigger": "membership_change",
+        "allocation_policy": "equal_notional",
+        "sizing_transform": "inverse",
+        "volatility_lookback": 32,
+        "volatility_warmup": "error",
     }
-    assert set(block["factor_roles"]) == {"signal", "screen"}
+    assert set(block["factor_roles"]) == {"signal", "ranking", "screen", "sizing"}
+
+
+def test_inverse_volatility_hidden_factor_is_included_in_catalog_warmup():
+    from alpha.factor import ColumnRef, FactorExpr
+    from server.services.nautilus_bridge.strategy_backtest import (
+        _family_factor_expressions,
+    )
+    from server.services.nautilus_bridge.warmup import (
+        derive_catalog_history_requirement,
+    )
+    from tools.data.types import DataColumn, DataFreq
+
+    family = CrossSectionalGroup(
+        2, 1, allocation_policy="inverse_volatility", volatility_lookback=3,
+    )
+    expressions = _family_factor_expressions([{
+        "family": family,
+        "factor_bindings": {"signal": ColumnRef(DataColumn.CLOSE)},
+    }])
+
+    assert len(expressions) == 2
+    assert all(isinstance(expression, FactorExpr) for expression in expressions)
+    assert expressions[0].semantic_fingerprint() != expressions[1].semantic_fingerprint()
+    requirement = derive_catalog_history_requirement(
+        expressions,
+        source_freq=DataFreq.MIN1,
+        products=("T", "TL"),
+        factor_mode="precomputed",
+    )
+    assert requirement["combined"]["source_bars"] >= 3
 
 
 def _sizing_execution_plan(capital, strategy_ids, *, factor_mode="incremental", oms_type="HEDGING"):
@@ -491,6 +546,259 @@ def test_real_group_strategy_runs_across_two_products(tmp_path):
     assert outcomes["incremental"]["result"]["orders"] == outcomes["precomputed"]["result"]["orders"]
 
 
+def test_precompute_and_trading_replay_share_explicit_catalog_memory_budget(
+    tmp_path, monkeypatch,
+):
+    require_nautilus()
+    pytest.importorskip("pyarrow")
+    (tmp_path / "T").mkdir()
+    catalog = _real_catalog(tmp_path / "T", code="T", month="2403")
+    from server.services.nautilus_bridge import strategy_backtest as bridge
+
+    observed = []
+    original = bridge.replay_catalog_batches
+
+    def record_budget(*args, **kwargs):
+        observed.append((kwargs["query_memory_limit_bytes"], kwargs["max_batch_bars"]))
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(bridge, "replay_catalog_batches", record_budget)
+    run_strategy_family_replay(
+        inputs={"T": catalog},
+        factor_bindings={"signal": CLOSE_RAW},
+        factor_refs={"signal": "factor:v2:" + "f" * 43},
+        family=CrossSectionalGroup(2, 1),
+        output_dir=tmp_path / "bounded-replay",
+        max_bars=8,
+        factor_mode="precomputed",
+        execution_plan=_sizing_execution_plan(
+            10_000_000, ("FactorFamily-000",), factor_mode="precomputed",
+        ),
+        query_memory_limit_bytes=64 * 1024 * 1024,
+        max_batch_bars=17,
+    )
+
+    assert observed == [(64 * 1024 * 1024, 17)] * 2
+
+
+@pytest.mark.parametrize(("source_count", "expected_bytes"), [
+    (1, 128 * 1024 * 1024),
+    (10, 128 * 1024 * 1024),
+    (12, 144 * 1024 * 1024),
+    (24, 256 * 1024 * 1024),
+    (100, 256 * 1024 * 1024),
+])
+def test_catalog_query_memory_budget_scales_to_source_count_with_a_hard_cap(
+    source_count, expected_bytes,
+):
+    from server.services.nautilus_bridge.strategy_backtest import (
+        _catalog_query_memory_budget,
+    )
+
+    assert _catalog_query_memory_budget(source_count) == expected_bytes
+    for invalid in (0, -1, True, 1.5):
+        with pytest.raises(ValueError, match="at least one source"):
+            _catalog_query_memory_budget(invalid)
+
+
+@pytest.mark.parametrize("position_policy", [
+    "rebalance_to_target",
+    "buy_and_hold",
+    "incremental_buy_and_hold_fixed_leverage",
+])
+def test_real_group_position_policies_are_consumed_in_both_factor_modes(
+    tmp_path, position_policy,
+):
+    require_nautilus()
+    pytest.importorskip("pyarrow")
+    (tmp_path / "T").mkdir()
+    (tmp_path / "TL").mkdir()
+    inputs = {
+        "T": _real_catalog(tmp_path / "T", code="T", month="2403"),
+        "TL": _real_catalog(tmp_path / "TL", code="TL", month="2406"),
+    }
+    outcomes = {}
+    for mode in ("incremental", "precomputed"):
+        output = tmp_path / f"{position_policy}-{mode}"
+        trace = tmp_path / f"{position_policy}-{mode}.jsonl"
+        result = run_strategy_family_replay(
+            inputs=inputs,
+            factor_bindings={"signal": CLOSE},
+            factor_refs={"signal": "factor:v2:" + "d" * 43},
+            family=CrossSectionalGroup(
+                2, 1, position_policy=position_policy,
+            ),
+            output_dir=output,
+            max_bars=8,
+            batch_minutes=4,
+            factor_mode=mode,
+            execution_plan=_sizing_execution_plan(
+                10_000_000, ("FactorFamily-000",), factor_mode=mode,
+            ),
+            trace_path=trace,
+        )
+        assert result["strategy_publications"] == [8]
+        assert result["orders"] >= 1
+        fills = _semantic_fills(output / "fills.csv")
+        if position_policy == "buy_and_hold":
+            # Two products split into two groups select one contract. A held
+            # target is established once; later factor publications must not
+            # resize it back to the frozen target weight.
+            assert result["orders"] == 1
+            assert {row["order_side"].lower() for row in fills} == {"buy"}
+        outcomes[mode] = (
+            trace.read_text(encoding="utf-8"),
+            fills,
+        )
+    assert outcomes["incremental"] == outcomes["precomputed"]
+
+
+@pytest.mark.parametrize("transform", ["proportional", "inverse"])
+def test_real_group_factor_sizing_role_runs_in_both_factor_modes(tmp_path, transform):
+    require_nautilus()
+    pytest.importorskip("pyarrow")
+    inputs = {}
+    for label, code, month in (
+        ("T", "T", "2403"), ("TL", "TL", "2406"),
+        ("TF", "TF", "2403"), ("TS", "TS", "2403"),
+    ):
+        (tmp_path / label).mkdir()
+        inputs[label] = _real_catalog(tmp_path / label, code=code, month=month)
+    outcomes = {}
+    for mode in ("incremental", "precomputed"):
+        output = tmp_path / f"factor-sizing-{transform}-{mode}"
+        trace = tmp_path / f"factor-sizing-{transform}-{mode}.jsonl"
+        result = run_strategy_family_replay(
+            inputs=inputs,
+            factor_bindings={"signal": CLOSE, "sizing": CLOSE_RAW},
+            factor_refs={
+                "signal": "factor:v2:" + "5" * 43,
+                "sizing": "factor:v2:" + "6" * 43,
+            },
+            family=CrossSectionalGroup(
+                2, 1, allocation_policy="factor_sizing",
+                sizing_transform=transform,
+            ),
+            output_dir=output,
+            max_bars=8,
+            factor_mode=mode,
+            execution_plan=_sizing_execution_plan(
+                10_000_000, ("FactorFamily-000",), factor_mode=mode,
+            ),
+            trace_path=trace,
+        )
+        assert result["factor_roles"] == ["signal", "sizing"]
+        assert result["strategy_publications"] == [8]
+        assert result["orders"] > 0
+        outcomes[mode] = (
+            trace.read_text(encoding="utf-8"),
+            _semantic_fills(output / "fills.csv"),
+        )
+    assert outcomes["incremental"] == outcomes["precomputed"]
+
+
+def test_real_inverse_volatility_weights_are_rust_factor_outputs_in_both_modes(tmp_path):
+    require_nautilus()
+    pytest.importorskip("pyarrow")
+    inputs = {}
+    for label, code, month in (
+        ("T", "T", "2403"), ("TL", "TL", "2406"),
+        ("TF", "TF", "2403"), ("TS", "TS", "2403"),
+    ):
+        (tmp_path / label).mkdir()
+        inputs[label] = _real_catalog(tmp_path / label, code=code, month=month)
+    outcomes = {}
+    for mode in ("incremental", "precomputed"):
+        output = tmp_path / f"inverse-volatility-{mode}"
+        trace = tmp_path / f"inverse-volatility-{mode}.jsonl"
+        result = run_strategy_family_replay(
+            inputs=inputs,
+            factor_bindings={"signal": CLOSE},
+            factor_refs={"signal": "factor:v2:" + "7" * 43},
+            family=CrossSectionalGroup(
+                2, 1, allocation_policy="inverse_volatility",
+                volatility_lookback=3,
+                volatility_warmup="equal_notional",
+            ),
+            output_dir=output,
+            max_bars=8,
+            factor_mode=mode,
+            execution_plan=_sizing_execution_plan(
+                10_000_000, ("FactorFamily-000",), factor_mode=mode,
+            ),
+            trace_path=trace,
+        )
+        assert result["strategy_publications"] == [8]
+        assert result["orders"] > 0
+        assert result["factor_mode"] == mode
+        assert "_volatility" not in result["strategy_output_slots"]["FactorFamily-000"]
+        assert "_volatility" not in result["strategy_factor_refs"]["FactorFamily-000"]
+        outcomes[mode] = (
+            trace.read_text(encoding="utf-8"),
+            _semantic_fills(output / "fills.csv"),
+        )
+    assert outcomes["incremental"] == outcomes["precomputed"]
+
+
+def test_real_equal_margin_allocation_runs_in_both_factor_modes(tmp_path):
+    require_nautilus()
+    pytest.importorskip("pyarrow")
+    inputs = {}
+    for label, code, month in (
+        ("T", "T", "2403"), ("TL", "TL", "2406"),
+        ("TF", "TF", "2403"), ("TS", "TS", "2403"),
+    ):
+        (tmp_path / label).mkdir()
+        inputs[label] = _real_catalog(tmp_path / label, code=code, month=month)
+    outcomes = {}
+    for mode in ("incremental", "precomputed"):
+        output = tmp_path / f"equal-margin-{mode}"
+        result = run_strategy_family_replay(
+            inputs=inputs,
+            factor_bindings={"signal": CLOSE},
+            factor_refs={"signal": "factor:v2:" + "8" * 43},
+            family=CrossSectionalGroup(2, 1, allocation_policy="equal_margin"),
+            output_dir=output,
+            max_bars=8,
+            factor_mode=mode,
+            execution_plan=_sizing_execution_plan(
+                10_000_000, ("FactorFamily-000",), factor_mode=mode,
+            ),
+        )
+        assert result["strategy_publications"] == [8]
+        assert result["orders"] > 0
+        outcomes[mode] = _semantic_fills(output / "fills.csv")
+    assert outcomes["incremental"] == outcomes["precomputed"]
+
+
+def test_real_group_membership_change_trigger_is_consumed_by_rust_family(tmp_path):
+    import csv
+
+    require_nautilus()
+    pytest.importorskip("pyarrow")
+    (tmp_path / "T").mkdir()
+    catalog = _real_catalog(tmp_path / "T", code="T", month="2403")
+    result = run_strategy_family_replay(
+        inputs={"T": catalog},
+        factor_bindings={"signal": CLOSE},
+        factor_refs={"signal": "factor:v2:" + "e" * 43},
+        family=CrossSectionalGroup(
+            2, 2, rebalance_trigger="membership_change",
+        ),
+        output_dir=tmp_path / "membership-change",
+        max_bars=8,
+        execution_plan=_sizing_execution_plan(10_000_000, ("FactorFamily-000",)),
+    )
+    assert result["strategy_publications"] == [8]
+    assert result["orders"] == 1
+    with (tmp_path / "membership-change" / "fills.csv").open(
+        newline="", encoding="utf-8",
+    ) as stream:
+        fills = list(csv.DictReader(stream))
+    assert fills
+    assert {row["order_side"].lower() for row in fills} == {"buy"}
+
+
 def test_real_t_group_target_weight_matches_old_lot_sizing_formula(tmp_path):
     """Compare old target-weight sizing with Rust/Nautilus order quantity on T Bars."""
     require_nautilus()
@@ -602,6 +910,46 @@ def test_real_group_screen_filters_before_ranking_and_matches_factor_mode(
     ).read_text(encoding="utf-8")
 
 
+def test_real_group_ranking_role_uses_its_own_alpha_output_in_both_modes(tmp_path):
+    require_nautilus()
+    pytest.importorskip("pyarrow")
+    inputs = {}
+    for label, code, month in (("T", "T", "2403"), ("TL", "TL", "2406")):
+        (tmp_path / label).mkdir()
+        inputs[label] = _real_catalog(tmp_path / label, code=code, month=month)
+    bindings = {"signal": CLOSE, "ranking": -CLOSE}
+    refs = {
+        "signal": "factor:v2:" + "1" * 43,
+        "ranking": "factor:v2:" + "2" * 43,
+    }
+    outcomes = {}
+    for mode in ("incremental", "precomputed"):
+        output = tmp_path / f"ranking-{mode}"
+        result = run_strategy_family_replay(
+            inputs=inputs,
+            factor_bindings=bindings,
+            factor_refs=refs,
+            family=CrossSectionalGroup(2, 1),
+            output_dir=output,
+            max_bars=8,
+            factor_mode=mode,
+            execution_plan=_sizing_execution_plan(
+                10_000_000, ("FactorFamily-000",), factor_mode=mode,
+            ),
+            inspect_outputs=True,
+        )
+        slots = result["strategy_output_slots"]["FactorFamily-000"]
+        assert result["factor_roles"] == ["ranking", "signal"]
+        assert set(slots) == {"ranking", "signal"}
+        assert slots["ranking"] != slots["signal"]
+        assert result["strategy_factor_refs"]["FactorFamily-000"] == refs
+        assert result["orders"] >= 1
+        outcomes[mode] = (
+            result["latest_outputs"], _semantic_fills(output / "fills.csv"),
+        )
+    assert outcomes["incremental"] == outcomes["precomputed"]
+
+
 def test_real_threshold_family_consumes_signal_and_creates_orders(tmp_path):
     require_nautilus()
     import pandas as pd
@@ -686,6 +1034,65 @@ def test_precomputed_and_incremental_modes_match_native_factor_and_trade_replay(
             for row in rows
         ]
     assert executions["precomputed"]["fills"] == executions["incremental"]["fills"]
+
+
+def test_frozen_daily_signal_schedule_has_exact_event_freshness_in_both_modes(tmp_path):
+    """Calendar close events, values and trading actions agree across modes."""
+    import csv
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    require_nautilus()
+    from server.services.nautilus_bridge.backtest_runner import _load_input
+    from server.services.nautilus_bridge.config import FrozenSignalSchedule
+
+    (tmp_path / "daily-schedule").mkdir()
+    source = _real_catalog(tmp_path / "daily-schedule", count=8)
+    _folder, catalog, receipt, _instrument = _load_input(source)
+    bars = catalog.query_bars(identifiers=[receipt["bar_type"]])
+    times = [int(bar.ts_event) for bar in bars]
+    calendar = SimpleNamespace(sessions=(
+        SimpleNamespace(start_ns=times[0], end_ns=times[3]),
+        SimpleNamespace(start_ns=times[4], end_ns=times[-1]),
+    ))
+
+    outcomes = {}
+    for mode in ("incremental", "precomputed"):
+        plan = replace(
+            _sizing_execution_plan(10_000_000, ("FactorFamily-000",), factor_mode=mode),
+            signal_schedule=FrozenSignalSchedule("1d", "last", "end"),
+        )
+        trace = tmp_path / f"daily-{mode}.jsonl"
+        result = run_strategy_family_replay(
+            inputs={"T": source},
+            factor_bindings={"signal": CLOSE},
+            factor_refs={"signal": "factor:v2:" + "d" * 43},
+            family=ThresholdState(entry=0.0, exit=0.0, side_mode="long_only"),
+            output_dir=tmp_path / f"daily-{mode}-reports",
+            max_bars=8, batch_minutes=3, execution_plan=plan,
+            session_calendar=calendar, trace_path=trace, factor_mode=mode,
+        )
+        rows = [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines()]
+        outcomes[mode] = {"result": result, "rows": rows}
+        assert [row["freshness"][0] for row in rows] == [0, 0, 0, 1, 0, 0, 0, 1]
+        assert result["strategy_publications"] == [8]
+        assert result["factor_precompute_passes"] == (1 if mode == "precomputed" else 0)
+
+    incremental = outcomes["incremental"]
+    precomputed = outcomes["precomputed"]
+    assert incremental["rows"] == precomputed["rows"]
+    assert incremental["result"]["orders"] == precomputed["result"]["orders"]
+    for mode in ("incremental", "precomputed"):
+        with (tmp_path / f"daily-{mode}-reports" / "fills.csv").open(
+            newline="", encoding="utf-8",
+        ) as stream:
+            outcomes[mode]["fills"] = [
+                tuple(row[field] for field in (
+                    "instrument_id", "order_side", "last_qty", "last_px", "ts_event",
+                ))
+                for row in csv.DictReader(stream)
+            ]
+    assert incremental["fills"] == precomputed["fills"]
 
 
 @pytest.mark.parametrize("operation", ["corr", "cov"])

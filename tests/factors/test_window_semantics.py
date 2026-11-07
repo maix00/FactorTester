@@ -21,13 +21,26 @@ def test_partial_warmup_requires_an_explicit_minimum():
 
     from tools.data.types import DataFreq
     from tools.factors.expr.core import EvaluateContext
+    from tools.factors.expr.core import FactorExpr
     from tools.factors.expr.leaf import ConstExpr
     from tools.factors.expr.rolling import RollingExpr
 
+    class FrameInput(FactorExpr):
+        _rust_frame_input = True
+
+        def __init__(self, value):
+            self.frame = value
+
+        def _structural_key(self):
+            return ("FrameInput", id(self))
+
+        def _evaluate(self, _ctx):
+            return self.frame
+
     frame = pd.DataFrame({"A": [1.0, 2.0, 3.0]})
     context = EvaluateContext(products=["A"], freq=DataFreq.MIN1, cache={})
-    default = RollingExpr(ConstExpr(frame), ConstExpr(3)).mean().evaluate(ctx=context)
-    partial = RollingExpr(ConstExpr(frame), ConstExpr(3)).semantics(
+    default = RollingExpr(FrameInput(frame), ConstExpr(3)).mean().evaluate(ctx=context)
+    partial = RollingExpr(FrameInput(frame), ConstExpr(3)).semantics(
         min_periods=1,
     ).mean().evaluate(ctx=context)
 

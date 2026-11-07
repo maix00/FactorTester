@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import date, datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 from collections import Counter
@@ -20,6 +20,22 @@ from tools.data.types.time_freq import DataFreq
 
 MAX_PRECOMPUTED_FACTOR_BYTES = 256 * 1024 * 1024
 MAX_CONTINUOUS_FUTURE_PARAMS_BYTES = 8 * 1024 * 1024
+MIN_CATALOG_QUERY_MEMORY_BYTES = 128 * 1024 * 1024
+MAX_CATALOG_QUERY_MEMORY_BYTES = 256 * 1024 * 1024
+CATALOG_QUERY_MEMORY_BYTES_PER_SOURCE = 12 * 1024 * 1024
+
+
+def _catalog_query_memory_budget(source_count: int) -> int:
+    """Bound Nautilus/DataFusion's per-source query budget for a replay pass."""
+    if isinstance(source_count, bool) or not isinstance(source_count, int) or source_count < 1:
+        raise ValueError("catalog query memory budget requires at least one source")
+    return min(
+        MAX_CATALOG_QUERY_MEMORY_BYTES,
+        max(
+            MIN_CATALOG_QUERY_MEMORY_BYTES,
+            source_count * CATALOG_QUERY_MEMORY_BYTES_PER_SOURCE,
+        ),
+    )
 
 
 def _frozen_shared_plan(bindings, refs, products, calendar, *, factor_mode=None):
@@ -89,6 +105,72 @@ def _compile_frozen_roots(
         native_fields.append(value)
     spec["columns"] = native_fields
     return spec,{ref:i for i,ref in enumerate(expressions)}
+
+
+def _append_signal_schedule_outputs(spec, slots, factor_refs, schedule, calendar):
+    """Append Alpha Signal nodes on the frozen trading-session event clock."""
+    if hasattr(schedule, "manifest"):
+        schedule = schedule.manifest()
+    if not isinstance(schedule, dict):
+        raise ValueError("frozen signal schedule must be an object")
+    sessions = tuple(getattr(calendar, "sessions", ()))
+    if not sessions:
+        raise ValueError("frozen signal schedule requires a source-backed session calendar")
+    try:
+        import pandas as pd
+
+        frequency = str(schedule.get("frequency"))
+        parse_frequency = (
+            frequency[:-1] + "D" if frequency.lower().endswith("d") else frequency
+        )
+        interval = int(pd.Timedelta(parse_frequency).value)
+    except (TypeError, ValueError) as error:
+        raise ValueError("frozen signal frequency must be a positive fixed duration") from error
+    if interval <= 0:
+        raise ValueError("frozen signal frequency must be a positive fixed duration")
+    basepoint = str(schedule.get("basepoint") or "last")
+    anchor = str(schedule.get("scope_anchor") or "end")
+    if basepoint not in {"last", "first"} or anchor not in {"start", "end"}:
+        raise ValueError("frozen signal schedule has an unsupported basepoint or anchor")
+    if schedule.get("daily_basepoint") not in (None, "") or schedule.get("end_session_skip"):
+        raise ValueError("frozen signal schedule includes an unsupported session override")
+
+    calendar_rows = []
+    for session in sessions:
+        start, end = int(session.start_ns), int(session.end_ns)
+        if end <= start:
+            raise ValueError("frozen signal calendar contains an invalid session")
+        first = (
+            end - ((end - start) // interval) * interval
+            if anchor == "end" else -(-start // interval) * interval
+        )
+        calendar_rows.append([start, end, first])
+
+    wrapped: dict[int, int] = {}
+    for ref in dict.fromkeys(factor_refs):
+        if ref not in slots:
+            raise ValueError(f"signal schedule references an unknown factor output: {ref}")
+        source_slot = slots[ref]
+        if source_slot in wrapped:
+            slots[ref] = wrapped[source_slot]
+            continue
+        node = {
+            "kind": "signal",
+            "child": spec["outputs"][source_slot],
+            "signal_ns": interval,
+            "basepoint": basepoint,
+            "scope_anchor": anchor,
+            "include_current": True,
+            "partial": "drop",
+            "sessions": calendar_rows,
+        }
+        output_slot = len(spec["outputs"])
+        spec["nodes"].append(node)
+        spec.setdefault("keys", []).append(json.dumps(node, sort_keys=True))
+        spec["outputs"].append(len(spec["nodes"]) - 1)
+        wrapped[source_slot] = output_slot
+        slots[ref] = output_slot
+    return spec, slots
 
 
 def _source_frequency(opened):
@@ -376,10 +458,65 @@ def run_strategy_replay(*, input: ReplayInput, strategy_kind: str, factor_bindin
 
 def _family_rule(family):
     if isinstance(family,CrossSectionalGroup):
-        return {"kind":"cross_sectional_group",**asdict(family)}
+        values = asdict(family)
+        return {
+            "kind": "cross_sectional_group",
+            **{
+                key: values[key]
+                for key in (
+                    "split_count", "group_index", "screen_rule", "screen_lower",
+                    "screen_upper", "position_policy", "rebalance_trigger",
+                    "allocation_policy",
+                )
+            },
+        }
     if isinstance(family,ThresholdState):
         return {"kind":"threshold",**asdict(family)}
     raise ValueError("unsupported native strategy family")
+
+
+def _family_integer(value: Any, name: str, *, default: int) -> int:
+    if value is None or value == "":
+        return default
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be an integer")
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as error:
+        raise ValueError(f"{name} must be an integer") from error
+    if not number.is_finite() or number != number.to_integral_value():
+        raise ValueError(f"{name} must be an integer")
+    return int(number)
+
+
+def _family_volatility_expression(lookback: int):
+    """Build inverse-volatility history with Alpha's public factor DSL."""
+    from alpha.factor import ColumnRef
+    from tools.data.types import DataColumn
+
+    close = ColumnRef(DataColumn.CLOSE)
+    returns = close / close.shift(1) - 1
+    return returns.rolling(int(lookback)).semantics(
+        min_periods=int(lookback),
+    ).std()
+
+
+def _family_factor_expressions(consumers):
+    """Include hidden strategy dependencies in staging and warm-up planning."""
+    from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
+
+    expressions = [
+        expression
+        for consumer in consumers
+        for expression in consumer["factor_bindings"].values()
+    ]
+    expressions.extend(
+        _family_volatility_expression(consumer["family"].volatility_lookback)
+        for consumer in consumers
+        if isinstance(consumer["family"], CrossSectionalGroup)
+        and consumer["family"].allocation_policy == "inverse_volatility"
+    )
+    return tuple(expressions)
 
 
 def _build_strategy_family_engine(execution_plan, instruments, *, by_strategy=None):
@@ -822,20 +959,25 @@ def _run_window_date(value: object) -> date:
 
 def run_strategy_family_replay(*,inputs,factor_bindings,factor_refs,family,output_dir,
     max_bars=8,max_total_bars=None,execution_plan=None,session_calendar=None,
-    batch_minutes=20,trace_path=None,execution_inputs=None,execution_routes=(),factor_mode=None,
+    batch_minutes=20,trace_path=None,inspect_outputs=False,execution_inputs=None,
+    execution_routes=(),factor_mode=None,signal_schedule=None,
     term_curve_events=(),term_curve_catalogs=(),adjustment_ratio_overrides=None,
-    adjustment_input_metrics=None):
+    adjustment_input_metrics=None,query_memory_limit_bytes=None,
+    max_batch_bars=250_000):
     """Single-family compatibility view over the one shared runtime."""
     strategy_id=(str(execution_plan.strategy_venue_bindings[0]['strategy_id'])
                  if execution_plan is not None else 'FactorFamily-000')
     result=run_strategy_families_replay(inputs=inputs,strategies=[dict(strategy_id=strategy_id,
         factor_bindings=factor_bindings,factor_refs=factor_refs,family=family)],output_dir=output_dir,
         max_bars=max_bars,max_total_bars=max_total_bars,execution_plan=execution_plan,session_calendar=session_calendar,
-        batch_minutes=batch_minutes,trace_path=trace_path,
+        batch_minutes=batch_minutes,trace_path=trace_path,inspect_outputs=inspect_outputs,
         execution_inputs=execution_inputs,execution_routes=execution_routes,factor_mode=factor_mode,
+        signal_schedule=signal_schedule,
         term_curve_events=term_curve_events,term_curve_catalogs=term_curve_catalogs,
         adjustment_ratio_overrides=adjustment_ratio_overrides,
-        adjustment_input_metrics=adjustment_input_metrics)
+        adjustment_input_metrics=adjustment_input_metrics,
+        query_memory_limit_bytes=query_memory_limit_bytes,
+        max_batch_bars=max_batch_bars)
     slots=result['strategy_output_slots'][strategy_id]
     return {**result,'factor_roles':sorted(factor_bindings),
         'publications':{role:result['slices'] for role in factor_bindings},
@@ -845,8 +987,10 @@ def run_strategy_family_replay(*,inputs,factor_bindings,factor_refs,family,outpu
 def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execution_plan=None,
     max_total_bars=None,session_calendar=None,batch_minutes=20,trace_path=None,
     inspect_outputs=False,execution_inputs=None,execution_routes=(),factor_mode=None,
+    signal_schedule=None,
     term_curve_events=(),term_curve_catalogs=(),adjustment_ratio_overrides=None,
-    adjustment_input_metrics=None):
+    adjustment_input_metrics=None,query_memory_limit_bytes=None,
+    max_batch_bars=250_000):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
     from nautilus_trader import _libnautilus as native
     attach_factor_family = native.attach_factor_family
@@ -860,6 +1004,12 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         if factor_mode is not None and str(factor_mode) != frozen_mode:
             raise ValueError("factor_mode differs from the frozen RunSpec")
         factor_mode = frozen_mode
+        frozen_schedule = getattr(execution_plan, "signal_schedule", None)
+        if frozen_schedule is not None:
+            frozen_schedule = frozen_schedule.manifest()
+        if signal_schedule is not None and signal_schedule != frozen_schedule:
+            raise ValueError("signal_schedule differs from the frozen RunSpec")
+        signal_schedule = frozen_schedule
     else:
         factor_mode = str(factor_mode or "incremental").strip().lower()
     if factor_mode not in {"precomputed", "incremental"}:
@@ -868,7 +1018,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     term_curve_catalogs = tuple(term_curve_catalogs)
     products=tuple(inputs)
     product_index=None
-    seen=set();native_ids=set();roots={};role_refs={};consumers=[];scopes={}
+    seen=set();native_ids=set();roots={};role_refs={};consumer_output_refs={};consumers=[];scopes={}
     for strategy in strategies:
         identity=str(strategy['strategy_id'])
         if not identity or identity in seen:raise ValueError('duplicate or empty strategy id')
@@ -878,7 +1028,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         native_ids.add(native_id)
         bindings=strategy['factor_bindings'];refs=strategy['factor_refs']
         if set(bindings)!=set(refs) or 'signal' not in refs:raise ValueError('factor roles must exactly bind frozen refs and include signal')
-        allowed_roles = {"signal", "screen"} if isinstance(
+        allowed_roles = {"signal", "ranking", "screen", "sizing"} if isinstance(
             strategy['family'], CrossSectionalGroup,
         ) else {"signal"}
         unknown_roles = set(bindings) - allowed_roles
@@ -893,7 +1043,21 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             if ref in roots and roots[ref].semantic_fingerprint()!=expr.semantic_fingerprint():
                 raise ValueError('one frozen factor ref resolved to conflicting expressions')
             roots[ref]=expr
+        output_refs = dict(refs)
+        if (
+            isinstance(strategy['family'], CrossSectionalGroup)
+            and strategy['family'].allocation_policy == "inverse_volatility"
+        ):
+            lookback = strategy['family'].volatility_lookback
+            volatility = _family_volatility_expression(lookback)
+            volatility_ref = f"internal:nautilus-family-volatility:{lookback}:v1"
+            existing = roots.get(volatility_ref)
+            if existing is not None and existing.semantic_fingerprint() != volatility.semantic_fingerprint():
+                raise ValueError("internal family volatility binding conflicts with a frozen factor")
+            roots[volatility_ref] = volatility
+            output_refs["_volatility"] = volatility_ref
         role_refs[identity]=refs
+        consumer_output_refs[identity]=output_refs
         selected=strategy.get('products')
         chosen=products if selected is None else tuple(selected)
         if not chosen:raise ValueError('strategy product scope must not be empty')
@@ -903,6 +1067,10 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             if has_screen != needs_screen:
                 raise ValueError(
                     "cross-sectional screen rule and frozen screen factor role must be configured together"
+                )
+            if 'sizing' in bindings and strategy['family'].allocation_policy != 'factor_sizing':
+                raise ValueError(
+                    "sizing factor role requires allocation_policy='factor_sizing'"
                 )
         if selected is None:
             product_indices=list(range(len(products)))
@@ -914,8 +1082,16 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                 raise ValueError('strategy product scope is outside frozen inputs')
             product_indices=[product_index[product] for product in chosen]
         scopes[identity]=chosen
-        consumers.append(dict(strategy_id=native_id,
-            rule=_family_rule(strategy['family']),product_indices=product_indices))
+        consumer = dict(
+            strategy_id=native_id,
+            rule=_family_rule(strategy['family']),
+            product_indices=product_indices,
+        )
+        if isinstance(strategy['family'], CrossSectionalGroup):
+            consumer["sizing_transform"] = strategy['family'].sizing_transform
+            consumer["volatility_lookback"] = strategy['family'].volatility_lookback
+            consumer["volatility_warmup"] = strategy['family'].volatility_warmup
+        consumers.append(consumer)
     opened={product:_load_input(item) for product,item in inputs.items()}
     physical_inputs = inputs if execution_inputs is None else execution_inputs
     if execution_inputs is not None:
@@ -1021,6 +1197,16 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         source_freq=_source_frequency(opened),
         factor_mode=factor_mode,
     )
+    if signal_schedule is not None:
+        scheduled_refs = [
+            ref
+            for output_refs in consumer_output_refs.values()
+            for role, ref in output_refs.items()
+            if role in {"signal", "ranking", "screen", "sizing"}
+        ]
+        spec, slots = _append_signal_schedule_outputs(
+            spec, slots, scheduled_refs, signal_schedule, session_calendar,
+        )
     if (term_curve_events or term_curve_catalogs) and not spec.get("term_columns"):
         raise ValueError("term-curve snapshots were supplied to a plan without term operators")
     if term_curve_events and term_curve_catalogs:
@@ -1055,19 +1241,29 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     from alpha.factor.spec import scope_plan_outputs
     requests=[];requested_roles=[]
     for consumer,strategy in zip(consumers,strategies,strict=True):
-        for role,ref in strategy['factor_refs'].items():
+        identity = str(strategy['strategy_id'])
+        for role,ref in consumer_output_refs[identity].items():
             requests.append((slots[ref],consumer['product_indices']))
-            requested_roles.append((strategy['strategy_id'],role))
+            requested_roles.append((identity,role))
     spec,scoped_slots=scope_plan_outputs(spec,requests,len(products))
     from .warmup import bind_observed_source_clock, require_observed_clock_runtime
     spec = bind_observed_source_clock(spec, {str(p): row[2] for p, row in opened.items()})
     require_observed_clock_runtime(spec, native)
-    strategy_slots={identity:{} for identity in role_refs}
+    strategy_slots={identity:{} for identity in consumer_output_refs}
     for (identity,role),slot in zip(requested_roles,scoped_slots,strict=True):strategy_slots[identity][role]=slot
     for consumer,strategy in zip(consumers,strategies,strict=True):
-        consumer['signal_output']=strategy_slots[strategy['strategy_id']]['signal']
-        if 'screen' in strategy_slots[strategy['strategy_id']]:
-            consumer['screen_output']=strategy_slots[strategy['strategy_id']]['screen']
+        identity = str(strategy['strategy_id'])
+        consumer['signal_output']=strategy_slots[identity]['signal']
+        if isinstance(strategy['family'], CrossSectionalGroup):
+            consumer['ranking_output'] = strategy_slots[identity].get(
+                'ranking', consumer['signal_output'],
+            )
+            if 'sizing' in strategy_slots[identity]:
+                consumer['sizing_output'] = strategy_slots[identity]['sizing']
+            if '_volatility' in strategy_slots[identity]:
+                consumer['volatility_output'] = strategy_slots[identity]['_volatility']
+        if 'screen' in strategy_slots[identity]:
+            consumer['screen_output']=strategy_slots[identity]['screen']
     warmup=None
     if execution_plan is not None:
         from .warmup import freeze_warmup_settings,resolve_run_warmup
@@ -1153,6 +1349,11 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                 input_cap if spec.get("adjustment_operators")
                 else precompute_max_rows
             )
+            precompute_memory_limit_bytes = (
+                _catalog_query_memory_budget(len(precompute_rows))
+                if query_memory_limit_bytes is None
+                else query_memory_limit_bytes
+            )
             pre_runtime=native.attach_factor_precompute(
                 engine=pre_engine,
                 plan_json=json.dumps(spec),
@@ -1170,6 +1371,8 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                     precompute_rows,
                     max_input_bars=precompute_bar_cap,
                     batch_minutes=batch_minutes,
+                    query_memory_limit_bytes=precompute_memory_limit_bytes,
+                    max_batch_bars=max_batch_bars,
                     additional_catalogs=additional_catalogs,
                 )
             except Exception:
@@ -1193,8 +1396,15 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             bar_subscription_params_json=bar_subscription_params_json,
             bar_input_streams_json=bar_input_streams_json)
         try:
+            trading_memory_limit_bytes = (
+                _catalog_query_memory_budget(len(replay_rows))
+                if query_memory_limit_bytes is None
+                else query_memory_limit_bytes
+            )
             replay=replay_catalog_batches(engine,replay_rows,max_input_bars=input_cap,
                 batch_minutes=batch_minutes,
+                query_memory_limit_bytes=trading_memory_limit_bytes,
+                max_batch_bars=max_batch_bars,
                 additional_catalogs=(
                     () if factor_mode == "precomputed" else additional_catalogs
                 ))
@@ -1202,7 +1412,14 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             runtime.raise_if_failed();raise
         runtime.ensure_success()
         reports=export_backtest_reports(engine,Path(output_dir),venue=venue,performance_window=warmup)
-        latest={identity:{role:runtime.latest_output(slot) for role,slot in outputs.items()} for identity,outputs in strategy_slots.items()} if inspect_outputs else {}
+        public_strategy_slots = {
+            identity: {
+                role: slot for role, slot in outputs.items()
+                if not role.startswith("_")
+            }
+            for identity, outputs in strategy_slots.items()
+        }
+        latest={identity:{role:runtime.latest_output(slot) for role,slot in outputs.items()} for identity,outputs in public_strategy_slots.items()} if inspect_outputs else {}
         return dict(warmup=warmup,latest_outputs=latest,engine='nautilus_trader',products=sorted(map(str,products)),**replay,slices=runtime.slice_count,
             factor_plan_nodes=runtime.node_count,factor_actors=1,strategy_publications=runtime.consumer_counts,
             python_factor_bar_callbacks=0,rank_passes=runtime.rank_passes,
@@ -1213,7 +1430,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                 MAX_PRECOMPUTED_FACTOR_BYTES if factor_mode == "precomputed" else 0
             ),
             factor_precompute_replay=precompute_replay,
-            strategy_output_slots=strategy_slots,
+            strategy_output_slots=public_strategy_slots,
             strategy_factor_refs=role_refs,strategy_runtime_ids=dict(runtime.consumer_strategy_ids),
             execution_route_count=len(native_routes),execution_route_provenance=tuple(route_provenance),
             adjustment_input_metrics=dict(adjustment_input_metrics or {}),
@@ -1273,19 +1490,30 @@ def run_strategy_family_run_spec(
     for i,template in enumerate(templates):
         kind=str(template.get('kind') or '');parameters=template.get('parameters') or {}
         if kind=='cross_sectional_group':
+            allocation_policy = str(parameters.get('allocation_policy') or 'equal_notional')
             family=CrossSectionalGroup(
-                int(parameters.get('split_count') or 0),
-                int(parameters.get('group_index') or 0),
+                _family_integer(parameters.get('split_count'), 'split_count', default=0),
+                _family_integer(parameters.get('group_index'), 'group_index', default=0),
                 str(parameters.get('screen_rule') or 'disabled'),
                 float(parameters.get('screen_lower') or 0),
                 float(parameters.get('screen_upper') or 0),
+                str(parameters.get('position_policy') or 'rebalance_to_target'),
+                str(parameters.get('rebalance_trigger') or 'on_factor_signal'),
+                allocation_policy,
+                str(parameters.get('sizing_transform') or 'proportional'),
+                _family_integer(
+                    parameters.get('volatility_lookback'),
+                    'volatility_lookback',
+                    default=20,
+                ),
+                str(parameters.get('volatility_warmup') or 'equal_notional'),
             )
         elif kind=='threshold':
             family=ThresholdState(float(parameters.get('entry_threshold') or 0),float(parameters.get('exit_threshold') or 0),str(parameters.get('side_mode') or 'long_short'))
         else:raise ValueError(f'unsupported strategy family: {kind}')
         roles=template.get('factor_roles')
         if not isinstance(roles,dict) or not roles:raise ValueError('strategy has no factor role bindings')
-        allowed_roles = {"signal", "screen"} if kind == "cross_sectional_group" else {"signal"}
+        allowed_roles = {"signal", "ranking", "screen", "sizing"} if kind == "cross_sectional_group" else {"signal"}
         unknown_roles = set(map(str, roles)) - allowed_roles
         if unknown_roles:
             raise ValueError(
@@ -1328,11 +1556,7 @@ def run_strategy_family_run_spec(
         if isinstance(request, dict) and request.get("role") == "signal"
         for path in request.get("paths", ())
     ))
-    factor_expressions = tuple(
-        expression
-        for consumer in consumers
-        for expression in consumer["factor_bindings"].values()
-    )
+    factor_expressions = _family_factor_expressions(consumers)
     adjustment_input_plans = _required_adjustment_input_plans(
         factor_expressions, products=signal_products,
         factor_mode=execution_plan.factor_mode,

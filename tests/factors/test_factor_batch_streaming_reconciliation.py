@@ -16,6 +16,8 @@ from tools.factors.expr.streaming.incremental import compile_incremental_factor
 
 
 class _FrameExpr(CoreFactorExpr):
+    _rust_frame_input = True
+
     def __init__(self, frame):
         self.frame = frame
 
@@ -23,7 +25,12 @@ class _FrameExpr(CoreFactorExpr):
         return self.frame
 
     def _structural_key(self):
-        return ("ReconciliationFrame",)
+        return (
+            "ReconciliationFrame", tuple(self.frame.columns),
+            tuple(map(str, self.frame.index)),
+            tuple(map(str, self.frame.dtypes)),
+            self.frame.to_numpy().tobytes(),
+        )
 
     def _get_alias(self):
         return "FRAME"

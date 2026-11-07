@@ -252,7 +252,7 @@ def test_source_bound_factor_never_falls_back_to_python_math(monkeypatch):
         cache={}, preloaded={},
     )
 
-    with pytest.raises(RuntimeError, match="must execute in Rust"):
+    with pytest.raises(RuntimeError, match="no Alpha Rust execution plan"):
         expression.evaluate(ctx=ctx)
 
 

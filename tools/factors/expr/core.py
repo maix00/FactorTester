@@ -319,23 +319,36 @@ class FactorExpr(ExpressionAnnotations):
         )
         if cacheable and cache is not None and sk in cache:
             return cache[sk]
-        from .rust_plan import (
-            requires_rust_plan, try_evaluate_rust_plan, unsupported_plan_nodes,
-        )
-        rust_required = bool(getattr(self, "_rust_only", False)) or requires_rust_plan(self)
-        try:
-            planned = try_evaluate_rust_plan(self, ctx)
-        except Exception:
-            if rust_required:
-                raise
-            planned = None
-        if planned is None and rust_required:
-            blockers = unsupported_plan_nodes(self, ctx)
-            details = ", ".join(blockers) if blockers else "Rust planner returned no result"
-            raise RuntimeError(
-                "source-bound factor parameters must execute in Rust; " + details
+        from .leaf import ColumnRef, ConstExpr, ParamRef
+        from .match_refs import MatchValueRef
+        from .rust_plan import try_evaluate_rust_plan, unsupported_plan_nodes
+
+        # Parameters are bound before a numerical plan is built. Resolving a
+        # default here is definition binding, not factor evaluation.
+        if isinstance(self, ParamRef):
+            result = self.resolve().evaluate(ctx=ctx)
+        elif isinstance(self, MatchValueRef):
+            raise ValueError(
+                f"{self.role.upper()} is only valid inside FactorExpr.bar_distance condition"
             )
-        result = planned if planned is not None else self._evaluate(ctx)
+        else:
+            # Every non-leaf factor operation must execute in Alpha's Rust
+            # plan. The former `_evaluate` fallback silently moved unsupported
+            # expressions back to Python and made the execution engine depend
+            # on which node happened to be at the graph root.
+            planned = try_evaluate_rust_plan(self, ctx)
+            if planned is not None:
+                result = planned
+            elif isinstance(self, (ColumnRef, ConstExpr)):
+                # These are source/scalar inputs; they do not perform factor
+                # math. All derived expressions must have a compiled plan.
+                result = self._evaluate(ctx)
+            else:
+                blockers = unsupported_plan_nodes(self, ctx)
+                details = ", ".join(blockers) if blockers else "planner returned no output"
+                raise RuntimeError(
+                    "factor expression has no Alpha Rust execution plan; " + details
+                )
         if cacheable and cache is not None:
             cache[sk] = result
         # 全局求值进度：每次完成一个节点的实际计算后递增。

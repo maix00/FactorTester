@@ -25,6 +25,8 @@ BARS_PER_DAY = 255
 class _FrameExpr(FactorExpr):
     """A ready-made frame, so the kernel can be tested without a data source."""
 
+    _rust_frame_input = True
+
     def __init__(self, frame: pd.DataFrame) -> None:
         self.frame = frame
 

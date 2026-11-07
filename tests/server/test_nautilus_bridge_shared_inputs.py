@@ -77,7 +77,10 @@ def test_actual_shared_replay_matches_catalog_engine(tmp_path, monkeypatch):
     plan, _ = _frozen_shared_plan({'signal':CLOSE.rolling(2).semantics(min_periods=1).mean()},
                                 {'signal':'fixture'},tuple(products),None)
     for transport in ['catalog','shared','shared']:
-        engine = _engine(rows)
+        # The 10,000 contract multiplier makes one T/TL lot close to the
+        # default 1m account notional; fund the parity run above one lot so
+        # the fill assertion tests transport parity rather than account sizing.
+        engine = _engine(rows, starting_balance="10000000 CNY")
         try:
             runtime = native.attach_factor_family(engine,json.dumps(plan),products,
                 [row[2]['bar_type'] for row in rows],json.dumps([{
@@ -134,7 +137,7 @@ def test_actual_nautilus_replay_consumes_data_io_socket_handles(tmp_path, monkey
     plan, _ = _frozen_shared_plan(
         {'signal':CLOSE.rolling(2).semantics(min_periods=1).mean()},
         {'signal':'fixture'},tuple(products),None)
-    engine = _engine(rows)
+    engine = _engine(rows, starting_balance="10000000 CNY")
     try:
         runtime = native.attach_factor_family(engine,json.dumps(plan),products,
             [row[2]['bar_type'] for row in rows],json.dumps([{
