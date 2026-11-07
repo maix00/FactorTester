@@ -17,6 +17,7 @@ from alpha.factor import (
 )
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
+from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.expr.core import semantic_structural_key
 from tools.factors.expr import (
     ColumnRef,
@@ -29,7 +30,6 @@ from tools.factors.expr import (
     SignalAlign,
     ShiftOp,
     CrossSectionalOp,
-    WhereOp,
     where,
 )
 from tools.parameters import FactorParam, WindowParam
@@ -270,13 +270,13 @@ def test_where_public_api_matches_direct_node_contract_and_dataframe_semantics()
 
     expected = values.where(condition, other=-1.0)
     pd.testing.assert_frame_equal(result, expected)
-    assert isinstance(expr, WhereOp)
+    assert isinstance(expr, HostWhereOp)
     assert isinstance(expr, AlphaWhereOp)
     assert expr._operands == expr.operands
 
     close = ColumnRef(DataColumn.CLOSE)
     public = close.where(close > 0, other=-1.0)
-    direct = WhereOp("where", close > 0, close, ConstExpr(-1.0))
+    direct = HostWhereOp("where", close > 0, close, ConstExpr(-1.0))
     alpha_direct = AlphaWhereOp(close > 0, close, ConstExpr(-1.0))
     function_form = where(close > 0, close, -1.0)
     assert public._structural_key() == direct._structural_key()

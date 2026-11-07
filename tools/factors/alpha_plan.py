@@ -18,8 +18,8 @@ from tools.data.types import DataColumn, DataColumnRef
 from tools.factors.expr.core import semantic_structural_key
 
 from tools.factors.expr.bar_search import BarDistanceOp, BarSinceOp, ScopeLengthDefault
+from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.expr.composite import CompositeExpr
-from tools.factors.expr.conditional import WhereOp
 from tools.factors.expr.cross_sectional import CrossSectionalOp
 from tools.factors.expr.groupby_scope import GroupByScopeOp
 from tools.factors.expr.leaf import (
@@ -42,7 +42,7 @@ def _match_predicate(expr, external=None) -> dict:
         import math
         value=float(expr.value)
         return {"op":"const","value":None if math.isnan(value) else value}
-    if isinstance(expr,(WhereOp,AlphaWhereOp)):
+    if isinstance(expr, (HostWhereOp, AlphaWhereOp)):
         c,a,b=[_match_predicate(x,external) for x in expr.operands]
         return dict(op='where',condition=c,when_true=a,when_false=b)
     if isinstance(expr,(CompositeExpr,AlphaCompositeExpr)) and expr.op in POINTWISE_OPS:
@@ -569,7 +569,7 @@ def alpha_plan_spec(
             if child is None:
                 return None
             node = {"kind": "shift", "child": child, "periods": int(periods.value)}
-        elif isinstance(expr, WhereOp):
+        elif isinstance(expr, (HostWhereOp, AlphaWhereOp)):
             children = [build(item) for item in expr.operands]
             if any(child is None for child in children):
                 return None

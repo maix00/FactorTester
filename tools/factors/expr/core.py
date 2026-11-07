@@ -712,7 +712,7 @@ class FactorExpr(AlphaFactorExpr):
     @factor_workspace
     def where(self, condition: Any, other: Any = np.nan) -> 'FactorExpr':
         """按条件选择当前表达式，否则选择 ``other``。"""
-        from .conditional import where
+        from tools.factors.adapters.conditional import where
 
         return where(condition, self, other)
 

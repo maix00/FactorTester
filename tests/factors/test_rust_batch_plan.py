@@ -51,7 +51,7 @@ def test_plan_reuses_a_repeated_subexpression_in_the_same_dag():
 
 
 def test_plan_supports_where_and_comparison_nodes():
-    from tools.factors.expr.conditional import where
+    from tools.factors.expr import where
 
     values = np.linspace(1.0, 100.0, 120)
     close = ColumnRef(DataColumn.CLOSE)

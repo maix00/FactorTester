@@ -16,11 +16,11 @@ from alpha.factor import (
     POINTWISE_OPS, CompositeExpr as AlphaCompositeExpr,
     ConstExpr as AlphaConstExpr, MatchValueRef, WhereOp as AlphaWhereOp,
 )
+from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnAdjustmentExpr, ColumnRef, ConstExpr, CategoryBoolRef
 from tools.factors.expr.composite import CompositeExpr
 from tools.factors.expr.rolling import RollingOp, WindowBarsExpr, IntervalBarsExpr, _resolve_windows
-from tools.factors.expr.conditional import WhereOp
 from tools.factors.expr.shift import ShiftOp
 from tools.factors.expr.groupby_scope import GroupByScopeOp
 from tools.factors.expr.cross_sectional import CrossSectionalOp
@@ -308,7 +308,7 @@ class _PlanBuilder:
         if isinstance(expr,MatchValueRef):return {'op':expr.kind}
         if isinstance(expr,(ConstExpr,AlphaConstExpr)):
             return {'op':'const','value':None if np.isnan(float(expr.value)) else float(expr.value)}
-        if isinstance(expr,(WhereOp,AlphaWhereOp)):
+        if isinstance(expr, (HostWhereOp, AlphaWhereOp)):
             c,a,b=[self.match_predicate(x,grid,dependencies) for x in expr.operands]
             return dict(op='where',condition=c,when_true=a,when_false=b)
         if isinstance(expr,(CompositeExpr,AlphaCompositeExpr)) and expr.op in POINTWISE_OPS:
@@ -658,7 +658,7 @@ class _PlanBuilder:
                     'reindex', [child], indices=mapping.reshape(-1).tolist(),
                     grid=child.grid, signal=child.signal, columns=child.columns,
                 )
-        elif isinstance(expr, WhereOp):
+        elif isinstance(expr, (HostWhereOp, AlphaWhereOp)):
             result = self.point('where', [self.build(c) for c in expr.operands])
         elif type(expr) is CompositeExpr and expr.op in POINTWISE_OPS:
             children = [self.build(c) for c in expr.operands]
@@ -779,7 +779,7 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, RollingOp, WindowBarsExpr, IntervalBarsExpr, CompositeExpr, AlphaCompositeExpr, WhereOp, AlphaWhereOp, ShiftOp,
+_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, RollingOp, WindowBarsExpr, IntervalBarsExpr, CompositeExpr, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, ShiftOp,
                    GroupByScopeOp, BarSinceOp, BarDistanceOp, CrossSectionalOp,
                    SignalAlign, CategoryBoolRef, MatchValueRef, ScopeLengthDefault,
                    TermStructureOp)

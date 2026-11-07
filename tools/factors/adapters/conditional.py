@@ -1,31 +1,17 @@
-# =============================================================================
-# tools/factors/expr/conditional.py
-# 因子表达式系统 — 从 FactorExpr.py 拆分
-# =============================================================================
+"""Host-context adapter for Alpha's conditional factor operator."""
+
 from __future__ import annotations
 
 from typing import Any
 
 from alpha.factor import WhereOp as AlphaWhereOp
 
-from .core import FactorExpr
-from .leaf import _to_expr
-
-
-
-
-
+from tools.factors.expr.core import FactorExpr
+from tools.factors.expr.leaf import _to_expr
 
 
 class WhereOp(FactorExpr, AlphaWhereOp):
-    """
-    where(cond, a, b)
-    Used for research-style universe filtering:
-      Final = CCS.where(Illiq <= Illiq.cs_quantile(0.5), np.nan)
-
-    Broadcast rules:
-      - Panel × TimeSeries inputs broadcast by time in Alpha's Rust plan.
-    """
+    """Bind Alpha conditional semantics to the host evaluation context."""
 
     def __init__(self, *args):
         if len(args) == 4:
@@ -49,16 +35,17 @@ class WhereOp(FactorExpr, AlphaWhereOp):
         return f"WHERE_{'_'.join(parts)}"
 
     def _structural_key(self) -> tuple:
-        """Use Alpha's canonical identity for conditional operator nodes."""
         return AlphaWhereOp._structural_key(self)
 
 
-
-def where(condition: Any, true_value: Any, false_value: Any = float("nan")) -> FactorExpr:
-    """Build a typed conditional expression from values or FactorExpr nodes."""
+def where(condition: Any, true_value: Any, false_value: Any = float("nan")) -> WhereOp:
+    """Build an Alpha-owned conditional operator for host factor expressions."""
     return WhereOp(
         "where",
         _to_expr(condition),
         _to_expr(true_value),
         _to_expr(false_value),
     )
+
+
+__all__ = ["WhereOp", "where"]

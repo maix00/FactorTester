@@ -78,7 +78,7 @@ def replay(root,out,complex_match=False):
     median=CLOSE.rolling(4096).semantics(min_periods=1).median()
     if complex_match:
         from tools.factors.expr import CURRENT,CANDIDATE,scope_bars,SignalAlign
-        from tools.factors.expr.conditional import where
+        from tools.factors.expr import where
         formed=SignalAlign(CLOSE.rolling(2).mean(),'3m')
         median=CLOSE.bar_distance(where(CURRENT>CANDIDATE,(CURRENT-CANDIDATE)>formed/100000,False),scope=scope_bars(120),lookback=60,default=60)
     refs={'signal':'factor:v2:'+'a'*43,'confirm':'factor:v2:'+'b'*43}

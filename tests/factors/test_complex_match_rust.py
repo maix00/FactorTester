@@ -6,7 +6,7 @@ import pandas as pd
 from alpha import FactorPlanState
 from tools.data.types import DataFreq
 from tools.factors.expr import CURRENT,CANDIDATE,scope_bars,scope_trading_day,SignalAlign,EvaluateContext
-from tools.factors.expr.conditional import where
+from tools.factors.expr import where
 from tools.factors.expr.timeline import PanelTimeline
 from tools.factors.alpha_plan import alpha_plan_spec
 from tools.factors.expr import CLOSE_RAW

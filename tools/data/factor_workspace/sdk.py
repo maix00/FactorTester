@@ -176,7 +176,6 @@ AUTHOR_SDK_MODULES = (
         + "class CompositeExpr(FactorExpr): ...\n"
         + "class ColumnAdjustmentExpr(FactorExpr): ...\n"
         + "class WindowBarsExpr(FactorExpr): ...\n"
-        + "class WhereOp(FactorExpr): ...\n"
         + "class ShiftOp(FactorExpr): ...\n"
         + "class CrossSectionalOp(FactorExpr): ...\n"
         + "class TermStructureOp(FactorExpr): ...\n"

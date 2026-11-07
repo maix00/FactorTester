@@ -13,7 +13,7 @@ if FACTOR_WORKSPACE:
 
     from .bar_search import BarDistanceOp, BarSinceOp, bar_distance, bar_since
     from .composite import CompositeExpr, expr_max, expr_min
-    from .conditional import WhereOp, where
+    from tools.factors.adapters.conditional import where
     from .core import EvaluateContext, FactorExpr
     from .cross_sectional import CrossSectionalOp
     from .leaf import (
