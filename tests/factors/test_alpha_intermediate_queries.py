@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 import numpy as np
 import pandas as pd
+import pytest
 
 from tools.data.types import DataFreq, DataColumn
 from tools.factors import FactorFamily
@@ -51,6 +52,39 @@ def test_batch_queries_share_one_plan_and_are_opt_in(monkeypatch):
         start_dt=times[0],end_dt=times[-1],prepared=prepared)
     assert factor.get_intermediate('mean') is None
     assert factor._intermediate_factor_data=={}
+    factor.clear()
+
+
+def test_batch_does_not_swallow_alpha_plan_execution_errors(monkeypatch):
+    import tools.factors.expr.rust_plan as compiler
+
+    product = _Product()
+    times = pd.date_range('2026-01-05 09:01', periods=4, freq='min')
+    preloaded = {
+        (product, 'MIN1'): pd.DataFrame({'CLOSE': [1., 3., 5., 7.]}, index=times),
+    }
+    timeline = build_panel_timeline((product,), DataFreq.MIN1, preloaded)
+    prepared = PreparedEvaluationBatch(
+        (product,), DataFreq.MIN1, times[0], times[-1], None, preloaded, timeline,
+    )
+    factor = _QueryFamily().get_factor(**{'$F': '1m'})
+    original = compiler.evaluate_rust_plan
+    calls = 0
+
+    def fail_once(expressions, context):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("Alpha plan execution failed")
+        return original(expressions, context)
+
+    monkeypatch.setattr(compiler, 'evaluate_rust_plan', fail_once)
+    with pytest.raises(RuntimeError, match="Alpha plan execution failed"):
+        evaluate_factors(
+            [factor], products=[product], freq=DataFreq.MIN1,
+            start_dt=times[0], end_dt=times[-1], prepared=prepared,
+        )
+    assert calls == 1
     factor.clear()
 
 
