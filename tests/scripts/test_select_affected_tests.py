@@ -342,7 +342,8 @@ def test_nautilus_execution_bridge_selects_only_its_focused_tests():
         "server/services/research_runs.py",
         "server/modules/single_factor_test/research_jobs.py",
         "server/modules/single_factor_test/backtest_jobs.py",
-        "server/modules/single_factor_test/process_runners.py",
+        "server/jobs/dispatch/research_runners.py",
+        "server/jobs/planning/research_execution.py",
         "server/modules/single_factor_test/group.py",
         "server/jobs/repository/queries.py",
         "server/jobs/planning/daemon.py",
@@ -370,10 +371,16 @@ def test_nautilus_execution_bridge_selects_only_its_focused_tests():
         "tests/server/test_nautilus_bridge_engine_factory.py",
         "tests/server/test_research_run_sample_use.py",
         "tests/server/test_research_job_lifecycle.py",
-        "tests/server/test_group_research_run_module.py",
+        "tests/server/test_strategy_plan_freeze.py",
         "tests/server/test_nautilus_bridge_position_offsets.py",
         "tests/server/test_job_repository.py",
         "tests/server/test_job_dispatch_planning.py",
+        "tests/server/test_run_spec_factor_resolution.py",
+        "tests/server/test_factor_evaluation_frozen_input.py",
+        "tests/server/test_ic_grouped_production_tracer.py",
+        "tests/server/test_job_runner_import_boundary.py",
+        "tests/server/test_research_job_planning.py",
+        "tests/server/test_job_planning_import_boundary.py",
     }
     assert all((selector.ROOT / path).is_file() for path in targets)
 
@@ -431,8 +438,6 @@ def test_strategy_group_setting_registry_selects_its_contract_test():
         "tests/server/test_configuration_editor_schema.py",
         "tests/backtest/native/test_effective_runtime_settings.py",
         "tests/backtest/test_setting_registry.py",
-        "tests/server/test_group_research_run_module.py",
-        "tests/server/test_run_group_test_core.py",
     }
 
 
@@ -595,7 +600,10 @@ def test_shared_factor_benchmarks_and_planning_remain_scoped():
 
     mode, targets = selector.select({"server/modules/single_factor_test/planning.py"})
     assert mode == "SCOPED"
-    assert set(targets) == set(selector.SHARED_STRATEGY_TESTS)
+    assert set(targets) == {
+        *selector.SHARED_STRATEGY_TESTS,
+        "tests/server/test_job_planning_import_boundary.py",
+    }
 
 
 def test_nautilus_roll_acceptance_selects_focused_contracts():

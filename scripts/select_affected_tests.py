@@ -234,11 +234,19 @@ EXACT_PATH_TESTS = {
         "tests/server/test_research_job_lifecycle.py",
     ),
     "server/modules/single_factor_test/group.py": (
-        "tests/server/test_group_research_run_module.py",
+        "tests/server/test_nautilus_strategy_family_replay.py",
+        "tests/server/test_nautilus_strategy_runspec.py",
     ),
     "server/modules/single_factor_test/process_runners.py": (
-        "tests/server/test_group_research_run_module.py",
         "tests/server/test_research_job_lifecycle.py",
+        "tests/server/test_job_runner_import_boundary.py",
+    ),
+    "server/jobs/dispatch/research_runners.py": (
+        "tests/server/test_ic_grouped_production_tracer.py",
+        "tests/server/test_research_job_lifecycle.py",
+        "tests/server/test_run_spec_factor_resolution.py",
+        "tests/server/test_factor_evaluation_frozen_input.py",
+        "tests/server/test_job_runner_import_boundary.py",
     ),
     "server/modules/single_factor_test/research_jobs.py": (
         "tests/server/test_research_job_lifecycle.py",
@@ -258,8 +266,6 @@ EXACT_PATH_TESTS = {
     "tools/testers/settings/resolver.py": (
         "tests/backtest/test_setting_registry.py",
         "tests/backtest/native/test_effective_runtime_settings.py",
-        "tests/server/test_group_research_run_module.py",
-        "tests/server/test_run_group_test_core.py",
     ),
     "tools/testers/settings/__init__.py": (
         "tests/backtest/test_setting_registry.py",
@@ -749,6 +755,14 @@ SHARED_STRATEGY_TESTS = (
 )
 EXACT_PATH_TESTS["server/modules/single_factor_test/planning.py"] = (
     *SHARED_STRATEGY_TESTS,
+    "tests/server/test_job_planning_import_boundary.py",
+)
+EXACT_PATH_TESTS["server/jobs/planning/research_execution.py"] = (
+    *SHARED_STRATEGY_TESTS,
+    "tests/server/test_research_job_planning.py",
+    "tests/server/test_ic_grouped_production_tracer.py",
+    "tests/server/test_research_job_lifecycle.py",
+    "tests/server/test_job_planning_import_boundary.py",
 )
 EXACT_PATH_TESTS["tests/benchmarks/bench_shared_strategy_long_replay.py"] = SHARED_STRATEGY_TESTS
 EXACT_PATH_TESTS["tests/benchmarks/verify_native_celery_job.py"] = (
