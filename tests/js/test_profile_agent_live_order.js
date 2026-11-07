@@ -10,7 +10,7 @@ global.navigator = {language: "zh-CN"};
 for (const file of ["chatkit-protocol.js"]) {
   vm.runInThisContext(
     fs.readFileSync(
-      path.resolve(__dirname, "../../server/manager/web/profile", file),
+      path.resolve(__dirname, "../../static/vendor/web-app/compat/profile", file),
       "utf8",
     ),
     {filename: file},
@@ -52,14 +52,14 @@ global.window.FTProfileChatKitConversations = {
 };
 vm.runInThisContext(
   fs.readFileSync(
-    path.resolve(__dirname, "../../server/manager/web/profile/chatkit-stream.js"),
+    path.resolve(__dirname, "../../static/vendor/web-app/compat/profile/chatkit-stream.js"),
     "utf8",
   ),
   {filename: "chatkit-stream.js"},
 );
 vm.runInThisContext(
   fs.readFileSync(
-    path.resolve(__dirname, "../../server/manager/web/profile/chatkit-adapter.js"),
+    path.resolve(__dirname, "../../static/vendor/web-app/compat/profile/chatkit-adapter.js"),
     "utf8",
   ),
   {filename: "chatkit-adapter.js"},

@@ -4,7 +4,7 @@ export type FactorSeries = { product?: string; name?: string; code?: string; lay
 export type FactorModel = { series: FactorSeries[]; factor: Record<string, any>; meta: Record<string, any>; payload: Record<string, any> };
 declare global { interface Window { FTFactorSeriesModel?: { build: (value: unknown) => FactorModel; productIdentity: (item: FactorSeries) => string; priceRequest: (configuration: unknown, product: string, freq?: string) => Record<string, unknown> } } }
 export async function loadFactorModel(): Promise<NonNullable<Window["FTFactorSeriesModel"]>> {
-  if (!window.FTFactorSeriesModel) await loadScript("/research-static/test-modules/factor-evaluation/results/model.js");
+  if (!window.FTFactorSeriesModel) await loadScript("/compat-static/test-modules/factor-evaluation/results/model.js");
   if (!window.FTFactorSeriesModel) throw new Error("Factor result model unavailable");
   return window.FTFactorSeriesModel;
 }

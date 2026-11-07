@@ -12,7 +12,7 @@ import { ObjectReference } from "../components/object-reference.tsx";
 import { LibraryCreate } from "../components/library-create.tsx";
 import { NO_DEFAULTS } from "./form-options.ts";
 import type { ConfigurationView } from "./navigation.ts";
-import { appendStrategy, attachFrozenFactors, configurationStrategies, patchStrategy, templateInputs, strategyDefaults, strategySchema, type StrategyChoice } from "./strategies.ts";
+import { appendStrategy, attachFrozenFactors, configurationStrategies, patchStrategy, templateInputs, strategyDefaults, strategySchema, visibleStrategyFields, type StrategyChoice } from "./strategies.ts";
 
 function ReferenceWidget(props: WidgetProps): React.ReactElement {
   if (props.options.referenceType === "factor_ref") return <FactorPicker label={props.label} value={props.value} disabled={props.disabled || props.readonly} onSelect={record => {
@@ -69,10 +69,13 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
   const localized = (choice: StrategyChoice): StrategyChoice => ({ ...choice, configuration_schema: { fields: (choice.configuration_schema?.fields ?? []).map((field) => ({ ...field,
     label: t(`configuration.strategyFields.${field.key}`, { defaultValue: i18n.language.startsWith("en") ? field.key : field.label }) })) } });
   const bindingValues = (binding: JSONObject): JSONObject => ({ ...(binding.parameters as JSONObject), ...(binding.factor_bindings as JSONObject), product_group_ref: binding.product_group_ref });
-  const values = selected ? bindingValues(selected.binding) : {};
+  const values = selected ? {
+    ...(template ? strategyDefaults(template) : {}),
+    ...bindingValues(selected.binding),
+  } : {};
   const schema = template ? strategySchema(localized(template), values) : {};
   const uiSchema: JSONObject = { "ui:description": "", "ui:submitButtonOptions": { norender: true } };
-  for (const field of template?.configuration_schema?.fields ?? []) {
+  for (const field of template ? visibleStrategyFields(template, values) : []) {
     if (["factor_ref", "product_group_ref"].includes(field.type)) uiSchema[field.key] = { "ui:widget": "reference", "ui:options": { referenceType: field.type } };
     else if (field.values) uiSchema[field.key] = { "ui:enumNames": field.values.map((value) => t(`configuration.values.${value}`, { defaultValue: value })) };
   }
@@ -82,7 +85,8 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
   const invalid = identifiers.some((id) => !id) || new Set(identifiers).size !== identifiers.length || rows.some(({ binding }) => {
     if (!binding.template_ref) return false;
     const definition = templates.find((item) => item.template_ref === binding.template_ref);
-    return !definition || validator.validateFormData(bindingValues(binding), strategySchema(definition, bindingValues(binding)) as RJSFSchema).errors.length > 0
+    const values = definition ? { ...strategyDefaults(definition), ...bindingValues(binding) } : bindingValues(binding);
+    return !definition || validator.validateFormData(values, strategySchema(definition, values) as RJSFSchema).errors.length > 0
       || Object.values((binding.factor_bindings as JSONObject) || {}).some((ref) => !frozenRefs.has(ref));
   });
   const getFactor = async (ref: string): Promise<JSONObject> => {
@@ -162,7 +166,10 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
         const next = event.formData || {};
         if (JSON.stringify(next) === JSON.stringify(values)) return;
         const patch = templateInputs(template, next);
-        onChange(patchStrategy(latest.current.text, String(selected.binding.binding_id), patch));
+        onChange(patchStrategy(latest.current.text, String(selected.binding.binding_id), {
+          revision_ref: template.revision_ref,
+          ...patch,
+        }));
         void hydrate(String(selected.binding.binding_id), Object.values(patch.factor_bindings as JSONObject).filter((ref) => typeof ref === "string" && ref && !frozenRefs.has(ref)).map(String));
       }}><span /></Form> : null}
     {errors}<Button danger type="text" onClick={() => { onChange(writePath(text, selected.path, (readPath(parseDraft(text).value, selected.path) as JSONObject[]).filter((item) => item.binding_id !== selected.binding.binding_id))); navigate({ page: "strategies" }); }}>{t("configuration.removeStrategy")}</Button>

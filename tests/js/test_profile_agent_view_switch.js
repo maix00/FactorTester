@@ -74,7 +74,7 @@ window.FTProfileAgentRuntimeControls = {
 
 vm.runInThisContext(
   fs.readFileSync(
-    path.resolve(__dirname, "../../server/manager/web/profile/agent-chat.js"),
+    path.resolve(__dirname, "../../static/vendor/web-app/compat/profile/agent-chat.js"),
     "utf8",
   ),
   {filename: "agent-chat.js"},

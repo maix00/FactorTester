@@ -12,7 +12,7 @@ global.sessionStorage = {
 global.window = {};
 vm.runInThisContext(
   fs.readFileSync(
-    path.resolve(__dirname, "../../server/manager/web/profile/chatkit-conversations.js"),
+    path.resolve(__dirname, "../../static/vendor/web-app/compat/profile/chatkit-conversations.js"),
     "utf8",
   ),
   {filename: "chatkit-conversations.js"},

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 global.window = global; global.location = {origin:'http://localhost'};
-vm.runInThisContext(fs.readFileSync('server/manager/web/profile/xpert-transport.js','utf8'));
+vm.runInThisContext(fs.readFileSync('static/vendor/web-app/compat/profile/xpert-transport.js','utf8'));
 (async()=>{
  const calls=[];
  const item=id=>({id,type:'assistant_message',content:[{text:id}]});

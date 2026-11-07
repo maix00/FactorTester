@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 global.window = global;
 vm.runInThisContext(
-  fs.readFileSync('server/manager/web/test-modules/factor-evaluation/results/model.js', 'utf8'),
+  fs.readFileSync('static/vendor/web-app/compat/test-modules/factor-evaluation/results/model.js', 'utf8'),
 );
 const M = window.FTFactorSeriesModel;
 

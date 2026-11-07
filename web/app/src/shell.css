@@ -491,6 +491,9 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-reference-select > .ant-select { flex: 1; min-width: 0; }
 .tr-library-picker { width:100%; min-width:0; }
 .tr-library-create { width:100%; }
+.tr-factor-formula-preview { margin: 8px 0 20px; }
+.tr-factor-formula-preview > .tr-factor-formula { padding: 12px 16px; margin: 10px 0 0; }
+.tr-factor-formula-preview-loading { min-height: 44px; display: flex; align-items: center; padding: 0 16px; }
 .tr-config-test-type { padding:16px 0; }
 .tr-config-test-type .ant-select { width:100%; }
 .tr-config-input-nav { border:0; width:100%; text-align:left; background:transparent; color:#334155; padding:16px; cursor:pointer; }

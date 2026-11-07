@@ -34,10 +34,10 @@ createRoot(document.getElementById('root')!).render(<PageInstanceProvider value=
             try:
                 page = browser.new_page(viewport={'width':390, 'height':844}, locale='zh-CN', has_touch=True)
                 page.set_default_timeout(8000)
-                assets = {'price-chart.js':ROOT / 'server/manager/web/core/price-chart.js',
+                assets = {'price-chart.js':ROOT / 'static/vendor/web-app/compat/core/price-chart.js',
                           'lightweight-charts.standalone.production.js':ROOT / 'static/vendor/lightweight-charts/lightweight-charts.standalone.production.js',
                           'chart-workbench.js':ROOT / 'static/vendor/chart-workbench/chart-workbench.js'}
-                page.route('**/research-static/**', lambda route: route.fulfill(path=str(assets[route.request.url.split('/')[-1]])))
+                page.route('**/app-static/**', lambda route: route.fulfill(path=str(assets[route.request.url.split('/')[-1]])))
                 page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
                 page.evaluate('''() => { window.fetch = async input => {
                   const path=new URL(String(input),location.origin).pathname;

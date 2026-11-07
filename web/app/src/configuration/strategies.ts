@@ -1,7 +1,7 @@
 import type { JSONObject } from "./draft.ts";
 import { parseDraft, readPath, writePath } from "./draft.ts";
 
-export interface StrategyField { key: string; label: string; type: string; required?: boolean; default?: unknown; minimum?: number; maximum?: number; maximum_from?: string; values?: string[] }
+export interface StrategyField { key: string; label: string; type: string; required?: boolean; required_when?: Record<string, unknown>; visible_when?: Record<string, unknown>; default?: unknown; minimum?: number; maximum?: number; maximum_from?: string; values?: string[] }
 export interface StrategyChoice {
   strategy_ref: string; name: string; library_scope?: string; template_ref?: string; revision_ref?: string;
   current_revision_ref?: string; current_revision?: { revision_ref: string; source_sha256?: string; requirements?: JSONObject };
@@ -15,9 +15,20 @@ export function strategyDefaults(choice: StrategyChoice): JSONObject {
     .filter((field) => field.default !== undefined).map((field) => [field.key, structuredClone(field.default)]));
 }
 
+function matchesCondition(condition: Record<string, unknown> | undefined, values: JSONObject): boolean {
+  if (!condition) return true;
+  return Object.entries(condition).every(([key, expected]) => Array.isArray(expected)
+    ? expected.includes(values[key])
+    : values[key] === expected);
+}
+
+export function visibleStrategyFields(choice: StrategyChoice, values: JSONObject): StrategyField[] {
+  return (choice.configuration_schema?.fields ?? []).filter((field) => matchesCondition(field.visible_when, values));
+}
+
 export function strategySchema(choice: StrategyChoice, values: JSONObject): JSONObject {
-  const fields = choice.configuration_schema?.fields ?? [];
-  return { type: "object", required: fields.filter((field) => field.required).map((field) => field.key),
+  const fields = visibleStrategyFields(choice, values);
+  return { type: "object", required: fields.filter((field) => field.required || matchesCondition(field.required_when, values) && !!field.required_when).map((field) => field.key),
     properties: Object.fromEntries(fields.map((field) => {
       const schema: JSONObject = { title: field.label, type: ["integer", "number", "boolean"].includes(field.type) ? field.type : "string" };
       if (schema.type === "string" && field.required) schema.minLength = 1;
@@ -86,9 +97,14 @@ export function attachFrozenFactors(text: string, factors: JSONObject[]): string
 
 export function templateInputs(choice: StrategyChoice, values: JSONObject): JSONObject {
   const fields = choice.configuration_schema?.fields ?? [];
+  const parameters = Object.fromEntries(fields.filter((field) => !["factor_ref", "product_group_ref"].includes(field.type)).map((field) => [field.key, values[field.key]]));
+  const factorBindings = Object.fromEntries(fields.filter((field) => field.type === "factor_ref"
+    && (field.required || (!!field.required_when && matchesCondition(field.required_when, values)) || !!values[field.key]))
+    .filter((field) => !(field.key === "screen" && parameters.screen_rule === "disabled"))
+    .map((field) => [field.key, values[field.key]]));
   return {
-    factor_bindings: Object.fromEntries(fields.filter((field) => field.type === "factor_ref").map((field) => [field.key, values[field.key]])),
+    factor_bindings: factorBindings,
     product_group_ref: values.product_group_ref,
-    parameters: Object.fromEntries(fields.filter((field) => !["factor_ref", "product_group_ref"].includes(field.type)).map((field) => [field.key, values[field.key]])),
+    parameters,
   };
 }

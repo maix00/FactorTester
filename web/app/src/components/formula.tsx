@@ -3,8 +3,8 @@ import { loadScript, loadStylesheet } from "../assets.ts";
 export type FormulaRenderer = { renderToString: (value: string, options: Record<string, unknown>) => string };
 declare global { interface Window { katex?: FormulaRenderer } }
 export async function loadFormulaRenderer(): Promise<FormulaRenderer> {
-  loadStylesheet("/research-static/katex/katex.min.css");
-  if (!window.katex) await loadScript("/research-static/katex/katex.min.js");
+  loadStylesheet("/app-static/katex/katex.min.css");
+  if (!window.katex) await loadScript("/app-static/katex/katex.min.js");
   if (!window.katex) throw new Error("Formula renderer unavailable");
   return window.katex;
 }

@@ -8,7 +8,7 @@ vm.runInThisContext(
   fs.readFileSync(
     path.resolve(
       __dirname,
-      "../../server/manager/web/profile/agent-runtime-controls.js",
+      "../../static/vendor/web-app/compat/profile/agent-runtime-controls.js",
     ),
     "utf8",
   ),

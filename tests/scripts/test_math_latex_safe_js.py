@@ -52,11 +52,10 @@ def test_math_latex_safe_js(tmp_path):
 
 def test_every_math_render_goes_through_the_shared_helper():
     root = Path(__file__).resolve().parents[2]
-    web = root / "server/manager/web"
+    web = root / "static/vendor/web-app/compat"
     raw = [
         path for path in web.rglob("*.js")
-        if "vendor" not in path.parts
-        and "katex.render(" in path.read_text(encoding="utf-8")
+        if "katex.render(" in path.read_text(encoding="utf-8")
     ]
     # Only the shared helper may call KaTeX directly.
     assert [path.name for path in raw] == ["shared-ui.js"], [str(p) for p in raw]

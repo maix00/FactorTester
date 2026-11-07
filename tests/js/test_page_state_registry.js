@@ -4,7 +4,7 @@ const vm = require("node:vm");
 
 global.window = {};
 vm.runInThisContext(
-  fs.readFileSync("server/manager/web/core/page-state.js", "utf8"),
+  fs.readFileSync("static/vendor/web-app/compat/core/page-state.js", "utf8"),
   {filename: "page-state.js"},
 );
 

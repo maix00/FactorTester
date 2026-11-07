@@ -1,14 +1,6 @@
-"""Browser transport/KaTeX contracts for the single alpha formula composer."""
+"""Formula preview contracts consumed by the React result views."""
 
 from __future__ import annotations
-
-import json
-import subprocess
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[2]
-SHARED_JS = ROOT / "server" / "manager" / "web" / "catalog" / "factor-detail-shared.js"
-PROBE_JS = ROOT / "tests" / "scripts" / "fixtures" / "factor_preview_latex_probe.js"
 
 from server.modules.shared import factor_preview_latex as fpl  # noqa: E402
 
@@ -125,60 +117,15 @@ def _cases():
     return cases
 
 
-def _node_previews(factor_objects, values_list):
-    payload = [
-        {"factor": factor, "values": values,
-         "rendered":fpl.preview_expression(factor,values),
-         "flat":fpl.preview_expression(factor,values,include_nested_definitions=False)}
-        for factor, values in zip(factor_objects, values_list)
-    ]
-    proc = subprocess.run(
-        ["node", str(PROBE_JS), str(SHARED_JS)],
-        input=json.dumps(payload), capture_output=True, text=True,
-        cwd=str(ROOT), check=False,
-    )
-    assert proc.returncode == 0, proc.stderr or proc.stdout
-    return json.loads(proc.stdout)
-
-
-def test_browser_renders_alpha_response_for_every_case():
-    cases = _cases()
-    factors = [c[1] for c in cases]
-    values = [c[2] for c in cases]
-    node_results = _node_previews(factors, values)
-    assert len(node_results) == len(cases), (
-        f"node returned {len(node_results)} results for {len(cases)} cases"
-    )
-    for idx, (name, factor, value_map) in enumerate(cases):
-        python_expr = fpl.preview_expression(factor, value_map)
-        js_expr = node_results[idx]["expression"]
-        assert python_expr == js_expr, (
-            f"backend/frontend preview mismatch for case '{name}' "
-            f"(python={python_expr!r} js={js_expr!r})"
+def test_preview_expression_resolves_parameterized_factor_cases():
+    for name, factor, value_map in _cases():
+        assert fpl.preview_expression(factor, value_map).strip(), (
+            f"case '{name}' produced an empty preview"
         )
-        # every case must actually produce some composed output
-        assert python_expr.strip(), f"case '{name}' produced an empty preview"
-
-
-def test_parameter_header_values_do_not_expand_nested_factor_definitions():
-    cases = _cases()
-    factors = [case[1] for case in cases]
-    values = [case[2] for case in cases]
-    results = _node_previews(factors, values)
-    by_name = {name: result for (name, *_), result in zip(cases, results)}
-
-    nested = by_name["nested single"]
-    assert nested["localExpression"] != nested["expression"]
-    assert r"\textcolor{red}{\mathrm{Child}}" in nested["localExpression"]
-    assert r"\textcolor{blue}{\mathrm{Child}}" not in nested["localExpression"]
-    assert r"\textcolor{blue}{\mathrm{Child}}_t :=" not in nested["localExpression"]
-
-    scalar = by_name["scalar duration"]
-    assert scalar["localExpression"] == scalar["expression"]
 
 
 def test_parameter_values_round_trip():
-    """The exported parameter_values helper mirrors the frontend map."""
+    """The preview API exposes resolved factor parameter values."""
     factor = _factor("Mom", r"\textcolor{red}{N}", [("N", "WindowParam", "20d")])
     assert fpl.parameter_values(factor) == {"N": "20d"}
 
@@ -188,7 +135,6 @@ def test_nested_output_assignment_preserves_alignment():
     parent = _factor('Parent', r'X_t &:= \textcolor{red}{P}', [('P', 'FactorParam', child)])
     result = fpl.preview_expression(parent)
     assert r'\textcolor{blue}{\mathrm{Nested}}_t &:= A_t;' in result
-    assert _node_previews([parent], [{}])[0]['expression'] == result
 
 
 def test_signal_alignment_intermediates_and_reverse_match_real_metadata():
@@ -217,13 +163,13 @@ def test_signal_alignment_intermediates_and_reverse_match_real_metadata():
             assert node["math_expr"] == template
             assert node["resolved_math_expr_version"] == fpl.RESOLVED_MATH_EXPR_VERSION
             cases.append(node)
-    for node, result in zip(cases, _node_previews(cases, [{}] * len(cases))):
-        assert node["resolved_math_expr"] == result["expression"]
+    for node in cases:
+        assert node["resolved_math_expr"] == fpl.preview_expression(node)
         values = fpl.parameter_values(node)
-        assert (r"\textcolor{red}{-}" in result["expression"]) == (
+        assert (r"\textcolor{red}{-}" in node["resolved_math_expr"]) == (
             str(values["$Rev"]).lower() in {"true", "1", "-1", "reverse"}
         )
-        assert (r"\$F" in result["expression"]) == (values.get("$F", "") == "")
+        assert (r"\$F" in node["resolved_math_expr"]) == (values.get("$F", "") == "")
 
     leaf = _factor("Leaf", template, [("$F", "FactorFrequencyParam", "1m"),
                                     ("$Rev", "ReverseSignalParam", True)])
@@ -235,8 +181,7 @@ def test_signal_alignment_intermediates_and_reverse_match_real_metadata():
                     [("$F", "FactorFrequencyParam", "1d"),
                      ("$Rev", "ReverseSignalParam", True),
                      ("P", "FactorParam", middle, middle)])
-    result = _node_previews([outer], [{}])[0]["expression"]
-    assert result == fpl.preview_expression(outer)
+    result = fpl.preview_expression(outer)
     assert result.count(r"\operatorname{Resample}") == 3
     assert result.count(r"\textcolor{red}{-}") == 2
     assert r"\operatorname{Resample}_{\textcolor{red}{\$F}}\left(" not in result
@@ -249,8 +194,7 @@ def test_signal_alignment_intermediates_and_reverse_match_real_metadata():
         r"\right)", [("$F", "FactorFrequencyParam", ""),
                       ("$Rev", "ReverseSignalParam", False)])
     overrides = {"$F": "30m", "$Rev": True}
-    result = _node_previews([complex_node], [overrides])[0]["expression"]
-    assert result == fpl.preview_expression(complex_node, overrides)
+    result = fpl.preview_expression(complex_node, overrides)
     assert result.startswith(r"\textcolor{red}{-}\operatorname{Resample}")
 
     actual_frequency = _factor(
@@ -259,9 +203,8 @@ def test_signal_alignment_intermediates_and_reverse_match_real_metadata():
         [("$F", "FactorFrequencyParam", "10m"),
          ("$Rev", "ReverseSignalParam", "1")],
     )
-    actual_result = _node_previews([actual_frequency], [{}])[0]["expression"]
+    actual_result = fpl.preview_expression(actual_frequency)
     assert actual_result.startswith(r"\textcolor{red}{-}\operatorname{Resample}")
-    assert actual_result == fpl.preview_expression(actual_frequency)
 
     class ReversedReturn(FactorFamily):
         @staticmethod
@@ -271,43 +214,3 @@ def test_signal_alignment_intermediates_and_reverse_match_real_metadata():
     reversed_family = ReversedReturn()
     assert r"\mathrm{Returned}_t &:=" in reversed_family.math_expr
     assert r"\left(\mathrm{Returned}_t\right)" in reversed_family.math_expr
-
-
-def test_browser_only_transports_previews_and_ignores_stale_responses():
-    code = r'''
-const fs=require('fs');
-global.window={};
-global.document={createElement:()=>({children:[],handlers:{},append(...nodes){this.children.push(...nodes)},addEventListener(k,f){this.handlers[k]=f},replaceChildren(){}})};
-eval(fs.readFileSync(process.argv[1],'utf8'));
-const shared=window.FTFactorDetailShared;
-const factor={math_expr:'TEMPLATE',factor_family_alias:'Race'};
-let show='', calls=0, firstStarted, secondStarted, firstReply, secondReply;
-const first=new Promise(resolve=>{firstStarted=resolve});
-const second=new Promise(resolve=>{secondStarted=resolve});
-const api=(path,options)=>new Promise(resolve=>{if(path!=="/api/factor-library/families/formula-preview"||JSON.parse(options.body).parameter_values.N!==calls+1)throw Error("invalid HTTP payload");calls++;if(calls===1){firstReply=resolve;firstStarted()}else{secondReply=resolve;secondStarted()}});
-window.katex={};window.FTUI={renderMath:(_node,value)=>{show=value}};
-(async()=>{
- const local=shared.localFormula({t:x=>x,api},factor,{N:1});
- const old=local.root.children[0].children[1].handlers.click();
- await first;
- const latest=local.update({N:2});
- await second;
- secondReply({success:true,latex:'NEW'});await latest;
- firstReply({success:true,latex:'OLD'});await old;
- if(show!=='NEW'||calls!==2)throw Error('stale response overwrote current preview');
- let requestCount=0,reply;
- const options={api:()=>{requestCount++;return new Promise(r=>{reply=r})}};
- const a=shared.previewExpression(factor,{N:99},options);
- const b=shared.previewExpression(factor,{N:99},options);
- reply({success:true,latex:'ONE'});
- if((await a)!=='ONE'||(await b)!=='ONE'||requestCount!==1)throw Error('in-flight request not shared');
- process.stdout.write('ok');
-})().catch(error=>{console.error(error);process.exit(1)});
-'''
-    result=subprocess.run(['node','-e',code,str(SHARED_JS)],capture_output=True,text=True)
-    assert result.returncode==0,result.stderr
-    assert result.stdout=='ok'
-    source=SHARED_JS.read_text()
-    assert 'function renderPreviewNode' not in source
-    assert 'function latexValue' not in source
-    assert 'function appendPreviewDefinition' not in source

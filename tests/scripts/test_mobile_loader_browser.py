@@ -38,7 +38,7 @@ def test_landscape_phone_loads_mobile_shell_and_desktop_stays_desktop(tmp_path):
                         else:
                             name = 'mobile' if 'mobile.js' in url else 'desktop'
                             route.fulfill(status=200, content_type='application/javascript', body=f'window.loadedShell="{name}"')
-                    page.route('**/research-static/vendor/web-app/*', asset)
+                    page.route('**/app-static/vendor/web-app/*', asset)
                     page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
                     page.wait_for_function('window.loadedShell !== undefined')
                     assert page.evaluate('window.loadedShell') == ('mobile' if mobile else 'desktop')

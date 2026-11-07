@@ -19,7 +19,6 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "vendor" / "lightweight-charts"
 TARGET = ROOT / "static" / "vendor" / "lightweight-charts"
-MANIFEST = ROOT / "server" / "manager" / "web" / "module-manifest.json"
 VERSION = "5.2.1"
 SOURCE_COMMIT = "b2ce010e4ad59f6556c9ed60e2b2b30feccdd2d1"
 NPM_INTEGRITY = "sha512-IVwoK1RLFiLPubaKIjNbtjWLnpPMqiABSrTay6whmNa8L1+19292VtHJ+BWyPUuLCwF0tcQlhEWd1CLB2a1nsQ=="
@@ -79,15 +78,6 @@ def main() -> None:
         f"npm_integrity={NPM_INTEGRITY}\n"
         f"browser_sha256={hashlib.sha256(browser_script).hexdigest()}\n"
     )
-
-    manifest = json.loads(MANIFEST.read_text())
-    declared = manifest.setdefault("vendor_assets", [])
-    for name in ASSETS:
-        asset = f"vendor/lightweight-charts/{name}"
-        if asset not in declared and asset not in manifest.get("external_scripts", []):
-            declared.append(asset)
-    MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
-
 
 if __name__ == "__main__":
     main()

@@ -29,12 +29,11 @@ from server.manager.services.profile_storage_inventory import (
 )
 from server.manager.web.assets import (
     asset_revision,
-    bundle_bytes,
-    bundle_bytes_for_groups,
-    shell_bytes,
-    static_file,
     web_app_shell_bytes,
     web_app_frame_bytes,
+    web_app_asset_versions,
+    web_app_asset_version,
+    web_app_static_file,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -317,81 +316,46 @@ class CoreGetRoutesMixin:
                 return True
             json_response(self, value)
             return True
-        if parsed.path.startswith("/research-static/"):
-            bundle_match = re.fullmatch(
-                r"/research-static/__group__/([A-Za-z0-9._-]{1,64})", parsed.path,
-            )
-            group_set_match = re.fullmatch(
-                r"/research-static/__groups__/([A-Za-z0-9._,-]{1,1024})",
-                parsed.path,
-            )
-            if bundle_match or group_set_match:
-                # A group-set bundle lets the browser fetch a complete route's
-                # missing dependency closure in one request while retaining
-                # the manifest's dependency-first execution order.
-                try:
-                    bundle = (
-                        bundle_bytes(bundle_match.group(1))
-                        if bundle_match
-                        else bundle_bytes_for_groups(
-                            group_set_match.group(1).split(","),
-                        )
-                    )
-                except ValueError:
-                    self.send_error(404)
-                    return True
-                bundle, bundled_gzip = encode_body(
-                    bundle, "application/javascript; charset=utf-8",
-                    request_accept_encoding(self),
-                )
-                self.send_response(200)
-                self.send_header(
-                    "Content-Type", "application/javascript; charset=utf-8",
-                )
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header(
-                    "Cache-Control", "public, max-age=31536000, immutable",
-                )
-                for key, value in encoding_headers(bundled_gzip).items():
-                    self.send_header(key, value)
-                self.send_header("Content-Length", str(len(bundle)))
-                self.end_headers()
-                self.wfile.write(bundle)
+        if parsed.path.startswith(("/app-static/", "/compat-static/")):
+            compatibility_request = parsed.path.startswith("/compat-static/")
+            if compatibility_request:
+                relative = "compat-static/" + parsed.path.removeprefix("/compat-static/")
+            else:
+                relative = parsed.path.removeprefix("/app-static/")
+            if not compatibility_request and relative.startswith("compat-static/"):
+                self.send_error(404)
                 return True
             try:
-                body, content_type = static_file(
-                    parsed.path.removeprefix("/research-static/"),
-                )
+                body, content_type = web_app_static_file(relative)
             except ValueError:
                 self.send_error(404)
                 return True
-            # A cold visit pulls dozens of module files; gzip keeps that burst
-            # affordable on a slow public uplink.
             body, encoded = encode_body(
                 body, content_type, request_accept_encoding(self),
             )
             self.send_response(200)
             self.send_header("Content-Type", content_type)
             self.send_header("X-Content-Type-Options", "nosniff")
-            # The shell and module manifest are deliberately revalidated so a
-            # worktree change is visible without restarting Manager.  Every
-            # versioned module/style URL carries the asset revision from that
-            # manifest, so keeping those immutable is safe and avoids
-            # downloading and reparsing the same lazy code on every route.
-            relative = parsed.path.removeprefix("/research-static/")
-            if relative in {"", "research.html", "module-manifest.json"}:
-                self.send_header("Cache-Control", "no-store")
-            elif relative.startswith("vendor/web-app/") and not parse_qs(parsed.query).get("v"):
-                self.send_header("Cache-Control", "no-cache")
+            requested_version = parse_qs(parsed.query).get("v", [""])[0]
+            actual_version = None
+            if requested_version:
+                try:
+                    actual_version = web_app_asset_version(relative)
+                except ValueError:
+                    self.send_error(404)
+                    return True
+            if requested_version and requested_version == actual_version:
+                self.send_header("Cache-Control", "public, max-age=31536000, immutable")
             else:
-                self.send_header(
-                    "Cache-Control", "public, max-age=31536000, immutable",
-                )
+                self.send_header("Cache-Control", "no-cache")
             for key, value in encoding_headers(encoded).items():
                 self.send_header(key, value)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            return True
+        if parsed.path.startswith("/research-static/"):
+            self.send_error(404)
             return True
         if parsed.path == "/static/config/modules.json":
             try:
@@ -422,12 +386,6 @@ class CoreGetRoutesMixin:
                 "version": 2,
                 "modules": navigation_modules(session),
             })
-            return True
-        if parsed.path == "/profiles":
-            self.send_response(302)
-            self.send_header("Location", "/research?section=profiles")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
             return True
         return False
 
@@ -573,7 +531,7 @@ class CoreGetRoutesMixin:
             })
             return True
         if parsed.path == "/sw.js":
-            body, content_type = static_file("sw.js")
+            body, content_type = web_app_static_file("vendor/web-app/sw.js")
             self.send_response(200)
             self.send_header("Content-Type", content_type)
             self.send_header("Service-Worker-Allowed", "/")
@@ -650,9 +608,8 @@ class CoreGetRoutesMixin:
             "/", "/research", "/researches", "/evidence", "/reference",
             "/factor-series", "/jobs", "/factors", "/products",
             "/profiles", "/settings", "/manager",
-            "/strategies",
-            "/ic-test", "/backtest", "/test-templates", "/sqlite-web",
-            "/sqlite-web/", "/mihomo", "/docs",
+            "/strategies", "/ic-test", "/backtest", "/test-templates",
+            "/docs",
         }
         if (
             parsed.path in shell_paths
@@ -671,28 +628,11 @@ class CoreGetRoutesMixin:
             or parsed.path.startswith("/test-templates/")
             or parsed.path.startswith("/docs/")
         ):
-            body = shell_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            # Artifact previews are fetched as authenticated blobs before they
-            # are assigned to an <img>.  Keep the shell same-origin-only while
-            # explicitly permitting those object URLs; without this WebKit
-            # silently reports the preview as unreadable even though /preview
-            # returned a valid image.
-            self.send_header(
-                "Content-Security-Policy",
-                "default-src 'self'; img-src 'self' blob: data: https:; "
-                "style-src 'self' 'unsafe-inline'; "
-                "script-src 'self'; "
-                "frame-src 'self'; "
-                "connect-src 'self' http: https:",
-            )
-            self.send_header("Referrer-Policy", "no-referrer")
-            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_response(302)
+            self.send_header("Location", "/app")
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Length", "0")
             self.end_headers()
-            self.wfile.write(body)
             return True
         return False
 

@@ -435,7 +435,7 @@ def test_public_shell_is_served_without_a_session_for_the_login_overlay(tmp_path
         with urlopen(Request(f"{base_url}/app", headers=_headers())) as response:
             shell = response.read().decode("utf-8")
         with urlopen(Request(
-            f"{base_url}/research-static/vendor/web-app/loader.js",
+            f"{base_url}/app-static/vendor/web-app/loader.js",
             headers=_headers(),
         )) as response:
             script = response.read()

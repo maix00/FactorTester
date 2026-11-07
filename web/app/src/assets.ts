@@ -1,10 +1,12 @@
 /** Keep unchanged lazy/editor assets on their own content identity. */
 export function versionedAssetURL(src: string, versions: Record<string,string>, legacyRevision = ""): string {
-  if (!src.startsWith("/research-static/")) return src;
+  const prefix=src.startsWith("/app-static/")?"/app-static/":src.startsWith("/compat-static/")?"/compat-static/":"";
+  if (!prefix) return src;
   const url = new URL(src, "https://traderesearch.invalid");
   if (url.searchParams.has("v")) return src;
-  const prefix="/research-static/vendor/web-app/";
-  const version=url.pathname.startsWith(prefix) ? versions[url.pathname.slice(prefix.length)] : legacyRevision;
+  const relative=url.pathname.slice(prefix.length);
+  const versionKey=prefix==="/compat-static/"?`compat-static/${relative}`:relative;
+  const version=versions[versionKey] || legacyRevision;
   if (!version) return src;
   url.searchParams.set("v",version);
   return url.pathname+url.search+url.hash;

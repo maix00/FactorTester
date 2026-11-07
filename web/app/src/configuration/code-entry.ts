@@ -8,7 +8,7 @@ let modelSequence = 0;
 
 (globalThis as typeof globalThis & { MonacoEnvironment: unknown }).MonacoEnvironment = {
   // Supplying the Worker directly bypasses Monaco's blob bootstrap under script-src self.
-  getWorker: (_module: string, label: string) => new Worker(assetURL(`/research-static/vendor/web-app/${label === "json" ? "configuration-json-worker" : "configuration-editor-worker"}.js`), { name: label, type: "module" }),
+  getWorker: (_module: string, label: string) => new Worker(assetURL(`/app-static/vendor/web-app/${label === "json" ? "configuration-json-worker" : "configuration-editor-worker"}.js`), { name: label, type: "module" }),
 };
 
 const mount: CodeFactory = (element, text, schema, onChange) => {

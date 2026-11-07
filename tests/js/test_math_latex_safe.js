@@ -18,7 +18,7 @@ global.document = {
   querySelectorAll: () => [],
 };
 vm.runInThisContext(
-  fs.readFileSync('server/manager/web/core/shared-ui.js', 'utf8'),
+  fs.readFileSync('static/vendor/web-app/compat/core/shared-ui.js', 'utf8'),
   {filename: 'shared-ui.js'},
 );
 const {latexSafe} = window.FTUI;

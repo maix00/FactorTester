@@ -18,12 +18,14 @@ const intervals = ["SOURCE", "MIN5", "MIN15", "MIN30", "HOUR1", "DAY1", "WEEK1"]
 export function ProductDetailPage(): React.ReactElement {
   const { t } = useTranslation(), instance = usePageInstance();
   const product = instance.args.productName || "", contract = instance.args.contractUid;
+  const seriesVariant = instance.args.productSeriesVariant || "";
+  const seriesAdjusted = seriesVariant.includes("adjusted");
   const [nodeInputs, setNodeInputs] = useState<{value:string;label:string;binding:{route_id:string;source_ref:string;product_ref:string}}[]>([]);
   useEffect(() => { const controller = new AbortController();
     request("/api/test-authoring/execution-targets",{signal:controller.signal}).then(value => {if (!controller.signal.aborted) setNodeInputs((value.targets || []).flatMap((row: any) => row.online && row.market_read_available ? row.offers.filter((offer:any) => offer.available && offer.product_ref === (contract || product)).map((offer:any) => ({value:JSON.stringify([row.route_id,offer.source_ref]),label:`${row.target.manager_id} → ${row.target.node_id} · ${offer.installation.bundle_id} · ${offer.bar_spec}`,binding:{route_id:row.route_id,source_ref:offer.source_ref,product_ref:offer.product_ref}})) : []));}).catch(() => {if (!controller.signal.aborted) setNodeInputs([]);});
     return () => controller.abort();
   },[product,contract]);
-  const [applied, setApplied] = useState<MarketSettings>({ ...DEFAULT_MARKET_SETTINGS }), [draft, setDraft] = useState<MarketSettings>({ ...DEFAULT_MARKET_SETTINGS });
+  const [applied, setApplied] = useState<MarketSettings>({ ...DEFAULT_MARKET_SETTINGS, adjusted: seriesAdjusted }), [draft, setDraft] = useState<MarketSettings>({ ...DEFAULT_MARKET_SETTINGS, adjusted: seriesAdjusted });
   const [payload, setPayload] = useState<Row | null>(null), [bars, setBars] = useState<MarketBar[]>([]), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false), [infoOpen, setInfoOpen] = useState(false), [settingsError, setSettingsError] = useState("");
   const [chartExpanded, setChartExpanded] = useState(false);
@@ -36,7 +38,7 @@ export function ProductDetailPage(): React.ReactElement {
     inFlight.current?.abort(); const controller = new AbortController(); inFlight.current = controller;
     setLoading(true); setSettingsError(""); setError("");
     try {
-      const body = priceRequest(product, contract, selection);
+      const body = priceRequest(product, contract, selection, seriesVariant);
       const data = await request("/api/market-data/prices", { method: "POST", body: JSON.stringify(body), signal: controller.signal });
       await loadChartRuntime(); if (controller.signal.aborted) return;
       const nextBars = window.FTPriceChart!.barsOf(data);
@@ -48,8 +50,8 @@ export function ProductDetailPage(): React.ReactElement {
       if (fromSettings) setSettingsError(message); else setError(message);
       notify({ type: "error", code: `market.load:${instance.id}`, message: t("market.loadFailed"), description: message });
     } finally { if (!controller.signal.aborted) setLoading(false); }
-  }, [product, contract, instance.id, t]);
-  useEffect(() => { void load({ ...DEFAULT_MARKET_SETTINGS }); return () => inFlight.current?.abort(); }, [product, contract]);
+  }, [product, contract, seriesVariant, instance.id, t]);
+  useEffect(() => { void load({ ...DEFAULT_MARKET_SETTINGS, adjusted: seriesAdjusted }); return () => inFlight.current?.abort(); }, [product, contract, seriesVariant]);
   useEffect(() => {
     if (!product) return;
     const controller = new AbortController();
@@ -68,8 +70,8 @@ export function ProductDetailPage(): React.ReactElement {
   const openSettings = (): void => { setDraft({ ...applied }); setSettingsError(""); setSettingsOpen(true); };
   const saveSettings = (): void => {
     if (draft.interval === "LIVE" && !live) { setSettingsError(t("market.liveUnavailable")); return; }
-    try { priceRequest(product, contract, draft); } catch { setSettingsError(t("market.invalidRange")); return; }
-    if (payload && JSON.stringify(priceRequest(product, contract, draft)) === JSON.stringify(priceRequest(product, contract, applied))) { setApplied(draft); setSettingsOpen(false); return; }
+    try { priceRequest(product, contract, draft, seriesVariant); } catch { setSettingsError(t("market.invalidRange")); return; }
+    if (payload && JSON.stringify(priceRequest(product, contract, draft, seriesVariant)) === JSON.stringify(priceRequest(product, contract, applied, seriesVariant))) { setApplied(draft); setSettingsOpen(false); return; }
     void load({ ...draft }, true);
   };
   const chart = <div className="tr-market-frame" aria-busy={loading}>
@@ -97,7 +99,7 @@ export function ProductDetailPage(): React.ReactElement {
     {settingsOpen ? <DetailsPanel title={t("market.settings")} onClose={() => { if (!loading) setSettingsOpen(false); }}><div className="tr-market-settings">
       {settingsError ? <Alert type="error" message={settingsError} /> : null}
       <label><span>{t("market.source")}</span><Select aria-label={t("market.source")} value={draft.source} options={[{ value: "", label: t("market.auto") }, ...sources.map((item) => ({ value: item.alias, label: [item.alias, item.freq, item.delivery_mode === "live_stream" ? t("market.live") : ""].filter(Boolean).join(" · ") })), ...nodeInputs.map(({value,label}) => ({value,label}))]} onChange={(value) => { const node = nodeInputs.find(item => item.value === value); setDraft((old) => ({ ...old, source: value, nodeSource: node?.binding, ...(node && old.range === "all" ? {range:"month"} : {}) })); }} /></label>
-      <label><span>{t("market.adjustment")}</span><Select aria-label={t("market.adjustment")} disabled={!!contract || payload?.supports_adjusted === false} value={draft.adjusted ? "adjusted" : "raw"} options={[{ value: "raw", label: t("market.raw") }, { value: "adjusted", label: t("market.adjusted") }]} onChange={(value) => setDraft((old) => ({ ...old, adjusted: value === "adjusted" }))} /></label>
+      <label><span>{t("market.adjustment")}</span><Select aria-label={t("market.adjustment")} disabled={!!contract || !!seriesVariant || payload?.supports_adjusted === false} value={draft.adjusted ? "adjusted" : "raw"} options={[{ value: "raw", label: t("market.raw") }, { value: "adjusted", label: t("market.adjusted") }]} onChange={(value) => setDraft((old) => ({ ...old, adjusted: value === "adjusted" }))} /></label>
       <label><span>{t("market.frequency")}</span><Select aria-label={t("market.frequency")} value={draft.interval} options={[...intervals, ...(live ? ["LIVE"] : [])].map((value) => ({ value, label: t(`market.intervals.${value}`) }))} onChange={(value) => setDraft((old) => ({ ...old, interval: value }))} /></label>
       <label><span>{t("market.range")}</span><Select aria-label={t("market.range")} value={draft.range} options={["day", "month", "year", "ytd", "all", "custom"].map((value) => ({ value, label: t(`market.ranges.${value}`) }))} onChange={(value) => setDraft((old) => ({ ...old, range: value }))} /></label>
       {draft.range === "custom" ? <><label><span>{t("market.start")}</span><input type="date" aria-label={t("market.start")} value={draft.start || ""} onChange={(event) => setDraft((old) => ({ ...old, start: event.target.value }))} /></label><label><span>{t("market.end")}</span><input type="date" aria-label={t("market.end")} value={draft.end || ""} onChange={(event) => setDraft((old) => ({ ...old, end: event.target.value }))} /></label></> : null}

@@ -25,7 +25,7 @@ import {{ReportBranchReader}} from {json.dumps(str(APP / 'src/components/report-
 import {{ReportEditor}} from {json.dumps(str(APP / 'src/components/report-editor.tsx'))};
 import {{ReportMarkdown}} from {json.dumps(str(APP / 'src/components/report-markdown.tsx'))};
 import {json.dumps(str(APP / 'src/i18n.ts'))};
-import {json.dumps(str(ROOT / 'server/manager/web/styles/app.css'))};
+        import {json.dumps(str(ROOT / 'static/vendor/web-app/base.css'))};
 import {json.dumps(str(APP / 'src/shell.css'))};
 function App() {{
   const [revision,setRevision] = useState(0);
@@ -162,7 +162,7 @@ import React from {json.dumps(str(APP / 'node_modules/react/index.js'))};
 import {{createRoot}} from {json.dumps(str(APP / 'node_modules/react-dom/client.js'))};
 import {{LocalResearchDetail}} from {json.dumps(str(APP / 'src/components/local-research-page.tsx'))};
 import {json.dumps(str(APP / 'src/i18n.ts'))};
-import {json.dumps(str(ROOT / 'server/manager/web/styles/app.css'))};
+        import {json.dumps(str(ROOT / 'static/vendor/web-app/base.css'))};
 import {json.dumps(str(APP / 'src/shell.css'))};
 const research={{research_id:'r1',profile_id:'self',title:'本机研究',description:'',updated_at:1}};
 const report={{report_id:'p1',research_id:'r1',profile_id:'self',title:'本机报告',created_at:1}};
@@ -252,7 +252,7 @@ import {{createRoot}} from {json.dumps(str(APP / 'node_modules/react-dom/client.
 import {{localResearchBridge}} from {json.dumps(str(APP / 'src/local-research-bridge.ts'))};
 import {{LocalResearchDetail}} from {json.dumps(str(APP / 'src/components/local-research-page.tsx'))};
 import {json.dumps(str(APP / 'src/i18n.ts'))};
-import {json.dumps(str(ROOT / 'server/manager/web/styles/app.css'))};
+        import {json.dumps(str(ROOT / 'static/vendor/web-app/base.css'))};
 import {json.dumps(str(APP / 'src/shell.css'))};
 const client=localResearchBridge({{webkit:{{messageHandlers:{{tradeResearchLocalResearch:{{postMessage:async (value:unknown)=>
   (await fetch('/rpc',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(value)}})).json()}}}}}}}})!;

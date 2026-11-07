@@ -9,6 +9,24 @@ test("form edits are a lens over the one ExecutionPlan JSON draft",()=>{
  assert.equal(JSON.parse(next.text).run_spec.configuration.analyses.backtest.groups[0].id,"a");
  assert.deepEqual(JSON.parse(next.text).execution,root.execution);assert.equal(next.savedText,draft.savedText);
 });
+test("ExecutionPlan edits preserve multi-group paths, source identities, factors and combinations",()=>{
+ const configuration={schema_version:3,shared:{factors:[{ref:"factor:v2:signal"}]},analyses:{backtest:{
+  groups:[
+   {id:"day",product_path_selection:{paths:["Product/Futures/Day"]},factor_candidate_refs:["factor:v2:signal"],factor_source_selections:[{manager_id:"internal",node_id:"node-a",bundle_id:"Local",member_id:"minute"}]},
+   {id:"night",parentId:"day",product_path_selection:{paths:["Product/Futures/Night"]},factor_candidate_refs:["factor:v2:signal"],factor_source_selections:[{manager_id:"public",node_id:"node-b",bundle_id:"Tiger",member_id:"minute"}]},
+  ],
+  ls_configs:[{id:"spread",longGroupId:"day",shortGroupId:"night"}],
+ }},ui:{}};
+ const root=planFromConfiguration(configuration),draft=createDraft(root,4),view=configurationDraft(draft)!;
+ const edited={...configuration,analyses:{backtest:{...configuration.analyses.backtest,groups:[...configuration.analyses.backtest.groups,{id:"review",product_path_selection:{paths:["Product/Futures/Review"]},factor_candidate_refs:["factor:v2:signal"]}]}}};
+ const next=replaceConfiguration(draft,{...view,text:JSON.stringify(edited)});
+ const saved=JSON.parse(next.text).run_spec.configuration;
+ assert.deepEqual(saved.analyses.backtest.groups,edited.analyses.backtest.groups);
+ assert.deepEqual(saved.analyses.backtest.ls_configs,configuration.analyses.backtest.ls_configs);
+ assert.deepEqual(saved.analyses.backtest.groups.slice(0,2).map((item:any)=>item.factor_source_selections[0]),
+  configuration.analyses.backtest.groups.map((item:any)=>item.factor_source_selections[0]));
+ assert.deepEqual(saved.shared.factors,configuration.shared.factors);
+});
 test("editing configuration invalidates the old automatic target",()=>{
  const root=planFromConfiguration({shared:{},analyses:{backtest:{}},ui:{}});(root.execution as any).resolved={target:{node_id:"old"}};
  (root.execution as any).resolved_ref="old";

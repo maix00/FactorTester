@@ -36,18 +36,18 @@ export function ProductTree({ selection, categoryIds = EMPTY }: {
     if (selecting) value.set("checkbox", "1");
     return value;
   };
-  const convert = (rows: Row[], parent = "", ancestors: string[] = []): Node[] => rows.map(row => {
+  const convert = (rows: Row[], parent = "", ancestors: string[] = [], managerId = manager): Node[] => rows.map(row => {
     const path = String(row.selection_path || row.product_path || row.key), product = !!row.product_name;
     const key = product ? JSON.stringify([parent, String(row.key)]) : String(row.key);
     const label = String(row.title === "Product Lists" ? t("catalog.products") : row.title || row.key);
     const bindings = Array.isArray(row.source_bindings) ? row.source_bindings : [];
     const sourceText = bindings.length ? bindings.map((binding: Row) => [
-      sourceInstallationLabel(String(binding.manager_id || binding.installation?.authority || ""), binding.installation || binding),
+      sourceInstallationLabel(String(binding.manager_id || managerId || binding.installation?.authority || ""), binding.installation || binding),
       binding.member_id, binding.source_product_ref,
     ].filter(Boolean).join(" · ")).join("\n") : (row.source_ids || []).join(" · ");
     return { key, path, ancestors, raw: row, isLeaf: !row.lazy && !row.children?.length,
       title: <span className="tr-product-tree-label"><span title={String(row.desc || label)}>{label}</span>{sourceText ? <Tooltip title={<span className="tr-product-tree-sources">{bindings.length ? sourceText : `${t("productSelection.catalogSources")}\n${sourceText}`}</span>}><InfoCircleOutlined aria-label={t("productSelection.sources")} /></Tooltip> : null}</span>,
-      ...(row.children?.length ? { children: convert(row.children, key, [...ancestors, path]) } : {}) };
+      ...(row.children?.length ? { children: convert(row.children, key, [...ancestors, path], managerId) } : {}) };
   });
   const pager = (path: string, result: Row, action: (page: number) => void): Node => ({
     key: JSON.stringify([path, "pagination"]), path: "", ancestors: [], raw: {}, isLeaf: true, pager: true, selectable: false, checkable: false,
@@ -67,8 +67,9 @@ export function ProductTree({ selection, categoryIds = EMPTY }: {
       if (query) { value.delete("refresh"); value.set("scope", "catalog"); value.set("query", query); value.set("page", "1"); value.set("limit", "50"); }
       const result = await request(`/api/product-library/${query ? "contract-tree" : "tree"}${value.size ? `?${value}` : ""}`, { signal: controller.signal });
       if (controller.signal.aborted) return;
-      setManager(String(result.server_id || ""));
-      const rows = convert(query ? result.nodes || [] : result.tree || []);
+      const managerId = String(result.server_id || "");
+      setManager(managerId);
+      const rows = convert(query ? result.nodes || [] : result.tree || [], "", [], managerId);
       if (query && result.total > 50) rows.push(pager("search", result, page => void searchPage(page, controller.signal)));
       setNodes(rows);
     };
@@ -85,7 +86,7 @@ export function ProductTree({ selection, categoryIds = EMPTY }: {
     try {
       const result = await request(`/api/product-library/contract-tree?${value}`, { signal: ticket.signal });
       if (signal.aborted || ticket.signal.aborted) return;
-      const next = convert(result.nodes || []); next.push(pager("search", result, p => void searchPage(p, signal))); setNodes(next);
+      const next = convert(result.nodes || [], "", [], String(result.server_id || manager)); next.push(pager("search", result, p => void searchPage(p, signal))); setNodes(next);
     } catch (reason) { if (!signal.aborted && !ticket.signal.aborted) setError((reason as Error).message); }
     finally { signal.removeEventListener("abort", abort); if (!signal.aborted && !ticket.signal.aborted) setLoading(false); }
   };
@@ -96,7 +97,7 @@ export function ProductTree({ selection, categoryIds = EMPTY }: {
     value.set("path", String(node.raw.key)); value.set("page", String(page)); value.set("limit", "50");
     const task = request(`/api/product-library/contract-tree?${value}`, { signal }).then(result => {
       if (signal?.aborted) return;
-      setError(""); const next = convert(result.nodes || [], node.key, [...node.ancestors, node.path]);
+      setError(""); const next = convert(result.nodes || [], node.key, [...node.ancestors, node.path], String(result.server_id || manager));
       if (result.total > 50) next.push(pager(node.key, result, p => void load(node, p).catch(() => undefined)));
       branches.current.delete(node.key); branches.current.set(node.key, true);
       const evicted = new Set<string>();
@@ -136,7 +137,12 @@ export function ProductTree({ selection, categoryIds = EMPTY }: {
         const paths = model.toggle(info.node.path, info.checked, info.node.ancestors, current.multiple !== false);
         latest.current = { ...current, paths }; current.onChange(paths);
       } }}
-      onSelect={(_, info) => { const row = info.node.raw; if (!selecting && row.product_name) instance.open("product-detail", { productName: String(row.product_name), productTitle: String(row.desc || row.product_name), ...(row.contract_uid ? { contractUid: String(row.contract_uid) } : {}) }); }}
+      onSelect={(_, info) => { const row = info.node.raw; if (!selecting && row.product_name) instance.open("product-detail", {
+        productName: String(row.underlying_product_name || row.product_name),
+        productTitle: String(row.desc || row.product_name),
+        ...(row.series_variant ? { productSeriesVariant: String(row.series_variant) } : {}),
+        ...(row.contract_uid ? { contractUid: String(row.contract_uid) } : {}),
+      }); }}
     />}</Spin>
   </section>;
 }

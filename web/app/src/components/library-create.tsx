@@ -10,6 +10,7 @@ import {notify} from "../notifications/core.ts";
 import { DetailsCancelButton, DetailsPanel } from "./details-panel.tsx";
 import { useCompactLayout } from "../configuration/layout.ts";
 import type { JSONObject } from "../configuration/draft.ts";
+import { FactorFormulaPreview } from "./formula-preview.tsx";
 
 export function LibraryCreate({ kind, onCreated, onCancel, strategy, factor, embedded=false }: { embedded?:boolean; factor?:JSONObject; strategy?: JSONObject; kind: "factor" | "strategy"; onCreated: (value: JSONObject) => void; onCancel: () => void }): React.ReactElement {
   const { t } = useTranslation();
@@ -23,6 +24,12 @@ export function LibraryCreate({ kind, onCreated, onCancel, strategy, factor, emb
   const [parametersPending,setParametersPending]=useState(false);
   const [jsonMode,setJsonMode]=useState(false);
   const selectedFamily=families.find(row=>familyConfigurationKey(row)===family);
+  const factorFamilyFingerprint=String(factor?.family_formula_fingerprint||((factor?.identity||{}) as JSONObject).family_formula_fingerprint||"");
+  const selectedFamilyFingerprint=String(selectedFamily?.family_formula_fingerprint||"");
+  const previewFamily=factor
+    ? (typeof factor.math_expr==="string"&&factor.math_expr.trim()?factor
+      : selectedFamily&&(!factorFamilyFingerprint||factorFamilyFingerprint===selectedFamilyFingerprint)?selectedFamily:undefined)
+    : selectedFamily;
   const definitions=(factor?.parameter_definitions||selectedFamily?.parameter_definitions||selectedFamily?.params||[]) as JSONObject[];
   let parameterValues:JSONObject={};let validParameters=true;try{parameterValues=JSON.parse(params);validParameters=!!parameterValues&&typeof parameterValues==="object"&&!Array.isArray(parameterValues);}catch{validParameters=false;}
   const [busy, setBusy] = useState(false);const pending=useRef(false);
@@ -62,6 +69,7 @@ export function LibraryCreate({ kind, onCreated, onCancel, strategy, factor, emb
       {kind === "strategy" ? <><Form.Item label={t("library.description")}><Input.TextArea aria-label={t("library.description")} value={description} onChange={(event) => setDescription(event.target.value)} /></Form.Item><Form.Item label={t("library.visibility")}><Select aria-label={t("library.visibility")} value={visibility} onChange={setVisibility} options={["private", "shared", "public"].map((value) => ({ value, label: t(`strategyDetail.visibility.${value}`) }))} /></Form.Item></> : null}
       {kind==="factor"&&definitions.length?<div className="tr-inline-actions"><Switch checked={jsonMode||!validParameters} onChange={setJsonMode} aria-label={t("editor.jsonParameters")}/><span>{t("editor.jsonParameters")}</span></div>:null}
       {kind==="factor"&&definitions.length&&!jsonMode&&validParameters?<FactorParameters definitions={definitions} values={parameterValues} disabled={busy} onPendingChange={setParametersPending} onChange={values=>setParams(JSON.stringify(values,null,2))}/>:<Form.Item label={t(kind === "strategy" ? "editor.requirements" : "editor.parameters")}><Input.TextArea aria-label={t("editor.parameters")} className="tr-source-input" autoSize={{ minRows: 5 }} value={params} onChange={(event) => setParams(event.target.value)} /></Form.Item>}
+      {kind==="factor"&&validParameters&&previewFamily&&typeof previewFamily.math_expr==="string"&&previewFamily.math_expr.trim()?<FactorFormulaPreview factor={previewFamily} values={parameterValues}/>:null}
       <div className="tr-inline-actions"><Button type="primary" aria-label={t("configuration.save")} aria-busy={busy} loading={busy} disabled={busy||parametersPending||(kind === "strategy" ? !name || !source : !family)} onClick={() => void save()}>{t("configuration.save")}</Button><DetailsCancelButton disabled={busy} closePanel={mobile && !strategy && !factor} onCancel={onCancel}/></div>
     </Form>
   </div>;

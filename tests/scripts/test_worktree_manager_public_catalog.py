@@ -392,7 +392,7 @@ def test_visitor_can_read_public_price_series_but_not_internal_product_prices(
 def test_visitor_can_load_test_workbench_without_account_session(
     tmp_path, monkeypatch,
 ):
-    """Anonymous visitor capability is sufficient for the test editor shell."""
+    """Anonymous visitor capability can load the React authoring contract."""
     monkeypatch.setenv("FACTORTESTER_REQUIRE_LOGIN_FOR_UI", "1")
     monkeypatch.setenv("FACTORTESTER_REQUIRE_DEVICE_AUTH", "1")
     monkeypatch.setenv("FACTORTESTER_PUBLIC_SERVER", "1")
@@ -411,17 +411,17 @@ def test_visitor_can_load_test_workbench_without_account_session(
 
     with running_manager(state) as base_url:
         with urlopen(Request(
-            f"{base_url}/api/test-authoring/modules/group_test/summary",
+            f"{base_url}/api/test-authoring/configuration-schema?locale=zh",
             headers=headers,
         )) as response:
-            settings = json.loads(response.read())
+            schema = json.loads(response.read())
         with urlopen(Request(
             f"{base_url}/api/test-authoring/workspace-summaries",
             headers=headers,
         )) as response:
             workspaces = json.loads(response.read())
 
-    assert settings["success"] is True
-    assert settings["application"] == "group_test"
-    assert any(settings["tab_lists"].values())
+    assert schema["success"] is True
+    assert schema["configuration_schema_version"] == 3
+    assert schema["schema"]["type"] == "object"
     assert workspaces == {"success": True, "workspaces": []}

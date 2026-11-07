@@ -14,9 +14,9 @@ let ready: Promise<void> | undefined;
 export function loadChartRuntime(): Promise<void> {
   if (!ready) ready = (async () => {
     // Reuse the existing codec and renderer; do not fork OHLC parsing or zoom.
-    if (!window.FTPriceChart) await loadScript("/research-static/core/price-chart.js");
-    if (!(window as Window & { LightweightCharts?: unknown }).LightweightCharts) await loadScript("/research-static/vendor/lightweight-charts/lightweight-charts.standalone.production.js");
-    if (!window.FTChartWorkbench) await loadScript("/research-static/vendor/chart-workbench/chart-workbench.js");
+    if (!window.FTPriceChart) await loadScript("/compat-static/core/price-chart.js");
+    if (!(window as Window & { LightweightCharts?: unknown }).LightweightCharts) await loadScript("/app-static/vendor/lightweight-charts/lightweight-charts.standalone.production.js");
+    if (!window.FTChartWorkbench) await loadScript("/app-static/vendor/chart-workbench/chart-workbench.js");
     if (!window.FTPriceChart || !window.FTChartWorkbench) throw new Error("Chart runtime unavailable");
   })().catch((reason) => { ready = undefined; throw reason; });
   return ready;

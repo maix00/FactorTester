@@ -12,7 +12,7 @@ global.window = {FTStaticLoader: {async loadGroups(groups) {
   assert.deepEqual(groups, ['help-popover']);
   window.FTHelp = {registerLoader() {}, create() {return {click() {opens += 1;}, focus() {}};}};
 }}};
-vm.runInThisContext(fs.readFileSync('server/manager/web/core/help-launcher.js', 'utf8'));
+vm.runInThisContext(fs.readFileSync('static/vendor/web-app/compat/core/help-launcher.js', 'utf8'));
 (async () => {
   const one = window.FTHelp.create('first');
   const two = window.FTHelp.create('second');

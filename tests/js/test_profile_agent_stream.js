@@ -8,7 +8,7 @@ global.document = {documentElement: {lang: 'zh-Hans'}};
 global.navigator = {language: 'zh-Hans'};
 
 const protocolSource = fs.readFileSync(
-  path.resolve(__dirname, '../../server/manager/web/profile/chatkit-protocol.js'),
+  path.resolve(__dirname, '../../static/vendor/web-app/compat/profile/chatkit-protocol.js'),
   'utf8',
 );
 vm.runInThisContext(protocolSource, {filename: 'chatkit-protocol.js'});
@@ -96,13 +96,13 @@ global.EventSource = class {
 };
 
 const source = fs.readFileSync(
-  path.resolve(__dirname, '../../server/manager/web/profile/chatkit-event-source.js'),
+  path.resolve(__dirname, '../../static/vendor/web-app/compat/profile/chatkit-event-source.js'),
   'utf8',
 );
 vm.runInThisContext(source, {filename: 'chatkit-event-source.js'});
 
 const streamSource = fs.readFileSync(
-  path.resolve(__dirname, '../../server/manager/web/profile/chatkit-stream.js'),
+  path.resolve(__dirname, '../../static/vendor/web-app/compat/profile/chatkit-stream.js'),
   'utf8',
 );
 vm.runInThisContext(streamSource, {filename: 'chatkit-stream.js'});

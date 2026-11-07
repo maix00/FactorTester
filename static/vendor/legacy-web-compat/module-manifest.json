@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "group_bundles": false,
+  "group_set_bundles": false,
+  "groups": {
+    "core": [
+      "core/i18n.js",
+      "core/icons.js",
+      "core/hover-tooltip.js",
+      "core/help-launcher.js",
+      "core/page-state.js",
+      "core/test-type-registry.js",
+      "core/factor-param-contract.js",
+      "app/route-presentation.js",
+      "core/shared-ui.js"
+    ],
+    "profile-agent-chat": [
+      "profile/agent-runtime-controls.js",
+      "profile/chatkit-protocol.js",
+      "profile/chatkit-conversations.js",
+      "profile/chatkit-event-source.js",
+      "profile/chatkit-stream.js",
+      "profile/chatkit-adapter.js",
+      "profile/xpert-transport.js",
+      "profile/agent-chat.js"
+    ]
+  },
+  "group_dependencies": {
+    "core": [],
+    "profile-agent-chat": ["core"]
+  },
+  "group_styles": {}
+}

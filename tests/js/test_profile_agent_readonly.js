@@ -15,7 +15,7 @@ for (const file of [
 ]) {
   vm.runInThisContext(
     fs.readFileSync(
-      path.resolve(__dirname, "../../server/manager/web/profile", file),
+      path.resolve(__dirname, "../../static/vendor/web-app/compat/profile", file),
       "utf8",
     ),
     {filename: file},
