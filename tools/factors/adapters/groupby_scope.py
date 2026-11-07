@@ -1,9 +1,11 @@
 """TradeResearch host-context adapters for Alpha scope aggregation nodes."""
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import Any
 
-from alpha.factor import DEFAULT_NAN_POLICY, NanPolicy, PartitionSemantics
+from alpha.factor import (
+    DEFAULT_NAN_POLICY, GROUPED_AGGREGATIONS, NanPolicy, PartitionSemantics,
+)
 from alpha.factor.annotations import copy_annotation
 from alpha.factor.scope import (
     GroupByScopeExpr as AlphaGroupByScopeExpr,
@@ -24,10 +26,7 @@ class GroupByScopeExprAdapter(FactorExpr):
     operand shape.
     """
 
-    _AGGREGATIONS: ClassVar[frozenset[str]] = frozenset({
-        "mean", "std", "var", "min", "max", "sum", "median", "mad", "quantile",
-        "argmax", "argmin",
-    })
+    _AGGREGATIONS = GROUPED_AGGREGATIONS
 
     def __init__(
         self,
