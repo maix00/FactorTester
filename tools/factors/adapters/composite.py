@@ -31,11 +31,6 @@ class CompositeExprAdapter(FactorExpr, AlphaCompositeExpr):
         return f"{self.op.upper()}_{'_'.join(aliases)}"
 
 
-# Transitional import alias. Runtime construction uses CompositeExprAdapter;
-# remove once persisted expression readers no longer import this old symbol.
-CompositeExpr = CompositeExprAdapter
-
-
 def expr_max(*exprs: FactorExpr) -> FactorExpr:
     """多元逐元素最大值。"""
     if len(exprs) == 0:
@@ -52,3 +47,6 @@ def expr_min(*exprs: FactorExpr) -> FactorExpr:
     if len(exprs) == 1:
         return exprs[0]
     return CompositeExprAdapter('min', *exprs)
+
+
+__all__ = ["CompositeExprAdapter", "expr_max", "expr_min"]

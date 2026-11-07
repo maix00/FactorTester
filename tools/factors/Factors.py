@@ -15,7 +15,7 @@ from __future__ import annotations
 #   - 持有 _resolved_expr（纯表达式树）+ signal_freq + is_reversed
 #   - calc() 时现场 evaluate → SignalAlign（信号对齐）→ 取反
 #   - evaluate() 直接返回 source_table（不走表达式求值，已缓存）
-#   - 运算符重载（+, -, *, / 等）来自 FactorExpr，返回 CompositeExpr
+#   - 运算符节点由 Alpha 提供，宿主上下文由 CompositeExprAdapter 绑定
 #
 # 数据存储：
 #   - _resolved_expr : 已解析的纯表达式树（无 ParamRef）
@@ -210,7 +210,7 @@ class Factor(UniqueNameObject, FactorExpr):
         return instance
     
     # __eq__/__hash__ 继承自 UniqueNameObject（按 name 比较/哈希）。
-    # 显式覆盖是为了阻断 FactorExpr.__eq__（返回 CompositeExpr 会破坏 dict key 协议）。
+    # 显式覆盖是为了阻断 FactorExpr.__eq__（返回表达式节点会破坏 dict key 协议）。
     # UniqueNameObject 已提供正确行为，无需额外 bridge。
 
     def _structural_key(self) -> tuple:
@@ -219,7 +219,7 @@ class Factor(UniqueNameObject, FactorExpr):
 
     def __getattr__(self, item):
         # 内部属性不可代理，避免 __new__ 中 hasattr() 调用触发的无限递归
-        # __eq__/__hash__ 不可代理 — FactorExpr.__eq__ 返回 CompositeExpr 破坏 dict key 协议
+        # __eq__/__hash__ 不可代理 — FactorExpr.__eq__ 返回表达式节点会破坏 dict key 协议
         if item in ('_expr', '_initialized', '_func_expr', '_source_expr', '_data',
                      '_source_data', '__eq__', '__hash__'):
             raise AttributeError(item)

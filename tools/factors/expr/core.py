@@ -72,7 +72,7 @@ def _lazy():
             'ConstExpr': ConstExpr,
             'ColumnRef': ColumnRef,
             'ParamRef': ParamRef,
-            'CompositeExpr': CompositeExprAdapter,
+            'CompositeExprAdapter': CompositeExprAdapter,
             'RollingExpr': RollingExpr,
             'RollingExprAdapter': RollingExprAdapter,
             'ShiftOp': ShiftOp,
@@ -417,43 +417,43 @@ class FactorExpr(AlphaFactorExpr):
         """收集表达式树中的所有 ConstExpr 叶子节点"""
         return self.get_ref_types(_lazy()['ConstExpr'])
 
-    # ── 运算符重载：自动构建 CompositeExpr ──
+    # ── 运算符重载：构建 Alpha 算子并绑定宿主上下文 ──
 
     @factor_workspace
     def __add__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('add', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('add', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def __radd__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('add', _lazy()['_to_expr'](other), self)
+        return _lazy()['CompositeExprAdapter']('add', _lazy()['_to_expr'](other), self)
 
     @factor_workspace
     def __sub__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('sub', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('sub', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def __rsub__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('sub', _lazy()['_to_expr'](other), self)
+        return _lazy()['CompositeExprAdapter']('sub', _lazy()['_to_expr'](other), self)
 
     @factor_workspace
     def __mul__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('mul', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('mul', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def __rmul__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('mul', _lazy()['_to_expr'](other), self)
+        return _lazy()['CompositeExprAdapter']('mul', _lazy()['_to_expr'](other), self)
 
     @factor_workspace
     def __truediv__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('div', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('div', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def __rtruediv__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('div', _lazy()['_to_expr'](other), self)
+        return _lazy()['CompositeExprAdapter']('div', _lazy()['_to_expr'](other), self)
 
     @factor_workspace
     def __neg__(self) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('neg', self)
+        return _lazy()['CompositeExprAdapter']('neg', self)
 
     @factor_workspace
     def __pos__(self) -> 'FactorExpr':
@@ -461,58 +461,58 @@ class FactorExpr(AlphaFactorExpr):
 
     @factor_workspace
     def __abs__(self) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('abs', self)
+        return _lazy()['CompositeExprAdapter']('abs', self)
 
     @factor_workspace
     def __gt__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('gt', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('gt', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def __lt__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('lt', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('lt', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def __ge__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('ge', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('ge', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def __le__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('le', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('le', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def __eq__(self, other: Any) -> 'FactorExpr':  # type: ignore[override]
-        return _lazy()['CompositeExpr']('eq', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('eq', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def __ne__(self, other: Any) -> 'FactorExpr':  # type: ignore[override]
-        return _lazy()['CompositeExpr']('ne', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('ne', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def __and__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('and', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('and', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def __or__(self, other: Any) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('or', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('or', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def __invert__(self) -> 'FactorExpr':
-        return _lazy()['CompositeExpr']('not', self)
+        return _lazy()['CompositeExprAdapter']('not', self)
 
     @factor_workspace
     def __pow__(self, other: Any) -> 'FactorExpr':
         """幂运算：self ** other。"""
-        return _lazy()['CompositeExpr']('pow', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('pow', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def max(self, other: Any) -> 'FactorExpr':
         """逐元素最大值：max(self, other)。"""
-        return _lazy()['CompositeExpr']('bimax', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('bimax', self, _lazy()['_to_expr'](other))
 
     @factor_workspace
     def min(self, other: Any) -> 'FactorExpr':
         """逐元素最小值：min(self, other)。"""
-        return _lazy()['CompositeExpr']('bimin', self, _lazy()['_to_expr'](other))
+        return _lazy()['CompositeExprAdapter']('bimin', self, _lazy()['_to_expr'](other))
 
     # ── 便利方法：时序算子 ──
 
@@ -689,27 +689,27 @@ class FactorExpr(AlphaFactorExpr):
     @factor_workspace
     def log(self) -> 'FactorExpr':
         """自然对数。"""
-        return _lazy()['CompositeExpr']('log', self)
+        return _lazy()['CompositeExprAdapter']('log', self)
 
     @factor_workspace
     def sign(self) -> 'FactorExpr':
         """符号函数：+1, -1, 0。"""
-        return _lazy()['CompositeExpr']('sign', self)
+        return _lazy()['CompositeExprAdapter']('sign', self)
 
     @factor_workspace
     def abs(self) -> 'FactorExpr':
         """绝对值。"""
-        return _lazy()['CompositeExpr']('abs', self)
+        return _lazy()['CompositeExprAdapter']('abs', self)
 
     @factor_workspace
     def sqrt(self) -> 'FactorExpr':
         """平方根。"""
-        return _lazy()['CompositeExpr']('sqrt', self)
+        return _lazy()['CompositeExprAdapter']('sqrt', self)
 
     @factor_workspace
     def tanh(self) -> 'FactorExpr':
         """逐元素双曲正切，将有限输入平滑压缩到 (-1, 1)。"""
-        return _lazy()['CompositeExpr']('tanh', self)
+        return _lazy()['CompositeExprAdapter']('tanh', self)
 
     @factor_workspace
     def where(self, condition: Any, other: Any = np.nan) -> 'FactorExpr':
@@ -721,7 +721,7 @@ class FactorExpr(AlphaFactorExpr):
     @factor_workspace
     def neg(self) -> 'FactorExpr':
         """取负。"""
-        return _lazy()['CompositeExpr']('neg', self)
+        return _lazy()['CompositeExprAdapter']('neg', self)
 
     # Cross-sectional construction and semantics live in Alpha. The host
     # wrapper only supplies its evaluation context to the compiled Rust plan.

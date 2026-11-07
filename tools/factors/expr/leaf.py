@@ -471,8 +471,7 @@ class ConstExpr(FactorExpr, AlphaConstExpr):
     """
     常量表达式 — 标量、固定值或窗口/位移参数的叶子节点。
 
-    当 value 是 int/float/ndarray 时 → 参与表达式运算，evaluate() 返回 self
-    （由 CompositeExpr._apply_op 提取 .value 后内联处理）。
+    当 value 是 int/float/ndarray 时 → 参与 Alpha 表达式的 Rust 运算计划。
 
     当 value 是 pd.Timedelta/DataFreq 时 → 窗口/位移参数，
     evaluate() 直接返回 bar 数（int）。
