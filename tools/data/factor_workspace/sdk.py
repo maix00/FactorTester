@@ -196,7 +196,6 @@ AUTHOR_SDK_MODULES = (
         + "def scope_bars(window: Any) -> Any: ...\n"
         + "def scope_session(*, gap: str = ...) -> Any: ...\n"
         + "def scope_trading_day() -> Any: ...\n"
-        + "def signal_align(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
         + "def _to_expr(value: Any) -> FactorExpr: ...\n\n"
         + "OPEN: ColumnRef\nHIGH: ColumnRef\nLOW: ColumnRef\nCLOSE: ColumnRef\n"
         + "VOLUME: ColumnRef\nTURNOVER: ColumnRef\nOPEN_INTEREST: ColumnRef\n"

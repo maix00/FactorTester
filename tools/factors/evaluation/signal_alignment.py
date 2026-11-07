@@ -1,7 +1,4 @@
-# =============================================================================
-# tools/factors/expr/signal_align.py
-# 因子表达式系统 — 从 FactorExpr.py 拆分
-# =============================================================================
+"""Align historical frames to the signal timestamps selected for a run."""
 from __future__ import annotations
 
 import numpy as np
@@ -16,11 +13,6 @@ from tools.data.types import DataFreq
 
 if TYPE_CHECKING:
     pass
-
-
-from alpha.factor.annotations import copy_annotation
-
-from .core import FactorExpr
 
 
 class _IndexLevelFreq(NamedTuple):

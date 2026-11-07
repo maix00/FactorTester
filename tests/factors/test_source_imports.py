@@ -100,8 +100,10 @@ def test_signal_alignment_operator_lives_in_adapter_layer() -> None:
     import importlib
 
     from tools.factors.adapters.signal_align import SignalAlign
-    from tools.factors.expr import signal_align
+    from tools.factors.evaluation.signal_alignment import signal_align
 
     assert SignalAlign.__module__ == "tools.factors.adapters.signal_align"
-    assert not hasattr(importlib.import_module("tools.factors.expr.signal_align"), "SignalAlign")
+    assert importlib.util.find_spec("tools.factors.expr.signal_align") is None
+    assert importlib.util.find_spec("tools.factors.evaluation.signal_alignment") is not None
+    assert not hasattr(importlib.import_module("tools.factors.evaluation.signal_alignment"), "SignalAlign")
     assert callable(signal_align)

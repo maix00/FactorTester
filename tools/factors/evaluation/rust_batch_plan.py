@@ -30,7 +30,7 @@ from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.adapters.bar_search import BarSinceOp, BarDistanceOp, ScopeLengthDefault
 from tools.factors.adapters.lookback_scope import BarCountScope, TradingDayScope, SessionScope
 from tools.factors.adapters.signal_align import SignalAlign
-from tools.factors.expr.signal_align import _index_level_freqs, _named_time_index
+from tools.factors.evaluation.signal_alignment import _index_level_freqs, _named_time_index
 from tools.factors.adapters.term_structure import TermStructureOp
 
 

@@ -56,7 +56,7 @@ def test_observed_sampling_does_not_treat_a_market_break_as_bars():
 
 def test_observed_clock_selection_matches_signal_align_without_gap_reset():
     import pandas as pd
-    from tools.factors.expr.signal_align import signal_align
+    from tools.factors.evaluation.signal_alignment import signal_align
     from tests.benchmarks.verify_paper_factor_values import sample_signal
 
     index = pd.DatetimeIndex(
@@ -73,7 +73,7 @@ def test_observed_clock_selection_matches_signal_align_without_gap_reset():
 
 def test_gap_reset_changes_observed_signal_phase():
     import pandas as pd
-    from tools.factors.expr.signal_align import signal_align
+    from tools.factors.evaluation.signal_alignment import signal_align
 
     index = pd.DatetimeIndex(
         list(pd.date_range('2025-01-02 09:01', periods=20, freq='min'))
