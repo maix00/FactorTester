@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from tools.parameters.Parameter import Parameter
     from .leaf import ConstExpr, ColumnRef
     from .rolling import RollingExpr, RollingOp
-    from .shift import ShiftOp
+    from tools.factors.adapters.shift import ShiftOp
     from .cross_sectional import CrossSectionalOp
     from .timeline import PanelTimeline
 
@@ -63,7 +63,7 @@ def _lazy():
         from .leaf import _to_expr, ConstExpr, ColumnRef, ParamRef
         from .composite import CompositeExpr
         from .rolling import RollingExpr, RollingOp
-        from .shift import ShiftOp
+        from tools.factors.adapters.shift import ShiftOp
         from .cross_sectional import CrossSectionalOp
         _LAZY = {
             '_to_expr': _to_expr,

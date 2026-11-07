@@ -18,6 +18,7 @@ from alpha.factor import (
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
+from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.expr.core import semantic_structural_key
 from tools.factors.expr import (
     ColumnRef,
@@ -28,7 +29,6 @@ from tools.factors.expr import (
     ParamRef,
     RollingOp,
     SignalAlign,
-    ShiftOp,
     CrossSectionalOp,
     where,
 )
@@ -37,7 +37,7 @@ from tools.parameters import FactorParam, WindowParam
 
 def _expr(seed: int = 1):
     base = ColumnRef(DataColumn.CLOSE)
-    shifted = ShiftOp("shift", ConstExpr(1), base)
+    shifted = HostShiftOp("shift", ConstExpr(1), base)
     rolled = RollingOp("rolling_mean", ConstExpr(5), shifted)
     return rolled if seed == 1 else CompositeExpr("mul", rolled, ConstExpr(seed))
 
@@ -75,7 +75,7 @@ def test_trade_research_composite_is_an_alpha_node_with_local_identity():
 
 def test_trade_research_shift_is_an_alpha_node_and_resolves_period_input():
     period = FactorParam("ShiftPeriod", default_value=1)
-    expression = ShiftOp(
+    expression = HostShiftOp(
         "shift", ParamRef(period), ColumnRef(DataColumn.CLOSE),
     )
 
@@ -103,7 +103,7 @@ def test_trade_research_shift_factory_delegates_node_creation_to_alpha(monkeypat
     assert len(calls) == 1
     assert calls[0][0] is base
     assert calls[0][1] is expression.periods
-    assert isinstance(expression, ShiftOp)
+    assert isinstance(expression, HostShiftOp)
     assert isinstance(expression, AlphaShiftOp)
 
 

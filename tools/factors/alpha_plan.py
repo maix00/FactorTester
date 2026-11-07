@@ -10,7 +10,8 @@ import json
 import pandas as pd
 from alpha.factor import (
     POINTWISE_OPS, CompositeExpr as AlphaCompositeExpr,
-    ConstExpr as AlphaConstExpr, MatchValueRef, WhereOp as AlphaWhereOp,
+    ConstExpr as AlphaConstExpr, MatchValueRef, ShiftOp as AlphaShiftOp,
+    WhereOp as AlphaWhereOp,
 )
 
 from typing import Any
@@ -27,7 +28,7 @@ from tools.factors.expr.leaf import (
 )
 from tools.factors.expr.lookback_scope import BarCountScope, SessionScope, TradingDayScope
 from tools.factors.expr.rolling import IntervalBarsExpr, RollingOp, WindowBarsExpr, _resolve_windows
-from tools.factors.expr.shift import ShiftOp
+from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.expr.term_structure import TermStructureOp
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
 from tools.factors.expr.signal_align import SignalAlign
@@ -561,7 +562,7 @@ def alpha_plan_spec(
                 node = {"kind": "binary", "op": expr.op, "left": children[0], "right": children[1]}
             else:
                 return None
-        elif isinstance(expr, ShiftOp):
+        elif isinstance(expr, (HostShiftOp, AlphaShiftOp)):
             periods = expr.periods
             if not isinstance(periods, ConstExpr):
                 return None

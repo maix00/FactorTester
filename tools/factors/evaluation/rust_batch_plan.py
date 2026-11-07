@@ -14,14 +14,15 @@ import pandas as pd
 from tools.data.types import DataColumnRef, DataFreq, finest_index
 from alpha.factor import (
     POINTWISE_OPS, CompositeExpr as AlphaCompositeExpr,
-    ConstExpr as AlphaConstExpr, MatchValueRef, WhereOp as AlphaWhereOp,
+    ConstExpr as AlphaConstExpr, MatchValueRef, ShiftOp as AlphaShiftOp,
+    WhereOp as AlphaWhereOp,
 )
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnAdjustmentExpr, ColumnRef, ConstExpr, CategoryBoolRef
 from tools.factors.expr.composite import CompositeExpr
 from tools.factors.expr.rolling import RollingOp, WindowBarsExpr, IntervalBarsExpr, _resolve_windows
-from tools.factors.expr.shift import ShiftOp
+from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.expr.groupby_scope import GroupByScopeOp
 from tools.factors.expr.cross_sectional import CrossSectionalOp
 from tools.factors.expr.bar_search import BarSinceOp, BarDistanceOp, ScopeLengthDefault
@@ -624,7 +625,7 @@ class _PlanBuilder:
                               [self.align(c, grid) for c in children], categories,
                               [priority[p] for p in self.products], grid=grid, signal=signal,
                               columns=('IC',) if expr.op in {'cs_corr', 'cs_spearman'} else self.products)
-        elif isinstance(expr, ShiftOp):
+        elif isinstance(expr, (HostShiftOp, AlphaShiftOp)):
             child = self.build(expr.operand)
             period_value = expr.periods.value
             window_products = [product for product in self.products if product in child.columns]
@@ -779,7 +780,7 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, RollingOp, WindowBarsExpr, IntervalBarsExpr, CompositeExpr, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, ShiftOp,
+_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, RollingOp, WindowBarsExpr, IntervalBarsExpr, CompositeExpr, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
                    GroupByScopeOp, BarSinceOp, BarDistanceOp, CrossSectionalOp,
                    SignalAlign, CategoryBoolRef, MatchValueRef, ScopeLengthDefault,
                    TermStructureOp)

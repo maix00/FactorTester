@@ -176,7 +176,6 @@ AUTHOR_SDK_MODULES = (
         + "class CompositeExpr(FactorExpr): ...\n"
         + "class ColumnAdjustmentExpr(FactorExpr): ...\n"
         + "class WindowBarsExpr(FactorExpr): ...\n"
-        + "class ShiftOp(FactorExpr): ...\n"
         + "class CrossSectionalOp(FactorExpr): ...\n"
         + "class TermStructureOp(FactorExpr): ...\n"
         + "class SignalAlign(FactorExpr): ...\n\n"
@@ -239,7 +238,6 @@ AUTHOR_SDK_MODULES = (
             "    def corr(self, other: Any) -> FactorExpr: ...\n"
             "    def cov(self, other: Any) -> FactorExpr: ...\n"
             "RollingOp: TypeAlias = FactorExpr\n"
-            "ShiftOp: TypeAlias = FactorExpr\n"
             "CrossSectionalOp: TypeAlias = FactorExpr\n"
         ),
     ),

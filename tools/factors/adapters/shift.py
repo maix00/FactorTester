@@ -2,8 +2,8 @@
 
 from alpha.factor import ShiftOp as AlphaShiftOp
 
-from .core import FactorExpr
-from .leaf import ConstExpr, _to_expr
+from tools.factors.expr.core import FactorExpr
+from tools.factors.expr.leaf import ConstExpr, _to_expr
 from alpha.factor.latex_formatters import (
     _is_zero_shift_period,
     _strip_latex_time_subscript,

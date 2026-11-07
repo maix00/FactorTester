@@ -6,7 +6,7 @@ import pytest
 
 from tools.data.types import DataFreq
 from tools.factors.expr import ConstExpr, FactorExpr, build_panel_timeline
-from tools.factors.expr.shift import ShiftOp
+from tools.factors.adapters.shift import ShiftOp
 from tools.factors.expr.rolling import RollingExpr
 
 
