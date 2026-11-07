@@ -183,13 +183,21 @@ def test_plan_supports_unary_and_shift_nodes():
     np.testing.assert_allclose(outputs[1]['A'].to_numpy(), expected)
 
 
-def test_plan_supports_bar_count_scope():
+def test_plan_supports_bar_count_scope(monkeypatch):
     from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
     from tools.factors.adapters.lookback_scope import scope_bars
 
     values = np.arange(20, dtype=float)
     close = ColumnRef(DataColumn.CLOSE)
     expression = GroupByScopeExprAdapter(scope_bars(3), close).mean()
+
+    def reject_host_builder(*args, **kwargs):
+        raise AssertionError("host group-scope plan builder was used")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_host_builder,
+    )
     outputs = evaluate_rust_plan([expression], _ctx(values))
     assert outputs is not None
     expected = []
@@ -197,6 +205,87 @@ def test_plan_supports_bar_count_scope():
         group = values[start:start + 3]
         expected.extend(np.cumsum(group) / np.arange(1, len(group) + 1))
     np.testing.assert_allclose(outputs[0]['A'].to_numpy(), expected)
+
+
+def test_calendar_group_scope_routes_through_alpha_rust(monkeypatch):
+    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
+    from tools.factors.adapters.lookback_scope import scope_trading_day
+    from tools.factors.evaluation.timeline import PanelTimeline
+
+    product = "A"
+    index = pd.to_datetime([
+        "2025-01-02 09:01", "2025-01-02 09:02",
+        "2025-01-03 09:01", "2025-01-03 09:02",
+    ])
+    frame = pd.DataFrame({DataColumn.CLOSE.name: [1.0, 3.0, 10.0, 14.0]}, index=index)
+    timeline = PanelTimeline(
+        index=index,
+        products=(product,),
+        trading_days=pd.Index(["2025-01-02", "2025-01-02", "2025-01-03", "2025-01-03"]),
+        observed_mask=pd.DataFrame({product: True}, index=index),
+        same_session=True,
+    )
+    context = EvaluateContext(
+        products=(product,), freq=DataFreq.MIN1,
+        preloaded={(product, DataFreq.MIN1.name): frame},
+        panel_timeline=timeline, cache={},
+    )
+    expression = GroupByScopeExprAdapter(
+        scope_trading_day(), ColumnRef(DataColumn.CLOSE),
+    ).mean()
+
+    def reject_host_builder(*args, **kwargs):
+        raise AssertionError("host trading-day group plan was used")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_host_builder,
+    )
+    outputs = evaluate_rust_plan([expression], context)
+
+    assert outputs is not None
+    np.testing.assert_allclose(
+        outputs[0][product].to_numpy(), [1.0, 2.0, 10.0, 12.0],
+    )
+
+
+def test_fixed_group_scope_bridge_serializes_through_alpha():
+    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
+    from tools.factors.adapters.lookback_scope import scope_bars
+    from tools.factors.alpha_plan import alpha_plan_spec
+
+    expression = GroupByScopeExprAdapter(
+        scope_bars(3), ColumnRef(DataColumn.CLOSE),
+    ).mean()
+    spec = alpha_plan_spec(
+        expression, source_freq=DataFreq.MIN1, products=("A",),
+    )
+
+    assert spec is not None
+    assert spec["nodes"][-1] == {
+        "kind": "scope", "child": 0, "count": 3, "op": "mean",
+        "min_periods": 1, "propagate_nan": True, "sessions": [],
+    }
+
+
+def test_trading_day_group_bridge_serializes_alpha_boundary_event():
+    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
+    from tools.factors.adapters.lookback_scope import scope_trading_day
+    from tools.factors.alpha_plan import alpha_plan_spec
+
+    expression = GroupByScopeExprAdapter(
+        scope_trading_day(), ColumnRef(DataColumn.CLOSE),
+    ).mean()
+    spec = alpha_plan_spec(
+        expression, source_freq=DataFreq.MIN1, products=("A",),
+    )
+
+    assert spec is not None
+    assert spec["boundaries"] == ["trading_day_start"]
+    assert spec["nodes"][-1] == {
+        "kind": "session_reset", "child": 0, "boundary": 1,
+        "op": "mean", "min_periods": 1, "propagate_nan": True,
+    }
 
 
 def test_unsupported_nodes_are_explicit_blockers():
