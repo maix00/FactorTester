@@ -1069,6 +1069,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             consumer["sizing_transform"] = strategy['family'].sizing_transform
             consumer["volatility_lookback"] = strategy['family'].volatility_lookback
             consumer["volatility_warmup"] = strategy['family'].volatility_warmup
+        consumer["quantity_rounding_policy"] = strategy['family'].quantity_rounding_policy
         consumers.append(consumer)
     opened={product:_load_input(item) for product,item in inputs.items()}
     physical_inputs = inputs if execution_inputs is None else execution_inputs
@@ -1485,9 +1486,15 @@ def run_strategy_family_run_spec(
                     default=20,
                 ),
                 str(parameters.get('volatility_warmup') or 'equal_notional'),
+                str(parameters.get('quantity_rounding_policy') or 'floor_to_lot'),
             )
         elif kind=='threshold':
-            family=ThresholdState(float(parameters.get('entry_threshold') or 0),float(parameters.get('exit_threshold') or 0),str(parameters.get('side_mode') or 'long_short'))
+            family=ThresholdState(
+                float(parameters.get('entry_threshold') or 0),
+                float(parameters.get('exit_threshold') or 0),
+                str(parameters.get('side_mode') or 'long_short'),
+                str(parameters.get('quantity_rounding_policy') or 'floor_to_lot'),
+            )
         else:raise ValueError(f'unsupported strategy family: {kind}')
         roles=template.get('factor_roles')
         if not isinstance(roles,dict) or not roles:raise ValueError('strategy has no factor role bindings')

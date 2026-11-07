@@ -257,6 +257,7 @@ def _strategy_execution_block(data: dict[str, Any], shared: Any) -> dict[str, An
             "entry_threshold": parameters.get("entry_threshold", parameters.get("entry", 0)),
             "exit_threshold": parameters.get("exit_threshold", parameters.get("exit", 0)),
             "side_mode": parameters.get("side_mode", "long_short"),
+            "quantity_rounding_policy": parameters.get("quantity_rounding_policy", "floor_to_lot"),
         }
     elif kind in {"cross_sectional_group", "group_quantile"}:
         family = {
@@ -271,6 +272,7 @@ def _strategy_execution_block(data: dict[str, Any], shared: Any) -> dict[str, An
             "sizing_transform": parameters.get("sizing_transform", "proportional"),
             "volatility_lookback": parameters.get("volatility_lookback", 20),
             "volatility_warmup": parameters.get("volatility_warmup", "equal_notional"),
+            "quantity_rounding_policy": parameters.get("quantity_rounding_policy", "floor_to_lot"),
         }
         kind = "cross_sectional_group"
     else:

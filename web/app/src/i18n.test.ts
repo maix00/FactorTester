@@ -19,6 +19,8 @@ test("shared resources translate nav and jobs keys", async () => {
   assert.equal(i18n.t("configuration.strategyFields.signal"), "Signal factor");
   assert.equal(i18n.t("configuration.strategyFields.allocation_policy"), "Target allocation");
   assert.equal(i18n.t("configuration.values.inverse_volatility"), "Inverse volatility");
+  assert.equal(i18n.t("configuration.strategyFields.quantity_rounding_policy"), "Order quantity rounding");
+  assert.equal(i18n.t("configuration.values.nearest_lot"), "Nearest lot");
   await i18n.changeLanguage("zh");
   assert.equal(i18n.t("nav.research"), "研究台");
   assert.equal(i18n.t("brand.name"), "TradeResearch");
@@ -33,6 +35,8 @@ test("shared resources translate nav and jobs keys", async () => {
   assert.equal(i18n.t("configuration.strategyFields.signal"), "信号因子");
   assert.equal(i18n.t("configuration.strategyFields.allocation_policy"), "目标分配");
   assert.equal(i18n.t("configuration.values.inverse_volatility"), "逆波动率");
+  assert.equal(i18n.t("configuration.strategyFields.quantity_rounding_policy"), "下单数量取整");
+  assert.equal(i18n.t("configuration.values.nearest_lot"), "按手数就近取整");
   assert.equal(i18n.t("jobs.task"), "任务");
   assert.equal(i18n.t("missing.key", { defaultValue: "fallback" }), "fallback");
 });

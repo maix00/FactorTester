@@ -38,6 +38,23 @@ test("strategy metadata supplies defaults, required roles and dependent bounds",
   assert.equal((schema.properties as any).group_index.maximum, 8);
 });
 
+test("template strategy fields preserve the server-owned lot rounding policy", () => {
+  const roundingChoice: StrategyChoice = { ...choice, configuration_schema: { fields: [
+    { key: "signal", label: "Signal", type: "factor_ref", required: true },
+    { key: "product_group_ref", label: "Products", type: "product_group_ref", required: true },
+    { key: "quantity_rounding_policy", label: "Order quantity rounding", type: "enum",
+      values: ["floor_to_lot", "nearest_lot"], default: "floor_to_lot" },
+  ] } };
+  const defaults = strategyDefaults(roundingChoice);
+  assert.equal(defaults.quantity_rounding_policy, "floor_to_lot");
+  assert.deepEqual((strategySchema(roundingChoice, defaults) as any).properties.quantity_rounding_policy.enum,
+    ["floor_to_lot", "nearest_lot"]);
+  assert.deepEqual(templateInputs(roundingChoice, {
+    ...defaults, signal: factor.ref, product_group_ref: "products:rates",
+    quantity_rounding_policy: "nearest_lot",
+  }).parameters, { quantity_rounding_policy: "nearest_lot" });
+});
+
 test("screen fields appear and become required only while the screen rule is active", () => {
   const disabledValues = strategyDefaults(screenedChoice);
   const disabled = strategySchema(screenedChoice, disabledValues) as any;

@@ -32,6 +32,7 @@ STRATEGY_PARAMETER_DEFAULTS: dict[str, Any] = {
     "screen_lower": 0.0,
     "screen_upper": 0.0,
     "side_mode": "long_short",
+    "quantity_rounding_policy": "floor_to_lot",
 }
 
 STRATEGY_PARAMETER_OPTIONS: dict[str, tuple[str, ...]] = {
@@ -49,6 +50,7 @@ STRATEGY_PARAMETER_OPTIONS: dict[str, tuple[str, ...]] = {
     "volatility_warmup": ("equal_notional", "error"),
     "screen_rule": ("disabled", "gte", "lte", "between"),
     "side_mode": ("long_short", "long_only", "short_only"),
+    "quantity_rounding_policy": ("floor_to_lot", "nearest_lot"),
 }
 
 
@@ -87,4 +89,5 @@ def validate_resolved_strategy_settings(config: Mapping[str, Any]) -> None:
     strategy_value(config, "allocation_policy")
     strategy_value(config, "execution_timing")
     strategy_value(config, "execution_price_basis")
+    strategy_value(config, "quantity_rounding_policy")
 

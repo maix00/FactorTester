@@ -24,6 +24,7 @@ class CrossSectionalGroup:
     sizing_transform: str = STRATEGY_PARAMETER_DEFAULTS["sizing_transform"]
     volatility_lookback: int = STRATEGY_PARAMETER_DEFAULTS["volatility_lookback"]
     volatility_warmup: str = STRATEGY_PARAMETER_DEFAULTS["volatility_warmup"]
+    quantity_rounding_policy: str = STRATEGY_PARAMETER_DEFAULTS["quantity_rounding_policy"]
 
     def __post_init__(self) -> None:
         if type(self.split_count) is not int:
@@ -59,6 +60,8 @@ class CrossSectionalGroup:
             raise ValueError("volatility_lookback must be at least two")
         if self.allocation_policy == "inverse_volatility" and self.volatility_warmup not in STRATEGY_PARAMETER_OPTIONS["volatility_warmup"]:
             raise ValueError("invalid volatility_warmup")
+        if self.quantity_rounding_policy not in STRATEGY_PARAMETER_OPTIONS["quantity_rounding_policy"]:
+            raise ValueError("invalid quantity_rounding_policy")
 
 
 
@@ -67,6 +70,7 @@ class ThresholdState:
     entry: float
     exit: float
     side_mode: str = STRATEGY_PARAMETER_DEFAULTS["side_mode"]
+    quantity_rounding_policy: str = STRATEGY_PARAMETER_DEFAULTS["quantity_rounding_policy"]
 
     def __post_init__(self) -> None:
         if self.entry < 0 or self.exit < 0:
@@ -77,3 +81,5 @@ class ThresholdState:
             object.__setattr__(self, "side_mode", "long_short")
         if self.side_mode not in STRATEGY_PARAMETER_OPTIONS["side_mode"]:
             raise ValueError("invalid side_mode")
+        if self.quantity_rounding_policy not in STRATEGY_PARAMETER_OPTIONS["quantity_rounding_policy"]:
+            raise ValueError("invalid quantity_rounding_policy")
