@@ -13,7 +13,7 @@ from server.services.run_input_inspection import instantiate_factor_metadata
 from tools.data.types import DataColumnRef
 from tools.factors.formula_identity import freeze_factor_identity
 from tools.factors import FactorFamily
-from tools.factors.FactorExpr import ConstExpr, ColumnRef, adjust_column
+from tools.factors.expr import ConstExpr, ColumnRef, adjust_column
 from tools.parameters import (
     DataColumnParam,
     DataTimeParam,

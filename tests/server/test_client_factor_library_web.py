@@ -807,7 +807,7 @@ def test_validate_transient_duration_factor_supports_bar_distance_source() -> No
     _login(client)
     source = "\n".join((
         "from tools.factors import CANDIDATE, CURRENT, FactorFamily, scope_bars",
-        "from tools.factors.FactorExpr import CLOSE, VOLUME",
+        "from tools.factors.expr import CLOSE, VOLUME",
         "from tools.parameters import FactorParam, WindowParam",
         "class DurationSignal(FactorFamily):",
         "    source_freq = '1m'",

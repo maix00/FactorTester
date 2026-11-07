@@ -62,7 +62,7 @@ def main():
     from tests.server.test_factor_param_resolver import _frozen_probe
     source='''from tools.factors import FactorFamily
 from tools.data.types import DataColumn
-from tools.factors.FactorExpr import ColumnRef
+from tools.factors.expr import ColumnRef
 from tools.factors.expr.signal_align import SignalAlign
 class VersionProbe(FactorFamily):
     signal_freq = "30m"

@@ -9,7 +9,7 @@ from tools.factors.expr import CURRENT,CANDIDATE,scope_bars,scope_trading_day,Si
 from tools.factors.expr.conditional import where
 from tools.factors.expr.timeline import PanelTimeline
 from tools.factors.alpha_plan import alpha_plan_spec
-from tools.factors.FactorExpr import CLOSE_RAW
+from tools.factors.expr import CLOSE_RAW
 from tests.factors.test_bar_search import _FrameExpr
 
 

@@ -22,7 +22,7 @@ def test_current_head_restores_exact_local_snapshot_without_network(tmp_path, mo
     )
     monkeypatch.setattr(settings, 'CACHE_DB_PATH', tmp_path / 'cache.sqlite')
     monkeypatch.setenv('FACTORTESTER_SERVER_ID', 'peer')
-    source = ('from tools.factors import FactorFamily\nfrom tools.factors.FactorExpr import ConstExpr\n'
+    source = ('from tools.factors import FactorFamily\nfrom tools.factors.expr import ConstExpr\n'
               'class SnapshotProbe(FactorFamily):\n    @staticmethod\n'
               '    def factor_expr():\n        return ConstExpr(1)\n')
     upsert_factor_source('custom', 'alice', 'SnapshotProbe', 'SnapshotProbe', source)

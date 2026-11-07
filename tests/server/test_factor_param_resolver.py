@@ -14,7 +14,7 @@ from tools.factors.formula_identity import freeze_factor_identity
 def _source(value: int) -> str:
     return f'''from tools.factors import FactorFamily
 from tools.data.types import DataColumn
-from tools.factors.FactorExpr import ColumnRef
+from tools.factors.expr import ColumnRef
 
 class VersionProbe(FactorFamily):
     @staticmethod

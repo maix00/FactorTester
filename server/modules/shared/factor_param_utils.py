@@ -34,7 +34,7 @@ def _coerce_transport_value(param, value):
         return value
 
     if isinstance(param, FactorParam):
-        from tools.factors.FactorExpr import ConstExpr
+        from tools.factors.expr import ConstExpr
         default = getattr(param, 'default_value', None)
         if isinstance(default, ConstExpr):
             try:
@@ -210,7 +210,7 @@ def factor_param_value_storage(param, value):
         frozen = frozen_factor_record(value)
         if frozen is not None:
             return frozen['ref']
-        from tools.factors.FactorExpr import ConstExpr
+        from tools.factors.expr import ConstExpr
         if isinstance(value, ConstExpr):
             return value.value
         # A runtime Factor resolved from a frozen record keeps its immutable

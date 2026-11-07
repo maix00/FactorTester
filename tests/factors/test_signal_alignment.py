@@ -4,7 +4,7 @@ import pandas as pd
 import numpy as np
 
 from tools.data.types import DataFreq
-from tools.factors.FactorExpr import EvaluateContext, FactorExpr, SignalAlign, signal_align
+from tools.factors.expr import EvaluateContext, FactorExpr, SignalAlign, signal_align
 from tools.factors.expr.timeline import PanelTimeline
 
 

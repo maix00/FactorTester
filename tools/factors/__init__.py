@@ -1,7 +1,7 @@
 FACTOR_WORKSPACE = True
 
 if FACTOR_WORKSPACE:
-    from tools.factors.FactorExpr import (
+    from tools.factors.expr import (
         CANDIDATE,
         CURRENT,
         SMALL_VAL,

@@ -534,6 +534,8 @@ def test_author_sdk_is_explicit_resolvable_and_excludes_runtime_internals(tmp_pa
     combined = "\n".join(path.read_text(encoding="utf-8") for path in workspace_root.rglob("*.pyi"))
     for name in forbidden:
         assert name not in combined
+    assert "tools.factors.FactorExpr" not in combined
+    assert "from tools.factors.expr import" in combined
     assert "def rolling_mean(" in combined
     assert "def shift(" in combined
     assert "def tanh(" in combined
@@ -561,8 +563,8 @@ def test_generated_factor_workspace_passes_real_pyright(tmp_path):
         "from tools.factors import FactorFamily, where\n"
         "from tools.factors import term_carry_annualized\n"
         "from tools.factors.expr import term_carry_annualized as expr_carry\n"
-        "from tools.factors.FactorExpr import ColumnRef\n"
-        "from tools.factors.FactorExpr import term_carry_annualized as direct_carry\n\n"
+        "from tools.factors.expr import ColumnRef\n"
+        "from tools.factors.expr import term_carry_annualized as direct_carry\n\n"
         "class ClientAlpha(FactorFamily):\n"
         "    @staticmethod\n"
         "    def factor_expr():\n"

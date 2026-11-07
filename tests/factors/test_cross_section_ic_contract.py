@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tools.factors.FactorExpr import CrossSectionalOp, ShiftOp
+from tools.factors.expr import CrossSectionalOp, ShiftOp
 from tools.factors.tester_calc.CrossSectionIC import CrossSectionIC
 from tools.factors.tester_calc.CrossSectionPearsonIC import CrossSectionPearsonIC
 from tools.factors.tester_calc.NextReturns import NextReturns

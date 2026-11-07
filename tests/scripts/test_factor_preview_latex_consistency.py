@@ -140,7 +140,7 @@ def test_nested_output_assignment_preserves_alignment():
 def test_signal_alignment_intermediates_and_reverse_match_real_metadata():
     from types import SimpleNamespace
     from tools.factors import FactorFamily
-    from tools.factors.FactorExpr import ColumnRef, SignalAlign
+    from tools.factors.expr import ColumnRef, SignalAlign
     from tools.data.types import DataColumn
     from server.modules.shared.factor_instance_metadata import build_factor_instance_metadata
     from server.services.run_input_inspection import family_template_latex

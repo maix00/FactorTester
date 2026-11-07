@@ -6,7 +6,7 @@ import pandas as pd
 
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
-from tools.factors.FactorExpr import ColumnRef, EvaluateContext
+from tools.factors.expr import ColumnRef, EvaluateContext
 from tools.factors.FactorRunResult import FactorRunResult
 from tools.products.Product import Product
 from tests._repo import repo_root

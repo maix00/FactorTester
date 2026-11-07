@@ -31,7 +31,7 @@ from tools.factors.expr import (
 )
 from tools.factors.expr.core import FactorExpr
 from tools.factors.expr.timeline import PanelTimeline
-from tools.factors.FactorExpr import CLOSE_RAW, VOLUME
+from tools.factors.expr import CLOSE_RAW, VOLUME
 from tools.parameters import FactorParam, WindowParam
 
 

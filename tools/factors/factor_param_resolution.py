@@ -36,7 +36,7 @@ def coerce_factor_param_expr(value: Any) -> Any:
     semantics, including SignalAlign, are preserved for nested factors.
     """
     from tools.data.types import normalize_data_column
-    from tools.factors.FactorExpr import (
+    from tools.factors.expr import (
         ColumnRef,
         ConstExpr,
         FactorExpr,

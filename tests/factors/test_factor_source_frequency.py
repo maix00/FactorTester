@@ -7,7 +7,7 @@ from tools.data.types import DataColumn
 from tools.data.types import DataFreq
 from tools.data.types import DataTime
 from tools.factors import FactorFamily
-from tools.factors.FactorExpr import ColumnRef
+from tools.factors.expr import ColumnRef
 from tools.parameters import WindowParam
 
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 from typing import Any, Callable, Iterable, Sequence
 
-from tools.factors.FactorExpr import FactorExpr
+from tools.factors.expr import FactorExpr
 
 _lock = threading.Lock()
 _completed: int = 0

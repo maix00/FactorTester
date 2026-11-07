@@ -18,7 +18,7 @@ from alpha.factor import (
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
 from tools.factors.expr.core import semantic_structural_key
-from tools.factors.FactorExpr import (
+from tools.factors.expr import (
     ColumnRef,
     CompositeExpr,
     ConstExpr,

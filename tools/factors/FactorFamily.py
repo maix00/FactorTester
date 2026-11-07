@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, cast
 
 from tools.decorators import factor_workspace
 from tools.factors.Factors import Factor
-from tools.factors.FactorExpr import (
+from tools.factors.expr import (
     FactorExpr,
     CompositeExpr,
     SignalAlign,
@@ -454,7 +454,7 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         except (TypeError, ValueError, json.JSONDecodeError):
             decoded = raw_value
         if decoded != raw_value:
-            from tools.factors.FactorExpr import ConstExpr
+            from tools.factors.expr import ConstExpr
             if (
                 isinstance(param, FactorParam)
                 and isinstance(getattr(param, 'default_value', None), ConstExpr)
@@ -504,7 +504,7 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         返回：
             Factor 列表，同时写入 self.factors
         """
-        from tools.factors.FactorExpr import SignalAlign, CompositeExpr
+        from tools.factors.expr import SignalAlign, CompositeExpr
 
         normalized_kwargs = self._normalize_param_kwargs(**kwargs) if kwargs else {}
         if normalized_kwargs:

@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.FactorExpr import ColumnRef, ConstExpr, FactorExpr, ShiftOp, build_panel_timeline
+from tools.factors.expr import ColumnRef, ConstExpr, FactorExpr, ShiftOp, build_panel_timeline
 
 
 class _Product:

@@ -1,6 +1,6 @@
 import pandas as pd
 from tools.factors.warmup import auto_warmup_window
-from tools.factors.FactorExpr import ColumnRef, DataColumn
+from tools.factors.expr import ColumnRef, DataColumn
 
 
 def test_auto_warmup_reads_resolved_factor_expression_shape():

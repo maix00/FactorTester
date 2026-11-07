@@ -33,7 +33,7 @@ from tools.data.types import DataTime
 from tools.data.types import finest_index
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
-from tools.factors.FactorExpr import ColumnRef, EvaluateContext
+from tools.factors.expr import ColumnRef, EvaluateContext
 from tools.factors.FactorFamily import FactorFamily
 from tools.factors.FactorTester import FactorTester
 from tools.factors.expr.leaf import ConstExpr
