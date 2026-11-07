@@ -6,7 +6,7 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr import ColumnRef, ConstExpr, EvaluateContext
-from tools.factors.adapters.rolling import RollingExprAdapter
+from tools.factors.adapters.host_rolling_op import HostRollingOp
 
 
 @pytest.mark.parametrize(
@@ -49,7 +49,7 @@ def test_incremental_window_statistics_match_batch_with_missing_and_large_values
     open_ref = ColumnRef(DataColumn.OPEN)
     if operation in {"rolling_cov", "rolling_corr"}:
         if operation == "rolling_cov":
-            expression = RollingExprAdapter(
+            expression = HostRollingOp(
                 operation,
                 ConstExpr(window),
                 close_ref,
@@ -58,7 +58,7 @@ def test_incremental_window_statistics_match_batch_with_missing_and_large_values
         else:
             expression = close_ref.rolling_corr(open_ref, window)
     elif operation.endswith("_raw"):
-        expression = RollingExprAdapter(operation, ConstExpr(window), close_ref)
+        expression = HostRollingOp(operation, ConstExpr(window), close_ref)
     else:
         expression = getattr(close_ref, operation)(window)
 

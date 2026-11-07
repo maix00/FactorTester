@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from tools.parameters.Parameter import Parameter
     from .leaf import ConstExpr, ColumnRef
     from tools.factors.adapters.rolling_builder import RollingBuilderAdapter
-    from tools.factors.adapters.rolling import RollingExprAdapter
+    from tools.factors.adapters.host_rolling_op import HostRollingOp
     from tools.factors.adapters.shift import ShiftOp
     from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
     from .timeline import PanelTimeline
@@ -495,7 +495,7 @@ class FactorExpr(AlphaFactorExpr):
     # ── 便利方法：时序算子 ──
 
     @factor_workspace
-    def rolling_mean(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExprAdapter':
+    def rolling_mean(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'HostRollingOp':
         """N 期移动平均（简单平均）。"""
         return self.rolling(window).mean()
 
@@ -520,42 +520,42 @@ class FactorExpr(AlphaFactorExpr):
         return _lazy()['RollingBuilderAdapter'](self, _lazy()['_to_expr'](window))
 
     @factor_workspace
-    def rolling_std(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExprAdapter':
+    def rolling_std(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'HostRollingOp':
         """N 期移动标准差。"""
         return self.rolling(window).std()
 
     @factor_workspace
-    def rolling_var(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExprAdapter':
+    def rolling_var(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'HostRollingOp':
         """N 期移动方差。"""
         return self.rolling(window).var()
 
     @factor_workspace
-    def rolling_min(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExprAdapter':
+    def rolling_min(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'HostRollingOp':
         """N 期滚动最小值。"""
         return self.rolling(window).min()
 
     @factor_workspace
-    def rolling_max(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExprAdapter':
+    def rolling_max(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'HostRollingOp':
         """N 期滚动最大值。"""
         return self.rolling(window).max()
 
     @factor_workspace
-    def rolling_sum(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExprAdapter':
+    def rolling_sum(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'HostRollingOp':
         """N 期滚动求和。"""
         return self.rolling(window).sum()
 
     @factor_workspace
-    def rolling_ema(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExprAdapter':
+    def rolling_ema(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'HostRollingOp':
         """N 期指数移动平均（EMA, span=window）。"""
         return self.rolling(window).ema()
 
     @factor_workspace
-    def rolling_corr(self, other: 'FactorExpr', window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExprAdapter':
+    def rolling_corr(self, other: 'FactorExpr', window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'HostRollingOp':
         """N 期滚动相关系数：self 与 other 的 rolling correlation。"""
         return self.rolling(window).corr(other)
 
     @factor_workspace
-    def rolling_skew(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExprAdapter':
+    def rolling_skew(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'HostRollingOp':
         """N 期滚动偏度。"""
         return self.rolling(window).skew()
 
@@ -563,7 +563,7 @@ class FactorExpr(AlphaFactorExpr):
     def rolling_median(
         self,
         window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter'],
-    ) -> 'RollingExprAdapter':
+    ) -> 'HostRollingOp':
         """N 期滚动中位数。"""
         return self.rolling(window).median()
 
@@ -572,7 +572,7 @@ class FactorExpr(AlphaFactorExpr):
         self,
         q: Any,
         window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter'],
-    ) -> 'RollingExprAdapter':
+    ) -> 'HostRollingOp':
         """N 期滚动 q 分位数，q 必须位于 [0, 1]。"""
         return self.rolling(window).quantile(q)
 
@@ -580,7 +580,7 @@ class FactorExpr(AlphaFactorExpr):
     def rolling_mad(
         self,
         window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter'],
-    ) -> 'RollingExprAdapter':
+    ) -> 'HostRollingOp':
         """N 期未缩放中位绝对偏差。"""
         return self.rolling(window).mad()
 
@@ -588,7 +588,7 @@ class FactorExpr(AlphaFactorExpr):
     def rolling_linreg_slope(
         self,
         window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter'],
-    ) -> 'RollingExprAdapter':
+    ) -> 'HostRollingOp':
         """带截距的滚动线性时间趋势斜率。"""
         return self.rolling(window).linreg_slope()
 
@@ -596,7 +596,7 @@ class FactorExpr(AlphaFactorExpr):
     def rolling_linreg_r2(
         self,
         window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter'],
-    ) -> 'RollingExprAdapter':
+    ) -> 'HostRollingOp':
         """带截距的滚动线性时间趋势 R²。"""
         return self.rolling(window).linreg_r2()
 
@@ -604,7 +604,7 @@ class FactorExpr(AlphaFactorExpr):
     def rolling_linreg_tstat(
         self,
         window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter'],
-    ) -> 'RollingExprAdapter':
+    ) -> 'HostRollingOp':
         """滚动线性时间趋势斜率的 t 统计量。"""
         return self.rolling(window).linreg_tstat()
 
@@ -612,17 +612,17 @@ class FactorExpr(AlphaFactorExpr):
     def rolling_linreg_resid_std(
         self,
         window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter'],
-    ) -> 'RollingExprAdapter':
+    ) -> 'HostRollingOp':
         """滚动线性时间趋势回归的残差标准差。"""
         return self.rolling(window).linreg_resid_std()
 
     @factor_workspace
-    def rolling_argmax(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExprAdapter':
+    def rolling_argmax(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'HostRollingOp':
         """N 期内最大值出现位置（0=最早, 1=最新），归一化到 [0,1]。"""
         return self.rolling(window).argmax()
 
     @factor_workspace
-    def rolling_argmin(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExprAdapter':
+    def rolling_argmin(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'HostRollingOp':
         """N 期内最小值出现位置（0=最早, 1=最新），归一化到 [0,1]。"""
         return self.rolling(window).argmin()
 

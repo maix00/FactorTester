@@ -13,10 +13,10 @@ from tools.factors.expr.core import FactorExpr
 from tools.factors.expr.leaf import ConstExpr
 
 # ═════════════════════════════════════════════════════════════════════════════
-# RollingExprAdapter — Alpha rolling node host-context adapter
+# HostRollingOp — Alpha rolling node host-context adapter
 # ═════════════════════════════════════════════════════════════════════════════
 
-class RollingExprAdapter(FactorExpr, AlphaRollingOp):
+class HostRollingOp(FactorExpr, AlphaRollingOp):
     """
     Rust-plan adapter created from Alpha rolling operators plus host window context.
 

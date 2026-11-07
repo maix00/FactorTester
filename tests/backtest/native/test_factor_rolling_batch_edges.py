@@ -6,12 +6,12 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr import ColumnRef, ConstExpr, EvaluateContext
-from tools.factors.adapters.rolling import RollingExprAdapter
+from tools.factors.adapters.host_rolling_op import HostRollingOp
 from alpha.factor.semantics import NanPolicy
 
 
 def _evaluate_batch_and_incremental(
-    expression: RollingExprAdapter,
+    expression: HostRollingOp,
     values: np.ndarray,
     extra_columns: dict[str, np.ndarray] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -64,7 +64,7 @@ def test_dynamic_truncated_arg_extrema_use_alpha_history_when_end_lags_current(
     # Keep only the center bar from each three-bar window. The interval moves
     # forward while its end remains behind the current bar.
     offsets = np.ones(len(values))
-    expression = RollingExprAdapter(
+    expression = HostRollingOp(
         operation,
         ConstExpr(3),
         ColumnRef(DataColumn.CLOSE),
@@ -108,7 +108,7 @@ def test_batch_rolling_skew_recovers_after_consecutive_missing_values(
 )
 def test_batch_arg_extrema_return_nan_for_empty_full_window(operation: str) -> None:
     values = np.asarray([1.0, np.nan, np.nan, np.nan, np.nan])
-    expression = RollingExprAdapter(
+    expression = HostRollingOp(
         operation,
         ConstExpr(3),
         ColumnRef(DataColumn.CLOSE),
@@ -134,7 +134,7 @@ def test_batch_arg_extrema_chunking_preserves_ties_and_missing_values(
     window = 7
     normalize = not operation.endswith("_raw")
     is_max = "max" in operation
-    expression = RollingExprAdapter(
+    expression = HostRollingOp(
         operation, ConstExpr(window), ColumnRef(DataColumn.CLOSE),
         min_periods=1, nan_policy=NanPolicy.SKIP,
     )
@@ -186,7 +186,7 @@ def test_dynamic_truncated_arg_extrema_apply_offsets_per_window(operation: str) 
     values[31] = np.inf
     starts = rng.integers(0, 4, size=len(values)).astype(float)
     ends = rng.integers(3, window, size=len(values)).astype(float)
-    expression = RollingExprAdapter(
+    expression = HostRollingOp(
         operation,
         ConstExpr(window),
         ColumnRef(DataColumn.CLOSE),

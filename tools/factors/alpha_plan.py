@@ -29,7 +29,7 @@ from tools.factors.expr.leaf import (
 )
 from tools.factors.adapters.lookback_scope import BarCountScope, SessionScope, TradingDayScope
 from tools.factors.adapters.rolling_windows import IntervalBarsExpr, WindowBarsExpr, _resolve_windows
-from tools.factors.adapters.rolling import RollingExprAdapter
+from tools.factors.adapters.host_rolling_op import HostRollingOp
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.adapters.term_structure import TermStructureOp
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
@@ -284,7 +284,7 @@ def alpha_plan_spec(
                 "min_periods": expr.semantics.min_periods_for(expr.op),
                 "propagate_nan": expr.semantics.nan_policy.value == "propagate",
             }
-        elif isinstance(expr, AlphaRollingOp) and not isinstance(expr, RollingExprAdapter):
+        elif isinstance(expr, AlphaRollingOp) and not isinstance(expr, HostRollingOp):
             window = expr.window.value if isinstance(expr.window, ConstExpr) else expr.window
             if isinstance(window, bool) or not isinstance(window, int) or window < 1:
                 return None
@@ -303,7 +303,7 @@ def alpha_plan_spec(
                     node["quantile"] = float(embedded_quantile)
                 except (TypeError, ValueError):
                     return None
-        elif isinstance(expr, RollingExprAdapter):
+        elif isinstance(expr, HostRollingOp):
             if expr._n_data == 2:
                 if expr.op not in {"rolling_corr", "rolling_cov"}:
                     return None

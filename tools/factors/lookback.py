@@ -94,7 +94,7 @@ def infer_lookback_contract(
             return memo[key]
 
         cls_name = type(expr).__name__
-        if cls_name == "RollingExprAdapter":
+        if cls_name == "HostRollingOp":
             operands = _operands(expr)
             data_start = int(getattr(expr, "_data_start", 1))
             n_data = int(getattr(expr, "_n_data", max(0, len(operands) - data_start)))

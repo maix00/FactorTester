@@ -4,7 +4,7 @@ import pytest
 
 from alpha.factor import ROLLING_AGGREGATIONS, RollingOp, RollingPairOp
 from tools.data.types import DataColumn
-from tools.factors.adapters.rolling import RollingExprAdapter
+from tools.factors.adapters.host_rolling_op import HostRollingOp
 from tools.factors.adapters.rolling_builder import RollingBuilderAdapter
 from tools.factors.expr import ColumnRef, ConstExpr
 
@@ -30,7 +30,7 @@ def test_unary_rolling_ops_are_alpha_nodes_in_the_rust_bridge(name: str):
     actual = getattr(column.rolling(5), name)()
 
     assert isinstance(expected, RollingOp)
-    assert isinstance(actual, RollingExprAdapter)
+    assert isinstance(actual, HostRollingOp)
     assert actual.op == f"rolling_{expected.op.partition(':')[0]}"
     assert actual.operand is column
 
@@ -45,7 +45,7 @@ def test_pair_rolling_ops_keep_both_alpha_operands(name: str):
     actual = getattr(left.rolling(7), name)(right)
 
     assert isinstance(expected, RollingPairOp)
-    assert isinstance(actual, RollingExprAdapter)
+    assert isinstance(actual, HostRollingOp)
     assert actual.op == f"rolling_{name}"
     assert actual.operands[actual._data_start:actual._data_start + actual._n_data] == (left, right)
 
@@ -55,7 +55,7 @@ def test_quantile_and_symbolic_window_keep_host_parameters():
     q = ConstExpr(0.75)
     actual = close.rolling("1d").quantile(q)
 
-    assert isinstance(actual, RollingExprAdapter)
+    assert isinstance(actual, HostRollingOp)
     assert actual.op == "rolling_quantile"
     assert actual.window.value == "1d"
     assert actual.quantile_expr is q

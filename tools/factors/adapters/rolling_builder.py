@@ -21,7 +21,7 @@ from alpha.factor.annotations import copy_annotation
 
 from tools.factors.expr.core import FactorExpr
 from tools.factors.expr.leaf import ConstExpr, _to_expr
-from tools.factors.adapters.rolling import RollingExprAdapter
+from tools.factors.adapters.host_rolling_op import HostRollingOp
 from tools.factors.adapters.rolling_windows import WindowBarsExpr
 
 
@@ -82,24 +82,24 @@ class RollingBuilderAdapter(FactorExpr):
             self._min_periods, self._nan_policy,
         )
 
-    def min(self) -> RollingExprAdapter:
+    def min(self) -> HostRollingOp:
         return self._make_rolling_op("min")
 
-    def max(self) -> RollingExprAdapter:
+    def max(self) -> HostRollingOp:
         return self._make_rolling_op("max")
 
     def __getattr__(self, name: str):
         if name not in ROLLING_AGGREGATIONS:
             raise AttributeError(name)
 
-        def aggregate(*args: Any, **kwargs: Any) -> RollingExprAdapter:
+        def aggregate(*args: Any, **kwargs: Any) -> HostRollingOp:
             if kwargs:
                 raise TypeError(f"rolling {name} does not accept keyword arguments")
             return self._make_rolling_op(name, *args)
 
         return aggregate
 
-    def _make_rolling_op(self, aggregation: str, *args: Any) -> RollingExprAdapter:
+    def _make_rolling_op(self, aggregation: str, *args: Any) -> HostRollingOp:
         if aggregation == "quantile":
             if len(args) != 1:
                 raise TypeError("rolling quantile requires one q argument")
@@ -132,7 +132,7 @@ class RollingBuilderAdapter(FactorExpr):
 
         if aggregation == "quantile":
             node_data += (_to_expr(q),)
-        return RollingExprAdapter(
+        return HostRollingOp(
             f"rolling_{op}", self._window, *node_data,
             trunc_start=self._trunc_start,
             trunc_end=self._trunc_end,
