@@ -15,8 +15,10 @@ from tools.factors.FactorExpr import (
     RollingOp,
     ShiftOp,
     TermStructureOp,
-    get_visual_composite_key,
-    get_visual_operator_category,
+)
+from server.modules.custom_factors.presentation.operator_catalog import (
+    operator_category,
+    visual_composite_key,
 )
 
 
@@ -81,8 +83,8 @@ class _VisualGraphSerializer:
         elif isinstance(expr, TermStructureOp):
             node_id = self.add_term_structure_op(expr)
         elif isinstance(expr, CompositeExpr):
-            visual_key = get_visual_composite_key(expr.op)
-            cat = get_visual_operator_category(visual_key, 'arithBinary')
+            visual_key = visual_composite_key(expr.op)
+            cat = operator_category(visual_key, 'arithBinary')
             node_id = self.add_op(visual_key, cat, self._intermediate_label(expr) or visual_key, [
                 self.emit(opnd) for opnd in expr.operands
             ], expr)

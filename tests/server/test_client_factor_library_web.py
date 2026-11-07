@@ -871,6 +871,14 @@ def test_factor_operator_catalog_exposes_bar_search_operators() -> None:
     assert "WindowParam" in operators["bar_distance"]["desc"]
     assert "当前 scope 已积累的距离" in operators["bar_distance"]["desc"]
     assert "搜索范围直接写 scope_bars(K)" in operators["window_bars"]["desc"]
+    assert any(
+        group["key"] == "arithUnary"
+        and any(
+            operator["key"] == "tanh"
+            for operator in [*group["operators"], *group.get("more_operators", [])]
+        )
+        for group in groups
+    )
 
 
 def test_validate_factor_alias_accepts_unregistered_canonical_member(monkeypatch) -> None:

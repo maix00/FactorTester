@@ -59,15 +59,6 @@ if FACTOR_WORKSPACE:
         compact_observed,
         scatter_observed,
     )
-    from .visual_groups import (
-        VISUAL_COMPOSITE_KEY,
-        VISUAL_OPERATOR_CATEGORY,
-        VISUAL_OPERATOR_GROUPS,
-        get_visual_composite_key,
-        get_visual_operator_category,
-        get_visual_operator_groups,
-    )
-
     OPEN = ColumnRef(DataColumn.OPEN_ADJUSTED)
     HIGH = ColumnRef(DataColumn.HIGH_ADJUSTED)
     LOW = ColumnRef(DataColumn.LOW_ADJUSTED)

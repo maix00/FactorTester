@@ -18,8 +18,6 @@ from tools.factors.FactorExpr import (
     ShiftOp,
     CrossSectionalOp,
     WhereOp,
-    get_visual_operator_category,
-    get_visual_operator_groups,
     where,
 )
 from tools.parameters import FactorParam, WindowParam
@@ -262,26 +260,6 @@ def test_factor_param_alias_preserves_nested_signal_frequency():
     )
 
     assert nested.get_value_alias(nested.default_value) == "Child|N:2m|$F:5m|$Rev"
-
-
-def test_authoring_catalog_describes_tanh_without_owning_its_kernel():
-    groups = {
-        group["key"]: [
-            *group.get("operators", []),
-            *group.get("more_operators", []),
-        ]
-        for group in get_visual_operator_groups()
-    }
-
-    assert next(item for item in groups["arithUnary"] if item["key"] == "tanh") == {
-        "key": "tanh",
-        "label": "双曲正切",
-        "symbol": "tanh",
-        "desc": "X.tanh()",
-        "arity": 1,
-        "slots": ["序列 X"],
-    }
-    assert get_visual_operator_category("tanh") == "arithUnary"
 
 
 def test_timedelta_window_can_drive_dynamic_truncation_offsets():

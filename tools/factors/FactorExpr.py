@@ -5,7 +5,7 @@
 # 核心代码已迁移到 tools/factors/expr/ 文件夹：
 #   core.py, operands.py, leaf.py, rolling.py, shift.py,
 #   cross_sectional.py, composite.py, conditional.py,
-#   term_structure.py, signal_align.py, visual_groups.py
+#   term_structure.py, signal_align.py
 #
 # 此文件保留以维持所有现有 import 路径不变。
 # =============================================================================
@@ -31,10 +31,6 @@ if FACTOR_WORKSPACE:
         SETTLE,
         SMALL_VAL,
         TURNOVER,
-        VISUAL_COMPOSITE_KEY,
-        VISUAL_OPERATOR_CATEGORY,
-        # visual_groups
-        VISUAL_OPERATOR_GROUPS,
         VOLUME,
         VWAP,
         BarCountScope,
@@ -84,9 +80,6 @@ if FACTOR_WORKSPACE:
         compact_observed,
         expr_max,
         expr_min,
-        get_visual_composite_key,
-        get_visual_operator_category,
-        get_visual_operator_groups,
         scatter_observed,
         scope_session,
         signal_align,
@@ -163,12 +156,6 @@ __all__ = [
     "BarDistanceOp",
     "bar_since",
     "bar_distance",
-    "VISUAL_OPERATOR_GROUPS",
-    "VISUAL_COMPOSITE_KEY",
-    "VISUAL_OPERATOR_CATEGORY",
-    "get_visual_operator_groups",
-    "get_visual_composite_key",
-    "get_visual_operator_category",
     "OPEN",
     "HIGH",
     "LOW",
