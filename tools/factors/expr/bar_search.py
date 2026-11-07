@@ -6,7 +6,6 @@ from typing import Any, Literal, cast
 
 import pandas as pd
 
-from .bar_search_eval import scalar_default
 from alpha.factor.annotations import copy_annotation
 
 from .core import EvaluateContext, FactorExpr
@@ -75,11 +74,6 @@ class BarSinceOp(OperandExpr):
         scope_refs = (self.scope.count,) if isinstance(self.scope, BarCountScope) else ()
         return (*self.operands, *scope_refs, *((self.lookback,) if self.lookback is not None else ()))
 
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        from .rust_plan import evaluate_rust_plan
-        result=evaluate_rust_plan([self],ctx)
-        if result is None:raise TypeError('bar search requires Rust expressions or explicit DataFrame inputs')
-        return result[0]
 
     def resolve(self, *args: Any, **kwargs: Any) -> FactorExpr:
         resolved: FactorExpr = BarSinceOp(
@@ -160,11 +154,6 @@ class BarDistanceOp(OperandExpr):
         scope_refs = (self.scope.count,) if isinstance(self.scope, BarCountScope) else ()
         return (*self.operands, *scope_refs, *((self.lookback,) if self.lookback is not None else ()))
 
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        from .rust_plan import evaluate_rust_plan
-        result=evaluate_rust_plan([self],ctx)
-        if result is None:raise TypeError('bar search requires Rust expressions or explicit DataFrame inputs')
-        return result[0]
 
     def resolve(self, *args: Any, **kwargs: Any) -> FactorExpr:
         resolved: FactorExpr = BarDistanceOp(

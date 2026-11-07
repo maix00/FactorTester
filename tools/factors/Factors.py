@@ -341,32 +341,35 @@ class Factor(UniqueNameObject, FactorExpr):
             self._intermediate_alias_index.clear()
             _intermediate_cache = evaluation_context.shared_cache if evaluation_context is not None else {}
 
-        # ── 1. 表达式求值 ──
-        # _expr = neg(SignalAlign(func_expr, ...)) 或 SignalAlign(func_expr, ...)
-        # evaluate 先递归求值 SignalAlign（对齐），再取反（如有 neg 包裹）
-        # SignalAlign._raw_data 同时保存了未对齐的原始数据
+        # ── 1. Rust 批量计划：一次生成信号值、源序列与请求的中间值 ──
         from alpha.factor.results import IntermediateIndex
         from tools.factors.expr.core import EvaluateContext
         index=IntermediateIndex(self._expr) if intermediate_requests else None
         selected=index.select(intermediate_requests) if index is not None else ()
         retained={key:index.nodes[key] for key in selected}
         output_nodes=[self._expr,self._func_expr,*retained.values()]
-        if selected and (evaluation_context is None or self._expr._structural_key() not in _intermediate_cache):
+        from tools.factors.expr.leaf import ConstExpr
+        planned_nodes=[]
+        planned_keys=set()
+        for node in output_nodes:
+            key=node._structural_key()
+            if isinstance(node,ConstExpr):
+                _intermediate_cache[key]=node.value
+            elif key not in _intermediate_cache and key not in planned_keys:
+                planned_nodes.append(node)
+                planned_keys.add(key)
+        if planned_nodes:
             from tools.factors.expr.rust_plan import evaluate_rust_plan
             context=EvaluateContext(products=products,freq=freq,preloaded=preloaded,
                 cache=_intermediate_cache,start_dt=start_dt,end_dt=end_dt,
                 warmup_window=warmup_window,panel_timeline=panel_timeline)
-            from tools.factors.expr.leaf import ConstExpr
-            computed=[node for node in output_nodes if not isinstance(node,ConstExpr)]
-            planned=evaluate_rust_plan(computed,context)
-            if planned is not None:
-                for node,frame in zip(computed,planned,strict=True):
-                    _intermediate_cache[node._structural_key()]=frame
-            for key,node in retained.items():
-                if isinstance(node,ConstExpr):
-                    _intermediate_cache[key]=node.value
-        if selected:
-            shared_cache_keys=frozenset(set(shared_cache_keys or ())|set(_intermediate_cache)|set(selected))
+            planned=evaluate_rust_plan(planned_nodes,context)
+            if planned is None:
+                raise RuntimeError("Alpha Rust plan did not produce the requested factor outputs")
+            for node,frame in zip(planned_nodes,planned,strict=True):
+                _intermediate_cache[node._structural_key()]=frame
+        output_keys={node._structural_key() for node in output_nodes}
+        shared_cache_keys=frozenset(set(shared_cache_keys or ())|output_keys|set(selected))
         result = self._expr.evaluate(products=products, freq=freq, preloaded=preloaded,
                                      cache=_intermediate_cache, start_dt=start_dt,
                                      end_dt=end_dt,
@@ -375,20 +378,10 @@ class Factor(UniqueNameObject, FactorExpr):
                                      panel_timeline=panel_timeline,
                                      shared_cache_keys=shared_cache_keys)
 
-        # ── 2. 提取未对齐的原始数据 ──
-        # 穿透 neg 层找到 SignalAlign，获取其 _raw_data
-        raw_data: pd.DataFrame = result  # fallback
-        node = self._expr
-        while True:
-            if isinstance(node, SignalAlign):
-                raw_data = _intermediate_cache.get(self._func_expr._structural_key(), node._raw_data)  # already computed output
-                break
-            # CompositeExpr('neg', ...) → 穿透
-            operands = getattr(node, 'operands', None) or getattr(node, '_operands', None)
-            if operands and len(operands) == 1:
-                node = operands[0]
-            else:
-                break
+        # ── 2. 读取同一 Rust plan 输出的未对齐源序列 ──
+        raw_data: pd.DataFrame = _intermediate_cache.get(
+            self._func_expr._structural_key(), result,
+        )
 
         # ── 3. 保留无信息信号 ──
         # 常数信号是合法的研究结果；其 IC 应为 NaN，而不是因列被删除导致求值失败。

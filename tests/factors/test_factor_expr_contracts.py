@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
@@ -370,13 +371,23 @@ def test_cs_zscore_maps_constant_cross_section_to_neutral_values():
         {"A": [1.0, 1.0, float("nan")], "B": [1.0, 2.0, float("nan")], "C": [float("nan"), 3.0, 4.0]},
     )
 
-    result = CrossSectionalOp("cs_zscore", _FrameExpr(values))._apply_op([values])
+    expression = CrossSectionalOp("cs_zscore", _FrameExpr(values))
+    result = expression.evaluate(
+        ctx=EvaluateContext(products=["A", "B", "C"], freq=DataFreq.MIN1, cache={}),
+    )
 
     assert result.loc[0, "A"] == 0.0
     assert result.loc[0, "B"] == 0.0
     assert pd.isna(result.loc[0, "C"])
     assert result.loc[1].notna().all()
     assert result.loc[2].isna().all()
+
+
+def test_derived_expression_has_no_private_python_evaluator():
+    expression = _FrameExpr(pd.DataFrame({"A": [1.0]})) + 1
+    assert not hasattr(expression, "_apply_op")
+    with pytest.raises(NotImplementedError):
+        expression._evaluate(EvaluateContext(products=["A"], freq=DataFreq.MIN1, cache={}))
 
 
 def test_cs_ordinal_rank_masks_ineligible_products_and_breaks_ties_by_product_key():

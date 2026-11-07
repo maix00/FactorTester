@@ -28,13 +28,10 @@ def test_window_count_is_a_standalone_rust_leaf():
     np.testing.assert_array_equal(result[0]["A"], 30)
 
 
-def test_interval_counts_are_causal_inclusive_and_compiler_independent():
+def test_interval_counts_are_causal_inclusive_and_match_incremental_rust():
     expression = interval_bars(1, 3)
     expected = [0, 1, 2, 3, 3]
     ctx = context()
-    reference = expression._evaluate(ctx)
-    assert isinstance(reference, pd.DataFrame)
-    np.testing.assert_array_equal(reference["A"], expected)
     result = evaluate_rust_plan([expression], ctx)
     assert result is not None
     np.testing.assert_array_equal(result[0]["A"], expected)

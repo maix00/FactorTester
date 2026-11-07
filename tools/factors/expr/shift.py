@@ -4,28 +4,19 @@
 # =============================================================================
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
-import threading
 from typing import (
-    TYPE_CHECKING, Any, Callable, Dict, Iterator, List, NamedTuple,
-    Optional, Sequence, Set, Tuple, Union, cast
+    TYPE_CHECKING, Union
 )
 
-from tools.data.types import DataColumn
-from tools.data.types import DataFreq
 
 if TYPE_CHECKING:
-    from tools.products.Product import Product
-    from tools.data.providers import DataProviderProductTS as DataSource
-    from tools.data.views.ProductDataView import ProductDataView
     from tools.parameters.Parameter import Parameter
 
 
-from .core import FactorExpr, EvaluateContext
+from .core import FactorExpr
 from .operands import OperandExpr
-from .leaf import ConstExpr, ColumnRef, ParamRef, _to_expr
-from .rolling import _resolve_windows
+from .leaf import ConstExpr, _to_expr
 
 class ShiftOp(OperandExpr):
     """
@@ -49,56 +40,6 @@ class ShiftOp(OperandExpr):
 
     # ── evaluate：覆盖 OperandExpr 默认实现 ──
 
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-
-        # 先求 operand（DataFrame）
-        operand_val = self.operands[1].evaluate(ctx=ctx)
-
-        periods_expr = self.operands[0]
-        if not isinstance(periods_expr, ConstExpr):
-            periods_val = periods_expr.evaluate(ctx=ctx)
-        else:
-            periods_val = periods_expr.value
-        common, common_periods, product_periods = _resolve_windows(
-            window=periods_val, freq=ctx.freq,
-            products=[p for p in ctx.products if p in operand_val.columns],
-            allow_zero=True,
-            allow_negative=True,
-        )
-
-        # 同交易位置的面板沿用 master 的固定行数语义。
-        timeline = ctx.panel_timeline
-        if timeline is None or timeline.same_session:
-            if common:
-                result = operand_val.shift(int(common_periods))
-            else:
-                unique_periods = set(product_periods.values())
-                periods_products_map = {
-                    p: [product for product, period in product_periods.items() if period == p]
-                    for p in unique_periods
-                }
-                result_parts = []
-                for p, products_group in periods_products_map.items():
-                    result_parts.append(operand_val[products_group].shift(int(p)))
-                result = pd.concat(result_parts, axis=1)
-            return result
-
-        # 异步面板使用初始 observed mask 压紧；union 对齐插入的行不计作本品种 bar。
-        from .timeline import compact_observed, scatter_observed
-
-        packed, ordinals, observed = compact_observed(operand_val, timeline)
-        if common:
-            shifted = packed.shift(int(common_periods))
-        else:
-            shifted = pd.DataFrame(np.nan, index=packed.index, columns=packed.columns)
-            for periods in set(product_periods.values()):
-                columns = [
-                    product for product, value in product_periods.items()
-                    if value == periods and product in packed.columns
-                ]
-                if columns:
-                    shifted[columns] = packed[columns].shift(int(periods))
-        return scatter_observed(shifted, operand_val, ordinals, observed)
 
     # ── 展示方法 ──
 
@@ -129,4 +70,4 @@ def _is_zero_shift_period(periods: 'FactorExpr') -> bool:
 
 
 # Compatibility re-export; formatting is owned by alpha.
-from alpha.factor.latex_formatters import _strip_latex_time_subscript
+from alpha.factor.latex_formatters import _strip_latex_time_subscript  # noqa: F401

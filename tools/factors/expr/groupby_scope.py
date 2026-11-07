@@ -19,34 +19,18 @@ LaTeX keeps the rolling symbol ``\\mathrm{R}`` and moves the scope to the
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Optional, Sequence, Union
-
-import pandas as pd
+from typing import Any, ClassVar, Optional, Sequence
 
 from alpha.factor.annotations import copy_annotation
 
-from .core import EvaluateContext, FactorExpr
-from .groupby_scope_eval import GROUPED_AGGREGATIONS, apply_grouped
+from .core import FactorExpr
+from .groupby_scope_eval import GROUPED_AGGREGATIONS
 from .leaf import _to_expr
 from .window_semantics import DEFAULT_NAN_POLICY, NanPolicy, PartitionSemantics
-from .lookback_scope import BarCountScope, LookbackScope, SessionScope, TradingDayScope
+from .lookback_scope import LookbackScope
 from .operands import OperandExpr
 
 
-def _bound_value(expr: Optional[FactorExpr], ctx: EvaluateContext) -> Optional[int]:
-    """Resolve a truncation bound to an int (a constant or a scalar series)."""
-    if expr is None:
-        return None
-    resolved = expr.evaluate(ctx=ctx)
-    if isinstance(resolved, pd.DataFrame):
-        if resolved.empty:
-            return None
-        value = resolved.iloc[-1, 0]
-    else:
-        value = resolved
-    if pd.isna(value):
-        return None
-    return int(value)
 
 
 
@@ -224,25 +208,3 @@ class GroupByScopeOp(OperandExpr):
 
     def _allocate(self, *operands: FactorExpr) -> 'GroupByScopeOp':
         return type(self)(self.op, *operands)
-
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        data_operand = self.operands[self._data_start]
-        data = data_operand.evaluate(ctx=ctx)
-        if not isinstance(data, pd.DataFrame):
-            raise TypeError("groupby_scope data operand must evaluate to a DataFrame")
-        quantile = None
-        value = self.quantile_value
-        if value is not None:
-            resolved = value.evaluate(ctx=ctx)
-            quantile = float(resolved.iloc[-1, 0]) if isinstance(resolved, pd.DataFrame) else float(resolved)
-        return apply_grouped(
-            self.op,
-            self.scope,
-            data,
-            ctx=ctx,
-            quantile=quantile,
-            trunc_start=_bound_value(self.trunc_start, ctx),
-            trunc_end=_bound_value(self.trunc_end, ctx),
-            min_periods=self.min_periods if self.min_periods is not None else 1,
-            propagate_nan=self.nan_policy is NanPolicy.PROPAGATE,
-        )

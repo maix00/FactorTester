@@ -4,12 +4,9 @@
 # =============================================================================
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
-import threading
 from typing import (
-    TYPE_CHECKING, Any, Callable, Dict, Iterator, List, NamedTuple,
-    Optional, Sequence, Set, Tuple, Union, cast
+    TYPE_CHECKING, Any, Dict, Optional
 )
 
 from tools.data.types import DataColumn, DataColumnRef
@@ -17,19 +14,15 @@ from tools.data.types import DataFreq
 
 if TYPE_CHECKING:
     from tools.products.Product import Product
-    from tools.data.providers import DataProviderProductTS as DataSource
-    from tools.data.views.ProductDataView import ProductDataView
-    from tools.parameters.Parameter import Parameter
 
 
-from .core import FactorExpr, EvaluateContext
+from .core import FactorExpr
 from .operands import OperandExpr
-from .leaf import ConstExpr, ColumnRef, ParamRef, _to_expr
+from .leaf import ConstExpr, ColumnRef, _to_expr
 from .term_structure_math import (
     DEPTH_TERM_STRUCTURE_OPS,
     PAIR_TERM_STRUCTURE_OPS,
     RANK_TERM_STRUCTURE_OPS,
-    evaluate_term_curve,
 )
 
 class TermStructureOp(OperandExpr):
@@ -150,101 +143,8 @@ class TermStructureOp(OperandExpr):
         column = self._column_name(self.operands[1])
         return 0, 1, depth, column
 
-    def _evaluate_curve(self, curve: pd.DataFrame, near_rank: int, far_rank: int, depth: int, column: str) -> float:
-        return evaluate_term_curve(
-            self.op,
-            curve,
-            near_rank=near_rank,
-            far_rank=far_rank,
-            depth=depth,
-            column=column,
-        )
 
-    def _evaluate_series_from_curves(
-        self,
-        product: 'Product',
-        trading_days: pd.DatetimeIndex,
-        near_rank: int,
-        far_rank: int,
-        depth: int,
-        column: str,
-    ) -> pd.Series:
-        curve_depth = max(near_rank, far_rank, depth) + 1
-        batch_fn = getattr(product, 'get_term_structures', None)
-        if callable(batch_fn):
-            curves = batch_fn(trading_days, depth=curve_depth)
-            if not isinstance(curves, dict):
-                raise TypeError(
-                    f"Product {getattr(product, 'name', product)} "
-                    "get_term_structures must return a dict"
-                )
-            values = [
-                self._evaluate_curve(
-                    curves.get(pd.Timestamp(day).normalize(), pd.DataFrame()),
-                    near_rank,
-                    far_rank,
-                    depth,
-                    column,
-                )
-                for day in trading_days
-            ]
-            return pd.Series(values, index=trading_days, dtype=float)
-        values = []
-        for day in trading_days:
-            curve = product.get_term_structure(day, depth=curve_depth)
-            values.append(self._evaluate_curve(curve, near_rank, far_rank, depth, column))
-        return pd.Series(values, index=trading_days, dtype=float)
 
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        near_rank, far_rank, depth, column = self._term_param_values()
-        products = ctx.products
-        freq = ctx.freq
-        series_dict = {}
-        for product in products:
-            supports_term_structure = getattr(product, 'supports_term_structure', None)
-            if callable(supports_term_structure) and not supports_term_structure():
-                continue
-            if not hasattr(product, 'get_term_structure'):
-                continue
-            raw_idx = self._time_index_for_product(
-                product,
-                freq,
-                ctx.preloaded,
-            )
-            if len(raw_idx) == 0:
-                continue
-            trading_days = self._trading_days_for_index(raw_idx)
-            if len(trading_days) == 0:
-                continue
-            unique_days = trading_days.drop_duplicates()
-            if self.op == 'term_spread':
-                batch_fn = getattr(product, 'term_spread_series', None)
-                if not callable(batch_fn):
-                    raise TypeError(f"Product {getattr(product, 'name', product)} missing required method term_spread_series")
-                series = batch_fn(unique_days, near_rank=near_rank, far_rank=far_rank, column=column)
-            elif self.op == 'term_ratio':
-                batch_fn = getattr(product, 'term_ratio_series', None)
-                if not callable(batch_fn):
-                    raise TypeError(f"Product {getattr(product, 'name', product)} missing required method term_ratio_series")
-                series = batch_fn(unique_days, near_rank=near_rank, far_rank=far_rank, column=column)
-            else:
-                if self.op == 'term_slope':
-                    batch_fn = getattr(product, 'term_slope_series', None)
-                    if callable(batch_fn):
-                        series = batch_fn(unique_days, depth=depth, column=column)
-                    else:
-                        series = self._evaluate_series_from_curves(product, unique_days, near_rank, far_rank, depth, column)
-                else:
-                    series = self._evaluate_series_from_curves(product, unique_days, near_rank, far_rank, depth, column)
-            if not isinstance(series, pd.Series):
-                raise TypeError(f"Batch method for {getattr(product, 'name', product)} must return pd.Series, got {type(series).__name__}")
-            mapped = series.astype(float).reindex(trading_days).to_numpy(dtype=float)
-            series_dict[product] = pd.Series(mapped, index=raw_idx, dtype=float)
-        if not series_dict:
-            return pd.DataFrame()
-        result = pd.concat(series_dict, axis=1)
-        result.columns = list(series_dict.keys())
-        return result
 
     @property
     def op_name(self) -> str:

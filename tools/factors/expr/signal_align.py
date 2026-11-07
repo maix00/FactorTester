@@ -6,26 +6,21 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import threading
 from typing import (
-    TYPE_CHECKING, Any, Callable, Dict, Iterator, List, NamedTuple,
-    Optional, Sequence, Set, Tuple, Union, cast
+    TYPE_CHECKING, Any, Callable, NamedTuple,
+    Sequence, cast
 )
 
-from tools.data.types import DataColumn
 from tools.data.types import finest_index
 from tools.data.types import DataFreq
 
 if TYPE_CHECKING:
-    from tools.products.Product import Product
-    from tools.data.providers import DataProviderProductTS as DataSource
-    from tools.data.views.ProductDataView import ProductDataView
-    from tools.parameters.Parameter import Parameter
+    pass
 
 
 from alpha.factor.annotations import copy_annotation
 
-from .core import FactorExpr, EvaluateContext
+from .core import FactorExpr
 from .composite import CompositeExpr
 
 
@@ -341,9 +336,6 @@ class SignalAlign(CompositeExpr):
         self.daily_basepoint = daily_basepoint
         self.end_session_skip = end_session_skip
         self.end_session_gap = end_session_gap
-        # 保存最近一次求值前的原始数据（供 source_table 使用）
-        self._raw_data: pd.DataFrame | None = None
-
     def _structural_extra(self) -> tuple:
         return ('signal_freq', str(self.signal_freq),
                 'basepoint', str(self.basepoint),
@@ -362,35 +354,7 @@ class SignalAlign(CompositeExpr):
         )
         return copy_annotation(self,resolved)
 
-    def _apply_op(self, values: List[Any]) -> pd.DataFrame:
-        data = values[0]
-        self._raw_data = data  # 保存未对齐的原始数据
-        return signal_align(
-            data, self.signal_freq,
-            basepoint=self.basepoint,
-            daily_basepoint=self.daily_basepoint,
-            end_session_skip=self.end_session_skip,
-            end_session_gap=cast(pd.Timedelta, self.end_session_gap),
-        )
 
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        data = self.operands[0].evaluate(ctx=ctx)
-        signal_names = [
-            str(name) for name in data.index.names
-            if str(name).startswith('_SIGNAL@')
-        ]
-        if signal_names:
-            if ctx.panel_timeline is None:
-                raise ValueError(
-                    "outer SignalAlign over a nested signal requires panel_timeline"
-                )
-            from .pointwise import carry_formed_signal
-            template = pd.DataFrame(
-                index=ctx.panel_timeline.index,
-                columns=data.columns,
-            )
-            data = carry_formed_signal(data, template)
-        return self._apply_op([data])
 
     # ── 展示 ──
 

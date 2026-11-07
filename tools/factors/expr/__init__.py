@@ -35,7 +35,6 @@ if FACTOR_WORKSPACE:
         RollingExpr,
         RollingOp,
         WindowBarsExpr,
-        _mask_outside_trunc,
         _resolve_windows,
         window_bars,
         interval_bars,

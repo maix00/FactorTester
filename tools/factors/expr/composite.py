@@ -5,19 +5,13 @@
 from __future__ import annotations
 
 import numpy as np
-import pandas as pd
-from typing import Any, List, cast
+from typing import Any, cast
 
 
 from .core import FactorExpr
 from .operands import OperandExpr
 from .leaf import ConstExpr
-from .pointwise import (
-    align_series,
-    apply_binary,
-    apply_pointwise,
-    broadcast_series_to_frame,
-)
+from .pointwise import apply_pointwise
 
 def _reduce_biop(op: str, args: tuple) -> Any:
     """从左到右依次用 _biOps[op] 折叠 args，正确处理 DataFrame+scalar 混合。"""
@@ -36,26 +30,8 @@ class CompositeExpr(OperandExpr):
     - neg, abs, not, log, sign, sqrt（一元）
     """
 
-    @staticmethod
-    def _df_series_broadcast(df: pd.DataFrame, s: pd.Series) -> np.ndarray:
-        """Broadcast a (T,) Series to (T,P) ndarray matching df (by index)."""
-        return broadcast_series_to_frame(df, s)
 
-    @staticmethod
-    def _series_align(a: pd.Series, b: pd.Series) -> tuple[pd.Series, pd.Series]:
-        return align_series(a, b)
 
-    @staticmethod
-    def _binop(a: Any, b: Any, op: str) -> Any:
-        """
-        Binary op with TimeSeries (pd.Series) broadcast support.
-
-        Pandas default DataFrame op Series aligns the Series on columns, which is not what we want
-        for TimeSeries (indexed by time). Here we broadcast by index (axis=0) when:
-          - one operand is DataFrame (T×P)
-          - the other is Series (T,)
-        """
-        return apply_binary(a, b, op)
 
     _biOps = {
         'bimax': {
@@ -116,10 +92,12 @@ class CompositeExpr(OperandExpr):
         # ── 常量折叠 ──
         if operands and all(isinstance(opnd, ConstExpr) for opnd in operands):
             values = [cast(ConstExpr, opnd).value for opnd in operands]
-            if op in cls._Ops:
+            # Constant folding is limited to scalar definition metadata. Arrays
+            # and labelled data belong to Alpha's compiled numerical plan.
+            if all(np.isscalar(value) for value in values) and op in cls._Ops:
                 result = cls._Ops[op]['func'](*values)
                 return ConstExpr(result)
-            if op in cls._biOps:
+            if all(np.isscalar(value) for value in values) and op in cls._biOps:
                 result = cls._biOps[op]['func'](*values)
                 return ConstExpr(result)
 
@@ -180,13 +158,6 @@ class CompositeExpr(OperandExpr):
     def __init__(self, op: str, *operands: FactorExpr):
         super().__init__(op, *operands)
 
-    def _apply_op(self, values: List[Any]) -> pd.DataFrame:
-        """根据 op 类型执行实际运算（由 OperandExpr.evaluate 调用）。"""
-        if self.op in self._biOps:
-            return self._biOps[self.op]['func'](*values)
-        if self.op in self._Ops:
-            return self._Ops[self.op]['func'](*values)
-        raise ValueError(f"Unknown op: {self.op}")
 
     @property
     def op_name(self) -> str:

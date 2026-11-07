@@ -4,16 +4,11 @@
 # =============================================================================
 from __future__ import annotations
 
-import pandas as pd
-from typing import Any, List
+from typing import Any
 
 
-from .core import FactorExpr, EvaluateContext
+from .core import FactorExpr
 from .operands import OperandExpr
-from .leaf import ConstExpr
-from .cross_sectional_group import apply_group_transform, eligibility_mask, ordinal_rank, zscore
-from .cross_sectional_statistics import correlation
-from .cross_sectional_residual import residualize
 
 class CrossSectionalOp(OperandExpr):
     """
@@ -50,46 +45,6 @@ class CrossSectionalOp(OperandExpr):
     def right(self) -> FactorExpr:
         return self.operands[1]
 
-    def _apply_op(self, values: List[Any]) -> pd.DataFrame:
-        vals: List[Any] = []
-        for i, val in enumerate(values):
-            opnd = self.operands[i]
-            vals.append(opnd.value if isinstance(opnd, ConstExpr) else val)
-
-        if self.op in ('cs_spearman', 'cs_corr'):
-            left_df, right_df = vals[0], vals[1]
-            if not isinstance(left_df, pd.DataFrame) or not isinstance(right_df, pd.DataFrame):
-                raise TypeError(
-                    f"{self.op} 需要两个 DataFrame 输入，收到 "
-                    f"{type(left_df).__name__} 与 {type(right_df).__name__}"
-                )
-            return correlation(left_df, right_df, spearman=self.op == 'cs_spearman')
-        if self.op == 'cs_residualize':
-            count = self.exposure_count or 0
-            return residualize(vals[0], vals[1:1 + count], vals[1 + count])
-
-        x = vals[0]
-        if self.op == 'cs_zscore':
-            return zscore(x)
-        if self.op == 'cs_rank':
-            return x.rank(axis=1, pct=True) - 0.5
-        if self.op == 'cs_rank_masked':
-            if len(vals) != 2:
-                raise TypeError("cs_rank_masked 需要值和 eligibility mask 两个输入")
-            return x.where(eligibility_mask(vals[1], x)).rank(axis=1, pct=True) - 0.5
-        if self.op in ('cs_ordinal_rank_asc', 'cs_ordinal_rank_desc'):
-            if len(vals) != 2:
-                raise TypeError(f"{self.op} 需要值和 eligibility mask 两个输入")
-            return ordinal_rank(
-                x,
-                vals[1],
-                ascending=self.op == 'cs_ordinal_rank_asc',
-            )
-        if self.op in ('cs_group_rank', 'cs_group_zscore', 'cs_group_demean'):
-            if self.category is None or len(vals) != 2:
-                raise TypeError(f"{self.op} requires Category and eligibility mask")
-            return apply_group_transform(self.op, x, vals[1], self.category)
-        raise ValueError(f"Unknown cross-sectional op: {self.op}")
 
 
     def _get_alias(self) -> str:

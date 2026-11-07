@@ -4,29 +4,19 @@
 # =============================================================================
 from __future__ import annotations
 
-import pandas as pd
 from typing import (
-    TYPE_CHECKING, Any, List, Sequence, Tuple
+    Sequence, Tuple
 )
-
-
-if TYPE_CHECKING:
-    pass
-
 
 from alpha.factor.annotations import copy_annotation
 
-from .core import FactorExpr, EvaluateContext, semantic_structural_key
+from .core import FactorExpr, semantic_structural_key
 
 class OperandExpr(FactorExpr):
     """
-    多元算子基类 — 所有含有子表达式的节点继承此类。
+    多元因子节点的声明基类。
 
-    核心设计：
-      - __init__(op, *operands) 存储操作名和子表达式元组
-      - _operands 属性自动从 self.operands 派生
-      - evaluate() 递归求值所有子表达式 → 调用 _apply_op(values)
-      - 子类只需覆盖 _apply_op() 和展示方法（op_name/to_latex/_get_alias）
+    节点只保存算子与输入引用；数值运算由 Alpha 的 Rust plan 执行。
 
     dependencies / param_deps 均复用 FactorExpr 基类的树遍历实现。
     """
@@ -43,17 +33,6 @@ class OperandExpr(FactorExpr):
         resolved_operands = [opnd.resolve(*args, **kwargs) for opnd in self._operands]
         resolved = type(self)(self.op, *resolved_operands)
         return copy_annotation(self,resolved)
-
-    # ── 通用求值 ──
-
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        values = [opnd.evaluate(ctx=ctx) for opnd in self.operands]
-        result = self._apply_op(values)
-        return result
-
-    def _apply_op(self, values: List[Any]) -> pd.DataFrame:
-        """子类覆盖：对已求值的 operands DataFrame 执行核心运算。"""
-        raise NotImplementedError
 
     # ── 展示方法 ──
 
