@@ -18,6 +18,7 @@ from alpha.factor import (
     MatchValueRef, ShiftOp as AlphaShiftOp,
     WhereOp as AlphaWhereOp,
 )
+from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr, term_plan_fields
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr.core import EvaluateContext, FactorExpr
@@ -31,7 +32,6 @@ from tools.factors.adapters.bar_search import BarSinceOp, BarDistanceOp, ScopeLe
 from tools.factors.adapters.lookback_scope import BarCountScope, TradingDayScope, SessionScope
 from tools.factors.adapters.signal_align import SignalAlign
 from tools.factors.evaluation.signal_alignment import _index_level_freqs, _named_time_index
-from tools.factors.adapters.term_structure import TermStructureOp
 
 
 @dataclass(eq=False)
@@ -58,6 +58,40 @@ def _times(index: pd.Index) -> np.ndarray:
     return np.arange(len(index), dtype=np.int64)
 
 
+def _trading_days_for_index(index: pd.Index) -> pd.DatetimeIndex:
+    if isinstance(index, pd.MultiIndex):
+        level = next(
+            (
+                position for position, name in enumerate(index.names)
+                if name and str(name).upper().startswith("DAY")
+            ),
+            0,
+        )
+        timestamps = pd.to_datetime(index.get_level_values(level))
+    else:
+        timestamps = pd.to_datetime(index)
+    days = pd.DatetimeIndex(timestamps)
+    if days.tz is not None:
+        days = days.tz_localize(None)
+    return days.normalize()
+
+
+def _term_source_index(product: Any, freq: Any, preloaded: dict | None) -> pd.Index:
+    if preloaded is not None:
+        data = preloaded.get((product, getattr(freq, "name", freq)))
+        if data is None:
+            data = preloaded.get(product)
+        if data is not None:
+            return data.index
+    try:
+        data = product.get_some_data(freq, copy=False)
+    except Exception:
+        return pd.Index([])
+    if data is None or data.empty:
+        return pd.Index([])
+    return data.index
+
+
 def _walk(expressions):
     seen = set()
     def visit(expr):
@@ -66,7 +100,7 @@ def _walk(expressions):
             return
         seen.add(key)
         yield expr
-        if not isinstance(expr, TermStructureOp):
+        if not isinstance(expr, AlphaTermStructureExpr):
             for operand in getattr(expr, '_operands', ()):
                 yield from visit(operand)
     for expression in expressions:
@@ -100,7 +134,7 @@ class _PlanBuilder:
                     and not getattr(expr, '_operands', ())):
                 self.frames[key] = expr.frame
                 return
-            if not isinstance(expr, TermStructureOp):
+            if not isinstance(expr, AlphaTermStructureExpr):
                 for operand in getattr(expr, '_operands', ()):
                     collect_input_frames(operand)
 
@@ -110,14 +144,12 @@ class _PlanBuilder:
             node
             for expression in expressions
             for node in _walk([expression])
-            if isinstance(node, TermStructureOp)
+            if isinstance(node, AlphaTermStructureExpr)
         ]
         self._term_source_indexes = {}
         if not self.frames and not ctx.preloaded and ctx.panel_timeline is None and term_nodes:
             for product in self.products:
-                source_index = term_nodes[0]._time_index_for_product(
-                    product, ctx.freq, ctx.preloaded,
-                )
+                source_index = _term_source_index(product, ctx.freq, ctx.preloaded)
                 if len(source_index):
                     self._term_source_indexes[product] = source_index
         if ctx.panel_timeline is not None:
@@ -385,13 +417,16 @@ class _PlanBuilder:
 
     def term(self, expr):
         from tools.products.AdjustableTermStructure import TERM_DAYS_TO_MATURITY_COL, TERM_RANK_COL
-        near, far, depth, column = expr._term_param_values()
+        fields = term_plan_fields(expr)
+        if fields is None:
+            return None
+        near, far, depth, column = fields
         if min(near, far, depth) < 0:
             raise ValueError('term ranks and depth must be nonnegative')
         slots = max(near, far, depth, 1) + 1
         mapping = np.full((len(self.products), len(self.index)), -1.0)
         raw_values, raw_days, lengths = [], [], []
-        trading_days = expr._trading_days_for_index(self.index)
+        trading_days = _trading_days_for_index(self.index)
         needs_days = expr.op in {'term_carry_annualized', 'term_slope_segment', 'term_slope', 'term_curvature'}
         for g, product in enumerate(self.products):
             supports = getattr(product, 'supports_term_structure', None)
@@ -463,7 +498,7 @@ class _PlanBuilder:
             result = self.add('product', params=values)
         elif isinstance(expr, SignalAlign):
             result = self.signal(expr)
-        elif isinstance(expr, TermStructureOp):
+        elif isinstance(expr, AlphaTermStructureExpr):
             result = self.term(expr)
         elif isinstance(expr,(BarSinceOp,BarDistanceOp)):
             result=self.search(expr)
@@ -784,7 +819,7 @@ def _matches_precomputed_adjustment(
 _PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
                    GroupByScopeOp, BarSinceOp, BarDistanceOp, CrossSectionalExprAdapter,
                    SignalAlign, CategoryBoolRef, MatchValueRef, ScopeLengthDefault,
-                   TermStructureOp)
+                   AlphaTermStructureExpr)
 
 
 def unsupported_plan_nodes(
@@ -809,7 +844,7 @@ def unsupported_plan_nodes(
             if (isinstance(node, ContinuousAdjustmentExpr)
                     and not _matches_precomputed_adjustment(node, ctx)):
                 return
-            if isinstance(node, TermStructureOp):
+            if isinstance(node, AlphaTermStructureExpr):
                 return
             for operand in getattr(node, '_operands', ()):
                 yield from visit(operand)

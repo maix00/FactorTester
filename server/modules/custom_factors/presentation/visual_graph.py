@@ -69,7 +69,7 @@ class _VisualGraphSerializer:
             node_id = self.add_rolling_op(expr)
         elif kind in {"CrossSectionalExpr", "CrossSectionalOp"}:
             node_id = self.add_cross_sectional_op(expr)
-        elif kind in {"TermStructureExpr", "TermStructureOp"}:
+        elif kind == "TermStructureExpr":
             node_id = self.add_term_structure_op(expr)
         elif kind == "CompositeExpr":
             op = str(getattr(expr, "op", ""))

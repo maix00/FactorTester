@@ -31,8 +31,10 @@ from tools.factors.adapters.lookback_scope import BarCountScope, SessionScope, T
 from tools.factors.adapters.rolling_windows import IntervalBarsExpr, WindowBarsExpr, _resolve_windows
 from tools.factors.adapters.host_rolling_op import HostRollingOp
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
-from tools.factors.adapters.term_structure import TermStructureOp
-from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
+from alpha.factor.term import (
+    TermStructureExpr as AlphaTermStructureExpr,
+    term_plan_fields,
+)
 from alpha.factor.core import RollingOp as AlphaRollingOp, RollingPairOp as AlphaRollingPairOp
 from tools.factors.adapters.signal_align import SignalAlign
 
@@ -249,14 +251,11 @@ def alpha_plan_spec(
             if math.isinf(value):
                 return None
             node = {"kind": "const", "value": None if math.isnan(value) else value}
-        elif isinstance(expr, (TermStructureOp, AlphaTermStructureExpr)):
-            if isinstance(expr, TermStructureOp):
-                near, far, depth, column = expr._term_param_values()
-            else:
-                near, far, depth, column = (
-                    int(expr.near_rank), int(expr.far_rank), int(expr.depth),
-                    str(expr.column),
-                )
+        elif isinstance(expr, AlphaTermStructureExpr):
+            fields = term_plan_fields(expr)
+            if fields is None:
+                return None
+            near, far, depth, column = fields
             if column not in term_columns:
                 term_columns.append(column)
             node = {"kind": "term", "op": expr.op, "near_rank": near,

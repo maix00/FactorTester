@@ -1,234 +1,221 @@
-# =============================================================================
-# tools/factors/expr/term_structure.py
-# 因子表达式系统 — 从 FactorExpr.py 拆分
-# =============================================================================
+"""TradeResearch source and presentation adapter for Alpha term operators."""
+
 from __future__ import annotations
 
-import pandas as pd
-from typing import (
-    TYPE_CHECKING, Any, Dict, Optional
+from types import SimpleNamespace
+from typing import Any
+
+from alpha.factor import (
+    ColumnRef as AlphaColumnRef,
+    TERM_DEPTH_OPS,
+    TERM_PAIR_OPS,
+    TERM_RANK_OPS,
+    TermStructureExpr as AlphaTermStructureExpr,
 )
 
 from tools.data.types import DataColumn, DataColumnRef
-from tools.data.types import DataFreq
-from alpha.factor import (
-    TERM_DEPTH_OPS as DEPTH_TERM_STRUCTURE_OPS,
-    TERM_PAIR_OPS as PAIR_TERM_STRUCTURE_OPS,
-    TERM_RANK_OPS as RANK_TERM_STRUCTURE_OPS,
-)
-
-if TYPE_CHECKING:
-    from tools.products.Product import Product
-
-
 from tools.factors.expr.core import FactorExpr
-from tools.factors.adapters.alpha_operator import HostOperatorAdapter
-from tools.factors.expr.leaf import ConstExpr, ColumnRef, _to_expr
-class TermStructureOp(HostOperatorAdapter):
-    """Futures term-structure snapshot operator.
+from tools.factors.expr.leaf import _to_expr
 
-    This operator evaluates along each product's own futures contract curve at
-    every timestamp. It is deliberately separate from CrossSectionalOp: the
-    "cross section" here is contracts under one product, not products.
+
+_ADJUSTED_TO_RAW = {
+    DataColumn.OPEN_ADJUSTED: DataColumn.OPEN,
+    DataColumn.HIGH_ADJUSTED: DataColumn.HIGH,
+    DataColumn.LOW_ADJUSTED: DataColumn.LOW,
+    DataColumn.CLOSE_ADJUSTED: DataColumn.CLOSE,
+}
+
+
+def _column_token(value: Any) -> Any:
+    """Resolve TradeResearch column identity before it enters Alpha's node."""
+    if isinstance(value, AlphaColumnRef):
+        value = value.column
+    if isinstance(value, DataColumnRef):
+        raise ValueError(
+            "term-structure operators do not yet support source-bound Bundle "
+            "data columns; select a native DataColumn or add a source adapter"
+        )
+    if isinstance(value, DataColumn):
+        return _ADJUSTED_TO_RAW.get(value, value).name
+    if isinstance(value, str):
+        token = value.strip()
+        if not token:
+            raise ValueError("term-structure column must be non-empty")
+        try:
+            column = DataColumn[token.upper()]
+        except KeyError:
+            try:
+                column = DataColumn(token.upper())
+            except ValueError:
+                return token
+        return _ADJUSTED_TO_RAW.get(column, column).name
+    if hasattr(value, "alias") and hasattr(value, "default_value"):
+        return _to_expr(value)
+    if isinstance(value, FactorExpr):
+        return value
+    return value
+
+
+def _field_alias(value: Any, *, column: bool = False) -> str:
+    if column:
+        if isinstance(value, AlphaColumnRef):
+            value = value.column
+        if isinstance(value, DataColumn):
+            return value.value
+        if isinstance(value, DataColumnRef):
+            return value.column_key
+    if callable(getattr(value, "_get_alias", None)):
+        return value._get_alias()
+    if hasattr(value, "alias"):
+        return str(value.alias)
+    return str(getattr(value, "value", value))
+
+
+class TermStructureExprAdapter(FactorExpr, AlphaTermStructureExpr):
+    """Host evaluation boundary around Alpha's serializable term node.
+
+    Term ranks, column parameter binding, graph identity, and the Rust operator
+    belong to Alpha. This adapter only keeps TradeResearch's Product-backed
+    batch data reader available for its historical authoring API.
     """
 
-    from alpha.factor.latex_formatters import _LATEX
-    _PAIR_OPS = PAIR_TERM_STRUCTURE_OPS
-    _DEPTH_OPS = DEPTH_TERM_STRUCTURE_OPS
-    _RANK_OPS = RANK_TERM_STRUCTURE_OPS
-
-    def __init__(self, op: str, *operands: FactorExpr):
-        if op not in self._LATEX:
-            raise ValueError(f"Unknown term structure op: {op}")
-        expected = 3 if op in self._PAIR_OPS else 2
-        if len(operands) != expected:
-            raise ValueError(f"{op} requires {expected} operands, got {len(operands)}")
-        super().__init__(op, *operands)
-
-    def _structural_key(self) -> tuple:
-        return (type(self).__name__, self.op, tuple(op._structural_key() for op in self.operands))
-
-    def supports_incremental(self) -> bool:
-        try:
-            self._term_param_values()
-        except Exception:
-            return False
-        return True
-
-    def _time_index_for_product(
+    def __init__(
         self,
-        product: 'Product',
-        freq: DataFreq,
-        preloaded: Optional[Dict[Any, pd.DataFrame]] = None,
-    ) -> pd.Index:
-        if preloaded is not None:
-            data = preloaded.get((product, freq.name))
-            if data is not None:
-                return data.index
-        try:
-            data = product.get_some_data(freq, copy=False)
-        except Exception:
-            return pd.Index([])
-        if data is None or data.empty:
-            return pd.Index([])
-        return data.index
-
-    @staticmethod
-    def _trading_days_for_index(idx: pd.Index) -> pd.DatetimeIndex:
-        if isinstance(idx, pd.MultiIndex):
-            level_pos = 0
-            for i, name in enumerate(idx.names):
-                if name and str(name).upper().startswith('DAY'):
-                    level_pos = i
-                    break
-            ts = pd.to_datetime(idx.get_level_values(level_pos))
-        else:
-            ts = pd.to_datetime(idx)
-        days = pd.DatetimeIndex(ts)
-        if days.tz is not None:
-            days = days.tz_localize(None)
-        return getattr(days, 'normalize')()
-
-    @staticmethod
-    def _const_operand_value(expr: FactorExpr) -> Any:
-        if isinstance(expr, ConstExpr):
-            return expr.value
-        raise TypeError(f"TermStructureOp operands must resolve to ConstExpr, got {type(expr).__name__}")
-
-    @staticmethod
-    def _column_name(expr: FactorExpr) -> str:
-        if isinstance(expr, ColumnRef):
-            if isinstance(expr.column, DataColumnRef):
-                raise ValueError(
-                    "term-structure operators do not yet support source-bound Bundle "
-                    "data columns; select a native DataColumn or add a source adapter"
-                )
-            return TermStructureOp._term_structure_column_name(expr.column)
-        if isinstance(expr, ConstExpr):
-            return TermStructureOp._term_structure_column_name(DataColumn(expr.value))
-        raise TypeError(f"TermStructureOp column operand must resolve to ConstExpr or ColumnRef, got {type(expr).__name__}")
-
-    @staticmethod
-    def _term_structure_column_name(column: DataColumn) -> str:
-        adjusted_to_raw = {
-            DataColumn.OPEN_ADJUSTED: DataColumn.OPEN,
-            DataColumn.HIGH_ADJUSTED: DataColumn.HIGH,
-            DataColumn.LOW_ADJUSTED: DataColumn.LOW,
-            DataColumn.CLOSE_ADJUSTED: DataColumn.CLOSE,
-        }
-        return adjusted_to_raw.get(column, column).name
-
-
-    @staticmethod
-    def _operand_alias_arg(expr: FactorExpr, *, column: bool = False) -> str:
-        if column:
-            if isinstance(expr, ColumnRef):
-                return expr.column.value
-            if isinstance(expr, ConstExpr):
-                return DataColumn(expr.value).value
-        return expr._get_alias()
-
-    def _term_param_values(self) -> tuple[int, int, int, str]:
-        if self.op in self._PAIR_OPS:
-            near_rank = int(self._const_operand_value(self.operands[0]))
-            far_rank = int(self._const_operand_value(self.operands[1]))
-            column = self._column_name(self.operands[2])
-            return near_rank, far_rank, 0, column
-        if self.op in self._RANK_OPS:
-            rank = int(self._const_operand_value(self.operands[0]))
-            column = self._column_name(self.operands[1])
-            return rank, 0, 0, column
-        depth = int(self._const_operand_value(self.operands[0]))
-        column = self._column_name(self.operands[1])
-        return 0, 1, depth, column
-
-
-
+        op: str,
+        *,
+        near_rank: Any = 0,
+        far_rank: Any = 1,
+        depth: Any = 4,
+        column: Any = "CLOSE",
+    ) -> None:
+        column_alias = _field_alias(column, column=True)
+        AlphaTermStructureExpr.__init__(
+            self,
+            op,
+            near_rank=_to_expr(near_rank) if not isinstance(near_rank, (int, float)) else near_rank,
+            far_rank=_to_expr(far_rank) if not isinstance(far_rank, (int, float)) else far_rank,
+            depth=_to_expr(depth) if not isinstance(depth, (int, float)) else depth,
+            column=_column_token(column),
+        )
+        self._term_column_alias = column_alias
 
     @property
     def op_name(self) -> str:
-        return self.op
-
+        return self.op.upper()
 
     def _get_alias(self) -> str:
-        if self.op in self._PAIR_OPS:
-            near_rank = self._operand_alias_arg(self.operands[0])
-            far_rank = self._operand_alias_arg(self.operands[1])
-            column = self._operand_alias_arg(self.operands[2], column=True)
-            return f"{self.op}_{column}_{near_rank}_{far_rank}"
-        depth = self._operand_alias_arg(self.operands[0])
-        column = self._operand_alias_arg(self.operands[1], column=True)
-        return f"{self.op}_{column}_{depth}"
+        if self.op in TERM_PAIR_OPS:
+            return (
+                f"{self.op}_{self._term_column_alias}_"
+                f"{_field_alias(self.near_rank)}_{_field_alias(self.far_rank)}"
+            )
+        elif self.op in TERM_RANK_OPS:
+            values = (_field_alias(self.near_rank), self._term_column_alias)
+        else:
+            values = (_field_alias(self.depth), self._term_column_alias)
+        return f"{self.op}_{'_'.join(values)}"
+
+    def _structural_key(self) -> tuple:
+        return AlphaTermStructureExpr._structural_key(self)
+
+    def _presentation_fields(self):
+        def constant(value: Any, display: str | None = None):
+            result = SimpleNamespace(
+                value=value,
+                display_column_name=display or str(value),
+                _presentation_kind="ConstExpr",
+                _structural_key=lambda: ("term-argument", value),
+            )
+            result._presentation_fields = lambda: (
+                "ConstExpr",
+                {"value": value, "display_column_name": display or str(value)},
+            )
+            return result
+
+        if self.op in TERM_PAIR_OPS:
+            values = (self.near_rank, self.far_rank, self._term_column_alias)
+        elif self.op in TERM_RANK_OPS:
+            values = (self.near_rank, self._term_column_alias)
+        else:
+            values = (self.depth, self._term_column_alias)
+        operands = tuple(
+            value if callable(getattr(value, "_structural_key", None))
+            else constant(value, self._term_column_alias if index == len(values) - 1 else None)
+            for index, value in enumerate(values)
+        )
+        return "TermStructureExpr", {"op": self.op, "operands": operands}
+
+    def resolve(self, *args, **kwargs) -> "TermStructureExprAdapter":
+        def bind(value):
+            if callable(getattr(value, "resolve", None)):
+                return value.resolve(*args, **kwargs)
+            return value
+
+        column = _column_token(bind(self.column))
+        expression = TermStructureExprAdapter(
+            self.op,
+            near_rank=bind(self.near_rank),
+            far_rank=bind(self.far_rank),
+            depth=bind(self.depth),
+            column=column,
+        )
+        expression._term_column_alias = self._term_column_alias
+        from alpha.factor.annotations import copy_annotation
+
+        return copy_annotation(self, expression)
 
 
-def term_spread(near_rank: Any = 0, far_rank: Any = 1, column: Any = DataColumn.CLOSE) -> TermStructureOp:
-    """Near-far futures term-structure spread: near - far."""
-    return TermStructureOp('term_spread', _to_expr(near_rank), _to_expr(far_rank), _to_expr(column))
+def _term(op: str, near: Any, far: Any, depth: Any, column: Any) -> TermStructureExprAdapter:
+    return TermStructureExprAdapter(
+        op, near_rank=near, far_rank=far, depth=depth, column=column,
+    )
 
 
-def term_ratio(near_rank: Any = 0, far_rank: Any = 1, column: Any = DataColumn.CLOSE) -> TermStructureOp:
-    """Near-far futures term-structure ratio: near / far - 1."""
-    return TermStructureOp('term_ratio', _to_expr(near_rank), _to_expr(far_rank), _to_expr(column))
+def term_spread(near_rank: Any = 0, far_rank: Any = 1, column: Any = DataColumn.CLOSE) -> TermStructureExprAdapter:
+    return _term("term_spread", near_rank, far_rank, 0, column)
 
 
-def term_slope(depth: Any = 4, column: Any = DataColumn.CLOSE) -> TermStructureOp:
-    """Linear slope of futures prices against days-to-maturity."""
-    return TermStructureOp('term_slope', _to_expr(depth), _to_expr(column))
+def term_ratio(near_rank: Any = 0, far_rank: Any = 1, column: Any = DataColumn.CLOSE) -> TermStructureExprAdapter:
+    return _term("term_ratio", near_rank, far_rank, 0, column)
 
 
-def term_log_ratio(near_rank: Any = 0, far_rank: Any = 1, column: Any = DataColumn.CLOSE) -> TermStructureOp:
-    """Log near-far ratio: log(near / far)."""
-    return TermStructureOp('term_log_ratio', _to_expr(near_rank), _to_expr(far_rank), _to_expr(column))
+def term_log_ratio(near_rank: Any = 0, far_rank: Any = 1, column: Any = DataColumn.CLOSE) -> TermStructureExprAdapter:
+    return _term("term_log_ratio", near_rank, far_rank, 0, column)
 
 
-def term_contango(near_rank: Any = 0, far_rank: Any = 1, column: Any = DataColumn.CLOSE) -> TermStructureOp:
-    """Contango strength: far / near - 1."""
-    return TermStructureOp('term_contango', _to_expr(near_rank), _to_expr(far_rank), _to_expr(column))
+def term_contango(near_rank: Any = 0, far_rank: Any = 1, column: Any = DataColumn.CLOSE) -> TermStructureExprAdapter:
+    return _term("term_contango", near_rank, far_rank, 0, column)
 
 
-def term_carry_annualized(near_rank: Any = 0, far_rank: Any = 1, column: Any = DataColumn.CLOSE) -> TermStructureOp:
-    """Annualized backwardation/carry: (near / far - 1) * 365 / days_between."""
-    return TermStructureOp('term_carry_annualized', _to_expr(near_rank), _to_expr(far_rank), _to_expr(column))
+def term_carry_annualized(near_rank: Any = 0, far_rank: Any = 1, column: Any = DataColumn.CLOSE) -> TermStructureExprAdapter:
+    return _term("term_carry_annualized", near_rank, far_rank, 0, column)
 
 
-def term_curvature(depth: Any = 4, column: Any = DataColumn.CLOSE) -> TermStructureOp:
-    """Quadratic curvature coefficient of futures prices against days-to-maturity."""
-    return TermStructureOp('term_curvature', _to_expr(depth), _to_expr(column))
+def term_slope_segment(near_rank: Any = 0, far_rank: Any = 1, column: Any = DataColumn.CLOSE) -> TermStructureExprAdapter:
+    return _term("term_slope_segment", near_rank, far_rank, 0, column)
 
 
-def term_slope_segment(near_rank: Any = 0, far_rank: Any = 1, column: Any = DataColumn.CLOSE) -> TermStructureOp:
-    """Two-rank segment slope: (far - near) / (far_days - near_days)."""
-    return TermStructureOp('term_slope_segment', _to_expr(near_rank), _to_expr(far_rank), _to_expr(column))
+def term_slope(depth: Any = 4, column: Any = DataColumn.CLOSE) -> TermStructureExprAdapter:
+    return _term("term_slope", 0, 1, depth, column)
 
 
-def term_rank_value(rank: Any = 0, column: Any = DataColumn.CLOSE) -> TermStructureOp:
-    """Value of the rank-th contract on the product's futures curve."""
-    return TermStructureOp('term_rank_value', _to_expr(rank), _to_expr(column))
+def term_curvature(depth: Any = 4, column: Any = DataColumn.CLOSE) -> TermStructureExprAdapter:
+    return _term("term_curvature", 0, 1, depth, column)
 
 
-# ═════════════════════════════════════════════════════════════════════════════
-# 预定义常用列引用（方便直接使用）
-# ═════════════════════════════════════════════════════════════════════════════
-
-OPEN = ColumnRef(DataColumn.OPEN_ADJUSTED)
-HIGH = ColumnRef(DataColumn.HIGH_ADJUSTED)
-LOW = ColumnRef(DataColumn.LOW_ADJUSTED)
-CLOSE = ColumnRef(DataColumn.CLOSE_ADJUSTED)
-VOLUME = ColumnRef(DataColumn.VOLUME)
-TURNOVER = ColumnRef(DataColumn.TURNOVER)
-OPEN_INTEREST = ColumnRef(DataColumn.OPEN_INTEREST)
-VWAP = ColumnRef(DataColumn.VWAP)
-SETTLE = ColumnRef(DataColumn.SETTLEMENT_PRICE)
-
-# 原始（不复权）价格列
-OPEN_RAW = ColumnRef(DataColumn.OPEN)
-HIGH_RAW = ColumnRef(DataColumn.HIGH)
-LOW_RAW = ColumnRef(DataColumn.LOW)
-CLOSE_RAW = ColumnRef(DataColumn.CLOSE)
-
-SMALL_VAL = ConstExpr(1e-10)
+def term_rank_value(rank: Any = 0, column: Any = DataColumn.CLOSE) -> TermStructureExprAdapter:
+    return _term("term_rank_value", rank, 0, 0, column)
 
 
-# ═════════════════════════════════════════════════════════════════════════════
-# 信号对齐工具函数 & 表达式节点
-# ═════════════════════════════════════════════════════════════════════════════
+__all__ = [
+    "TermStructureExprAdapter",
+    "term_carry_annualized",
+    "term_contango",
+    "term_curvature",
+    "term_log_ratio",
+    "term_rank_value",
+    "term_ratio",
+    "term_slope",
+    "term_slope_segment",
+    "term_spread",
+]
