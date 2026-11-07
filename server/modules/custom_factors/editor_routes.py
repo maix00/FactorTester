@@ -9,7 +9,7 @@ from flask import jsonify, request
 _LOGGER = logging.getLogger(__name__)
 
 from server.modules.custom_factors import factor_library_internal_bp
-from server.modules.custom_factors.expression_inspection import fixed_column_refs
+from server.modules.custom_factors.presentation.expression_facts import fixed_column_refs
 from server.modules.custom_factors.visual_graph import factor_expr_to_visual_graph
 from server.modules.shared.factor_param_utils import (
     factor_param_value_storage,

@@ -6,7 +6,7 @@ from collections import defaultdict
 from copy import deepcopy
 from typing import Any
 
-from server.modules.custom_factors.expression_inspection import fixed_column_refs
+from server.modules.custom_factors.presentation.expression_facts import fixed_column_refs
 from server.modules.shared.factor_param_utils import (
     factor_param_value_storage,
     hydrate_frozen_factor_params,

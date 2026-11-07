@@ -1,19 +1,23 @@
-from server.modules.custom_factors.expression_inspection import (
+from server.modules.custom_factors.presentation.expression_facts import (
     fixed_column_refs,
 )
-from tools.factors.FactorExpr import CLOSE, HIGH, LOW
+from alpha.factor import ColumnRef, FactorParam, ParamRef
+from tools.data.types import DataColumn
 
 
 def test_fixed_column_refs_preserve_first_expression_appearance() -> None:
-    expr = (2 * CLOSE - HIGH - LOW) / (HIGH - LOW + 1e-10)
+    close = ColumnRef(DataColumn.CLOSE_ADJUSTED)
+    high = ColumnRef(DataColumn.HIGH_ADJUSTED)
+    low = ColumnRef(DataColumn.LOW_ADJUSTED)
+    expr = (close * 2 - high - low) / (high - low + 1e-10)
 
     assert fixed_column_refs(expr) == ["CA", "HA", "LA"]
 
 
 def test_fixed_column_refs_do_not_report_parameter_references() -> None:
-    from tools.parameters import FactorParam
-
     price = FactorParam("P", default_value="CA")
-    expr = (2 * price - HIGH - LOW) / (HIGH - LOW + 1e-10)
+    high = ColumnRef(DataColumn.HIGH_ADJUSTED)
+    low = ColumnRef(DataColumn.LOW_ADJUSTED)
+    expr = (ParamRef(price) - high - low) / (high - low + 1e-10)
 
     assert fixed_column_refs(expr) == ["HA", "LA"]
