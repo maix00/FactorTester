@@ -61,6 +61,33 @@ def test_quantile_and_symbolic_window_keep_host_parameters():
     assert actual.quantile_expr is q
 
 
+def test_factor_expr_rolling_shortcuts_use_the_alpha_builder_graph():
+    close = ColumnRef(DataColumn.CLOSE)
+    opening = ColumnRef(DataColumn.OPEN)
+    rolling = close.rolling(5)
+    pairs = [
+        (close.rolling_mean(5), rolling.mean()),
+        (close.rolling_std(5), rolling.std()),
+        (close.rolling_var(5), rolling.var()),
+        (close.rolling_min(5), rolling.min()),
+        (close.rolling_max(5), rolling.max()),
+        (close.rolling_sum(5), rolling.sum()),
+        (close.rolling_ema(5), rolling.ema()),
+        (close.rolling_skew(5), rolling.skew()),
+        (close.rolling_median(5), rolling.median()),
+        (close.rolling_quantile(0.25, 5), rolling.quantile(0.25)),
+        (close.rolling_mad(5), rolling.mad()),
+        (close.rolling_corr(opening, 5), rolling.corr(opening)),
+        (close.rolling_argmax(5), rolling.argmax()),
+        (close.rolling_argmin(5), rolling.argmin()),
+        (close.rolling_linreg_slope(5), rolling.linreg_slope()),
+        (close.rolling_linreg_r2(5), rolling.linreg_r2()),
+        (close.rolling_linreg_tstat(5), rolling.linreg_tstat()),
+        (close.rolling_linreg_resid_std(5), rolling.linreg_resid_std()),
+    ]
+    assert all(left._structural_key() == right._structural_key() for left, right in pairs)
+
+
 def test_alpha_operator_inventory_rejects_invalid_quantile():
     with pytest.raises(ValueError, match="between 0 and 1"):
         ColumnRef(DataColumn.CLOSE).rolling(5).quantile(1.5)
