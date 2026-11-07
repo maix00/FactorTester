@@ -152,13 +152,19 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
                 or node._n_data != 1
                 or node.trunc_start is not None
                 or node.trunc_end is not None
-                or node.op.removeprefix("rolling_") == "quantile"
                 or (minimum is not None and (
                     isinstance(minimum, bool)
                     or not isinstance(minimum, (int, np.integer))
                 ))
             ):
                 return False
+            if node.op.removeprefix("rolling_") == "quantile":
+                try:
+                    quantile = float(node.quantile)
+                except (AttributeError, TypeError, ValueError):
+                    return False
+                if not np.isfinite(quantile) or not 0.0 <= quantile <= 1.0:
+                    return False
         if (
             not isinstance(node, supported)
             or isinstance(node, (
