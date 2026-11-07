@@ -64,6 +64,34 @@ def test_shared_batch_entry_routes_alpha_graphs_away_from_host_plan(monkeypatch)
     )
 
 
+def test_cross_sectional_batch_routes_through_alpha_rust(monkeypatch):
+    products = ("A", "B", "C")
+    preloaded = {
+        (product, DataFreq.MIN1.name): pd.DataFrame(
+            {DataColumn.CLOSE.name: [value]}, index=pd.Index([0]),
+        )
+        for product, value in zip(products, (1.0, 2.0, 3.0), strict=True)
+    }
+    context = EvaluateContext(
+        products=products, freq=DataFreq.MIN1, preloaded=preloaded, cache={},
+    )
+    expression = ColumnRef(DataColumn.CLOSE).cs_rank()
+
+    def reject_host_builder(*args, **kwargs):
+        raise AssertionError("host cross-sectional plan builder was used")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_host_builder,
+    )
+    outputs = evaluate_rust_plan([expression], context)
+
+    assert outputs is not None
+    np.testing.assert_allclose(
+        outputs[0].iloc[0].to_numpy(), [-1.0 / 6.0, 1.0 / 6.0, 0.5],
+    )
+
+
 def test_plan_reuses_a_repeated_subexpression_in_the_same_dag():
     values = np.linspace(1.0, 100.0, 200)
     close = ColumnRef(DataColumn.CLOSE)
