@@ -404,6 +404,9 @@ def _build_factor_from_source(
 ) -> FactorFamily | None:
     if not source_code:
         return None
+    from tools.factors.source_imports import normalize_factor_source_imports
+
+    source_code = normalize_factor_source_imports(source_code)
     tmpdir = tempfile.mkdtemp(prefix='factor_src_')
     tmpfile = os.path.join(tmpdir, f'{module_name}.py')
     token = None

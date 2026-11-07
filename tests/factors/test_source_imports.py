@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+import pytest
+
+from server.modules.custom_factors.catalog import _load_factor_family_from_source
+from tools.factors.source_imports import normalize_factor_source_imports
+
+
+def test_normalize_legacy_expression_import_without_reformatting_source() -> None:
+    source = (
+        "from tools.factors.FactorExpr import (\n"
+        "    FactorExpr,\n"
+        ")\n"
+        "class Example(FactorExpr):\n"
+        "    pass\n"
+    )
+
+    normalized = normalize_factor_source_imports(source)
+
+    assert normalized.startswith("from tools.factors.expr import (\n")
+    assert normalized.endswith("class Example(FactorExpr):\n    pass\n")
+    assert normalize_factor_source_imports(normalized) == normalized
+
+
+def test_factor_loader_executes_saved_source_after_import_normalization() -> None:
+    source = """\
+from tools.factors import FactorFamily
+from tools.factors.FactorExpr import CLOSE, DataFreq
+
+class SavedFactor(FactorFamily):
+    @staticmethod
+    def factor_expr():
+        return CLOSE
+"""
+
+    factor_type, _ = _load_factor_family_from_source(source, "saved_factor_import")
+
+    assert factor_type is not None
+    assert factor_type().expr is not None
+
+
+def test_bare_legacy_module_import_is_rejected_with_migration_guidance() -> None:
+    with pytest.raises(ValueError, match="import names from tools.factors.expr"):
+        normalize_factor_source_imports("import tools.factors.FactorExpr\n")

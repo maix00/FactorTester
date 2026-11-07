@@ -9,7 +9,7 @@ if FACTOR_WORKSPACE:
     # ═════════════════════════════════════════════════════════════════════════
     # 预定义常用列引用（在所有子模块加载后定义，避免循环导入）
     # ═════════════════════════════════════════════════════════════════════════
-    from tools.data.types import DataColumn
+    from tools.data.types import DataColumn, DataFreq
 
     from .bar_search import BarDistanceOp, BarSinceOp, bar_distance, bar_since
     from .composite import CompositeExpr, expr_max, expr_min

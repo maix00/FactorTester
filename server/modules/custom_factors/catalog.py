@@ -14,6 +14,7 @@ from tools.data.sqlite.factor_source_store import (
     list_factor_sources,
 )
 from tools.factors import FactorFamily
+from tools.factors.source_imports import normalize_factor_source_imports
 
 
 def _factor_family_name(factor_cls: type, default: str = 'FactorFamily') -> str:
@@ -30,7 +31,7 @@ def _load_factor_family_from_source(source_code: str, module_name: str) -> tuple
     tmpfile = os.path.join(tmpdir, f'{module_name}.py')
     try:
         with open(tmpfile, 'w', encoding='utf-8') as file:
-            file.write(source_code)
+            file.write(normalize_factor_source_imports(source_code))
         spec = importlib.util.spec_from_file_location(module_name, tmpfile)
         if spec is None or spec.loader is None:
             return None, None

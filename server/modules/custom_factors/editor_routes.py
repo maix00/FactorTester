@@ -315,6 +315,7 @@ def api_validate_expr():
         import os as _os
         import re
         import tempfile
+        from tools.factors.source_imports import normalize_factor_source_imports
 
         class_match = re.search(r'^\s*class\s+(\w+)\s*\(', source_code, re.MULTILINE)
         class_name = class_match.group(1) if class_match else 'ValidateFactor'
@@ -323,7 +324,7 @@ def api_validate_expr():
         tmpfile = _os.path.join(tmpdir, f'{class_name}.py')
         try:
             with open(tmpfile, 'w', encoding='utf-8') as file:
-                file.write(source_code)
+                file.write(normalize_factor_source_imports(source_code))
 
             spec = importlib.util.spec_from_file_location(class_name, tmpfile)
             if spec is None or spec.loader is None:

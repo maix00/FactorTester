@@ -175,7 +175,12 @@ def _load_factor_family(
     module = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = module
     try:
-        spec.loader.exec_module(module)
+        from tools.factors.source_imports import normalize_factor_source_imports
+
+        source_code = normalize_factor_source_imports(
+            source_path.read_text(encoding="utf-8")
+        )
+        exec(compile(source_code, str(source_path), "exec"), module.__dict__)
         candidates = [
             value for value in vars(module).values()
             if (
