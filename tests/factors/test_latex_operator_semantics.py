@@ -74,7 +74,7 @@ def test_groupby_scope_uses_the_same_symbol_with_a_superscript():
 
     from tools.factors.expr.core import FactorExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
-    from tools.factors.expr.lookback_scope import scope_bars, scope_session, scope_trading_day
+    from tools.factors.adapters.lookback_scope import scope_bars, scope_session, scope_trading_day
 
     class _Frame(FactorExpr):
         def _evaluate(self, ctx):

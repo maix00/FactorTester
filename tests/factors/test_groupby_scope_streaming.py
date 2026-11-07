@@ -42,7 +42,7 @@ import pytest
 
 from tools.data.types import DataFreq
 from tools.factors.expr import EvaluateContext
-from tools.factors.expr.lookback_scope import (
+from tools.factors.adapters.lookback_scope import (
     scope_bars,
     scope_session,
     scope_trading_day,
@@ -225,7 +225,7 @@ def test_rolling_slides_while_scope_resets_within_partition():
     from tools.data.types import DataColumn, DataFreq
     from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
     from tools.factors.expr.leaf import ColumnRef, _to_expr
-    from tools.factors.expr.lookback_scope import scope_bars
+    from tools.factors.adapters.lookback_scope import scope_bars
     from tools.factors.evaluation.incremental import compile_incremental_factor
 
     column = DataColumn.CLOSE

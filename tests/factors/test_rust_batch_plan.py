@@ -131,7 +131,7 @@ def test_plan_supports_unary_and_shift_nodes():
 
 def test_plan_supports_bar_count_scope():
     from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
-    from tools.factors.expr.lookback_scope import scope_bars
+    from tools.factors.adapters.lookback_scope import scope_bars
 
     values = np.arange(20, dtype=float)
     close = ColumnRef(DataColumn.CLOSE)
@@ -220,7 +220,7 @@ def test_all_rolling_operators_enter_the_plan_without_a_whitelist():
 
 def test_plan_supports_bar_since_with_bar_count_scope():
     from tools.factors.adapters.bar_search import bar_since
-    from tools.factors.expr.lookback_scope import scope_bars
+    from tools.factors.adapters.lookback_scope import scope_bars
 
     values = np.arange(30, dtype=float)
     close = ColumnRef(DataColumn.CLOSE)
@@ -420,7 +420,7 @@ def test_calendar_groupby_scope_compiles_to_rust_session_rolling():
     from types import SimpleNamespace
     from tools.factors.alpha_plan import alpha_plan_spec
     from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
-    from tools.factors.expr.lookback_scope import scope_trading_day
+    from tools.factors.adapters.lookback_scope import scope_trading_day
 
     calendar = SimpleNamespace(sessions=(
         SimpleNamespace(start_ns=0, end_ns=10, bar_count=3),

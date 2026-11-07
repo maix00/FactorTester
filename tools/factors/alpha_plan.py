@@ -27,7 +27,7 @@ from tools.factors.adapters.groupby_scope import GroupByScopeOp
 from tools.factors.expr.leaf import (
     CategoryBoolRef, ColumnRef, ConstExpr,
 )
-from tools.factors.expr.lookback_scope import BarCountScope, SessionScope, TradingDayScope
+from tools.factors.adapters.lookback_scope import BarCountScope, SessionScope, TradingDayScope
 from tools.factors.adapters.rolling_windows import IntervalBarsExpr, WindowBarsExpr, _resolve_windows
 from tools.factors.adapters.rolling import RollingExprAdapter
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp

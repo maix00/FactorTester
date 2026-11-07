@@ -7,7 +7,7 @@ from alpha.factor.scope import GroupByScopeOp as AlphaGroupByScopeOp
 from tools.data.types import DataColumn
 from tools.factors.adapters.groupby_scope import GroupByScopeOp
 from tools.factors.expr.leaf import ColumnRef
-from tools.factors.expr.lookback_scope import scope_trading_day
+from tools.factors.adapters.lookback_scope import scope_trading_day
 
 
 def test_resolve_preserves_scope_and_operands():

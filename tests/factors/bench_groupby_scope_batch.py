@@ -22,7 +22,7 @@ from tools.data.types import DataFreq
 from tools.factors.expr import EvaluateContext
 from tools.factors.expr.core import FactorExpr
 from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
-from tools.factors.expr.lookback_scope import scope_bars, scope_trading_day
+from tools.factors.adapters.lookback_scope import scope_bars, scope_trading_day
 from tools.factors.expr.timeline import PanelTimeline
 
 DAYS = 318

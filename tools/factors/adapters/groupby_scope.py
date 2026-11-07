@@ -14,7 +14,7 @@ from alpha.factor.scope import (
 
 from tools.factors.expr.core import FactorExpr
 from tools.factors.expr.leaf import _to_expr
-from tools.factors.expr.lookback_scope import LookbackScope
+from tools.factors.adapters.lookback_scope import LookbackScope
 from tools.factors.expr.operands import OperandExpr
 
 

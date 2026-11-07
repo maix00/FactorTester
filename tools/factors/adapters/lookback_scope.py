@@ -1,12 +1,12 @@
-"""Declarative boundaries for bar-search expressions."""
+"""Host temporal scope descriptors consumed by Alpha factor operators."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
 
-from .core import FactorExpr
-from .leaf import ConstExpr, _to_expr
+from tools.factors.expr.core import FactorExpr
+from tools.factors.expr.leaf import ConstExpr, _to_expr
 
 
 class LookbackScope:

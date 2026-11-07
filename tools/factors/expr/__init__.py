@@ -20,7 +20,7 @@ if FACTOR_WORKSPACE:
     )
     from alpha.factor import ContinuousAdjustmentExpr
     from tools.factors.adapters.adjustment import adjust_column
-    from .lookback_scope import (
+    from tools.factors.adapters.lookback_scope import (
         BarCountScope,
         LookbackScope,
         SessionScope,

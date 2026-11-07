@@ -11,7 +11,7 @@ from alpha.factor import DEFAULT_NAN_POLICY, NanPolicy
 
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import _to_expr
-from tools.factors.expr.lookback_scope import BarCountScope, LookbackScope
+from tools.factors.adapters.lookback_scope import BarCountScope, LookbackScope
 from tools.factors.expr.operands import OperandExpr
 
 Selection = Literal["nearest", "farthest"]

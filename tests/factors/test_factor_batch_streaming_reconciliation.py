@@ -11,7 +11,7 @@ from tools.factors.expr import EvaluateContext, FactorExpr
 from tools.factors.expr.core import FactorExpr as CoreFactorExpr
 from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
 from tools.factors.expr.leaf import ColumnRef
-from tools.factors.expr.lookback_scope import scope_bars
+from tools.factors.adapters.lookback_scope import scope_bars
 from tools.factors.evaluation.incremental import compile_incremental_factor
 
 

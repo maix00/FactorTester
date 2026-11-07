@@ -84,7 +84,7 @@ def test_groupby_scope_operator_carries_partition_semantics():
     from tools.data.types import DataColumn
     from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
     from tools.factors.expr.leaf import ColumnRef
-    from tools.factors.expr.lookback_scope import scope_bars
+    from tools.factors.adapters.lookback_scope import scope_bars
 
     base = GroupByScopeExprAdapter(scope_bars(5), ColumnRef(DataColumn.CLOSE)).mean()
     partial = (
@@ -103,7 +103,7 @@ def test_bar_search_operator_carries_nan_policy():
     from tools.data.types import DataColumn
     from tools.factors.adapters.bar_search import bar_since
     from tools.factors.expr.leaf import ColumnRef
-    from tools.factors.expr.lookback_scope import scope_trading_day
+    from tools.factors.adapters.lookback_scope import scope_trading_day
     from alpha.factor.semantics import NanPolicy
 
     condition = ColumnRef(DataColumn.CLOSE) > 0
