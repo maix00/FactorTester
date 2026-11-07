@@ -12,7 +12,7 @@ from tools.testers.backtest.engines.native.config import StrategyConfig
 from tools.testers.backtest.engines.native.events import EventDraft, EventKind
 from tools.testers.backtest.engines.native.ledger import LedgerState, ledger_identity
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 import tools.testers.backtest.modules.market_data as market_data_module
 from tools.testers.backtest.modules.factor import FactorModule
 from tools.testers.backtest.modules.factor_signal import FactorSignalModule

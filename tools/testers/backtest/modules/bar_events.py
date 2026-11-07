@@ -91,7 +91,7 @@ def _schedule_bar_events(state, ctx) -> None:
     if table is None:
         return
     representative_by_calculation: dict[Any, Any] = {}
-    from tools.testers.backtest.engines.native.strategy import overridden_strategy_callbacks
+    from tools.strategies.actor import overridden_strategy_callbacks
 
     for strategy in state.strategy_configs:
         config = state.config_for(strategy)

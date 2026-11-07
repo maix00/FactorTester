@@ -10,7 +10,7 @@ import pandas as pd
 
 if TYPE_CHECKING:
     from .ledger import Ledger
-    from tools.testers.backtest.engines.native.strategy import Strategy
+    from tools.strategies.actor import Strategy
 
 
 

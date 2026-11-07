@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from tools.testers.backtest.engines.native.events import EventDraft, EventKind
 from tools.testers.backtest.engines.native.market_events import MarketFeedEvent, Quote
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.engines.native.strategy_hooks import StrategyContext
 from tools.testers.backtest.modules.causal_bar import CausalBar
 from tools.testers.backtest.engines.native.position_events import (

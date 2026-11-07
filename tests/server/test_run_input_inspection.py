@@ -24,7 +24,7 @@ def test_strategy_inspection_returns_callbacks_and_normalized_spec() -> None:
     client = _app().test_client()
     _login(client)
     source = "\n".join((
-        "from tools.testers.backtest.engines.native.strategy import Strategy",
+        "from tools.strategies.actor import Strategy",
         "class IntradayHook(Strategy):",
         "    def on_bar(self, ctx, bar):",
         "        return None",
@@ -81,7 +81,7 @@ def test_strategy_inspection_rejects_source_without_strategy_subclass() -> None:
 def test_strategy_inspection_uses_inherited_callbacks() -> None:
     client = _app().test_client()
     _login(client)
-    source = """from tools.testers.backtest.engines.native.strategy import Strategy
+    source = """from tools.strategies.actor import Strategy
 
 class Base(Strategy):
     def on_bar(self, ctx, bar):

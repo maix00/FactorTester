@@ -13,7 +13,7 @@ from tools.testers.backtest.engines.native.ledger import Ledger, LedgerState, le
 
 if TYPE_CHECKING:
     from tools.testers.backtest.engines.native.order import Order
-    from tools.testers.backtest.engines.native.strategy import Strategy
+    from tools.strategies.actor import Strategy
 
 
 class BacktestRunState:

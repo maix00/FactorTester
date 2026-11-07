@@ -10,7 +10,7 @@ from tools.testers.backtest.engines.native.guarded_dict import GuardedDict
 
 if TYPE_CHECKING:
     from tools.testers.backtest.engines.native.fields import FieldRef
-    from tools.testers.backtest.engines.native.strategy import Strategy
+    from tools.strategies.actor import Strategy
 
 
 class Ledger(UniqueNameObject):

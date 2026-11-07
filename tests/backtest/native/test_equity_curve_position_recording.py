@@ -12,7 +12,7 @@ from tools.testers.backtest.engines.native.config import StrategyConfig
 from tools.testers.backtest.engines.native.position import ProductPosition
 from tools.testers.backtest.engines.native.ledger import LedgerState, ledger_identity
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.equity_curve import (
     _record_equity,
     equity_curve_for,

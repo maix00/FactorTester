@@ -13,7 +13,7 @@ from tools.testers.backtest.engines.native.order import (
 )
 from tools.testers.backtest.engines.native.state import BacktestRunState
 from tools.testers.backtest.engines.native.config import StrategyConfig
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.order_lifecycle import create_order_attempt
 from tools.testers.backtest.modules.order_lifecycle.projection import (
     project_strategy_order_audit,

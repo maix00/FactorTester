@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from tools.testers.backtest.engines.native.result_store import ResultStore
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.engines.native.events import EventKind
 from tools.testers.backtest.modules.target import TargetStore
 from tools.factors.tester_calc.single_factor_test.group.research_run.projection import _trace_checksum

@@ -6,7 +6,7 @@ import pytest
 from tools.testers.backtest.engines.native.state import BacktestRunState
 from tools.testers.backtest.engines.native.config import StrategyConfig
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.engines.native.events import EventKind
 from tools.testers.backtest.modules.equity_curve import (
     EquityCurveModule, _flush_equity_post_replay, _record_equity,

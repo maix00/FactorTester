@@ -14,7 +14,7 @@ from tools.testers.backtest.engines.native.order import Order
 from tools.testers.backtest.engines.native.position import ProductPosition
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
 from tools.testers.backtest.engines.native.state import BacktestRunState
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.cash_pool import set_cash_for_ledger_pool
 from tools.testers.backtest.modules.ledger_module import LedgerModule
 from tools.testers.backtest.modules.margin_budget import MarginBudgetModule

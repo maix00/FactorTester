@@ -8,7 +8,7 @@ from tools.testers.backtest.engines.native.flow import Phase
 from tools.testers.backtest.engines.native.ledger import Ledger, LedgerState
 from tools.testers.backtest.engines.native.scheduler import EventQueue, ResolvedFlow, run
 from tools.testers.backtest.engines.native.state import BacktestRunState
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.cash_pool import CashPoolModule, set_cash_for_ledger_pool
 from tools.testers.backtest.modules.fee import FeeModule
 from tools.testers.backtest.modules.group_membership import GroupMembershipModule

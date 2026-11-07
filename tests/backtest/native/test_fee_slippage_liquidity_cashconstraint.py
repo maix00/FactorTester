@@ -14,7 +14,7 @@ from tools.testers.backtest.engines.native.position import Lot, ProductPosition
 from tools.testers.backtest.engines.native.ledger import LedgerState, ledger_identity
 from tools.testers.backtest.engines.native.order import Order, OrderOffset
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.strategy_book import apply_order_sizing_policy, strategy_book_store_for
 from tools.testers.backtest.modules.cash_pool import cash_for_ledger, set_cash_for_ledger_pool
 from tools.testers.backtest.modules import cash_rescale as cash_rescale_impl

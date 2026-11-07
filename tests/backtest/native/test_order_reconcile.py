@@ -4,7 +4,7 @@ import pandas as pd
 
 from tools.testers.backtest.engines.native.order import Order, OrderGroup, OrderStatus
 from tools.testers.backtest.engines.native.state import BacktestRunState
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.engines.native.config import StrategyConfig
 from tools.testers.backtest.engines.native.events import EventKind
 from tools.testers.backtest.modules.order_lifecycle import reconcile_target_delta

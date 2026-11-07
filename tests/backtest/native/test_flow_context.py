@@ -6,7 +6,7 @@ import pytest
 from tools.testers.backtest.engines.native.events import EventDraft, EventKind
 from tools.testers.backtest.engines.native.flow import Phase
 from tools.testers.backtest.engines.native.scheduler import FlowContext, ResolvedFlow, SchedulerError
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.base import FieldRef
 
 REF = FieldRef("x", owner="X")

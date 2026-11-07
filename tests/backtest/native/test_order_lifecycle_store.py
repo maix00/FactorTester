@@ -12,7 +12,7 @@ from tools.testers.backtest.engines.native.order import (
     OrderStatus,
 )
 from tools.testers.backtest.engines.native.state import BacktestRunState
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.order_lifecycle.schedule import (
     create_order_attempt,
 )

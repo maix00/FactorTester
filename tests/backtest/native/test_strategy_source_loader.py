@@ -17,7 +17,7 @@ def test_profile_actor_source_loads_as_native_strategy(monkeypatch, tmp_path: Pa
         str(tmp_path / "cache.sqlite"),
     )
     source = (
-        "from tools.testers.backtest.engines.native.strategy import Strategy\n"
+        "from tools.strategies.actor import Strategy\n"
         "class Demo(Strategy):\n"
         "    def on_bar(self, ctx, bar):\n"
         "        return None\n"
@@ -50,7 +50,7 @@ def test_loaded_actor_parameters_reach_lifecycle_hook(monkeypatch, tmp_path: Pat
         str(tmp_path / "cache.sqlite"),
     )
     source = (
-        "from tools.testers.backtest.engines.native.strategy import Strategy\n"
+        "from tools.strategies.actor import Strategy\n"
         "class Demo(Strategy):\n"
         "    def on_start(self, ctx):\n"
         "        self.threshold = ctx.parameters['threshold']\n"

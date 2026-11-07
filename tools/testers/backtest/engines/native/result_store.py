@@ -10,7 +10,7 @@ from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from tools.testers.backtest.engines.native.strategy import Strategy
+    from tools.strategies.actor import Strategy
 
 
 class ResultStore:

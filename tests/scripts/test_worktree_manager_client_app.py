@@ -267,7 +267,7 @@ def test_strategy_library_patch_uses_manager_application_route(tmp_path, monkeyp
                     "name": "Route strategy",
                     "entrypoint": "Demo",
                     "source_code": (
-                        "from tools.testers.backtest.engines.native.strategy import Strategy\n"
+                        "from tools.strategies.actor import Strategy\n"
                         "class Demo(Strategy):\n"
                         "    def on_bar(self, ctx, bar):\n"
                         "        return None\n"

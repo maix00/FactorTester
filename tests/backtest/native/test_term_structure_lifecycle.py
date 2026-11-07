@@ -12,7 +12,7 @@ from tools.testers.backtest.engines.native.state import BacktestRunState
 from tools.testers.backtest.engines.native.config import LedgerConfig, StrategyConfig
 from tools.testers.backtest.engines.native.position import Lot, ProductPosition
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext, FlowRegistry, make_dispatcher, sort_and_validate
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.cash_pool import set_cash_for_ledger_pool
 from tools.testers.backtest.modules.ledger_module import LedgerModule
 from tools.testers.backtest.modules.market_data import MarketDataModule

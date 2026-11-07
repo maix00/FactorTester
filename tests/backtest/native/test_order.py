@@ -12,7 +12,7 @@ from tools.testers.backtest.engines.native.order import (
     OrderSide,
     OrderStatus,
 )
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 
 
 def test_order_get_set_roundtrip():

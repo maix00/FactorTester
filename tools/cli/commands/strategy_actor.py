@@ -89,7 +89,7 @@ def register_strategy_actor_commands(strategy_group) -> None:
         (target / "__init__.py").write_text("", encoding="utf-8")
         callback = "on_bar" if event == "bar" else "on_market_feed"
         source = (
-            "from tools.testers.backtest.engines.native.strategy import Strategy\n\n"
+            "from tools.strategies.actor import Strategy\n\n"
             f"class {name}(Strategy):\n"
             "    def on_start(self, context):\n"
             "        return None\n\n"

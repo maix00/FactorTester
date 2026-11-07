@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
     from tools.testers.backtest.engines.native.scheduler import ResolvedFlow
     from tools.testers.backtest.engines.native.state import BacktestRunState
-    from tools.testers.backtest.engines.native.strategy import Strategy
+    from tools.strategies.actor import Strategy
 
 
 class BacktestProfiler(Protocol):

@@ -14,7 +14,7 @@ from server.identity.keycloak_authorization import keycloak_resource_uri
 from server.identity.request_context import bind_verified_identity, identity_request
 
 
-SOURCE = """from tools.testers.backtest.engines.native.strategy import Strategy
+SOURCE = """from tools.strategies.actor import Strategy
 
 class Demo(Strategy):
     def on_bar(self, ctx, bar):
@@ -104,7 +104,7 @@ def test_library_requires_a_native_strategy_entrypoint(tmp_path: Path) -> None:
 
 
 def test_source_inspection_includes_inherited_callbacks(tmp_path: Path) -> None:
-    source = """from tools.testers.backtest.engines.native.strategy import Strategy
+    source = """from tools.strategies.actor import Strategy
 
 class Base(Strategy):
     def on_bar(self, ctx, bar):

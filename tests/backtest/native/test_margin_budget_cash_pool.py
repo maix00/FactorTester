@@ -12,7 +12,7 @@ from tools.testers.backtest.engines.native.ledger import LedgerState, ledger_ide
 from tools.testers.backtest.engines.native.position import ProductPosition
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
 from tools.testers.backtest.engines.native.state import BacktestRunState
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.cash_pool import (
     cash_pool_cash_major,
     cash_pool_store_for,

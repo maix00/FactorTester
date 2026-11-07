@@ -15,7 +15,7 @@ from tools.testers.backtest.engines.native.position import ProductPosition
 from tools.testers.backtest.engines.native.ledger import ledger_identity
 from tools.testers.backtest.engines.native.order import Order, OrderStatus
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.engine import EngineModule
 from tools.testers.backtest.modules import ledger_module as ledger_module_impl
 from tools.testers.backtest.modules.ledger_module import LedgerModule, _apply_order_fill, _basic_equity, _initialize_ledgers

@@ -18,7 +18,7 @@ from .enums import (
 
 if TYPE_CHECKING:
     from tools.products.Product import Product
-    from tools.testers.backtest.engines.native.strategy import Strategy
+    from tools.strategies.actor import Strategy
 
 
 @dataclass

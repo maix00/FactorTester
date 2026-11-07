@@ -8,7 +8,7 @@ from tools.testers.backtest.engines.native.market_events import (
 )
 from tools.testers.backtest.engines.native.orders.enums import OrderStatus
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.engines.native.strategy_hooks import StrategyContext
 from tools.testers.backtest.engines.native.timer_events import TimerEvent
 

@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from tools.testers.backtest.engines.native.ledger import ledger_identity
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.engines.native.state import BacktestRunState
 from tools.testers.backtest.modules.strategy_book import (
     StrategyBookPolicies,

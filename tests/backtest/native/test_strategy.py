@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 
 
 def test_strategy_name_has_alias_uuid_suffix():

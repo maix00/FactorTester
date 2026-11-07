@@ -8,7 +8,7 @@ from tools.testers.backtest.engines.native.state import BacktestRunState
 from tools.testers.backtest.engines.native.config import StrategyConfig
 from tools.testers.backtest.engines.native.order import Order, OrderAttempt, OrderStatus
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowRegistry, run
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 
 
 def _account(strategies, active_flow_names=frozenset()):

@@ -3,7 +3,7 @@ import pandas as pd
 from tools.testers.backtest.engines.native.config import StrategyConfig
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowRegistry, run
 from tools.testers.backtest.engines.native.state import BacktestRunState
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.market_data import MarketDataModule
 from tools.testers.backtest.modules.strategy_hooks import StrategyRuntime
 

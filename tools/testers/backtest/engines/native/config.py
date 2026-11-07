@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Mapping
 
 if TYPE_CHECKING:
     from tools.testers.backtest.engines.native.fields import FieldRef
-    from tools.testers.backtest.engines.native.strategy import Strategy
+    from tools.strategies.actor import Strategy
 
 
 @dataclass(frozen=True)

@@ -20,7 +20,7 @@ from tools.testers.backtest.engines.native.scheduler import (
     sort_and_validate,
 )
 from tools.testers.backtest.engines.native.state import BacktestRunState
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.engine import EngineModule
 from tools.testers.backtest.modules.market_data import MarketDataModule
 from tools.testers.backtest.modules.ledger_module import LedgerModule

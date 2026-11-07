@@ -5,7 +5,7 @@ import pandas as pd
 from tools.testers.backtest.engines.native.events import EventDraft, EventKind
 import tools.testers.backtest.engines.native.scheduler as scheduler_module
 from tools.testers.backtest.engines.native.scheduler import EventQueue
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 from tools.testers.backtest.engines.native.timer_events import TimerCancel, TimerSchedule
 
 

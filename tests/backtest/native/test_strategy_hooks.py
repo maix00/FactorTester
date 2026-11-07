@@ -3,7 +3,7 @@ import pytest
 
 from tools.testers.backtest.engines.native.events import EventDraft, EventKind
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
-from tools.testers.backtest.engines.native.strategy import (
+from tools.strategies.actor import (
     Strategy,
     overridden_strategy_callbacks,
 )

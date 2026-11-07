@@ -11,7 +11,7 @@ import pandas as pd
 
 from tools.testers.backtest.engines.native.events import EventDraft, EventKind
 from tools.testers.backtest.engines.native.market_events import MarketFeedEvent, MarketFeedEventKind
-from tools.testers.backtest.engines.native.strategy import overridden_strategy_callbacks
+from tools.strategies.actor import overridden_strategy_callbacks
 from tools.testers.backtest.engines.native.orders.enums import OrderStatus
 from tools.testers.backtest.engines.native.position_events import PositionEventKind
 from tools.testers.backtest.engines.native.timer_events import TimerEvent, TimerSchedule, TimerCancel

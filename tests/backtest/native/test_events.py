@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 
 from tools.testers.backtest.engines.native.events import EventDraft, EventKind
-from tools.testers.backtest.engines.native.strategy import Strategy
+from tools.strategies.actor import Strategy
 
 
 def test_event_kind_values_and_ordering():
