@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from tools.data.types import DataColumnRef, DataFreq, finest_index
+from alpha.factor import POINTWISE_OPS
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnAdjustmentExpr, ColumnRef, ConstExpr, CategoryBoolRef
 from tools.factors.expr.composite import CompositeExpr
@@ -25,7 +26,6 @@ from tools.factors.expr.lookback_scope import BarCountScope, TradingDayScope, Se
 from tools.factors.expr.signal_align import SignalAlign, _index_level_freqs, _named_time_index
 from tools.factors.expr.match_refs import MatchValueRef
 from tools.factors.expr.term_structure import TermStructureOp
-from tools.factors.expr.op_schema import POINTWISE_OPS
 
 
 @dataclass(eq=False)
