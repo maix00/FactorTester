@@ -5,7 +5,10 @@ import pandas as pd
 import pytest
 
 from alpha.factor.identity import semantic_structural_key as alpha_semantic_structural_key
-from alpha.factor import CompositeExpr as AlphaCompositeExpr
+from alpha.factor import (
+    CompositeExpr as AlphaCompositeExpr,
+    WhereOp as AlphaWhereOp,
+)
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
 from tools.factors.expr.core import semantic_structural_key
@@ -221,6 +224,8 @@ def test_where_public_api_matches_direct_node_contract_and_dataframe_semantics()
     expected = values.where(condition, other=-1.0)
     pd.testing.assert_frame_equal(result, expected)
     assert isinstance(expr, WhereOp)
+    assert isinstance(expr, AlphaWhereOp)
+    assert expr._operands == expr.operands
 
     close = ColumnRef(DataColumn.CLOSE)
     public = close.where(close > 0, other=-1.0)
