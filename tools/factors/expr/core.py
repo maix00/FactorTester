@@ -77,6 +77,94 @@ def _lazy():
     return _LAZY
 
 
+def _alpha_batch_plan_context(ctx: EvaluateContext):
+    """Expose the host inputs through Alpha's small batch-context protocol."""
+    from types import SimpleNamespace
+
+    timeline = ctx.panel_timeline
+    return SimpleNamespace(
+        products=tuple(ctx.products),
+        freq=ctx.freq,
+        source=ctx.source,
+        execution_mode=ctx.execution_mode,
+        preloaded=ctx.preloaded or {},
+        cache=ctx.cache if ctx.cache is not None else {},
+        categories=None,
+        trading_days=(getattr(timeline, "trading_days", None) if timeline is not None else None),
+        timeline=timeline,
+        start_dt=ctx.start_dt,
+        end_dt=ctx.end_dt,
+        warmup_window=ctx.warmup_window,
+        run_result=ctx.run_result,
+        shared_cache_keys=ctx.shared_cache_keys,
+    )
+
+
+def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
+    """Keep host-specific windows and observed-bar alignment on their bridge."""
+    from alpha.factor.core import (
+        ColumnRef as AlphaColumnRef,
+        CompositeExpr as AlphaCompositeExpr,
+        ConstExpr as AlphaConstExpr,
+        RollingOp as AlphaRollingOp,
+        RollingPairOp as AlphaRollingPairOp,
+        ShiftOp as AlphaShiftOp,
+        WhereOp as AlphaWhereOp,
+    )
+    from alpha.factor import (
+        BarSinceExpr as AlphaBarSinceExpr,
+        CategoryBoolRef as AlphaCategoryBoolRef,
+        CrossSectionalExpr as AlphaCrossSectionalExpr,
+        MatchBarDistanceExpr as AlphaMatchBarDistanceExpr,
+        SignalAlign as AlphaSignalAlign,
+    )
+    from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
+    from alpha.factor.adjustment import ContinuousAdjustmentExpr
+    from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
+    from tools.factors.adapters.host_rolling_op import HostRollingOp
+
+    supported = (
+        AlphaColumnRef, AlphaConstExpr, AlphaCompositeExpr, AlphaShiftOp,
+        AlphaWhereOp, AlphaRollingOp, AlphaRollingPairOp,
+        AlphaCrossSectionalExpr, AlphaSignalAlign, AlphaBarSinceExpr,
+        AlphaMatchBarDistanceExpr, AlphaCategoryBoolRef,
+        AlphaTermStructureExpr,
+    )
+    seen: set[int] = set()
+
+    def visit(node: Any) -> bool:
+        identity = id(node)
+        if identity in seen:
+            return True
+        seen.add(identity)
+        if (
+            not isinstance(node, supported)
+            or isinstance(node, (
+                HostRollingOp, HostGroupByScopeOp, ContinuousAdjustmentExpr,
+                AlphaSignalAlign,
+            ))
+        ):
+            return False
+        children = getattr(node, "_operands", ())
+        if isinstance(node, AlphaTermStructureExpr):
+            return True
+        return all(visit(child) for child in children)
+
+    return visit(expression)
+
+
+def _evaluate_alpha_batch_plan(
+    expression: "FactorExpr", ctx: EvaluateContext,
+) -> pd.DataFrame | None:
+    """Run vendor-owned Rust semantics before the remaining host adapters."""
+    if not _alpha_batch_plan_eligible(expression):
+        return None
+    from alpha.factor.plan import compile_plan
+
+    planned = compile_plan([expression], _alpha_batch_plan_context(ctx))
+    return None if planned is None else planned[0]
+
+
 @factor_workspace
 class FactorExpr(AlphaFactorExpr):
     """
@@ -229,7 +317,9 @@ class FactorExpr(AlphaFactorExpr):
             # plan. The former `_evaluate` fallback silently moved unsupported
             # expressions back to Python and made the execution engine depend
             # on which node happened to be at the graph root.
-            planned = try_evaluate_rust_plan(self, ctx)
+            planned = _evaluate_alpha_batch_plan(self, ctx)
+            if planned is None:
+                planned = try_evaluate_rust_plan(self, ctx)
             if planned is not None:
                 result = planned
             elif isinstance(self, (ColumnRef, ConstExpr)):
