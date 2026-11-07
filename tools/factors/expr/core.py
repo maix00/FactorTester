@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from alpha.factor.annotations import ExpressionAnnotations
+from alpha.factor import SYMMETRIC_FACTOR_OPS
 from alpha.factor.identity import semantic_structural_key
 
 import hashlib
@@ -110,10 +111,7 @@ class FactorExpr(ExpressionAnnotations):
 
     # ── 结构等价（用于 FactorData 去重 key） ──
 
-    _SYMMETRIC_OPS = frozenset({
-        'add', 'mul', 'and', 'or', 'max', 'min', 'bimax', 'bimin', 'eq', 'ne',
-        'cs_spearman', 'cs_corr', 'cs_cov',
-    })
+    _SYMMETRIC_OPS = SYMMETRIC_FACTOR_OPS
 
     def _structural_hash(self) -> int:
         """
