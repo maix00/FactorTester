@@ -120,6 +120,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     )
     from alpha.factor.scope import GroupByScopeOp as AlphaGroupByScopeOp
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
+    from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
     from tools.factors.expr.leaf import ConstExpr as HostConstExpr
@@ -127,6 +128,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     supported = (
         AlphaColumnRef, AlphaConstExpr, AlphaCompositeExpr, AlphaShiftOp,
         AlphaWhereOp, AlphaRollingOp, AlphaRollingPairOp,
+        AlphaRollingDynamicOp,
         AlphaGroupByScopeOp,
         AlphaCrossSectionalExpr, AlphaSignalAlign, AlphaBarSinceExpr,
         AlphaMatchBarDistanceExpr, AlphaCategoryBoolRef,
@@ -189,6 +191,7 @@ def _alpha_batch_plan_expression(
         RollingOp as AlphaRollingOp,
         RollingPairOp as AlphaRollingPairOp,
     )
+    from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
     from alpha.factor.semantics import WindowSemantics
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
@@ -232,7 +235,8 @@ def _alpha_batch_plan_expression(
             # Long windows are calendar/session rolling, not a fixed number of
             # source bars. They retain the timeline-aware Rust adapter until
             # Alpha owns that calendar semantic directly.
-            if DataFreq(value).days > 0:
+            duration = DataFreq(value)
+            if duration.days > 0 and duration.subday == pd.Timedelta(0):
                 return None
         except (TypeError, ValueError):
             pass
@@ -241,6 +245,26 @@ def _alpha_batch_plan_expression(
         except (AttributeError, TypeError, ValueError):
             return None
         return int(count) if common and count > 0 else None
+
+    def product_windows(node: Any) -> tuple[int, ...] | None:
+        if ctx is None:
+            return None
+        value = node.window
+        if isinstance(value, WindowBarsExpr):
+            value = value.window
+        if isinstance(value, ConstExpr):
+            value = value.value
+        try:
+            duration = DataFreq(value)
+            if duration.days > 0 and duration.subday == pd.Timedelta(0):
+                return None
+            common, _, counts = _resolve_windows(value, ctx.freq, ctx.products)
+        except (AttributeError, TypeError, ValueError):
+            return None
+        if common or not counts:
+            return None
+        windows = tuple(int(counts[product]) for product in ctx.products)
+        return windows if all(window > 0 for window in windows) else None
 
     def lower(node: AlphaFactorExpr) -> AlphaFactorExpr | None:
         identity = id(node)
@@ -265,6 +289,45 @@ def _alpha_batch_plan_expression(
         if isinstance(node, HostRollingOp):
             op = node.op.removeprefix("rolling_")
             window = resolved_window(node)
+            if (
+                window is None
+                and node._n_data == 1
+                and op not in {"corr", "cov"}
+                and node.trunc_start is None
+                and node.trunc_end is None
+            ):
+                windows = product_windows(node)
+                if windows is not None:
+                    try:
+                        minimums = tuple(
+                            node._min_periods_value(count) for count in windows
+                        )
+                        quantile = float(node.quantile) if op == "quantile" else 0.5
+                    except (AttributeError, TypeError, ValueError):
+                        memo[identity] = None
+                        return None
+                    if (
+                        any(
+                            isinstance(minimum, bool)
+                            or not isinstance(minimum, (int, np.integer))
+                            or minimum < 1 or minimum > count
+                            for minimum, count in zip(minimums, windows, strict=True)
+                        )
+                        or not np.isfinite(quantile)
+                        or not 0.0 <= quantile <= 1.0
+                    ):
+                        memo[identity] = None
+                        return None
+                    data = lower(node.operands[node._data_start])
+                    if data is None:
+                        memo[identity] = None
+                        return None
+                    result = AlphaRollingDynamicOp(
+                        op, data, windows, minimums,
+                        node.nan_policy.value == "propagate", quantile,
+                    )
+                    memo[identity] = result
+                    return result
             if window is not None and node.trunc_start is None and node.trunc_end is None:
                 if op in {"corr", "cov"} and node._n_data == 2:
                     try:
