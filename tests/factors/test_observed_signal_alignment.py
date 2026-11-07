@@ -3,6 +3,7 @@ import json
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from alpha import FactorPlanState
 from tools.data.types import DataColumn, DataFreq, finest_index
@@ -11,7 +12,7 @@ from tools.factors.expr import EvaluateContext, SignalAlign
 from tools.factors.expr.leaf import ColumnRef
 
 
-def test_batch_and_incremental_use_same_bar_ordinal_across_missing_bars():
+def test_batch_and_incremental_use_same_bar_ordinal_across_missing_bars(monkeypatch):
     index = pd.DatetimeIndex(['2026-01-01 09:01', '2026-01-01 09:02',
                               '2026-01-01 09:04', '2026-01-01 09:05'], name='MIN1')
     prices = np.array([1., 2., 3., 4.])
@@ -19,6 +20,10 @@ def test_batch_and_incremental_use_same_bar_ordinal_across_missing_bars():
     expr = SignalAlign(price, '2m')
     ctx = EvaluateContext(products=['A'], freq=DataFreq.MIN1, cache={},
         preloaded={('A', DataFreq.MIN1.name): pd.DataFrame({'CLOSE': prices}, index=index)})
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan.try_evaluate_rust_plan",
+        lambda *args, **kwargs: pytest.fail("host batch compiler was used"),
+    )
     batch = expr.evaluate(ctx=ctx)
     np.testing.assert_equal(batch['A'].to_numpy(), [2., 4.])
     spec = alpha_plan_spec(expr, source_freq=DataFreq.MIN1, products=('A',))
