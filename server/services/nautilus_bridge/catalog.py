@@ -225,7 +225,7 @@ def _stage_contract_catalog(
         settlement_records: list[dict[str, str | int]] = []
         settlement_events = []
         batch: list[MarketBar] = []
-        from tools.factors.expr.streaming.calendar_window import TradingSessionSummary
+        from server.services.nautilus_bridge.session_calendar import TradingSessionSummary
         session_summary = TradingSessionSummary()
 
         def flush() -> None:
@@ -457,7 +457,7 @@ def stage_signal_minute_catalog_group(
         BarType, Currency, Equity, InstrumentId, Price, Quantity, Symbol, Venue,
     )
     from nautilus_trader.persistence import ParquetDataCatalog
-    from tools.factors.expr.streaming.calendar_window import TradingSessionSummary
+    from server.services.nautilus_bridge.session_calendar import TradingSessionSummary
 
     if not requests or len(requests) > 6:
         raise ValueError("signal catalog group must contain 1..6 series")

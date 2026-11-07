@@ -29,7 +29,7 @@ def _ns(value: str) -> int:
 
 def build_run_spec_session_calendar(*, catalogs: Any) -> Any:
     """Reuse day summaries frozen by catalog staging; never reread source Bars."""
-    from tools.factors.expr.streaming.calendar_window import (
+    from server.services.nautilus_bridge.session_calendar import (
         TradingCalendarWindow, TradingSessionSummary,
     )
 
