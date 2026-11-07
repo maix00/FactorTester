@@ -371,10 +371,16 @@ def test_native_ratio_selector_stages_only_selected_source_columns(tmp_path: Pat
     assert {item["product_ref"] for item in native} == {PRODUCT}
 
 
-def test_legacy_adjusted_column_resolves_to_alpha_owned_roll_operator():
-    from tools.factors.expr import CLOSE
+def test_alpha_adjusted_price_freezes_alpha_owned_roll_operator():
+    from alpha.factor import ColumnRef, ContinuousAdjustmentOperator, adjust_column
+    from tools.data.types import DataColumn
 
-    operators = _required_adjustment_operators((CLOSE.rolling(2).mean(),))
+    close = ColumnRef(DataColumn.CLOSE)
+    adjusted_close = adjust_column(
+        close, ContinuousAdjustmentOperator(), direction="forward",
+        ratio_numerator=close, ratio_denominator=close,
+    )
+    operators = _required_adjustment_operators((adjusted_close.rolling(2).mean(),))
 
     assert len(operators) == 1
     assert operators[0]["ratio_numerator"] == "previous_active_contract_end_close"

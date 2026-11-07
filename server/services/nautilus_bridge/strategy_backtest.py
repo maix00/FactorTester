@@ -58,14 +58,19 @@ def _compile_frozen_roots(
     expressions, products, calendar, *, source_freq=DataFreq.MIN1,
     factor_mode=None,
 ):
-    from tools.factors.expr.streaming.rust_incremental import shared_factor_plan_spec
+    from alpha.factor.core import FactorExpr
+    from alpha.factor.spec import to_plan_spec
     from tools.data.types import DataColumn
 
-    spec,_=shared_factor_plan_spec(
-        expressions, products, source_freq=source_freq,
-        session_calendar=calendar,
-        factor_mode=factor_mode,
-    )
+    roots = list(expressions.values())
+    if not roots or any(not isinstance(expression, FactorExpr) for expression in roots):
+        raise ValueError("Nautilus backtests require Alpha-owned FactorExpr roots")
+    spec = to_plan_spec(roots, products=products, factor_mode=factor_mode)
+    if spec is None:
+        raise ValueError("Alpha cannot serialize the frozen factor roots to a Rust plan")
+    outputs = spec.get("outputs")
+    if not isinstance(outputs, list) or len(outputs) != len(expressions):
+        raise ValueError("Alpha Rust plan output slots do not match the frozen factor roots")
     if not spec["columns"]:
         # Term-only and constant-only factors still advance on Nautilus Bar
         # clocks. Bind one clock field without making it a factor dependency.
@@ -104,7 +109,9 @@ def _compile_frozen_roots(
             )
         native_fields.append(value)
     spec["columns"] = native_fields
-    return spec,{ref:i for i,ref in enumerate(expressions)}
+    # Downstream scope_plan_outputs addresses the plan's ``outputs`` array,
+    # so retain each frozen root's output-array position, not its node index.
+    return spec, {ref: index for index, ref in enumerate(expressions)}
 
 
 def _append_signal_schedule_outputs(spec, slots, factor_refs, schedule, calendar):
@@ -686,7 +693,6 @@ def _catalog_set_inputs(catalogs):
 def _required_term_curve_columns(expressions) -> tuple[str, ...]:
     """Collect Alpha-owned term inputs before source-owned catalog staging."""
     from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
-    from tools.factors.expr.term_structure import TermStructureOp
 
     columns = set()
     seen = set()
@@ -696,10 +702,7 @@ def _required_term_curve_columns(expressions) -> tuple[str, ...]:
         if id(node) in seen:
             continue
         seen.add(id(node))
-        if isinstance(node, TermStructureOp):
-            column = node._term_param_values()[3]
-            columns.add(str(column))
-        elif isinstance(node, AlphaTermStructureExpr):
+        if isinstance(node, AlphaTermStructureExpr):
             columns.add(str(node.column))
         children = getattr(node, "_operands", ())
         if not children:
@@ -709,27 +712,17 @@ def _required_term_curve_columns(expressions) -> tuple[str, ...]:
 
 
 def _adjustment_ratio_expressions(node) -> dict[str, Any]:
-    """Read frozen Alpha or compatibility ratio operands without walking inputs twice."""
+    """Read the typed Alpha ratio operands without walking inputs twice."""
     result = {}
     for role in ("ratio_numerator", "ratio_denominator"):
         expression = getattr(node, role, None)
         if expression is not None:
             result[role] = expression
-    if result:
-        return result
-    roles = tuple(getattr(node, "input_roles", ()))
-    operands = tuple(getattr(node, "operands", ()))
-    if roles and len(operands) == len(roles) + 1:
-        return {
-            role: operand
-            for role, operand in zip(roles, operands[1:], strict=True)
-            if role in {"ratio_numerator", "ratio_denominator"}
-        }
     return result
 
 
 def _walk_factor_nodes(expressions):
-    """Walk shared factor roots, including the legacy adjusted-column expansion."""
+    """Walk Alpha-owned factor roots to freeze their typed source inputs."""
     pending = list(expressions)
     seen: set[int] = set()
     while pending:
@@ -738,20 +731,11 @@ def _walk_factor_nodes(expressions):
             continue
         seen.add(id(node))
         yield node
-        if (type(node).__module__ == "tools.factors.expr.leaf"
-                and type(node).__name__ == "ColumnRef"
-                and str(getattr(getattr(node, "column", None), "name", "")).endswith("_ADJUSTED")):
-            resolved = node.resolve()
-            if resolved is not node:
-                pending.append(resolved)
         children = getattr(node, "_operands", ())
         if not children:
             children = getattr(node, "operands", ())
         if not children:
-            # Alpha's compact nodes expose some children through named fields
-            # (for example RollingOp.data) instead of a legacy `_operands`
-            # property. Traverse those FactorExpr edges so source bindings and
-            # adjustment operators nested under rolling/shift nodes are frozen.
+            # Alpha compact nodes expose children through named fields.
             children = tuple(
                 getattr(node, name)
                 for name in (
@@ -800,22 +784,16 @@ def _required_adjustment_input_plans(
                         from alpha.factor.core import (
                             ColumnRef as AlphaColumnRef, FactorExpr,
                         )
-                        from tools.factors.expr.leaf import ColumnRef as LegacyColumnRef
 
-                        if isinstance(expression, (AlphaColumnRef, LegacyColumnRef)):
+                        if isinstance(expression, AlphaColumnRef):
                             continue
                         def serialize(*, products_for_plan):
-                            if isinstance(expression, FactorExpr):
-                                from alpha.factor.spec import to_plan_spec
+                            if not isinstance(expression, FactorExpr):
+                                raise TypeError("adjustment ratio inputs must be Alpha expressions")
+                            from alpha.factor.spec import to_plan_spec
 
-                                return to_plan_spec(
-                                    [expression], products=products_for_plan,
-                                    factor_mode=factor_mode,
-                                )
-                            from tools.factors.alpha_plan import alpha_plan_spec
-
-                            return alpha_plan_spec(
-                                expression, products=products_for_plan,
+                            return to_plan_spec(
+                                [expression], products=products_for_plan,
                                 factor_mode=factor_mode,
                             )
 
