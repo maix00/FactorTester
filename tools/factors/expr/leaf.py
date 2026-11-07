@@ -8,7 +8,6 @@ import json
 import numpy as np
 import pandas as pd
 from functools import lru_cache
-from collections.abc import Mapping
 from typing import (
     TYPE_CHECKING, Any, Optional, Set
 )
@@ -24,7 +23,6 @@ if TYPE_CHECKING:
 
 
 from alpha.factor.annotations import copy_annotation
-from alpha.factor.adjustment import ContinuousAdjustmentOperator
 from alpha.factor import (
     FactorExpr as AlphaFactorExpr,
     ColumnRef as AlphaColumnRef,
@@ -33,7 +31,6 @@ from alpha.factor import (
 )
 
 from .core import FactorExpr, EvaluateContext
-from .operands import OperandExpr
 
 
 _REALTIME_EXECUTION_MODES = frozenset({"paper", "live"})
@@ -87,65 +84,6 @@ def _default_adjustment_policy() -> dict[str, Any]:
     from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
 
     return ContinuousAdjustmentPolicy.default().manifest()
-
-
-def _policy_for_adjustment_inputs(
-    policy: Mapping[str, Any],
-    roles: tuple[str, ...],
-    operands: tuple[FactorExpr, ...],
-) -> dict[str, Any]:
-    """Freeze the selected adjustment direction and ratio-price expressions."""
-    if not roles:
-        return dict(policy)
-    by_role = dict(zip(roles, operands[1:]))
-    reuse_source_data = by_role.get("reuse_source_data")
-    if isinstance(reuse_source_data, ConstExpr):
-        if type(reuse_source_data.value) is not bool:
-            raise ValueError("ReuseBundleAdjustedData must resolve to a boolean")
-        reuse_source_data = reuse_source_data.value
-    return ContinuousAdjustmentOperator.from_factor_inputs(
-        policy,
-        direction=by_role.get("direction"),
-        ratio_numerator=by_role.get("ratio_numerator"),
-        ratio_denominator=by_role.get("ratio_denominator"),
-        reuse_source_data=reuse_source_data,
-    ).manifest()
-
-
-def _ratio_input_expression(param: Any, param_values: Mapping[str, Any] | None) -> FactorExpr | None:
-    """Peek at a selected ratio input before recursively resolving it."""
-    from tools.parameters import DataColumnParam
-
-    value = (
-        param_values[param.alias]
-        if param_values is not None and param.alias in param_values
-        else param.default_value
-    )
-    if isinstance(value, FactorExpr):
-        return value
-    if isinstance(param, DataColumnParam):
-        try:
-            return ColumnRef(normalize_data_column(value))
-        except (TypeError, ValueError):
-            return None
-    try:
-        from tools.factors.factor_param_resolution import resolve_factor_param_expr
-
-        expression, _factor = resolve_factor_param_expr(value)
-        return expression if isinstance(expression, FactorExpr) else None
-    except (TypeError, ValueError, RuntimeError):
-        return None
-
-
-def _contains_native_adjusted_column(expression: FactorExpr | None) -> bool:
-    if expression is None:
-        return False
-    return any(
-        isinstance(node, ColumnRef)
-        and isinstance(node.column, DataColumn)
-        and node.column in _NATIVE_ADJUSTED_RAW_COLUMNS
-        for node in expression.get_ref_types(ColumnRef)
-    )
 
 
 def _validate_column_execution_mode(
@@ -240,8 +178,15 @@ class ColumnRef(FactorExpr, AlphaColumnRef):
     def resolve(self, param_values: dict | None = None, *args, **kwargs) -> FactorExpr:
         if self.column not in _NATIVE_ADJUSTED_RAW_COLUMNS:
             return self
+        if kwargs.get("_continuous_adjustment_ratio_input"):
+            raise ValueError(
+                "continuous adjustment ratio inputs cannot contain another "
+                "continuous adjustment operator"
+            )
         _raw, direction, numerator, denominator, bundle_adjusted_data, reuse_source_data = self._operands
-        expression = ColumnAdjustmentExpr(
+        from tools.factors.adapters.adjustment import adjust_column
+
+        expression = adjust_column(
             ColumnRef(_NATIVE_ADJUSTED_RAW_COLUMNS[self.column]),
             _default_adjustment_policy(),
             direction=direction,
@@ -386,171 +331,6 @@ class ColumnRef(FactorExpr, AlphaColumnRef):
         return key + (('native_adjustment_inputs', adjustment_inputs),) if adjustment_inputs else key
 
 
-class ColumnAdjustmentExpr(OperandExpr):
-    """Nested, source-owned adjustment of a column or FactorExpr input."""
-
-    _INPUT_ROLES = (
-        "direction", "ratio_numerator", "ratio_denominator",
-        "bundle_adjusted_data", "reuse_source_data",
-    )
-
-    def __init__(
-        self,
-        operand: FactorExpr,
-        policy: Mapping[str, Any] | Any,
-        *,
-        direction: FactorExpr | None = None,
-        ratio_numerator: FactorExpr | None = None,
-        ratio_denominator: FactorExpr | None = None,
-        bundle_adjusted_data: FactorExpr | DataColumn | DataColumnRef | str | dict | None = None,
-        reuse_source_data: FactorExpr | None = None,
-    ):
-        if not isinstance(operand, FactorExpr):
-            raise TypeError("column adjustment requires a FactorExpr input")
-        manifest = policy.manifest() if callable(getattr(policy, "manifest", None)) else policy
-        if not isinstance(manifest, Mapping) or not manifest:
-            raise ValueError("column adjustment policy must be a non-empty object")
-        manifest = dict(manifest)
-        if type(reuse_source_data) is bool:
-            manifest["reuse_source_data"] = reuse_source_data
-            reuse_source_data = None
-        if bundle_adjusted_data is not None and not isinstance(bundle_adjusted_data, FactorExpr):
-            bundle_adjusted_data = ColumnRef(bundle_adjusted_data)
-        if isinstance(bundle_adjusted_data, ConstExpr) and bundle_adjusted_data.value is None:
-            bundle_adjusted_data = None
-        self.operator = ContinuousAdjustmentOperator.from_value(manifest)
-        frozen_policy = tuple(sorted(
-            (
-                str(key),
-                value if key == "reuse_source_data" else
-                None if value is None else str(value),
-            )
-            for key, value in self.operator.manifest().items()
-        ))
-        if any(not key for key, _value in frozen_policy):
-            raise ValueError("column adjustment policy keys must be non-empty")
-        ratio_inputs = (direction, ratio_numerator, ratio_denominator)
-        has_ratio_inputs = any(value is not None for value in ratio_inputs)
-        if has_ratio_inputs and not all(isinstance(value, FactorExpr) for value in ratio_inputs):
-            raise TypeError(
-                "direction, ratio_numerator and ratio_denominator must be supplied "
-                "together as FactorExpr inputs"
-            )
-        if has_ratio_inputs and reuse_source_data is None:
-            reuse_source_data = ConstExpr(self.operator.reuse_source_data)
-        if reuse_source_data is not None and not isinstance(reuse_source_data, FactorExpr):
-            raise TypeError("reuse_source_data must be a boolean or FactorExpr")
-        self.policy = frozen_policy
-        role_values = {
-            "direction": direction,
-            "ratio_numerator": ratio_numerator,
-            "ratio_denominator": ratio_denominator,
-            "bundle_adjusted_data": bundle_adjusted_data,
-            "reuse_source_data": reuse_source_data,
-        }
-        self.input_roles = tuple(
-            role for role in self._INPUT_ROLES if role_values[role] is not None
-        )
-        super().__init__(
-            "adjust_column", operand,
-            *(role_values[role] for role in self.input_roles),
-        )
-
-    def _structural_extra(self) -> tuple:
-        return (self.policy, self.input_roles)
-
-    def resolve(self, *args, **kwargs) -> FactorExpr:
-        param_values = kwargs.get("param_values")
-        if self.input_roles:
-            for role, child in zip(self.input_roles, self.operands[1:]):
-                if role not in {"ratio_numerator", "ratio_denominator"}:
-                    continue
-                selected = (
-                    _ratio_input_expression(child.param, param_values)
-                    if isinstance(child, ParamRef) else child
-                )
-                if _contains_native_adjusted_column(selected):
-                    raise ValueError(
-                        "a native adjusted DataColumn cannot be its own adjustment "
-                        "ratio input; choose a raw column or a source-bound series"
-                    )
-        resolved_operands = tuple(
-            operand.resolve(*args, **kwargs) for operand in self.operands
-        )
-        policy = _policy_for_adjustment_inputs(
-            dict(self.policy), self.input_roles, resolved_operands,
-        )
-        options = dict(zip(self.input_roles, resolved_operands[1:]))
-        resolved = type(self)(resolved_operands[0], policy, **options)
-        return copy_annotation(self, resolved)
-
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        raise ValueError(
-            "nested column adjustment requires a Rust factor-plan operator; "
-            "Python source adapters must not calculate or materialize it"
-        )
-
-    @property
-    def op_name(self) -> str:
-        return "ADJUST_COLUMN"
-
-    def _to_latex(self, subst=None) -> str:
-        """Keep the adjustment semantics visible in frozen factor formulas."""
-        from alpha.factor.latex_formatters import escape_text
-
-        policy = dict(self.policy)
-        label_keys = ("method", "direction", "price_basis", "anchor")
-        policy_label = ",".join(
-            f"{key}={policy[key]}" for key in label_keys if policy.get(key) is not None
-        )
-        if self.input_roles:
-            policy_label += "; " + ", ".join(
-                f"{role}={self.operands[index + 1]._to_latex(subst)}"
-                for index, role in enumerate(self.input_roles)
-            )
-        operand = self.operands[0]._to_latex(subst)
-        label = escape_text(policy_label)
-        return (
-            f"\\operatorname{{Adjust}}_{{\\text{{{label}}}}}"
-            f"\\left({operand}\\right)"
-        )
-
-    def _get_alias(self) -> str:
-        operand = self.operands[0]._get_alias()
-        policy = dict(self.policy)
-        signature = "_".join(
-            str(policy[key]) for key in ("method", "direction", "price_basis")
-            if policy.get(key)
-        ) or "policy"
-        alias = f"ADJ_{signature}_{operand}"
-        if self.input_roles:
-            alias += "_" + self.semantic_fingerprint()[:12]
-        return alias
-
-
-def adjust_column(
-    value: FactorExpr | DataColumn | DataColumnRef | str | dict,
-    policy: Mapping[str, Any] | Any,
-    *,
-    direction: FactorExpr | None = None,
-    ratio_numerator: FactorExpr | None = None,
-    ratio_denominator: FactorExpr | None = None,
-    bundle_adjusted_data: FactorExpr | DataColumn | DataColumnRef | str | dict | None = None,
-    reuse_source_data: FactorExpr | bool | None = None,
-) -> ColumnAdjustmentExpr:
-    """Build a nested adjustment expression without flattening its source ref."""
-    expression = value if isinstance(value, FactorExpr) else ColumnRef(value)
-    return ColumnAdjustmentExpr(
-        expression,
-        policy,
-        direction=direction,
-        ratio_numerator=ratio_numerator,
-        ratio_denominator=ratio_denominator,
-        bundle_adjusted_data=bundle_adjusted_data,
-        reuse_source_data=reuse_source_data,
-    )
-
-
 class CategoryBoolRef(FactorExpr):
     """A category membership selection evaluated as a boolean product panel."""
 
@@ -637,6 +417,7 @@ class ParamRef(FactorExpr, AlphaParamRef):
     def resolve(self, param_values: dict | None = None, *args, **kwargs) -> FactorExpr:
         """从宿主对象的注册表中取出当前参数值。若提供 param_values 则优先从中查找。"""
         from tools.parameters import DataColumnParam, FactorParam
+        from alpha.factor import FactorExpr as AlphaFactorExpr
         factor = None
 
         if param_values is not None and self.param.alias in param_values:
@@ -646,7 +427,7 @@ class ParamRef(FactorExpr, AlphaParamRef):
         if isinstance(self.param, DataColumnParam):
             if value is None:
                 resolved = ConstExpr(None)
-            elif isinstance(value, FactorExpr):
+            elif isinstance(value, AlphaFactorExpr):
                 resolved = value.resolve(param_values=param_values, *args, **kwargs)
             else:
                 resolved = ColumnRef(normalize_data_column(value)).resolve(
@@ -659,7 +440,7 @@ class ParamRef(FactorExpr, AlphaParamRef):
                 resolved = ConstExpr(None)
             else:
                 resolved = value
-                if not isinstance(resolved, FactorExpr):
+                if not isinstance(resolved, AlphaFactorExpr):
                     raise TypeError(f"参数 {self.param.alias} 需要 FactorExpr，收到 {type(value).__name__}")
                 resolved = resolved.resolve(param_values=param_values, *args, **kwargs)
                 if factor is not None:

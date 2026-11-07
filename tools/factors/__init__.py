@@ -6,7 +6,7 @@ if FACTOR_WORKSPACE:
         CURRENT,
         SMALL_VAL,
         ConstExpr,
-        ColumnAdjustmentExpr,
+        ContinuousAdjustmentExpr,
         FactorExpr,
         OperandExpr,
         ParamRef,

@@ -73,10 +73,11 @@ FactorTester 的因果连续产品身份、不同数据源成员的来源绑定�
 `alpha.factor.ContinuousAdjustmentExpr`、`ContinuousAdjustmentOperator` 和 Rust
 FactorPlan 所有；它不是 Nautilus split/dividend 算子。TradeResearch bridge 负责把
 typed source/ref、比例输入计划和换月时钟绑定到运行，而不在本地做逐 Bar 价格运算。
-`tools/factors/expr/leaf.py` 中的 `ColumnAdjustmentExpr` 是尚待退役的旧表达式兼容层：
-它的 `_evaluate` 会失败关闭，现有 Rust 编译器仍保留它的迁移入口。后续需逐项证明旧
-冻结定义、FactorParam 输入和因子展示都能通过 Alpha DSL 读取后，再删除该兼容路径；
-不能把它当作权威算子或继续添加本地复权数学。
+TradeResearch 的 `ColumnAdjustmentExpr` 本地算子类已移除；原生 `OA/HA/LA/CA` 与
+显式 `adjust_column` 都构造 Alpha 的 `ContinuousAdjustmentExpr`。唯一保留的
+`tools/factors/adapters/adjustment.py` 只把 Bundle/原生列身份绑定成 TradeResearch
+`ColumnRef`，随后直接调用 Alpha factory，不持有运算语义、策略或展示逻辑。冻结参数、
+结构身份、公式展示和 Rust 计划均由 Alpha 节点负责。
 
 因子定义默认值直接遵循 `LocalCNFutures/scripts/generate_main.py`：比例调整，
 用前一活动合约区间末收盘价 `END_CLOSE` 除以新合约前一交易日收盘价 `PREV_CLOSE`；
@@ -108,8 +109,9 @@ Rust 实时复权，即使 Bundle 提供历史复权列也不把它当作实时�
 当前桥接已接通 Alpha Rust 预计算、事件增量计划、因子 trace 消费和 Nautilus 撮合回放；
 `factor_warmup.mode=auto` 会在源数据暂存前由 Alpha 因子图推导所需历史，并把预热与正式
 绩效区间分开。复权算子自身及换月比例输入计划由 Alpha vendor 提供；Nautilus Rust
-运行时应用事件复权。LocalCNFutures 不经 Python 在每个 Bar 计算复权。仍须退役本地
-`ColumnAdjustmentExpr` 兼容编译层，并继续用已保存 Manager Job 核对完整冻结配置、费用、
+运行时应用事件复权。LocalCNFutures 不经 Python 在每个 Bar 计算复权。历史矩阵兼容入口
+已不再识别 TradeResearch 私有复权节点；它只接受 Alpha 节点的精确预计算 Bundle 列复用，
+其他调整通过 Alpha/Nautilus 计划运行。仍需用已保存 Manager Job 核对完整冻结配置、费用、
 资金、样本区间和报告；一份诊断策略的真实源验收不替代这些历史结果。
 
 `factor_warmup` 只约束数据源必须提供的历史范围，不改变因子表达式的窗口语义。Alpha

@@ -16,9 +16,10 @@ if FACTOR_WORKSPACE:
     from tools.factors.adapters.conditional import where
     from .core import EvaluateContext, FactorExpr
     from .leaf import (
-        CategoryBoolRef, ColumnAdjustmentExpr, ColumnRef, ConstExpr, ParamRef,
-        _to_expr, adjust_column,
+        CategoryBoolRef, ColumnRef, ConstExpr, ParamRef, _to_expr,
     )
+    from alpha.factor import ContinuousAdjustmentExpr
+    from tools.factors.adapters.adjustment import adjust_column
     from .lookback_scope import (
         BarCountScope,
         LookbackScope,

@@ -3,11 +3,10 @@ from __future__ import annotations
 import pytest
 
 from tools.data.types import DataColumn, DataColumnRef, DataFreq
-from alpha.factor import ContinuousAdjustmentOperator
+from alpha.factor import ContinuousAdjustmentExpr, ContinuousAdjustmentOperator
 from tools.factors import FactorFamily
 from tools.factors.expr import (
-    ColumnAdjustmentExpr, ColumnRef, ConstExpr, EvaluateContext, ParamRef,
-    adjust_column,
+    ColumnRef, ConstExpr, EvaluateContext, ParamRef, adjust_column,
 )
 from tools.factors.evaluation.rust_batch_plan import unsupported_plan_nodes
 from tools.parameters import DataColumnParam
@@ -45,16 +44,16 @@ def test_native_adjusted_columns_keep_identity_and_expand_to_shared_parameters(
     }
 
     resolved = reference.resolve()
-    assert isinstance(resolved, ColumnAdjustmentExpr)
-    assert isinstance(resolved.operands[0], ColumnRef)
-    assert resolved.operands[0].column is raw
-    assert resolved.operands[1] == ConstExpr("forward")
-    assert resolved.operands[2].column is DataColumn.CLOSE
-    assert resolved.operands[3].column is DataColumn.CLOSE
-    assert dict(resolved.policy) == {
+    assert isinstance(resolved, ContinuousAdjustmentExpr)
+    assert isinstance(resolved.operand, ColumnRef)
+    assert resolved.operand.column is raw
+    assert resolved.direction == "forward"
+    assert resolved.ratio_numerator.column is DataColumn.CLOSE
+    assert resolved.ratio_denominator.column is DataColumn.CLOSE
+    assert resolved.policy == resolved.operator.manifest()
+    assert resolved.operator.manifest() == {
         **ContinuousAdjustmentPolicy.default().manifest(),
         "reuse_source_data": False,
-        "schema_version": "1",
     }
     assert isinstance(resolved.operator, ContinuousAdjustmentOperator)
     assert resolved.operator.nautilus_mode() == "BACKWARD_RATIO"
@@ -68,7 +67,7 @@ def test_native_adjusted_column_parameters_change_frozen_adjustment_semantics() 
         "ContinuousAdjustmentDenominator": ColumnRef(DataColumn.VWAP),
     })
 
-    assert isinstance(resolved, ColumnAdjustmentExpr)
+    assert isinstance(resolved, ContinuousAdjustmentExpr)
     assert dict(resolved.policy)["direction"] == "backward"
     assert dict(resolved.policy)["anchor"] == "first_contract"
     assert dict(resolved.policy)["price_basis"] == "previous_trading_day_vwap"
@@ -174,7 +173,7 @@ def test_alpha_adjustment_operator_maps_generate_main_and_causal_directions() ->
 
 
 def test_native_adjusted_column_rejects_recursive_ratio_input() -> None:
-    with pytest.raises(ValueError, match="cannot be its own adjustment ratio input"):
+    with pytest.raises(ValueError, match="ratio inputs cannot contain another"):
         ColumnRef(DataColumn.CLOSE_ADJUSTED).resolve(param_values={
             "ContinuousAdjustmentNumerator": ColumnRef(DataColumn.CLOSE_ADJUSTED),
         })
@@ -188,7 +187,8 @@ def test_native_adjusted_column_never_falls_back_to_python_adjustment() -> None:
     with pytest.raises(RuntimeError, match="resolve it to its adjustment operator"):
         reference._evaluate(context)
     assert unsupported_plan_nodes(expression, context) == (
-        "ColumnAdjustmentExpr requires a Rust adjustment operator",
+        "historical matrix planner cannot execute Alpha adjustment; "
+        "use the Alpha/Nautilus plan or an exact precomputed backtest column",
     )
 
 
@@ -208,8 +208,8 @@ def test_data_column_parameter_expands_native_adjusted_identity_on_resolution() 
         "ContinuousAdjustmentDirection": "backward",
     })
 
-    assert isinstance(resolved, ColumnAdjustmentExpr)
-    assert resolved.operands[0].column is DataColumn.OPEN
+    assert isinstance(resolved, ContinuousAdjustmentExpr)
+    assert resolved.operand.column is DataColumn.OPEN
     assert dict(resolved.policy)["direction"] == "backward"
 
 
@@ -235,7 +235,7 @@ def test_factor_family_registers_and_freezes_native_adjustment_parameters() -> N
         ContinuousAdjustmentDenominator=ColumnRef(DataColumn.VWAP),
     )
     adjustment = factor._source_expr
-    assert isinstance(adjustment, ColumnAdjustmentExpr)
+    assert isinstance(adjustment, ContinuousAdjustmentExpr)
     assert dict(adjustment.policy)["direction"] == "backward"
     assert dict(adjustment.policy)["price_basis"] == "previous_trading_day_vwap"
 
@@ -255,6 +255,29 @@ def test_nested_adjustment_inputs_round_trip_through_data_column_parameter_stora
         default_value=data_column_parameter_manifest(parameter.default_value),
     ).default_value
 
-    assert isinstance(stored, ColumnAdjustmentExpr)
-    assert stored.input_roles == expression.input_roles
-    assert stored.semantic_fingerprint() == expression.semantic_fingerprint()
+    assert isinstance(stored, ContinuousAdjustmentExpr)
+    assert stored._structural_key() == expression._structural_key()
+
+
+def test_alpha_adjustment_with_vendor_parameters_round_trips_in_data_column_param():
+    from alpha.factor import (
+        ColumnRef as AlphaColumnRef, ContinuousAdjustmentOperator,
+        ParamRef as AlphaParamRef, TypeParam,
+        adjust_column as alpha_adjust_column,
+    )
+
+    expression = alpha_adjust_column(
+        AlphaColumnRef(DataColumn.CLOSE), ContinuousAdjustmentOperator(),
+        direction=AlphaParamRef(TypeParam("Direction", "backward", str)),
+        ratio_numerator=AlphaColumnRef(DataColumn.VWAP),
+        ratio_denominator=AlphaColumnRef(DataColumn.CLOSE),
+    )
+    restored = DataColumnParam(
+        "RestoredAlphaAdjustment",
+        default_value=data_column_parameter_manifest(expression),
+    ).default_value.resolve()
+
+    assert isinstance(restored, ContinuousAdjustmentExpr)
+    assert restored.operator.direction == "backward"
+    assert restored.operator.ratio_numerator == "previous_active_contract_end_vwap"
+    assert restored.operator.ratio_denominator == "new_contract_previous_trading_day_close"

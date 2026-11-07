@@ -64,8 +64,8 @@ def _is_valid_datacolumn(value: Any) -> bool:
 
 def _is_factor_expr(value: Any) -> bool:
     try:
-        from tools.factors.expr import FactorExpr
-        return isinstance(value, FactorExpr)
+        from alpha.factor import FactorExpr as AlphaFactorExpr
+        return isinstance(value, AlphaFactorExpr)
     except (ImportError, AttributeError):
         return False
 
@@ -89,7 +89,13 @@ def data_column_parameter_manifest(value: Any) -> Any:
     if not _is_factor_expr(value):
         return value
 
-    from tools.factors.expr import ColumnAdjustmentExpr, ColumnRef, ConstExpr, ParamRef
+    from alpha.factor import (
+        ColumnRef as AlphaColumnRef, ConstExpr as AlphaConstExpr,
+        ContinuousAdjustmentExpr, FactorExpr as AlphaFactorExpr,
+        FactorParam as AlphaFactorParam, ParamRef as AlphaParamRef,
+        TypeParam as AlphaTypeParam,
+    )
+    from tools.factors.expr import ColumnRef, ConstExpr, ParamRef
     from tools.parameters.Parameter import FactorParam, FinRangeParam
 
     def encode_value(value: Any, parameter_stack: tuple[str, ...]) -> dict[str, Any]:
@@ -104,14 +110,14 @@ def data_column_parameter_manifest(value: Any) -> Any:
         raise TypeError("unsupported factor parameter default in data-column expression")
 
     def encode(expression: Any, parameter_stack: tuple[str, ...] = ()) -> dict[str, Any]:
-        if isinstance(expression, ColumnRef):
+        if isinstance(expression, (ColumnRef, AlphaColumnRef)):
             column = expression.column
             if isinstance(column, DataColumnRef):
                 return {"kind": "source_column", "column": column.manifest()}
             if isinstance(column, DataColumn):
                 return {"kind": "native_column", "column": column.value}
-        if isinstance(expression, ParamRef):
-            parameter = expression.param
+        if isinstance(expression, (ParamRef, AlphaParamRef)):
+            parameter = getattr(expression, "param", None) or expression.parameter
             alias = str(parameter.alias)
             if alias in parameter_stack:
                 raise ValueError("cyclic parameter refs cannot be stored in a data-column expression")
@@ -131,13 +137,23 @@ def data_column_parameter_manifest(value: Any) -> Any:
                     "choices": choices,
                     "default": default,
                 }
-            if isinstance(parameter, FactorParam):
+            if isinstance(parameter, (FactorParam, AlphaFactorParam)):
                 default = parameter.default_value
                 return {
                     "kind": "parameter_ref",
                     "parameter_type": "FactorParam",
                     "alias": alias,
                     "default": encode_value(default, next_stack),
+                }
+            if isinstance(parameter, AlphaTypeParam):
+                default = parameter.default_value
+                if default is not None and not isinstance(default, (str, int, float, bool)):
+                    raise TypeError("type parameter default must be a JSON scalar value")
+                return {
+                    "kind": "parameter_ref",
+                    "parameter_type": "TypeParam",
+                    "alias": alias,
+                    "default": default,
                 }
             if isinstance(parameter, DataColumnParam):
                 return {
@@ -150,27 +166,36 @@ def data_column_parameter_manifest(value: Any) -> Any:
                 "DataColumnParam can only persist FactorParam, DataColumnParam, "
                 "and finite adjustment parameter refs"
             )
-        if isinstance(expression, ConstExpr):
+        if isinstance(expression, (ConstExpr, AlphaConstExpr)):
             value = expression.value
             if value is None or isinstance(value, (str, int, float, bool)):
                 return {"kind": "constant", "value": value}
-        if isinstance(expression, ColumnAdjustmentExpr):
+        if isinstance(expression, ContinuousAdjustmentExpr):
             node = {
                 "kind": "adjust_column",
-                "operand": encode(expression.operands[0], parameter_stack),
-                "policy": dict(expression.policy),
+                "operand": encode(expression.operand, parameter_stack),
+                "policy": expression.operator.manifest(),
             }
-            if expression.input_roles:
-                node["inputs"] = {
-                    role: encode(child, parameter_stack)
-                    for role, child in zip(
-                        expression.input_roles, expression.operands[1:],
-                    )
-                }
+            inputs = {}
+            for role in (
+                "direction", "ratio_numerator", "ratio_denominator",
+                "bundle_adjusted_data", "reuse_source_data",
+            ):
+                child = getattr(expression, role)
+                if child is None:
+                    continue
+                if isinstance(child, AlphaFactorExpr):
+                    inputs[role] = encode(child, parameter_stack)
+                elif child is None or isinstance(child, (str, int, float, bool)):
+                    inputs[role] = {"kind": "constant", "value": child}
+                else:
+                    raise TypeError(f"unsupported {role} adjustment input")
+            if inputs:
+                node["inputs"] = inputs
             return node
         raise TypeError(
             "DataColumnParam can only persist a column ref or a supported "
-            "nested adjustment expression"
+            "Alpha adjustment expression"
         )
 
     return {
@@ -187,6 +212,7 @@ def _data_column_expression_from_manifest(value: dict[str, Any]) -> Any:
     if version not in {1, _EXPR_VERSION}:
         raise ValueError("unsupported data-column expression version")
 
+    from alpha.factor import TypeParam as AlphaTypeParam
     from tools.factors.expr import ColumnRef, ConstExpr, ParamRef, adjust_column
     from tools.parameters.Parameter import FactorParam, FinRangeParam
 
@@ -221,6 +247,13 @@ def _data_column_expression_from_manifest(value: dict[str, Any]) -> Any:
                 return ParamRef(FinRangeParam(
                     alias, value_space=choices, default_value=default,
                 ))
+            if parameter_type == "TypeParam" and set(expression) == {
+                "kind", "parameter_type", "alias", "default",
+            }:
+                default = expression["default"]
+                if default is not None and not isinstance(default, (str, int, float, bool)):
+                    raise ValueError("invalid type parameter default")
+                return ParamRef(AlphaTypeParam(alias, default))
             if parameter_type == "FactorParam" and set(expression) == {
                 "kind", "parameter_type", "alias", "default",
             }:
@@ -262,9 +295,10 @@ def _data_column_expression_from_manifest(value: dict[str, Any]) -> Any:
 
     def decode_value(value: Any) -> Any:
         expression = decode(value)
-        if isinstance(expression, ConstExpr):
+        from alpha.factor import ConstExpr as AlphaConstExpr, ColumnRef as AlphaColumnRef
+        if isinstance(expression, (ConstExpr, AlphaConstExpr)):
             return expression.value
-        if isinstance(expression, ColumnRef):
+        if isinstance(expression, (ColumnRef, AlphaColumnRef)):
             return expression.column
         return expression
 
