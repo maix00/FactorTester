@@ -4,7 +4,7 @@ import pandas as pd
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnRef
-from tools.factors.expr.rust_plan import evaluate_rust_plan
+from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
 
 
 def _ctx(values: np.ndarray) -> EvaluateContext:
@@ -89,7 +89,7 @@ def test_plan_supports_ema_rolling_op():
 
 
 def test_batch_and_incremental_plans_share_node_identity():
-    from tools.factors.expr.rust_plan import plan_identity
+    from tools.factors.evaluation.rust_batch_plan import plan_identity
     from tools.factors.expr.streaming.incremental import (
         compile_incremental_factors,
     )
@@ -147,7 +147,7 @@ def test_plan_supports_bar_count_scope():
 
 def test_unsupported_nodes_are_explicit_blockers():
     from tools.factors.expr.leaf import ParamRef
-    from tools.factors.expr.rust_plan import unsupported_plan_nodes
+    from tools.factors.evaluation.rust_batch_plan import unsupported_plan_nodes
     from tools.parameters import TypeParam
 
     blocker = ParamRef(TypeParam("M", default_value=1, typ=int))

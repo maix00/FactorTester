@@ -247,7 +247,7 @@ def evaluate_factors(
     shared_keys = set(shared_cache_keys_for_factors(factors))
     shared_cache: dict[tuple, pd.DataFrame] = {}
     from tools.factors.expr.core import EvaluateContext
-    from tools.factors.expr.rust_plan import evaluate_rust_plan
+    from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
 
     plan_expressions = []
     from alpha.factor.results import IntermediateIndex

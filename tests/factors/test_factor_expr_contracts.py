@@ -181,7 +181,7 @@ def test_batch_rust_plan_does_not_call_python_source_evaluation():
         shared_cache_keys=frozenset({left._structural_key()}),
     )
 
-    from tools.factors.expr.rust_plan import evaluate_rust_plan
+    from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
 
     outputs = evaluate_rust_plan([left.tanh(), right.tanh()], context)
     assert outputs is not None
@@ -277,7 +277,7 @@ def test_timedelta_window_can_drive_dynamic_truncation_offsets():
     expr = (rise_close - fall_close) / (fall - rise + 1e-10)
 
     resolved = expr.resolve(param_values={"DynamicTruncWindow": pd.Timedelta("3m")})
-    from tools.factors.expr.rust_plan import evaluate_rust_plan
+    from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
 
     result = evaluate_rust_plan(
         [resolved], EvaluateContext(["P"], DataFreq.MIN1, None, {}, None, None)

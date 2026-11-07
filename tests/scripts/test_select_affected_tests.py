@@ -287,7 +287,7 @@ def test_nautilus_adjustment_and_node_routes_select_contract_tests():
         "tests/server/test_nautilus_bridge_factor_stream.py",
         "tests/server/test_nautilus_strategy_backtest.py",
         "tests/factors/test_alpha_factor_public_api.py",
-        "tests/factors/test_rust_plan.py",
+        "tests/factors/test_rust_batch_plan.py",
         "tests/server/test_nautilus_bridge_shared_inputs.py",
         "tests/factors/test_alpha_plan_bundle_adjustment.py",
         "tests/factors/test_bundle_data_column_refs.py",

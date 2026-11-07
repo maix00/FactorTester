@@ -321,7 +321,7 @@ class FactorExpr(ExpressionAnnotations):
             return cache[sk]
         from .leaf import ColumnRef, ConstExpr, ParamRef
         from .match_refs import MatchValueRef
-        from .rust_plan import try_evaluate_rust_plan, unsupported_plan_nodes
+        from tools.factors.evaluation.rust_batch_plan import try_evaluate_rust_plan, unsupported_plan_nodes
 
         # Parameters are bound before a numerical plan is built. Resolving a
         # default here is definition binding, not factor evaluation.

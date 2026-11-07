@@ -94,7 +94,7 @@ def test_category_membership_uses_shared_alpha_rust_plan(monkeypatch):
     )
     expression = sector["metal"]
 
-    from tools.factors.expr import rust_plan
+    from tools.factors.evaluation import rust_batch_plan as rust_plan
 
     planned = []
     original = rust_plan.try_evaluate_rust_plan

@@ -359,7 +359,7 @@ class Factor(UniqueNameObject, FactorExpr):
                 planned_nodes.append(node)
                 planned_keys.add(key)
         if planned_nodes:
-            from tools.factors.expr.rust_plan import evaluate_rust_plan
+            from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
             context=EvaluateContext(products=products,freq=freq,preloaded=preloaded,
                 cache=_intermediate_cache,start_dt=start_dt,end_dt=end_dt,
                 warmup_window=warmup_window,panel_timeline=panel_timeline)

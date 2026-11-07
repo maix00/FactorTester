@@ -78,7 +78,7 @@ def main():
     from tools.data.types import DataFreq, finest_index
     from tools.factors.alpha_plan import alpha_plan_spec
     from tools.factors.expr.core import EvaluateContext
-    from tools.factors.expr.rust_plan import evaluate_rust_plan
+    from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
     from tools.factors.expr.streaming.calendar_window import TradingCalendarWindow, TradingSession
     from tools.factors.expr.timeline import PanelTimeline
 

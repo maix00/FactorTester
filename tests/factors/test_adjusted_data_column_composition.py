@@ -9,7 +9,7 @@ from tools.factors.expr import (
     ColumnAdjustmentExpr, ColumnRef, ConstExpr, EvaluateContext, ParamRef,
     adjust_column,
 )
-from tools.factors.expr.rust_plan import unsupported_plan_nodes
+from tools.factors.evaluation.rust_batch_plan import unsupported_plan_nodes
 from tools.parameters import DataColumnParam
 from tools.parameters.DataColumnParam import data_column_parameter_manifest
 from traderesearch_data.nautilus import ContinuousAdjustmentPolicy

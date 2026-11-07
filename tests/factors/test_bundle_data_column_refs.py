@@ -9,7 +9,7 @@ import pytest
 from tools.data.types import DataColumn, DataColumnRef, DataFreq
 from tools.factors.expr import ColumnAdjustmentExpr, ColumnRef, ParamRef, adjust_column
 from tools.factors.expr.core import EvaluateContext
-from tools.factors.expr.rust_plan import evaluate_rust_plan, unsupported_plan_nodes
+from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan, unsupported_plan_nodes
 from tools.parameters import DataColumnParam
 
 
@@ -239,7 +239,7 @@ def test_generate_main_default_matches_source_metadata_including_ratio_selectors
 
 
 def test_source_bound_factor_never_falls_back_to_python_math(monkeypatch):
-    from tools.factors.expr import rust_plan
+    from tools.factors.evaluation import rust_batch_plan as rust_plan
 
     expression = ColumnRef(_column_ref()).rolling(3).mean()
     monkeypatch.setattr(rust_plan, "try_evaluate_rust_plan", lambda *_args: None)
