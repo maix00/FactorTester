@@ -19,7 +19,7 @@ from .settings import (
     resolve_run_datetimes,
 )
 from .strategy_identity import strategy_configuration_id
-from .strategy_plan_runtime import (
+from .strategy_plan import (
     apply_custom_strategy_overrides,
     strategy_aliases_for_plan,
     strategy_plan_from_payload,
