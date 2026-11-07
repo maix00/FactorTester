@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from server.modules.single_factor_test.planning import (
+from server.jobs.planning.research_execution import (
     build_execution_plan,
     verify_execution_plan,
 )
