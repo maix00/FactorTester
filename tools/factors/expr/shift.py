@@ -9,16 +9,16 @@ from typing import (
     TYPE_CHECKING, Union
 )
 
+from alpha.factor import ShiftOp as AlphaShiftOp
 
 if TYPE_CHECKING:
     from tools.parameters.Parameter import Parameter
 
 
 from .core import FactorExpr
-from .operands import OperandExpr
 from .leaf import ConstExpr, _to_expr
 
-class ShiftOp(OperandExpr):
+class ShiftOp(FactorExpr, AlphaShiftOp):
     """
     位移算子：SHIFT(periods, x) 即前 N 期的 x 值。
 
@@ -26,9 +26,30 @@ class ShiftOp(OperandExpr):
     periods 是第一 operand（ConstExpr 或 ParamRef），operand 是第二 operand。
     """
 
-    def __init__(self, op: str, periods: Union[int, str, pd.Timedelta, 'Parameter', 'FactorExpr'],
-                 operand: 'FactorExpr'):
-        super().__init__(op, _to_expr(periods), operand)
+    def __init__(self, *args):
+        if len(args) == 3:
+            op, periods, operand = args
+        elif len(args) == 2:
+            periods, operand = args
+            op = "shift"
+        else:
+            raise TypeError("ShiftOp requires periods and data")
+        if op != "shift":
+            raise ValueError(f"unsupported shift operation: {op!r}")
+        period_expr = _to_expr(periods)
+        operand_expr = _to_expr(operand)
+        AlphaShiftOp.__init__(self, period_expr, operand_expr)
+        self.op = op
+        self.operands = (period_expr, operand_expr)
+
+    def resolve(self, *args, **kwargs) -> FactorExpr:
+        return AlphaShiftOp.resolve(self, *args, **kwargs)
+
+    def _structural_key(self) -> tuple:
+        return (
+            type(self).__name__, self.op,
+            tuple(operand._structural_key() for operand in self.operands),
+        )
 
     @property
     def periods(self) -> 'FactorExpr':

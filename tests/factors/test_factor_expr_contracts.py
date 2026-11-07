@@ -7,6 +7,7 @@ import pytest
 from alpha.factor.identity import semantic_structural_key as alpha_semantic_structural_key
 from alpha.factor import (
     CompositeExpr as AlphaCompositeExpr,
+    ShiftOp as AlphaShiftOp,
     WhereOp as AlphaWhereOp,
 )
 from tools.data.types import DataColumn
@@ -58,6 +59,20 @@ def test_trade_research_composite_is_an_alpha_node_with_local_identity():
     assert (expression - ConstExpr(2)).op == "add"
     assert isinstance((expression - ConstExpr(2)).operands[1], ConstExpr)
     assert expression._structural_key()[0] == "CompositeExpr"
+
+
+def test_trade_research_shift_is_an_alpha_node_and_resolves_period_input():
+    period = FactorParam("ShiftPeriod", default_value=1)
+    expression = ShiftOp(
+        "shift", ParamRef(period), ColumnRef(DataColumn.CLOSE),
+    )
+
+    assert isinstance(expression, AlphaShiftOp)
+    assert expression._operands == expression.operands
+    resolved = expression.resolve(param_values={"ShiftPeriod": 3})
+    assert isinstance(resolved, AlphaShiftOp)
+    assert resolved.periods.value == 3
+    assert resolved.operand.column is DataColumn.CLOSE
 
 
 def test_semantic_fingerprint_is_stable_and_normalizes_symmetric_operands():
