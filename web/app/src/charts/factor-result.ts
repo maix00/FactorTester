@@ -1,12 +1,69 @@
-import { loadScript } from "../assets.ts";
 import type { Indicator } from "./runtime.ts";
-export type FactorSeries = { product?: string; name?: string; code?: string; layer?: string; factor_alias?: string; factor_ref?: string; math_expr?: string; dates: unknown[]; values: unknown[] };
-export type FactorModel = { series: FactorSeries[]; factor: Record<string, any>; meta: Record<string, any>; payload: Record<string, any> };
-declare global { interface Window { FTFactorSeriesModel?: { build: (value: unknown) => FactorModel; productIdentity: (item: FactorSeries) => string; priceRequest: (configuration: unknown, product: string, freq?: string) => Record<string, unknown> } } }
-export async function loadFactorModel(): Promise<NonNullable<Window["FTFactorSeriesModel"]>> {
-  if (!window.FTFactorSeriesModel) await loadScript("/compat-static/test-modules/factor-evaluation/results/model.js");
-  if (!window.FTFactorSeriesModel) throw new Error("Factor result model unavailable");
-  return window.FTFactorSeriesModel;
+export type FactorSeries = { product?: string; name?: string; code?: string; layer?: string; desc?: string; factor_alias?: string; factor_ref?: string; math_expr?: string; dates: unknown[]; values: unknown[] };
+export type FactorModel = { series: FactorSeries[]; products: unknown[]; factor: Record<string, any>; meta: Record<string, any>; payload: Record<string, any> };
+
+function asRecord(value: unknown): Record<string, any> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, any>
+    : {};
+}
+
+export function buildFactorModel(value: unknown): FactorModel {
+  let payload = asRecord(value);
+  for (let index = 0; index < 3; index += 1) {
+    const nested = payload.result || payload.payload;
+    if (!nested || typeof nested !== "object" || Array.isArray(nested)) break;
+    payload = asRecord(nested);
+  }
+  const series = (Array.isArray(payload.series) ? payload.series : [])
+    .filter((item): item is FactorSeries => item && Array.isArray(item.dates) && Array.isArray(item.values));
+  return {
+    payload,
+    factor: asRecord(payload.factor),
+    series,
+    products: Array.isArray(payload.products) ? payload.products : [],
+    meta: asRecord(payload.meta),
+  };
+}
+
+export function factorProductIdentity(item: Partial<FactorSeries>): string {
+  return String(item.product || item.name || item.code || "");
+}
+
+export function factorSeriesIdentity(item: Partial<FactorSeries>): string {
+  const name = factorProductIdentity(item);
+  const layer = String(item.layer || "");
+  return layer ? `${name} · ${layer}` : name;
+}
+
+export function factorSeriesLabel(item: Partial<FactorSeries>): string {
+  const name = factorSeriesIdentity(item);
+  const desc = String(item.desc || "");
+  if (!desc || desc === name || name.endsWith(` · ${desc}`)) return name;
+  return `${name} · ${desc}`;
+}
+
+export function factorPriceRequest(
+  configuration: unknown,
+  product: string,
+  fallbackFrequency = "DAY1",
+): Record<string, unknown> {
+  const source = asRecord(configuration);
+  const root = asRecord(asRecord(source.configuration).payload || source.payload || source);
+  const analysis = asRecord(
+    asRecord(root.analyses).factor_evaluation
+      || root.factor_evaluation
+      || root.analysis
+      || root,
+  );
+  const values = { ...analysis, ...asRecord(asRecord(analysis.execution).settings) };
+  return {
+    product_name: product,
+    freq: values.frequency || fallbackFrequency || "DAY1",
+    adjusted: String(values.price_type || "adjusted") === "adjusted",
+    start_date: values.start_date || undefined,
+    end_date: values.end_date || undefined,
+  };
 }
 export function seriesArtifact(items: Record<string, any>[], factorEvaluation = false): string | undefined {
   return items.find((item) => item.state === "active" && item.name === "factor_series_data")?.name

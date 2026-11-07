@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Empty, Select, Spin } from "antd";
 import { FullscreenOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
-import { loadFactorModel, factorIndicators, observationBounds, type FactorModel } from "../charts/factor-result.ts";
+import { buildFactorModel, factorIndicators, factorPriceRequest, factorProductIdentity, observationBounds, type FactorModel } from "../charts/factor-result.ts";
 import { loadChartRuntime, type MarketBar } from "../charts/runtime.ts";
 import { readJobArtifact } from "../artifacts.ts";
 import type { JobReference } from "../job-model.ts";
@@ -20,21 +20,21 @@ export function FactorResults({ result, artifactName, job, configuration }: { re
   useEffect(() => {
     const abort = new AbortController(); setLoading(true); setError(""); setModel(null);
     void (async () => {
-      const api = await loadFactorModel(); let parsed = api.build(result);
-      if (!parsed.series.length && artifactName) { const blob = await readJobArtifact(job, artifactName, abort.signal); parsed = api.build(JSON.parse(await blob.text())); }
+      let parsed = buildFactorModel(result);
+      if (!parsed.series.length && artifactName) { const blob = await readJobArtifact(job, artifactName, abort.signal); parsed = buildFactorModel(JSON.parse(await blob.text())); }
       if (abort.signal.aborted) return;
-      setModel(parsed); setProduct(parsed.series.length ? api.productIdentity(parsed.series[0]) : "");
+      setModel(parsed); setProduct(parsed.series.length ? factorProductIdentity(parsed.series[0]) : "");
     })().catch((cause) => { if (!abort.signal.aborted) setError(cause.message); }).finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => abort.abort();
   }, [result, artifactName, job.job_id, job.server_id, job.service_port]);
-  const layers = useMemo(() => model?.series.filter((item) => window.FTFactorSeriesModel?.productIdentity(item) === product) || [], [model, product]);
-  const products = useMemo(() => [...new Set(model?.series.map((item) => window.FTFactorSeriesModel!.productIdentity(item)) || [])], [model]);
+  const layers = useMemo(() => model?.series.filter((item) => factorProductIdentity(item) === product) || [], [model, product]);
+  const products = useMemo(() => [...new Set(model?.series.map(factorProductIdentity) || [])], [model]);
   useEffect(() => {
     if (!model || !product) return;
     const abort = new AbortController(); setLoading(true); setPriceError(""); setBars([]);
     void (async () => {
       await loadChartRuntime();
-      const frozen = window.FTFactorSeriesModel!.priceRequest(configuration, product, model.factor.freq);
+      const frozen = factorPriceRequest(configuration, product, model.factor.freq);
       const bounds = observationBounds(layers, window.FTPriceChart!.timestampOf);
       const body = { ...frozen, start_date: frozen.start_date || bounds.start_date, end_date: frozen.end_date || bounds.end_date, chart_mode: "fixed", chart_interval: "SOURCE", max_points: 5000 };
       const payload = await request("/api/market-data/prices", {method:"POST",body:JSON.stringify(body),signal:abort.signal});

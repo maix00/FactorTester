@@ -52,7 +52,6 @@ _LEGACY_WEB_COMPAT_ASSETS = frozenset({
     "compat-static/profile/chatkit-protocol.js",
     "compat-static/profile/chatkit-stream.js",
     "compat-static/profile/xpert-transport.js",
-    "compat-static/test-modules/factor-evaluation/results/model.js",
 })
 _VERSIONED_APP_ASSETS = tuple(sorted(
     {"base.css", *(f"vendor/web-app/{name}" for name in _APP_ROOT_ASSETS)}
