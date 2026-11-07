@@ -217,9 +217,9 @@ AUTHOR_SDK_MODULES = (
             "from tools.parameters import Parameter\n"
         ),
         footer=(
-            "class RollingExpr(FactorExpr):\n"
+            "class RollingBuilderAdapter(FactorExpr):\n"
             "    @property\n    def bars(self) -> FactorExpr: ...\n"
-            "    def truncate(self, start: Any, end: Any) -> RollingExpr: ...\n"
+            "    def truncate(self, start: Any, end: Any) -> RollingBuilderAdapter: ...\n"
             "    def mean(self) -> FactorExpr: ...\n"
             "    def std(self) -> FactorExpr: ...\n"
             "    def var(self) -> FactorExpr: ...\n"
@@ -228,12 +228,20 @@ AUTHOR_SDK_MODULES = (
             "    def sum(self) -> FactorExpr: ...\n"
             "    def ema(self) -> FactorExpr: ...\n"
             "    def skew(self) -> FactorExpr: ...\n"
+            "    def median(self) -> FactorExpr: ...\n"
+            "    def quantile(self, q: Any) -> FactorExpr: ...\n"
+            "    def mad(self) -> FactorExpr: ...\n"
+            "    def rank(self) -> FactorExpr: ...\n"
             "    def argmax(self) -> FactorExpr: ...\n"
             "    def argmin(self) -> FactorExpr: ...\n"
             "    def argmax_raw(self) -> FactorExpr: ...\n"
             "    def argmin_raw(self) -> FactorExpr: ...\n"
             "    def corr(self, other: Any) -> FactorExpr: ...\n"
             "    def cov(self, other: Any) -> FactorExpr: ...\n"
+            "    def linreg_slope(self) -> FactorExpr: ...\n"
+            "    def linreg_r2(self) -> FactorExpr: ...\n"
+            "    def linreg_tstat(self) -> FactorExpr: ...\n"
+            "    def linreg_resid_std(self) -> FactorExpr: ...\n"
         ),
     ),
     AuthorSdkModule(
