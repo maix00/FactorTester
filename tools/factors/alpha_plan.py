@@ -109,6 +109,21 @@ def alpha_plan_spec(
     expression: Any, *, source_freq=None, products=(), session_calendar=None,
     factor_mode: str | None = None, warmup_only: bool = False,
 ) -> dict[str, Any] | None:
+    # Alpha owns operators and their canonical bridge serialization. Keep the
+    # host serializer below only for source-calendar/window adapters that the
+    # vendor plan does not yet represent.
+    if not warmup_only and session_calendar is None:
+        from alpha.factor.core import FactorExpr as AlphaFactorExpr
+        from alpha.factor.spec import to_plan_spec
+
+        if isinstance(expression, AlphaFactorExpr):
+            vendor_spec = to_plan_spec(
+                [expression], products=products, factor_mode=factor_mode,
+                source_freq=source_freq,
+            )
+            if vendor_spec is not None:
+                return vendor_spec
+
     columns: list[str] = []
     column_refs: list[dict[str, Any] | None] = []
     column_reuse_policies: list[dict[str, Any] | None] = []
