@@ -185,11 +185,15 @@ def _alpha_batch_plan_expression(
 ) -> "FactorExpr | None":
     """Lower fixed host scope wrappers throughout an Alpha-compatible graph."""
     from alpha.factor.core import FactorExpr as AlphaFactorExpr
-    from alpha.factor.core import RollingPairOp as AlphaRollingPairOp
+    from alpha.factor.core import (
+        RollingOp as AlphaRollingOp,
+        RollingPairOp as AlphaRollingPairOp,
+    )
     from alpha.factor.semantics import WindowSemantics
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
+    from tools.factors.adapters.rolling_windows import WindowBarsExpr, _resolve_windows
     from alpha.factor.scope import (
         BarCountScope as AlphaBarCountScope,
         GroupByScopeExpr as AlphaGroupByScopeExpr,
@@ -211,6 +215,32 @@ def _alpha_batch_plan_expression(
             mapped = [lower_value(item) for item in value]
             return value if all(a is b for a, b in zip(value, mapped, strict=True)) else mapped
         return value
+
+    def resolved_window(node: Any) -> int | None:
+        value = node.window
+        if isinstance(value, WindowBarsExpr):
+            value = value.window
+        if isinstance(value, ConstExpr):
+            value = value.value
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, (int, np.integer)):
+            return int(value) if value > 0 else None
+        if ctx is None:
+            return None
+        try:
+            # Long windows are calendar/session rolling, not a fixed number of
+            # source bars. They retain the timeline-aware Rust adapter until
+            # Alpha owns that calendar semantic directly.
+            if DataFreq(value).days > 0:
+                return None
+        except (TypeError, ValueError):
+            pass
+        try:
+            common, count, _ = _resolve_windows(value, ctx.freq, ctx.products)
+        except (AttributeError, TypeError, ValueError):
+            return None
+        return int(count) if common and count > 0 else None
 
     def lower(node: AlphaFactorExpr) -> AlphaFactorExpr | None:
         identity = id(node)
@@ -234,46 +264,66 @@ def _alpha_batch_plan_expression(
 
         if isinstance(node, HostRollingOp):
             op = node.op.removeprefix("rolling_")
-            if op in {"corr", "cov"}:
-                if node._n_data != 2 or node.trunc_start is not None or node.trunc_end is not None:
-                    memo[identity] = None
-                    return None
-                window = node.window
-                if isinstance(window, ConstExpr):
-                    window = window.value
-                if (
-                    isinstance(window, bool)
-                    or not isinstance(window, (int, np.integer))
-                    or window <= 0
-                ):
-                    memo[identity] = None
-                    return None
-                try:
-                    minimum = node._min_periods_value(int(window))
-                except (TypeError, ValueError):
-                    memo[identity] = None
-                    return None
-                if (
-                    isinstance(minimum, bool)
-                    or not isinstance(minimum, (int, np.integer))
-                    or minimum < 1
-                    or minimum > window
-                ):
-                    memo[identity] = None
-                    return None
-                left, right = (
-                    lower(value)
-                    for value in node.operands[node._data_start:node._data_start + 2]
-                )
-                if left is None or right is None:
-                    memo[identity] = None
-                    return None
-                result = AlphaRollingPairOp(
-                    op, left, right, int(window),
-                    WindowSemantics(int(window), int(minimum), node.nan_policy),
-                )
-                memo[identity] = result
-                return result
+            window = resolved_window(node)
+            if window is not None and node.trunc_start is None and node.trunc_end is None:
+                if op in {"corr", "cov"} and node._n_data == 2:
+                    try:
+                        minimum = node._min_periods_value(window)
+                    except (TypeError, ValueError):
+                        memo[identity] = None
+                        return None
+                    if (
+                        isinstance(minimum, bool)
+                        or not isinstance(minimum, (int, np.integer))
+                        or minimum < 1
+                        or minimum > window
+                    ):
+                        memo[identity] = None
+                        return None
+                    left, right = (
+                        lower(value)
+                        for value in node.operands[node._data_start:node._data_start + 2]
+                    )
+                    if left is None or right is None:
+                        memo[identity] = None
+                        return None
+                    result = AlphaRollingPairOp(
+                        op, left, right, int(window),
+                        WindowSemantics(int(window), int(minimum), node.nan_policy),
+                    )
+                    memo[identity] = result
+                    return result
+                if op not in {"corr", "cov"} and node._n_data == 1:
+                    try:
+                        minimum = node._min_periods_value(window)
+                        if op == "quantile":
+                            quantile = float(node.quantile)
+                    except (AttributeError, TypeError, ValueError):
+                        memo[identity] = None
+                        return None
+                    if (
+                        isinstance(minimum, bool)
+                        or not isinstance(minimum, (int, np.integer))
+                        or minimum < 1
+                        or minimum > window
+                        or (op == "quantile" and (
+                            not np.isfinite(quantile)
+                            or not 0.0 <= quantile <= 1.0
+                        ))
+                    ):
+                        memo[identity] = None
+                        return None
+                    data = lower(node.operands[node._data_start])
+                    if data is None:
+                        memo[identity] = None
+                        return None
+                    alpha_op = f"quantile:{quantile}" if op == "quantile" else op
+                    result = AlphaRollingOp(
+                        alpha_op, data, int(window),
+                        WindowSemantics(int(window), int(minimum), node.nan_policy),
+                    )
+                    memo[identity] = result
+                    return result
 
         if isinstance(node, HostGroupByScopeOp):
             operator = node._alpha_op
