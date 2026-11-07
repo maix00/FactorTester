@@ -20,7 +20,6 @@ if TYPE_CHECKING:
     from tools.factors.Factors import Factor
     from tools.factors.FactorRunResult import FactorRunResult
     from tools.products.Product import Product
-    from tools.testers.backtest.engines.native.state import BacktestRunState
 
 
 class FactorTesterState:
@@ -69,11 +68,6 @@ class FactorTesterState:
         self.selection_source_key = ""
         self.product_selection = None
         self._page_uuid = None
-
-        # Set once a "backtest" task has run against this state -- lets a
-        # later request (snapshot/detail routes) read back the same
-        # BacktestRunState instead of re-running anything.
-        self.account: Optional["BacktestRunState"] = None
 
         self.logger.info(
             "factor_tester_initialized",

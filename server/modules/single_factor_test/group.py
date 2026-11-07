@@ -1372,10 +1372,7 @@ def _build_zero_position_diagnostics(group_result: Any) -> dict[str, Any] | None
 
 
 def _get_or_create_group_test_tester(page_uuid: str) -> "FactorTester":
-    """Page-scoped singleton -- one FactorTester per page dispatches the
-    "backtest" task, not one per product_path_selection like the old
-    per-selection loop. A later snapshot/detail request on the same page
-    looks up this same instance to read back state.account."""
+    """Return the page-scoped factor workspace used to prepare group inputs."""
     if page_uuid:
         existing = runtime_state.find_page_object(
             runtime_state.FACTOR_TESTER, "group_test", page_uuid=page_uuid)
