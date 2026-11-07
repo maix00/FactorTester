@@ -197,6 +197,61 @@ def test_opt_in_reuses_bar_only_when_every_signal_policy_is_exact():
     assert plan["column_reuse_policies"][0]["reuse_source_data"] is True
 
 
+def test_exact_opt_in_adjusted_bundle_column_executes_in_alpha_rust_batch(monkeypatch):
+    import numpy as np
+    import pandas as pd
+
+    from tools.factors.evaluation.timeline import PanelTimeline
+    from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
+    from tools.factors.expr.core import EvaluateContext
+
+    _expression, policy = _adjusted_close_expression()
+    bundle_policy = {key: value for key, value in policy.items()
+                     if key != "reuse_source_data"}
+    source_ref = _bundle_column_ref(adjustment={
+        "state": "adjusted", **bundle_policy,
+    })
+    values = np.arange(1.0, 9.0)
+    index = pd.date_range("2026-01-05 09:31", periods=len(values), freq="min")
+    frame = pd.DataFrame({"T": values}, index=index)
+
+    class BundleSource:
+        def resolve_data_column_ref(self, requested, *, context):
+            assert requested == source_ref
+            assert context is not None
+            return frame
+
+    timeline = PanelTimeline(
+        index=index, products=("T",),
+        trading_days=pd.Index(index.normalize()),
+        observed_mask=pd.DataFrame({"T": True}, index=index),
+        same_session=True,
+    )
+    context = EvaluateContext(
+        products=("T",), freq=DataFreq.MIN1, source=BundleSource(), cache={},
+        panel_timeline=timeline,
+    )
+    expression = adjust_column(
+        CLOSE_RAW, bundle_policy,
+        bundle_adjusted_data=ColumnRef(source_ref), reuse_source_data=True,
+    ).rolling(3).mean()
+
+    def reject_host_builder(*args, **kwargs):
+        raise AssertionError("host adjusted-column batch plan was used")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_host_builder,
+    )
+    outputs = evaluate_rust_plan([expression], context)
+
+    assert outputs is not None
+    expected = frame["T"].rolling(3).mean().to_numpy()
+    np.testing.assert_allclose(
+        outputs[0]["T"].to_numpy(), expected, equal_nan=True,
+    )
+
+
 def test_opt_in_mismatch_uses_alpha_operator_instead_of_wrong_bundle_column():
     _expression, policy = _adjusted_close_expression()
     bundle_policy = {key: value for key, value in policy.items()
