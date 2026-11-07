@@ -664,7 +664,9 @@ class FactorExpr(AlphaFactorExpr):
     @factor_workspace
     def shift(self, periods: Union[int, str, pd.Timedelta, 'Parameter', 'FactorExpr'] = 1) -> 'ShiftOp':
         """前 N 期值：x.shift(1) 即昨天值。"""
-        return _lazy()['ShiftOp']('shift', periods, self)
+        period_expr = _lazy()['_to_expr'](periods)
+        expression = AlphaFactorExpr.shift(self, period_expr)
+        return _lazy()['ShiftOp'].from_alpha(expression)
 
     @factor_workspace
     def delta(self, period: Union[int, str, pd.Timedelta, 'Parameter'] = 1) -> 'FactorExpr':

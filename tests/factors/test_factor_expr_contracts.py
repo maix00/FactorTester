@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from alpha.factor.core import FactorExpr as AlphaFactorExpr
 from alpha.factor.identity import semantic_structural_key as alpha_semantic_structural_key
 from alpha.factor import (
     ColumnRef as AlphaColumnRef,
@@ -81,6 +82,25 @@ def test_trade_research_shift_is_an_alpha_node_and_resolves_period_input():
     assert isinstance(resolved, AlphaShiftOp)
     assert resolved.periods.value == 3
     assert resolved.operand.column is DataColumn.CLOSE
+
+
+def test_trade_research_shift_factory_delegates_node_creation_to_alpha(monkeypatch):
+    calls = []
+    alpha_shift = AlphaFactorExpr.shift
+
+    def record_alpha_shift(self, periods):
+        calls.append((self, periods))
+        return alpha_shift(self, periods)
+
+    monkeypatch.setattr(AlphaFactorExpr, "shift", record_alpha_shift)
+    base = ColumnRef(DataColumn.CLOSE)
+    expression = base.shift(ParamRef(FactorParam("ShiftPeriod", default_value=2)))
+
+    assert len(calls) == 1
+    assert calls[0][0] is base
+    assert calls[0][1] is expression.periods
+    assert isinstance(expression, ShiftOp)
+    assert isinstance(expression, AlphaShiftOp)
 
 
 def test_semantic_fingerprint_is_stable_and_normalizes_symmetric_operands():
