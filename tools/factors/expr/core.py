@@ -192,8 +192,16 @@ def _alpha_batch_plan_expression(expression: "FactorExpr") -> "FactorExpr | None
     owner = operator.owner
     if owner.trunc_start is not None or owner.trunc_end is not None:
         return None
-    if operator.op.partition(":")[0] == "quantile" or operator.quantile is not None:
-        return None
+    op, _, embedded_quantile = operator.op.partition(":")
+    if op == "quantile":
+        if operator.quantile is not None or not embedded_quantile:
+            return None
+        try:
+            quantile = float(embedded_quantile)
+        except ValueError:
+            return None
+        if not np.isfinite(quantile) or not 0.0 <= quantile <= 1.0:
+            return None
 
     scope = owner.scope
     if isinstance(scope, BarCountScope):
