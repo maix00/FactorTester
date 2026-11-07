@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 
 from alpha.factor.annotations import copy_annotation
 from alpha.factor.adjustment import ContinuousAdjustmentOperator
+from alpha.factor import ColumnRef as AlphaColumnRef
 
 from .core import FactorExpr, EvaluateContext
 from .operands import OperandExpr
@@ -181,7 +182,7 @@ def _validate_column_execution_mode(
 
 
 
-class ColumnRef(FactorExpr):
+class ColumnRef(FactorExpr, AlphaColumnRef):
     """
     数据列身份。原生复权 OHLC 列会在 resolve 时展开为带默认参数的复合因子。
 
@@ -195,6 +196,7 @@ class ColumnRef(FactorExpr):
 
     def __init__(self, column: DataColumn | DataColumnRef | str | dict):
         self.column = normalize_data_column(column)
+        AlphaColumnRef.__init__(self, self.column)
         self._adjustment_raw_ref = None
         self._adjustment_param_refs = None
 

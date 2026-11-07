@@ -6,6 +6,7 @@ import pytest
 
 from alpha.factor.identity import semantic_structural_key as alpha_semantic_structural_key
 from alpha.factor import (
+    ColumnRef as AlphaColumnRef,
     CompositeExpr as AlphaCompositeExpr,
     SYMMETRIC_FACTOR_OPS,
     ShiftOp as AlphaShiftOp,
@@ -56,6 +57,7 @@ def test_trade_research_composite_is_an_alpha_node_with_local_identity():
     open_ = ColumnRef(DataColumn.OPEN)
     expression = close + open_
 
+    assert isinstance(close, AlphaColumnRef)
     assert isinstance(expression, AlphaCompositeExpr)
     assert (expression + ConstExpr(0)) is expression
     assert (expression - ConstExpr(2)).op == "add"
