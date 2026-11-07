@@ -64,6 +64,27 @@ def test_shared_batch_entry_routes_alpha_graphs_away_from_host_plan(monkeypatch)
     )
 
 
+def test_common_duration_rolling_routes_through_alpha_rust(monkeypatch):
+    values = np.arange(1.0, 9.0)
+    expression = ColumnRef(DataColumn.CLOSE).rolling("3min").mean()
+
+    def reject_host_builder(*args, **kwargs):
+        raise AssertionError("duration rolling used the host batch plan")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_host_builder,
+    )
+    outputs = evaluate_rust_plan([expression], _ctx(values))
+
+    assert outputs is not None
+    np.testing.assert_allclose(
+        outputs[0]["A"].to_numpy(),
+        pd.Series(values).rolling(3).mean().to_numpy(),
+        equal_nan=True,
+    )
+
+
 def test_cross_sectional_batch_routes_through_alpha_rust(monkeypatch):
     products = ("A", "B", "C")
     preloaded = {
