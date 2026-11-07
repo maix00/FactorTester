@@ -107,6 +107,7 @@ def derive_catalog_history_requirement(expressions, *, source_freq, products, fa
     """Ask Alpha for the full-window input bound before any source staging."""
     from alpha.factor import warmup_requirements
     from tools.factors.alpha_plan import alpha_plan_spec
+    from alpha.factor.core import FactorExpr as AlphaFactorExpr
 
     maxima = {name: 0 for name in (
         'source_bars', 'trading_days', 'elapsed_ns', 'full_partitions',
@@ -118,10 +119,19 @@ def derive_catalog_history_requirement(expressions, *, source_freq, products, fa
         if fingerprint in seen:
             continue
         seen.add(fingerprint)
-        plan = alpha_plan_spec(
-            expression, source_freq=source_freq, products=products,
-            factor_mode=factor_mode, warmup_only=True,
-        )
+        if isinstance(expression, AlphaFactorExpr):
+            from alpha.factor.spec import to_plan_spec
+
+            plan = to_plan_spec(
+                [expression], products=products, factor_mode=factor_mode,
+            )
+        else:
+            # Keep the legacy compiler only for frozen compatibility inputs.
+            # New bridge-owned expressions use Alpha's public serializer above.
+            plan = alpha_plan_spec(
+                expression, source_freq=source_freq, products=products,
+                factor_mode=factor_mode, warmup_only=True,
+            )
         if plan is None:
             raise ValueError(
                 'Alpha could not resolve factor history before source staging; '

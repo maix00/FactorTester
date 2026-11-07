@@ -28,7 +28,10 @@ from server.services.nautilus_bridge.market_data import (
 from server.services.nautilus_bridge.strategy_backtest import (
     run_strategy_families_replay,
 )
-from server.services.nautilus_bridge.strategy_families import ThresholdState
+from server.services.nautilus_bridge.strategy_families import (
+    CrossSectionalGroup,
+    ThresholdState,
+)
 from tools.data.types import DataColumn, DataColumnRef
 from tools.factors.expr import CLOSE_RAW, ColumnRef, adjust_column
 from tests.nautilus_runtime import require_nautilus
@@ -127,7 +130,10 @@ def _execution_plan(strategy_id: str, factor_mode: str):
 
 
 @pytest.mark.parametrize("factor_mode", ["incremental", "precomputed"])
-def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path, factor_mode):
+@pytest.mark.parametrize("family_kind", ["threshold", "buy_and_hold_group"])
+def test_native_replay_closes_old_contract_before_opening_new_route(
+    tmp_path, factor_mode, family_kind,
+):
     require_nautilus()
     uid_old = "CFFEX|F|T|2403"
     uid_new = "CFFEX|F|T|2406"
@@ -201,6 +207,11 @@ def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path, fa
         },
     )
 
+    family = (
+        ThresholdState(entry=0.0, exit=0.0, side_mode="long_only")
+        if family_kind == "threshold"
+        else CrossSectionalGroup(2, 2, position_policy="buy_and_hold")
+    )
     result = run_strategy_families_replay(
         inputs={signal_product_ref: SignalReplayInput(signal_dir, signal_product_ref)},
         strategies=[{
@@ -208,7 +219,7 @@ def test_native_replay_closes_old_contract_before_opening_new_route(tmp_path, fa
             "products": (signal_product_ref,),
             "factor_bindings": {"signal": CLOSE_RAW.rolling(2).semantics(min_periods=1).mean()},
             "factor_refs": {"signal": "factor:v2:" + "c" * 43},
-            "family": ThresholdState(entry=0.0, exit=0.0, side_mode="long_only"),
+            "family": family,
         }],
         output_dir=tmp_path / "reports",
         max_bars=8,

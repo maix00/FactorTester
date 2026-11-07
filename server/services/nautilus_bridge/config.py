@@ -28,6 +28,7 @@ _FROZEN_EXECUTION_KEYS = frozenset({
     "fee_schedule_ref", "venues", "strategy_venue_bindings", "account_model",
     "execution_model", "shared_market_data", "initial_capital_major", "base_currency",
     "instrument_execution_policy",
+    "signal_schedule",
     "liquidity_mode", "participation_rate", "matching_model",
     "nt_capacity_policy", "nt_matching_policy", "nt_price_protection_points",
     "nautilus_venue",
@@ -154,6 +155,64 @@ class FrozenInstrumentExecutionPolicy:
             "daily_settlement_enabled": settlement,
             "position_cost_basis": basis,
         }
+
+
+@dataclass(frozen=True, slots=True)
+class FrozenSignalSchedule:
+    """Strategy decision events compiled from Alpha's calendar-backed Signal node."""
+
+    frequency: str
+    basepoint: Literal["last", "first"]
+    scope_anchor: Literal["start", "end"]
+
+    def manifest(self) -> dict[str, object]:
+        return {
+            "frequency": self.frequency,
+            "basepoint": self.basepoint,
+            "daily_basepoint": None,
+            "end_session_skip": False,
+            "scope_anchor": self.scope_anchor,
+        }
+
+
+def parse_frozen_signal_schedule(value: object) -> FrozenSignalSchedule | None:
+    if value in (None, ""):
+        return None
+    if not isinstance(value, Mapping):
+        raise UnsupportedExecutionConfig("signal_schedule", "must be a frozen object")
+    frequency = str(value.get("frequency") or "").strip()
+    basepoint = str(value.get("basepoint") or "last").strip().lower()
+    anchor = str(value.get("scope_anchor") or "").strip().lower()
+    if not frequency:
+        raise UnsupportedExecutionConfig("signal_schedule.frequency", "must be explicit")
+    try:
+        import pandas as pd
+
+        parse_frequency = (
+            frequency[:-1] + "D" if frequency.lower().endswith("d") else frequency
+        )
+        interval = pd.Timedelta(parse_frequency)
+    except (TypeError, ValueError) as error:
+        raise UnsupportedExecutionConfig(
+            "signal_schedule.frequency", "must be a positive fixed duration",
+        ) from error
+    if interval <= pd.Timedelta(0):
+        raise UnsupportedExecutionConfig(
+            "signal_schedule.frequency", "must be a positive fixed duration",
+        )
+    if basepoint not in {"last", "first"}:
+        raise UnsupportedExecutionConfig(
+            "signal_schedule.basepoint", "must be 'last' or 'first'",
+        )
+    if anchor not in {"start", "end"}:
+        raise UnsupportedExecutionConfig(
+            "signal_schedule.scope_anchor", "must be 'start' or 'end'",
+        )
+    if value.get("daily_basepoint") not in (None, "") or value.get("end_session_skip") not in (None, False):
+        raise UnsupportedExecutionConfig(
+            "signal_schedule", "daily_basepoint and end_session_skip are not supported",
+        )
+    return FrozenSignalSchedule(frequency, basepoint, anchor)  # type: ignore[arg-type]
 
 
 def freeze_instrument_execution_policy(
@@ -689,6 +748,7 @@ class FrozenExecutionPlan:
     venues: tuple[dict[str, Any], ...]
     strategy_venue_bindings: tuple[dict[str, Any], ...]
     factor_warmup: Any = None
+    signal_schedule: FrozenSignalSchedule | None = None
 
     def local_nautilus_features(self) -> dict[str, str]:
         """Explicit status of the vendored Nautilus additions in this plan."""
@@ -723,6 +783,9 @@ class FrozenExecutionPlan:
             "end_utc": self.end_utc,
             "bar_end_timestamps": self.bar_end_timestamps,
             "factor_mode": self.factor_mode,
+            "signal_schedule": (
+                self.signal_schedule.manifest() if self.signal_schedule else None
+            ),
             "timing": self.timing,
             "fee": {
                 "mode": self.fee,
@@ -895,6 +958,7 @@ def compile_frozen_execution_plan(
     from .warmup import freeze_warmup_settings
     try:factor_warmup=freeze_warmup_settings(settings.get("factor_warmup"))
     except ValueError as error:raise UnsupportedExecutionConfig("factor_warmup",str(error)) from error
+    signal_schedule = parse_frozen_signal_schedule(settings.get("signal_schedule"))
     return FrozenExecutionPlan(
         data_source_ref=source,
         data_requirement_ref=requirement_ref,
@@ -914,6 +978,7 @@ def compile_frozen_execution_plan(
         venues=venues,
         strategy_venue_bindings=strategy_venue_bindings,
         factor_warmup=factor_warmup,
+        signal_schedule=signal_schedule,
     )
 
 

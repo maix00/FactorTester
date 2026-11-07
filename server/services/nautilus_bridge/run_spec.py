@@ -38,7 +38,7 @@ def freeze_execution_contract(
     executable contract by the runner.
     """
     contract: dict[str, Any] = {
-        "contract_version": 2,
+        "contract_version": 3,
         "native_configuration_version": NAUTILUS_VERSION,
         "settings": {
             "product_scope_refs": list(product_scope_refs),
@@ -77,6 +77,25 @@ def freeze_execution_contract(
     except ValueError as error:
         target["factor_mode"] = "precomputed"
         blocked("factor_mode", str(error))
+
+    try:
+        signal_schedule = _freeze_signal_schedule(settings)
+    except ValueError as error:
+        blocked("signal_schedule", str(error))
+    else:
+        if signal_schedule is not None:
+            target["signal_schedule"] = signal_schedule
+            for key in (
+                "signal_freq", "basepoint", "daily_basepoint",
+                "calendar_frequency", "end_session_skip", "end_session_gap",
+            ):
+                if key in settings:
+                    fields.append({
+                        "path": key,
+                        "status": "not_applicable" if key == "end_session_gap"
+                        and not signal_schedule["end_session_skip"] else "mapped",
+                        "note": "信号事件与预计算/增量 FactorExpr 共用冻结交易日历",
+                    })
 
     from .warmup import freeze_warmup_settings,warmup_configuration_schema
     try:
@@ -658,9 +677,16 @@ def _authoring_setting_disposition(
         if str(settings.get('warmup_mode') or 'auto')!='fixed':return 'not_applicable','自动模式使用alpha需求；旧固定窗口未启用'
         return 'unsupported','固定窗口改为factor_warmup的显式源数据起点'
     if key in {"signal_freq", "basepoint", "daily_basepoint",
-               "calendar_frequency",
-               "end_session_skip", "end_session_gap"}:
-        return "unsupported", "因子计算/交易日历字段尚未全部接入 Nautilus 事件驱动 FactorExpr 发布器"
+               "calendar_frequency", "end_session_skip", "end_session_gap"}:
+        try:
+            schedule = _freeze_signal_schedule(settings)
+        except ValueError as error:
+            return "unsupported", str(error)
+        if schedule is None:
+            return "not_applicable", "没有冻结独立的策略信号事件节奏"
+        if key == "end_session_gap" and not schedule["end_session_skip"]:
+            return "not_applicable", "仅在启用尾盘跳过时使用"
+        return "mapped", "信号事件由 Alpha Rust FactorPlan 和冻结交易日历生成"
     group_policy_defaults = {
         "allocation_policy": "equal_notional",
         "position_policy": "rebalance_to_target",
@@ -740,6 +766,78 @@ def _authoring_setting_disposition(
     if value in (None, "", [], {}):
         return "not_applicable", "此字段未设置"
     return "unsupported", "该 RunSpec 设置没有已验证的 Nautilus 原生映射或 TradeResearch 适配器"
+
+
+def _freeze_signal_schedule(settings: dict[str, Any]) -> dict[str, Any] | None:
+    """Freeze the legacy strategy clock into an explicit native schedule.
+
+    Alpha's Rust Signal node owns the runtime event clock. The bridge only
+    compiles the already-frozen calendar slots; it never samples Bars in
+    Python. End-session gap filtering is deliberately blocked until its
+    legacy semantics are represented by a calendar event contract.
+    """
+    raw = settings.get("signal_schedule")
+    if raw is not None:
+        if not isinstance(raw, dict):
+            raise ValueError("signal_schedule must be an object")
+        frequency = raw.get("frequency")
+        basepoint = raw.get("basepoint", "last")
+        daily_basepoint = raw.get("daily_basepoint")
+        end_session_skip = raw.get("end_session_skip", False)
+    else:
+        calendar_frequency = settings.get("calendar_frequency")
+        frequency = (
+            calendar_frequency
+            if calendar_frequency not in (None, "", "auto")
+            else settings.get("signal_freq")
+        )
+        has_clock = any(
+            key in settings
+            for key in (
+                "signal_freq", "basepoint", "daily_basepoint", "calendar_frequency",
+                "end_session_skip", "end_session_gap",
+            )
+        )
+        if not has_clock:
+            return None
+        frequency = frequency or "1d"
+        basepoint = settings.get("basepoint", "last")
+        daily_basepoint = settings.get("daily_basepoint")
+        end_session_skip = settings.get("end_session_skip", False)
+
+    frequency = str(frequency or "").strip()
+    if not frequency:
+        raise ValueError("signal frequency must be explicit")
+    try:
+        import pandas as pd
+
+        parse_frequency = (
+            frequency[:-1] + "D" if frequency.lower().endswith("d") else frequency
+        )
+        interval = pd.Timedelta(parse_frequency)
+    except (TypeError, ValueError) as error:
+        raise ValueError("signal frequency must be a positive fixed duration") from error
+    if interval <= pd.Timedelta(0):
+        raise ValueError("signal frequency must be a positive fixed duration")
+    basepoint = str(basepoint or "last").strip().lower()
+    if basepoint not in {"last", "first"}:
+        raise ValueError("signal basepoint must be 'last' or 'first'")
+    if daily_basepoint not in (None, ""):
+        raise ValueError(
+            "daily_basepoint needs a timezone-bound exchange event and is not yet supported"
+        )
+    if end_session_skip not in (False, None, "", 0):
+        raise ValueError(
+            "end_session_skip needs a calendar-backed gap policy and is not yet supported"
+        )
+    return {
+        "frequency": frequency,
+        "basepoint": basepoint,
+        "daily_basepoint": None,
+        "end_session_skip": False,
+        "scope_anchor": "end" if interval >= pd.Timedelta(days=1)
+        and interval % pd.Timedelta(days=1) == pd.Timedelta(0) else "start",
+    }
 
 
 def _zero(value: object) -> bool:

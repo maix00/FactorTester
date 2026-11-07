@@ -21,6 +21,29 @@ def test_cross_sectional_screen_policy_is_frozen_in_native_rule():
         "screen_rule": "between",
         "screen_lower": 0.1,
         "screen_upper": 0.9,
+        "position_policy": "rebalance_to_target",
+        "rebalance_trigger": "on_factor_signal",
+        "allocation_policy": "equal_notional",
+    }
+
+
+def test_group_position_and_rebalance_policies_are_frozen_into_rust_rule():
+    from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
+
+    assert strategy_backtest._family_rule(CrossSectionalGroup(
+        2, 1,
+        position_policy="incremental_buy_and_hold_fixed_leverage",
+        rebalance_trigger="membership_change",
+    )) == {
+        "kind": "cross_sectional_group",
+        "split_count": 2,
+        "group_index": 1,
+        "screen_rule": "disabled",
+        "screen_lower": 0.0,
+        "screen_upper": 0.0,
+        "position_policy": "incremental_buy_and_hold_fixed_leverage",
+        "rebalance_trigger": "membership_change",
+        "allocation_policy": "equal_notional",
     }
 
 
@@ -73,6 +96,31 @@ def test_frozen_catalog_frequency_drives_time_window_compilation():
         strategy_backtest._source_frequency(opened(minute, thirty_minutes))
     with pytest.raises(ValueError, match="time-aggregated"):
         strategy_backtest._source_frequency(opened("T2403.CFFEX-1-TICK-LAST-EXTERNAL"))
+
+
+def test_signal_schedule_is_frozen_and_parsed_for_alpha_calendar_events():
+    from server.services.nautilus_bridge.config import parse_frozen_signal_schedule
+    from server.services.nautilus_bridge.run_spec import (
+        _authoring_setting_disposition, _freeze_signal_schedule,
+    )
+
+    raw = {"signal_freq": "1d", "basepoint": "last", "end_session_skip": False}
+    frozen = _freeze_signal_schedule(raw)
+    assert frozen == {
+        "frequency": "1d", "basepoint": "last", "daily_basepoint": None,
+        "end_session_skip": False, "scope_anchor": "end",
+    }
+    assert parse_frozen_signal_schedule(frozen).manifest() == frozen
+    assert _authoring_setting_disposition(
+        "signal_freq", "1d", raw, source_adapter_available=True,
+    )[0] == "mapped"
+    assert _authoring_setting_disposition(
+        "end_session_gap", "3h", raw, source_adapter_available=True,
+    )[0] == "not_applicable"
+    with pytest.raises(ValueError, match="daily_basepoint"):
+        _freeze_signal_schedule({"signal_freq": "1d", "daily_basepoint": "15:00:00"})
+    with pytest.raises(ValueError, match="end_session_skip"):
+        _freeze_signal_schedule({"signal_freq": "30m", "end_session_skip": True})
 
 
 def test_strategy_replay_uses_frozen_catalog_frequency_before_compilation(monkeypatch, tmp_path):
