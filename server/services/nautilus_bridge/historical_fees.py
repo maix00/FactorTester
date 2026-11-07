@@ -1,6 +1,6 @@
 """Fill-time Chinese futures commissions using NautilusTrader's FeeModel API.
 
-FactorTester owns the frozen exchange-rule history. NautilusTrader remains the
+TradeResearch owns the frozen exchange-rule history. NautilusTrader remains the
 execution and accounting authority: this model supplies only the commission
 for the actual fill. The caller must classify each fill as opening, closing,
 or closing today's position from its order/position ledger. An ambiguous fill

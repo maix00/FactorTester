@@ -1036,7 +1036,7 @@ def _parse_native_venues(
             if balance_currency != currency:
                 raise UnsupportedExecutionConfig(
                     "venues.starting_balances.currency",
-                    "cross-currency total capital is not yet valued by the FactorTester RunSpec adapter",
+                    "cross-currency total capital is not yet valued by the TradeResearch RunSpec adapter",
                 )
             balance_currencies.add(balance_currency)
             normalized_balances.append(f"{amount} {balance_currency}")

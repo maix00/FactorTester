@@ -1,4 +1,4 @@
-"""NautilusTrader integration boundary for FactorTester business services.
+"""NautilusTrader integration boundary for TradeResearch services.
 
 No NautilusTrader module is imported during Manager or Flask application startup.
 The package is optional until a dedicated execution service enables this bridge.
