@@ -511,12 +511,14 @@ class ClientProductCatalogMixin:
             catalog_product_description,
             product_catalog_revision,
             source_member_families,
+            source_member_installations,
             source_family_ids_for_member_ids,
         )
         from server.services.product_tree_pages import product_tree_pages
         from server.services.product_tree import find_node_by_path
         from tools.products.classifier_paths import classifier_object_path
         from tools.products.Futures import FuturesContract
+        from tools.products.series import ProductSeriesRef
 
         requested_page = max(1, int(page or 1))
         requested_limit = (
@@ -560,26 +562,73 @@ class ClientProductCatalogMixin:
         revision = product_catalog_revision()
         allowed = None if source_ids is None else set(source_ids)
         families = source_member_families() if allowed else {}
+        member_installations = source_member_installations()
 
         def project(product, product_path):
             name = str(getattr(product, "name", product))
             is_contract = isinstance(product, FuturesContract)
-            sources = available_sources_for_product(product)
+            is_series = isinstance(product, ProductSeriesRef)
+            if is_series:
+                member_id = str(product.source_member_id or "")
+                sources = ([{
+                    "alias": member_id,
+                    "freq": "MIN1",
+                    "delivery_mode": "historical_snapshot",
+                }] if member_id else [])
+            else:
+                sources = available_sources_for_product(product)
             if allowed is not None:
                 sources = [source for source in sources if
                            families.get(source["alias"], source["alias"]) in allowed]
-            has_data = bool(sources)
-            description = catalog_product_description(product, name)
+            has_data = bool(sources) if not is_series else None
+            parent = product.product if is_series else None
+            source_product_path = (
+                classifier_object_path(parent)
+                if is_series else product_path
+            )
+            source_bindings = []
+            seen_bindings = set()
+            for source in sources:
+                member_id = str(source.get("alias") or "").strip()
+                if not member_id:
+                    continue
+                installations = member_installations.get(member_id) or ({
+                    "bundle_id": families.get(member_id, member_id),
+                    "bundle_version": "",
+                    "bundle_fingerprint": "",
+                },)
+                for installation in installations:
+                    identity = (
+                        member_id, installation.get("bundle_id", ""),
+                        installation.get("bundle_version", ""),
+                        installation.get("bundle_fingerprint", ""),
+                        source_product_path,
+                    )
+                    if identity in seen_bindings:
+                        continue
+                    seen_bindings.add(identity)
+                    source_bindings.append({
+                        "installation": dict(installation),
+                        "bundle_id": installation.get("bundle_id", ""),
+                        "member_id": member_id,
+                        "source_product_ref": source_product_path,
+                    })
+            description = (
+                product.display_name if is_series
+                else catalog_product_description(product, name)
+            )
             value = {
-                "title": name,
+                "title": product.display_name if is_series else name,
                 "key": product_path,
                 "checkbox": False,
                 "folder": False,
                 "lazy": False,
                 "product_name": name,
                 "product_code": str(getattr(product, "code", "") or name),
-                "product_type": "contract" if is_contract else "product",
-                "has_data": has_data,
+                "product_type": (
+                    "contract" if is_contract else
+                    "continuous_series" if is_series else "product"
+                ),
                 "desc": description,
                 "description": description,
                 "source_ids": [item["alias"] for item in sources],
@@ -589,7 +638,21 @@ class ClientProductCatalogMixin:
                 "exchange": _catalog_exchange(product, name),
                 "product_path": product_path,
                 "product_ref": f"product:{product_path}",
+                "source_bindings": source_bindings,
             }
+            if has_data is not None:
+                value["has_data"] = has_data
+            if is_series:
+                value.update({
+                    "underlying_product_name": str(getattr(parent, "name", "")),
+                    "source_product_ref": source_product_path,
+                    "series_variant": product.variant,
+                    "series_label": product.label,
+                    "series_price_basis": (
+                        "adjusted" if product.adjusted else "raw"
+                    ),
+                    "source_member_ids": [item["alias"] for item in sources],
+                })
             if is_contract:
                 value["contract_uid"] = name
             return value

@@ -60,6 +60,10 @@ def _series_product(product, product_name: str, payload: Mapping[str, Any]):
     series_ref = refs.get(variant)
     if series_ref is None:
         raise ProductMarketDataError(f"品种不支持序列: {variant}")
+    if "causal_back_adjusted" in variant:
+        raise ProductMarketDataError(
+            "因果后复权序列当前只支持已验证的回测读取路径，图表端点不会回退为前复权",
+        )
     if series_ref.backing_product_name != product_name:
         backing = type(product)(series_ref.backing_product_name)
         product = backing

@@ -192,10 +192,45 @@ def timestamp_or_none(value: Any) -> pd.Timestamp | None:
 
 def build_product_tree() -> CategoryTree:
     """Build the default catalog without applying any Category projection."""
-    return build_classifier_tree([
-        *cached_products(),
-        *cached_contracts(),
-    ])
+    products = cached_products()
+    tree = build_classifier_tree([*products, *cached_contracts()])
+    series_products = [
+        series
+        for product in products
+        for series in getattr(product, "get_series_variants", lambda: ())()
+        if getattr(series, "selectable_product", False)
+    ]
+    if not series_products:
+        return tree
+
+    # Continuous series have independent product refs and live beside their
+    # parent products. Keeping this as a sibling branch prevents path
+    # minimization from treating a parent product selection as an arbitrary
+    # selection of one of its adjustment variants.
+    root_type = next(iter(tree.tree))
+    root = tree.tree[root_type]
+
+    def class_node(value, class_name):
+        if not isinstance(value, dict):
+            return None
+        subclasses = value.get("$SUBCLASS$")
+        if not isinstance(subclasses, dict):
+            return None
+        for key, child in subclasses.items():
+            if isinstance(key, type) and key.__name__ == class_name:
+                return child
+            found = class_node(child, class_name)
+            if found is not None:
+                return found
+        return None
+
+    futures = class_node(root, "Futures")
+    if futures is None:
+        raise ValueError("continuous series require the Futures classifier branch")
+    subclasses = futures.setdefault("$SUBCLASS$", {})
+    series_node = subclasses.setdefault("ContinuousSeries", {})
+    series_node["$OBJECTS$"] = series_products
+    return tree
 
 
 @lru_cache(maxsize=8)

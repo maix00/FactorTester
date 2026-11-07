@@ -20,6 +20,7 @@ from tools.data.source_catalog import (
     data_source_declarations,
 )
 from tools.products.classifier_paths import (
+    CONTINUOUS_SERIES_CLASS_PATH,
     classifier_class_path,
     classifier_object_path,
 )
@@ -49,6 +50,16 @@ def product_catalog_revision() -> int:
 
 
 def _supports(source: Any, product: Any) -> bool:
+    from tools.products.series import ProductSeriesRef
+
+    if isinstance(product, ProductSeriesRef):
+        # The selectable product is declared by its source member. Calling a
+        # provider's file/availability probe for each virtual series while
+        # filtering the tree would repeat source I/O and blur support with
+        # current local data presence.
+        return bool(product.source_member_id) and source_member_families().get(
+            product.source_member_id
+        ) == str(getattr(source, "key", ""))
     try:
         return bool(source.supports_product(product))
     except Exception:
@@ -311,10 +322,20 @@ def _member_descriptor(
     member: DataSourceMember,
     products: tuple[Any, ...],
     nautilus_capability: Mapping[str, Any] | None = None,
+    *,
+    series_products: tuple[Any, ...] = (),
 ) -> dict[str, Any]:
     available = _available_products(member, products)
     supported = _supported_products(member, products)
     mode = member.mode.as_dict()
+    product_paths = {
+        classifier_class_path(type(product)) for product in supported
+    }
+    if any(
+        str(getattr(series, "source_member_id", "")) == member.key
+        for series in series_products
+    ):
+        product_paths.add(CONTINUOUS_SERIES_CLASS_PATH)
     return {
         "id": member.key,
         "source_ref": f"data-source-member:server:{member.key}",
@@ -330,9 +351,7 @@ def _member_descriptor(
         # federated catalog snapshot. The UI can still show accurate details
         # when this member is supplied by another server.
         "nautilus_capability": dict(nautilus_capability or {}),
-        "product_paths": sorted({
-            classifier_class_path(type(product)) for product in supported
-        }),
+        "product_paths": sorted(product_paths),
         "availability": {
             "status": "ready" if available else "empty",
             "product_count": len(available),
@@ -354,6 +373,12 @@ def product_source_descriptors() -> tuple[dict[str, Any], ...]:
     )
 
     products = tuple(cached_products())
+    series_products = tuple(
+        series
+        for product in products
+        for series in getattr(product, "get_series_variants", lambda: ())()
+        if getattr(series, "selectable_product", False)
+    )
     # A source member can be product-level or contract-level.  Keep the
     # family-level statistics product-based for compatibility, but calculate
     # every member from the complete catalog so contract feeds do not appear
@@ -382,6 +407,7 @@ def product_source_descriptors() -> tuple[dict[str, Any], ...]:
                 _catalog_nautilus_capability(
                     nautilus_member_capabilities.get(member.key),
                 ),
+                series_products=series_products,
             )
             for member in source.members
         )
@@ -442,6 +468,8 @@ def _catalog_nautilus_capability(
     keys = (
         "adapter_available", "adapter_id", "supported_book_types", "reason",
         "instrument_scope", "bar_time_semantics", "raw_timestamp_unit", "layout",
+        "bundle_id", "bundle_version", "bundle_content_fingerprint", "bundle_label",
+        "bundle_labels", "member_labels",
     )
     return {key: capability[key] for key in keys if key in capability}
 
@@ -608,6 +636,27 @@ def source_member_families() -> dict[str, str]:
     return result
 
 
+@lru_cache(maxsize=1)
+def source_member_installations() -> dict[str, tuple[dict[str, str], ...]]:
+    """Resolve local member IDs to their installed Bundle version identities."""
+    result: dict[str, list[dict[str, str]]] = {}
+    for bundle in installed_bundles():
+        if str(getattr(bundle, "execution_location", "server")) != "server":
+            continue
+        installation = {
+            "bundle_id": str(getattr(bundle, "bundle_id", "") or ""),
+            "bundle_version": str(getattr(bundle, "version", "") or ""),
+            "bundle_fingerprint": bundle_content_fingerprint(bundle),
+        }
+        for member in getattr(bundle, "members", ()):
+            member_id = str(getattr(member, "id", "") or "").strip()
+            if member_id:
+                values = result.setdefault(member_id, [])
+                if installation not in values:
+                    values.append(installation)
+    return {key: tuple(values) for key, values in result.items()}
+
+
 def _category_free_path(value: object) -> str:
     path = str(value or "").strip().lstrip("-").strip().strip("/")
     parts = path.split("/") if path else []
@@ -636,5 +685,6 @@ def clear_product_catalog_projection_cache() -> None:
         catalog_product_records.cache_clear()
         _visible_source_index.cache_clear()
         source_member_families.cache_clear()
+        source_member_installations.cache_clear()
         _FILTERED_TREES.clear()
     product_tree_pages.clear()
