@@ -36,3 +36,15 @@ def test_strategy_plan_rejects_unknown_feed_event() -> None:
             "source": "builtin:group_quantile",
             "requirements": {"feed_events": ["l4"]},
         }])
+
+
+def test_strategy_plan_freezes_native_market_feed_kinds() -> None:
+    value = normalize_strategy_plan([{
+        "source": "builtin:group_quantile",
+        "requirements": {
+            "feed_events": ["quote", "trade", "book_delta", "book_snapshot"],
+        },
+    }])[0]
+    assert value["requirements"]["feed_events"] == [
+        "book_delta", "book_snapshot", "quote", "trade",
+    ]
