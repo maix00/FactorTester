@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from typing import (
     TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple,
-    Optional, Sequence, Set, Tuple, Union, cast
+    Optional, Sequence, Set, Tuple, Union
 )
 
 from tools.decorators import factor_workspace
@@ -90,11 +90,11 @@ class FactorExpr(AlphaFactorExpr):
     核心能力：
       - 运算符重载（+, -, *, /, >, <, ==, &, |）
       - 依赖追踪（.dependencies 返回上游节点集合）
-      - 求值接口（.evaluate(data, source=...) → DataFrame）
+      - 求值接口（.evaluate(ctx=EvaluateContext(...)) → DataFrame）
       - LaTeX 表达式生成（.to_latex() → str）
 
     数据源：
-      evaluate() 接受 source: DataSource 参数。若未指定，自动为每个品种
+      EvaluateContext 接受 source: DataSource 参数。若未指定，自动为每个品种
       选择包含所需列的第一个可用数据源；若指定了 source，校验是否兼容后使用。
     """
 
@@ -199,28 +199,8 @@ class FactorExpr(AlphaFactorExpr):
             execution_mode=execution_mode,
         )
 
-    def evaluate(self, *args, ctx: Optional['EvaluateContext'] = None, **kwargs) -> pd.DataFrame:
-        """求值：对给定品种集合和数据频率，计算因子值。
-
-        支持两种调用方式（Issue #2 迁移过渡期兼容）：
-          - 新式: expr.evaluate(ctx=EvaluateContext(products, freq, ...))
-          - 旧式: expr.evaluate(products, freq, source=..., cache=..., preloaded=...)
-        """
-        if ctx is None:
-            ctx = EvaluateContext(
-                products=cast('Sequence[Product]', args[0] if len(args) > 0 else kwargs.get('products')),
-                freq=cast(DataFreq, args[1] if len(args) > 1 else kwargs.get('freq')),
-                source=kwargs.get('source', None),
-                cache=kwargs.get('cache', None),
-                preloaded=kwargs.get('preloaded', None),
-                start_dt=kwargs.get('start_dt', None),
-                end_dt=kwargs.get('end_dt', None),
-                warmup_window=kwargs.get('warmup_window', None),
-                run_result=kwargs.get('run_result', None),
-                panel_timeline=kwargs.get('panel_timeline', None),
-                shared_cache_keys=kwargs.get('shared_cache_keys', None),
-                execution_mode=kwargs.get('execution_mode', 'backtest'),
-            )
+    def evaluate(self, *, ctx: EvaluateContext) -> pd.DataFrame:
+        """Evaluate a historical expression using the Alpha Rust plan."""
         execution_mode = getattr(ctx, "execution_mode", "backtest")
         if execution_mode not in {"backtest", "paper", "live"}:
             raise ValueError(f"unsupported factor execution mode: {execution_mode!r}")

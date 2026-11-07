@@ -168,6 +168,13 @@ def test_public_evaluate_never_falls_back_to_python_factor_math():
         UnsupportedFactor().evaluate(ctx=_ctx(np.arange(4, dtype=float)))
 
 
+def test_public_evaluate_requires_an_explicit_context():
+    import pytest
+
+    with pytest.raises(TypeError, match="unexpected keyword argument 'products'"):
+        ColumnRef(DataColumn.CLOSE).evaluate(products=("A",), freq=DataFreq.MIN1)
+
+
 def test_public_evaluate_compiles_supported_factor_math_to_rust(monkeypatch):
     import pytest
 

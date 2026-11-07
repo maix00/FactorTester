@@ -362,23 +362,31 @@ class Factor(UniqueNameObject, FactorExpr):
                 planned_keys.add(key)
         if planned_nodes:
             from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
-            context=EvaluateContext(products=products,freq=freq,preloaded=preloaded,
+            plan_context=EvaluateContext(products=products,freq=freq,preloaded=preloaded,
                 cache=_intermediate_cache,start_dt=start_dt,end_dt=end_dt,
                 warmup_window=warmup_window,panel_timeline=panel_timeline)
-            planned=evaluate_rust_plan(planned_nodes,context)
+            planned=evaluate_rust_plan(planned_nodes,plan_context)
             if planned is None:
                 raise RuntimeError("Alpha Rust plan did not produce the requested factor outputs")
             for node,frame in zip(planned_nodes,planned,strict=True):
                 _intermediate_cache[node._structural_key()]=frame
         output_keys={node._structural_key() for node in output_nodes}
         shared_cache_keys=frozenset(set(shared_cache_keys or ())|output_keys|set(selected))
-        result = self._expr.evaluate(products=products, freq=freq, preloaded=preloaded,
-                                     cache=_intermediate_cache, start_dt=start_dt,
-                                     end_dt=end_dt,
-                                     warmup_window=warmup_window,
-                                     run_result=r if _tester is not None else None,
-                                     panel_timeline=panel_timeline,
-                                     shared_cache_keys=shared_cache_keys)
+        expression_context = EvaluateContext(
+            products=products,
+            freq=freq,
+            source=kwargs.get("source"),
+            cache=_intermediate_cache,
+            preloaded=preloaded,
+            start_dt=start_dt,
+            end_dt=end_dt,
+            warmup_window=warmup_window,
+            run_result=r if _tester is not None else None,
+            panel_timeline=panel_timeline,
+            shared_cache_keys=shared_cache_keys,
+            execution_mode=str(kwargs.get("execution_mode", "backtest")),
+        )
+        result = self._expr.evaluate(ctx=expression_context)
 
         # ── 2. 读取同一 Rust plan 输出的未对齐源序列 ──
         raw_data: pd.DataFrame = _intermediate_cache.get(
