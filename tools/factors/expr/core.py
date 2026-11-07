@@ -173,12 +173,9 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
 
 
 def _alpha_batch_plan_expression(expression: "FactorExpr") -> "FactorExpr | None":
-    """Lower host fixed-scope wrappers to the corresponding Alpha node."""
+    """Lower fixed host scope wrappers throughout an Alpha-compatible graph."""
+    from alpha.factor.core import FactorExpr as AlphaFactorExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
-
-    if not isinstance(expression, HostGroupByScopeOp):
-        return expression
-
     from alpha.factor.scope import (
         BarCountScope as AlphaBarCountScope,
         GroupByScopeExpr as AlphaGroupByScopeExpr,
@@ -188,42 +185,99 @@ def _alpha_batch_plan_expression(expression: "FactorExpr") -> "FactorExpr | None
     from tools.factors.adapters.lookback_scope import BarCountScope, TradingDayScope
     from tools.factors.expr.leaf import ConstExpr
 
-    operator = expression._alpha_op
-    owner = operator.owner
-    if owner.trunc_start is not None or owner.trunc_end is not None:
-        return None
-    op, _, embedded_quantile = operator.op.partition(":")
-    if op == "quantile":
-        if operator.quantile is not None or not embedded_quantile:
-            return None
-        try:
-            quantile = float(embedded_quantile)
-        except ValueError:
-            return None
-        if not np.isfinite(quantile) or not 0.0 <= quantile <= 1.0:
-            return None
+    memo: dict[int, AlphaFactorExpr | None] = {}
 
-    scope = owner.scope
-    if isinstance(scope, BarCountScope):
-        count = scope.count
-        if not isinstance(count, ConstExpr):
-            return None
-        value = count.value
-        if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
-            return None
-        try:
-            alpha_scope = AlphaBarCountScope(int(value))
-        except ValueError:
-            return None
-    elif isinstance(scope, TradingDayScope):
-        alpha_scope = AlphaTradingDayScope()
-    else:
-        return None
+    def lower_value(value: Any) -> Any:
+        if isinstance(value, AlphaFactorExpr):
+            return lower(value)
+        if isinstance(value, tuple):
+            mapped = tuple(lower_value(item) for item in value)
+            return value if all(a is b for a, b in zip(value, mapped, strict=True)) else mapped
+        if isinstance(value, list):
+            mapped = [lower_value(item) for item in value]
+            return value if all(a is b for a, b in zip(value, mapped, strict=True)) else mapped
+        return value
 
-    alpha_owner = AlphaGroupByScopeExpr(
-        alpha_scope, owner.data, owner.partition_semantics,
-    )
-    return AlphaGroupByScopeOp(operator.op, alpha_owner)
+    def lower(node: AlphaFactorExpr) -> AlphaFactorExpr | None:
+        identity = id(node)
+        if identity in memo:
+            return memo[identity]
+
+        if isinstance(node, HostGroupByScopeOp):
+            operator = node._alpha_op
+            owner = operator.owner
+            if owner.trunc_start is not None or owner.trunc_end is not None:
+                memo[identity] = None
+                return None
+            op, _, embedded_quantile = operator.op.partition(":")
+            if op == "quantile":
+                if operator.quantile is not None or not embedded_quantile:
+                    memo[identity] = None
+                    return None
+                try:
+                    quantile = float(embedded_quantile)
+                except ValueError:
+                    memo[identity] = None
+                    return None
+                if not np.isfinite(quantile) or not 0.0 <= quantile <= 1.0:
+                    memo[identity] = None
+                    return None
+
+            scope = owner.scope
+            if isinstance(scope, BarCountScope):
+                count = scope.count
+                if not isinstance(count, ConstExpr):
+                    memo[identity] = None
+                    return None
+                value = count.value
+                if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+                    memo[identity] = None
+                    return None
+                try:
+                    alpha_scope = AlphaBarCountScope(int(value))
+                except ValueError:
+                    memo[identity] = None
+                    return None
+            elif isinstance(scope, TradingDayScope):
+                alpha_scope = AlphaTradingDayScope()
+            else:
+                memo[identity] = None
+                return None
+
+            data = lower(owner.data)
+            if data is None:
+                memo[identity] = None
+                return None
+            alpha_owner = AlphaGroupByScopeExpr(
+                alpha_scope, data, owner.partition_semantics,
+            )
+            result = AlphaGroupByScopeOp(operator.op, alpha_owner)
+            memo[identity] = result
+            return result
+
+        attributes = getattr(node, "__dict__", None)
+        if attributes is None:
+            memo[identity] = node
+            return node
+        replacements = {
+            key: mapped
+            for key, value in attributes.items()
+            if (mapped := lower_value(value)) is not value
+        }
+        if not replacements:
+            memo[identity] = node
+            return node
+
+        result = object.__new__(type(node))
+        result.__dict__.update(attributes)
+        if any(value is None for value in replacements.values()):
+            memo[identity] = None
+            return None
+        result.__dict__.update(replacements)
+        memo[identity] = result
+        return result
+
+    return lower(expression)
 
 
 def _evaluate_alpha_batch_plan(
