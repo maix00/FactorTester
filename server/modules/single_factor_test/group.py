@@ -45,13 +45,13 @@ def _core_emit_progress(*args, **kwargs):  # noqa: ANN001 — issue-114 stub
 def ensure_group_factor_inputs(*args, **kwargs):  # noqa: ANN001 — issue-114 stub
     raise NotImplementedError(
         "ensure_group_factor_inputs: pending issue-114 step 11 production rewiring")
-from tools.factors.tester_calc.single_factor_test.group.detail import (
+from server.jobs.report_outputs.strategy_analysis.detail import (
     build_group_detail,
     _build_product_fee_rates,
     _display_with_fee as _display_product_with_fee,
 )
 from tools.factors.tester_calc.single_factor_test.group.metadata import GROUP_TEST_METRICS_META
-from tools.factors.tester_calc.single_factor_test.group.monotonicity import build_group_ranking_detail
+from server.jobs.report_outputs.strategy_analysis.monotonicity import build_group_ranking_detail
 from tools.factors.tester_calc.single_factor_test.group.research_run.projection import (
     serialize_event_execution as _serialize_event_execution,
 )

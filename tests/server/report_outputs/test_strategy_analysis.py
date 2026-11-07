@@ -1,11 +1,22 @@
 import pytest
 
-from tools.factors.tester_calc.single_factor_test.group.strategy_analysis import (
+from server.jobs.report_outputs.strategy_analysis import (
     STRATEGY_ANALYSIS_TABS,
     build_strategy_analysis_bundle,
     build_strategy_analysis_source,
     build_strategy_analysis_tab,
 )
+
+
+def test_strategy_analysis_is_owned_by_job_report_outputs():
+    import importlib.util
+
+    retired_modules = (
+        "tools.factors.tester_calc.single_factor_test.group.detail",
+        "tools.factors.tester_calc.single_factor_test.group.monotonicity",
+        "tools.factors.tester_calc.single_factor_test.group.strategy_analysis",
+    )
+    assert all(importlib.util.find_spec(name) is None for name in retired_modules)
 
 
 def test_strategy_analysis_source_contains_primitives_not_computed_tabs():

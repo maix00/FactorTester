@@ -7,7 +7,7 @@ from typing import Any
 
 from server.jobs.artifacts import load_json_artifact
 from server.jobs.supplemental.registry import SupplementalAdapter, register
-from tools.factors.tester_calc.single_factor_test.group.strategy_analysis import (
+from server.jobs.report_outputs.strategy_analysis.strategy_analysis import (
     STRATEGY_ANALYSIS_TABS,
     build_strategy_analysis_bundle,
     build_strategy_analysis_tab,
