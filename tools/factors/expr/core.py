@@ -8,8 +8,6 @@ from alpha.factor.core import FactorExpr as AlphaFactorExpr
 from alpha.factor import SYMMETRIC_FACTOR_OPS
 from alpha.factor.identity import semantic_structural_key
 
-import hashlib
-
 import numpy as np
 import pandas as pd
 from typing import (
@@ -121,11 +119,6 @@ class FactorExpr(AlphaFactorExpr):
         对于非对称运算，按原始顺序计算。
         """
         return hash(self._structural_key())
-
-    def semantic_fingerprint(self) -> str:
-        """Return the stable SHA-256 identity of this formula's semantics."""
-        payload = semantic_structural_key(self._structural_key()).encode("utf-8")
-        return hashlib.sha256(payload).hexdigest()
 
     def _structural_key(self) -> tuple:
         """

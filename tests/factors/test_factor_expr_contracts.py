@@ -53,6 +53,7 @@ def test_structural_key_changes_when_formula_changes():
 def test_trade_research_uses_alpha_structural_identity_contract():
     assert semantic_structural_key is alpha_semantic_structural_key
     assert FactorExpr._SYMMETRIC_OPS is SYMMETRIC_FACTOR_OPS
+    assert FactorExpr.semantic_fingerprint is AlphaFactorExpr.semantic_fingerprint
 
 
 def test_trade_research_composite_is_an_alpha_node_with_local_identity():
