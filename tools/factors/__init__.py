@@ -8,7 +8,6 @@ if FACTOR_WORKSPACE:
         ConstExpr,
         ContinuousAdjustmentExpr,
         FactorExpr,
-        OperandExpr,
         ParamRef,
         SignalAlign,
         bar_distance,

@@ -169,7 +169,6 @@ AUTHOR_SDK_MODULES = (
         content=_HEADER
         + "from tools.data.types import DataColumn, DataFreq\n"
         + "from tools.factors.expr.core import FactorExpr as FactorExpr\n\n"
-        + "class OperandExpr(FactorExpr): ...\n"
         + "class ColumnRef(FactorExpr):\n    def __init__(self, column: DataColumn) -> None: ...\n"
         + "class ParamRef(FactorExpr): ...\n"
         + "class ConstExpr(FactorExpr):\n    def __init__(self, value: Any) -> None: ...\n"

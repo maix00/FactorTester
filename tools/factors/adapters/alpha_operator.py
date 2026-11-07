@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from alpha.factor import OperatorExpr as AlphaOperatorExpr
 
-from .core import FactorExpr
+from tools.factors.expr.core import FactorExpr
 
 
-class OperandExpr(FactorExpr, AlphaOperatorExpr):
-    """Preserve the local API while delegating operator semantics to Alpha."""
+class HostOperatorAdapter(FactorExpr, AlphaOperatorExpr):
+    """Carry host identity into Alpha's operator node without owning math."""
 
     def resolve(self, *args, **kwargs) -> FactorExpr:
         return AlphaOperatorExpr.resolve(self, *args, **kwargs)

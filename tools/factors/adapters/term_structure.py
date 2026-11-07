@@ -22,9 +22,9 @@ if TYPE_CHECKING:
 
 
 from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.operands import OperandExpr
+from tools.factors.adapters.alpha_operator import HostOperatorAdapter
 from tools.factors.expr.leaf import ConstExpr, ColumnRef, _to_expr
-class TermStructureOp(OperandExpr):
+class TermStructureOp(HostOperatorAdapter):
     """Futures term-structure snapshot operator.
 
     This operator evaluates along each product's own futures contract curve at

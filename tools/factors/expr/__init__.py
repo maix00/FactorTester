@@ -30,7 +30,6 @@ if FACTOR_WORKSPACE:
         scope_trading_day,
     )
     from alpha.factor import CANDIDATE, CURRENT, MatchValueRef
-    from .operands import OperandExpr
     from tools.factors.adapters.rolling_builder import RollingBuilderAdapter
     from tools.factors.adapters.rolling_windows import (
         WindowBarsExpr,

@@ -15,7 +15,7 @@ from alpha.factor.scope import (
 from tools.factors.expr.core import FactorExpr
 from tools.factors.expr.leaf import _to_expr
 from tools.factors.adapters.lookback_scope import LookbackScope
-from tools.factors.expr.operands import OperandExpr
+from tools.factors.adapters.alpha_operator import HostOperatorAdapter
 
 
 class GroupByScopeExprAdapter(FactorExpr):
@@ -91,7 +91,7 @@ class GroupByScopeExprAdapter(FactorExpr):
         return aggregate
 
 
-class GroupByScopeOp(OperandExpr):
+class GroupByScopeOp(HostOperatorAdapter):
     """Thin adapter that gives an Alpha node the host's Rust-plan contract."""
 
     def __init__(self, alpha_op: AlphaGroupByScopeOp) -> None:

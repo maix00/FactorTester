@@ -12,7 +12,7 @@ from alpha.factor import DEFAULT_NAN_POLICY, NanPolicy
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import _to_expr
 from tools.factors.adapters.lookback_scope import BarCountScope, LookbackScope
-from tools.factors.expr.operands import OperandExpr
+from tools.factors.adapters.alpha_operator import HostOperatorAdapter
 
 Selection = Literal["nearest", "farthest"]
 
@@ -46,7 +46,7 @@ def _validate_select(select: str) -> Selection:
     return cast(Selection, select)
 
 
-class BarSinceOp(OperandExpr):
+class BarSinceOp(HostOperatorAdapter):
     def __init__(
         self,
         condition: FactorExpr,
@@ -123,7 +123,7 @@ def bar_since(
     )
 
 
-class BarDistanceOp(OperandExpr):
+class BarDistanceOp(HostOperatorAdapter):
     def __init__(
         self,
         value: FactorExpr,
