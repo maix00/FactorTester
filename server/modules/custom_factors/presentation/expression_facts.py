@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from alpha.factor import ColumnRef
 from alpha.factor.annotations import children
+
 from tools.data.types import DataColumn
 
 
@@ -26,13 +27,9 @@ def fixed_column_refs(expr: object | None) -> list[str]:
         if marker in seen_nodes:
             continue
         seen_nodes.add(marker)
-        if isinstance(node, ColumnRef) or type(node).__name__ == 'ColumnRef':
-            column = getattr(node, 'column', None)
-            value = (
-                column.value
-                if isinstance(column, DataColumn)
-                else str(column)
-            )
+        if isinstance(node, ColumnRef) or type(node).__name__ == "ColumnRef":
+            column = getattr(node, "column", None)
+            value = column.value if isinstance(column, DataColumn) else str(column)
             if value not in seen_values:
                 seen_values.add(value)
                 values.append(value)
