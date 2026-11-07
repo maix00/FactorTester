@@ -1792,7 +1792,11 @@ def test_non_backtest_analyses_dispatch_importable_process_runners(client) -> No
     assert {job.kind for job in jobs} == {
         "ic", "factor_evaluation", "factor_type_analysis",
     }
-    assert all(":run_" in job.runner_path for job in jobs)
+    assert {job.kind: job.runner_path for job in jobs} == {
+        "ic": "server.jobs.dispatch.research_runners:run_ic",
+        "factor_evaluation": "server.jobs.dispatch.research_runners:run_factor_evaluation",
+        "factor_type_analysis": "server.jobs.dispatch.research_runners:run_factor_type_analysis",
+    }
     assert all(job.summary()["execution_mode"] == "process" for job in jobs)
     assert all("page_uuid" not in job.job_spec and "view_uuid" not in job.job_spec for job in jobs)
     assert all(

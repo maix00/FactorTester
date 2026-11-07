@@ -812,7 +812,7 @@ def _capability_plans(prepared: dict, *, owner: str) -> list[dict[str, object]]:
     ask each candidate service whether the frozen products, frequencies and
     requested data sources are executable before creating a Job there.
     """
-    from server.modules.single_factor_test.planning import build_execution_plan
+    from server.jobs.planning.research_execution import build_execution_plan
 
     source_overrides = {
         str(item.get("factor_id") or ""): str(item.get("source_code") or "")
@@ -956,9 +956,9 @@ def _submit_kind(
 
     process_runners = {
         "backtest": NAUTILUS_BACKTEST_RUNNER_PATH,
-        "ic": "server.modules.single_factor_test.process_runners:run_ic",
-        "factor_evaluation": "server.modules.single_factor_test.process_runners:run_factor_evaluation",
-        "factor_type_analysis": "server.modules.single_factor_test.process_runners:run_factor_type_analysis",
+        "ic": "server.jobs.dispatch.research_runners:run_ic",
+        "factor_evaluation": "server.jobs.dispatch.research_runners:run_factor_evaluation",
+        "factor_type_analysis": "server.jobs.dispatch.research_runners:run_factor_type_analysis",
     }
     runner = process_runners.get(kind)
     if runner is None:
