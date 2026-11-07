@@ -101,7 +101,7 @@ def _alpha_batch_plan_context(ctx: EvaluateContext):
 
 
 def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
-    """Keep host-specific windows and observed-bar alignment on their bridge."""
+    """Keep host windows, scoped aggregations and adjustments on their bridge."""
     from alpha.factor.core import (
         ColumnRef as AlphaColumnRef,
         CompositeExpr as AlphaCompositeExpr,
@@ -141,7 +141,6 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
             not isinstance(node, supported)
             or isinstance(node, (
                 HostRollingOp, HostGroupByScopeOp, ContinuousAdjustmentExpr,
-                AlphaSignalAlign,
             ))
         ):
             return False
