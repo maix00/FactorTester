@@ -38,6 +38,32 @@ def test_shared_plan_executes_multiple_factors_and_cse_once():
     )
 
 
+def test_shared_batch_entry_routes_alpha_graphs_away_from_host_plan(monkeypatch):
+    values = np.arange(8, dtype=float)
+    close = ColumnRef(DataColumn.CLOSE)
+    rolling = close.rolling(3).mean()
+    shifted = close.shift(2)
+
+    def reject_host_builder(*args, **kwargs):
+        raise AssertionError("host batch plan builder was used")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_host_builder,
+    )
+    outputs = evaluate_rust_plan([rolling, shifted], _ctx(values))
+
+    assert outputs is not None
+    np.testing.assert_allclose(
+        outputs[0]["A"].to_numpy(), [np.nan, np.nan, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+        equal_nan=True,
+    )
+    np.testing.assert_allclose(
+        outputs[1]["A"].to_numpy(), [np.nan, np.nan, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+        equal_nan=True,
+    )
+
+
 def test_plan_reuses_a_repeated_subexpression_in_the_same_dag():
     values = np.linspace(1.0, 100.0, 200)
     close = ColumnRef(DataColumn.CLOSE)
