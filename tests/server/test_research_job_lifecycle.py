@@ -78,7 +78,7 @@ def test_grouped_ic_http_run_lifecycle_preserves_typed_provenance_and_hash(
         core_request["request_ref"]
     ][core_request["factor_refs"][0]]
     assert len(frozen_horizons) > 1
-    from server.modules.single_factor_test.process_runners import (
+    from server.jobs.dispatch.research_runners import (
         _typed_ic_execution_payload,
     )
     projected = _typed_ic_execution_payload(job.job_spec)

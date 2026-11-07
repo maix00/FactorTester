@@ -7,7 +7,7 @@ existing process runners.
 
 from __future__ import annotations
 
-from server.modules.single_factor_test.process_runners import (
+from server.jobs.dispatch.research_runners import (
     run_factor_evaluation,
     run_factor_type_analysis,
     run_ic,

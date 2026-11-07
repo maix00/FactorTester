@@ -48,7 +48,8 @@ def test_compiled_group_hash_is_order_independent():
 
 
 def test_run_ic_invokes_worker_once_with_frozen_grouped_execution_view(monkeypatch):
-    from server.modules.single_factor_test import ic, process_runners
+    from server.jobs.dispatch import research_runners as process_runners
+    from server.modules.single_factor_test import ic
     from tools.factors.formula_identity import freeze_factor_identity
     from tools.testers.ic_test.configuration.grouped import compile_ic_grouped_configuration
 

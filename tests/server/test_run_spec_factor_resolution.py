@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
-from server.modules.single_factor_test.process_runners import _typed_ic_execution_payload
+from server.jobs.dispatch.research_runners import _typed_ic_execution_payload
 from tools.factors.formula_identity import freeze_factor_identity
 
 
