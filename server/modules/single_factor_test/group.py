@@ -71,7 +71,6 @@ from tools.products.Product import Product
 from tools.products.product_utils import product_display_name
 from tools.testers.settings import backtest_setting_registry
 from tools.testers.settings.resolver import resolve_group_settings
-from tools.testers.backtest.modules.registry import GroupTestModuleRegistry
 import server.services.page_runtime as runtime_state
 from server.services.session_runtime import current_user, current_user_obj
 from server.modules.shared.price_data_helpers import to_epoch_ms
@@ -175,19 +174,6 @@ def _ensure_tester_factors_for_group(
 
 def _progress(message: str) -> None:
     print(f"[GroupTest] {message}", flush=True)
-
-
-# ── Module registry singleton ──────────────────────────────────
-
-_group_test_registry: GroupTestModuleRegistry | None = None
-
-
-def _get_group_test_registry() -> GroupTestModuleRegistry:
-    """Return the cached GroupTestModuleRegistry singleton."""
-    global _group_test_registry
-    if _group_test_registry is None:
-        _group_test_registry = GroupTestModuleRegistry()
-    return _group_test_registry
 
 
 def _get_metrics_meta() -> dict:
