@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import pandas as pd
+import numpy as np
 from typing import (
     TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Set, Tuple
 )
@@ -19,9 +20,10 @@ from alpha.factor.annotations import copy_annotation
 from alpha.factor import (
     DEFAULT_MIN_PERIODS, DEFAULT_NAN_POLICY, NanPolicy, default_min_periods,
 )
+from alpha.factor.core import RollingOp as AlphaRollingOp
+from alpha.factor.semantics import WindowSemantics
 
 from .core import FactorExpr
-from .operands import OperandExpr
 from .leaf import ConstExpr, _to_expr
 
 class RollingExpr(FactorExpr):
@@ -268,7 +270,7 @@ def window_bars(window: Any) -> WindowBarsExpr:
 # RollingOp — 滚动聚合结果节点
 # ═════════════════════════════════════════════════════════════════════════════
 
-class RollingOp(OperandExpr):
+class RollingOp(FactorExpr, AlphaRollingOp):
     """
     滚动窗口聚合节点 — 由 RollingExpr 的 .mean()/.std() 等方法产生。
 
@@ -295,16 +297,52 @@ class RollingOp(OperandExpr):
             operands.append(trunc_start or trunc_end)
         else:
             operands.extend(data_and_trunc)
+
+        window_value = window.value if isinstance(window, ConstExpr) else window
+        if isinstance(window_value, (int, np.integer)) and not isinstance(window_value, bool):
+            semantics_window = int(window_value)
+        else:
+            semantics_window = 1
+        min_periods_value = min_periods
+        if isinstance(min_periods_value, ConstExpr):
+            min_periods_value = min_periods_value.value
+        elif hasattr(min_periods_value, "param"):
+            min_periods_value = getattr(min_periods_value.param, "default_value", None)
+        if (
+            isinstance(min_periods_value, (int, np.integer))
+            and not isinstance(min_periods_value, bool)
+        ):
+            semantics_min_periods = int(min_periods_value)
+        else:
+            semantics_min_periods = None
+        if semantics_min_periods is not None and semantics_window < semantics_min_periods:
+            semantics_window = semantics_min_periods
+        alpha_op = op.removeprefix("rolling_")
+        if alpha_op == "quantile":
+            alpha_op = "quantile"
+        alpha_data = data_and_trunc[0] if data_and_trunc else window
+        AlphaRollingOp.__init__(
+            self,
+            alpha_op,
+            alpha_data,
+            semantics_window,
+            WindowSemantics(semantics_window, semantics_min_periods, nan_policy),
+        )
+        self.op = op
+        self.window = window
+        self.operands = tuple(operands)
         self._trunc_start = trunc_start
         self._trunc_end = trunc_end
         self.min_periods = min_periods
         self.nan_policy = nan_policy
-        super().__init__(op, *operands)
 
     @property
-    def window(self) -> 'FactorExpr':
-        """第一 operand：窗口参数。"""
-        return self.operands[0]
+    def _operands(self) -> Sequence[FactorExpr]:
+        return self.operands
+
+    def _structural_key(self) -> tuple:
+        operand_keys = tuple(operand._structural_key() for operand in self._operands)
+        return (type(self).__name__, self.op, operand_keys) + self._structural_extra()
 
     @property
     def trunc_start(self) -> Optional[FactorExpr]:

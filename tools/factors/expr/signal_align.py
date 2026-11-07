@@ -343,6 +343,12 @@ class SignalAlign(CompositeExpr):
                 'end_session_skip', self.end_session_skip,
                 'end_session_gap', str(self.end_session_gap))
 
+    def _structural_key(self) -> tuple:
+        # SignalAlign inherits CompositeExpr for graph traversal, but its
+        # sampling contract is part of factor identity. Omitting these fields
+        # aliases distinct frequencies and lets the Rust planner CSE them.
+        return super()._structural_key() + self._structural_extra()
+
     def resolve(self, *args, **kwargs) -> FactorExpr:
         resolved: FactorExpr = SignalAlign(
             self.operands[0].resolve(*args, **kwargs),

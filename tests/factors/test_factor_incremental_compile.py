@@ -309,6 +309,14 @@ def test_incremental_shared_stateful_child_advances_once_across_signal_layers():
     )
 
 
+def test_signal_align_sampling_contract_is_part_of_factor_identity():
+    first = SignalAlign(CLOSE, "2m")
+    second = SignalAlign(CLOSE, "3m")
+
+    assert first._structural_key() != second._structural_key()
+    assert first.semantic_fingerprint() != second.semantic_fingerprint()
+
+
 def test_incremental_bar_since_matches_batch_fixed_scope():
     products, rows = _panel()
     close = ColumnRef(DataColumn.CLOSE)

@@ -463,6 +463,23 @@ def test_tools_incremental_uses_rust_facade_for_simple_rolling():
     assert executor.on_signal(pd.Timestamp('2026-01-05 09:31')) == {'A': 2.0}
 
 
+def test_tools_fixed_rolling_nodes_use_alpha_contract_and_serializer():
+    from alpha.factor import RollingOp as AlphaRollingOp
+    from alpha.factor.spec import to_plan_spec
+    from tools.data.types import DataColumn
+    from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
+
+    expression = ToolColumnRef(DataColumn.CLOSE).rolling(3).mean()
+    spec = to_plan_spec([expression], products=("A",))
+
+    assert isinstance(expression, AlphaRollingOp)
+    assert spec is not None
+    assert spec["nodes"][-1] == {
+        "kind": "rolling", "child": 0, "window": 3, "op": "mean",
+        "min_periods": 3, "propagate_nan": True,
+    }
+
+
 def test_tools_incremental_rust_facade_supports_multiple_columns():
     from tools.data.types import DataColumn
     from tools.factors.expr.leaf import ColumnRef as ToolColumnRef

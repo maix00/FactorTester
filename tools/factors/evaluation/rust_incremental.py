@@ -159,7 +159,9 @@ def shared_factor_plan_spec(
         local_column_streams = list(spec.get("column_streams", [-1] * len(local_columns)))
         if len(local_column_streams) != len(local_columns):
             raise UnsupportedByRustPlan("factor input column stream map is malformed")
-        local_keys = spec.get("keys", [""] * len(spec["nodes"]))
+        local_keys = spec.get(
+            "key_tuples", spec.get("keys", [""] * len(spec["nodes"]))
+        )
         local_to_global: dict[int, int] = {}
         for local_index, node in enumerate(spec["nodes"]):
             key = local_keys[local_index]
@@ -209,7 +211,7 @@ def shared_factor_plan_spec(
             local_to_global[local_index] = len(nodes)
             if key:
                 by_key[key] = len(nodes)
-            keys.append(key)
+            keys.append(repr(key) if not isinstance(key, str) else key)
             nodes.append(node)
         outputs.append(local_to_global[spec["outputs"][0]])
     return {"columns": columns, "column_refs": column_refs,
