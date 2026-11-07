@@ -480,6 +480,29 @@ def test_tools_fixed_rolling_nodes_use_alpha_contract_and_serializer():
     }
 
 
+def test_tools_cross_section_nodes_use_alpha_contract_and_group_serializer():
+    from alpha.factor import CrossSectionalExpr as AlphaCrossSectionalExpr
+    from alpha.factor.spec import to_plan_spec
+    from tools.data.types import DataColumn
+    from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
+    from tools.products.categories.Category import Category
+
+    category = Category.from_members(
+        alias="AlphaGroupContract",
+        type=str,
+        labels={"first": ["A"], "second": ["B"]},
+    )
+    expression = ToolColumnRef(DataColumn.CLOSE).cs_group_rank(category)
+    spec = to_plan_spec([expression], products=("A", "B"))
+
+    assert isinstance(expression, AlphaCrossSectionalExpr)
+    assert spec is not None
+    node = spec["nodes"][-1]
+    assert node["kind"] == "cross"
+    assert node["op"] == "rank"
+    assert len(node["groups"]) == len(category.categories)
+
+
 def test_tools_incremental_rust_facade_supports_multiple_columns():
     from tools.data.types import DataColumn
     from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
