@@ -15,11 +15,13 @@ from tools.data.types import DataColumnRef, DataFreq, finest_index
 from alpha.factor import (
     POINTWISE_OPS, CompositeExpr as AlphaCompositeExpr,
     ConstExpr as AlphaConstExpr, ContinuousAdjustmentExpr,
-    MatchValueRef, ShiftOp as AlphaShiftOp,
+    MatchValueRef, RollingOp as AlphaRollingOp,
+    RollingPairOp as AlphaRollingPairOp, ShiftOp as AlphaShiftOp,
     WhereOp as AlphaWhereOp,
 )
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr, term_plan_fields
 from alpha.factor import BarSinceExpr as AlphaBarSinceExpr, MatchBarDistanceExpr as AlphaMatchBarDistanceExpr
+from alpha.factor.scope import GroupByScopeOp as AlphaGroupByScopeOp
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr.core import EvaluateContext, FactorExpr
@@ -727,19 +729,19 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
         )
     if not expressions or any(isinstance(e, (ConstExpr, AlphaConstExpr)) for e in expressions) or (len(expressions)==1 and isinstance(expressions[0],ColumnRef)):
         return None
-    if any(unsupported_plan_nodes(e, ctx) for e in expressions):
-        return None
     from tools.factors.expr.core import (
         _alpha_batch_plan_context, _alpha_batch_plan_eligible,
         _alpha_batch_plan_expression,
     )
     alpha_expressions = [
-        _alpha_batch_plan_expression(expression) for expression in expressions
+        _alpha_batch_plan_expression(expression, ctx) for expression in expressions
     ]
     if all(
         expression is not None and _alpha_batch_plan_eligible(expression)
         for expression in alpha_expressions
     ):
+        if any(unsupported_plan_nodes(e, ctx) for e in alpha_expressions):
+            return None
         from alpha.factor.plan import compile_plan
 
         planned = compile_plan(
@@ -747,6 +749,9 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
         )
         if planned is not None:
             return planned
+        return None
+    if any(unsupported_plan_nodes(e, ctx) for e in expressions):
+        return None
     builder = _PlanBuilder(ctx, expressions)
     results: list[pd.DataFrame | None] = [None] * len(expressions)
     planned_indices = []
@@ -836,8 +841,8 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
-                   GroupByScopeOp, AlphaBarSinceExpr, AlphaMatchBarDistanceExpr, CrossSectionalExprAdapter,
+_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
+                   GroupByScopeOp, AlphaGroupByScopeOp, AlphaBarSinceExpr, AlphaMatchBarDistanceExpr, CrossSectionalExprAdapter,
                    SignalAlign, CategoryBoolRef, MatchValueRef, ScopeLengthDefault,
                    AlphaTermStructureExpr)
 

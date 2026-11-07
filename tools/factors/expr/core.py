@@ -180,11 +180,14 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     return visit(expression)
 
 
-def _alpha_batch_plan_expression(expression: "FactorExpr") -> "FactorExpr | None":
+def _alpha_batch_plan_expression(
+    expression: "FactorExpr", ctx: EvaluateContext | None = None,
+) -> "FactorExpr | None":
     """Lower fixed host scope wrappers throughout an Alpha-compatible graph."""
     from alpha.factor.core import FactorExpr as AlphaFactorExpr
     from alpha.factor.core import RollingPairOp as AlphaRollingPairOp
     from alpha.factor.semantics import WindowSemantics
+    from alpha.factor.adjustment import ContinuousAdjustmentExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
     from alpha.factor.scope import (
@@ -213,6 +216,21 @@ def _alpha_batch_plan_expression(expression: "FactorExpr") -> "FactorExpr | None
         identity = id(node)
         if identity in memo:
             return memo[identity]
+
+        if isinstance(node, ContinuousAdjustmentExpr):
+            if ctx is None:
+                memo[identity] = node
+                return node
+            from tools.factors.evaluation.rust_batch_plan import (
+                _matches_precomputed_adjustment,
+            )
+
+            if not _matches_precomputed_adjustment(node, ctx):
+                memo[identity] = None
+                return None
+            result = lower(node.bundle_adjusted_data)
+            memo[identity] = result
+            return result
 
         if isinstance(node, HostRollingOp):
             op = node.op.removeprefix("rolling_")
@@ -338,7 +356,7 @@ def _evaluate_alpha_batch_plan(
     expression: "FactorExpr", ctx: EvaluateContext,
 ) -> pd.DataFrame | None:
     """Run vendor-owned Rust semantics before the remaining host adapters."""
-    alpha_expression = _alpha_batch_plan_expression(expression)
+    alpha_expression = _alpha_batch_plan_expression(expression, ctx)
     if alpha_expression is None or not _alpha_batch_plan_eligible(alpha_expression):
         return None
     from alpha.factor.plan import compile_plan
