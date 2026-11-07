@@ -53,10 +53,12 @@ def test_cross_sectional_implementation_lives_outside_expr_package() -> None:
 
 def test_rolling_implementation_lives_in_alpha_adapter_layer() -> None:
     from tools.factors import expr
-    from tools.factors.expr import rolling
+    from alpha.factor import RollingOp
+    from tools.factors.adapters.host_rolling_op import HostRollingOp
 
     assert not hasattr(expr, "RollingOp")
-    assert not hasattr(rolling, "RollingOp")
+    assert importlib.util.find_spec("tools.factors.adapters.rolling") is None
+    assert issubclass(HostRollingOp, RollingOp)
 
 
 def test_term_structure_implementation_lives_outside_expr_package() -> None:
@@ -87,6 +89,11 @@ def test_group_scope_builder_is_owned_by_alpha_and_host_adapter_is_separate() ->
     assert AlphaGroupByScopeExpr.__module__ == "alpha.factor.scope"
     assert GroupByScopeExprAdapter.__module__ == "tools.factors.adapters.groupby_scope"
     assert GroupByScopeOp.__module__ == "tools.factors.adapters.groupby_scope"
+
+
+def test_panel_timeline_adapter_lives_in_the_evaluation_layer() -> None:
+    assert importlib.util.find_spec("tools.factors.expr.timeline") is None
+    assert importlib.util.find_spec("tools.factors.evaluation.timeline") is not None
 
 
 def test_signal_alignment_operator_lives_in_adapter_layer() -> None:

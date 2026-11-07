@@ -6,7 +6,8 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.adapters.shift import ShiftOp
-from tools.factors.expr import ColumnRef, ConstExpr, FactorExpr, build_panel_timeline
+from tools.factors.expr import ColumnRef, ConstExpr, EvaluateContext, FactorExpr
+from tools.factors.evaluation.timeline import build_panel_timeline
 
 
 class _Product:
@@ -40,7 +41,12 @@ def _frame(times: list[str], values: list[float]) -> pd.DataFrame:
 def _evaluate(data, products, preloaded, periods):
     timeline = build_panel_timeline(products, DataFreq.MIN1, preloaded)
     return ShiftOp("shift", ConstExpr(periods), _FrameInput(data)).evaluate(
-        products=products, freq=DataFreq.MIN1, panel_timeline=timeline,
+        ctx=EvaluateContext(
+            products=products,
+            freq=DataFreq.MIN1,
+            cache={},
+            panel_timeline=timeline,
+        ),
     )
 
 

@@ -3,7 +3,8 @@ from __future__ import annotations
 import pandas as pd
 
 from tools.data.types import DataColumn, DataFreq, DataTime
-from tools.factors.expr import ColumnRef, EvaluateContext, build_panel_timeline
+from tools.factors.expr import ColumnRef, EvaluateContext
+from tools.factors.evaluation.timeline import build_panel_timeline
 
 
 class _Product:

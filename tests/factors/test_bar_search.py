@@ -30,7 +30,7 @@ from tools.factors.expr import (
     scope_trading_day,
 )
 from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.timeline import PanelTimeline
+from tools.factors.evaluation.timeline import PanelTimeline
 from tools.factors.expr import CLOSE_RAW, VOLUME
 from tools.parameters import FactorParam, WindowParam
 

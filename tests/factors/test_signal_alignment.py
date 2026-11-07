@@ -5,7 +5,7 @@ import numpy as np
 
 from tools.data.types import DataFreq
 from tools.factors.expr import EvaluateContext, FactorExpr, SignalAlign, signal_align
-from tools.factors.expr.timeline import PanelTimeline
+from tools.factors.evaluation.timeline import PanelTimeline
 
 
 class _FrameExpr(FactorExpr):

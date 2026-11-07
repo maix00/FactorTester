@@ -13,7 +13,7 @@ from typing import Any, Iterable, Sequence
 import pandas as pd
 
 from tools.data.types import DataFreq
-from tools.factors.expr import PanelTimeline, build_panel_timeline
+from tools.factors.evaluation.timeline import PanelTimeline, build_panel_timeline
 
 
 @dataclass(frozen=True)

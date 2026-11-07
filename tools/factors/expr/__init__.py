@@ -50,12 +50,6 @@ if FACTOR_WORKSPACE:
         term_slope_segment,
         term_spread,
     )
-    from .timeline import (
-        PanelTimeline,
-        build_panel_timeline,
-        compact_observed,
-        scatter_observed,
-    )
     OPEN = ColumnRef(DataColumn.OPEN_ADJUSTED)
     HIGH = ColumnRef(DataColumn.HIGH_ADJUSTED)
     LOW = ColumnRef(DataColumn.LOW_ADJUSTED)

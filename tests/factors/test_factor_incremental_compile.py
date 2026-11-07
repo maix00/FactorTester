@@ -29,7 +29,7 @@ from tools.factors.expr import (
 )
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.adapters.host_rolling_op import HostRollingOp
-from tools.factors.expr.timeline import build_panel_timeline
+from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.parameters import WindowParam
 from tools.products.AdjustableTermStructure import (
     TERM_CONTRACT_COL,

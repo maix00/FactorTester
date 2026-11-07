@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataFreq
-from tools.factors.expr import ConstExpr, FactorExpr, build_panel_timeline
+from tools.factors.expr import ConstExpr, FactorExpr
+from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.factors.expr.core import EvaluateContext
 from tools.factors.adapters.shift import ShiftOp
 from tools.factors.adapters.rolling_builder import RollingBuilderAdapter

@@ -10,8 +10,8 @@ from tools.factors.expr import ColumnRef
 from tools.factors.expr import (
     EvaluateContext,
     FactorExpr,
-    build_panel_timeline,
 )
+from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.parameters import TypeParam
 
 

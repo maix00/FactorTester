@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from .leaf import ConstExpr, ColumnRef
     from tools.factors.adapters.rolling_builder import RollingBuilderAdapter
     from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
-    from .timeline import PanelTimeline
+    from tools.factors.evaluation.timeline import PanelTimeline
 
 
 # ── 求值上下文（统一 evaluate/_evaluate 签名） ──

@@ -22,7 +22,7 @@ import pandas as pd
 
 if TYPE_CHECKING:
     from tools.factors.Factors import Factor
-    from tools.factors.expr.timeline import PanelTimeline
+    from tools.factors.evaluation.timeline import PanelTimeline
     from tools.factors.temporal_support import TemporalSupport
 
 

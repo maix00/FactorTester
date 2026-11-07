@@ -8,7 +8,7 @@ from tools.factors.expr.leaf import ColumnRef
 
 def test_day_window_uses_complete_trading_days_with_variable_bar_counts():
     from types import SimpleNamespace
-    from tools.factors.expr.timeline import PanelTimeline
+    from tools.factors.evaluation.timeline import PanelTimeline
 
     class Product:
         MIN1 = SimpleNamespace(day_periods=2)

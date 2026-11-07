@@ -47,7 +47,7 @@ from tools.factors.adapters.lookback_scope import (
     scope_session,
     scope_trading_day,
 )
-from tools.factors.expr.timeline import PanelTimeline
+from tools.factors.evaluation.timeline import PanelTimeline
 
 BARS_PER_DAY = 255
 
@@ -204,7 +204,7 @@ def _ctx_with_trading_days(frame, days):
 
 def test_timeline_trading_days_prefers_the_day1_index_level():
     """平台口径：MultiIndex 带 DAY1 层就用该层，否则才退回日历日。"""
-    from tools.factors.expr.timeline import _trading_days
+    from tools.factors.evaluation.timeline import _trading_days
 
     stamps = pd.DatetimeIndex(["2026-03-02 20:30", "2026-03-02 21:30", "2026-03-03 09:31"])
     days = pd.DatetimeIndex(["2026-03-02", "2026-03-03", "2026-03-03"])

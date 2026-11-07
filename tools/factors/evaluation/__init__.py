@@ -1,5 +1,6 @@
 """Run-scoped batch evaluation helpers for factor expression graphs."""
 
+from .timeline import PanelTimeline, build_panel_timeline
 from .batch import (
     EvaluationBatchContext,
     PreparedEvaluationBatch,
@@ -10,6 +11,8 @@ from .batch import (
 )
 
 __all__ = [
+    "PanelTimeline",
+    "build_panel_timeline",
     "EvaluationBatchContext",
     "PreparedEvaluationBatch",
     "evaluate_factors",

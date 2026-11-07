@@ -370,7 +370,7 @@ def test_batch_250d_compiles_to_rust_session_rolling():
     from tools.factors import window_bars
     from tools.factors.expr import EvaluateContext
     from tools.factors.expr.leaf import ColumnRef
-    from tools.factors.expr.timeline import build_panel_timeline
+    from tools.factors.evaluation.timeline import build_panel_timeline
 
     index = pd.date_range('2026-01-05', periods=4, freq='min')
     frame = pd.DataFrame({'CLOSE': [1.0, 2.0, 3.0, 4.0]}, index=index)
