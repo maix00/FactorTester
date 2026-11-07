@@ -273,6 +273,30 @@ def test_fixed_group_quantile_routes_through_alpha_rust(monkeypatch):
     )
 
 
+def test_nested_fixed_group_scope_stays_on_alpha_rust(monkeypatch):
+    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
+    from tools.factors.adapters.lookback_scope import scope_bars
+
+    values = np.arange(1.0, 9.0)
+    close = ColumnRef(DataColumn.CLOSE)
+    grouped = GroupByScopeExprAdapter(scope_bars(4), close).mean()
+    expression = grouped + close
+
+    def reject_host_builder(*args, **kwargs):
+        raise AssertionError("nested host group-scope plan was used")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_host_builder,
+    )
+    outputs = evaluate_rust_plan([expression], _ctx(values))
+
+    assert outputs is not None
+    np.testing.assert_allclose(
+        outputs[0]["A"].to_numpy(), [2.0, 3.5, 5.0, 6.5, 10.0, 11.5, 13.0, 14.5],
+    )
+
+
 def test_fixed_group_scope_bridge_serializes_through_alpha():
     from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
     from tools.factors.adapters.lookback_scope import scope_bars
