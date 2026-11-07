@@ -106,7 +106,7 @@ def register_run_fields(
             "source_file", editor="runtime_bundle_picker",
             ref_kind="factor_test_runtime", option_source="server.7997",
         ),
-        help_text="选择按需下载的 FactorTester 运行代码包；不会随 Swift 应用预置。",
+        help_text="选择按需下载的 TradeResearch 运行代码包；不会随 Swift 应用预置。",
     ))
     app.register_run_field(RunFieldDefinition(
         "retention_mode", "结果保留范围", "select", "summary", "body",

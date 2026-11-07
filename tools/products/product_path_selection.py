@@ -1,8 +1,8 @@
 """ProductPathSelection —— 页级产品/路径选择的领域对象。
 
 纯领域对象：只持有"路径/产品组"语义，不反向依赖 server。把"路径 → 产品"的解析
-通过 set_product_resolver() 注入（server 启动时注入其产品树解析器），从而本对象可
-位于 tools 层、被 tools.testers.backtest.engines.settings 等直接引用（instance_class）。
+通过 set_product_resolver() 注入（Manager 启动时注入产品树解析器）。运行计划在 Job
+冻结时解析该选择，本对象不创建测试引擎或读取市场数据。
 """
 
 from __future__ import annotations
@@ -34,17 +34,12 @@ def resolve_products_from_paths(raw_paths: list[str]) -> tuple[list[str], list]:
     return _product_resolver(list(raw_paths))
 
 
-def _core_submission_id(alias: str) -> str:
-    return alias.split(":", 1)[-1] if ":" in str(alias) else str(alias)
-
-
 @dataclass(slots=True)
 class ProductPathSelection:
     """A frontend submission: one named product/path universe on a page.
 
-    This object deliberately owns path/product semantics only.  Test-specific
-    objects such as IC testers or group testers create their own FactorTester
-    contexts when they run.
+    This object deliberately owns path/product semantics only. The immutable
+    Job plan resolves the selected products and their execution sources.
     """
 
     selection_id: str
@@ -109,26 +104,6 @@ class ProductPathSelection:
             source_type="user_product_group_template",
             source_key=template_id,
             page_uuid=page_uuid,
-        )
-
-    @classmethod
-    def from_tester(cls, tester: Any) -> "ProductPathSelection":
-        selection = getattr(tester, "product_selection", None)
-        if isinstance(selection, cls):
-            return selection
-        return cls(
-            selection_id=_core_submission_id(getattr(tester, "alias", "")),
-            selected_paths=list(getattr(tester, "selected_paths", None) or []),
-            label=str(getattr(tester, "label", "") or ""),
-            product_group=str(getattr(tester, "product_group", "") or ""),
-            product_group_template_id=str(getattr(tester, "product_group_template_id", "") or ""),
-            source_type=str(getattr(tester, "selection_source_type", "") or "legacy_factor_tester"),
-            source_key=str(getattr(tester, "selection_source_key", "") or ""),
-            page_uuid=str(getattr(tester, "_page_uuid", "") or ""),
-            _products=sorted(
-                list(getattr(tester, "products", None) or []),
-                key=lambda product: getattr(product, "name", str(product)),
-            ),
         )
 
     @property
