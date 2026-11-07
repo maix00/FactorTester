@@ -67,7 +67,7 @@ def shared_factor_plan_spec(
         raise UnsupportedByRustPlan("empty factor set")
     specs = []
     for alias, expression in expressions.items():
-        from tools.factors.expr.cross_sectional import CrossSectionalOp
+        from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
         from tools.factors.expr.leaf import ConstExpr
 
         seen = set()
@@ -80,7 +80,7 @@ def shared_factor_plan_spec(
                 node.value, (list, tuple, dict, np.ndarray, pd.Series, pd.DataFrame),
             ):
                 raise UnsupportedByRustPlan("streaming constants must be scalar")
-            if isinstance(node, CrossSectionalOp) and node.op in {"cs_corr", "cs_spearman"}:
+            if isinstance(node, CrossSectionalExprAdapter) and node.op in {"cs_corr", "cs_spearman"}:
                 raise UnsupportedByRustPlan(
                     "cross-sectional correlation requires product-level live signal values"
                 )

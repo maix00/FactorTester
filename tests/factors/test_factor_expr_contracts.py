@@ -29,9 +29,9 @@ from tools.factors.expr import (
     ParamRef,
     RollingOp,
     SignalAlign,
-    CrossSectionalOp,
     where,
 )
+from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 from tools.parameters import FactorParam, WindowParam
 
 
@@ -422,7 +422,7 @@ def test_cs_zscore_maps_constant_cross_section_to_neutral_values():
         {"A": [1.0, 1.0, float("nan")], "B": [1.0, 2.0, float("nan")], "C": [float("nan"), 3.0, 4.0]},
     )
 
-    expression = CrossSectionalOp("cs_zscore", _FrameExpr(values))
+    expression = CrossSectionalExprAdapter("cs_zscore", _FrameExpr(values))
     result = expression.evaluate(
         ctx=EvaluateContext(products=["A", "B", "C"], freq=DataFreq.MIN1, cache={}),
     )
@@ -492,7 +492,7 @@ def test_undefined_constant_cross_section_ic_propagates_as_nan():
     signal = pd.DataFrame({"A": [0.0, 0.0], "B": [0.0, 0.0]})
     returns = pd.DataFrame({"A": [1.0, 2.0], "B": [3.0, 1.0]})
 
-    result = CrossSectionalOp(
+    result = CrossSectionalExprAdapter(
         "cs_spearman", _FrameExpr(signal), _FrameExpr(returns),
     ).evaluate(ctx=EvaluateContext(products=["A", "B"], freq=DataFreq.MIN1, cache={}))
 
@@ -510,7 +510,7 @@ def test_cross_section_ic_empty_overlap_preserves_multiindex_shape():
     left = pd.DataFrame({"A": [1.0, 2.0]}, index=index)
     right = pd.DataFrame({"B": [3.0, 4.0]}, index=index)
 
-    result = CrossSectionalOp(
+    result = CrossSectionalExprAdapter(
         "cs_spearman", _FrameExpr(left), _FrameExpr(right),
     ).evaluate(ctx=EvaluateContext(products=["A", "B"], freq=DataFreq.MIN1, cache={}))
 
@@ -533,7 +533,7 @@ def test_cross_section_ic_restores_tuple_intersection_to_multiindex():
         index=pd.Index(list(index)),
     )
 
-    result = CrossSectionalOp(
+    result = CrossSectionalExprAdapter(
         "cs_spearman", _FrameExpr(left), _FrameExpr(right),
     ).evaluate(ctx=EvaluateContext(products=["A", "B"], freq=DataFreq.MIN1, cache={}))
 

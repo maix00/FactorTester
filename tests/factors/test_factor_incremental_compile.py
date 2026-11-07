@@ -11,7 +11,6 @@ from tools.factors.expr import (
     CURRENT,
     ColumnRef,
     ConstExpr,
-    CrossSectionalOp,
     EvaluateContext,
     RollingOp,
     SignalAlign,
@@ -29,6 +28,7 @@ from tools.factors.expr import (
     term_slope_segment,
     term_spread,
 )
+from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.expr.timeline import build_panel_timeline
 from tools.parameters import WindowParam
 from tools.products.AdjustableTermStructure import (
@@ -712,11 +712,11 @@ def test_incremental_ewm_keeps_last_value_after_a_long_missing_run():
     "expr, message",
     [
         (
-            CrossSectionalOp("cs_corr", ColumnRef(DataColumn.CLOSE), ColumnRef(DataColumn.OPEN)),
+            CrossSectionalExprAdapter("cs_corr", ColumnRef(DataColumn.CLOSE), ColumnRef(DataColumn.OPEN)),
             "product-level live signal values",
         ),
         (
-            CrossSectionalOp("cs_spearman", ColumnRef(DataColumn.CLOSE), ColumnRef(DataColumn.OPEN)),
+            CrossSectionalExprAdapter("cs_spearman", ColumnRef(DataColumn.CLOSE), ColumnRef(DataColumn.OPEN)),
             "product-level live signal values",
         ),
         (

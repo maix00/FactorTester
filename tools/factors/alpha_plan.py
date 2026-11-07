@@ -21,7 +21,7 @@ from tools.factors.expr.core import semantic_structural_key
 from tools.factors.expr.bar_search import BarDistanceOp, BarSinceOp, ScopeLengthDefault
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.composite import CompositeExpr as HostCompositeExpr
-from tools.factors.expr.cross_sectional import CrossSectionalOp
+from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.expr.groupby_scope import GroupByScopeOp
 from tools.factors.expr.leaf import (
     CategoryBoolRef, ColumnAdjustmentExpr, ColumnRef, ConstExpr,
@@ -496,7 +496,7 @@ def alpha_plan_spec(
                     if expr.end_session_skip and expr.end_session_gap is not None else None
                 ),
             }
-        elif isinstance(expr, CrossSectionalOp):
+        elif isinstance(expr, CrossSectionalExprAdapter):
             if len(expr.operands) not in {1, 2}:
                 return None
             child = build(expr.operands[0])

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import importlib.util
+
 import pytest
 
 from server.modules.custom_factors.catalog import _load_factor_family_from_source
@@ -42,3 +44,8 @@ class SavedFactor(FactorFamily):
 def test_bare_legacy_module_import_is_rejected_with_migration_guidance() -> None:
     with pytest.raises(ValueError, match="import names from tools.factors.expr"):
         normalize_factor_source_imports("import tools.factors.FactorExpr\n")
+
+
+def test_cross_sectional_implementation_lives_outside_expr_package() -> None:
+    assert importlib.util.find_spec("tools.factors.expr.cross_sectional") is None
+    assert importlib.util.find_spec("tools.factors.adapters.cross_sectional") is not None

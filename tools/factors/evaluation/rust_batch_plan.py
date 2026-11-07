@@ -24,7 +24,7 @@ from tools.factors.adapters.composite import CompositeExpr as HostCompositeExpr
 from tools.factors.expr.rolling import RollingOp, WindowBarsExpr, IntervalBarsExpr, _resolve_windows
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.expr.groupby_scope import GroupByScopeOp
-from tools.factors.expr.cross_sectional import CrossSectionalOp
+from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.expr.bar_search import BarSinceOp, BarDistanceOp, ScopeLengthDefault
 from tools.factors.expr.lookback_scope import BarCountScope, TradingDayScope, SessionScope
 from tools.factors.expr.signal_align import SignalAlign, _index_level_freqs, _named_time_index
@@ -603,7 +603,7 @@ class _PlanBuilder:
                 else:
                     result = self.add(('rolling:' if isinstance(expr, RollingOp) else 'scope:') + expr.op.removeprefix('rolling_'),
                                       children, params, grid=grid, signal=signal, columns=children[0].columns)
-        elif isinstance(expr, CrossSectionalOp):
+        elif isinstance(expr, CrossSectionalExprAdapter):
             children = [self.build(c) for c in expr.operands]
             grid, signal = self.common(children)
             categories = []
@@ -695,7 +695,7 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
     results: list[pd.DataFrame | None] = [None] * len(expressions)
     planned_indices = []
     for index, expression in enumerate(expressions):
-        if isinstance(expression, CrossSectionalOp) and expression.op in {
+        if isinstance(expression, CrossSectionalExprAdapter) and expression.op in {
             "cs_corr", "cs_spearman",
         }:
             left = builder.frames.get(expression.left._structural_key())
@@ -781,7 +781,7 @@ def _matches_precomputed_adjustment(
 
 
 _PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, RollingOp, WindowBarsExpr, IntervalBarsExpr, HostCompositeExpr, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
-                   GroupByScopeOp, BarSinceOp, BarDistanceOp, CrossSectionalOp,
+                   GroupByScopeOp, BarSinceOp, BarDistanceOp, CrossSectionalExprAdapter,
                    SignalAlign, CategoryBoolRef, MatchValueRef, ScopeLengthDefault,
                    TermStructureOp)
 

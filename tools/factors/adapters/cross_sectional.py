@@ -2,10 +2,10 @@
 
 from alpha.factor.cross_sectional import CrossSectionalExpr as AlphaCrossSectionalExpr
 
-from .core import FactorExpr
+from tools.factors.expr.core import FactorExpr
 
 
-class CrossSectionalOp(FactorExpr, AlphaCrossSectionalExpr):
+class CrossSectionalExprAdapter(FactorExpr, AlphaCrossSectionalExpr):
     """Adapt Alpha operator nodes to TradeResearch's evaluation context."""
 
     def __init__(self, op, *operands, category=None, exposure_count=None):
@@ -36,4 +36,4 @@ class CrossSectionalOp(FactorExpr, AlphaCrossSectionalExpr):
         return AlphaCrossSectionalExpr.op_name.fget(self)
 
 
-__all__ = ["CrossSectionalOp"]
+__all__ = ["CrossSectionalExprAdapter"]

@@ -15,7 +15,6 @@ if FACTOR_WORKSPACE:
     from tools.factors.adapters.composite import expr_max, expr_min
     from tools.factors.adapters.conditional import where
     from .core import EvaluateContext, FactorExpr
-    from .cross_sectional import CrossSectionalOp
     from .leaf import (
         CategoryBoolRef, ColumnAdjustmentExpr, ColumnRef, ConstExpr, ParamRef,
         _to_expr, adjust_column,

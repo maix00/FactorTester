@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from .leaf import ConstExpr, ColumnRef
     from .rolling import RollingExpr, RollingOp
     from tools.factors.adapters.shift import ShiftOp
-    from .cross_sectional import CrossSectionalOp
+    from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
     from .timeline import PanelTimeline
 
 
@@ -64,7 +64,7 @@ def _lazy():
         from tools.factors.adapters.composite import CompositeExpr
         from .rolling import RollingExpr, RollingOp
         from tools.factors.adapters.shift import ShiftOp
-        from .cross_sectional import CrossSectionalOp
+        from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
         _LAZY = {
             '_to_expr': _to_expr,
             'ConstExpr': ConstExpr,
@@ -74,7 +74,7 @@ def _lazy():
             'RollingExpr': RollingExpr,
             'RollingOp': RollingOp,
             'ShiftOp': ShiftOp,
-            'CrossSectionalOp': CrossSectionalOp,
+            'CrossSectionalExprAdapter': CrossSectionalExprAdapter,
         }
     return _LAZY
 
@@ -727,7 +727,7 @@ class FactorExpr(AlphaFactorExpr):
         from alpha.factor.core import FactorExpr as AlphaFactorExpr
 
         expression = getattr(AlphaFactorExpr, method)(self, *args, **kwargs)
-        return _lazy()['CrossSectionalOp'].from_alpha(expression)
+        return _lazy()['CrossSectionalExprAdapter'].from_alpha(expression)
 
     @factor_workspace
     def cs_zscore(self):
