@@ -113,6 +113,40 @@ def test_trade_research_shift_factory_delegates_node_creation_to_alpha(monkeypat
     assert isinstance(expression, AlphaShiftOp)
 
 
+def test_factor_expr_batch_evaluation_uses_alpha_rust_plan_first(monkeypatch):
+    from tools.factors.evaluation.timeline import PanelTimeline
+
+    product = "A"
+    index = pd.date_range("2025-01-02 09:00", periods=3, freq="min")
+    frame = pd.DataFrame({DataColumn.CLOSE.name: [10.0, 11.0, 12.0]}, index=index)
+    timeline = PanelTimeline(
+        index,
+        (product,),
+        index.normalize(),
+        pd.DataFrame({product: True}, index=index),
+        True,
+    )
+    context = EvaluateContext(
+        products=(product,),
+        freq=DataFreq.MIN1,
+        cache={},
+        preloaded={(product, DataFreq.MIN1.name): frame},
+        panel_timeline=timeline,
+    )
+    expression = ColumnRef(DataColumn.CLOSE) + 1.0
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan.try_evaluate_rust_plan",
+        lambda *args, **kwargs: pytest.fail("host batch compiler was used"),
+    )
+    result = expression.evaluate(ctx=context)
+
+    pd.testing.assert_frame_equal(
+        result,
+        pd.DataFrame({product: [11.0, 12.0, 13.0]}, index=index),
+    )
+
+
 def test_trade_research_bar_search_nodes_are_alpha_owned():
     from alpha.factor import CANDIDATE, CURRENT
     from tools.factors.adapters.bar_search import bar_distance, bar_since
