@@ -160,7 +160,7 @@ def test_quantile_and_truncate_bounds():
 def test_arg_extreme_rust_batch_matches_scalar_oracle():
     """公开 Alpha/Rust 表达式入口对账独立标量 oracle。"""
     from tests.factors._scope_extrema_oracle import _prefix_arg_extreme_loop
-    from tools.factors.expr.window_semantics import NanPolicy
+    from alpha.factor.semantics import NanPolicy
 
     index, _ = _two_days(np.zeros(BARS_PER_DAY * 2))
     values = np.resize(

@@ -16,11 +16,13 @@ if TYPE_CHECKING:
 
 
 from alpha.factor.annotations import copy_annotation
+from alpha.factor import (
+    DEFAULT_MIN_PERIODS, DEFAULT_NAN_POLICY, NanPolicy, default_min_periods,
+)
 
 from .core import FactorExpr
 from .operands import OperandExpr
 from .leaf import ConstExpr, _to_expr
-from .window_semantics import DEFAULT_MIN_PERIODS, DEFAULT_NAN_POLICY, NanPolicy, default_min_periods
 
 class RollingExpr(FactorExpr):
     """

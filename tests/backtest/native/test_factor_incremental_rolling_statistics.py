@@ -45,7 +45,7 @@ def test_incremental_rolling_regression_metrics_share_batch_definition():
 def test_incremental_rolling_regression_preserves_missing_bar_positions():
     close = ColumnRef(DataColumn.CLOSE)
     values = [1.0, float("nan"), 3.0, 5.0]
-    from tools.factors.expr.window_semantics import NanPolicy
+    from alpha.factor.semantics import NanPolicy
 
     slope = close.rolling(4).semantics(
         min_periods=3, nan_policy=NanPolicy.SKIP,

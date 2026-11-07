@@ -7,12 +7,12 @@ from typing import Any, Literal, cast
 import pandas as pd
 
 from alpha.factor.annotations import copy_annotation
+from alpha.factor import DEFAULT_NAN_POLICY, NanPolicy
 
 from .core import EvaluateContext, FactorExpr
 from .leaf import _to_expr
 from .lookback_scope import BarCountScope, LookbackScope
 from .operands import OperandExpr
-from .window_semantics import DEFAULT_NAN_POLICY, NanPolicy
 
 Selection = Literal["nearest", "farthest"]
 

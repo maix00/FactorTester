@@ -6,7 +6,7 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr import ColumnRef, ConstExpr, EvaluateContext, RollingOp
-from tools.factors.expr.window_semantics import NanPolicy
+from alpha.factor.semantics import NanPolicy
 
 
 def _evaluate_batch_and_incremental(

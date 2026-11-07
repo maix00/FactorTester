@@ -22,10 +22,10 @@ from __future__ import annotations
 from typing import Any, ClassVar, Optional, Sequence
 
 from alpha.factor.annotations import copy_annotation
+from alpha.factor import DEFAULT_NAN_POLICY, NanPolicy, PartitionSemantics
 
 from .core import FactorExpr
 from .leaf import _to_expr
-from .window_semantics import DEFAULT_NAN_POLICY, NanPolicy, PartitionSemantics
 from .lookback_scope import LookbackScope
 from .operands import OperandExpr
 

@@ -1,6 +1,6 @@
 import pytest
 
-from tools.factors.expr.window_semantics import (
+from alpha.factor.semantics import (
     DEFAULT_MIN_PERIODS,
     DEFAULT_NAN_POLICY,
     NanPolicy,
@@ -12,8 +12,8 @@ def test_defaults_follow_upstream_full_window_nan_propagation():
     semantics = WindowSemantics(20)
     assert DEFAULT_MIN_PERIODS is None
     assert DEFAULT_NAN_POLICY is NanPolicy.PROPAGATE
-    assert semantics.effective_min_periods() == 20
-    assert semantics.propagate_nan is True
+    assert semantics.min_periods_for("mean") == 20
+    assert semantics.nan_policy is NanPolicy.PROPAGATE
 
 
 def test_partial_warmup_requires_an_explicit_minimum():
@@ -50,8 +50,8 @@ def test_partial_warmup_requires_an_explicit_minimum():
 
 def test_explicit_partial_window_and_skip_nan():
     semantics = WindowSemantics(20, min_periods=10, nan_policy=NanPolicy.SKIP)
-    assert semantics.effective_min_periods() == 10
-    assert semantics.propagate_nan is False
+    assert semantics.min_periods_for("mean") == 10
+    assert semantics.nan_policy is NanPolicy.SKIP
 
 
 def test_invalid_min_periods_rejected():
@@ -64,7 +64,7 @@ def test_invalid_min_periods_rejected():
 def test_rolling_operator_carries_semantics_in_its_structural_key():
     from tools.data.types import DataColumn
     from tools.factors.expr.leaf import ColumnRef
-    from tools.factors.expr.window_semantics import NanPolicy
+    from alpha.factor.semantics import NanPolicy
 
     base = ColumnRef(DataColumn.CLOSE).rolling(20).mean()
     partial = (
@@ -104,7 +104,7 @@ def test_bar_search_operator_carries_nan_policy():
     from tools.factors.expr.bar_search import bar_since
     from tools.factors.expr.leaf import ColumnRef
     from tools.factors.expr.lookback_scope import scope_trading_day
-    from tools.factors.expr.window_semantics import NanPolicy
+    from alpha.factor.semantics import NanPolicy
 
     condition = ColumnRef(DataColumn.CLOSE) > 0
     base = bar_since(condition, scope=scope_trading_day())
@@ -119,7 +119,7 @@ def test_bar_search_operator_carries_nan_policy():
 def test_semantics_change_the_factor_formula_fingerprint():
     from tools.data.types import DataColumn
     from tools.factors.expr.leaf import ColumnRef
-    from tools.factors.expr.window_semantics import NanPolicy
+    from alpha.factor.semantics import NanPolicy
 
     base = ColumnRef(DataColumn.CLOSE).rolling(20).mean()
     skip = ColumnRef(DataColumn.CLOSE).rolling(20).semantics(
@@ -131,7 +131,7 @@ def test_semantics_change_the_factor_formula_fingerprint():
 def test_min_periods_can_be_parameterized():
     from tools.data.types import DataColumn
     from tools.factors.expr.leaf import ColumnRef, ConstExpr
-    from tools.factors.expr.window_semantics import NanPolicy
+    from alpha.factor.semantics import NanPolicy
     from tools.parameters import TypeParam
 
     parameter = TypeParam("M", default_value=1, typ=int)

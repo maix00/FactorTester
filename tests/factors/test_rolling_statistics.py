@@ -94,7 +94,7 @@ def test_robust_rolling_statistics_ignore_missing_observations():
         pd.DataFrame({"A": [1.0, float("nan"), 3.0, 5.0]})
     )
 
-    from tools.factors.expr.window_semantics import NanPolicy
+    from alpha.factor.semantics import NanPolicy
 
     semantics = {"min_periods": 1, "nan_policy": NanPolicy.SKIP}
     assert _evaluate(values.rolling(4).semantics(**semantics).median()).iloc[-1, 0] == 3.0

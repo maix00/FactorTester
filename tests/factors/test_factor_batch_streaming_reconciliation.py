@@ -101,7 +101,7 @@ def test_default_semantics_propagate_nan_and_full_window():
 
 
 def test_explicit_skip_semantics_matches_batch_and_streaming():
-    from tools.factors.expr.window_semantics import NanPolicy
+    from alpha.factor.semantics import NanPolicy
 
     values = [1.0, np.nan, 3.0, 4.0]
     frame = _FrameExpr(pd.DataFrame({"A": values}))
@@ -119,7 +119,7 @@ def test_explicit_skip_semantics_matches_batch_and_streaming():
 
 
 def test_ema_batch_and_streaming_share_semantics():
-    from tools.factors.expr.window_semantics import NanPolicy
+    from alpha.factor.semantics import NanPolicy
 
     values = [1.0, 2.0, np.nan, 4.0]
     frame = _FrameExpr(pd.DataFrame({"A": values}))

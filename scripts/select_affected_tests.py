@@ -500,6 +500,7 @@ FACTOR_PLAN_TESTS = (
     "tests/factors/test_rust_batch_plan.py",
     "tests/factors/test_alpha_factor_public_api.py",
     "tests/factors/test_groupby_scope_streaming.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/test_factor_semantics.py",
     "tests/server/test_factor_calendar_window.py",
     "tests/server/test_nautilus_bridge_factor_stream.py",
 )
@@ -519,6 +520,7 @@ for _path in (
     "tools/factors/expr/rolling_arg_extrema.py",
     "tools/factors/expr/rolling_regression.py",
     "tools/factors/expr/window_semantics.py",
+    "vendor/py-alpha-lib/py-binding/python/alpha/factor/semantics.py",
     "tools/factors/factor_param_resolution.py",
     "tools/factors/expr/streaming/rust_incremental.py",
     "tools/factors/expr/streaming/incremental.py",
