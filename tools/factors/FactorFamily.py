@@ -22,9 +22,9 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, cast
 
 from tools.decorators import factor_workspace
 from tools.factors.Factors import Factor
+from tools.factors.adapters.composite import CompositeExpr
 from tools.factors.expr import (
     FactorExpr,
-    CompositeExpr,
     SignalAlign,
 )
 from tools.data.types import DataFreq
@@ -504,7 +504,7 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         返回：
             Factor 列表，同时写入 self.factors
         """
-        from tools.factors.expr import SignalAlign, CompositeExpr
+        from tools.factors.expr import SignalAlign
 
         normalized_kwargs = self._normalize_param_kwargs(**kwargs) if kwargs else {}
         if normalized_kwargs:

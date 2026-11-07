@@ -61,7 +61,7 @@ def _lazy():
     global _LAZY
     if _LAZY is None:
         from .leaf import _to_expr, ConstExpr, ColumnRef, ParamRef
-        from .composite import CompositeExpr
+        from tools.factors.adapters.composite import CompositeExpr
         from .rolling import RollingExpr, RollingOp
         from tools.factors.adapters.shift import ShiftOp
         from .cross_sectional import CrossSectionalOp

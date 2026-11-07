@@ -18,11 +18,11 @@ from alpha.factor import (
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
+from tools.factors.adapters.composite import CompositeExpr as HostCompositeExpr
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.expr.core import semantic_structural_key
 from tools.factors.expr import (
     ColumnRef,
-    CompositeExpr,
     ConstExpr,
     EvaluateContext,
     FactorExpr,
@@ -39,7 +39,7 @@ def _expr(seed: int = 1):
     base = ColumnRef(DataColumn.CLOSE)
     shifted = HostShiftOp("shift", ConstExpr(1), base)
     rolled = RollingOp("rolling_mean", ConstExpr(5), shifted)
-    return rolled if seed == 1 else CompositeExpr("mul", rolled, ConstExpr(seed))
+    return rolled if seed == 1 else HostCompositeExpr("mul", rolled, ConstExpr(seed))
 
 
 def test_structural_key_is_stable_for_equivalent_trees():
@@ -129,9 +129,9 @@ def test_semantic_fingerprint_distinguishes_array_shape_and_dtype():
 
 
 def test_tree_repr_shows_nested_branch_connectors():
-    expr = CompositeExpr(
+    expr = HostCompositeExpr(
         "mul",
-        CompositeExpr(
+        HostCompositeExpr(
             "sub",
             ColumnRef(DataColumn.CLOSE),
             ColumnRef(DataColumn.OPEN),
@@ -185,8 +185,8 @@ def test_signal_latex_keeps_return_intermediate_and_colors_only_signal_reverse()
     assert r"\left(\mathrm{I1}_t\right)" in latex
     assert latex.count(r"\operatorname{Resample}") == 1
     assert r"\operatorname{Resample}_{\textcolor{red}{\$F}}\left(\min_" not in latex
-    assert r"\textcolor{red}{-}" in CompositeExpr("neg", aligned).to_latex()
-    assert r"\textcolor{red}{-}" not in CompositeExpr("neg", raw).to_latex()
+    assert r"\textcolor{red}{-}" in HostCompositeExpr("neg", aligned).to_latex()
+    assert r"\textcolor{red}{-}" not in HostCompositeExpr("neg", raw).to_latex()
 
 
 class _FrameExpr(FactorExpr):

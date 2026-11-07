@@ -541,6 +541,7 @@ def test_author_sdk_is_explicit_resolvable_and_excludes_runtime_internals(tmp_pa
     assert "def shift(" in combined
     assert "def tanh(" in combined
     assert "def where(" in combined
+    assert "class CompositeExpr(FactorExpr)" not in combined
     assert "class WhereOp(FactorExpr)" not in combined
     assert "class ShiftOp(FactorExpr)" not in combined
     assert "ShiftOp: TypeAlias" not in combined

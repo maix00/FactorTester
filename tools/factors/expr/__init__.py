@@ -12,7 +12,7 @@ if FACTOR_WORKSPACE:
     from tools.data.types import DataColumn, DataFreq
 
     from .bar_search import BarDistanceOp, BarSinceOp, bar_distance, bar_since
-    from .composite import CompositeExpr, expr_max, expr_min
+    from tools.factors.adapters.composite import expr_max, expr_min
     from tools.factors.adapters.conditional import where
     from .core import EvaluateContext, FactorExpr
     from .cross_sectional import CrossSectionalOp

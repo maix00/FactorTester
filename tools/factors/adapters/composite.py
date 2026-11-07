@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from alpha.factor import CompositeExpr as AlphaCompositeExpr
 
-from .core import FactorExpr
+from tools.factors.expr.core import FactorExpr
 
 
 class CompositeExpr(FactorExpr, AlphaCompositeExpr):

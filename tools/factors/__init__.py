@@ -5,7 +5,6 @@ if FACTOR_WORKSPACE:
         CANDIDATE,
         CURRENT,
         SMALL_VAL,
-        CompositeExpr,
         ConstExpr,
         ColumnAdjustmentExpr,
         FactorExpr,

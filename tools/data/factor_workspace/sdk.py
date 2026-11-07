@@ -173,7 +173,6 @@ AUTHOR_SDK_MODULES = (
         + "class ColumnRef(FactorExpr):\n    def __init__(self, column: DataColumn) -> None: ...\n"
         + "class ParamRef(FactorExpr): ...\n"
         + "class ConstExpr(FactorExpr):\n    def __init__(self, value: Any) -> None: ...\n"
-        + "class CompositeExpr(FactorExpr): ...\n"
         + "class ColumnAdjustmentExpr(FactorExpr): ...\n"
         + "class WindowBarsExpr(FactorExpr): ...\n"
         + "class CrossSectionalOp(FactorExpr): ...\n"

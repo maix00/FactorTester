@@ -34,7 +34,8 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple, Union, Any, 
 from tools.decorators import factor_workspace
 from tools.data.types import DataFreq, UniqueNameObject
 from tools.products.Product import Product
-from tools.factors.expr import FactorExpr, SignalAlign, CompositeExpr, build_panel_timeline
+from tools.factors.adapters.composite import CompositeExpr
+from tools.factors.expr import FactorExpr, SignalAlign, build_panel_timeline
 from tools.factors.FactorRunResult import FactorRunResult
 
 if TYPE_CHECKING:

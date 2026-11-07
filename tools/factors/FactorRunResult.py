@@ -93,7 +93,7 @@ class FactorRunResult:
     def _has_neg(self) -> bool:
         if self._factor is None:
             return False
-        from tools.factors.expr import CompositeExpr
+        from tools.factors.adapters.composite import CompositeExpr
         node = self._factor._func_expr
         return isinstance(node, CompositeExpr) and node.op == 'neg'
 
