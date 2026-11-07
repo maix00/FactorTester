@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal, ROUND_FLOOR
 
 import pytest
 from alpha.factor import (
@@ -27,6 +28,17 @@ CLOSE = adjust_column(
     CLOSE_RAW, ContinuousAdjustmentOperator(), direction="forward",
     ratio_numerator=CLOSE_RAW, ratio_denominator=CLOSE_RAW,
 )
+
+
+def _floor_to_lot(quantity: Decimal, lot_size: Decimal) -> Decimal:
+    """Independent exact oracle for the default Rust strategy policy."""
+    if lot_size <= 0:
+        return quantity
+    sign = Decimal(-1) if quantity < 0 else Decimal(1)
+    lots = (abs(quantity) / lot_size + Decimal("1e-12")).to_integral_value(
+        rounding=ROUND_FLOOR,
+    )
+    return sign * lots * lot_size
 
 
 def _semantic_fills(path):
@@ -813,8 +825,8 @@ def test_real_group_membership_change_trigger_is_consumed_by_rust_family(tmp_pat
     assert {row["order_side"].lower() for row in fills} == {"buy"}
 
 
-def test_real_t_group_target_weight_matches_old_lot_sizing_formula(tmp_path):
-    """Compare old target-weight sizing with Rust/Nautilus order quantity on T Bars."""
+def test_real_t_group_target_weight_uses_instrument_lot_rounding(tmp_path):
+    """Verify Rust/Nautilus target sizing on real T Bars."""
     require_nautilus()
     pytest.importorskip("pyarrow")
     (tmp_path / "T").mkdir()
@@ -822,23 +834,17 @@ def test_real_t_group_target_weight_matches_old_lot_sizing_formula(tmp_path):
         "T": _real_catalog(tmp_path / "T", code="T", month="2403", count=8),
     }
 
-    from decimal import Decimal
     import pandas as pd
     from server.services.nautilus_bridge.backtest_runner import _load_input
-    from tools.testers.backtest.modules.order_construction.rounding import (
-        default_round_order_quantity,
-    )
-
     _folder, catalog, receipt, _instrument = _load_input(inputs["T"])
     bars = catalog.query_bars(identifiers=[receipt["bar_type"]])
     first_close = Decimal(str(bars[0].close))
-    lot_size = _instrument.lot_size or _instrument.size_increment
-    legacy_quantity = default_round_order_quantity(
-        10_000_000.0 / (float(first_close) * float(_instrument.multiplier)),
-        float(lot_size),
-        "floor_to_lot",
+    lot_size = Decimal(str(_instrument.lot_size or _instrument.size_increment))
+    expected_contracts = _floor_to_lot(
+        Decimal("10000000")
+        / (first_close * Decimal(str(_instrument.multiplier))),
+        lot_size,
     )
-    expected_contracts = Decimal(str(legacy_quantity))
     execution_plan = _sizing_execution_plan(
         10_000_000, ("FactorFamily-000",), factor_mode="precomputed",
     )
@@ -967,22 +973,17 @@ def test_real_group_ranking_role_uses_its_own_alpha_output_in_both_modes(tmp_pat
 def test_real_threshold_family_consumes_signal_and_creates_orders(tmp_path):
     require_nautilus()
     import pandas as pd
-    from decimal import Decimal
     from server.services.nautilus_bridge.backtest_runner import _load_input
-    from tools.testers.backtest.modules.order_construction.rounding import (
-        default_round_order_quantity,
-    )
 
     source = _real_catalog(tmp_path, count=8)
     _folder, catalog, receipt, instrument = _load_input(source)
     first_close = Decimal(str(catalog.query_bars(identifiers=[receipt["bar_type"]])[0].close))
-    lot_size = instrument.lot_size or instrument.size_increment
-    legacy_quantity = default_round_order_quantity(
-        5_000_000.0 / (float(first_close) * float(instrument.multiplier)),
-        float(lot_size),
-        "floor_to_lot",
+    lot_size = Decimal(str(instrument.lot_size or instrument.size_increment))
+    expected_contracts = _floor_to_lot(
+        Decimal("5000000")
+        / (first_close * Decimal(str(instrument.multiplier))),
+        lot_size,
     )
-    expected_contracts = Decimal(str(legacy_quantity))
     execution_plan = _sizing_execution_plan(10_000_000, ("FactorFamily-000",))
     result = run_strategy_family_replay(
         inputs={"T": source},
