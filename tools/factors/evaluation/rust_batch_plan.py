@@ -729,6 +729,17 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
         return None
     if any(unsupported_plan_nodes(e, ctx) for e in expressions):
         return None
+    from tools.factors.expr.core import (
+        _alpha_batch_plan_context, _alpha_batch_plan_eligible,
+    )
+    if all(_alpha_batch_plan_eligible(expression) for expression in expressions):
+        from alpha.factor.plan import compile_plan
+
+        planned = compile_plan(
+            expressions, _alpha_batch_plan_context(ctx),
+        )
+        if planned is not None:
+            return planned
     builder = _PlanBuilder(ctx, expressions)
     results: list[pd.DataFrame | None] = [None] * len(expressions)
     planned_indices = []

@@ -118,7 +118,6 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         MatchBarDistanceExpr as AlphaMatchBarDistanceExpr,
         SignalAlign as AlphaSignalAlign,
     )
-    from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
@@ -129,7 +128,6 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         AlphaWhereOp, AlphaRollingOp, AlphaRollingPairOp,
         AlphaCrossSectionalExpr, AlphaSignalAlign, AlphaBarSinceExpr,
         AlphaMatchBarDistanceExpr, AlphaCategoryBoolRef,
-        AlphaTermStructureExpr,
     )
     seen: set[int] = set()
 
@@ -167,8 +165,6 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         ):
             return False
         children = getattr(node, "_operands", ())
-        if isinstance(node, AlphaTermStructureExpr):
-            return True
         return all(visit(child) for child in children)
 
     return visit(expression)
