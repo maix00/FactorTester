@@ -57,6 +57,8 @@ def test_group_run_preserves_configured_evaluation_split(
     assert prepared["resolved_backtest_settings"]["g1"]["evaluation_split"] == (
         group_split or evaluation_split
     )
+    assert "run_registry" not in prepared
+    assert "market_rule_fallback" not in prepared
 
 
 def _product() -> Product:

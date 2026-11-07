@@ -9,7 +9,6 @@ from typing import Any
 from .settings import (
     build_group_owner_rows,
     build_long_short_owner_rows,
-    get_group_test_registry,
     groups_with_parent_fallback,
     long_short_strategy_id,
     payload_execution_settings,
@@ -60,16 +59,8 @@ def prepare_group_run_spec(data: dict[str, Any]) -> dict[str, Any]:
         flat_groups,
         flat_ls_configs,
     )
-    run_registry = get_group_test_registry()
-    execution_settings_by_module = run_registry.collect_local_only_settings(
-        resolved_backtest_settings
-    )
-    market_rule_fallback = execution_settings_by_module.get(
-        "market_rules", {}
-    ).get("market_rule_fallback", "latest_available")
-    # This run-window setting is overridable per strategy, so the registry's
-    # LOCAL_ONLY projection intentionally omits it. Keep the run-level value
-    # here; result projection reads each resolved strategy override.
+    # This run-window setting is overridable per strategy. Keep the explicit
+    # run-level value here; result projection reads each resolved override.
     evaluation_split = execution_settings.get("evaluation_split") or None
     first_group_id = str(flat_groups[0].get("id") or "group-0")
     fallback_group_settings = resolved_backtest_settings.get(first_group_id, {})
@@ -176,9 +167,7 @@ def prepare_group_run_spec(data: dict[str, Any]) -> dict[str, Any]:
         "group_owner": group_owner,
         "all_products": all_products,
         "execution_settings": execution_settings,
-        "market_rule_fallback": market_rule_fallback,
         "evaluation_split": evaluation_split,
-        "run_registry": run_registry,
         "factor_mode": factor_mode,
         "start_dt": start_dt,
         "end_dt": end_dt,

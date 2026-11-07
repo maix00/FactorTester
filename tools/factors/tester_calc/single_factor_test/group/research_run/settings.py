@@ -5,7 +5,6 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-from tools.testers.backtest.modules.registry import GroupTestModuleRegistry
 from tools.testers.settings import backtest_setting_registry
 from tools.testers.settings.resolver import resolve_group_settings
 
@@ -16,7 +15,6 @@ _AUTO_INFERRED_LEDGER_DEFAULTS = {
     "cost_basis_method": "WeightAverage",
     "daily_mark_to_market_enabled": False,
 }
-_group_test_registry: GroupTestModuleRegistry | None = None
 
 
 def groups_with_parent_fallback(groups: list[dict]) -> list[dict]:
@@ -52,13 +50,6 @@ def groups_with_parent_fallback(groups: list[dict]) -> list[dict]:
         return merged
 
     return [resolve(group) if isinstance(group, dict) else group for group in groups]
-
-
-def get_group_test_registry() -> GroupTestModuleRegistry:
-    global _group_test_registry
-    if _group_test_registry is None:
-        _group_test_registry = GroupTestModuleRegistry()
-    return _group_test_registry
 
 
 def resolve_flat_backtest_settings(
