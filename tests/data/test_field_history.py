@@ -729,3 +729,56 @@ def test_field_history_vectorized_from_contract_scope_matches_single_lookup() ->
 
     assert old_values.iloc[0] == 4
     assert new_values.iloc[0] == 2
+
+
+def test_field_history_audit_cli_avoids_retired_backtest_runtime(monkeypatch, capsys) -> None:
+    from types import SimpleNamespace
+
+    import tools.data.field_history as field_history
+
+    class Product:
+        name = "BZ.DCE"
+
+        def __str__(self) -> str:
+            return self.name
+
+    product = Product()
+    timestamp = pd.Timestamp("2026-01-05 21:00:00", tz="Asia/Shanghai")
+    provider = object()
+    resolved = SimpleNamespace(
+        value=100,
+        instrument="BZ",
+        contract_code="2604",
+        effective_trading_day=pd.Timestamp("2026-01-06"),
+        effective_timestamp=timestamp,
+        provider="test",
+        source_key="test/rules",
+    )
+
+    monkeypatch.setattr(field_history, "_load_provider_from_sqlite_path", lambda _path: provider)
+    monkeypatch.setattr(field_history, "load_market_rule_field_provider", lambda: provider)
+    monkeypatch.setattr(field_history, "_product_from_name", lambda _name: product)
+    monkeypatch.setattr(
+        field_history,
+        "historical_fields_frame_for_products",
+        lambda _products, index, **_kwargs: {
+            "MaxLimitOrderVolume": pd.DataFrame(
+                {product: [100]}, index=pd.DatetimeIndex(index),
+            ),
+        },
+    )
+    monkeypatch.setattr(
+        field_history,
+        "resolve_historical_field_values_for_product",
+        lambda *_args, **_kwargs: {"MaxLimitOrderVolume": resolved},
+    )
+
+    assert field_history.main([
+        "BZ.DCE", timestamp.isoformat(),
+        "--fields", "MaxLimitOrderVolume",
+        "--trading-day", "2026-01-06",
+    ]) == 0
+    output = capsys.readouterr().out
+    assert "value=100" in output
+    assert "via=FieldHistoryProvider" in output
+    assert "MarketDataModule" not in output
