@@ -664,7 +664,7 @@ class FactorExpr(AlphaFactorExpr):
         default: Any = None,
     ) -> 'FactorExpr':
         """Distance to a matching historical value; unmatched defaults to scope age."""
-        from .bar_search import SCOPE_LENGTH, bar_distance
+        from tools.factors.adapters.bar_search import SCOPE_LENGTH, bar_distance
 
         return bar_distance(
             self,

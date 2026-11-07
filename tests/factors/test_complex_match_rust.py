@@ -70,7 +70,7 @@ def test_where_with_nested_signal_matches_every_prefix_and_incremental_core(miss
 
 
 def test_since_partition_resets_and_lookback_does_not_cross_barrier():
-    from tools.factors.expr.bar_search import bar_since
+    from tools.factors.adapters.bar_search import bar_since
     index=pd.date_range('2026-01-01 09:01',periods=6,freq='min',name='MIN1')
     condition=_FrameExpr(pd.DataFrame({'A':[1.,0.,0.,0.,1.,0.]},index=index))
     partition=bar_since(condition,scope=scope_bars(3),default=9).evaluate(ctx=ctx(index))

@@ -18,7 +18,7 @@ from typing import Any
 from tools.data.types import DataColumn, DataColumnRef
 from tools.factors.expr.core import semantic_structural_key
 
-from tools.factors.expr.bar_search import BarDistanceOp, BarSinceOp, ScopeLengthDefault
+from tools.factors.adapters.bar_search import BarDistanceOp, BarSinceOp, ScopeLengthDefault
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.composite import CompositeExpr as HostCompositeExpr
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter

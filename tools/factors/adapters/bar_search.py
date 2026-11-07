@@ -9,10 +9,10 @@ import pandas as pd
 from alpha.factor.annotations import copy_annotation
 from alpha.factor import DEFAULT_NAN_POLICY, NanPolicy
 
-from .core import EvaluateContext, FactorExpr
-from .leaf import _to_expr
-from .lookback_scope import BarCountScope, LookbackScope
-from .operands import OperandExpr
+from tools.factors.expr.core import EvaluateContext, FactorExpr
+from tools.factors.expr.leaf import _to_expr
+from tools.factors.expr.lookback_scope import BarCountScope, LookbackScope
+from tools.factors.expr.operands import OperandExpr
 
 Selection = Literal["nearest", "farthest"]
 

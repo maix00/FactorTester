@@ -26,7 +26,7 @@ from tools.factors.adapters.rolling import RollingExprAdapter
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.expr.groupby_scope import GroupByScopeOp
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
-from tools.factors.expr.bar_search import BarSinceOp, BarDistanceOp, ScopeLengthDefault
+from tools.factors.adapters.bar_search import BarSinceOp, BarDistanceOp, ScopeLengthDefault
 from tools.factors.expr.lookback_scope import BarCountScope, TradingDayScope, SessionScope
 from tools.factors.expr.signal_align import SignalAlign, _index_level_freqs, _named_time_index
 from tools.factors.adapters.term_structure import TermStructureOp

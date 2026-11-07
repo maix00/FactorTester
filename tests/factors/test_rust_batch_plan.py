@@ -212,7 +212,7 @@ def test_all_rolling_operators_enter_the_plan_without_a_whitelist():
 
 
 def test_plan_supports_bar_since_with_bar_count_scope():
-    from tools.factors.expr.bar_search import bar_since
+    from tools.factors.adapters.bar_search import bar_since
     from tools.factors.expr.lookback_scope import scope_bars
 
     values = np.arange(30, dtype=float)

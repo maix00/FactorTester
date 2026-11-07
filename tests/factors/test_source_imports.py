@@ -65,3 +65,12 @@ def test_term_structure_implementation_lives_outside_expr_package() -> None:
     assert importlib.util.find_spec("tools.factors.expr.term_structure") is None
     assert importlib.util.find_spec("tools.factors.adapters.term_structure") is not None
     assert not hasattr(expr, "TermStructureOp")
+
+
+def test_bar_search_implementation_lives_outside_expr_package() -> None:
+    from tools.factors import expr
+
+    assert importlib.util.find_spec("tools.factors.expr.bar_search") is None
+    assert importlib.util.find_spec("tools.factors.adapters.bar_search") is not None
+    assert not hasattr(expr, "BarSinceOp")
+    assert not hasattr(expr, "BarDistanceOp")
