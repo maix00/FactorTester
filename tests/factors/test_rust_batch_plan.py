@@ -175,16 +175,11 @@ def test_public_evaluate_requires_an_explicit_context():
         ColumnRef(DataColumn.CLOSE).evaluate(products=("A",), freq=DataFreq.MIN1)
 
 
-def test_public_evaluate_compiles_supported_factor_math_to_rust(monkeypatch):
-    import pytest
-
+def test_public_evaluate_compiles_supported_factor_math_to_rust():
     from tools.factors.adapters.host_rolling_op import HostRollingOp
 
+    assert not hasattr(HostRollingOp, "_evaluate")
     expression = ColumnRef(DataColumn.CLOSE).rolling(3).mean()
-    monkeypatch.setattr(
-        HostRollingOp, "_evaluate",
-        lambda *_args, **_kwargs: pytest.fail("Python factor math was invoked"),
-    )
     values = np.arange(8, dtype=float)
     result = expression.evaluate(ctx=_ctx(values))
     np.testing.assert_allclose(

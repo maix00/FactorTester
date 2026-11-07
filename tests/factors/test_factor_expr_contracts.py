@@ -440,8 +440,8 @@ def test_cs_zscore_maps_constant_cross_section_to_neutral_values():
 def test_derived_expression_has_no_private_python_evaluator():
     expression = _FrameExpr(pd.DataFrame({"A": [1.0]})) + 1
     assert not hasattr(expression, "_apply_op")
-    with pytest.raises(NotImplementedError):
-        expression._evaluate(EvaluateContext(products=["A"], freq=DataFreq.MIN1, cache={}))
+    assert not hasattr(FactorExpr, "_evaluate")
+    assert not hasattr(expression, "_evaluate")
 
 
 def test_cs_ordinal_rank_masks_ineligible_products_and_breaks_ties_by_product_key():

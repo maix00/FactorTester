@@ -32,8 +32,8 @@ if TYPE_CHECKING:
 class EvaluateContext(NamedTuple):
     """因子表达式求值所需的所有上下文参数。
 
-    Issue #2: 将 5 种 _evaluate() 签名变体统一为 ctx: EvaluateContext。
-    Run window is explicit: factor evaluation callers must pass start_dt/end_dt.
+    The Rust batch boundary receives the run window explicitly. Factor
+    operations are compiled as Alpha plans; only source leaves load host data.
     """
     products: Sequence['Product']
     freq: DataFreq
@@ -250,10 +250,6 @@ class FactorExpr(AlphaFactorExpr):
         _bump()
         return result
     
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        """求值：对给定品种集合和数据频率，计算因子值。"""
-        raise NotImplementedError
-
     @property
     def op_name(self) -> str:
         """表达式操作名，用于生成别名和 LaTeX。"""
