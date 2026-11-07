@@ -320,7 +320,7 @@ def _infer_expression(expr: Any, source_freq: Any | None, seen: set[int]) -> Tem
 def infer_factor_input_support(factor: Any) -> TemporalInference:
     """Describe factor input support while preserving the native warm-up result.
 
-    The resolver in ``run_window`` remains the behavior authority.  We call it
+    The factor-owned history resolver remains the behavior authority.  We call it
     for the concrete duration and use the structural walk only to distinguish a
     known zero-history leaf from an unresolved/dynamic window.
     """
@@ -331,7 +331,7 @@ def infer_factor_input_support(factor: Any) -> TemporalInference:
         source_freq = getattr(getattr(factor, "family", None), "_source_freq", None)
     structural = _infer_expression(expression, source_freq, set())
     try:
-        from tools.testers.backtest.modules.run_window import auto_warmup_window
+        from tools.factors.warmup import auto_warmup_window
 
         native = auto_warmup_window(factor)
     except Exception:
@@ -339,7 +339,7 @@ def infer_factor_input_support(factor: Any) -> TemporalInference:
     if native is not None:
         seconds = _as_seconds(native)
         if seconds is not None:
-            return TemporalInference(seconds, True, "run_window.auto_warmup_window", structural.notes)
+            return TemporalInference(seconds, True, "factors.warmup.auto_warmup_window", structural.notes)
     if structural.known:
         return TemporalInference(structural.seconds or 0.0, True, structural.source, structural.notes)
     return structural

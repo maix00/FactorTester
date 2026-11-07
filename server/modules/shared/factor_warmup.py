@@ -7,7 +7,7 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-from tools.testers.backtest.modules.run_window import (
+from tools.factors.warmup import (
     auto_warmup_window,
     parse_warmup_window,
 )

@@ -20,12 +20,19 @@ _ROOT = Path(__file__).resolve().parents[3]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from tools.factors.expr.rolling_mad import rolling_mad_batch
-from tools.factors.expr.rolling_regression import (
-    linear_metric,
-    rolling_linear_metric,
-)
-from tools.factors.expr.rolling_skew import rolling_skew_batch
+from tests.factors.alpha_rolling import batch_metric, linear_metric
+
+
+def rolling_mad_batch(frame, window, *, min_periods):
+    return batch_metric(frame, window, "rolling_mad", min_periods=min_periods, propagate_nan=False)
+
+
+def rolling_linear_metric(frame, window, metric):
+    return batch_metric(frame, window, metric, min_periods=max(3, window//2), propagate_nan=False)
+
+
+def rolling_skew_batch(frame, window):
+    return batch_metric(frame, window, "rolling_skew", min_periods=max(3, window//2), propagate_nan=False)
 
 
 def _measure(

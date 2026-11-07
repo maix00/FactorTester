@@ -198,15 +198,14 @@ def test_all_rolling_operators_enter_the_plan_without_a_whitelist():
     ]
     outputs = evaluate_rust_plan(expressions, _ctx(values))
     assert outputs is not None
-    from tools.factors.expr.rolling_statistics import apply_rolling_statistic
+    from tests.factors.alpha_rolling import linear_metric
     frame = pd.DataFrame({DataColumn.CLOSE.name: values})
     for output, op in zip(outputs, [
         'rolling_linreg_slope', 'rolling_linreg_r2',
         'rolling_linreg_tstat', 'rolling_linreg_resid_std',
     ], strict=True):
-        expected = apply_rolling_statistic(
-            op, frame, 20, min_periods=20,
-        ).to_numpy()[:, 0]
+        expected = np.array([linear_metric(values[max(0, row-19):row+1], op, 20)
+                             for row in range(len(frame))])
         np.testing.assert_allclose(
             output['A'].to_numpy(), expected, equal_nan=True, rtol=1e-9, atol=1e-10,
         )
@@ -233,7 +232,6 @@ def test_plan_supports_bar_since_with_bar_count_scope():
 
 def test_existing_tools_factor_can_emit_bridge_plan_json():
     from tools.factors.alpha_plan import alpha_plan_spec
-    from tools.factors import scope_bars
 
     close = ColumnRef(DataColumn.CLOSE)
     spec = alpha_plan_spec((close.rolling(5).mean() + 1.0))
@@ -379,7 +377,6 @@ def test_batch_250d_compiles_to_rust_session_rolling():
 
 
 def test_compat_plan_emits_scalar_truncation():
-    from tools.factors import window_bars
     from tools.factors.alpha_plan import alpha_plan_spec
 
     expression = ColumnRef(DataColumn.CLOSE).rolling(5).truncate(1, 3).mean()

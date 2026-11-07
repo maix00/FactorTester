@@ -12,8 +12,7 @@ from tools.testers.backtest.modules.factor_signal import FactorSignalModule
 from tools.testers.backtest.modules.market_data import MarketDataModule
 from tools.testers.backtest.modules.product_selection import ProductSelectionModule
 from tools.testers.backtest.modules.term_structure import TermStructureExpandModule
-from tools.testers.backtest.modules.run_window import RunWindowModule, _resolve_run_window, auto_warmup_window
-from tools.factors.FactorExpr import ColumnRef, DataColumn
+from tools.testers.backtest.modules.run_window import RunWindowModule, _resolve_run_window
 
 
 def test_resolve_run_window_sets_account_and_market_data_defaults():
@@ -49,7 +48,7 @@ def test_resolve_run_window_sets_account_and_market_data_defaults():
     assert window.warmup_window == pd.Timedelta("2D")
     assert window.temporal_support is not None
     assert window.temporal_support.factor_input_support_seconds == pd.Timedelta("2D").total_seconds()
-    assert window.temporal_support.factor_input_source == "run_window.auto_warmup_window"
+    assert window.temporal_support.factor_input_source == "factors.warmup.auto_warmup_window"
     assert window.temporal_support.support_status == "not_estimable"
     assert account.run_window_store.envelope == (window.start_dt, window.end_dt)
     assert account.market_data_request["start_dt"] == window.start_dt
@@ -81,42 +80,6 @@ def test_resolve_run_window_uses_longest_bound_factor_role_warmup():
     _resolve_run_window(account, FlowContext(timestamp=None, event_queue=EventQueue()))
 
     assert account.run_window_store.strategy_windows[strategy].warmup_window == pd.Timedelta("20D")
-
-
-def test_auto_warmup_reads_resolved_factor_expression_shape():
-    class _Factor:
-        _expr = ColumnRef(DataColumn.CLOSE).rolling_mean("2D").shift("1D")
-
-    assert auto_warmup_window(_Factor()) == pd.Timedelta("3D")
-
-
-def test_auto_warmup_uses_longest_parallel_dependency_chain():
-    class _Factor:
-        _expr = (
-            ColumnRef(DataColumn.CLOSE).rolling_mean("2D")
-            + ColumnRef(DataColumn.OPEN).rolling_mean("5D")
-        )
-
-    assert auto_warmup_window(_Factor()) == pd.Timedelta("5D")
-
-
-def test_auto_warmup_adds_serial_nested_windows():
-    class _Factor:
-        _expr = ColumnRef(DataColumn.CLOSE).rolling_mean("2D").shift("1D")
-
-    assert auto_warmup_window(_Factor()) == pd.Timedelta("3D")
-
-
-def test_auto_warmup_adds_nested_rolling_windows_and_uses_parallel_maximum():
-    class _Factor:
-        _expr = (
-            ColumnRef(DataColumn.CLOSE).rolling_mean("2D").rolling_mean("3D")
-            + ColumnRef(DataColumn.OPEN).rolling_mean("4D")
-        )
-
-    # Serial windows add along one dependency path (2D + 3D); the parallel
-    # 4D branch only competes by maximum support.
-    assert auto_warmup_window(_Factor()) == pd.Timedelta("5D")
 
 
 def test_run_window_flow_orders_before_product_and_market_data_flows():

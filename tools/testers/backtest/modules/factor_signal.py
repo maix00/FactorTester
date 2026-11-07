@@ -8,6 +8,8 @@ values up at SIGNAL events.
 
 from __future__ import annotations
 
+from tools.factors.warmup import auto_warmup_window, parse_warmup_window
+
 import inspect
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -39,24 +41,22 @@ from tools.testers.backtest.modules.market_data import (
 from tools.testers.backtest.modules.product_selection import ProductSelectionModule
 from tools.testers.backtest.modules.run_window import (
     RunWindowModule,
-    auto_warmup_window,
-    parse_warmup_window,
     run_window_envelope_for_strategies,
     run_window_key_for_config,
     strategy_run_window_datetimes,
     warmup_window_for_strategies,
     warmup_window_for_strategy,
 )
-from tools.testers.backtest.modules.run_window import (
+from tools.factors.warmup import (
     _expr_operands as _run_window_expr_operands,
 )
-from tools.testers.backtest.modules.run_window import (
+from tools.factors.warmup import (
     _expr_window_to_timedelta as _run_window_expr_window_to_timedelta,
 )
-from tools.testers.backtest.modules.run_window import (
+from tools.factors.warmup import (
     _infer_expr_warmup_window as _run_window_infer_expr_warmup_window,
 )
-from tools.testers.backtest.modules.run_window import (
+from tools.factors.warmup import (
     _max_timedelta as _run_window_max_timedelta,
 )
 from tools.testers.backtest.modules.time_index_lookup import (
