@@ -116,16 +116,16 @@ def test_json_response_stays_plain_without_accept_encoding():
 def test_static_module_is_gzipped_and_keeps_its_cache_policy():
     from server.manager.web.assets import web_app_asset_versions
 
-    version = web_app_asset_versions()["compat-static/core/icons.js"]
+    version = web_app_asset_versions()["compat-static/core/module-loader.js"]
     handler = _StaticHandler("gzip")
     assert handler._get_entry_routes(urlparse(
-        f"/compat-static/core/icons.js?v={version}"
+        f"/compat-static/core/module-loader.js?v={version}"
     ))
     assert handler.status == 200
     assert handler.header("Content-Encoding") == "gzip"
     assert handler.header("Cache-Control") == "public, max-age=31536000, immutable"
     body = gzip.decompress(handler.wfile.getvalue())
-    assert b"FTIcons" in body or b"function" in body
+    assert b"FTStaticLoader" in body
 
 
 def test_react_shell_is_not_cached_and_has_the_app_entry():

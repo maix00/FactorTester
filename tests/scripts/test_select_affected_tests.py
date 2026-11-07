@@ -209,6 +209,15 @@ def test_retired_frontend_and_app_assets_select_retirement_contract_tests():
     }
 
 
+def test_legacy_web_compat_removals_select_asset_delivery_contracts():
+    assert selector.select({
+        "static/vendor/legacy-web-compat/core/icons.js",
+    }) == (
+        "SCOPED",
+        ["tests/server/test_asset_bundles.py", "tests/server/test_response_compression.py"],
+    )
+
+
 def test_nautilus_run_spec_and_bundle_source_select_focused_tests():
     mode, targets = selector.select({
         "server/services/nautilus_bridge/config.py",

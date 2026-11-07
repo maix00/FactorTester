@@ -780,6 +780,10 @@ PREFIX_PATH_TESTS = {
         "tests/server/test_asset_bundles.py",
         "tests/release/test_configuration_editor_frontend.py",
     ),
+    "static/vendor/legacy-web-compat/": (
+        "tests/server/test_asset_bundles.py",
+        "tests/server/test_response_compression.py",
+    ),
     "tools/testers/backtest/engines/factors/": (
         "tests/factors/test_factor_expr_incremental.py",
         "tests/factors/test_groupby_scope_derived_missing.py",

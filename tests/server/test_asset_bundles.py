@@ -81,6 +81,7 @@ def test_only_react_and_explicit_compatibility_assets_are_readable():
         "vendor/web-app/desktop.js",
         "base.css",
         "compat-static/core/module-loader.js",
+        "compat-static/core/shared-ui.js",
         "compat-static/profile/agent-chat.js",
         "compat-static/module-manifest.json",
         "vendor/chart-workbench/chart-workbench.js",
@@ -100,6 +101,15 @@ def test_only_react_and_explicit_compatibility_assets_are_readable():
         "compat-static/../../research.html",
         "compat-static/test-modules/factor-evaluation/results/model.js",
         "compat-static/core/price-chart.js",
+        "compat-static/app/route-presentation.js",
+        "compat-static/core/factor-param-contract.js",
+        "compat-static/core/help-launcher.js",
+        "compat-static/core/highcharts-range-loader.js",
+        "compat-static/core/hover-tooltip.js",
+        "compat-static/core/i18n.js",
+        "compat-static/core/icons.js",
+        "compat-static/core/page-state.js",
+        "compat-static/core/test-type-registry.js",
         "vendor/web-app/source-map.js",
         "vendor/web-app/artifact-frame.html",
         "vendor/bootstrap/bootstrap.bundle.min.js",
@@ -114,6 +124,13 @@ def test_only_react_and_explicit_compatibility_assets_are_readable():
             web_app_static_file(relative)
     versions = assets.web_app_asset_versions()
     assert not any(name.startswith("vendor/xpert-chatkit/") for name in versions)
+
+
+def test_legacy_chat_compatibility_loads_only_the_shared_ui_core():
+    manifest, _content_type = web_app_static_file("compat-static/module-manifest.json")
+    value = json.loads(manifest)
+    assert value["groups"]["core"] == ["core/shared-ui.js"]
+    assert value["group_dependencies"]["profile-agent-chat"] == ["core"]
 
 
 def test_app_static_route_compresses_exact_version_and_revalidates_other_requests():
