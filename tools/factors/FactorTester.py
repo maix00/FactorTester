@@ -123,7 +123,6 @@ class FactorTester(UniqueNameObject):
     selection_source_type = _forward("selection_source_type")
     selection_source_key = _forward("selection_source_key")
     product_selection = _forward("product_selection")
-    account = _forward("account")
     _page_uuid = _forward("_page_uuid")
 
     def __new__(cls, alias: Optional[str] = None, *args, user=None, **kwargs):

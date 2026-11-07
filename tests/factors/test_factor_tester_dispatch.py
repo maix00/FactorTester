@@ -57,10 +57,7 @@ def test_backtest_dispatch_cannot_fall_back_to_factor_tester_executor():
         tester.dispatch("backtest")
 
 
-def test_account_slot_defaults_to_none_and_is_settable():
+def test_factor_tester_no_longer_exposes_legacy_account_state():
     tester = _tester()
-    assert tester.account is None
-    sentinel = object()
-    tester.account = sentinel
-    assert tester.account is sentinel
-    assert tester.state.account is sentinel
+    assert not hasattr(tester, "account")
+    assert not hasattr(tester.state, "account")
