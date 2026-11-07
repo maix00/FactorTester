@@ -50,7 +50,7 @@ from tools.factors.tester_calc.single_factor_test.group.detail import (
     _build_product_fee_rates,
     _display_with_fee as _display_product_with_fee,
 )
-from tools.factors.tester_calc.single_factor_test.group.metadata import GROUP_TEST_PHASES, GROUP_TEST_METRICS_META
+from tools.factors.tester_calc.single_factor_test.group.metadata import GROUP_TEST_METRICS_META
 from tools.factors.tester_calc.single_factor_test.group.monotonicity import build_group_ranking_detail
 from tools.factors.tester_calc.single_factor_test.group.research_run.projection import (
     serialize_event_execution as _serialize_event_execution,
