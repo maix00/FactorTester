@@ -32,7 +32,6 @@ if FACTOR_WORKSPACE:
     from .operands import OperandExpr
     from .rolling import (
         RollingExpr,
-        RollingOp,
         WindowBarsExpr,
         _resolve_windows,
         window_bars,

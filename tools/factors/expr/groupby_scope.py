@@ -137,7 +137,7 @@ class GroupByScopeExpr(FactorExpr):
 class GroupByScopeOp(OperandExpr):
     """One aggregation over a scope partition.
 
-    ``operands`` mirrors ``RollingOp``: ``(scope, *data, [trunc_start], [trunc_end])``
+    ``operands`` mirrors the rolling adapter: ``(scope, *data, [trunc_start], [trunc_end])``
     so the structural key and the identity serialization stay consistent with the
     rest of the expression layer.
     """

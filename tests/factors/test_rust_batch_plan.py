@@ -171,11 +171,11 @@ def test_public_evaluate_never_falls_back_to_python_factor_math():
 def test_public_evaluate_compiles_supported_factor_math_to_rust(monkeypatch):
     import pytest
 
-    from tools.factors.expr.rolling import RollingOp
+    from tools.factors.adapters.rolling import RollingExprAdapter
 
     expression = ColumnRef(DataColumn.CLOSE).rolling(3).mean()
     monkeypatch.setattr(
-        RollingOp, "_evaluate",
+        RollingExprAdapter, "_evaluate",
         lambda *_args, **_kwargs: pytest.fail("Python factor math was invoked"),
     )
     values = np.arange(8, dtype=float)
@@ -243,13 +243,13 @@ def test_existing_tools_factor_can_emit_bridge_plan_json():
 def test_bridge_plan_preserves_both_inputs_of_rolling_pair_operators():
     from tools.factors.alpha_plan import alpha_plan_spec
     from tools.factors.expr.leaf import ConstExpr
-    from tools.factors.expr.rolling import RollingOp
+    from tools.factors.adapters.rolling import RollingExprAdapter
 
     close = ColumnRef(DataColumn.CLOSE)
     opening = ColumnRef(DataColumn.OPEN)
     expressions = (
         close.rolling_corr(opening, 5),
-        RollingOp("rolling_cov", ConstExpr(5), close, opening),
+        RollingExprAdapter("rolling_cov", ConstExpr(5), close, opening),
     )
 
     for expression, operation in zip(expressions, ("corr", "cov"), strict=True):

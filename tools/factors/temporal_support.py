@@ -268,7 +268,7 @@ def _infer_expression(expr: Any, source_freq: Any | None, seen: set[int]) -> Tem
         return TemporalInference(None, False, "unknown", (f"unresolved {cls_name}",))
 
     raw_operands = _operands(expr)
-    if cls_name == "RollingOp":
+    if cls_name == "RollingExprAdapter":
         window = _window_seconds(getattr(expr, "window", None), source_freq)
         if window is None:
             return TemporalInference(None, False, "unknown", ("rolling window is not concrete",))

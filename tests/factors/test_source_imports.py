@@ -49,3 +49,11 @@ def test_bare_legacy_module_import_is_rejected_with_migration_guidance() -> None
 def test_cross_sectional_implementation_lives_outside_expr_package() -> None:
     assert importlib.util.find_spec("tools.factors.expr.cross_sectional") is None
     assert importlib.util.find_spec("tools.factors.adapters.cross_sectional") is not None
+
+
+def test_rolling_implementation_lives_in_alpha_adapter_layer() -> None:
+    from tools.factors import expr
+    from tools.factors.expr import rolling
+
+    assert not hasattr(expr, "RollingOp")
+    assert not hasattr(rolling, "RollingOp")

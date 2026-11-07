@@ -27,18 +27,19 @@ from tools.factors.expr import (
     EvaluateContext,
     FactorExpr,
     ParamRef,
-    RollingOp,
     SignalAlign,
     where,
 )
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
+from tools.factors.adapters.rolling import RollingExprAdapter
 from tools.parameters import FactorParam, WindowParam
 
 
 def _expr(seed: int = 1):
     base = ColumnRef(DataColumn.CLOSE)
     shifted = HostShiftOp("shift", ConstExpr(1), base)
-    rolled = RollingOp("rolling_mean", ConstExpr(5), shifted)
+    rolled = RollingExprAdapter("rolling_mean", ConstExpr(5), shifted)
+    assert rolled._structural_key()[0] == "RollingOp"
     return rolled if seed == 1 else HostCompositeExpr("mul", rolled, ConstExpr(seed))
 
 
@@ -480,7 +481,7 @@ def test_cs_ordinal_rank_ascending_orders_lowest_eligible_product_first():
 def test_one_bar_normalized_time_center_is_neutral_on_observed_values():
     values = pd.DataFrame({"A": [4.0, float("nan")], "B": [2.0, 3.0]})
 
-    result = RollingOp("rolling_argmin", ConstExpr(1), _FrameExpr(values)).evaluate(
+    result = RollingExprAdapter("rolling_argmin", ConstExpr(1), _FrameExpr(values)).evaluate(
         ctx=EvaluateContext(products=["A", "B"], freq=DataFreq.MIN1, cache={})
     )
 

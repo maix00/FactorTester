@@ -9,7 +9,7 @@ cycle.
 
 Serial operators add support (``shift(2, rolling(5, x))`` needs 7 units), while
 parallel/pointwise operators take the maximum support of their children.  A
-``RollingOp`` only traverses its data operands; its window and truncation
+The rolling adapter only traverses its data operands; its window and truncation
 parameters are configuration, not data history.
 """
 
@@ -94,7 +94,7 @@ def infer_lookback_contract(
             return memo[key]
 
         cls_name = type(expr).__name__
-        if cls_name == "RollingOp":
+        if cls_name == "RollingExprAdapter":
             operands = _operands(expr)
             data_start = int(getattr(expr, "_data_start", 1))
             n_data = int(getattr(expr, "_n_data", max(0, len(operands) - data_start)))

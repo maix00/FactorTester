@@ -27,7 +27,8 @@ from tools.factors.expr.leaf import (
     CategoryBoolRef, ColumnAdjustmentExpr, ColumnRef, ConstExpr,
 )
 from tools.factors.expr.lookback_scope import BarCountScope, SessionScope, TradingDayScope
-from tools.factors.expr.rolling import IntervalBarsExpr, RollingOp, WindowBarsExpr, _resolve_windows
+from tools.factors.expr.rolling import IntervalBarsExpr, WindowBarsExpr, _resolve_windows
+from tools.factors.adapters.rolling import RollingExprAdapter
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.expr.term_structure import TermStructureOp
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
@@ -268,7 +269,7 @@ def alpha_plan_spec(
             if not common:
                 return None
             node = {"kind": "const", "value": float(count)}
-        elif isinstance(expr, RollingOp):
+        elif isinstance(expr, RollingExprAdapter):
             if expr._n_data == 2:
                 if expr.op not in {"rolling_corr", "rolling_cov"}:
                     return None

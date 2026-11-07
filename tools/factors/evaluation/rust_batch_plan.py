@@ -21,7 +21,8 @@ from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnAdjustmentExpr, ColumnRef, ConstExpr, CategoryBoolRef
 from tools.factors.adapters.composite import CompositeExpr as HostCompositeExpr
-from tools.factors.expr.rolling import RollingOp, WindowBarsExpr, IntervalBarsExpr, _resolve_windows
+from tools.factors.expr.rolling import WindowBarsExpr, IntervalBarsExpr, _resolve_windows
+from tools.factors.adapters.rolling import RollingExprAdapter
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.expr.groupby_scope import GroupByScopeOp
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
@@ -466,9 +467,9 @@ class _PlanBuilder:
             result = self.term(expr)
         elif isinstance(expr,(BarSinceOp,BarDistanceOp)):
             result=self.search(expr)
-        elif isinstance(expr, (RollingOp, GroupByScopeOp)):
+        elif isinstance(expr, (RollingExprAdapter, GroupByScopeOp)):
             children = [self.build(c) for c in expr.operands[expr._data_start:expr._data_start + expr._n_data]]
-            dynamic_truncation = isinstance(expr, RollingOp) and any(
+            dynamic_truncation = isinstance(expr, RollingExprAdapter) and any(
                 boundary is not None and not (
                     isinstance(boundary, ConstExpr)
                     and isinstance(boundary.value, int)
@@ -494,7 +495,7 @@ class _PlanBuilder:
             truncation_refs = all_children[len(children):]
             session_window = False
             compiled_window = False
-            if isinstance(expr, RollingOp):
+            if isinstance(expr, RollingExprAdapter):
                 timeline = getattr(self.ctx, "panel_timeline", None)
                 window = expr.window.window if isinstance(expr.window, WindowBarsExpr) else expr.window
                 value = window.value if isinstance(window, ConstExpr) else None
@@ -519,7 +520,7 @@ class _PlanBuilder:
                 elif (duration is not None and duration >= pd.Timedelta(days=1)
                       and timeline is None and isinstance(expr.window, WindowBarsExpr)):
                     raise TypeError('trading-day rolling requires panel timeline')
-            if isinstance(expr, RollingOp) and not session_window:
+            if isinstance(expr, RollingExprAdapter) and not session_window:
                 if not isinstance(expr.window, ConstExpr):
                     if not isinstance(expr.window, WindowBarsExpr) or not isinstance(expr.window.window, ConstExpr):
                         raise TypeError('rolling window must resolve to a constant')
@@ -601,7 +602,7 @@ class _PlanBuilder:
                     )
                     result = _Ref(index, grid, signal, False, children[0].columns)
                 else:
-                    result = self.add(('rolling:' if isinstance(expr, RollingOp) else 'scope:') + expr.op.removeprefix('rolling_'),
+                    result = self.add(('rolling:' if isinstance(expr, RollingExprAdapter) else 'scope:') + expr.op.removeprefix('rolling_'),
                                       children, params, grid=grid, signal=signal, columns=children[0].columns)
         elif isinstance(expr, CrossSectionalExprAdapter):
             children = [self.build(c) for c in expr.operands]
@@ -780,7 +781,7 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, RollingOp, WindowBarsExpr, IntervalBarsExpr, HostCompositeExpr, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
+_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, RollingExprAdapter, WindowBarsExpr, IntervalBarsExpr, HostCompositeExpr, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
                    GroupByScopeOp, BarSinceOp, BarDistanceOp, CrossSectionalExprAdapter,
                    SignalAlign, CategoryBoolRef, MatchValueRef, ScopeLengthDefault,
                    TermStructureOp)

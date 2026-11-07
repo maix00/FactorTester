@@ -235,7 +235,6 @@ AUTHOR_SDK_MODULES = (
             "    def argmin_raw(self) -> FactorExpr: ...\n"
             "    def corr(self, other: Any) -> FactorExpr: ...\n"
             "    def cov(self, other: Any) -> FactorExpr: ...\n"
-            "RollingOp: TypeAlias = FactorExpr\n"
         ),
     ),
     AuthorSdkModule(

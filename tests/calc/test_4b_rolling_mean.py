@@ -37,7 +37,8 @@ from tools.factors.expr import ColumnRef, EvaluateContext
 from tools.factors.FactorFamily import FactorFamily
 from tools.factors.FactorTester import FactorTester
 from tools.factors.expr.leaf import ConstExpr
-from tools.factors.expr.rolling import RollingOp, _resolve_windows
+from tools.factors.adapters.rolling import RollingExprAdapter
+from tools.factors.expr.rolling import _resolve_windows
 
 from tests.calc import (
     HEADER_FILL,
@@ -284,7 +285,7 @@ def _backend_rolling_mean(product: CNFutures, window_val, times: list) -> pd.Ser
     factor.evaluate([product], start_dt=start_dt, end_dt=end_dt)
 
     col_ref = ColumnRef(DataColumn.OPEN_ADJUSTED)
-    rolling_expr = RollingOp('rolling_mean', ConstExpr(window_val), col_ref)
+    rolling_expr = RollingExprAdapter('rolling_mean', ConstExpr(window_val), col_ref)
 
     freq = DataFreq('1min')
     ctx = EvaluateContext(products=[product], freq=freq)

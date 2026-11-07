@@ -603,7 +603,7 @@ class ParamRef(FactorExpr, AlphaParamRef):
 
     支持的类型：
       - DataColumnParam: 值会被 rectify 为 DataColumn 后用于列查找
-      - WindowParam: 值作为窗口参数传入 RollingOp
+      - WindowParam: 值作为窗口参数传入 Alpha rolling 节点
       - 任意 Parameter: 值直接作为标量参与表达式计算
     """
 

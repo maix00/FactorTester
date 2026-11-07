@@ -12,7 +12,6 @@ from tools.factors.expr import (
     ColumnRef,
     ConstExpr,
     EvaluateContext,
-    RollingOp,
     SignalAlign,
     bar_since,
     scope_bars,
@@ -29,6 +28,7 @@ from tools.factors.expr import (
     term_spread,
 )
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
+from tools.factors.adapters.rolling import RollingExprAdapter
 from tools.factors.expr.timeline import build_panel_timeline
 from tools.parameters import WindowParam
 from tools.products.AdjustableTermStructure import (
@@ -579,7 +579,7 @@ def _live_term_eval(expr, products: tuple[_TermProduct, ...], index: pd.Index) -
         ColumnRef(DataColumn.CLOSE).rolling_mean(3),
         ColumnRef(DataColumn.CLOSE).rolling_ema(3),
         ColumnRef(DataColumn.CLOSE).rolling_corr(ColumnRef(DataColumn.OPEN), 3),
-        RollingOp("rolling_cov", ConstExpr(3), ColumnRef(DataColumn.CLOSE), ColumnRef(DataColumn.OPEN)),
+        RollingExprAdapter("rolling_cov", ConstExpr(3), ColumnRef(DataColumn.CLOSE), ColumnRef(DataColumn.OPEN)),
         ColumnRef(DataColumn.CLOSE).cs_rank(),
         ColumnRef(DataColumn.CLOSE).cs_rank(
             mask=ColumnRef(DataColumn.OPEN) > ConstExpr(15.0),
@@ -615,7 +615,7 @@ def test_incremental_factor_replay_matches_batch_evaluate_for_product_shaped_ops
         ColumnRef(DataColumn.CLOSE).rolling_sum(3),
         ColumnRef(DataColumn.CLOSE).rolling_skew(3),
         ColumnRef(DataColumn.CLOSE).rolling_argmax(3),
-        RollingOp("rolling_argmin_raw", ConstExpr(3), ColumnRef(DataColumn.CLOSE)),
+        RollingExprAdapter("rolling_argmin_raw", ConstExpr(3), ColumnRef(DataColumn.CLOSE)),
     ],
 )
 def test_incremental_numpy_rolling_kernels_match_batch(expr):
