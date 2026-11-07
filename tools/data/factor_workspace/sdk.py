@@ -180,6 +180,7 @@ AUTHOR_SDK_MODULES = (
             "# pyright: reportIncompatibleMethodOverride=false\n"
             "import pandas as pd\n"
             "from typing import Optional, TypeAlias, Union\n"
+            "class ExpressionAnnotations: ...\n"
             "from tools.parameters import Parameter\n"
         ),
         footer=(
