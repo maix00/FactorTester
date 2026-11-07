@@ -130,10 +130,8 @@ def test_trade_research_bar_search_nodes_are_alpha_owned():
     assert distance.include_current is False
     assert since._structural_key()[0] == "BarSinceOp"
     assert distance._structural_key()[0] == "BarDistanceOp"
-    from tools.factors.evaluation.rust_incremental import _contains_alpha_source_adapter
-
     nested = CompositeExprAdapter("add", distance, ConstExpr(1))
-    assert not _contains_alpha_source_adapter(nested)
+    assert isinstance(nested, AlphaFactorExpr)
 
 
 def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback(monkeypatch):
@@ -180,28 +178,33 @@ def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback(monkeypat
     assert combined["nodes"][combined["outputs"][0]]["kind"] == "search"
 
 
-def test_trade_research_signal_align_is_alpha_owned_and_bridge_compiles_gap_in_rust():
+def test_trade_research_signal_align_is_alpha_owned_and_compiles_gap_in_rust(monkeypatch):
     from tools.factors.adapters.signal_align import SignalAlign
     from tools.factors.evaluation.rust_incremental import (
-        _contains_alpha_source_adapter,
         shared_factor_plan_spec,
     )
 
     expression = SignalAlign(
-        ColumnRef(DataColumn.CLOSE), "2m",
+        ColumnRef(DataColumn.CLOSE_ADJUSTED), "2m",
         end_session_skip=True, end_session_gap=pd.Timedelta("3h"),
     )
     assert isinstance(expression, AlphaSignalAlign)
-    assert _contains_alpha_source_adapter(expression)
     assert expression.gap_ns == 10_800_000_000_000
     assert expression._structural_key()[0] == "alpha.factor.CompositeExpr"
 
+    monkeypatch.setattr(
+        "tools.factors.alpha_plan.alpha_plan_spec",
+        lambda *args, **kwargs: pytest.fail("host plan serializer was used"),
+    )
     combined, _ = shared_factor_plan_spec(
         {"signal": expression}, ("A",), source_freq=DataFreq.MIN1,
     )
     signal = combined["nodes"][combined["outputs"][0]]
     assert signal["kind"] == "signal"
     assert signal["gap_ns"] == 10_800_000_000_000
+    assert signal["observed_period"] == 2
+    assert combined["columns"] == [DataColumn.CLOSE.name]
+    assert combined["adjustment_operators"][0]["price_basis"] == "previous_trading_day_close"
 
 
 def test_semantic_fingerprint_is_stable_and_normalizes_symmetric_operands():

@@ -6,6 +6,7 @@ from typing import Any
 
 import pandas as pd
 from alpha.factor import SignalAlign as AlphaSignalAlign
+from alpha.factor.annotations import copy_annotation
 
 from tools.factors.expr.core import FactorExpr
 
@@ -15,9 +16,6 @@ class SignalAlign(FactorExpr, AlphaSignalAlign):
 
     op = "SIGNAL_ALIGN"
     _presentation_kind = "SignalAlign"
-    # Alpha owns the expression node and operator semantics. The bridge still
-    # resolves this node's child through TradeResearch's source-column map.
-    _alpha_source_adapter = True
 
     def __init__(
         self,
@@ -54,6 +52,21 @@ class SignalAlign(FactorExpr, AlphaSignalAlign):
         # renders as $F in factor LaTeX; keep that presentation identity.
         if signal_freq is None:
             self.signal_freq = None
+
+    def resolve(self, param_values: dict | None = None, *args, **kwargs) -> FactorExpr:
+        resolved = SignalAlign(
+            self.child.resolve(param_values=param_values, *args, **kwargs),
+            self.signal_freq,
+            scope=self.scope,
+            basepoint=self.basepoint,
+            scope_anchor=self.scope_anchor,
+            daily_basepoint=self.daily_basepoint,
+            end_session_skip=self.end_session_skip,
+            end_session_gap=self.end_session_gap,
+            include_current=self.include_current,
+            partial=self.partial,
+        )
+        return copy_annotation(self, resolved)
 
     @property
     def operands(self) -> tuple[FactorExpr, ...]:
