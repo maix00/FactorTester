@@ -4,9 +4,16 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from alpha.factor import ColumnRef, ContinuousAdjustmentOperator, SignalAlign, adjust_column
 
 from server.services.nautilus_bridge import strategy_backtest
-from tools.factors.expr import CLOSE
+from tools.data.types import DataColumn
+
+CLOSE_RAW = ColumnRef(DataColumn.CLOSE)
+CLOSE = adjust_column(
+    CLOSE_RAW, ContinuousAdjustmentOperator(), direction="forward",
+    ratio_numerator=CLOSE_RAW, ratio_denominator=CLOSE_RAW,
+)
 
 
 def test_cross_sectional_screen_policy_is_frozen_in_native_rule():
@@ -77,7 +84,7 @@ def test_cross_sectional_screen_policy_rejects_invalid_bounds(rule, lower, upper
         CrossSectionalGroup(2, 1, rule, lower, upper)
 
 
-def test_frozen_catalog_frequency_drives_time_window_compilation():
+def test_alpha_plan_preserves_explicit_source_bar_window():
     def opened(*bar_types):
         return {str(i): (None, None, {"bar_type": bar_type}, None)
                 for i, bar_type in enumerate(bar_types)}
@@ -86,10 +93,10 @@ def test_frozen_catalog_frequency_drives_time_window_compilation():
     thirty_minutes = "T2403.CFFEX-30-MINUTE-LAST-EXTERNAL"
     frequency = strategy_backtest._source_frequency(opened(thirty_minutes))
     spec, _ = strategy_backtest._compile_frozen_roots(
-        {"factor": CLOSE.rolling("1h").mean()}, ("T",), None,
+        {"factor": CLOSE.rolling(60).mean()}, ("T",), None,
         source_freq=frequency,
     )
-    assert next(node for node in spec["nodes"] if node["kind"] == "rolling")["window"] == 2
+    assert next(node for node in spec["nodes"] if node["kind"] == "rolling")["window"] == 60
     daily = strategy_backtest._source_frequency(opened("T2403.CFFEX-1-DAY-LAST-EXTERNAL"))
     assert daily == strategy_backtest.DataFreq.DAY1
     with pytest.raises(ValueError, match="single positive Bar frequency"):
@@ -141,13 +148,13 @@ def test_strategy_replay_uses_frozen_catalog_frequency_before_compilation(monkey
     original = strategy_backtest._compile_frozen_roots
     def check_compile(expressions, products, calendar, **kwargs):
         spec, _ = original(expressions, products, calendar, **kwargs)
-        assert next(node for node in spec["nodes"] if node["kind"] == "rolling")["window"] == 2
+        assert next(node for node in spec["nodes"] if node["kind"] == "rolling")["window"] == 60
         raise StopAfterCompilation
     monkeypatch.setattr(strategy_backtest, "_compile_frozen_roots", check_compile)
     with pytest.raises(StopAfterCompilation):
         strategy_backtest.run_strategy_families_replay(
             inputs={"T": object()}, output_dir=tmp_path,
-            strategies=[{"strategy_id": "s", "factor_bindings": {"signal": CLOSE.rolling("1h").mean()},
+            strategies=[{"strategy_id": "s", "factor_bindings": {"signal": CLOSE.rolling(60).mean()},
                          "factor_refs": {"signal": "factor:v2:" + "a" * 43},
                          "family": ThresholdState(1, 0)}],
         )
@@ -427,25 +434,17 @@ def test_overlapping_netting_targets_fail_before_engine_construction(monkeypatch
         strategy_backtest._build_strategy_family_engine(plan,[instrument],by_strategy={'A':[instrument],'B':[instrument]})
 
 
-def test_real_transient_frozen_family_duration_window_compiles_to_shared_native_plan():
-    from tests.server.test_factor_param_resolver import _frozen_probe
-    from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
-    from tools.factors.alpha_plan import alpha_plan_spec
-    from tools.data.types import DataFreq
-    source="""from tools.factors import FactorFamily
-from tools.data.types import DataColumn
-from tools.factors.FactorExpr import ColumnRef
-from tools.factors.expr.signal_align import SignalAlign
-class VersionProbe(FactorFamily):
-    signal_freq='30m'
-    @staticmethod
-    def factor_expr():
-        return SignalAlign(ColumnRef(DataColumn.CLOSE).rolling('20m').mean(),'30m')
-"""
-    frozen={**_frozen_probe(source),'source_kind':'transient','source_code':source,'temporary':True}
-    factor=RunFactorResolver(owner='alice',frozen_factors=[frozen]).resolve(factor_ref=frozen['ref'])
-    spec=alpha_plan_spec(factor.expr,source_freq=DataFreq.MIN1,products=('T','TL'))
+def test_alpha_family_bar_window_compiles_to_native_plan():
+    from alpha.factor import FactorFamily
+    from alpha.factor.spec import to_plan_spec
+    class VersionProbe(FactorFamily):
+        @staticmethod
+        def factor_expr():
+            return SignalAlign(ColumnRef(DataColumn.CLOSE).rolling(20).mean(), '30m')
+
+    factor = VersionProbe.get_factor(owner_ref='principal:alice')
+    spec=to_plan_spec([factor.expression],products=('T','TL'))
     assert spec is not None
     rolling=[x for x in spec['nodes'] if x['kind']=='rolling']
     assert len(rolling)==1 and rolling[0]['window']==20
-    assert len([x for x in spec['nodes'] if x['kind']=='signal'])==2
+    assert len([x for x in spec['nodes'] if x['kind']=='signal'])==1

@@ -224,7 +224,7 @@ def _native_signal_bar_inputs(
     stream_count = len(operators) + 1
 
     from tools.data.types import DataColumnRef
-    from tools.factors.alpha_plan import _bundle_adjustment_policy_matches
+    from alpha.factor import bundle_adjustment_policy_matches
 
     def canonical_source_ref(value: object) -> str:
         text = str(value or "").strip()
@@ -268,7 +268,7 @@ def _native_signal_bar_inputs(
                 matched_source_columns[index] = True
                 reuse_policy = reuse_policies[index]
                 if reuse_policy is not None:
-                    if not _bundle_adjustment_policy_matches(reuse_policy, reference):
+                    if not bundle_adjustment_policy_matches(reuse_policy, reference):
                         raise ValueError(
                             "precomputed Bundle column does not match its factor adjustment operator"
                         )

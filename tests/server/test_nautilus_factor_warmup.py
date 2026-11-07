@@ -52,17 +52,15 @@ def test_calendar_history_is_checked_before_engine_and_formal_window_is_distinct
 
 def test_alpha_history_requirement_is_derived_before_source_staging():
     import pandas as pd
+    from alpha.factor import ColumnRef
     from tools.data.types import DataColumn, DataFreq
-    from tools.factors.expr.leaf import ColumnRef
 
-    expression = ColumnRef(DataColumn.CLOSE).rolling(5).mean().rolling(
-        pd.Timedelta(days=2),
-    ).max()
+    expression = ColumnRef(DataColumn.CLOSE).rolling(5).mean().rolling(10).max()
     requirement = derive_catalog_history_requirement(
         (expression,), source_freq=DataFreq.MIN1, products=("T",),
     )
     assert requirement["combined"] == {
-        "source_bars": 4, "trading_days": 2, "elapsed_ns": 0,
+        "source_bars": 13, "trading_days": 0, "elapsed_ns": 0,
         "full_partitions": 0, "blockers": [],
     }
 

@@ -3,7 +3,15 @@ from __future__ import annotations
 import json
 
 import pytest
-from alpha.factor import term_spread as alpha_term_spread
+from alpha.factor import (
+    ColumnRef as AlphaColumnRef,
+    ContinuousAdjustmentOperator,
+    SignalAlign,
+    adjust_column,
+    bar_since,
+    scope_bars,
+    term_spread as alpha_term_spread,
+)
 
 from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_bridge_backtest_runner import ROOT, _real_catalog
@@ -11,8 +19,14 @@ from server.services.nautilus_bridge.strategy_backtest import (
     _family_rule, _native_signal_bar_inputs, run_strategy_family_replay,
 )
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup, ThresholdState
-from tools.data.types import DataColumnRef
-from tools.factors.expr import CLOSE, CLOSE_RAW, OPEN_RAW
+from tools.data.types import DataColumn, DataColumnRef
+
+CLOSE_RAW = AlphaColumnRef(DataColumn.CLOSE)
+OPEN_RAW = AlphaColumnRef(DataColumn.OPEN)
+CLOSE = adjust_column(
+    CLOSE_RAW, ContinuousAdjustmentOperator(), direction="forward",
+    ratio_numerator=CLOSE_RAW, ratio_denominator=CLOSE_RAW,
+)
 
 
 def _semantic_fills(path):
@@ -1096,82 +1110,61 @@ def test_frozen_daily_signal_schedule_has_exact_event_freshness_in_both_modes(tm
 
 
 @pytest.mark.parametrize("operation", ["corr", "cov"])
-def test_alpha_vendor_factor_graph_matches_legacy_bridge_and_both_native_modes(
+def test_alpha_vendor_factor_graph_matches_both_native_modes(
     tmp_path, operation,
 ):
     """Alpha-owned plans and the compatibility graph share one native contract."""
     require_nautilus()
-    from alpha.factor import ColumnRef as AlphaColumnRef
-
     (tmp_path / "alpha-source").mkdir()
     source = _real_catalog(tmp_path / "alpha-source", count=8)
-    legacy = getattr(CLOSE_RAW.rolling(3).semantics(min_periods=2), operation)(OPEN_RAW)
-    alpha_close = AlphaColumnRef("CLOSE")
-    alpha_open = AlphaColumnRef("OPEN")
-    alpha_expression = getattr(
-        alpha_close.rolling(3).semantics(min_periods=2), operation,
-    )(alpha_open)
+    expression = getattr(
+        CLOSE_RAW.rolling(3).semantics(min_periods=2), operation,
+    )(OPEN_RAW)
     outcomes = {}
-    for graph_name, expression in (("legacy", legacy), ("alpha", alpha_expression)):
-        for mode in ("incremental", "precomputed"):
-            trace = tmp_path / f"{operation}-{graph_name}-{mode}.jsonl"
-            result = run_strategy_family_replay(
-                inputs={"T": source}, factor_bindings={"signal": expression},
-                factor_refs={"signal": "factor:v2:" + ("f" if operation == "corr" else "e") * 43},
-                family=ThresholdState(entry=0.0, exit=0.0, side_mode="long_only"),
-                output_dir=tmp_path / f"{operation}-{graph_name}-{mode}-reports",
-                max_bars=8, batch_minutes=3, factor_mode=mode, trace_path=trace,
-            )
-            outcomes[(graph_name, mode)] = (
-                result, trace.read_text(encoding="utf-8"),
-            )
+    for mode in ("incremental", "precomputed"):
+        trace = tmp_path / f"{operation}-{mode}.jsonl"
+        result = run_strategy_family_replay(
+            inputs={"T": source}, factor_bindings={"signal": expression},
+            factor_refs={"signal": "factor:v2:" + ("f" if operation == "corr" else "e") * 43},
+            family=ThresholdState(entry=0.0, exit=0.0, side_mode="long_only"),
+            output_dir=tmp_path / f"{operation}-{mode}-reports",
+            max_bars=8, batch_minutes=3, factor_mode=mode, trace_path=trace,
+        )
+        outcomes[mode] = (result, trace.read_text(encoding="utf-8"))
 
-    assert outcomes[("legacy", "incremental")][1] == outcomes[("alpha", "incremental")][1]
-    assert outcomes[("legacy", "precomputed")][1] == outcomes[("alpha", "precomputed")][1]
-    assert outcomes[("alpha", "incremental")][1] == outcomes[("alpha", "precomputed")][1]
-    for graph_name in ("legacy", "alpha"):
-        incremental = outcomes[(graph_name, "incremental")][0]
-        precomputed = outcomes[(graph_name, "precomputed")][0]
-        assert incremental["python_factor_bar_callbacks"] == 0
-        assert precomputed["python_factor_bar_callbacks"] == 0
-        assert incremental["factor_precompute_passes"] == 0
-        assert precomputed["factor_precompute_passes"] == 1
-        assert precomputed["precomputed_factor_rows"] == 8
+    assert outcomes["incremental"][1] == outcomes["precomputed"][1]
+    assert outcomes["incremental"][0]["python_factor_bar_callbacks"] == 0
+    assert outcomes["precomputed"][0]["python_factor_bar_callbacks"] == 0
+    assert outcomes["incremental"][0]["factor_precompute_passes"] == 0
+    assert outcomes["precomputed"][0]["factor_precompute_passes"] == 1
+    assert outcomes["precomputed"][0]["precomputed_factor_rows"] == 8
 
 
 def test_alpha_vendor_adjustment_matches_compatibility_operator_in_both_modes(tmp_path):
-    """Alpha's adjustment node reaches Nautilus before factor precompute/replay."""
+    """Alpha's explicit adjustment inputs reach both native execution modes."""
     require_nautilus()
-    from alpha.factor import ColumnRef as AlphaColumnRef, adjust_column as alpha_adjust_column
-    from tools.data.types import DataColumn
-    from tools.factors.expr import ColumnRef
 
     (tmp_path / "alpha-adjustment-source").mkdir()
     source = _real_catalog(tmp_path / "alpha-adjustment-source", count=8)
-    legacy = ColumnRef(DataColumn.CLOSE_ADJUSTED).resolve()
-    alpha_expression = alpha_adjust_column(
-        AlphaColumnRef(DataColumn.CLOSE), legacy.operator,
+    alpha_expression = adjust_column(
+        CLOSE_RAW, ContinuousAdjustmentOperator(), direction="forward",
+        ratio_numerator=CLOSE_RAW, ratio_denominator=CLOSE_RAW,
     )
     outcomes = {}
-    for graph_name, expression in (("legacy", legacy), ("alpha", alpha_expression)):
-        for mode in ("incremental", "precomputed"):
-            trace = tmp_path / f"adjustment-{graph_name}-{mode}.jsonl"
-            result = run_strategy_family_replay(
-                inputs={"T": source}, factor_bindings={"signal": expression},
-                factor_refs={"signal": "factor:v2:" + "a" * 43},
-                family=ThresholdState(entry=0.0, exit=0.0, side_mode="long_only"),
-                output_dir=tmp_path / f"adjustment-{graph_name}-{mode}-reports",
-                max_bars=8, batch_minutes=3, factor_mode=mode, trace_path=trace,
-            )
-            outcomes[(graph_name, mode)] = (
-                result, trace.read_text(encoding="utf-8"),
-            )
+    for mode in ("incremental", "precomputed"):
+        trace = tmp_path / f"adjustment-{mode}.jsonl"
+        result = run_strategy_family_replay(
+            inputs={"T": source}, factor_bindings={"signal": alpha_expression},
+            factor_refs={"signal": "factor:v2:" + "a" * 43},
+            family=ThresholdState(entry=0.0, exit=0.0, side_mode="long_only"),
+            output_dir=tmp_path / f"adjustment-{mode}-reports",
+            max_bars=8, batch_minutes=3, factor_mode=mode, trace_path=trace,
+        )
+        outcomes[mode] = (result, trace.read_text(encoding="utf-8"))
 
-    assert outcomes[("legacy", "incremental")][1] == outcomes[("alpha", "incremental")][1]
-    assert outcomes[("legacy", "precomputed")][1] == outcomes[("alpha", "precomputed")][1]
-    assert outcomes[("alpha", "incremental")][1] == outcomes[("alpha", "precomputed")][1]
-    assert outcomes[("alpha", "precomputed")][0]["factor_precompute_passes"] == 1
-    assert outcomes[("alpha", "precomputed")][0]["precomputed_factor_rows"] == 8
+    assert outcomes["incremental"][1] == outcomes["precomputed"][1]
+    assert outcomes["precomputed"][0]["factor_precompute_passes"] == 1
+    assert outcomes["precomputed"][0]["precomputed_factor_rows"] == 8
 
 
 def test_term_curve_custom_data_matches_precomputed_and_incremental_native_replay(tmp_path):
@@ -1329,13 +1322,9 @@ def test_precomputed_bridge_replays_single_rolling_factor_in_rust(tmp_path, oper
     assert all(item[0]["python_factor_bar_callbacks"] == 0 for item in outcomes.values())
 
 
-def test_precomputed_bridge_replays_session_regression_factor_in_rust(tmp_path):
-    """The frozen session plan has matching incremental and precomputed results."""
-    import pandas as pd
-
-    from tools.factors.expr.streaming.calendar_window import (
-        TradingCalendarWindow, TradingSession,
-    )
+def test_precomputed_bridge_replays_alpha_session_scope_factor_in_rust(tmp_path):
+    """Alpha's session scope has matching incremental and precomputed results."""
+    from alpha.factor import TradingSession, scope_session
 
     require_nautilus()
     (tmp_path / "shared-source").mkdir()
@@ -1346,16 +1335,10 @@ def test_precomputed_bridge_replays_session_regression_factor_in_rust(tmp_path):
         ),
     )
     sessions = tuple(
-        TradingSession(
-            item["trading_day"], int(item["start_ns"]),
-            int(item["end_ns"]), int(item["bar_count"]),
-        )
+        TradingSession(int(item["start_ns"]), int(item["end_ns"]), item["trading_day"])
         for item in receipt["session_summaries"]
     )
-    calendar = TradingCalendarWindow(sessions)
-    expression = CLOSE_RAW.rolling(pd.Timedelta(days=1)).semantics(
-        min_periods=3,
-    ).linreg_r2()
+    expression = CLOSE_RAW.groupby_scope(scope_session(sessions)).mean()
     outcomes = {}
     for mode in ("incremental", "precomputed"):
         trace = tmp_path / f"session-linreg-{mode}.jsonl"
@@ -1365,7 +1348,7 @@ def test_precomputed_bridge_replays_session_regression_factor_in_rust(tmp_path):
             family=ThresholdState(entry=0.0, exit=0.0, side_mode="long_only"),
             output_dir=tmp_path / f"session-linreg-{mode}-reports",
             max_bars=8, batch_minutes=3, factor_mode=mode,
-            session_calendar=calendar, trace_path=trace,
+            trace_path=trace,
         )
         outcomes[mode] = (result, trace.read_text(encoding="utf-8"))
 
@@ -1476,8 +1459,6 @@ def test_real_actor_preserves_source_sampling_phase_for_suffix(tmp_path):
     from server.services.nautilus_bridge.market_data import FuturesContractSpec, iter_minute_bars
     from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
     from tests.nautilus_source_fixture import resolved_contract_minute_source
-    from tools.factors.expr import SignalAlign
-
     require_nautilus()
     source = ROOT / 'data_mink_product/CFFEX_F_T_2403.parquet'
     if not source.is_file():
@@ -1645,12 +1626,10 @@ def test_group_and_threshold_with_same_suffix_have_traceable_unique_runtime_ids(
 def test_hedging_target_reversals_close_existing_native_position(tmp_path):
     """A reversing target must not accumulate offsetting HEDGING positions."""
     import pandas as pd
-    from tools.factors.expr import scope_bars
-    from tools.factors.expr.bar_search import bar_since
-    from tools.factors.expr.conditional import where
     require_nautilus()
     age=bar_since(CLOSE>0,scope=scope_bars(4),select='farthest')
-    signal=where(age<2,-1,1)
+    from alpha.factor import ConstExpr
+    signal=ConstExpr(-1).where(age<2,1)
     output=tmp_path/'reports'
     from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
     strategies=[dict(strategy_id=f'Reverse-{i}',factor_bindings={'signal':signal},
