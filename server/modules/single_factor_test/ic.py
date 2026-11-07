@@ -863,25 +863,19 @@ def _run_ic_compute_to_sink(
             fixed_warmup = resolve_factor_warmup_policy(
                 data, param_items[0][1][0], default_mode="auto",
             ).evaluation_window()
-        from tools.factors.expr.cross_sectional_statistics import (
-            capture_spearman_rank_panels,
+        compute = _compute_ic_groups(
+            tester, param_items, param_payloads, primary_ic_lag, primary_horizons,
+            emitter=sink,
+            cancel_event=cancel_event,
+            all_products=all_products,
+            quantile_portfolio_config=(
+                data.get('quantile_portfolio_statistics')
+                or data.get('quantile_portfolio')
+                or {}
+            ),
+            warmup_mode=warmup_mode,
+            fixed_warmup_window=fixed_warmup,
         )
-        with capture_spearman_rank_panels(
-            "factor_series" in set(data.get("output_requests") or ())
-        ):
-            compute = _compute_ic_groups(
-                tester, param_items, param_payloads, primary_ic_lag, primary_horizons,
-                emitter=sink,
-                cancel_event=cancel_event,
-                all_products=all_products,
-                quantile_portfolio_config=(
-                    data.get('quantile_portfolio_statistics')
-                    or data.get('quantile_portfolio')
-                    or {}
-                ),
-                warmup_mode=warmup_mode,
-                fixed_warmup_window=fixed_warmup,
-            )
         if cancel_event is not None and cancel_event.is_set():
             raise _ICCancelled("IC test job cancelled")
         response = _build_ic_response(
