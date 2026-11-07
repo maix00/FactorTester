@@ -38,7 +38,7 @@ from tools.factors.FactorFamily import FactorFamily
 from tools.factors.FactorTester import FactorTester
 from tools.factors.expr.leaf import ConstExpr
 from tools.factors.adapters.rolling import RollingExprAdapter
-from tools.factors.expr.rolling import _resolve_windows
+from tools.factors.adapters.rolling_windows import _resolve_windows
 
 from tests.calc import (
     HEADER_FILL,
