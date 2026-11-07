@@ -176,6 +176,51 @@ def test_fixed_rolling_quantile_routes_through_alpha_rust(monkeypatch):
     }
 
 
+def test_fixed_rolling_pair_routes_through_alpha_rust(monkeypatch):
+    from alpha.factor import NanPolicy
+
+    close_values = np.asarray([1.0, 3.0, 2.0, 6.0, 5.0, 9.0])
+    other_values = np.asarray([2.0, 1.0, 4.0, 3.0, 8.0, 7.0])
+    index = pd.RangeIndex(len(close_values))
+    context = EvaluateContext(
+        products=("A",), freq=DataFreq.MIN1,
+        preloaded={
+            ("A", DataFreq.MIN1.name): pd.DataFrame(
+                {
+                    DataColumn.CLOSE.name: close_values,
+                    DataColumn.OPEN.name: other_values,
+                }, index=index,
+            ),
+        },
+        cache={},
+    )
+    close = ColumnRef(DataColumn.CLOSE)
+    opening = ColumnRef(DataColumn.OPEN)
+    window = close.rolling(3).semantics(min_periods=2, nan_policy=NanPolicy.SKIP)
+    expressions = [window.corr(opening), window.cov(opening)]
+
+    def reject_host_builder(*args, **kwargs):
+        raise AssertionError("host rolling-pair plan was used")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_host_builder,
+    )
+    outputs = evaluate_rust_plan(expressions, context)
+
+    assert outputs is not None
+    close_series = pd.Series(close_values)
+    opening_series = pd.Series(other_values)
+    expected = [
+        close_series.rolling(3, min_periods=2).corr(opening_series),
+        close_series.rolling(3, min_periods=2).cov(opening_series),
+    ]
+    for output, reference in zip(outputs, expected, strict=True):
+        np.testing.assert_allclose(
+            output["A"].to_numpy(), reference.to_numpy(), equal_nan=True,
+        )
+
+
 def test_batch_and_incremental_plans_share_node_identity():
     from tools.factors.evaluation.rust_batch_plan import plan_identity
     from tools.factors.evaluation.incremental import (
