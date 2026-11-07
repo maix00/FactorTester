@@ -120,6 +120,7 @@ def test_factor_workspace_build_refreshes_and_prunes_stale_files(monkeypatch, tm
     assert "as_intermediate" not in expr_pkg_stub
     assert (workspace_root / "tools" / "__init__.pyi").exists()
     assert (workspace_root / "tools" / "factors" / "__init__.pyi").exists()
+    assert not (workspace_root / "tools" / "factors" / "FactorExpr.pyi").exists()
     assert (workspace_root / "tools" / "testers" / "backtest" / "modules" / "strategy_book.pyi").exists()
     assert (workspace_root / "tools" / "testers" / "backtest" / "modules" / "volume_capacity.pyi").exists()
     assert not (workspace_root / "tools" / "factors" / "FactorTester.pyi").exists()

@@ -245,39 +245,6 @@ AUTHOR_SDK_MODULES = (
         ),
     ),
     AuthorSdkModule(
-        "tools/factors/FactorExpr.pyi",
-        content=_HEADER
-        + "from tools.factors.expr import (\n"
-        + "    CANDIDATE as CANDIDATE, CURRENT as CURRENT, SMALL_VAL as SMALL_VAL,\n"
-        + "    CompositeExpr as CompositeExpr, ColumnAdjustmentExpr as ColumnAdjustmentExpr,\n"
-        + "    ColumnRef as ColumnRef, ConstExpr as ConstExpr, FactorExpr as FactorExpr,\n"
-        + "    OperandExpr as OperandExpr, ParamRef as ParamRef, ShiftOp as ShiftOp,\n"
-        + "    SignalAlign as SignalAlign, TermStructureOp as TermStructureOp,\n"
-        + "    WhereOp as WhereOp, WindowBarsExpr as WindowBarsExpr,\n"
-        + "    adjust_column as adjust_column, bar_distance as bar_distance,\n"
-        + "    bar_since as bar_since, expr_max as expr_max, expr_min as expr_min,\n"
-        + "    interval_bars as interval_bars, signal_align as signal_align,\n"
-        + "    term_carry_annualized as term_carry_annualized,\n"
-        + "    term_contango as term_contango, term_curvature as term_curvature,\n"
-        + "    term_log_ratio as term_log_ratio, term_rank_value as term_rank_value,\n"
-        + "    term_ratio as term_ratio, term_slope as term_slope,\n"
-        + "    term_slope_segment as term_slope_segment, term_spread as term_spread,\n"
-        + "    where as where, window_bars as window_bars,\n"
-        + ")\n"
-        + "from tools.data.types import DataColumn, DataFreq\n"
-        + "from tools.factors.expr import (\n"
-        + "    CLOSE as CLOSE, HIGH as HIGH, LOW as LOW, OPEN as OPEN,\n"
-        + "    CLOSE_RAW as CLOSE_RAW, HIGH_RAW as HIGH_RAW,\n"
-        + "    LOW_RAW as LOW_RAW, OPEN_RAW as OPEN_RAW,\n"
-        + "    OPEN_INTEREST as OPEN_INTEREST, SETTLE as SETTLE,\n"
-        + "    TURNOVER as TURNOVER, VOLUME as VOLUME, VWAP as VWAP,\n"
-        + ")\n"
-        + "LookbackScope = Any\n"
-        + "def scope_bars(window: Any) -> Any: ...\n"
-        + "def scope_session(*, gap: str = ...) -> Any: ...\n"
-        + "def scope_trading_day() -> Any: ...\n",
-    ),
-    AuthorSdkModule(
         "tools/factors/Parameters.pyi",
         source="tools/factors/Parameters.py",
         prelude=(

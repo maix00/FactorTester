@@ -15,6 +15,7 @@ def test_factor_runtime_imports_do_not_load_legacy_expression_reexport():
             "-c",
             (
                 "import sys; "
+                "import importlib.util; "
                 "import tools.factors; "
                 "from tools.factors.evaluation import batch; "
                 "from tools.factors.factor_param_resolution import "
@@ -22,6 +23,7 @@ def test_factor_runtime_imports_do_not_load_legacy_expression_reexport():
                 "from tools.parameters.Parameter import FactorParam; "
                 "assert callable(batch.evaluate_factors); "
                 "assert callable(coerce_factor_param_expr); "
+                "assert importlib.util.find_spec('tools.factors.FactorExpr') is None; "
                 "assert 'tools.factors.FactorExpr' not in sys.modules"
             ),
         ],
