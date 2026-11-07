@@ -147,6 +147,30 @@ def test_factor_expr_batch_evaluation_uses_alpha_rust_plan_first(monkeypatch):
     )
 
 
+def test_fixed_window_operator_uses_alpha_rust_plan_without_host_fallback(monkeypatch):
+    product = "A"
+    index = pd.date_range("2025-01-02 09:00", periods=4, freq="min")
+    frame = pd.DataFrame({DataColumn.CLOSE.name: [1.0, 2.0, 3.0, 4.0]}, index=index)
+    context = EvaluateContext(
+        products=(product,),
+        freq=DataFreq.MIN1,
+        cache={},
+        preloaded={(product, DataFreq.MIN1.name): frame},
+    )
+    expression = ColumnRef(DataColumn.CLOSE).rolling(3).mean()
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan.try_evaluate_rust_plan",
+        lambda *args, **kwargs: pytest.fail("host batch compiler was used"),
+    )
+    result = expression.evaluate(ctx=context)
+
+    np.testing.assert_allclose(
+        result[product].to_numpy(), [np.nan, np.nan, 2.0, 3.0],
+        equal_nan=True,
+    )
+
+
 def test_trade_research_bar_search_nodes_are_alpha_owned():
     from alpha.factor import CANDIDATE, CURRENT
     from tools.factors.adapters.bar_search import bar_distance, bar_since
