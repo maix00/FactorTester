@@ -416,7 +416,7 @@ def retry_test_job(job_id: str):
                 "error": "performance_profile is only available for backtest jobs",
             }), 400
         try:
-            from tools.testers.backtest.engines.native.performance_profile import (
+            from tools.testers.profile_options import (
                 normalize_performance_profile,
             )
             performance_profile = normalize_performance_profile(
@@ -435,7 +435,7 @@ def retry_test_job(job_id: str):
                 "error": "margin_execution_profile is only available for backtest jobs",
             }), 400
         try:
-            from tools.testers.backtest.modules.margin_budget_impl.observability import (
+            from tools.testers.profile_options import (
                 normalize_margin_execution_profile,
             )
             margin_execution_profile = normalize_margin_execution_profile(

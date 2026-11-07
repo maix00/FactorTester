@@ -11,6 +11,8 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any, Callable, Protocol
 
+from tools.testers.profile_options import normalize_margin_execution_profile
+
 
 class MarginExecutionObserver(Protocol):
     def begin_pool(self, pool: str, order_count: int) -> object: ...
@@ -173,22 +175,6 @@ class CumulativeMarginExecutionObserver:
 
     def reset(self) -> None:
         self._stats.clear()
-
-
-def normalize_margin_execution_profile(value: Any) -> dict[str, Any] | None:
-    if value is None or value is False:
-        return None
-    if value is True:
-        value = {}
-    if not isinstance(value, dict):
-        raise ValueError("margin_execution_profile must be an object")
-    kind = str(value.get("kind") or "cumulative").strip()
-    if kind != "cumulative":
-        raise ValueError("margin_execution_profile.kind must be cumulative")
-    minimum = float(value.get("min_total_ms", 0.0))
-    if minimum < 0:
-        raise ValueError("margin_execution_profile.min_total_ms must be non-negative")
-    return {"kind": kind, "min_total_ms": minimum}
 
 
 def build_margin_execution_observer(value: Any) -> MarginExecutionObserver | None:

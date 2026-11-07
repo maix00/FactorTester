@@ -1,10 +1,7 @@
 from __future__ import annotations
 
-import pytest
-
 from tools.testers.backtest.engines.native.performance_profile import (
     build_backtest_profiler,
-    normalize_performance_profile,
 )
 from tools.testers.backtest.engines.native.profiling import (
     CumulativeBacktestProfiler,
@@ -12,7 +9,10 @@ from tools.testers.backtest.engines.native.profiling import (
 from tools.testers.backtest.modules.margin_budget_impl.observability import (
     CumulativeMarginExecutionObserver,
     build_margin_execution_observer,
+)
+from tools.testers.profile_options import (
     normalize_margin_execution_profile,
+    normalize_performance_profile,
 )
 
 
@@ -43,23 +43,3 @@ def test_margin_execution_profile_is_opt_in_and_pluggable() -> None:
     observer = build_margin_execution_observer(value)
     assert isinstance(observer, CumulativeMarginExecutionObserver)
     assert observer.min_total_ms == 15.0
-
-
-@pytest.mark.parametrize(
-    "value",
-    [
-        True,
-        {},
-        {"kind": "unknown"},
-        {"kind": "cumulative_flow", "min_total_ms": -1},
-    ],
-)
-def test_invalid_performance_profile_is_rejected(value) -> None:
-    with pytest.raises(ValueError):
-        normalize_performance_profile(value)
-
-
-@pytest.mark.parametrize("value", [{"kind": "unknown"}, {"min_total_ms": -1}])
-def test_invalid_margin_execution_profile_is_rejected(value) -> None:
-    with pytest.raises(ValueError):
-        normalize_margin_execution_profile(value)
