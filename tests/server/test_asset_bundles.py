@@ -101,6 +101,13 @@ def test_only_react_and_explicit_compatibility_assets_are_readable():
         "compat-static/../../research.html",
         "vendor/web-app/source-map.js",
         "vendor/web-app/artifact-frame.html",
+        "vendor/bootstrap/bootstrap.bundle.min.js",
+        "vendor/cytoscape/cytoscape.min.js",
+        "vendor/fancytree/jquery.fancytree-all-deps.min.js",
+        "vendor/highcharts/highstock.min.js",
+        "vendor/highlight/highlight.min.js",
+        "vendor/jquery/jquery-3.6.0.min.js",
+        "vendor/sortablejs/Sortable.min.js",
     ):
         with pytest.raises(ValueError):
             web_app_static_file(relative)
