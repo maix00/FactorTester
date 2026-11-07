@@ -274,33 +274,6 @@ class BacktestModuleRegistry(ModuleRegistry):
                 result.setdefault(setting.module, {})[key] = strategy[key]
         return result
 
-    def collect_local_only_settings(
-        self,
-        resolved_by_group: dict[str, dict[str, Any]],
-    ) -> dict[str, dict[str, Any]]:
-        """Extract LOCAL_ONLY settings from resolved per-group settings.
-
-        LOCAL_ONLY settings are identical across all groups; we read them
-        from the first group. Returns {module_key: {setting_key: value, ...}}.
-        Delegating reads to this method removes hardcoded key names from
-        callers like _run_group_test_core.
-
-        Example:
-            common = registry.collect_local_only_settings(resolved)
-            engine = common.get("execution_engine", {}).get("engine", "native")
-        """
-        from tools.testers.settings.contracts import ScopePolicy
-        if not resolved_by_group:
-            return {}
-        app = self.get_app()
-        # Use the first group's resolved settings as the source
-        first_settings = next(iter(resolved_by_group.values()))
-        result: dict[str, dict[str, Any]] = {}
-        for key, setting in app.settings.items():
-            if setting.scope_policy == ScopePolicy.LOCAL_ONLY and key in first_settings:
-                result.setdefault(setting.module, {})[key] = first_settings[key]
-        return result
-
     # build_group_params (the _FactorGroupTestGroup-constructor-params
     # override that used to live here) was deleted along with
     # _FactorGroupTestGroup itself -- its only caller was the old
