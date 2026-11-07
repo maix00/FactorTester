@@ -712,7 +712,7 @@ def test_compat_plan_emits_per_product_dynamic_windows():
     assert node['windows'] == [20, 40]
 
 
-def test_batch_250d_compiles_to_rust_session_rolling():
+def test_batch_250d_compiles_to_rust_session_rolling(monkeypatch):
     from tools.factors import window_bars
     from tools.factors.expr import EvaluateContext
     from tools.factors.expr.leaf import ColumnRef
@@ -724,6 +724,14 @@ def test_batch_250d_compiles_to_rust_session_rolling():
     ctx = EvaluateContext(
         products=('A',), freq=DataFreq.MIN1, cache={},
         preloaded={('A', 'MIN1'): frame}, panel_timeline=timeline,
+    )
+
+    def reject_legacy_builder(*args, **kwargs):
+        raise AssertionError("session rolling used the legacy batch builder")
+
+    monkeypatch.setattr(
+        'tools.factors.evaluation.rust_batch_plan._PlanBuilder',
+        reject_legacy_builder,
     )
     result = ColumnRef(DataColumn.CLOSE).rolling(window_bars('250d')).mean().evaluate(ctx=ctx)
     np.testing.assert_allclose(result['A'].to_numpy(), [1.0, 1.5, 2.0, 2.5])
