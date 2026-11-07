@@ -12,7 +12,6 @@ from tools.testers.backtest.engines.native.fields import (
     ExecutableModule,
     FieldDefinition,
     FieldRef,
-    as_module_node,
 )
 
-__all__ = ["ExecutableModule", "FieldDefinition", "FieldRef", "as_module_node"]
+__all__ = ["ExecutableModule", "FieldDefinition", "FieldRef"]
