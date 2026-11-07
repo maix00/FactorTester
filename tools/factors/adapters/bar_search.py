@@ -4,12 +4,10 @@ from __future__ import annotations
 
 from typing import Any, Literal, cast
 
-import pandas as pd
-
 from alpha.factor.annotations import copy_annotation
 from alpha.factor import DEFAULT_NAN_POLICY, NanPolicy
 
-from tools.factors.expr.core import EvaluateContext, FactorExpr
+from tools.factors.expr.core import FactorExpr
 from tools.factors.expr.leaf import _to_expr
 from tools.factors.adapters.lookback_scope import BarCountScope, LookbackScope
 from tools.factors.adapters.alpha_operator import HostOperatorAdapter
@@ -21,9 +19,6 @@ Selection = Literal["nearest", "farthest"]
 
 class ScopeLengthDefault(FactorExpr):
     """Marker meaning an unmatched search returns its current scope age."""
-
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        raise RuntimeError("scope-length default is evaluated by its bar-search operator")
 
     def _structural_key(self) -> tuple[str]:
         return ("ScopeLengthDefault",)
