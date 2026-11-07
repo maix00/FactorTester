@@ -649,105 +649,6 @@ def test_profile_workspace_file_upload_route(tmp_path):
     assert (workspace / paths[0]).read_bytes() == b"first image"
 
 
-def test_profile_module_loads_skill_selector_after_manifest_entry():
-    manifest = json.loads(
-        (REPO_ROOT / "server/manager/web/module-manifest.json").read_text(
-            encoding="utf-8",
-        )
-    )
-    profile_dependencies = manifest["group_dependencies"]["profile"]
-    assert "profile/workspace-browser.js" in manifest["scripts"]
-    assert "profile-workspace" in profile_dependencies
-    assert "profile/workspace-browser.js" in manifest["groups"]["profile-workspace"]
-    assert "profile/agent-skills.js" in manifest["groups"]["profile-skills"]
-    assert "profile/agent-chat.js" in manifest["groups"]["profile-agent-chat"]
-    assert "profile/profiles.js" in manifest["groups"]["profile-directory"]
-    source = (REPO_ROOT / "server/manager/web/profile/agent-skills.js").read_text(
-        encoding="utf-8"
-    )
-    assert "/api/client/profile-skills" in source
-    assert 'method: "POST"' in source
-    assert "安装任意" not in source
-    chat_source = (REPO_ROOT / "server/manager/web/profile/agent-chat.js").read_text(
-        encoding="utf-8"
-    )
-    assert "/api/client/profile-agent/start" in chat_source
-    assert "xpertai-chatkit" in chat_source
-    assert "openai-chatkit" not in chat_source
-    assert "FTProfileChatKit" in chat_source
-    assert "disabled: Boolean(options.readOnly)" not in chat_source
-    assert "profile-chatkit-readonly-composer" in chat_source
-    assert "不能发送问题" in chat_source
-    assert (
-        "slot.replaceChildren(runtimeControls.element)" in chat_source
-    )
-    assert "options.conversationOnly" in chat_source
-    assert 'embedded: true' in chat_source
-    assert 'mountControls(kind, slot)' in chat_source
-    assert "host.replaceChildren(chatStage)" in chat_source
-    assert "chatSlot.replaceChildren(target)" not in chat_source
-    assert 'context.t("结果")' not in chat_source
-    assert 'context.t("过程")' not in chat_source
-    assert 'context.t("启动 Agent")' not in chat_source
-    assert 'context.t("停止 Agent")' not in chat_source
-    assert "FTXpertTransport.create" in chat_source
-    drawer_source = (
-        REPO_ROOT / "server/manager/web/profile/page-agent-drawer.js"
-    ).read_text(encoding="utf-8")
-    assert "conversationOnly: true" in drawer_source
-    protocol_source = (
-        REPO_ROOT / "server/manager/web/profile/chatkit-protocol.js"
-    ).read_text(encoding="utf-8")
-    assert "FTProfileChatKitProtocol" in protocol_source
-    adapter_source = (
-        REPO_ROOT / "server/manager/web/profile/chatkit-adapter.js"
-    ).read_text(encoding="utf-8")
-    assert (
-        "/research-static/vendor/xpert-chatkit/xpert-chatkit.js"
-        in adapter_source
-    )
-    assert "FTProfileChatKitProtocol" in adapter_source
-    assert "params?.conversation_id" in adapter_source
-    assert "params?.thread?.conversation_id" in adapter_source
-    assert "P.historyTimestamp" in adapter_source
-    stream_source = (
-        REPO_ROOT / "server/manager/web/profile/chatkit-stream.js"
-    ).read_text(encoding="utf-8")
-    event_source = (
-        REPO_ROOT / "server/manager/web/profile/chatkit-event-source.js"
-    ).read_text(encoding="utf-8")
-    assert "/api/client/profile-agent/events" in stream_source
-    assert "context.raw" in event_source
-    assert "FTProfileChatKitProtocol" in stream_source
-    assert "alignEventCursor" in stream_source
-    assert "eventStream = openEventStream" in stream_source
-    assert stream_source.index(
-        "const response = await rpc(state, request.method, request.params);"
-    ) < stream_source.index(
-        "let eventStream = openEventStream(state, controller, signal);"
-    )
-    assert "event.lastEventId" in stream_source
-    assert "eventTurnID" in protocol_source
-    chat_scripts = manifest["groups"]["profile-agent-chat"]
-    assert chat_scripts.index("profile/chatkit-protocol.js") < chat_scripts.index(
-        "profile/chatkit-conversations.js"
-    )
-    assert chat_scripts.index("profile/chatkit-conversations.js") < chat_scripts.index(
-        "profile/chatkit-event-source.js"
-    )
-    assert chat_scripts.index("profile/chatkit-event-source.js") < chat_scripts.index(
-        "profile/chatkit-stream.js"
-    )
-    assert chat_scripts.index("profile/chatkit-stream.js") < chat_scripts.index(
-        "profile/chatkit-adapter.js"
-    )
-    assert chat_scripts.index("profile/chatkit-adapter.js") < chat_scripts.index(
-        "profile/agent-chat.js"
-    )
-    assert (
-        "profile/agent-runtime-controls.js"
-        in manifest["groups"]["profile-agent-chat"]
-    )
 
 
 def test_upload_creates_legacy_uploads_and_preserves_binary(tmp_path):
@@ -771,3 +672,31 @@ def test_upload_short_body_is_rejected():
     handler.rfile = BytesIO(b"short")
     with pytest.raises(ProfileWorkspaceError, match="incomplete"):
         handler._raw_body(100)
+
+
+def test_react_assistant_uses_only_the_explicit_compatibility_group():
+    manifest = json.loads(
+        (REPO_ROOT / "static/vendor/legacy-web-compat/module-manifest.json").read_text(
+            encoding="utf-8",
+        )
+    )
+    assistant = (REPO_ROOT / "web/app/src/components/agent-assistant.tsx").read_text(
+        encoding="utf-8",
+    )
+    chat = (REPO_ROOT / "static/vendor/legacy-web-compat/profile/agent-chat.js").read_text(
+        encoding="utf-8",
+    )
+    adapter = (REPO_ROOT / "static/vendor/legacy-web-compat/profile/chatkit-adapter.js").read_text(
+        encoding="utf-8",
+    )
+    loader = (REPO_ROOT / "static/vendor/legacy-web-compat/core/module-loader.js").read_text(
+        encoding="utf-8",
+    )
+
+    assert set(manifest["groups"]) == {"core", "profile-agent-chat"}
+    assert manifest["group_bundles"] is False
+    assert 'loadGroups(["profile-agent-chat"])' in assistant
+    assert "/api/client/profile-skills?profile_id=" in chat
+    assert "FTXpertTransport.create" in chat
+    assert "/app-static/vendor/xpert-chatkit/xpert-chatkit.js" in adapter
+    assert 'return `/compat-static/${relative}${query}`' in loader

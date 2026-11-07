@@ -13,7 +13,7 @@
       version = "";
     }
     const query = version ? `?v=${encodeURIComponent(version)}` : "";
-    return `/app-static/compat/${relative}${query}`;
+    return `/compat-static/${relative}${query}`;
   }
 
   function manifest() {
