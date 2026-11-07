@@ -86,7 +86,7 @@ def test_resolve_group_strategy_settings_converts_index_and_resolves_objects(mon
     p1, p2 = _product(), _product()
     selection = _FakeSelection("sel-1", [p1, p2])
     monkeypatch.setattr(
-        "server.modules.shared.factor_tester_runtime.selection_for_product_path_selection",
+        "server.modules.shared.run_spec_resolution.products.selection_for_product_path_selection",
         lambda data, selection_id, *, page_uuid: selection,
     )
 
@@ -144,7 +144,7 @@ def test_resolve_group_strategy_settings_accepts_assisted_product_group_ref(
         return selection
 
     monkeypatch.setattr(
-        "server.modules.shared.factor_tester_runtime."
+        "server.modules.shared.run_spec_resolution.products."
         "selection_for_product_path_selection",
         resolve_selection,
     )
@@ -176,7 +176,7 @@ def test_resolve_group_strategy_settings_strips_implicit_auto_cost_basis_default
     p1 = _product()
     selection = _FakeSelection("sel-1", [p1])
     monkeypatch.setattr(
-        "server.modules.shared.factor_tester_runtime.selection_for_product_path_selection",
+        "server.modules.shared.run_spec_resolution.products.selection_for_product_path_selection",
         lambda data, selection_id, *, page_uuid: selection,
     )
     factor = _FakeFactor(pd.DataFrame({p1: [1.0]}))
@@ -212,7 +212,7 @@ def test_resolve_group_strategy_settings_keeps_explicit_cost_basis_default(monke
     p1 = _product()
     selection = _FakeSelection("sel-1", [p1])
     monkeypatch.setattr(
-        "server.modules.shared.factor_tester_runtime.selection_for_product_path_selection",
+        "server.modules.shared.run_spec_resolution.products.selection_for_product_path_selection",
         lambda data, selection_id, *, page_uuid: selection,
     )
     factor = _FakeFactor(pd.DataFrame({p1: [1.0]}))
@@ -253,7 +253,7 @@ def test_resolve_group_strategy_settings_reuses_cached_selection(monkeypatch):
         return selection
 
     monkeypatch.setattr(
-        "server.modules.shared.factor_tester_runtime.selection_for_product_path_selection",
+        "server.modules.shared.run_spec_resolution.products.selection_for_product_path_selection",
         _fake_resolve,
     )
     page_factors_dict = {"FactorA": _FakeFactor(pd.DataFrame({p1: [1.0]}))}
@@ -277,7 +277,7 @@ def test_resolve_group_strategy_settings_keeps_full_factor_pool_and_passes_produ
     p1, p2, p3 = _product(), _product(), _product()
     selection = _FakeSelection("sel-1", [p1, p2, p3])
     monkeypatch.setattr(
-        "server.modules.shared.factor_tester_runtime.selection_for_product_path_selection",
+        "server.modules.shared.run_spec_resolution.products.selection_for_product_path_selection",
         lambda data, selection_id, *, page_uuid: selection,
     )
     factor = _FakeFactor(pd.DataFrame({p1: [1.0], p2: [2.0], p3: [3.0]}))
@@ -303,7 +303,7 @@ def test_resolve_group_strategy_settings_keeps_full_factor_pool_and_passes_produ
 
 def test_resolve_group_strategy_settings_missing_factor_raises(monkeypatch):
     monkeypatch.setattr(
-        "server.modules.shared.factor_tester_runtime.selection_for_product_path_selection",
+        "server.modules.shared.run_spec_resolution.products.selection_for_product_path_selection",
         lambda data, selection_id, *, page_uuid: _FakeSelection(selection_id, []),
     )
     g = {

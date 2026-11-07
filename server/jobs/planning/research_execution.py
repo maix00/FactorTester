@@ -303,7 +303,7 @@ def _strategy_execution_block(data: dict[str, Any], shared: Any) -> dict[str, An
 
 
 def _analysis_plan(kind: str, data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    from server.modules.shared.factor_tester_runtime import selection_from_request
+    from server.modules.shared.run_spec_resolution.products import selection_from_request
 
     selection_data = data
     # IC/evaluation payloads historically called this field ``product_paths``

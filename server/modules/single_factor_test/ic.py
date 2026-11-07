@@ -10,8 +10,8 @@ import pandas as pd
 
 from server.modules.shared.factor_tester_runtime import (
     create_isolated_factor_tester_for_run,
-    selection_from_request,
 )
+from server.modules.shared.run_spec_resolution.products import selection_from_request
 from server.modules.shared.factor_data_coverage import require_factor_data_coverage, apply_factor_data_coverage
 from server.modules.shared.factor_warmup import resolve_factor_warmup_policy
 from server.modules.single_factor_test.ic_params import (

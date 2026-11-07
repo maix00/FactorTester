@@ -20,7 +20,7 @@ def _factor(alias: str, *, owner: str) -> dict:
 def test_delegated_factor_alias_uses_frozen_source_owner(monkeypatch) -> None:
     selected = SimpleNamespace(selection_id="selection-1", products=())
     monkeypatch.setattr(
-        "server.modules.shared.factor_tester_runtime.selection_for_product_path_selection",
+        "server.modules.shared.run_spec_resolution.products.selection_for_product_path_selection",
         lambda *args, **kwargs: selected,
     )
     captured: list[tuple[str, str]] = []
@@ -63,7 +63,7 @@ def test_delegated_factor_alias_uses_frozen_source_owner(monkeypatch) -> None:
 def test_unowned_factor_alias_keeps_short_public_resolution(monkeypatch) -> None:
     selected = SimpleNamespace(selection_id="selection-1", products=())
     monkeypatch.setattr(
-        "server.modules.shared.factor_tester_runtime.selection_for_product_path_selection",
+        "server.modules.shared.run_spec_resolution.products.selection_for_product_path_selection",
         lambda *args, **kwargs: selected,
     )
     captured: list[tuple[str, str]] = []

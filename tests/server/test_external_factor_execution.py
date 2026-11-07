@@ -18,7 +18,7 @@ def test_group_run_resolves_frozen_external_factor_before_registry(monkeypatch) 
     )
     selection = SimpleNamespace(selection_id="selection-1", products=())
     monkeypatch.setattr(
-        "server.modules.shared.factor_tester_runtime.selection_for_product_path_selection",
+        "server.modules.shared.run_spec_resolution.products.selection_for_product_path_selection",
         lambda *args, **kwargs: selection,
     )
     monkeypatch.setattr(

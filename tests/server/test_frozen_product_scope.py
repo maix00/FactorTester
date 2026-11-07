@@ -20,7 +20,7 @@ def scope_metadata(paths):
             ).encode()).hexdigest()}
 
 
-from server.modules.shared.factor_tester_runtime import (
+from server.modules.shared.run_spec_resolution.products import (
     selection_for_product_path_selection,
     selection_from_request,
 )

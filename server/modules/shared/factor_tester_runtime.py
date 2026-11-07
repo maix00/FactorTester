@@ -41,12 +41,6 @@ def require_run_window(
     return start, end
 
 
-from server.modules.shared.run_spec_resolution.products import (
-    selection_for_product_path_selection,
-    selection_from_request,
-)
-
-
 def create_factor_tester_for_run(
     selection: ProductPathSelection,
     *,
@@ -119,6 +113,10 @@ def create_factor_tester_for_product_path_selection(
     end_dt: Any,
     user: Any | None = None,
 ):
+    from server.modules.shared.run_spec_resolution.products import (
+        selection_for_product_path_selection,
+    )
+
     selection = selection_for_product_path_selection(data, product_path_selection_id, page_uuid=page_uuid)
     return create_factor_tester_for_run(
         selection,

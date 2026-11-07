@@ -24,8 +24,8 @@ from server.modules.shared.factor_tester_runtime import (
     create_factor_tester_for_run,
     create_isolated_factor_tester_for_run,
     require_run_window,
-    selection_from_request,
 )
+from server.modules.shared.run_spec_resolution.products import selection_from_request
 from server.modules.shared.submission_helpers import product_attrs
 from tools.products.product_path_selection import ProductPathSelection
 from server.services.factor_registry import get_factor_family_instance

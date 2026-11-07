@@ -318,7 +318,7 @@ def resolve_group_strategy_settings(
     username: str = "",
 ) -> dict[str, Any]:
     """Resolve one quantile strategy from a frozen group payload."""
-    from server.modules.shared.factor_tester_runtime import (
+    from server.modules.shared.run_spec_resolution.products import (
         selection_for_product_path_selection,
     )
 
