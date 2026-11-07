@@ -9,14 +9,9 @@ from typing import Any
 
 import click
 
-_STRATEGY_CALLBACKS = frozenset({
-    "on_start", "on_stop", "on_event", "on_market_feed", "on_bar", "on_timer",
-    "on_quote", "on_trade", "on_book_delta", "on_book_snapshot", "on_order_event",
-    "on_order_blocked", "on_order_submitted", "on_order_accepted",
-    "on_order_partially_filled", "on_order_pending_cancel", "on_order_pending_update",
-    "on_order_filled", "on_order_canceled", "on_order_rejected", "on_order_expired",
-    "on_position_event", "on_position_opened", "on_position_changed", "on_position_closed",
-})
+from tools.strategies.actor import STRATEGY_CALLBACKS
+
+_STRATEGY_CALLBACK_SET = frozenset(STRATEGY_CALLBACKS)
 
 
 def register_strategy_actor_commands(strategy_group) -> None:
@@ -48,10 +43,10 @@ def register_strategy_actor_commands(strategy_group) -> None:
                     "bases": bases,
                     "is_strategy": any(base.split(".")[-1] == "Strategy" for base in bases),
                     "callbacks": sorted(class_callbacks),
-                    "unknown_callbacks": sorted(class_callbacks - _STRATEGY_CALLBACKS),
+            "unknown_callbacks": sorted(class_callbacks - _STRATEGY_CALLBACK_SET),
                     "signatures": {
                         item.name: len(item.args.args)
-                        for item in method_nodes if item.name in _STRATEGY_CALLBACKS
+                        for item in method_nodes if item.name in _STRATEGY_CALLBACK_SET
                     },
                 })
         valid_classes = [item for item in classes if item["is_strategy"]]
