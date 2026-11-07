@@ -472,23 +472,21 @@ def test_factor_batch_and_parameter_resolution_select_direct_consumers():
     }
 
 
-def test_factor_expr_streaming_changes_select_bounded_contract_tests():
+def test_factor_incremental_changes_select_current_contract_tests():
     mode, targets = selector.select({
         "tools/factors/expr/core.py",
-        "tools/factors/expr/streaming/incremental.py",
+        "tools/factors/evaluation/incremental.py",
+        "tools/factors/evaluation/rust_incremental.py",
         "tools/testers/backtest/modules/factor_signal.py",
-        "tools/testers/backtest/engines/factors/incremental.py",
     })
     assert mode == "SCOPED"
-    assert set(targets) == {
+    assert set(targets) == (
+        set(selector.INCREMENTAL_FACTOR_TESTS)
+        | set(selector.LATEX_QUERY_TESTS)
+        | {
         "tests/factors/test_factor_expr_incremental.py",
-        "tests/factors/test_groupby_scope_derived_missing.py",
-        "tests/factors/test_groupby_scope.py",
-        "tests/factors/test_groupby_scope_streaming.py",
-        "tests/factors/test_factor_incremental_compile.py",
-        "tests/factors/test_factor_incremental_rolling_window.py",
-        "tests/factors/test_factor_incremental_cross_sectional.py",
-    } | set(selector.LATEX_QUERY_TESTS)
+        }
+    )
 
 
 def test_nautilus_fee_benchmark_edit_selects_fee_contract_tests():

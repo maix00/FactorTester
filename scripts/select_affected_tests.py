@@ -135,11 +135,6 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_strategy_runspec.py",
         "tests/server/test_nautilus_bridge_catalog.py",
     ),
-    "tools/factors/expr/streaming/calendar_window.py": (
-        "tests/server/test_factor_calendar_window.py",
-        "tests/server/test_factor_session_rolling.py",
-        "tests/server/test_nautilus_catalog_staging.py",
-    ),
     "tests/benchmarks/bench_nautilus_catalog_staging.py": (
         "tests/server/test_nautilus_bridge_catalog.py",
     ),
@@ -522,10 +517,6 @@ for _path in (
     "tools/factors/expr/window_semantics.py",
     "vendor/py-alpha-lib/py-binding/python/alpha/factor/semantics.py",
     "tools/factors/factor_param_resolution.py",
-    "tools/factors/expr/streaming/rust_incremental.py",
-    "tools/factors/expr/streaming/incremental.py",
-    "tools/factors/expr/streaming/__init__.py",
-    "tools/factors/expr/streaming/bar_search.py",
     "vendor/py-alpha-lib/alpha-algo/src/algo/factor_plan.rs",
     "vendor/py-alpha-lib/alpha-algo/src/algo/panel_plan.rs",
     "vendor/py-alpha-lib/alpha-algo/src/algo/session_window.rs",
@@ -621,6 +612,10 @@ for _path in (
     "tools/factors/expr/signal_align.py", "tools/factors/expr/term_structure.py",
 ):
     EXACT_PATH_TESTS[_path] = LATEX_QUERY_TESTS
+EXACT_PATH_TESTS["tools/factors/expr/core.py"] = (
+    *EXACT_PATH_TESTS["tools/factors/expr/core.py"],
+    "tests/factors/test_factor_expr_incremental.py",
+)
 for _path in (
     "server/modules/shared/factor_preview_latex.py", "server/modules/factors/formula.py",
     "server/modules/factors/__init__.py",
@@ -786,24 +781,6 @@ PREFIX_PATH_TESTS = {
     "static/vendor/legacy-web-compat/": (
         "tests/server/test_asset_bundles.py",
         "tests/server/test_response_compression.py",
-    ),
-    "tools/testers/backtest/engines/factors/": (
-        "tests/factors/test_factor_expr_incremental.py",
-        "tests/factors/test_groupby_scope_derived_missing.py",
-        "tests/factors/test_groupby_scope.py",
-        "tests/factors/test_groupby_scope_streaming.py",
-        "tests/factors/test_factor_incremental_compile.py",
-        "tests/factors/test_factor_incremental_rolling_window.py",
-        "tests/factors/test_factor_incremental_cross_sectional.py",
-    ),
-    "tools/factors/expr/streaming/": (
-        "tests/factors/test_factor_expr_incremental.py",
-        "tests/factors/test_groupby_scope_derived_missing.py",
-        "tests/factors/test_groupby_scope.py",
-        "tests/factors/test_groupby_scope_streaming.py",
-        "tests/factors/test_factor_incremental_compile.py",
-        "tests/factors/test_factor_incremental_rolling_window.py",
-        "tests/factors/test_factor_incremental_cross_sectional.py",
     ),
     "server/services/versioning/": ("tests/server/test_versioning_revisions.py",),
 }
