@@ -38,7 +38,10 @@ def _catalog_query_memory_budget(source_count: int) -> int:
     )
 
 
-def _frozen_shared_plan(bindings, refs, products, calendar, *, factor_mode=None):
+def _frozen_shared_plan(
+    bindings, refs, products, calendar, *,
+    factor_mode=None, source_freq=DataFreq.MIN1,
+):
     if not bindings or set(refs) != set(bindings) or "signal" not in bindings:
         raise ValueError("factor roles must exactly bind frozen refs and include signal")
     expressions = {}
@@ -49,6 +52,7 @@ def _frozen_shared_plan(bindings, refs, products, calendar, *, factor_mode=None)
         expressions[ref] = expression
     spec,output_by_ref=_compile_frozen_roots(
         expressions, products, calendar,
+        source_freq=source_freq,
         factor_mode=factor_mode,
     )
     return spec, {role: output_by_ref[ref] for role, ref in refs.items()}
@@ -65,7 +69,10 @@ def _compile_frozen_roots(
     roots = list(expressions.values())
     if not roots or any(not isinstance(expression, FactorExpr) for expression in roots):
         raise ValueError("Nautilus backtests require Alpha-owned FactorExpr roots")
-    spec = to_plan_spec(roots, products=products, factor_mode=factor_mode)
+    spec = to_plan_spec(
+        roots, products=products, factor_mode=factor_mode,
+        source_freq=source_freq,
+    )
     if spec is None:
         raise ValueError("Alpha cannot serialize the frozen factor roots to a Rust plan")
     outputs = spec.get("outputs")
