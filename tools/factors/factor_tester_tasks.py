@@ -209,12 +209,3 @@ def resolve_factor(state: "FactorTesterState", factor_alias: str) -> Optional["F
         (f for f in state.factors if f.alias == factor_alias or f.name == factor_alias),
         None,
     )
-
-# Note: the old group-calendar functions (collect_group_factor_freqs,
-# resolve_group_calendar_freq*, build_group_calendar_index,
-# merge_group_calendar_indices) were dropped here rather than carried
-# forward -- build_group_calendar_index imported from
-# tools.factors.tester_calc.single_factor_test.group.core, a module deleted
-# in issue-114 step 0, so it has been dead/uncallable code ever since; its
-# only caller was the old per-product-selection group-test pipeline being
-# replaced in this same change (see backtester.py).

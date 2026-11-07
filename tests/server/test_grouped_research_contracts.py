@@ -655,4 +655,322 @@ def test_long_short_default_id_matches_settings_and_owner_rows():
     assert settings["short_leg_strategy_ids"] == [{"strategy_id": "g6", "group_id": "g6", "weight": 1.0}]
     assert owner_rows[0]["group_id"] == "ls-0"
 
+def test_execution_settings_supplies_run_defaults_without_flat_frontend_values() -> None:
+    from server.jobs.planning.grouped_research.settings import resolve_flat_backtest_settings
 
+    resolved = resolve_flat_backtest_settings(
+        {
+            "execution": {"settings": {
+                "start_date": "2026-01-01",
+                "end_date": "2026-01-31",
+                "start_time": "09:00",
+                "end_time": "15:00",
+                "time_precision": "exact",
+                "timezone": "Asia/Shanghai",
+            }},
+        },
+        [{"id": "group-1"}],
+        [],
+    )
+
+    settings = resolved["group-1"]
+    assert settings["start_date"] == "2026-01-01"
+    assert settings["end_date"] == "2026-01-31"
+    assert settings["start_time"] == "09:00"
+    assert settings["end_time"] == "15:00"
+    assert settings["initial_capital_major"] == 100_000_000.0
+    assert settings["allocation_policy"] == "equal_notional"
+
+
+def test_sparse_run_reports_silent_strategy_defaults_for_frontend_notice() -> None:
+    from server.jobs.planning.grouped_research.settings import (
+        resolve_flat_backtest_settings,
+        silent_default_settings_for_run,
+    )
+
+    payload = {
+        "execution": {"settings": {
+            "start_date": "2026-01-01",
+            "end_date": "2026-01-31",
+        }},
+    }
+    groups = [{"id": "group-1"}]
+    resolved = resolve_flat_backtest_settings(payload, groups, [])
+
+    defaults = silent_default_settings_for_run(payload, groups, [], resolved)
+
+    by_key = {item["setting_key"]: item for item in defaults}
+    assert by_key["allocation_policy"]["value"] == "equal_notional"
+    assert by_key["allocation_policy"]["value_label"] == "等名义敞口"
+    assert "execution_timing" not in by_key
+    assert "execution_price_basis" not in by_key
+
+
+def test_explicit_group_allocation_is_not_reported_as_silent_default() -> None:
+    from server.jobs.planning.grouped_research.settings import (
+        resolve_flat_backtest_settings,
+        silent_default_settings_for_run,
+    )
+
+    payload = {
+        "execution": {"settings": {
+            "start_date": "2026-01-01",
+            "end_date": "2026-01-31",
+        }},
+    }
+    groups = [{"id": "group-1", "allocation_policy": "equal_notional"}]
+    resolved = resolve_flat_backtest_settings(payload, groups, [])
+
+    defaults = silent_default_settings_for_run(payload, groups, [], resolved)
+
+    assert "allocation_policy" not in {item["setting_key"] for item in defaults}
+
+
+def test_execution_settings_dict_is_the_only_run_settings_source() -> None:
+    from server.jobs.planning.grouped_research.settings import resolve_flat_backtest_settings
+
+    resolved = resolve_flat_backtest_settings(
+        {
+            "execution": {"settings": {
+                "allocation_policy": "equal_notional",
+                "initial_capital_major": 12_345_678,
+                "start_date": "2025-01-01",
+                "end_date": "2025-01-31",
+            }},
+        },
+        [{"id": "group-1"}],
+        [],
+    )
+
+    settings = resolved["group-1"]
+    assert settings["allocation_policy"] == "equal_notional"
+    assert settings["initial_capital_major"] == 12_345_678
+
+
+def test_new_run_payload_rejects_top_level_registered_settings() -> None:
+    from server.jobs.planning.grouped_research.settings import resolve_flat_backtest_settings
+
+    with pytest.raises(ValueError, match="registered settings must be nested"):
+        resolve_flat_backtest_settings(
+            {
+                "execution": {"settings": {
+                    "allocation_policy": "equal_notional",
+                    "start_date": "2025-01-01",
+                    "end_date": "2025-01-31",
+                }},
+                "allocation_policy": "inverse_volatility",
+            },
+            [{"id": "group-1"}],
+            [],
+        )
+
+
+def test_runtime_execution_projection_reads_nested_execution_settings() -> None:
+    from server.jobs.planning.grouped_research.settings import resolve_flat_backtest_settings
+
+    execution_settings = {
+        "allocation_policy": "equal_notional",
+        "initial_capital_major": 12_345_678,
+        "start_date": "2025-01-01",
+        "end_date": "2025-01-31",
+    }
+    resolved = resolve_flat_backtest_settings(
+        {
+            "run_spec": {
+                "configuration": {
+                    "analyses": {"backtest": {"execution": {"settings": execution_settings}}},
+                },
+            },
+            "execution": {"settings": execution_settings},
+            **execution_settings,
+        },
+        [{"id": "group-1"}],
+        [],
+    )
+
+    assert resolved["group-1"]["allocation_policy"] == "equal_notional"
+    assert resolved["group-1"]["initial_capital_major"] == 12_345_678
+
+
+def test_conflicting_runtime_execution_projection_is_rejected() -> None:
+    from server.jobs.planning.grouped_research.settings import resolve_flat_backtest_settings
+
+    with pytest.raises(ValueError, match="registered settings must be nested"):
+        resolve_flat_backtest_settings(
+            {
+                "run_spec": {"configuration": {}},
+                "execution": {"settings": {
+                    "allocation_policy": "equal_notional",
+                    "start_date": "2025-01-01",
+                    "end_date": "2025-01-31",
+                }},
+                "allocation_policy": "inverse_volatility",
+            },
+            [{"id": "group-1"}],
+            [],
+        )
+
+
+def test_runtime_datetime_reads_time_values_from_execution_settings() -> None:
+    from server.jobs.planning.grouped_research.settings import runtime_datetimes
+
+    start_dt, end_dt = runtime_datetimes({
+        "execution": {"settings": {
+            "start_date": "2025-02-03",
+            "end_date": "2025-02-28",
+            "start_time": "10:15",
+            "end_time": "14:45",
+            "time_precision": "exact",
+            "timezone": "Asia/Shanghai",
+        }},
+    })
+
+    assert start_dt.is_set
+    assert end_dt.is_set
+    assert start_dt.ts.strftime("%Y-%m-%d %H:%M") == "2025-02-03 10:15"
+    assert end_dt.ts.strftime("%Y-%m-%d %H:%M") == "2025-02-28 14:45"
+
+
+def test_local_time_window_takes_precedence_over_group_envelope() -> None:
+    from server.jobs.planning.grouped_research.settings import resolve_run_datetimes
+
+    start_dt, end_dt = resolve_run_datetimes(
+        {
+            "start_date": "2025-02-01",
+            "end_date": "2025-02-28",
+            "time_precision": "trading_day",
+        },
+        {
+            "group-1": {
+                "start_date": "2025-01-01",
+                "end_date": "2025-03-31",
+                "time_precision": "trading_day",
+            },
+        },
+    )
+
+    assert start_dt.ts.strftime("%Y-%m-%d") == "2025-02-01"
+    assert end_dt.ts.strftime("%Y-%m-%d") == "2025-02-28"
+
+
+def test_group_time_windows_do_not_form_run_envelope_without_local_time_window() -> None:
+    from server.jobs.planning.grouped_research.settings import resolve_run_datetimes
+
+    with pytest.raises(ValueError, match="运行时间范围缺失: start_date, end_date"):
+        resolve_run_datetimes(
+            {},
+            {
+                "group-1": {
+                    "start_date": "2025-01-15",
+                    "end_date": "2025-02-15",
+                    "time_precision": "trading_day",
+                },
+                "group-2": {
+                    "start_date": "2025-01-01",
+                    "end_date": "2025-01-31",
+                    "time_precision": "trading_day",
+                },
+            },
+        )
+
+
+def test_execution_settings_builds_explicit_start_and_end_datetimes() -> None:
+    from server.jobs.planning.grouped_research.settings import runtime_datetimes
+
+    start_dt, end_dt = runtime_datetimes({
+        "execution": {"settings": {
+            "start_date": "2026-01-01",
+            "end_date": "2026-01-31",
+            "start_time": "09:00",
+            "end_time": "15:00",
+            "time_precision": "exact",
+            "timezone": "Asia/Shanghai",
+        }},
+    })
+
+    assert start_dt.is_set
+    assert end_dt.is_set
+    assert start_dt.ts.strftime("%Y-%m-%d %H:%M") == "2026-01-01 09:00"
+    assert end_dt.ts.strftime("%Y-%m-%d %H:%M") == "2026-01-31 15:00"
+
+
+def test_execution_settings_builds_trading_day_datetimes_without_time_or_timezone() -> None:
+    from server.jobs.planning.grouped_research.settings import (
+        resolve_flat_backtest_settings,
+        runtime_datetimes,
+    )
+
+    payload = {
+        "execution": {"settings": {
+            "start_date": "2025-04-01",
+            "end_date": "2025-04-30",
+            "start_time": "11:23",
+            "end_time": "14:56",
+            "time_precision": "trading_day",
+            "timezone": "Asia/Shanghai",
+        }},
+    }
+    start_dt, end_dt = runtime_datetimes(payload)
+    resolved = resolve_flat_backtest_settings(payload, [{"id": "group-1"}], [])
+
+    assert start_dt.precision == "trading_day"
+    assert end_dt.precision == "trading_day"
+    assert start_dt.tz is None
+    assert end_dt.tz is None
+    assert start_dt.ts.strftime("%Y-%m-%d %H:%M") == "2025-04-01 00:00"
+    assert end_dt.ts.strftime("%Y-%m-%d %H:%M") == "2025-04-30 00:00"
+    assert resolved["group-1"]["time_precision"] == "trading_day"
+
+
+def test_legacy_day_precision_is_rejected() -> None:
+    from server.jobs.planning.grouped_research.settings import resolve_flat_backtest_settings
+
+    with pytest.raises(ValueError, match="invalid value for time_precision"):
+        resolve_flat_backtest_settings(
+            {
+                "execution": {"settings": {
+                    "start_date": "2025-04-01",
+                    "end_date": "2025-04-30",
+                    "time_precision": "day",
+                }},
+            },
+            [{"id": "group-1"}],
+            [],
+        )
+
+
+def test_execution_settings_reports_missing_dates_before_dataindex_slice() -> None:
+    from server.jobs.planning.grouped_research.settings import runtime_datetimes
+
+    with pytest.raises(ValueError, match="运行时间范围缺失: start_date, end_date"):
+        runtime_datetimes({
+            "execution": {"settings": {
+                "time_precision": "exact",
+                "timezone": "Asia/Shanghai",
+            }},
+        })
+
+
+def test_group_run_resolves_window_from_payload_execution_settings() -> None:
+    """resolve_run_datetimes (called directly by run_group_test_stream's
+    flattened pipeline, before groups/ls_configs are resolved) must read the
+    run window from payload execution settings, not from any page-runtime-owned
+    default -- the same contract the deleted per-selection FactorTester loop
+    used to exercise indirectly via create_factor_tester_for_product_path_
+    selection's start_dt/end_dt arguments."""
+    from server.jobs.planning.grouped_research import settings as group_settings
+
+    start_dt, end_dt = group_settings.resolve_run_datetimes(
+        {
+            "start_date": "2026-01-01",
+            "end_date": "2026-01-31",
+            "start_time": "09:00",
+            "end_time": "15:00",
+            "time_precision": "exact",
+            "timezone": "Asia/Shanghai",
+        },
+        {},
+    )
+
+    assert start_dt.ts.strftime("%Y-%m-%d %H:%M") == "2026-01-01 09:00"
+    assert end_dt.ts.strftime("%Y-%m-%d %H:%M") == "2026-01-31 15:00"

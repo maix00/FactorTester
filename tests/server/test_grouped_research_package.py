@@ -76,7 +76,8 @@ def test_grouped_research_planning_has_no_legacy_backtest_imports() -> None:
         ), source_path
 
 
-def test_retired_factor_tester_group_package_is_absent() -> None:
+def test_retired_group_page_paths_are_absent() -> None:
     assert importlib.util.find_spec(
         "tools.factors.tester_calc.single_factor_test.group"
     ) is None
+    assert importlib.util.find_spec("server.modules.single_factor_test.group") is None

@@ -13,6 +13,7 @@ def test_strategy_analysis_is_owned_by_job_report_outputs():
 
     retired_modules = (
         "tools.factors.tester_calc.single_factor_test.group",
+        "server.modules.single_factor_test.group",
     )
     assert all(importlib.util.find_spec(name) is None for name in retired_modules)
 
