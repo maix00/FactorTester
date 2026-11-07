@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 from alpha.factor import ConstExpr as AlphaConstExpr
 
@@ -202,6 +204,20 @@ def test_nested_column_adjustment_storage_round_trips_run_spec_formula():
         "direction": "backward",
         "price_basis": "previous_trading_day_close",
     })
+    adjustment_alias = nested._get_alias()
+    assert adjustment_alias.startswith("ADJ_")
+    assert nested._get_alias() == adjustment_alias
+    other_node = replace(
+        ref,
+        node_id="node-b",
+        installation_ref="bundle-installation:alpha:node-b:tiger-market-data",
+    )
+    other_node_adjustment = adjust_column(ColumnRef(other_node), {
+        "method": "ratio",
+        "direction": "backward",
+        "price_basis": "previous_trading_day_close",
+    })
+    assert other_node_adjustment._get_alias() != adjustment_alias
     metadata = instantiate_factor_metadata(family, {"P": nested})
     stored = metadata["normalized_params_storage"]["P"]
 

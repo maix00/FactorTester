@@ -80,6 +80,22 @@ def instantiate_factor_metadata(
     instance = build_factor_instance_metadata(
         family, factor, normalized, factor_dependencies=dependencies,
     )
+    # Parameter editors may carry a composed Alpha expression directly (for
+    # example, a Bundle-bound column wrapped in a continuous-adjustment
+    # operator). The source-free alias composer intentionally renders scalar
+    # aliases; use the already-resolved Alpha graph for this case so its
+    # operator policy and exact expression remain visible in the formula.
+    from alpha.factor import FactorExpr as AlphaFactorExpr
+    from tools.parameters import DataColumnParam, FactorParam
+    composed_expression_input = any(
+        isinstance(parameter, (DataColumnParam, FactorParam))
+        and isinstance(normalized.get(parameter.alias), AlphaFactorExpr)
+        for parameter in family.params
+    )
+    resolved_math_expr = (
+        resolved_formula if composed_expression_input
+        else instance.get("resolved_math_expr") or resolved_formula
+    )
     return {
         "factor_alias": str(factor.alias),
         "family_formula_fingerprint": family.expr.semantic_fingerprint(),
@@ -103,9 +119,7 @@ def instantiate_factor_metadata(
         # 参数替换/嵌套叠加）。resolved_math_expr = 参数解析+嵌套因子叠加后的完整公式。
         # 前端查看模式渲染 resolved_math_expr；编辑/新建模式用 math_expr(模板)+参数列表现场叠加。
         "math_expr": str(template_formula or resolved_formula or ""),
-        "resolved_math_expr": str(
-            instance.get("resolved_math_expr") or resolved_formula or ""
-        ),
+        "resolved_math_expr": str(resolved_math_expr or ""),
         "resolved_math_expr_version": instance.get(
             "resolved_math_expr_version"
         ),
