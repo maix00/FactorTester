@@ -106,7 +106,7 @@ class RollingBuilderAdapter(FactorExpr):
             q = args[0]
             if isinstance(q, (int, float)) and not 0.0 <= float(q) <= 1.0:
                 raise ValueError("rolling quantile q must be between 0 and 1")
-            alpha_args = (0.5,) if isinstance(q, FactorExpr) else (q,)
+            alpha_args = (0.5,) if isinstance(q, FactorExpr) or hasattr(q, "alias") else (q,)
         elif aggregation in {"corr", "cov"}:
             if len(args) != 1:
                 raise TypeError(f"rolling {aggregation} requires one other expression")
