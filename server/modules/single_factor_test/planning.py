@@ -265,6 +265,12 @@ def _strategy_execution_block(data: dict[str, Any], shared: Any) -> dict[str, An
             "screen_rule": parameters.get("screen_rule", "disabled"),
             "screen_lower": parameters.get("screen_lower", 0.0),
             "screen_upper": parameters.get("screen_upper", 0.0),
+            "position_policy": parameters.get("position_policy", "rebalance_to_target"),
+            "rebalance_trigger": parameters.get("rebalance_trigger", "on_factor_signal"),
+            "allocation_policy": parameters.get("allocation_policy", "equal_notional"),
+            "sizing_transform": parameters.get("sizing_transform", "proportional"),
+            "volatility_lookback": parameters.get("volatility_lookback", 20),
+            "volatility_warmup": parameters.get("volatility_warmup", "equal_notional"),
         }
         kind = "cross_sectional_group"
     else:

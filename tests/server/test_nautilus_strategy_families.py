@@ -12,9 +12,61 @@ def test_group_configuration_is_frozen_without_python_decision_path():
         "screen_rule": "disabled",
         "screen_lower": 0.0,
         "screen_upper": 0.0,
+        "position_policy": "rebalance_to_target",
+        "rebalance_trigger": "on_factor_signal",
+        "allocation_policy": "equal_notional",
+        "sizing_transform": "proportional",
+        "volatility_lookback": 20,
+        "volatility_warmup": "equal_notional",
     }
     assert not hasattr(group, "members")
     with pytest.raises(ValueError): CrossSectionalGroup(5, 6)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("position_policy", "unknown"),
+    ("rebalance_trigger", "scheduled"),
+])
+def test_group_configuration_rejects_unmapped_policy_names(field, value):
+    values = {"split_count": 2, "group_index": 1, field: value}
+    with pytest.raises(ValueError):
+        CrossSectionalGroup(**values)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("split_count", 2.5),
+    ("group_index", 1.5),
+    ("volatility_lookback", 2.5),
+    ("volatility_lookback", True),
+])
+def test_group_configuration_rejects_fractional_integer_parameters(field, value):
+    values = {"split_count": 2, "group_index": 1, field: value}
+    with pytest.raises(ValueError, match="integer"):
+        CrossSectionalGroup(**values)
+
+
+def test_family_runspec_integer_freezing_never_truncates_fractional_values():
+    from server.services.nautilus_bridge.strategy_backtest import _family_integer
+
+    assert _family_integer("32", "volatility_lookback", default=20) == 32
+    with pytest.raises(ValueError, match="integer"):
+        _family_integer(2.5, "volatility_lookback", default=20)
+
+
+@pytest.mark.parametrize("policy", [
+    "equal_notional", "inverse_volatility", "equal_margin", "factor_sizing",
+])
+def test_group_configuration_preserves_native_allocation_policies(policy):
+    group = CrossSectionalGroup(2, 1, allocation_policy=policy)
+    assert group.allocation_policy == policy
+
+
+def test_group_configuration_rejects_membership_change_with_dynamic_allocation():
+    with pytest.raises(ValueError, match="membership_change"):
+        CrossSectionalGroup(
+            2, 1, rebalance_trigger="membership_change",
+            allocation_policy="inverse_volatility",
+        )
 
 
 def test_threshold_configuration_is_frozen_without_python_decision_path():
