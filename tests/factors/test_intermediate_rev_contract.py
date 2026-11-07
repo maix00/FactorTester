@@ -4,7 +4,7 @@ import pytest
 
 from tools.data.types import DataColumn
 from tools.factors import FactorFamily
-from tools.factors.adapters.composite import CompositeExpr
+from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr import ColumnRef
 
 
@@ -22,7 +22,7 @@ def test_collect_intermediate_aliases_rejects_same_name_for_different_exprs():
             base = ColumnRef(DataColumn.CLOSE)
             a = base.as_intermediate("X")
             b = (-base).as_intermediate("X")
-            return CompositeExpr("add", a, b)
+            return CompositeExprAdapter("add", a, b)
 
     # construction triggers LaTeX generation, which must reject name collisions
     with pytest.raises(ValueError, match="Intermediate 名称冲突"):

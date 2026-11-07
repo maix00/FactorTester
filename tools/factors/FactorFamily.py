@@ -22,7 +22,8 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, cast
 
 from tools.decorators import factor_workspace
 from tools.factors.Factors import Factor
-from tools.factors.adapters.composite import CompositeExpr
+from alpha.factor import CompositeExpr as AlphaCompositeExpr
+from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr import (
     FactorExpr,
     SignalAlign,
@@ -151,17 +152,17 @@ class FactorFamily(UniqueNameObject, FactorExpr):
             _has_natural_neg = False
             declared_intermediate = _expr if getattr(_expr, '_is_intermediate', False) else None
             if _from_factor_expr and _expr is not None:
-                if isinstance(_expr, CompositeExpr) and _expr.op == 'neg':
+                if isinstance(_expr, (CompositeExprAdapter, AlphaCompositeExpr)) and _expr.op == 'neg':
                     # 情况 1：最外层即 neg
                     _expr = _expr.operands[0]
                     _has_natural_neg = True
-                elif isinstance(_expr, CompositeExpr) and len(_expr.operands) > 0:
+                elif isinstance(_expr, (CompositeExprAdapter, AlphaCompositeExpr)) and len(_expr.operands) > 0:
                     # 情况 2：检查第一个操作数是否 neg
                     first_op = _expr.operands[0]
-                    if isinstance(first_op, CompositeExpr) and first_op.op == 'neg':
+                    if isinstance(first_op, (CompositeExprAdapter, AlphaCompositeExpr)) and first_op.op == 'neg':
                         # 剥离第一个操作数的 neg，用 -1 乘法实现等价变换（如果 op 支持）
                         if _expr.op in ('div', 'mul'):
-                            _expr = CompositeExpr(
+                            _expr = CompositeExprAdapter(
                                 _expr.op,
                                 first_op.operands[0],
                                 *_expr.operands[1:],
@@ -560,8 +561,8 @@ class FactorFamily(UniqueNameObject, FactorExpr):
                     end_session_skip=ess, end_session_gap=esg,
                 )
                 if is_reversed:
-                    resolved_expr = CompositeExpr('neg', resolved_expr)
-                    func_expr = CompositeExpr('neg', func_expr)
+                    resolved_expr = CompositeExprAdapter('neg', resolved_expr)
+                    func_expr = CompositeExprAdapter('neg', func_expr)
             else:
                 continue
 

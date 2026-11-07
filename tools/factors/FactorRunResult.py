@@ -93,9 +93,10 @@ class FactorRunResult:
     def _has_neg(self) -> bool:
         if self._factor is None:
             return False
-        from tools.factors.adapters.composite import CompositeExpr
+        from alpha.factor import CompositeExpr as AlphaCompositeExpr
+        from tools.factors.adapters.composite import CompositeExprAdapter
         node = self._factor._func_expr
-        return isinstance(node, CompositeExpr) and node.op == 'neg'
+        return isinstance(node, (CompositeExprAdapter, AlphaCompositeExpr)) and node.op == 'neg'
 
     # ── source_table / func_table：双向互查，只存有数据的那一个 ──
 

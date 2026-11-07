@@ -19,9 +19,9 @@ from alpha.factor import (
     WhereOp as AlphaWhereOp,
 )
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
+from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnRef, ConstExpr, CategoryBoolRef
-from tools.factors.adapters.composite import CompositeExpr as HostCompositeExpr
 from tools.factors.expr.rolling import WindowBarsExpr, IntervalBarsExpr, _resolve_windows
 from tools.factors.adapters.rolling import RollingExprAdapter
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
@@ -314,7 +314,7 @@ class _PlanBuilder:
         if isinstance(expr, (HostWhereOp, AlphaWhereOp)):
             c,a,b=[self.match_predicate(x,grid,dependencies) for x in expr.operands]
             return dict(op='where',condition=c,when_true=a,when_false=b)
-        if isinstance(expr,(HostCompositeExpr,AlphaCompositeExpr)) and expr.op in POINTWISE_OPS:
+        if isinstance(expr, (CompositeExprAdapter, AlphaCompositeExpr)) and expr.op in POINTWISE_OPS:
             args=[self.match_predicate(x,grid,dependencies) for x in expr.operands]
             op={'bimax':'max','bimin':'min'}.get(expr.op,expr.op)
             if len(args)==1:return dict(op='unary',kind=op,a=args[0])
@@ -662,7 +662,7 @@ class _PlanBuilder:
                 )
         elif isinstance(expr, (HostWhereOp, AlphaWhereOp)):
             result = self.point('where', [self.build(c) for c in expr.operands])
-        elif type(expr) in {HostCompositeExpr, AlphaCompositeExpr} and expr.op in POINTWISE_OPS:
+        elif type(expr) in {CompositeExprAdapter, AlphaCompositeExpr} and expr.op in POINTWISE_OPS:
             children = [self.build(c) for c in expr.operands]
             op = {'bimax': 'max', 'bimin': 'min'}.get(expr.op, expr.op)
             if len(children) == 1:
@@ -781,7 +781,7 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, RollingExprAdapter, WindowBarsExpr, IntervalBarsExpr, HostCompositeExpr, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
+_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, RollingExprAdapter, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
                    GroupByScopeOp, BarSinceOp, BarDistanceOp, CrossSectionalExprAdapter,
                    SignalAlign, CategoryBoolRef, MatchValueRef, ScopeLengthDefault,
                    TermStructureOp)

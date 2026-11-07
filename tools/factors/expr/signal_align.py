@@ -21,7 +21,6 @@ if TYPE_CHECKING:
 from alpha.factor.annotations import copy_annotation
 
 from .core import FactorExpr
-from tools.factors.adapters.composite import CompositeExpr
 
 
 class _IndexLevelFreq(NamedTuple):

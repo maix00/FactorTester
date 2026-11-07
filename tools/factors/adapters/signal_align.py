@@ -6,15 +6,17 @@ from typing import Any, Callable, cast
 import pandas as pd
 from alpha.factor.annotations import copy_annotation
 
+from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr.core import FactorExpr
-from tools.factors.adapters.composite import CompositeExpr
 
 # ═════════════════════════════════════════════════════════════════════════════
 # 信号对齐表达式节点
 # ═════════════════════════════════════════════════════════════════════════════
 
-class SignalAlign(CompositeExpr):
+class SignalAlign(CompositeExprAdapter):
     """
+
+    _presentation_kind = "SignalAlign"
     信号对齐表达式节点 — 作为 CompositeExpr 的一元运算。
 
     将操作数表达式的求值结果对齐到等间隔信号时间点。
@@ -37,7 +39,7 @@ class SignalAlign(CompositeExpr):
                  daily_basepoint: 'str|None' = None,
                  end_session_skip: bool = False,
                  end_session_gap: pd.Timedelta = cast(pd.Timedelta, pd.Timedelta('3hours'))):
-        super().__init__('SIGNAL_ALIGN', operand)
+        CompositeExprAdapter.__init__(self, 'SIGNAL_ALIGN', operand)
         self.signal_freq = signal_freq
         self.basepoint = basepoint
         self.daily_basepoint = daily_basepoint
@@ -55,6 +57,9 @@ class SignalAlign(CompositeExpr):
         # sampling contract is part of factor identity. Omitting these fields
         # aliases distinct frequencies and lets the Rust planner CSE them.
         return super()._structural_key() + self._structural_extra()
+
+    def _presentation_fields(self):
+        return "SignalAlign", {"operands": self.operands}
 
     def resolve(self, *args, **kwargs) -> FactorExpr:
         resolved: FactorExpr = SignalAlign(

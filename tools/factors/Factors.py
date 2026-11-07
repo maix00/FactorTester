@@ -34,7 +34,8 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple, Union, Any, 
 from tools.decorators import factor_workspace
 from tools.data.types import DataFreq, UniqueNameObject
 from tools.products.Product import Product
-from tools.factors.adapters.composite import CompositeExpr
+from alpha.factor import CompositeExpr as AlphaCompositeExpr
+from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr import FactorExpr, SignalAlign, build_panel_timeline
 from tools.factors.FactorRunResult import FactorRunResult
 
@@ -137,7 +138,7 @@ class Factor(UniqueNameObject, FactorExpr):
                 self._freq = DataFreq(expr.signal_freq)
             return expr.operands[0]
         if (
-            isinstance(expr, CompositeExpr)
+            isinstance(expr, (CompositeExprAdapter, AlphaCompositeExpr))
             and expr.op == 'neg'
             and len(expr.operands) == 1
             and isinstance(expr.operands[0], SignalAlign)
@@ -145,7 +146,7 @@ class Factor(UniqueNameObject, FactorExpr):
             if set_freq:
                 self._freq = DataFreq(expr.operands[0].signal_freq)
             return expr.operands[0].operands[0] if not preserve_neg else \
-                CompositeExpr('neg', expr.operands[0].operands[0])
+                CompositeExprAdapter('neg', expr.operands[0].operands[0])
         return expr
 
     @staticmethod

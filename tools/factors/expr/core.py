@@ -62,7 +62,7 @@ def _lazy():
     global _LAZY
     if _LAZY is None:
         from .leaf import _to_expr, ConstExpr, ColumnRef, ParamRef
-        from tools.factors.adapters.composite import CompositeExpr
+        from tools.factors.adapters.composite import CompositeExprAdapter
         from .rolling import RollingExpr
         from tools.factors.adapters.rolling import RollingExprAdapter
         from tools.factors.adapters.shift import ShiftOp
@@ -72,7 +72,7 @@ def _lazy():
             'ConstExpr': ConstExpr,
             'ColumnRef': ColumnRef,
             'ParamRef': ParamRef,
-            'CompositeExpr': CompositeExpr,
+            'CompositeExpr': CompositeExprAdapter,
             'RollingExpr': RollingExpr,
             'RollingExprAdapter': RollingExprAdapter,
             'ShiftOp': ShiftOp,
