@@ -10,7 +10,9 @@ import json
 import pandas as pd
 from alpha.factor import (
     POINTWISE_OPS, CompositeExpr as AlphaCompositeExpr,
-    ConstExpr as AlphaConstExpr, ContinuousAdjustmentExpr, MatchValueRef,
+    BarSinceExpr as AlphaBarSinceExpr,
+    ConstExpr as AlphaConstExpr, ContinuousAdjustmentExpr,
+    MatchBarDistanceExpr as AlphaMatchBarDistanceExpr, MatchValueRef,
     ShiftOp as AlphaShiftOp,
     WhereOp as AlphaWhereOp,
 )
@@ -19,7 +21,7 @@ from typing import Any
 from tools.data.types import DataColumn, DataColumnRef
 from tools.factors.expr.core import semantic_structural_key
 
-from tools.factors.adapters.bar_search import BarDistanceOp, BarSinceOp, ScopeLengthDefault
+from tools.factors.adapters.bar_search import ScopeLengthDefault
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
@@ -610,8 +612,8 @@ def alpha_plan_spec(
                 return None
             node = {"kind": "where", "condition": children[0],
                     "when_true": children[1], "when_false": children[2]}
-        elif isinstance(expr,(BarSinceOp,BarDistanceOp)):
-            is_match=isinstance(expr,BarDistanceOp)
+        elif isinstance(expr,(AlphaBarSinceExpr,AlphaMatchBarDistanceExpr)):
+            is_match=isinstance(expr,AlphaMatchBarDistanceExpr)
             child=build(expr.value if is_match else expr.condition)
             if child is None:return None
             dependencies=[]

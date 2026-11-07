@@ -7,9 +7,11 @@ import pytest
 from alpha.factor.core import FactorExpr as AlphaFactorExpr
 from alpha.factor.identity import semantic_structural_key as alpha_semantic_structural_key
 from alpha.factor import (
+    BarSinceExpr as AlphaBarSinceExpr,
     ColumnRef as AlphaColumnRef,
     CompositeExpr as AlphaCompositeExpr,
     ConstExpr as AlphaConstExpr,
+    MatchBarDistanceExpr as AlphaMatchBarDistanceExpr,
     ParamRef as AlphaParamRef,
     SYMMETRIC_FACTOR_OPS,
     ShiftOp as AlphaShiftOp,
@@ -108,6 +110,29 @@ def test_trade_research_shift_factory_delegates_node_creation_to_alpha(monkeypat
     assert calls[0][1] is expression.periods
     assert isinstance(expression, HostShiftOp)
     assert isinstance(expression, AlphaShiftOp)
+
+
+def test_trade_research_bar_search_nodes_are_alpha_owned():
+    from alpha.factor import CANDIDATE, CURRENT
+    from tools.factors.adapters.bar_search import bar_distance, bar_since
+    from tools.factors.adapters.lookback_scope import scope_bars
+
+    close = ColumnRef(DataColumn.CLOSE)
+    since = bar_since(close > 0, scope=scope_bars(3))
+    distance = bar_distance(
+        close, CANDIDATE < CURRENT, scope=scope_bars(3), default=9,
+    )
+
+    assert isinstance(since, AlphaBarSinceExpr)
+    assert isinstance(distance, AlphaMatchBarDistanceExpr)
+    # Host bar-distance historically excludes the current bar by default.
+    assert distance.include_current is False
+    assert since._structural_key()[0] == "BarSinceOp"
+    assert distance._structural_key()[0] == "BarDistanceOp"
+    from tools.factors.evaluation.rust_incremental import _contains_alpha_source_adapter
+
+    nested = CompositeExprAdapter("add", distance, ConstExpr(1))
+    assert _contains_alpha_source_adapter(nested)
 
 
 def test_semantic_fingerprint_is_stable_and_normalizes_symmetric_operands():

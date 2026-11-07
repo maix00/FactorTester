@@ -18,6 +18,21 @@ class UnsupportedByRustPlan(UnsupportedStreamingFactor):
     pass
 
 
+def _contains_alpha_source_adapter(expression: Any) -> bool:
+    seen: set[int] = set()
+    pending = [expression]
+    while pending:
+        node = pending.pop()
+        identity = id(node)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        if getattr(node, "_alpha_source_adapter", False):
+            return True
+        pending.extend(getattr(node, "_operands", ()))
+    return False
+
+
 def _realtime_input_blockers(expressions: Mapping[str, Any]) -> tuple[str, ...]:
     from tools.data.types import DataColumn, DataColumnRef
     from tools.factors.expr.leaf import ColumnRef
@@ -85,7 +100,10 @@ def shared_factor_plan_spec(
         validate_supported_inputs(expression)
         from alpha.factor.core import FactorExpr as AlphaFactorExpr
         spec = None
-        if isinstance(expression, AlphaFactorExpr):
+        if (
+            isinstance(expression, AlphaFactorExpr)
+            and not _contains_alpha_source_adapter(expression)
+        ):
             # Alpha owns factor operators and their Rust plan serialization.
             # This layer only combines their typed plans with TradeResearch's
             # source identities and the shared Nautilus input streams.

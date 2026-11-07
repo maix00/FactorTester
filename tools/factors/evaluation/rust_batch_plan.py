@@ -19,6 +19,7 @@ from alpha.factor import (
     WhereOp as AlphaWhereOp,
 )
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr, term_plan_fields
+from alpha.factor import BarSinceExpr as AlphaBarSinceExpr, MatchBarDistanceExpr as AlphaMatchBarDistanceExpr
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr.core import EvaluateContext, FactorExpr
@@ -28,7 +29,7 @@ from tools.factors.adapters.host_rolling_op import HostRollingOp
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.adapters.groupby_scope import GroupByScopeOp
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
-from tools.factors.adapters.bar_search import BarSinceOp, BarDistanceOp, ScopeLengthDefault
+from tools.factors.adapters.bar_search import ScopeLengthDefault
 from tools.factors.adapters.lookback_scope import BarCountScope, TradingDayScope, SessionScope
 from tools.factors.adapters.signal_align import SignalAlign
 from tools.factors.evaluation.signal_alignment import _index_level_freqs, _named_time_index
@@ -359,10 +360,11 @@ class _PlanBuilder:
 
     def search(self,expr):
         import json
-        child=self.build(expr.value if isinstance(expr,BarDistanceOp) else expr.condition)
+        is_match=isinstance(expr,AlphaMatchBarDistanceExpr)
+        child=self.build(expr.value if is_match else expr.condition)
         if child.signal is not None:child=self.align(child,self.base)
         dependencies=[]
-        predicate=self.match_predicate(expr.condition,child.grid,dependencies) if isinstance(expr,BarDistanceOp) else None
+        predicate=self.match_predicate(expr.condition,child.grid,dependencies) if is_match else None
         refs=[child,*dependencies]
         nodes=[dict(kind='column',index=i) for i in range(len(refs))]
         partition=expr.scope.resolved_count(ctx=self.ctx) if isinstance(expr.scope,BarCountScope) else None
@@ -500,7 +502,7 @@ class _PlanBuilder:
             result = self.signal(expr)
         elif isinstance(expr, AlphaTermStructureExpr):
             result = self.term(expr)
-        elif isinstance(expr,(BarSinceOp,BarDistanceOp)):
+        elif isinstance(expr,(AlphaBarSinceExpr,AlphaMatchBarDistanceExpr)):
             result=self.search(expr)
         elif isinstance(expr, (HostRollingOp, GroupByScopeOp)):
             children = [self.build(c) for c in expr.operands[expr._data_start:expr._data_start + expr._n_data]]
@@ -817,7 +819,7 @@ def _matches_precomputed_adjustment(
 
 
 _PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
-                   GroupByScopeOp, BarSinceOp, BarDistanceOp, CrossSectionalExprAdapter,
+                   GroupByScopeOp, AlphaBarSinceExpr, AlphaMatchBarDistanceExpr, CrossSectionalExprAdapter,
                    SignalAlign, CategoryBoolRef, MatchValueRef, ScopeLengthDefault,
                    AlphaTermStructureExpr)
 
