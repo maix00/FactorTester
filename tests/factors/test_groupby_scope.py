@@ -14,7 +14,7 @@ import pandas as pd
 from tools.data.types import DataFreq
 from tools.factors.expr import EvaluateContext
 from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.groupby_scope import GroupByScopeExpr
+from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
 from tools.factors.expr.leaf import ConstExpr
 from tools.factors.expr.lookback_scope import scope_bars, scope_trading_day
 from tools.factors.expr.timeline import PanelTimeline
@@ -78,7 +78,7 @@ def test_morning_mean_uses_only_the_current_trading_day():
 
     # 观察时点为第二日第 201 根（14:21）
     target = BARS_PER_DAY + 200
-    grouped = GroupByScopeExpr(scope_trading_day(), data).truncate(0, 119).mean()
+    grouped = GroupByScopeExprAdapter(scope_trading_day(), data).truncate(0, 119).mean()
     got = grouped.evaluate(ctx=ctx)["A"].iloc[target]
     expected = float(np.mean(np.arange(120, dtype=float) + 1000.0))
     assert got == expected, f"当日午前均值应为 {expected}，实际 {got}"
@@ -99,7 +99,7 @@ def test_partitions_do_not_cross_group_boundaries():
     ctx = _ctx(index)
     data = _FrameExpr(frame)
 
-    grouped = GroupByScopeExpr(scope_bars(5), data).mean().evaluate(ctx=ctx)["A"]
+    grouped = GroupByScopeExprAdapter(scope_bars(5), data).mean().evaluate(ctx=ctx)["A"]
     sliding = data.rolling(5).mean().evaluate(ctx=ctx)["A"]
 
     # 第 7 根（0-based）= 第二组第 3 根：组内 [5,6,7] 均值 = 6
@@ -115,10 +115,10 @@ def test_aggregation_is_causal():
     ctx = _ctx(index)
     target = BARS_PER_DAY + 200
 
-    before = GroupByScopeExpr(scope_trading_day(), _FrameExpr(frame)).argmax().evaluate(ctx=ctx)
+    before = GroupByScopeExprAdapter(scope_trading_day(), _FrameExpr(frame)).argmax().evaluate(ctx=ctx)
     mutated = frame.copy()
     mutated.iloc[-1, 0] = -1e9           # 改动当日最后一根（使其不再是最优）
-    after = GroupByScopeExpr(scope_trading_day(), _FrameExpr(mutated)).argmax().evaluate(ctx=ctx)
+    after = GroupByScopeExprAdapter(scope_trading_day(), _FrameExpr(mutated)).argmax().evaluate(ctx=ctx)
 
     np.testing.assert_allclose(before["A"].iloc[: BARS_PER_DAY + 1],
                                after["A"].iloc[: BARS_PER_DAY + 1], equal_nan=True)
@@ -132,13 +132,13 @@ def test_argmax_normalisation_matches_rolling_convention():
     ctx = _ctx(index)
     data = _FrameExpr(frame)
 
-    series = GroupByScopeExpr(scope_trading_day(), data).argmax().evaluate(ctx=ctx)["A"]
+    series = GroupByScopeExprAdapter(scope_trading_day(), data).argmax().evaluate(ctx=ctx)["A"]
     # 单调递增：最大值始终是当前根 → 归一化位置恒为 0
     assert series.iloc[BARS_PER_DAY - 1] == 0.0
     assert series.iloc[-1] == 0.0
     # 单调递减时最大值是组内最早根 → 1
     falling, fall_frame = _two_days(-_daily_values())
-    fall = GroupByScopeExpr(scope_trading_day(), _FrameExpr(fall_frame)).argmax().evaluate(
+    fall = GroupByScopeExprAdapter(scope_trading_day(), _FrameExpr(fall_frame)).argmax().evaluate(
         ctx=_ctx(falling),
     )["A"]
     assert fall.iloc[BARS_PER_DAY - 1] == 1.0
@@ -149,12 +149,19 @@ def test_quantile_and_truncate_bounds():
     ctx = _ctx(index)
     data = _FrameExpr(frame)
 
-    quantile = GroupByScopeExpr(scope_trading_day(), data).quantile(
+    quantile = GroupByScopeExprAdapter(scope_trading_day(), data).quantile(
         ConstExpr(0.5),
     ).evaluate(ctx=ctx)["A"]
     # 当日中位数：第 k 根的组内中位数位于 [1000, 1000+k] 的中位
     assert quantile.iloc[BARS_PER_DAY] == 1000.0
     assert quantile.iloc[BARS_PER_DAY + 2] == 1001.0
+
+
+def test_alpha_scope_mad_runs_through_the_rust_batch_plan():
+    index, frame = _two_days(np.arange(BARS_PER_DAY * 2, dtype=float))
+    ctx = _ctx(index)
+    result = GroupByScopeExprAdapter(scope_bars(3), _FrameExpr(frame)).mad().evaluate(ctx=ctx)
+    np.testing.assert_allclose(result["A"].iloc[:6], [0.0, 0.5, 1.0, 0.0, 0.5, 1.0])
 
 
 def test_arg_extreme_rust_batch_matches_scalar_oracle():
@@ -180,7 +187,7 @@ def test_arg_extreme_rust_batch_matches_scalar_oracle():
         for start, end in ((0, None), (0, 119), (3, 40), (0, 0))
     ]
     for op, scope, start, end in cases:
-        grouped = GroupByScopeExpr(
+        grouped = GroupByScopeExprAdapter(
             scope, _FrameExpr(frame), min_periods=1, nan_policy=NanPolicy.SKIP,
         ).truncate(start, end)
         aggregate = getattr(grouped, op)()

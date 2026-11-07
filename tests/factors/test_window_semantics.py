@@ -82,13 +82,13 @@ def test_rolling_operator_carries_semantics_in_its_structural_key():
 
 def test_groupby_scope_operator_carries_partition_semantics():
     from tools.data.types import DataColumn
-    from tools.factors.expr.groupby_scope import GroupByScopeExpr
+    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
     from tools.factors.expr.leaf import ColumnRef
     from tools.factors.expr.lookback_scope import scope_bars
 
-    base = GroupByScopeExpr(scope_bars(5), ColumnRef(DataColumn.CLOSE)).mean()
+    base = GroupByScopeExprAdapter(scope_bars(5), ColumnRef(DataColumn.CLOSE)).mean()
     partial = (
-        GroupByScopeExpr(scope_bars(5), ColumnRef(DataColumn.CLOSE))
+        GroupByScopeExprAdapter(scope_bars(5), ColumnRef(DataColumn.CLOSE))
         .semantics(min_periods=3, nan_policy=NanPolicy.SKIP)
         .mean()
     )

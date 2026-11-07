@@ -9,7 +9,7 @@ import pytest
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr import EvaluateContext, FactorExpr
 from tools.factors.expr.core import FactorExpr as CoreFactorExpr
-from tools.factors.expr.groupby_scope import GroupByScopeExpr
+from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
 from tools.factors.expr.leaf import ColumnRef
 from tools.factors.expr.lookback_scope import scope_bars
 from tools.factors.evaluation.incremental import compile_incremental_factor
@@ -84,8 +84,8 @@ def test_rolling_batch_and_streaming_agree(build):
 def test_scope_batch_and_streaming_agree():
     values = [10.0, 20.0, 30.0, 40.0, 50.0]
     frame = _FrameExpr(pd.DataFrame({"A": values}))
-    expression = GroupByScopeExpr(scope_bars(3), ColumnRef(DataColumn.CLOSE)).mean()
-    batch_expression = GroupByScopeExpr(scope_bars(3), _FrameExpr(pd.DataFrame({"A": values}))).mean()
+    expression = GroupByScopeExprAdapter(scope_bars(3), ColumnRef(DataColumn.CLOSE)).mean()
+    batch_expression = GroupByScopeExprAdapter(scope_bars(3), _FrameExpr(pd.DataFrame({"A": values}))).mean()
     expected = _batch(batch_expression).iloc[:, 0].to_numpy(dtype=float)
     actual = _stream(expression, values)
     np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-10)

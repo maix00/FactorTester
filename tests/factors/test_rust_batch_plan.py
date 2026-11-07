@@ -130,12 +130,12 @@ def test_plan_supports_unary_and_shift_nodes():
 
 
 def test_plan_supports_bar_count_scope():
-    from tools.factors.expr.groupby_scope import GroupByScopeExpr
+    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
     from tools.factors.expr.lookback_scope import scope_bars
 
     values = np.arange(20, dtype=float)
     close = ColumnRef(DataColumn.CLOSE)
-    expression = GroupByScopeExpr(scope_bars(3), close).mean()
+    expression = GroupByScopeExprAdapter(scope_bars(3), close).mean()
     outputs = evaluate_rust_plan([expression], _ctx(values))
     assert outputs is not None
     expected = []
@@ -419,14 +419,14 @@ def test_interval_bars_compiles_to_bar_count_and_drives_truncation():
 def test_calendar_groupby_scope_compiles_to_rust_session_rolling():
     from types import SimpleNamespace
     from tools.factors.alpha_plan import alpha_plan_spec
-    from tools.factors.expr.groupby_scope import GroupByScopeExpr
+    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
     from tools.factors.expr.lookback_scope import scope_trading_day
 
     calendar = SimpleNamespace(sessions=(
         SimpleNamespace(start_ns=0, end_ns=10, bar_count=3),
         SimpleNamespace(start_ns=11, end_ns=20, bar_count=4),
     ))
-    expression = GroupByScopeExpr(scope_trading_day(), ColumnRef(DataColumn.CLOSE)).mean()
+    expression = GroupByScopeExprAdapter(scope_trading_day(), ColumnRef(DataColumn.CLOSE)).mean()
     spec = alpha_plan_spec(expression, source_freq=DataFreq.MIN1, products=('A',), session_calendar=calendar)
     node = spec['nodes'][-1]
     assert node['kind'] == 'session_rolling'

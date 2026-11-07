@@ -76,11 +76,16 @@ def test_bar_search_implementation_lives_outside_expr_package() -> None:
     assert not hasattr(expr, "BarDistanceOp")
 
 
-def test_group_scope_operator_lives_in_adapter_layer() -> None:
-    from tools.factors.expr import groupby_scope
-    from tools.factors.adapters.groupby_scope import GroupByScopeOp
+def test_group_scope_builder_is_owned_by_alpha_and_host_adapter_is_separate() -> None:
+    from alpha.factor.scope import GroupByScopeExpr as AlphaGroupByScopeExpr
+    from tools.factors.adapters.groupby_scope import (
+        GroupByScopeExprAdapter,
+        GroupByScopeOp,
+    )
 
-    assert groupby_scope.GroupByScopeOp.__module__ == GroupByScopeOp.__module__
+    assert importlib.util.find_spec("tools.factors.expr.groupby_scope") is None
+    assert AlphaGroupByScopeExpr.__module__ == "alpha.factor.scope"
+    assert GroupByScopeExprAdapter.__module__ == "tools.factors.adapters.groupby_scope"
     assert GroupByScopeOp.__module__ == "tools.factors.adapters.groupby_scope"
 
 

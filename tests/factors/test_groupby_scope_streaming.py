@@ -127,14 +127,14 @@ def test_compiled_plan_routes_groupby_scope_to_the_scope_kernel():
     所以这里断言编译产物本身，并喂几根 bar 看它真的按当日累计。
     """
     from tools.data.types import DataColumn, DataFreq
-    from tools.factors.expr.groupby_scope import GroupByScopeExpr
+    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
     from tools.factors.expr.leaf import ColumnRef
     from tools.factors.evaluation.incremental import (
         compile_incremental_factor,
     )
 
     column = DataColumn.CLOSE
-    expression = GroupByScopeExpr(scope_trading_day(), ColumnRef(column)).mean()
+    expression = GroupByScopeExprAdapter(scope_trading_day(), ColumnRef(column)).mean()
     events = _DayEvents()
     executor = compile_incremental_factor(
         "trading-day-mean", expression, ("A",), source_freq=DataFreq.MIN1,
@@ -158,12 +158,12 @@ def test_compiled_plan_routes_groupby_scope_to_the_scope_kernel():
 def test_compiled_plan_resets_at_the_day_boundary():
     """跨日必须重置：第二天的第一根只等于自己的值，而不是两天的累计。"""
     from tools.data.types import DataColumn, DataFreq
-    from tools.factors.expr.groupby_scope import GroupByScopeExpr
+    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
     from tools.factors.expr.leaf import ColumnRef
     from tools.factors.evaluation.incremental import compile_incremental_factor
 
     column = DataColumn.CLOSE
-    expression = GroupByScopeExpr(scope_trading_day(), ColumnRef(column)).mean()
+    expression = GroupByScopeExprAdapter(scope_trading_day(), ColumnRef(column)).mean()
     events = _DayEvents()
     executor = compile_incremental_factor(
         "trading-day-mean", expression, ("A",), source_freq=DataFreq.MIN1,
@@ -223,7 +223,7 @@ def test_rolling_slides_while_scope_resets_within_partition():
     import pandas as pd
 
     from tools.data.types import DataColumn, DataFreq
-    from tools.factors.expr.groupby_scope import GroupByScopeExpr
+    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
     from tools.factors.expr.leaf import ColumnRef, _to_expr
     from tools.factors.expr.lookback_scope import scope_bars
     from tools.factors.evaluation.incremental import compile_incremental_factor
@@ -237,7 +237,7 @@ def test_rolling_slides_while_scope_resets_within_partition():
     )
     scoped = compile_incremental_factor(
         "scope-3",
-        GroupByScopeExpr(scope_bars(3), ColumnRef(column)).mean(),
+        GroupByScopeExprAdapter(scope_bars(3), ColumnRef(column)).mean(),
         ("A",), source_freq=DataFreq.MIN1,
     )
     stamps = pd.date_range("2026-01-05 09:31", periods=5, freq="min")

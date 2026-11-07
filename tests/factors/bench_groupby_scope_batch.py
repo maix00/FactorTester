@@ -21,7 +21,7 @@ sys.path.insert(0, ".")
 from tools.data.types import DataFreq
 from tools.factors.expr import EvaluateContext
 from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.groupby_scope import GroupByScopeExpr
+from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
 from tools.factors.expr.lookback_scope import scope_bars, scope_trading_day
 from tools.factors.expr.timeline import PanelTimeline
 
@@ -85,7 +85,7 @@ def main():
         rows = len(frame)
         for scope_name, scope in (("trading_day", scope_trading_day), ("bars(255)", lambda: scope_bars(255))):
             for op in OPS:
-                expression = getattr(GroupByScopeExpr(scope(), data), op)()
+                expression = getattr(GroupByScopeExprAdapter(scope(), data), op)()
                 best = None
                 for _ in range(2):
                     started = time.perf_counter()
