@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from tools.data.types import DataColumnRef, DataFreq, finest_index
-from alpha.factor import POINTWISE_OPS
+from alpha.factor import POINTWISE_OPS, ConstExpr as AlphaConstExpr
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnAdjustmentExpr, ColumnRef, ConstExpr, CategoryBoolRef
 from tools.factors.expr.composite import CompositeExpr
@@ -439,7 +439,7 @@ class _PlanBuilder:
         elif isinstance(expr, ColumnRef):
             frame = self.frames[key].reindex(index=self.index, columns=self.products)
             result = self.add('column', params=[self.input(frame.to_numpy(dtype=float).T)])
-        elif isinstance(expr, ConstExpr):
+        elif isinstance(expr, (ConstExpr, AlphaConstExpr)):
             result = self.add('const', params=[float(expr.value)], scalar=True, columns=())
         elif isinstance(expr, WindowBarsExpr):
             if not isinstance(expr.window, ConstExpr):
@@ -610,7 +610,14 @@ class _PlanBuilder:
                         if expr.category.is_in_category(label, product):
                             categories[g] = label_id
             priority = {p: i for i, p in enumerate(sorted(self.products, key=str))}
-            result = self.add('cross:' + expr.op.removeprefix('cs_'),
+            op = expr.op.removeprefix('cs_')
+            if expr.category is not None:
+                op = {
+                    'rank': 'group_rank', 'group_rank': 'group_rank',
+                    'zscore': 'group_zscore', 'group_zscore': 'group_zscore',
+                    'demean': 'group_demean', 'group_demean': 'group_demean',
+                }.get(op, op)
+            result = self.add('cross:' + op,
                               [self.align(c, grid) for c in children], categories,
                               [priority[p] for p in self.products], grid=grid, signal=signal,
                               columns=('IC',) if expr.op in {'cs_corr', 'cs_spearman'} else self.products)
@@ -676,7 +683,7 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
             f"Rust panel plans are historical batch computations and cannot calculate "
             f"{execution_mode} signals; use the incremental Rust factor runtime"
         )
-    if not expressions or any(isinstance(e, ConstExpr) for e in expressions) or (len(expressions)==1 and isinstance(expressions[0],ColumnRef)):
+    if not expressions or any(isinstance(e, (ConstExpr, AlphaConstExpr)) for e in expressions) or (len(expressions)==1 and isinstance(expressions[0],ColumnRef)):
         return None
     if any(unsupported_plan_nodes(e, ctx) for e in expressions):
         return None
@@ -769,7 +776,7 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_PLAN_SUPPORTED = (ColumnRef, ConstExpr, RollingOp, WindowBarsExpr, IntervalBarsExpr, CompositeExpr, WhereOp, ShiftOp,
+_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, RollingOp, WindowBarsExpr, IntervalBarsExpr, CompositeExpr, WhereOp, ShiftOp,
                    GroupByScopeOp, BarSinceOp, BarDistanceOp, CrossSectionalOp,
                    SignalAlign, CategoryBoolRef, MatchValueRef, ScopeLengthDefault,
                    TermStructureOp)

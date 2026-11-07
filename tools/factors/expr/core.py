@@ -4,7 +4,7 @@
 # =============================================================================
 from __future__ import annotations
 
-from alpha.factor.annotations import ExpressionAnnotations
+from alpha.factor.core import FactorExpr as AlphaFactorExpr
 from alpha.factor import SYMMETRIC_FACTOR_OPS
 from alpha.factor.identity import semantic_structural_key
 
@@ -82,7 +82,7 @@ def _lazy():
 
 
 @factor_workspace
-class FactorExpr(ExpressionAnnotations):
+class FactorExpr(AlphaFactorExpr):
     """
     因子表达式抽象基类。
 
@@ -708,80 +708,53 @@ class FactorExpr(ExpressionAnnotations):
         """取负。"""
         return _lazy()['CompositeExpr']('neg', self)
 
-    # ── 便利方法：横截面算子 ──
+    # Cross-sectional construction and semantics live in Alpha. The host
+    # wrapper only supplies its evaluation context to the compiled Rust plan.
+    def _alpha_cross_section(self, method: str, *args, **kwargs):
+        from alpha.factor.core import FactorExpr as AlphaFactorExpr
+
+        expression = getattr(AlphaFactorExpr, method)(self, *args, **kwargs)
+        return _lazy()['CrossSectionalOp'].from_alpha(expression)
 
     @factor_workspace
-    def cs_zscore(self) -> 'CrossSectionalOp':
-        """横截面 z-score 标准化（逐时间点）。"""
-        return _lazy()['CrossSectionalOp']('cs_zscore', self)
+    def cs_zscore(self):
+        return self._alpha_cross_section('cs_zscore')
 
     @factor_workspace
-    def cs_rank(self, mask: Any = None) -> 'CrossSectionalOp':
-        """横截面百分位排名（从小到大，输出约为 -0.5~0.5）。
+    def cs_rank(self, mask: Any = None):
+        return self._alpha_cross_section('cs_rank', mask=mask)
 
-        ``mask`` 给定时，仅在 True 的产品池内计算百分位；掩码外与原始值缺失
-        的产品返回 ``NaN``。省略 ``mask`` 时保持历史全横截面语义。
-        """
-        if mask is None:
-            return _lazy()['CrossSectionalOp']('cs_rank', self)
-        return _lazy()['CrossSectionalOp'](
-            'cs_rank_masked', self, _lazy()['_to_expr'](mask),
+    @factor_workspace
+    def cs_ordinal_rank(self, mask: Any = None, *, ascending: bool = True):
+        return self._alpha_cross_section(
+            'cs_ordinal_rank', mask=mask, ascending=ascending,
         )
 
     @factor_workspace
-    def cs_ordinal_rank(self, mask: Any = None, *, ascending: bool = True) -> 'CrossSectionalOp':
-        """掩码内的确定性横截面整数排名。
-
-        输出从 1 开始；``ascending=True`` 时最小值为 1，反之最大值为 1。
-        掩码外或原始值缺失的产品返回 ``NaN``。同分按稳定产品键打破，因而每个
-        可用产品都有唯一名次，适合精确 top-k / bottom-k 筛选。
-        """
-        mask_expr = _lazy()['_to_expr'](True if mask is None else mask)
-        op = 'cs_ordinal_rank_asc' if ascending else 'cs_ordinal_rank_desc'
-        return _lazy()['CrossSectionalOp'](op, self, mask_expr)
+    def cs_group_rank(self, category: Any, mask: Any = None):
+        return self._alpha_cross_section('cs_group_rank', category, mask=mask)
 
     @factor_workspace
-    def _cs_group(self, op: str, category: Any, mask: Any = None) -> 'CrossSectionalOp':
-        from tools.products.categories.Category import Category
-        if not isinstance(category, Category):
-            raise TypeError(f"{op} requires a Category")
-        return _lazy()['CrossSectionalOp'](
-            op, self, _lazy()['_to_expr'](True if mask is None else mask), category=category,
+    def cs_group_zscore(self, category: Any, mask: Any = None):
+        return self._alpha_cross_section('cs_group_zscore', category, mask=mask)
+
+    @factor_workspace
+    def cs_group_demean(self, category: Any, mask: Any = None):
+        return self._alpha_cross_section('cs_group_demean', category, mask=mask)
+
+    @factor_workspace
+    def cs_residualize(self, *exposures: 'FactorExpr', mask: Any = None):
+        return self._alpha_cross_section(
+            'cs_residualize', *exposures, mask=mask,
         )
 
     @factor_workspace
-    def cs_group_rank(self, category: Any, mask: Any = None) -> 'CrossSectionalOp':
-        """Rank each Category label independently, then restore product order."""
-        return self._cs_group('cs_group_rank', category, mask)
+    def cs_spearman(self, other: 'FactorExpr'):
+        return self._alpha_cross_section('cs_spearman', other)
 
     @factor_workspace
-    def cs_group_zscore(self, category: Any, mask: Any = None) -> 'CrossSectionalOp':
-        """Z-score each Category label independently."""
-        return self._cs_group('cs_group_zscore', category, mask)
-
-    @factor_workspace
-    def cs_group_demean(self, category: Any, mask: Any = None) -> 'CrossSectionalOp':
-        """Subtract each product's Category-label cross-sectional mean."""
-        return self._cs_group('cs_group_demean', category, mask)
-
-    @factor_workspace
-    def cs_residualize(self, *exposures: 'FactorExpr', mask: Any = None) -> 'CrossSectionalOp':
-        """Return residuals from per-timestamp OLS with an intercept."""
-        if not exposures:
-            raise ValueError("cs_residualize requires at least one exposure")
-        operands = [self, *(_lazy()['_to_expr'](item) for item in exposures), _lazy()['_to_expr'](True if mask is None else mask)]
-        return _lazy()['CrossSectionalOp']('cs_residualize', *operands, exposure_count=len(exposures))
-
-    @factor_workspace
-    def cs_spearman(self, other: 'FactorExpr') -> 'CrossSectionalOp':
-        """截面 Spearman 秩相关系数：self 与 other 逐时间点计算。"""
-        return _lazy()['CrossSectionalOp']('cs_spearman', self, other)
-
-    @factor_workspace
-    def cs_corr(self, other: 'FactorExpr') -> 'CrossSectionalOp':
-        """截面 Pearson 相关系数：self 与 other 逐时间点计算。"""
-        return _lazy()['CrossSectionalOp']('cs_corr', self, other)
-
+    def cs_corr(self, other: 'FactorExpr'):
+        return self._alpha_cross_section('cs_corr', other)
 
 # ═════════════════════════════════════════════════════════════════════════════
 # Layer 1.5: 多元算子基类
