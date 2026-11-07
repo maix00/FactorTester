@@ -4,15 +4,14 @@
 # =============================================================================
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
+
+from alpha.factor import CompositeExpr as AlphaCompositeExpr
+
+from .core import FactorExpr, semantic_structural_key
 
 
-from .core import FactorExpr
-from .operands import OperandExpr
-from .leaf import ConstExpr
-
-
-class CompositeExpr(OperandExpr):
+class CompositeExpr(FactorExpr, AlphaCompositeExpr):
     """
     复合表达式 — 元素级多元运算。
 
@@ -58,80 +57,6 @@ class CompositeExpr(OperandExpr):
     }
 
 
-    def __new__(cls, op: str, *operands: FactorExpr, **kwargs) -> 'FactorExpr':
-        """Normalize expression structure without evaluating factor data.
-
-        等价化简：
-          - neg(neg(a))         → a
-          - neg(sub(a, b))      → sub(b, a)
-          - add(a, Const(0))    → a
-          - sub(a, Const(0))    → a
-          - mul(a, Const(1))    → a
-          - mul(a, Const(0))    → Const(0)
-          - div(a, Const(1))    → a
-          - pow(a, Const(1))    → a
-          - pow(a, Const(0))    → Const(1)
-          - sub(a, Const(c))    → add(a, Const(-c))
-          - div(a, Const(c))    → mul(a, Const(1/c))
-        """
-        # ── 等价化简 ──
-        if op == 'neg' and len(operands) == 1:
-            inner = operands[0]
-            if isinstance(inner, CompositeExpr):
-                # neg(neg(a)) → a
-                if inner.op == 'neg':
-                    return inner.operands[0]
-                # neg(sub(a, b)) → sub(b, a)
-                if inner.op == 'sub':
-                    return CompositeExpr('sub', inner.operands[1], inner.operands[0])
-
-        # ── 身份消元 / 常量优化 ──
-        if len(operands) == 2 and isinstance(operands[1], ConstExpr):
-            c = cast(ConstExpr, operands[1]).value
-            a = operands[0]
-            if op == 'add' and c == 0:
-                return a
-            if op == 'sub' and c == 0:
-                return a
-            if op == 'mul':
-                if c == 1:
-                    return a
-                if c == 0:
-                    return ConstExpr(0)
-            if op == 'div' and c == 1:
-                return a
-            if op == 'pow':
-                if c == 1:
-                    return a
-                if c == 0:
-                    return ConstExpr(1)
-
-        # sub(a, Const(c)) → add(a, Const(-c))
-        if op == 'sub' and len(operands) == 2:
-            if isinstance(operands[1], ConstExpr):
-                v = cast(ConstExpr, operands[1]).value
-                try:
-                    neg_v = -v
-                    return cls.__new__(cls, 'add', operands[0], ConstExpr(neg_v))
-                except (TypeError, ValueError):
-                    pass
-
-        # div(a, Const(c)) → mul(a, Const(1/c))
-        if op == 'div' and len(operands) == 2:
-            if isinstance(operands[1], ConstExpr):
-                v = cast(ConstExpr, operands[1]).value
-                try:
-                    inv_v = 1.0 / v
-                    return cls.__new__(cls, 'mul', operands[0], ConstExpr(inv_v))
-                except (TypeError, ValueError, ZeroDivisionError):
-                    pass
-
-        return super().__new__(cls)
-
-    def __init__(self, op: str, *operands: FactorExpr):
-        super().__init__(op, *operands)
-
-
     @property
     def op_name(self) -> str:
         if self.op in self._biOps:
@@ -157,6 +82,18 @@ class CompositeExpr(OperandExpr):
         op_alias = op_aliases.get(self.op, self.op.upper())
         parts = [opnd._get_alias() for opnd in self.operands]
         return f"{op_alias}_{'_'.join(parts)}"
+
+    def resolve(self, *args, **kwargs) -> FactorExpr:
+        # Local FactorExpr keeps the existing TradeResearch evaluation API;
+        # node binding and recursive reconstruction are owned by Alpha.
+        return AlphaCompositeExpr.resolve(self, *args, **kwargs)
+
+    def _structural_key(self) -> tuple:
+        """Keep TradeResearch's published factor identity while Alpha owns the node."""
+        keys = tuple(operand._structural_key() for operand in self.operands)
+        if self.op in FactorExpr._SYMMETRIC_OPS:
+            keys = tuple(sorted(keys, key=semantic_structural_key))
+        return (type(self).__name__, self.op, keys)
 
 
 # ═════════════════════════════════════════════════════════════════════════════

@@ -693,6 +693,14 @@ class ConstExpr(FactorExpr):
         self.value = value
 
     @property
+    def _alpha_constant_value(self) -> Any:
+        """Expose literals to Alpha simplification without importing this adapter."""
+        return self.value
+
+    def _alpha_constant_factory(self, value: Any) -> "ConstExpr":
+        return type(self)(value)
+
+    @property
     def is_leaf_ref(self) -> bool:
         return True
 

@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from alpha.factor.identity import semantic_structural_key as alpha_semantic_structural_key
+from alpha.factor import CompositeExpr as AlphaCompositeExpr
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
 from tools.factors.expr.core import semantic_structural_key
@@ -42,6 +43,18 @@ def test_structural_key_changes_when_formula_changes():
 
 def test_trade_research_uses_alpha_structural_identity_contract():
     assert semantic_structural_key is alpha_semantic_structural_key
+
+
+def test_trade_research_composite_is_an_alpha_node_with_local_identity():
+    close = ColumnRef(DataColumn.CLOSE)
+    open_ = ColumnRef(DataColumn.OPEN)
+    expression = close + open_
+
+    assert isinstance(expression, AlphaCompositeExpr)
+    assert (expression + ConstExpr(0)) is expression
+    assert (expression - ConstExpr(2)).op == "add"
+    assert isinstance((expression - ConstExpr(2)).operands[1], ConstExpr)
+    assert expression._structural_key()[0] == "CompositeExpr"
 
 
 def test_semantic_fingerprint_is_stable_and_normalizes_symmetric_operands():
