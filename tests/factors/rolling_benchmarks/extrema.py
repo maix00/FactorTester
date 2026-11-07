@@ -17,7 +17,6 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from tests.factors._scope_extrema_oracle import _prefix_arg_extreme_loop
-from tools.factors.expr.streaming.rolling_extrema import RollingMinMaxState
 
 
 def _measure(function: Callable[[], np.ndarray], repeats: int = 3) -> float:
@@ -29,53 +28,35 @@ def _measure(function: Callable[[], np.ndarray], repeats: int = 3) -> float:
     return statistics.median(timings)
 
 
-def _scan_minmax(rows: np.ndarray, operation: str, window: int) -> np.ndarray:
-    width = rows.shape[1]
-    is_min = operation == "rolling_min"
-    sentinel = np.inf if is_min else -np.inf
-    ring = np.full((window, width), sentinel)
-    count = np.zeros(width, dtype=np.int64)
-    output = np.full(rows.shape, np.nan)
-    cursor = 0
-    length = 0
-    for row_index, row in enumerate(rows):
-        if length == window:
-            count -= np.isfinite(ring[cursor])
-        finite = np.isfinite(row)
-        ring[cursor] = np.where(finite, row, sentinel)
-        count += finite
-        cursor = (cursor + 1) % window
-        length = min(window, length + 1)
-        reduced = np.min(ring, axis=0) if is_min else np.max(ring, axis=0)
-        ready = count > 0
-        output[row_index, ready] = reduced[ready]
-    return output
+def _alpha_minmax(rows: np.ndarray, operation: str, window: int) -> np.ndarray:
+    from alpha import interval_rolling
+
+    empty = np.empty(0, dtype=np.uint64)
+    return np.column_stack([
+        interval_rolling(
+            rows[:, column], empty, empty, operation, None,
+            window, 1, False,
+        )
+        for column in range(rows.shape[1])
+    ])
 
 
-def _deque_minmax(rows: np.ndarray, operation: str, window: int) -> np.ndarray:
-    state = RollingMinMaxState(operation, window, rows.shape[1])
-    return np.asarray([state.update(row) for row in rows])
-
-
-def _benchmark_long_minmax(rng: np.random.Generator) -> None:
+def _benchmark_alpha_minmax(rng: np.random.Generator) -> None:
     rows, width, window = 2_500, 32, 4_096
     values = rng.normal(size=(rows, width))
     values[::97, 0] = np.nan
     values[::131, 1] = np.inf
     print(f"long live extrema shape={rows}x{width}, W={window}")
-    for operation in ("rolling_min", "rolling_max"):
-        scan = _scan_minmax(values, operation, window)
-        queued = _deque_minmax(values, operation, window)
-        np.testing.assert_allclose(queued, scan, equal_nan=True)
-        scan_time = _measure(
-            lambda operation=operation: _scan_minmax(values, operation, window),
-        )
-        queue_time = _measure(
-            lambda operation=operation: _deque_minmax(values, operation, window),
+    for operation in ("min", "max"):
+        native = _alpha_minmax(values, operation, window)
+        if native.shape != values.shape:
+            raise AssertionError(f"unexpected Alpha output shape {native.shape}")
+        elapsed = _measure(
+            lambda operation=operation: _alpha_minmax(values, operation, window),
         )
         print(
-            f"{operation:<14s} vectorized scan={scan_time:7.4f}s "
-            f"monotonic queue={queue_time:7.4f}s speedup={scan_time / queue_time:5.2f}x"
+            f"Alpha Rust rolling_{operation} shape={rows}x{width}, W={window}; "
+            f"elapsed={elapsed:7.4f}s"
         )
 
 
@@ -170,7 +151,7 @@ def main() -> None:
         f"pandas {pd.__version__} | CPU {platform.processor() or 'unknown'}"
     )
     rng = np.random.default_rng(423_14)
-    _benchmark_long_minmax(rng)
+    _benchmark_alpha_minmax(rng)
     _benchmark_alpha_arg_extrema(rng)
     _benchmark_truncated_arg_extreme_tail(rng)
 

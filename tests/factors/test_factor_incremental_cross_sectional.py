@@ -1,68 +1,11 @@
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr import ColumnRef, EvaluateContext
 from tools.products.categories.Category import Category
-from tools.factors.expr.streaming.cross_sectional_kernels import (
-    ordinal_rank,
-    rank_percent,
-    zscore,
-)
-
-
-def test_rank_percent_matches_pandas_ties_missing_and_infinity() -> None:
-    values = np.array([np.inf, 2.0, 2.0, np.nan, -np.inf, 1.0])
-    expected = (pd.Series(values).rank(pct=True) - 0.5).to_numpy()
-
-    np.testing.assert_allclose(rank_percent(values), expected, equal_nan=True)
-
-
-def test_masked_rank_percent_matches_pandas_boolean_mask() -> None:
-    values = np.array([3.0, 1.0, 1.0, np.nan, 2.0])
-    mask = np.array([True, False, True, np.nan, True])
-    expected = (
-        pd.Series(values)
-        .where(pd.Series(mask).fillna(False).astype(bool))
-        .rank(pct=True)
-        .sub(0.5)
-        .to_numpy()
-    )
-
-    eligible = ~np.isnan(mask) & mask.astype(bool)
-    np.testing.assert_allclose(rank_percent(values, eligible), expected, equal_nan=True)
-
-
-def test_ordinal_rank_matches_pandas_sorted_index_first_rank() -> None:
-    keys = np.array(["z", "a", "m", "b", "q"])
-    values = np.array([2.0, 2.0, 1.0, np.nan, 2.0])
-    mask = np.array([True, True, True, True, False])
-    order = np.argsort(keys, kind="mergesort")
-    series = pd.Series(values, index=keys)
-    eligible = series.where(pd.Series(mask, index=keys).fillna(False).astype(bool))
-
-    for ascending in (True, False):
-        expected = (
-            eligible.sort_index()
-            .rank(method="first", ascending=ascending, na_option="keep")
-            .reindex(keys)
-            .to_numpy()
-        )
-        actual = ordinal_rank(values, mask, order, ascending=ascending)
-        np.testing.assert_allclose(actual, expected, equal_nan=True)
-
-
-def test_zscore_matches_pandas_sample_standard_deviation() -> None:
-    values = np.array([1.0, 4.0, np.nan, 8.0, 11.0])
-    series = pd.Series(values)
-    expected = ((series - series.mean()) / series.std()).to_numpy()
-
-    np.testing.assert_allclose(zscore(values), expected, equal_nan=True)
-
-
-def test_incremental_group_transforms_match_batch_values() -> None:
+def test_alpha_rust_group_transforms_match_batch_values() -> None:
     products = ("P1", "P2", "P3", "P4")
     index = pd.date_range("2024-01-01 09:00", periods=3, freq="min")
     rows = pd.DataFrame(

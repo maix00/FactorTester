@@ -460,9 +460,9 @@ def test_factor_expr_streaming_changes_select_bounded_contract_tests():
         "tests/factors/test_groupby_scope_derived_missing.py",
         "tests/factors/test_groupby_scope.py",
         "tests/factors/test_groupby_scope_streaming.py",
-        "tests/backtest/native/test_factor_incremental_compile.py",
-        "tests/backtest/native/test_factor_incremental_rolling_window.py",
-        "tests/backtest/native/test_incremental_cross_sectional_kernels.py",
+        "tests/factors/test_factor_incremental_compile.py",
+        "tests/factors/test_factor_incremental_rolling_window.py",
+        "tests/factors/test_factor_incremental_cross_sectional.py",
     } | set(selector.LATEX_QUERY_TESTS)
 
 

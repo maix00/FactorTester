@@ -108,35 +108,77 @@ def test_incremental_window_statistics_match_batch_with_missing_and_large_values
     )
 
 
-def test_incremental_moments_remain_stable_for_large_offsets_and_flat_windows() -> None:
-    from tools.factors.expr.streaming.rolling_covariance import (
-        RollingCovarianceState,
-    )
-    from tools.factors.expr.streaming.rolling_moments import (
-        RollingMomentsState,
-    )
-
+def test_rust_incremental_moments_are_stable_at_large_offsets() -> None:
     window = 7
     base = 1.0e12
     quantum = np.spacing(base)
-    values = base + quantum * np.asarray(
-        [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0],
-    )
+    positions = np.arange(4096, dtype=np.int64)
+    regime_shift = np.where(positions >= 2048, 1.0e9, 0.0)
+    values = base + regime_shift + (positions % 7) * quantum
     flat = np.full_like(values, base)
-    moments = RollingMomentsState(window, 2, standard_deviation=False)
-    covariance = RollingCovarianceState(window, 2, correlation=True)
+    products = ("P1", "P2")
+    index = pd.date_range("2026-01-05 09:00", periods=len(values), freq="min")
+    rows = {
+        product: pd.DataFrame(
+            {
+                DataColumn.CLOSE.name: column_values,
+                DataColumn.OPEN.name: 2.0 * column_values,
+            },
+            index=index,
+        )
+        for product, column_values in (("P1", values), ("P2", flat))
+    }
+    preloaded = {
+        (product, DataFreq.MIN1.name): frame
+        for product, frame in rows.items()
+    }
+    close = ColumnRef(DataColumn.CLOSE)
+    opening = ColumnRef(DataColumn.OPEN)
+    variance = close.rolling_var(window)
+    correlation = close.rolling_corr(opening, window)
+    context = EvaluateContext(
+        products=products,
+        freq=DataFreq.MIN1,
+        cache={},
+        preloaded=preloaded,
+    )
+    batch_variance = variance.evaluate(ctx=context)
+    batch_correlation = correlation.evaluate(ctx=context)
+    var_executor = variance.compile_incremental(
+        factor_alias="stable_variance", products=products,
+        source_freq=DataFreq.MIN1,
+    )
+    corr_executor = correlation.compile_incremental(
+        factor_alias="stable_correlation", products=products,
+        source_freq=DataFreq.MIN1,
+    )
 
-    for position in range(len(values)):
-        pair = np.asarray([values[position], flat[position]])
-        observed_var = moments.update(pair)
-        observed_corr = covariance.update(pair, np.asarray([2.0 * pair[0], pair[1]]))
-        if position + 1 < window:
-            continue
+    live_variance = []
+    live_correlation = []
+    for position, timestamp in enumerate(index):
+        fields = {
+            product: {
+                DataColumn.CLOSE.name: frame.iloc[position][DataColumn.CLOSE.name],
+                DataColumn.OPEN.name: frame.iloc[position][DataColumn.OPEN.name],
+            }
+            for product, frame in rows.items()
+        }
+        var_executor.on_bar(timestamp, fields)
+        corr_executor.on_bar(timestamp, fields)
+        live_variance.append(var_executor.on_signal(timestamp))
+        live_correlation.append(corr_executor.on_signal(timestamp))
 
-        sample = values[position - window + 1:position + 1]
-        centered = (sample - base) / quantum
-        expected_var = np.var(centered, ddof=1) * quantum**2
-        assert observed_var[0] == pytest.approx(expected_var, rel=1e-10, abs=1e-20)
-        assert observed_var[1] == 0.0
-        assert observed_corr[0] == pytest.approx(1.0)
-        assert np.isnan(observed_corr[1])
+    centered = (np.arange(len(values), dtype=np.int64)[-window:] % 7).astype(float)
+    expected_variance = np.var(centered, ddof=1) * quantum**2
+    assert batch_variance.iloc[-1]["P1"] == pytest.approx(
+        expected_variance, rel=1e-10, abs=1e-20,
+    )
+    assert live_variance[-1]["P1"] == pytest.approx(
+        expected_variance, rel=1e-10, abs=1e-20,
+    )
+    assert batch_variance.iloc[-1]["P2"] == 0.0
+    assert live_variance[-1]["P2"] == 0.0
+    assert batch_correlation.iloc[-1]["P1"] == pytest.approx(1.0)
+    assert live_correlation[-1]["P1"] == pytest.approx(1.0)
+    assert np.isnan(batch_correlation.iloc[-1]["P2"])
+    assert np.isnan(live_correlation[-1]["P2"])
