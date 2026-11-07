@@ -89,18 +89,20 @@ def shared_factor_plan_spec(
 
         validate_supported_inputs(expression)
         from alpha.factor.core import FactorExpr as AlphaFactorExpr
+        spec = None
         if isinstance(expression, AlphaFactorExpr):
             # Alpha owns factor operators and their Rust plan serialization.
             # This layer only combines their typed plans with TradeResearch's
             # source identities and the shared Nautilus input streams.
             from alpha.factor.spec import to_plan_spec
-
             spec = to_plan_spec(
                 [expression], products=products, factor_mode=factor_mode,
             )
-        else:
-            # Temporary compatibility compiler for frozen legacy expressions;
-            # retire it only after the equivalent Alpha coverage is complete.
+        if spec is None:
+            # Some host adapters already inherit Alpha's node contract while
+            # carrying source-owned windows or scopes that still need the
+            # bridge's richer Rust serialization. Keep them executable until
+            # their Alpha serializers cover the same semantics.
             spec = alpha_plan_spec(
                 expression, source_freq=source_freq, products=products,
                 session_calendar=session_calendar,
