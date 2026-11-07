@@ -264,7 +264,7 @@ class _PlanView:
 def _lookback_contract(expressions, *, source_freq, products):
     from tools.data.types import DataFreq
     from tools.factors.lookback import LookbackContract, infer_lookback_contract
-    from tools.factors.expr.rolling import _resolve_windows
+    from tools.factors.adapters.rolling_windows import _resolve_windows
 
     frequency = None if source_freq is None else DataFreq(source_freq)
 

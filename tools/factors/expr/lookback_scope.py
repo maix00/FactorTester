@@ -52,7 +52,7 @@ class BarCountScope(LookbackScope):
             scope_products = products if ctx is None else ctx.products
             if frequency is None:
                 raise ValueError("duration bar-search scope requires a source frequency")
-            from .rolling import _resolve_windows
+            from tools.factors.adapters.rolling_windows import _resolve_windows
             common, count, _ = _resolve_windows(value, frequency, scope_products)
             if not common:
                 raise ValueError(

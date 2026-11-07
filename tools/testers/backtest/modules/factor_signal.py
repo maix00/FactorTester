@@ -957,7 +957,7 @@ def _warmup_window_to_bars_for_table(warmup_window: pd.Timedelta, table: pd.Data
         return 0
     products = list(table.columns)
     try:
-        from tools.factors.expr.rolling import _resolve_windows
+        from tools.factors.adapters.rolling_windows import _resolve_windows
 
         common, periods, product_periods = _resolve_windows(warmup_window, data_freq, products)
         if common:
@@ -1379,7 +1379,7 @@ def _resolve_live_duration_bars(
 ) -> int:
     if source_freq is None:
         raise ValueError("duration live lookback requires a resolved source frequency")
-    from tools.factors.expr.rolling import _resolve_windows
+    from tools.factors.adapters.rolling_windows import _resolve_windows
 
     frequency = DataFreq(source_freq)
     try:

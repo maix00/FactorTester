@@ -282,7 +282,7 @@ def _infer_expression(expr: Any, source_freq: Any | None, seen: set[int]) -> Tem
         child_support = max((result.seconds or 0.0 for result in child_results), default=0.0)
         return TemporalInference(window + child_support, True, "expression:rolling", ())
 
-    if cls_name == "RollingExpr":
+    if cls_name == "RollingBuilderAdapter":
         window = _window_seconds(getattr(expr, "_window", None), source_freq)
         if window is None:
             return TemporalInference(None, False, "unknown", ("rolling window is not concrete",))

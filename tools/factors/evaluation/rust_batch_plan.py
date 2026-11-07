@@ -22,7 +22,7 @@ from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnRef, ConstExpr, CategoryBoolRef
-from tools.factors.expr.rolling import WindowBarsExpr, IntervalBarsExpr, _resolve_windows
+from tools.factors.adapters.rolling_windows import WindowBarsExpr, IntervalBarsExpr, _resolve_windows
 from tools.factors.adapters.rolling import RollingExprAdapter
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.adapters.groupby_scope import GroupByScopeOp

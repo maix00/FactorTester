@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from tools.data.providers import DataProviderProductTS as DataSource
     from tools.parameters.Parameter import Parameter
     from .leaf import ConstExpr, ColumnRef
-    from .rolling import RollingExpr
+    from tools.factors.adapters.rolling_builder import RollingBuilderAdapter
     from tools.factors.adapters.rolling import RollingExprAdapter
     from tools.factors.adapters.shift import ShiftOp
     from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
@@ -63,7 +63,7 @@ def _lazy():
     if _LAZY is None:
         from .leaf import _to_expr, ConstExpr, ColumnRef, ParamRef
         from tools.factors.adapters.composite import CompositeExprAdapter
-        from .rolling import RollingExpr
+        from tools.factors.adapters.rolling_builder import RollingBuilderAdapter
         from tools.factors.adapters.rolling import RollingExprAdapter
         from tools.factors.adapters.shift import ShiftOp
         from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
@@ -73,7 +73,7 @@ def _lazy():
             'ColumnRef': ColumnRef,
             'ParamRef': ParamRef,
             'CompositeExprAdapter': CompositeExprAdapter,
-            'RollingExpr': RollingExpr,
+            'RollingBuilderAdapter': RollingBuilderAdapter,
             'RollingExprAdapter': RollingExprAdapter,
             'ShiftOp': ShiftOp,
             'CrossSectionalExprAdapter': CrossSectionalExprAdapter,
@@ -513,13 +513,13 @@ class FactorExpr(AlphaFactorExpr):
 
         return GroupByScopeExprAdapter(scope, self)
 
-    def rolling(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExpr':
+    def rolling(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingBuilderAdapter':
         """创建滚动窗口，支持 .truncate() + .mean()/.argmax_raw() 等逐步构建。
 
         示例：
             CLOSE.rolling(240).truncate(0, 8).argmin_raw()
         """
-        return _lazy()['RollingExpr'](self, _lazy()['_to_expr'](window))
+        return _lazy()['RollingBuilderAdapter'](self, _lazy()['_to_expr'](window))
 
     @factor_workspace
     def rolling_std(self, window: Union[int, str, pd.Timedelta, 'FactorExpr', 'Parameter']) -> 'RollingExprAdapter':

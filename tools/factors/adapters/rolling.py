@@ -18,7 +18,7 @@ from tools.factors.expr.leaf import ConstExpr
 
 class RollingExprAdapter(FactorExpr, AlphaRollingOp):
     """
-    滚动窗口聚合节点 — 由 RollingExpr 的 .mean()/.std() 等方法产生。
+    Rust-plan adapter created from Alpha rolling operators plus host window context.
 
     operands = (window, data1, data2, ..., [trunc_start, trunc_end])
     window 是第一 operand，数据 operands 紧随其后，

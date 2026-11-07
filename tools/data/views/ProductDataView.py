@@ -529,7 +529,7 @@ class ProductDataView(UniqueNameObject):
         return expanded
 
     def _warmup_window_to_bars(self, warmup_window: Any, data: pd.DataFrame) -> int:
-        from tools.factors.expr.rolling import _resolve_windows
+        from tools.factors.adapters.rolling_windows import _resolve_windows
 
         if self._day_periods is None:
             self._day_periods = self._infer_day_periods_from_index(data.index)

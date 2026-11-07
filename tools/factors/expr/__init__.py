@@ -31,8 +31,8 @@ if FACTOR_WORKSPACE:
     )
     from alpha.factor import CANDIDATE, CURRENT, MatchValueRef
     from .operands import OperandExpr
-    from .rolling import (
-        RollingExpr,
+    from tools.factors.adapters.rolling_builder import RollingBuilderAdapter
+    from tools.factors.adapters.rolling_windows import (
         WindowBarsExpr,
         _resolve_windows,
         window_bars,
