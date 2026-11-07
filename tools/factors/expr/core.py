@@ -145,11 +145,13 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
             minimum = node.min_periods
             if isinstance(minimum, HostConstExpr):
                 minimum = minimum.value
+            rolling_op = node.op.removeprefix("rolling_")
+            expected_data = 2 if rolling_op in {"corr", "cov"} else 1
             if (
                 isinstance(window, bool)
                 or not isinstance(window, (int, np.integer))
                 or int(window) <= 0
-                or node._n_data != 1
+                or node._n_data != expected_data
                 or node.trunc_start is not None
                 or node.trunc_end is not None
                 or (minimum is not None and (
@@ -158,7 +160,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
                 ))
             ):
                 return False
-            if node.op.removeprefix("rolling_") == "quantile":
+            if rolling_op == "quantile":
                 try:
                     quantile = float(node.quantile)
                 except (AttributeError, TypeError, ValueError):
@@ -181,7 +183,10 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
 def _alpha_batch_plan_expression(expression: "FactorExpr") -> "FactorExpr | None":
     """Lower fixed host scope wrappers throughout an Alpha-compatible graph."""
     from alpha.factor.core import FactorExpr as AlphaFactorExpr
+    from alpha.factor.core import RollingPairOp as AlphaRollingPairOp
+    from alpha.factor.semantics import WindowSemantics
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
+    from tools.factors.adapters.host_rolling_op import HostRollingOp
     from alpha.factor.scope import (
         BarCountScope as AlphaBarCountScope,
         GroupByScopeExpr as AlphaGroupByScopeExpr,
@@ -208,6 +213,49 @@ def _alpha_batch_plan_expression(expression: "FactorExpr") -> "FactorExpr | None
         identity = id(node)
         if identity in memo:
             return memo[identity]
+
+        if isinstance(node, HostRollingOp):
+            op = node.op.removeprefix("rolling_")
+            if op in {"corr", "cov"}:
+                if node._n_data != 2 or node.trunc_start is not None or node.trunc_end is not None:
+                    memo[identity] = None
+                    return None
+                window = node.window
+                if isinstance(window, ConstExpr):
+                    window = window.value
+                if (
+                    isinstance(window, bool)
+                    or not isinstance(window, (int, np.integer))
+                    or window <= 0
+                ):
+                    memo[identity] = None
+                    return None
+                try:
+                    minimum = node._min_periods_value(int(window))
+                except (TypeError, ValueError):
+                    memo[identity] = None
+                    return None
+                if (
+                    isinstance(minimum, bool)
+                    or not isinstance(minimum, (int, np.integer))
+                    or minimum < 1
+                    or minimum > window
+                ):
+                    memo[identity] = None
+                    return None
+                left, right = (
+                    lower(value)
+                    for value in node.operands[node._data_start:node._data_start + 2]
+                )
+                if left is None or right is None:
+                    memo[identity] = None
+                    return None
+                result = AlphaRollingPairOp(
+                    op, left, right, int(window),
+                    WindowSemantics(int(window), int(minimum), node.nan_policy),
+                )
+                memo[identity] = result
+                return result
 
         if isinstance(node, HostGroupByScopeOp):
             operator = node._alpha_op
