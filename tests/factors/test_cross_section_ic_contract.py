@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools.data.types import DataColumn
 from tools.factors.adapters.shift import ShiftOp
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.tester_calc.CrossSectionIC import CrossSectionIC
 from tools.factors.tester_calc.CrossSectionPearsonIC import CrossSectionPearsonIC
 from tools.factors.tester_calc.NextReturns import NextReturns
+from tools.factors.expr import ColumnRef
 
 
 def _walk(node: Any):
@@ -54,3 +56,11 @@ def test_cross_section_pearson_ic_outer_is_cs_corr_against_shifted_re():
     expr = CrossSectionPearsonIC.factor_expr()
     assert isinstance(expr, CrossSectionalExprAdapter)
     assert expr.op == "cs_corr"
+
+
+def test_cross_section_adapter_uses_alpha_formula_renderer():
+    expression = ColumnRef(DataColumn.CLOSE).cs_spearman(
+        ColumnRef(DataColumn.OPEN),
+    )
+
+    assert r"\rho_s(" in expression.to_latex()

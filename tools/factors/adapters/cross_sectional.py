@@ -31,6 +31,14 @@ class CrossSectionalExprAdapter(FactorExpr, AlphaCrossSectionalExpr):
     def _get_alias(self):
         return AlphaCrossSectionalExpr._get_alias(self)
 
+    def _presentation_fields(self):
+        return 'CrossSectionalOp', {
+            'op': self.op,
+            'operand': self.operand,
+            'left': self.left,
+            'right': self.right,
+        }
+
     @property
     def op_name(self):
         return AlphaCrossSectionalExpr.op_name.fget(self)
