@@ -13,6 +13,7 @@ from alpha.factor import (
     ConstExpr as AlphaConstExpr,
     MatchBarDistanceExpr as AlphaMatchBarDistanceExpr,
     ParamRef as AlphaParamRef,
+    SignalAlign as AlphaSignalAlign,
     SYMMETRIC_FACTOR_OPS,
     ShiftOp as AlphaShiftOp,
     WhereOp as AlphaWhereOp,
@@ -177,6 +178,30 @@ def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback(monkeypat
         {"since": cases[0][0]}, ("A",), source_freq=DataFreq.MIN1,
     )
     assert combined["nodes"][combined["outputs"][0]]["kind"] == "search"
+
+
+def test_trade_research_signal_align_is_alpha_owned_and_bridge_compiles_gap_in_rust():
+    from tools.factors.adapters.signal_align import SignalAlign
+    from tools.factors.evaluation.rust_incremental import (
+        _contains_alpha_source_adapter,
+        shared_factor_plan_spec,
+    )
+
+    expression = SignalAlign(
+        ColumnRef(DataColumn.CLOSE), "2m",
+        end_session_skip=True, end_session_gap=pd.Timedelta("3h"),
+    )
+    assert isinstance(expression, AlphaSignalAlign)
+    assert _contains_alpha_source_adapter(expression)
+    assert expression.gap_ns == 10_800_000_000_000
+    assert expression._structural_key()[0] == "alpha.factor.CompositeExpr"
+
+    combined, _ = shared_factor_plan_spec(
+        {"signal": expression}, ("A",), source_freq=DataFreq.MIN1,
+    )
+    signal = combined["nodes"][combined["outputs"][0]]
+    assert signal["kind"] == "signal"
+    assert signal["gap_ns"] == 10_800_000_000_000
 
 
 def test_semantic_fingerprint_is_stable_and_normalizes_symmetric_operands():
