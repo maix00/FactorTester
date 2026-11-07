@@ -118,6 +118,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         MatchBarDistanceExpr as AlphaMatchBarDistanceExpr,
         SignalAlign as AlphaSignalAlign,
     )
+    from alpha.factor.scope import GroupByScopeOp as AlphaGroupByScopeOp
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
@@ -126,6 +127,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     supported = (
         AlphaColumnRef, AlphaConstExpr, AlphaCompositeExpr, AlphaShiftOp,
         AlphaWhereOp, AlphaRollingOp, AlphaRollingPairOp,
+        AlphaGroupByScopeOp,
         AlphaCrossSectionalExpr, AlphaSignalAlign, AlphaBarSinceExpr,
         AlphaMatchBarDistanceExpr, AlphaCategoryBoolRef,
     )
@@ -170,15 +172,62 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     return visit(expression)
 
 
+def _alpha_batch_plan_expression(expression: "FactorExpr") -> "FactorExpr | None":
+    """Lower host fixed-scope wrappers to the corresponding Alpha node."""
+    from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
+
+    if not isinstance(expression, HostGroupByScopeOp):
+        return expression
+
+    from alpha.factor.scope import (
+        BarCountScope as AlphaBarCountScope,
+        GroupByScopeExpr as AlphaGroupByScopeExpr,
+        GroupByScopeOp as AlphaGroupByScopeOp,
+    )
+    from alpha.factor.scopes import TradingDayScope as AlphaTradingDayScope
+    from tools.factors.adapters.lookback_scope import BarCountScope, TradingDayScope
+    from tools.factors.expr.leaf import ConstExpr
+
+    operator = expression._alpha_op
+    owner = operator.owner
+    if owner.trunc_start is not None or owner.trunc_end is not None:
+        return None
+    if operator.op.partition(":")[0] == "quantile" or operator.quantile is not None:
+        return None
+
+    scope = owner.scope
+    if isinstance(scope, BarCountScope):
+        count = scope.count
+        if not isinstance(count, ConstExpr):
+            return None
+        value = count.value
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+            return None
+        try:
+            alpha_scope = AlphaBarCountScope(int(value))
+        except ValueError:
+            return None
+    elif isinstance(scope, TradingDayScope):
+        alpha_scope = AlphaTradingDayScope()
+    else:
+        return None
+
+    alpha_owner = AlphaGroupByScopeExpr(
+        alpha_scope, owner.data, owner.partition_semantics,
+    )
+    return AlphaGroupByScopeOp(operator.op, alpha_owner)
+
+
 def _evaluate_alpha_batch_plan(
     expression: "FactorExpr", ctx: EvaluateContext,
 ) -> pd.DataFrame | None:
     """Run vendor-owned Rust semantics before the remaining host adapters."""
-    if not _alpha_batch_plan_eligible(expression):
+    alpha_expression = _alpha_batch_plan_expression(expression)
+    if alpha_expression is None or not _alpha_batch_plan_eligible(alpha_expression):
         return None
     from alpha.factor.plan import compile_plan
 
-    planned = compile_plan([expression], _alpha_batch_plan_context(ctx))
+    planned = compile_plan([alpha_expression], _alpha_batch_plan_context(ctx))
     return None if planned is None else planned[0]
 
 

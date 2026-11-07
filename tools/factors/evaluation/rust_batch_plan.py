@@ -731,12 +731,19 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
         return None
     from tools.factors.expr.core import (
         _alpha_batch_plan_context, _alpha_batch_plan_eligible,
+        _alpha_batch_plan_expression,
     )
-    if all(_alpha_batch_plan_eligible(expression) for expression in expressions):
+    alpha_expressions = [
+        _alpha_batch_plan_expression(expression) for expression in expressions
+    ]
+    if all(
+        expression is not None and _alpha_batch_plan_eligible(expression)
+        for expression in alpha_expressions
+    ):
         from alpha.factor.plan import compile_plan
 
         planned = compile_plan(
-            expressions, _alpha_batch_plan_context(ctx),
+            alpha_expressions, _alpha_batch_plan_context(ctx),
         )
         if planned is not None:
             return planned

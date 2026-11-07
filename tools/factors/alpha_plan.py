@@ -115,10 +115,12 @@ def alpha_plan_spec(
     if not warmup_only and session_calendar is None:
         from alpha.factor.core import FactorExpr as AlphaFactorExpr
         from alpha.factor.spec import to_plan_spec
+        from tools.factors.expr.core import _alpha_batch_plan_expression
 
-        if isinstance(expression, AlphaFactorExpr):
+        vendor_expression = _alpha_batch_plan_expression(expression)
+        if isinstance(vendor_expression, AlphaFactorExpr):
             vendor_spec = to_plan_spec(
-                [expression], products=products, factor_mode=factor_mode,
+                [vendor_expression], products=products, factor_mode=factor_mode,
                 source_freq=source_freq,
             )
             if vendor_spec is not None:
