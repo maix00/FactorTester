@@ -99,6 +99,7 @@ def test_only_react_and_explicit_compatibility_assets_are_readable():
         "compat/core/price-chart.js",
         "compat-static/../../research.html",
         "compat-static/test-modules/factor-evaluation/results/model.js",
+        "compat-static/core/price-chart.js",
         "vendor/web-app/source-map.js",
         "vendor/web-app/artifact-frame.html",
         "vendor/bootstrap/bootstrap.bundle.min.js",
@@ -138,26 +139,6 @@ def test_app_static_route_compresses_exact_version_and_revalidates_other_request
     assert handler.header("Content-Encoding") is None
     assert handler.header("Cache-Control") == "no-cache"
     assert handler.wfile.getvalue() == body
-
-
-def test_legacy_compatibility_assets_are_served_from_a_separate_route():
-    relative = "compat-static/core/price-chart.js"
-    body, content_type = web_app_static_file(relative)
-    version = assets.web_app_asset_versions()[relative]
-    handler = _Handler("gzip")
-    assert CoreGetRoutesMixin._get_entry_routes(
-        handler, urlparse(f"/{relative}?v={version}"),
-    )
-    assert handler.status == 200
-    assert handler.header("Content-Type") == content_type
-    assert handler.header("Cache-Control") == "public, max-age=31536000, immutable"
-    assert gzip.decompress(handler.wfile.getvalue()) == body
-
-    handler = _Handler("")
-    assert CoreGetRoutesMixin._get_entry_routes(
-        handler, urlparse(f"/app-static/{relative}"),
-    )
-    assert handler.status == 404
 
 
 def test_legacy_static_module_route_is_retired():

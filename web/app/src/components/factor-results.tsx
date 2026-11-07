@@ -4,6 +4,7 @@ import { FullscreenOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { buildFactorModel, factorIndicators, factorPriceRequest, factorProductIdentity, observationBounds, type FactorModel } from "../charts/factor-result.ts";
 import { loadChartRuntime, type MarketBar } from "../charts/runtime.ts";
+import { barsOf, timestampOf } from "../charts/market-data.ts";
 import { readJobArtifact } from "../artifacts.ts";
 import type { JobReference } from "../job-model.ts";
 import { request } from "../configuration/api.ts";
@@ -35,10 +36,10 @@ export function FactorResults({ result, artifactName, job, configuration }: { re
     void (async () => {
       await loadChartRuntime();
       const frozen = factorPriceRequest(configuration, product, model.factor.freq);
-      const bounds = observationBounds(layers, window.FTPriceChart!.timestampOf);
+      const bounds = observationBounds(layers, timestampOf);
       const body = { ...frozen, start_date: frozen.start_date || bounds.start_date, end_date: frozen.end_date || bounds.end_date, chart_mode: "fixed", chart_interval: "SOURCE", max_points: 5000 };
       const payload = await request("/api/market-data/prices", {method:"POST",body:JSON.stringify(body),signal:abort.signal});
-      if (!abort.signal.aborted) setBars(window.FTPriceChart!.barsOf(payload));
+      if (!abort.signal.aborted) setBars(barsOf(payload));
     })().catch((cause) => { if (!abort.signal.aborted) setPriceError(cause.message); }).finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => abort.abort();
   }, [model, product, configuration, layers]);
@@ -47,7 +48,7 @@ export function FactorResults({ result, artifactName, job, configuration }: { re
     let cancelled = false, dispose: (() => void) | undefined;
     void loadChartRuntime().then(() => {
       if (cancelled || !host.current) return;
-      dispose = window.FTChartWorkbench!.mountFactorChart(host.current, { bars, indicators: factorIndicators(layers, window.FTPriceChart!.timestampOf), product, loadRange: async () => null,
+      dispose = window.FTChartWorkbench!.mountFactorChart(host.current, { bars, indicators: factorIndicators(layers, timestampOf), product, loadRange: async () => null,
         translate: (value) => ({"因子指标":t("factorResults.layers"),"价格与因子指标":t("factorResults.chart"),"开盘价":t("market.open"),"最高价":t("market.high"),"最低价":t("market.low"),"收盘价":t("market.close"),"成交量":t("market.volume"),"持仓量":t("market.openInterest")} as Record<string,string>)[value] || value }).dispose;
     }).catch((cause) => { if (!cancelled) setError(cause.message); });
     return () => { cancelled = true; if (dispose) queueMicrotask(dispose); };

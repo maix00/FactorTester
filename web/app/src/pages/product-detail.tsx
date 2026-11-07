@@ -8,6 +8,7 @@ import { ResultView } from "../components/result-view.tsx";
 import { TRDataTable } from "../components/data-table.tsx";
 import { MarketChart } from "../components/market-chart.tsx";
 import { loadChartRuntime, type MarketBar } from "../charts/runtime.ts";
+import { barsOf } from "../charts/market-data.ts";
 import { DEFAULT_MARKET_SETTINGS, marketZone, priceRequest, termBands, type MarketSettings } from "../charts/market-model.ts";
 import { request } from "../configuration/api.ts";
 import { usePageInstance } from "../page-instance.ts";
@@ -41,7 +42,7 @@ export function ProductDetailPage(): React.ReactElement {
       const body = priceRequest(product, contract, selection, seriesVariant);
       const data = await request("/api/market-data/prices", { method: "POST", body: JSON.stringify(body), signal: controller.signal });
       await loadChartRuntime(); if (controller.signal.aborted) return;
-      const nextBars = window.FTPriceChart!.barsOf(data);
+      const nextBars = barsOf(data);
       setPayload(data); setBars(nextBars); setApplied(selection); setDraft(selection);
       if (fromSettings) setSettingsOpen(false);
     } catch (reason) {

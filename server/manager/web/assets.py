@@ -41,7 +41,6 @@ _LEGACY_WEB_COMPAT_ASSETS = frozenset({
     "compat-static/core/icons.js",
     "compat-static/core/module-loader.js",
     "compat-static/core/page-state.js",
-    "compat-static/core/price-chart.js",
     "compat-static/core/shared-ui.js",
     "compat-static/core/test-type-registry.js",
     "compat-static/profile/agent-chat.js",
