@@ -158,9 +158,9 @@ def test_quantile_and_truncate_bounds():
 
 
 def test_arg_extreme_rust_batch_matches_scalar_oracle():
-    """Rust 批量路径对账独立标量 oracle；不再切换已经删除的生产分支。"""
+    """公开 Alpha/Rust 表达式入口对账独立标量 oracle。"""
     from tests.factors._scope_extrema_oracle import _prefix_arg_extreme_loop
-    from tools.factors.expr import groupby_scope_eval as gse
+    from tools.factors.expr.window_semantics import NanPolicy
 
     index, _ = _two_days(np.zeros(BARS_PER_DAY * 2))
     values = np.resize(
@@ -180,9 +180,11 @@ def test_arg_extreme_rust_batch_matches_scalar_oracle():
         for start, end in ((0, None), (0, 119), (3, 40), (0, 0))
     ]
     for op, scope, start, end in cases:
-        vectorised = gse.apply_grouped(
-            op, scope, frame, ctx=ctx, trunc_start=start, trunc_end=end, propagate_nan=False
-        )["A"].to_numpy(dtype=float)
+        grouped = GroupByScopeExpr(
+            scope, _FrameExpr(frame), min_periods=1, nan_policy=NanPolicy.SKIP,
+        ).truncate(start, end)
+        aggregate = getattr(grouped, op)()
+        vectorised = aggregate.evaluate(ctx=ctx)["A"].to_numpy(dtype=float)
         per_bar = np.full(len(frame), np.nan)
         width = BARS_PER_DAY if scope.kind == "trading_day" else 5
         for base in range(0, len(frame), width):

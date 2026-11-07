@@ -42,7 +42,6 @@ import pytest
 
 from tools.data.types import DataFreq
 from tools.factors.expr import EvaluateContext
-from tools.factors.expr.groupby_scope_eval import apply_grouped
 from tools.factors.expr.lookback_scope import (
     scope_bars,
     scope_session,

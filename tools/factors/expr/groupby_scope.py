@@ -24,11 +24,14 @@ from typing import Any, ClassVar, Optional, Sequence
 from alpha.factor.annotations import copy_annotation
 
 from .core import FactorExpr
-from .groupby_scope_eval import GROUPED_AGGREGATIONS
 from .leaf import _to_expr
 from .window_semantics import DEFAULT_NAN_POLICY, NanPolicy, PartitionSemantics
 from .lookback_scope import LookbackScope
 from .operands import OperandExpr
+
+GROUPED_AGGREGATIONS = frozenset({
+    "mean", "std", "var", "min", "max", "sum", "median", "quantile", "argmax", "argmin",
+})
 
 
 
@@ -74,7 +77,10 @@ class GroupByScopeExpr(FactorExpr):
             operands.append(_to_expr(extra))
         if self.trunc_start is not None or self.trunc_end is not None:
             operands.append(self.trunc_start if self.trunc_start is not None else _to_expr(0))
-            operands.append(self.trunc_end if self.trunc_end is not None else _to_expr(0))
+            # The Alpha plan uses -1 to mean an open upper bound. Zero is a
+            # real partition position and incorrectly collapsed prefix
+            # aggregates to their first observation.
+            operands.append(self.trunc_end if self.trunc_end is not None else _to_expr(-1))
         return GroupByScopeOp(agg, self.scope, *operands,
                               min_periods=self._semantics.min_periods,
                               nan_policy=self._semantics.nan_policy)

@@ -20,13 +20,33 @@ import pandas as pd
 sys.path.insert(0, ".")
 from tools.data.types import DataFreq
 from tools.factors.expr import EvaluateContext
-from tools.factors.expr.groupby_scope_eval import apply_grouped
+from tools.factors.expr.core import FactorExpr
+from tools.factors.expr.groupby_scope import GroupByScopeExpr
 from tools.factors.expr.lookback_scope import scope_bars, scope_trading_day
 from tools.factors.expr.timeline import PanelTimeline
 
 DAYS = 318
 BARS_PER_DAY = 255
 OPS = ("mean", "std", "min", "max", "argmax", "median")
+
+
+class _FrameInput(FactorExpr):
+    _rust_frame_input = True
+
+    def __init__(self, frame: pd.DataFrame) -> None:
+        self.frame = frame
+
+    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
+        return self.frame
+
+    def _structural_key(self) -> tuple:
+        return ("groupby-scope-benchmark-frame", id(self))
+
+    def _to_latex(self, subst=None) -> str:
+        return "X"
+
+    def _get_alias(self) -> str:
+        return "X"
 
 
 def build(products_n: int, seed: int = 5):
@@ -61,13 +81,15 @@ def main():
     print(f"{'products':>8s} {'op':7s} {'scope':>12s} {'秒':>8s} {'每列每根 µs':>10s}")
     for products_n in (2, 8):
         frame, ctx = build(products_n)
+        data = _FrameInput(frame)
         rows = len(frame)
         for scope_name, scope in (("trading_day", scope_trading_day), ("bars(255)", lambda: scope_bars(255))):
             for op in OPS:
+                expression = getattr(GroupByScopeExpr(scope(), data), op)()
                 best = None
                 for _ in range(2):
                     started = time.perf_counter()
-                    apply_grouped(op, scope(), frame, ctx=ctx)
+                    expression.evaluate(ctx=ctx)
                     elapsed = time.perf_counter() - started
                     best = elapsed if best is None else min(best, elapsed)
                 per = best / (rows * products_n) * 1e6
