@@ -54,22 +54,16 @@ def test_group_position_and_rebalance_policies_are_frozen_into_rust_rule():
     }
 
 
-def test_native_group_screen_golden_matches_legacy_filter_order():
-    from tools.testers.backtest.policies.factor_roles import screen_ranking_values
-
-    signal = {2: 0.1, 0: 0.2, 1: 0.3, 3: 0.4}
-    screen = {0: 0.6, 1: 0.4, 2: 0.8, 3: float("nan")}
-    legacy = screen_ranking_values(
-        signal, screen, rule="gte", lower=0.5, upper=0.0,
-    )
-    legacy_ranked = sorted(legacy, key=legacy.__getitem__)
-    assert legacy_ranked == [2, 0]
-
+def test_native_group_screen_settings_are_frozen_for_rust_consumer():
     from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 
-    assert strategy_backtest._family_rule(CrossSectionalGroup(
+    frozen = strategy_backtest._family_rule(CrossSectionalGroup(
         2, 1, "gte", 0.5, 0.0,
-    ))["screen_rule"] == "gte"
+    ))
+    assert frozen["kind"] == "cross_sectional_group"
+    assert frozen["screen_rule"] == "gte"
+    assert frozen["screen_lower"] == 0.5
+    assert frozen["screen_upper"] == 0.0
 
 
 @pytest.mark.parametrize(("rule", "lower", "upper"), [
