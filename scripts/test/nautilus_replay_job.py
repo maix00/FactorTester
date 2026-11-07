@@ -79,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
             workspace_id="__nautilus_smoke__", kind="backtest",
             status=JobStatus.SUBMITTED, deployment_id=args.deployment,
             service_port=args.port,
-            runner_path="server.modules.single_factor_test.process_runners:run_group",
+            runner_path="server.services.nautilus_bridge.job_executor:execute_nautilus_job",
             job_spec={"owner": "__nautilus_smoke__", "run_spec": run_spec},
             run_spec_hash=hash_run_spec(run_spec),
             execution_plan=plan, execution_plan_hash=canonical_hash(plan),

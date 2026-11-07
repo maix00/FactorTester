@@ -116,7 +116,7 @@ class VersionProbe(FactorFamily):
     repo=JobRepository(env['FACTORTESTER_JOB_DB']);job_id=deployment+'-native'
     record=JobRecord(job_id=job_id,run_id=deployment+'-run',owner='alice',workspace_id=deployment,
         kind='backtest',status=JobStatus.SUBMITTED,deployment_id=deployment,service_port=8000,
-        runner_path='server.modules.single_factor_test.process_runners:run_group',retention_mode='full',
+        runner_path='server.services.nautilus_bridge.job_executor:execute_nautilus_job',retention_mode='full',
         job_spec=job_spec,job_spec_hash=canonical_hash(job_spec),run_spec_hash=hash_run_spec(run_spec),
         execution_plan=plan,execution_plan_hash=canonical_hash(plan))
     repo.create(record);repo.transition(job_id,JobStatus.PLANNING);repo.transition(job_id,JobStatus.QUEUED)

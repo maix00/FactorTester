@@ -254,7 +254,7 @@ def main():
         assert record.run_spec_hash==preview['response']['run_spec_hash']
     else:
         record=repo.create(JobRecord(job_id=job_id,run_id='run-'+job_id,owner='alice',workspace_id='fixture',kind='backtest',status=JobStatus.SUBMITTED,
-            deployment_id=route['route_id'],service_port=8000,runner_path='server.modules.single_factor_test.process_runners:run_group',
+            deployment_id=route['route_id'],service_port=8000,runner_path='server.services.nautilus_bridge.job_executor:execute_nautilus_job',
             source_revision='candidate-v1',job_spec=spec,run_spec_hash=canonical_hash(run_spec),retention_mode='full'))
     env={k:v for k,v in os.environ.items() if not k.startswith(('FACTORTESTER_','TRADERESEARCH_','GTHT_JOB_','TR_'))}
     env.update(TR_MANAGER_ENDPOINT=endpoint,TR_EXECUTION_NODE_ID=node,TR_OIDC_ISSUER=issuer,TR_OIDC_CLIENT_ID=args.node_client,
