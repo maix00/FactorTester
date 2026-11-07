@@ -182,7 +182,7 @@ def delete_job_custom_analysis(parent_job_id: str, tab_id: str):
         )
     except KeyError:
         return jsonify({"success": False, "error": "custom analysis tab not found"}), 404
-    from server.modules.single_factor_test.supplemental.custom_python_analysis import (
+    from server.jobs.supplemental.custom_python_analysis import (
         artifact_prefixes,
     )
 

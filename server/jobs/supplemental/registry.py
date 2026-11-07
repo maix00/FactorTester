@@ -41,7 +41,7 @@ def adapter(kind: str) -> SupplementalAdapter:
 def _load_builtin_adapters() -> None:
     if _ADAPTERS:
         return
-    from server.modules.single_factor_test.supplemental import (  # noqa: F401
+    from . import (  # noqa: F401
         backtest_strategy_analysis,
         custom_python_analysis,
         report_output_generation,

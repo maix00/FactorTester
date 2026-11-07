@@ -15,6 +15,23 @@ from server.jobs.states import JobStatus
 from server.modules.single_factor_test import sft_bp
 
 
+def test_supplemental_adapters_are_owned_by_job_domain():
+    import importlib
+
+    from server.jobs.supplemental.registry import adapter
+
+    for kind in (
+        "backtest_strategy_analysis",
+        "custom_python_analysis",
+        "report_output_generation",
+    ):
+        assert adapter(kind).kind == kind
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module(
+            "server.modules.single_factor_test.supplemental.backtest_strategy_analysis"
+        )
+
+
 class _Daemon:
     def __init__(self) -> None:
         self.wakes = 0
