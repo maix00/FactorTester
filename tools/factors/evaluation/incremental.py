@@ -72,7 +72,7 @@ def compile_incremental_factors(
     """Compile several factors into one shared Rust incremental DAG."""
     if not expressions:
         raise ValueError("incremental factor set must be non-empty")
-    from tools.factors.expr.streaming.rust_incremental import compile_rust_incremental
+    from tools.factors.evaluation.rust_incremental import compile_rust_incremental
     global LAST_RUST_PLAN_ERROR
     try:
         LAST_RUST_PLAN_ERROR = None

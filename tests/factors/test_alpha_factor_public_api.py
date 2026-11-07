@@ -373,7 +373,7 @@ def test_session_groupby_scope_serializes_and_executes_in_rust():
 
 def test_sessions_from_trading_calendar_window():
     from alpha.factor import sessions_from_calendar
-    from tools.factors.expr.streaming.calendar_window import TradingCalendarWindow, TradingSession as ToolsSession
+    from tools.factors.evaluation.calendar_window import TradingCalendarWindow, TradingSession as ToolsSession
 
     calendar = TradingCalendarWindow((
         ToolsSession('2026-01-05', 100, 200, 2),
@@ -453,7 +453,7 @@ def test_trading_day_scope_anchor_end_enters_rust_plan():
 def test_tools_incremental_uses_rust_facade_for_simple_rolling():
     from tools.data.types import DataColumn
     from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
-    from tools.factors.expr.streaming.incremental import compile_incremental_factor
+    from tools.factors.evaluation.incremental import compile_incremental_factor
 
     expression = ToolColumnRef(DataColumn.CLOSE).rolling(2).mean()
     executor = compile_incremental_factor('mean', expression, ('A',))
@@ -466,7 +466,7 @@ def test_tools_incremental_uses_rust_facade_for_simple_rolling():
 def test_tools_incremental_rust_facade_supports_multiple_columns():
     from tools.data.types import DataColumn
     from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
-    from tools.factors.expr.streaming.incremental import compile_incremental_factor
+    from tools.factors.evaluation.incremental import compile_incremental_factor
 
     expression = ToolColumnRef(DataColumn.CLOSE) + ToolColumnRef(DataColumn.VOLUME)
     executor = compile_incremental_factor('sum', expression, ('A',))
@@ -491,7 +491,7 @@ def test_alpha_factor_ema_executes_in_rust_kernel():
 def test_tools_linreg_uses_single_pass_rust_state():
     from tools.data.types import DataColumn
     from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
-    from tools.factors.expr.streaming.incremental import compile_incremental_factor
+    from tools.factors.evaluation.incremental import compile_incremental_factor
 
     expression = ToolColumnRef(DataColumn.CLOSE).rolling(3).linreg_slope()
     executor = compile_incremental_factor('slope', expression, ('A',))
@@ -506,7 +506,7 @@ def test_tools_linreg_uses_single_pass_rust_state():
 def test_tools_incremental_facade_uses_global_cse():
     from tools.data.types import DataColumn
     from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
-    from tools.factors.expr.streaming.incremental import compile_incremental_factors
+    from tools.factors.evaluation.incremental import compile_incremental_factors
 
     close = ToolColumnRef(DataColumn.CLOSE)
     expression = close.rolling(2).mean()
@@ -568,7 +568,7 @@ def test_tools_window_bars_compiles_to_rust():
     from tools.data.types import DataColumn
     from tools.factors import window_bars
     from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
-    from tools.factors.expr.streaming.incremental import compile_incremental_factor
+    from tools.factors.evaluation.incremental import compile_incremental_factor
 
     from tools.data.types import DataFreq
     expression = ToolColumnRef(DataColumn.CLOSE).rolling(window_bars(5)).mean()
@@ -580,10 +580,10 @@ def test_window_bars_250d_compiles_to_rust_session_window():
     from tools.data.types import DataColumn, DataFreq
     from tools.factors import window_bars
     from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
-    from tools.factors.expr.streaming.calendar_window import (
+    from tools.factors.evaluation.calendar_window import (
         TradingCalendarWindow, TradingSession as ToolsSession,
     )
-    from tools.factors.expr.streaming.incremental import compile_incremental_factor
+    from tools.factors.evaluation.incremental import compile_incremental_factor
 
     calendar = TradingCalendarWindow((
         ToolsSession('2026-01-05', 0, 10, 2),
@@ -708,7 +708,7 @@ def test_tools_bar_distance_compiles_to_rust_match_plan():
     from tools.data.types import DataColumn, DataFreq
     from tools.factors import CURRENT, CANDIDATE, bar_distance, scope_bars
     from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
-    from tools.factors.expr.streaming.incremental import compile_incremental_factor
+    from tools.factors.evaluation.incremental import compile_incremental_factor
 
     expression = bar_distance(
         ToolColumnRef(DataColumn.CLOSE), (CURRENT - CANDIDATE) > 1.5,

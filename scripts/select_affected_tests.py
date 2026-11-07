@@ -557,6 +557,22 @@ EXACT_PATH_TESTS["tools/factors/evaluation/batch.py"] = (
     "tests/factors/test_ic_batch_release.py",
     "tests/server/test_factor_evaluation_frozen_input.py",
 )
+INCREMENTAL_FACTOR_TESTS = (*FACTOR_PLAN_TESTS,
+    "tests/factors/test_factor_incremental_compile.py",
+    "tests/factors/test_factor_incremental_rolling_window.py",
+    "tests/factors/test_factor_incremental_cross_sectional.py",
+    "tests/factors/test_factor_batch_streaming_reconciliation.py",
+    "tests/factors/test_multi_streaming_plan.py",
+    "tests/factors/test_runtime_boundaries.py",
+    "tests/factors/test_session_aware_shift.py",
+)
+EXACT_PATH_TESTS["tools/factors/evaluation/incremental.py"] = INCREMENTAL_FACTOR_TESTS
+EXACT_PATH_TESTS["tools/factors/evaluation/rust_incremental.py"] = INCREMENTAL_FACTOR_TESTS
+EXACT_PATH_TESTS["tools/factors/evaluation/calendar_window.py"] = (
+    "tests/server/test_factor_calendar_window.py",
+    "tests/server/test_factor_session_rolling.py",
+    "tests/server/test_nautilus_catalog_staging.py",
+)
 EXACT_PATH_TESTS["tools/factors/factor_param_resolution.py"] = (
     *FACTOR_PLAN_TESTS,
     "tests/server/test_factor_param_resolver.py",

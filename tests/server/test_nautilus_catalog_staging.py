@@ -23,7 +23,7 @@ def test_staged_calendar_reuses_frozen_day_summary_without_source_access(tmp_pat
 
 
 def test_session_summary_keeps_aggregate_state_for_overlapping_contracts():
-    from tools.factors.expr.streaming.calendar_window import TradingSessionSummary
+    from tools.factors.evaluation.calendar_window import TradingSessionSummary
     summary = TradingSessionSummary()
     for bar in range(10_000):
         summary.add("day", bar, bar + 1, contract="A")

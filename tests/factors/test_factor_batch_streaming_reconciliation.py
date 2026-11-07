@@ -12,7 +12,7 @@ from tools.factors.expr.core import FactorExpr as CoreFactorExpr
 from tools.factors.expr.groupby_scope import GroupByScopeExpr
 from tools.factors.expr.leaf import ColumnRef
 from tools.factors.expr.lookback_scope import scope_bars
-from tools.factors.expr.streaming.incremental import compile_incremental_factor
+from tools.factors.evaluation.incremental import compile_incremental_factor
 
 
 class _FrameExpr(CoreFactorExpr):

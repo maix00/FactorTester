@@ -99,7 +99,7 @@ def test_async_day_window_uses_each_products_resolved_bar_count():
 
 
 def test_incremental_runtime_rejects_forward_shift():
-    from tools.factors.expr.streaming.incremental import compile_incremental_factor
+    from tools.factors.evaluation.incremental import compile_incremental_factor
 
     product = _Product("p")
     expression = ShiftOp("shift", ConstExpr(-1), ColumnRef(DataColumn.CLOSE))

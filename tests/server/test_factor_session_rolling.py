@@ -3,8 +3,8 @@ from types import SimpleNamespace
 from tools.data.types import DataFreq
 from tools.factors import window_bars
 from tools.factors.expr import CLOSE
-from tools.factors.expr.streaming.calendar_window import TradingCalendarWindow, TradingSession
-from tools.factors.expr.streaming.incremental import compile_incremental_factor
+from tools.factors.evaluation.calendar_window import TradingCalendarWindow, TradingSession
+from tools.factors.evaluation.incremental import compile_incremental_factor
 
 
 class _ProductRef(str):

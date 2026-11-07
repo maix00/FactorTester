@@ -2,7 +2,7 @@ import pandas as pd
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr.leaf import ColumnRef
-from tools.factors.expr.streaming.incremental import (
+from tools.factors.evaluation.incremental import (
     compile_incremental_factor,
     compile_incremental_factors,
 )

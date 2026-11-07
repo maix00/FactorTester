@@ -35,7 +35,7 @@ def test_event_boundary_resolves_from_runtime_event_line():
 
 
 def test_event_window_syntax_supports_occurrence():
-    from tools.factors.expr.streaming.incremental import _event_ref_from_window
+    from tools.factors.evaluation.incremental import _event_ref_from_window
 
     ref = _event_ref_from_window("event:previous:trading_day_start")
     assert ref is not None

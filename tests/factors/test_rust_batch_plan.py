@@ -90,7 +90,7 @@ def test_plan_supports_ema_rolling_op():
 
 def test_batch_and_incremental_plans_share_node_identity():
     from tools.factors.evaluation.rust_batch_plan import plan_identity
-    from tools.factors.expr.streaming.incremental import (
+    from tools.factors.evaluation.incremental import (
         compile_incremental_factors,
     )
 

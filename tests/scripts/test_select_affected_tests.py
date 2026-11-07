@@ -102,6 +102,22 @@ def test_factor_plan_changes_select_concrete_consumers_without_full_suite():
     assert selector.select({"tools/cli/app.py", "mystery/new.py"}) == ("FULL", [])
 
 
+def test_factor_evaluation_modules_select_runtime_contracts():
+    mode, targets = selector.select({
+        "tools/factors/evaluation/rust_batch_plan.py",
+        "tools/factors/evaluation/incremental.py",
+        "tools/factors/evaluation/rust_incremental.py",
+        "tools/factors/evaluation/calendar_window.py",
+    })
+    assert mode == "SCOPED"
+    assert {
+        "tests/factors/test_rust_batch_plan.py",
+        "tests/factors/test_factor_incremental_compile.py",
+        "tests/server/test_factor_calendar_window.py",
+    }.issubset(targets)
+    assert all((selector.ROOT / path).is_file() for path in targets)
+
+
 def test_docs_only_skips_and_deleted_test_falls_back_to_module():
     assert selector.select({"docs/adr/new.md"}) == ("SKIP", [])
     assert selector.select({"CONTEXT.md", "docs/adr/new.md"}) == ("SKIP", [])

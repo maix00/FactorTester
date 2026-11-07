@@ -265,7 +265,7 @@ class FactorExpr(ExpressionAnnotations):
         execution_mode: str = "backtest",
     ) -> Any:
         """Compile this FactorExpr into a run-scoped incremental executor."""
-        from tools.factors.expr.streaming.incremental import (
+        from tools.factors.evaluation.incremental import (
             UnsupportedStreamingFactor,
             compile_incremental_factor,
         )

@@ -7,7 +7,7 @@ from tools.factors import interval_bars, window_bars
 from tools.factors.alpha_plan import alpha_plan_spec
 from tools.factors.expr.core import EvaluateContext
 from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
-from tools.factors.expr.streaming.rust_incremental import compile_rust_incremental
+from tools.factors.evaluation.rust_incremental import compile_rust_incremental
 
 
 def context():

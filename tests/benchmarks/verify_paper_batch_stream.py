@@ -79,7 +79,7 @@ def main():
     from tools.factors.alpha_plan import alpha_plan_spec
     from tools.factors.expr.core import EvaluateContext
     from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
-    from tools.factors.expr.streaming.calendar_window import TradingCalendarWindow, TradingSession
+    from tools.factors.evaluation.calendar_window import TradingCalendarWindow, TradingSession
     from tools.factors.expr.timeline import PanelTimeline
 
     products = [product for product in get_all_futures() if product.name == args.product]
