@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from alpha.factor import CompositeExpr as AlphaCompositeExpr
 
-from .core import FactorExpr, semantic_structural_key
+from .core import FactorExpr
 
 
 class CompositeExpr(FactorExpr, AlphaCompositeExpr):
@@ -87,11 +87,8 @@ class CompositeExpr(FactorExpr, AlphaCompositeExpr):
         return AlphaCompositeExpr.resolve(self, *args, **kwargs)
 
     def _structural_key(self) -> tuple:
-        """Keep TradeResearch's published factor identity while Alpha owns the node."""
-        keys = tuple(operand._structural_key() for operand in self.operands)
-        if self.op in FactorExpr._SYMMETRIC_OPS:
-            keys = tuple(sorted(keys, key=semantic_structural_key))
-        return (type(self).__name__, self.op, keys)
+        """Use Alpha's canonical operator identity for factor plans and caches."""
+        return AlphaCompositeExpr._structural_key(self)
 
 
 # ═════════════════════════════════════════════════════════════════════════════

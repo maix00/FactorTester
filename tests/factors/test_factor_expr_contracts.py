@@ -66,7 +66,10 @@ def test_trade_research_composite_is_an_alpha_node_with_local_identity():
     assert (expression + ConstExpr(0)) is expression
     assert (expression - ConstExpr(2)).op == "add"
     assert isinstance((expression - ConstExpr(2)).operands[1], ConstExpr)
-    assert expression._structural_key()[0] == "CompositeExpr"
+    assert expression._structural_key() == AlphaCompositeExpr(
+        "add", close, open_,
+    )._structural_key()
+    assert expression._structural_key()[0] == "alpha.factor.CompositeExpr"
 
 
 def test_trade_research_shift_is_an_alpha_node_and_resolves_period_input():
@@ -273,8 +276,10 @@ def test_where_public_api_matches_direct_node_contract_and_dataframe_semantics()
     close = ColumnRef(DataColumn.CLOSE)
     public = close.where(close > 0, other=-1.0)
     direct = WhereOp("where", close > 0, close, ConstExpr(-1.0))
+    alpha_direct = AlphaWhereOp(close > 0, close, ConstExpr(-1.0))
     function_form = where(close > 0, close, -1.0)
     assert public._structural_key() == direct._structural_key()
+    assert direct._structural_key() == alpha_direct._structural_key()
     assert function_form._structural_key() == direct._structural_key()
     assert public.to_latex() == direct.to_latex()
 

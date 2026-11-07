@@ -49,8 +49,8 @@ class WhereOp(FactorExpr, AlphaWhereOp):
         return f"WHERE_{'_'.join(parts)}"
 
     def _structural_key(self) -> tuple:
-        keys = tuple(operand._structural_key() for operand in self.operands)
-        return (type(self).__name__, self.op, keys)
+        """Use Alpha's canonical identity for conditional operator nodes."""
+        return AlphaWhereOp._structural_key(self)
 
 
 
