@@ -18,6 +18,30 @@ def test_strategy_analysis_is_owned_by_job_report_outputs():
     assert all(importlib.util.find_spec(name) is None for name in retired_modules)
 
 
+def test_job_strategy_report_does_not_import_factortester_runtime() -> None:
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    repository_root = Path(__file__).resolve().parents[3]
+    probe = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys; "
+                "from server.jobs.report_outputs.strategy_analysis import detail, monotonicity; "
+                "assert 'tools.factors.FactorTester' not in sys.modules"
+            ),
+        ],
+        cwd=repository_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert probe.returncode == 0, probe.stderr
+
+
 def test_strategy_analysis_source_contains_primitives_not_computed_tabs():
     execution = {
         "group_owner": [

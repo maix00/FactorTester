@@ -1,6 +1,5 @@
 """Public output contract used by workers, HTTP routes, and the CLI."""
 
-from .builders import build_report_artifacts
 from .bundles import ReportBundle, bundle_reports
 from .definitions import (
     OUTPUT_DEFINITIONS,
@@ -28,3 +27,11 @@ __all__ = [
     "result_retention_mode_for",
     "validate_output_requests",
 ]
+
+
+def __getattr__(name: str):
+    if name == "build_report_artifacts":
+        from .builders import build_report_artifacts
+
+        return build_report_artifacts
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
