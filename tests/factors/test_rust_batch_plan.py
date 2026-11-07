@@ -85,6 +85,46 @@ def test_common_duration_rolling_routes_through_alpha_rust(monkeypatch):
     )
 
 
+def test_heterogeneous_duration_rolling_routes_through_alpha_rust(monkeypatch):
+    from types import SimpleNamespace
+
+    class Product:
+        def __init__(self, day_periods):
+            self.MIN1 = SimpleNamespace(day_periods=day_periods)
+
+    products = (Product(10), Product(20))
+    index = pd.date_range("2026-01-05 09:00", periods=75, freq="min")
+    preloaded = {
+        (product, DataFreq.MIN1.name): pd.DataFrame(
+            {DataColumn.CLOSE.name: np.arange(1.0, 76.0)}, index=index,
+        )
+        for product in products
+    }
+    ctx = EvaluateContext(
+        products=products, freq=DataFreq.MIN1, preloaded=preloaded, cache={},
+    )
+    expression = (
+        ColumnRef(DataColumn.CLOSE)
+        .rolling("2d30min")
+        .semantics(min_periods=1)
+        .mean()
+    )
+
+    def reject_host_builder(*args, **kwargs):
+        raise AssertionError("heterogeneous rolling used the host batch plan")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_host_builder,
+    )
+    outputs = evaluate_rust_plan([expression], ctx)
+
+    assert outputs is not None
+    np.testing.assert_allclose(
+        outputs[0].iloc[-1].to_numpy(), [50.5, 40.5],
+    )
+
+
 def test_cross_sectional_batch_routes_through_alpha_rust(monkeypatch):
     products = ("A", "B", "C")
     preloaded = {
