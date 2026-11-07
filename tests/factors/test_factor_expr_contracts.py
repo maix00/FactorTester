@@ -171,6 +171,30 @@ def test_fixed_window_operator_uses_alpha_rust_plan_without_host_fallback(monkey
     )
 
 
+def test_bridge_serializer_delegates_alpha_owned_graphs_to_vendor(monkeypatch):
+    from tools.factors.alpha_plan import alpha_plan_spec
+
+    expression = ColumnRef(DataColumn.CLOSE) + 1.0
+    vendor_result = {"nodes": [{"kind": "vendor-owned"}], "outputs": [0]}
+    calls = []
+
+    def serialize(expressions, **kwargs):
+        calls.append((expressions, kwargs))
+        return vendor_result
+
+    monkeypatch.setattr("alpha.factor.spec.to_plan_spec", serialize)
+
+    result = alpha_plan_spec(
+        expression, source_freq=DataFreq.MIN1, products=("A",),
+    )
+
+    assert result is vendor_result
+    assert calls == [(
+        [expression],
+        {"products": ("A",), "factor_mode": None, "source_freq": DataFreq.MIN1},
+    )]
+
+
 def test_trade_research_bar_search_nodes_are_alpha_owned():
     from alpha.factor import CANDIDATE, CURRENT
     from tools.factors.adapters.bar_search import bar_distance, bar_since
