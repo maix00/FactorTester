@@ -4,6 +4,7 @@ import importlib.util
 from pathlib import Path
 
 import pytest
+from alpha.factor import ConstExpr as AlphaConstExpr
 
 from tests._repo import repo_root
 from tools.parameters import FactorParam, TypeParam
@@ -70,6 +71,17 @@ def test_numeric_factor_param_is_coerced_and_wrapped_from_text_control():
     )
 
     assert row["TransportThreshold"].value == pytest.approx(0.025)
+
+
+def test_alpha_const_expr_factor_default_coerces_numeric_transport_text():
+    param_utils = _load_factor_param_utils_module()
+    parameter = FactorParam("TransportThreshold", default_value=0.001)
+    # Production defaults created through the legacy FactorParam wrapper are
+    # subclasses of Alpha's node. Keep the coercer tolerant of a direct vendor
+    # node too, since frozen/runtime values may already be in that form.
+    parameter.default_value = AlphaConstExpr(0.001)
+
+    assert param_utils._coerce_transport_value(parameter, "0.025") == pytest.approx(0.025)
 
 
 @pytest.mark.parametrize(("raw", "expected"), [

@@ -10,7 +10,7 @@ from server.modules.shared.factor_param_utils import (
 )
 from server.modules.shared.factor_preview_latex import RESOLVED_MATH_EXPR_VERSION
 from server.modules.shared.param_meta import serialize_param_meta
-from tools.factors.expr import ConstExpr
+from alpha.factor import ConstExpr
 from tools.factors.formula_identity import require_frozen_factor
 from tools.parameters import FactorParam
 

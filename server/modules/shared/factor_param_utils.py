@@ -7,6 +7,7 @@ session, while the factor library stores one user-scoped config per family.
 from __future__ import annotations
 
 import re
+from alpha.factor import ConstExpr
 
 from tools.cli.release.research_reporting.references.factor_formula import (
     build_factor_reference,
@@ -34,7 +35,6 @@ def _coerce_transport_value(param, value):
         return value
 
     if isinstance(param, FactorParam):
-        from tools.factors.expr import ConstExpr
         default = getattr(param, 'default_value', None)
         if isinstance(default, ConstExpr):
             try:
@@ -210,7 +210,6 @@ def factor_param_value_storage(param, value):
         frozen = frozen_factor_record(value)
         if frozen is not None:
             return frozen['ref']
-        from tools.factors.expr import ConstExpr
         if isinstance(value, ConstExpr):
             return value.value
         # A runtime Factor resolved from a frozen record keeps its immutable

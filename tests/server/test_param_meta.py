@@ -1,4 +1,5 @@
 import pytest
+from alpha.factor import ConstExpr as AlphaConstExpr
 
 from server.modules.shared import factor_param_resolver
 from server.modules.shared.factor_instance_metadata import _dependency_index
@@ -134,6 +135,7 @@ def test_factor_param_storage_reduces_const_expr_to_json_scalar():
     parameter = FactorParam("ScalarExpression", default_value=None)
 
     assert factor_param_value_storage(parameter, ConstExpr(0.9)) == 0.9
+    assert factor_param_value_storage(parameter, AlphaConstExpr(0.9)) == 0.9
     assert frozen_factor_dependencies(
         [parameter], {"ScalarExpression": ConstExpr(0.9)},
     ) == []
