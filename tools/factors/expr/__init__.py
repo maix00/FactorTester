@@ -38,8 +38,7 @@ if FACTOR_WORKSPACE:
         interval_bars,
     )
     from .signal_align import SignalAlign, signal_align
-    from .term_structure import (
-        TermStructureOp,
+    from tools.factors.adapters.term_structure import (
         term_carry_annualized,
         term_contango,
         term_curvature,

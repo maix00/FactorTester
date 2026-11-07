@@ -4,7 +4,6 @@ import re
 from tools.factors.Parameters import FactorFreqParam
 from tools.factors.expr.leaf import ColumnRef, ParamRef
 from tools.factors.expr.signal_align import SignalAlign
-from tools.factors.expr.term_structure import TermStructureOp
 from tools.data.types import DataColumn
 
 

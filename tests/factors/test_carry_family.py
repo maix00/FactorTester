@@ -3,7 +3,8 @@ from __future__ import annotations
 from alpha.factor import TERM_DEPTH_OPS, TERM_PAIR_OPS, TERM_RANK_OPS
 from server.services.factor_registry import get_factor_family_instance
 from tools.data.types import DataColumn
-from tools.factors.expr import ParamRef, TermStructureOp
+from tools.factors.adapters.term_structure import TermStructureOp
+from tools.factors.expr import ParamRef
 
 
 def test_public_carry_family_has_term_structure_signal_semantics():

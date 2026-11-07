@@ -175,7 +175,6 @@ AUTHOR_SDK_MODULES = (
         + "class ConstExpr(FactorExpr):\n    def __init__(self, value: Any) -> None: ...\n"
         + "class ColumnAdjustmentExpr(FactorExpr): ...\n"
         + "class WindowBarsExpr(FactorExpr): ...\n"
-        + "class TermStructureOp(FactorExpr): ...\n"
         + "class SignalAlign(FactorExpr): ...\n\n"
         + "def adjust_column(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
         + "def expr_max(*expressions: Any) -> FactorExpr: ...\n"

@@ -30,7 +30,7 @@ from tools.factors.expr.lookback_scope import BarCountScope, SessionScope, Tradi
 from tools.factors.expr.rolling import IntervalBarsExpr, WindowBarsExpr, _resolve_windows
 from tools.factors.adapters.rolling import RollingExprAdapter
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
-from tools.factors.expr.term_structure import TermStructureOp
+from tools.factors.adapters.term_structure import TermStructureOp
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
 from tools.factors.expr.signal_align import SignalAlign
 

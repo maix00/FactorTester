@@ -57,3 +57,11 @@ def test_rolling_implementation_lives_in_alpha_adapter_layer() -> None:
 
     assert not hasattr(expr, "RollingOp")
     assert not hasattr(rolling, "RollingOp")
+
+
+def test_term_structure_implementation_lives_outside_expr_package() -> None:
+    from tools.factors import expr
+
+    assert importlib.util.find_spec("tools.factors.expr.term_structure") is None
+    assert importlib.util.find_spec("tools.factors.adapters.term_structure") is not None
+    assert not hasattr(expr, "TermStructureOp")

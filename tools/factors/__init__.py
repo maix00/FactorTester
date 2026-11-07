@@ -11,7 +11,6 @@ if FACTOR_WORKSPACE:
         OperandExpr,
         ParamRef,
         SignalAlign,
-        TermStructureOp,
         bar_distance,
         bar_since,
         adjust_column,

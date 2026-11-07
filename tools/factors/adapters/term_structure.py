@@ -21,9 +21,9 @@ if TYPE_CHECKING:
     from tools.products.Product import Product
 
 
-from .core import FactorExpr
-from .operands import OperandExpr
-from .leaf import ConstExpr, ColumnRef, _to_expr
+from tools.factors.expr.core import FactorExpr
+from tools.factors.expr.operands import OperandExpr
+from tools.factors.expr.leaf import ConstExpr, ColumnRef, _to_expr
 class TermStructureOp(OperandExpr):
     """Futures term-structure snapshot operator.
 
