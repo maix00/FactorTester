@@ -19,7 +19,6 @@
 # 显式属性没有这个时序问题。
 # =============================================================================
 import uuid
-from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any, Callable, ClassVar, Optional, Sequence
 from weakref import WeakValueDictionary
 
@@ -28,18 +27,13 @@ from tools.data.types.time_index import signal_time_value as _signal_time
 
 from tools.factors import factor_tester_tasks as _tasks
 from tools.factors.factor_tester_state import FactorTesterState
+from tools.factors.runtime_context import _active_tester, _active_user_prefix
 
 if TYPE_CHECKING:
     from server.identity.principal import Principal
     from tools.data.types import DataTime
     from tools.factors.FactorTester import FactorTester
     from tools.products.Product import Product
-
-# ── 运行时上下文：活跃 FactorTester 与用户前缀 ──
-# 由 FactorTester / FactorFamily.test() 设置，Factor / ProductDataView 读取
-_active_tester: ContextVar[Optional['FactorTester']] = ContextVar('_active_tester', default=None)
-_active_user_prefix: ContextVar[str] = ContextVar('_active_user_prefix', default='$COMMON')
-
 
 def _align_ts(lhs: Any, rhs: Any) -> Any:
     """将 lhs 时区对齐到 rhs；若任一非 Timestamp 则原样返回 lhs。"""

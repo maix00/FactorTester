@@ -38,8 +38,7 @@ from tools.parameters.Parameter import FactorParam
 if TYPE_CHECKING:
     pass
 
-# ── 从 FactorTester 导入用户前缀上下文（避免循环导入） ──
-from tools.factors.FactorTester import _active_user_prefix
+from tools.factors.runtime_context import _active_user_prefix
 
 @factor_workspace
 class FactorFamily(UniqueNameObject, FactorExpr):

@@ -418,7 +418,7 @@ def _build_factor_from_source(
             return None
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        from tools.factors.FactorTester import _active_user_prefix
+        from tools.factors.runtime_context import _active_user_prefix
         token = _active_user_prefix.set(user_prefix or "")
         for attr_name in dir(module):
             obj = getattr(module, attr_name)
@@ -430,7 +430,7 @@ def _build_factor_from_source(
     finally:
         if token is not None:
             try:
-                from tools.factors.FactorTester import _active_user_prefix
+                from tools.factors.runtime_context import _active_user_prefix
                 _active_user_prefix.reset(token)
             except Exception:
                 pass

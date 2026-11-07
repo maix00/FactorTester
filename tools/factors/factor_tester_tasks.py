@@ -130,7 +130,7 @@ def calc_factor(
     warmup_window: pd.Timedelta | None = None, intermediates=(),
 ) -> None:
     from tools.factors.Factors import Factor
-    from tools.factors.FactorTester import _active_tester
+    from tools.factors.runtime_context import _active_tester
 
     if isinstance(factors, Factor):
         factors = [factors]

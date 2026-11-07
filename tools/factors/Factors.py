@@ -156,7 +156,7 @@ class Factor(UniqueNameObject, FactorExpr):
         if family is not None:
             return str(getattr(family, 'owner_ref', '') or '') or None
         try:
-            from tools.factors.FactorTester import _active_user_prefix
+            from tools.factors.runtime_context import _active_user_prefix
             return _active_user_prefix.get()
         except ImportError:
             pass
@@ -513,7 +513,7 @@ class Factor(UniqueNameObject, FactorExpr):
     @staticmethod
     def _get_active_tester() -> 'Optional[FactorTester]':
         try:
-            from tools.factors.FactorTester import _active_tester
+            from tools.factors.runtime_context import _active_tester
             return _active_tester.get()
         except ImportError:
             return None

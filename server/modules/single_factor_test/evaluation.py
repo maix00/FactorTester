@@ -183,7 +183,7 @@ class FactorEvaluation:
 
         runtime_rows = apply_factor_data_coverage(tester, coverage)
 
-        from tools.factors.FactorTester import _active_tester
+        from tools.factors.runtime_context import _active_tester
 
         token = _active_tester.set(tester)
         try:

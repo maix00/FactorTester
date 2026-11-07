@@ -31,7 +31,7 @@ from tools.products.product_path_selection import ProductPathSelection
 from server.services.factor_registry import factor_from_alias, get_factor_family_instance, get_page_factor, page_factors
 from server.services.session_runtime import current_user_obj, user_obj_for_name
 from tools.data.types import DataTime, finest_index
-from tools.factors.FactorTester import _active_tester
+from tools.factors.runtime_context import _active_tester
 from tools.factors.tester_calc.single_factor_test.factor_type_analysis import (
     FactorTypeAnalyzer,
     default_registry,

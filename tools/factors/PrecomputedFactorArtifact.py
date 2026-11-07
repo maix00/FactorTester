@@ -179,7 +179,7 @@ class PrecomputedFactorArtifact:
             end = _normalized_bound(end_dt)
             table = table.loc[(table.index >= start) & (table.index <= end)]
         evaluated = table.copy()
-        from tools.factors.FactorTester import _active_tester
+        from tools.factors.runtime_context import _active_tester
 
         tester = _active_tester.get()
         if tester is not None:
