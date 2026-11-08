@@ -114,7 +114,7 @@ def test_json_response_stays_plain_without_accept_encoding():
 
 
 def test_static_module_is_gzipped_and_keeps_its_cache_policy():
-    from server.manager.web.assets import web_app_asset_versions
+    from server.manager.web_assets import web_app_asset_versions
 
     version = web_app_asset_versions()["compat-static/core/module-loader.js"]
     handler = _StaticHandler("gzip")

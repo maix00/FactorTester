@@ -27,7 +27,7 @@ class ProjectPdfManifestTests(unittest.TestCase):
         self.assertNotIn("<figure>", figures)
 
     def test_localized_topology_assets_are_served_as_static_svg(self) -> None:
-        from server.manager.web.assets import web_app_static_file
+        from server.manager.web_assets import web_app_static_file
 
         for language in ("zh", "en"):
             image, content_type = web_app_static_file(f"vendor/web-app/network-topology.{language}.svg")

@@ -272,7 +272,7 @@ EXACT_PATH_TESTS = {
         "tests/backtest/test_setting_surfaces.py",
         "tests/server/test_configuration_editor_schema.py",
     ),
-    "server/manager/web/assets.py": (
+    "server/manager/web_assets.py": (
         "tests/server/test_asset_bundles.py",
     ),
     "server/manager/http/core_get_routes.py": (
@@ -783,7 +783,6 @@ PREFIX_PATH_TESTS = {
     "native/traderesearch_nautilus_runtime/": ALPHA_RUNTIME_TESTS,
     "native/nautilus_factor_bridge/": ALPHA_RUNTIME_TESTS,
     "web/app/": ("tests/release/test_configuration_editor_frontend.py",),
-    "server/manager/web/": ("tests/server/test_asset_bundles.py",),
     "static/vendor/web-app/compat/": (
         "tests/server/test_asset_bundles.py",
         "tests/js/test_compat_module_loader.js",

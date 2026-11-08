@@ -2,7 +2,7 @@
 from pathlib import Path
 import subprocess
 import pytest
-from server.manager.web.assets import web_app_static_file
+from server.manager.web_assets import web_app_static_file
 
 ROOT = Path(__file__).resolve().parents[2]
 

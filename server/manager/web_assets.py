@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Iterable
 
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
+_REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_APP_ROOT = _REPO_ROOT / "static" / "vendor" / "web-app"
 _VENDOR_ROOT = _REPO_ROOT / "static" / "vendor"
 _LEGACY_WEB_COMPAT_ROOT = _VENDOR_ROOT / "legacy-web-compat"

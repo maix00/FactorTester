@@ -29,7 +29,7 @@ from server.manager.storage.control_db import ControlDatabaseUnavailable
 from server.manager.storage.preferences import UserPreferenceStore
 from server.manager.http.gateway import GatewayResponse
 from server.manager.domain.federation import ServiceRoute
-from server.manager.web import assets as research_static
+from server.manager import web_assets as research_static
 from server.modules.custom_factors import factor_set_registry
 from server.services.factor_source_catalog import FactorSourceCatalog
 from server.services.factor_source_manifest import FactorSourceManifest

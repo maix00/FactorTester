@@ -9,9 +9,9 @@ from urllib.parse import urlparse
 
 import pytest
 
-from server.manager.web import assets
+from server.manager import web_assets as assets
 from server.manager.http.core_get_routes import CoreGetRoutesMixin
-from server.manager.web.assets import web_app_static_file
+from server.manager.web_assets import web_app_static_file
 
 
 class _Handler:

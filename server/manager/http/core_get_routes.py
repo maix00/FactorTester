@@ -27,7 +27,7 @@ from server.manager.services.profile_storage_inventory import (
     profile_storage_projection,
     scan_profile_storage,
 )
-from server.manager.web.assets import (
+from server.manager.web_assets import (
     asset_revision,
     web_app_shell_bytes,
     web_app_frame_bytes,
