@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from alpha.factor import ColumnRef, IncrementalFactorPlan, NanPolicy
+from alpha.factor import ColumnRef, EvalContext, IncrementalFactorPlan, NanPolicy
 
 from tests.factors.alpha_rolling import ROLLING_LINEAR_METRICS, linear_metric
 
@@ -63,6 +63,44 @@ def test_alpha_incremental_linear_plan_stays_stable_at_high_level() -> None:
             assert actual == pytest.approx(expected, rel=2e-7, abs=2e-7), position
         else:
             assert np.isnan(actual), position
+
+
+@pytest.mark.parametrize(
+    "metric", ["rolling_linreg_resid_std", "rolling_linreg_tstat"],
+)
+@pytest.mark.parametrize("window", [3, 4, 5, 17])
+def test_alpha_batch_and_incremental_keep_near_linear_residual_precision(
+    metric: str, window: int,
+) -> None:
+    import pandas as pd
+
+    rng = np.random.default_rng(423_01)
+    values = (
+        1.0e12 + np.arange(100, dtype=float) * 0.25
+        + rng.normal(scale=0.02, size=100)
+    )
+    products = ("P",)
+    index = pd.date_range("2026-01-05 09:00", periods=len(values), freq="min")
+    context = EvalContext(
+        products=products, freq="MIN1",
+        preloaded={("P", "MIN1"): pd.DataFrame({"VALUE": values}, index=index)},
+    )
+    rolling = ColumnRef("VALUE").rolling(window).semantics(
+        min_periods=3, nan_policy=NanPolicy.SKIP,
+    )
+    expression = getattr(rolling, metric.removeprefix("rolling_"))()
+    batch = expression.evaluate(context)["P"].to_numpy()
+    plan = IncrementalFactorPlan({"metric": expression}, products)
+    incremental = np.asarray([
+        plan.update(np.asarray([value]))["metric"]["P"] for value in values
+    ])
+    expected = np.asarray([
+        linear_metric(values[max(0, end - window + 1):end + 1], metric, 3)
+        for end in range(len(values))
+    ])
+
+    np.testing.assert_allclose(batch, expected, rtol=1e-8, atol=1e-12, equal_nan=True)
+    np.testing.assert_allclose(incremental, expected, rtol=1e-8, atol=1e-12, equal_nan=True)
 
 
 def test_alpha_incremental_linear_plan_rejects_changed_product_width() -> None:
