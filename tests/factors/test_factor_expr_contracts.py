@@ -519,10 +519,9 @@ def test_factor_param_alias_preserves_nested_signal_frequency():
 
 def test_timedelta_window_can_drive_dynamic_truncation_offsets():
     window = WindowParam("DynamicTruncWindow", default_value="3m")
-    volume = _FrameExpr(pd.DataFrame({"P": [5.0, 4.0, 3.0, 2.0, 1.0]}))
-    close = _FrameExpr(pd.DataFrame({"P": [10.0, 11.0, 12.0, 13.0, 14.0]}))
-    volume._rust_frame_input = True
-    close._rust_frame_input = True
+    index = pd.date_range("2026-01-05 09:00", periods=5, freq="min")
+    volume = ColumnRef(DataColumn.VOLUME)
+    close = ColumnRef(DataColumn.CLOSE)
     volume_window = volume.rolling(window)
     peak = volume_window.argmax_raw()
     rise = volume_window.truncate(0, peak - 1).argmin_raw()
@@ -535,7 +534,14 @@ def test_timedelta_window_can_drive_dynamic_truncation_offsets():
     from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
 
     result = evaluate_rust_plan(
-        [resolved], EvaluateContext(["P"], DataFreq.MIN1, None, {}, None, None)
+        [resolved], EvaluateContext(
+            ["P"], DataFreq.MIN1,
+            preloaded={("P", DataFreq.MIN1.name): pd.DataFrame({
+                DataColumn.VOLUME.name: [5.0, 4.0, 3.0, 2.0, 1.0],
+                DataColumn.CLOSE.name: [10.0, 11.0, 12.0, 13.0, 14.0],
+            }, index=index)},
+            cache={},
+        )
     )
 
     assert result is not None

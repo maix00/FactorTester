@@ -32,7 +32,7 @@ from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnRef, ConstExpr
-from tools.factors.adapters.rolling_windows import WindowBarsExpr, IntervalBarsExpr, _resolve_windows
+from tools.factors.adapters.rolling_windows import WindowBarsExpr, _resolve_windows
 from tools.factors.adapters.host_rolling_op import HostRollingOp
 from tools.factors.adapters.groupby_scope import GroupByScopeOp
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
@@ -348,18 +348,6 @@ class _PlanBuilder:
             result = self.add('column', params=[self.input(frame.to_numpy(dtype=float).T)])
         elif isinstance(expr, (ConstExpr, AlphaConstExpr)):
             result = self.add('const', params=[float(expr.value)], scalar=True, columns=())
-        elif isinstance(expr, WindowBarsExpr):
-            if not isinstance(expr.window, ConstExpr):
-                raise ValueError('window_bars requires a resolved window')
-            common, count, _ = _resolve_windows(expr.window.value, self.ctx.freq, self.products)
-            if not common:
-                raise ValueError('window_bars cannot resolve a scalar bar count across products')
-            result = self.add('product', params=[float(count)] * len(self.products))
-        elif isinstance(expr, IntervalBarsExpr):
-            source_index = finest_index(self.index) if isinstance(self.index, pd.MultiIndex) else self.index
-            if not isinstance(source_index, pd.DatetimeIndex):
-                raise ValueError('interval_bars requires source timestamps')
-            result = self.add('bar_count', indices=[expr.start_ns, expr.end_ns])
         elif isinstance(expr,(AlphaBarSinceExpr,AlphaMatchBarDistanceExpr)):
             result=self.search(expr)
         elif isinstance(expr, (HostRollingOp, GroupByScopeOp)):
@@ -562,7 +550,21 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
         expression is not None and _alpha_batch_plan_eligible(expression)
         for expression in alpha_expressions
     ):
-        if any(unsupported_plan_nodes(e, ctx) for e in alpha_expressions):
+        # Eligibility is Alpha's semantic node check. The compatibility
+        # planner's type allowlist must not veto nodes already owned by Alpha;
+        # retain only source/adjustment blockers that affect input binding.
+        alpha_input_blockers = {
+            "source-bound Bundle DataColumnRef",
+            "precomputed adjusted Bundle columns are backtest-only; "
+            "paper/live execution uses the Alpha/Nautilus native stream",
+            "historical matrix planner cannot execute Alpha adjustment; "
+            "use the Alpha/Nautilus plan or an exact precomputed backtest column",
+        }
+        if any(
+            blocker in alpha_input_blockers
+            for expression in alpha_expressions
+            for blocker in unsupported_plan_nodes(expression, ctx)
+        ):
             return None
         from alpha.factor.plan import compile_plan
 
@@ -663,7 +665,7 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp,
+_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp,
                    GroupByScopeOp, AlphaGroupByScopeOp, AlphaBarSinceExpr, AlphaMatchBarDistanceExpr, CrossSectionalExprAdapter,
                    MatchValueRef, ScopeLengthDefault)
 
