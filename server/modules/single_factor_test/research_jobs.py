@@ -92,15 +92,6 @@ from server.services.transient_strategy_sources import (
     validate_entries as validate_strategy_entries,
 )
 from tools.factors.formula_identity import require_frozen_factor
-from tools.testers.backtest.engines.native.performance_profile import (
-    normalize_performance_profile,
-)
-from tools.testers.backtest.modules.margin_budget_impl.observability import (
-    normalize_margin_execution_profile,
-)
-from tools.testers.settings.runtime_intent import (
-    normalize_backtest_runtime_setting_intent,
-)
 
 SUPPORTED_ANALYSES = {"backtest", "ic", "factor_evaluation", "factor_type_analysis"}
 _TASK_NAME_LIMIT = 160
@@ -177,19 +168,15 @@ def _prepare_local_research_run_request(
     retention_mode = str(data.get("retention_mode") or "summary").strip()
     if retention_mode not in {"summary", "full"}:
         raise _RunRequestError("unsupported retention_mode")
-    step_mode = bool(data.get("step_mode"))
-    try:
-        performance_profile = normalize_performance_profile(
-            data.get("performance_profile")
+    retired_options = {
+        key for key in ("step_mode", "performance_profile", "margin_execution_profile")
+        if data.get(key) not in (None, False, {})
+    }
+    if retired_options:
+        raise _RunRequestError(
+            "旧 Python 回测调试选项已移除；请使用 Nautilus 原生执行配置",
+            details={"code": "legacy_backtest_option_removed", "fields": sorted(retired_options)},
         )
-    except ValueError as exc:
-        raise _RunRequestError(str(exc)) from exc
-    try:
-        margin_execution_profile = normalize_margin_execution_profile(
-            data.get("margin_execution_profile")
-        )
-    except ValueError as exc:
-        raise _RunRequestError(str(exc)) from exc
     try:
         factor_subjects = (
             factor_subject_descriptors.validate_factor_subject_descriptors(
@@ -209,10 +196,6 @@ def _prepare_local_research_run_request(
         raise _RunRequestError(str(exc)) from exc
     if not output_requests_supplied:
         output_requests = default_output_requests(analyses)
-    if step_mode and analyses != ["backtest"]:
-        raise _RunRequestError(
-            "step mode requires exactly one backtest analysis"
-        )
     try:
         transient_sources = validate_entries(data.get("transient_factor_sources"))
     except ValueError as exc:
@@ -398,25 +381,11 @@ def _prepare_local_research_run_request(
             "或先执行持久化授权同步",
             details={"code": "factor_source_unavailable", "detail": str(exc)},
         ) from exc
-    runtime_setting_changes: list[dict] = []
     if "backtest" in analyses:
-        try:
-            normalized_payload, runtime_setting_changes = (
-                normalize_backtest_runtime_setting_intent(
-                    frozen_configuration.get("payload") or {},
-                )
-            )
-        except ValueError as exc:
-            raise _RunRequestError(str(exc)) from exc
-        frozen_configuration = {
-            **frozen_configuration,
-            "payload": normalized_payload,
-        }
         try:
             from server.modules.shared.run_spec_resolution.freezing import (
                 freeze_nautilus_execution_policy,
             )
-
             if data.get("execution_selection", {}).get("bundles") and not data.get("data_requirements"):
                 from server.modules.nautilus_workbench.execution_nodes import requirements_for_configuration, visible_targets
                 directory = data.get("_execution_capability_directory")
@@ -448,11 +417,6 @@ def _prepare_local_research_run_request(
             run_spec["data_requirements"] = [asdict(requirement_from_dict(item)) for item in data["data_requirements"]]
         except (KeyError, TypeError, ValueError) as exc:
             raise _RunRequestError("invalid portable Bar requirements") from exc
-    if "backtest" in analyses:
-        run_spec["runtime_setting_normalization"] = {
-            "schema_version": 1,
-            "changes": deepcopy(runtime_setting_changes),
-        }
     ic_payload = run_spec["configuration"].get("analyses", {}).get("ic", {})
     if "ic" in analyses and ic_payload.get("schema_version") == 2:
         from tools.testers.ic_test.configuration.grouped import (
@@ -488,11 +452,6 @@ def _prepare_local_research_run_request(
             # is forwarded.  Keep validation failures in its structured error
             # contract instead of letting the HTTP handler drop the socket.
             raise _RunRequestError(str(exc)) from exc
-    # ``step_mode`` is a backtest-only run field.  Do not put a synthetic
-    # false value into IC/evaluation RunSpecs: the registry is the closed
-    # contract for which submitted fields become executable RunSpec fields.
-    if "backtest" in analyses:
-        run_spec["step_mode"] = step_mode
     if factor_subjects:
         frozen_factor_refs = {
             require_frozen_factor(item)["ref"]
@@ -612,9 +571,6 @@ def _prepare_local_research_run_request(
         "frozen_configuration": frozen_configuration,
         "analyses": analyses,
         "retention_mode": retention_mode,
-        "step_mode": step_mode,
-        "performance_profile": performance_profile,
-        "margin_execution_profile": margin_execution_profile,
         "output_requests": output_requests,
         "run_spec": run_spec,
         "transient_sources": transient_sources,
@@ -1284,9 +1240,11 @@ def submit_research_run():
     frozen_configuration = prepared["frozen_configuration"]
     analyses = prepared["analyses"]
     retention_mode = prepared["retention_mode"]
-    step_mode = prepared["step_mode"]
-    performance_profile = prepared["performance_profile"]
-    margin_execution_profile = prepared["margin_execution_profile"]
+    # These JobRecord columns remain readable for historical Jobs, but retired
+    # Python execution controls are not part of new prepared RunSpecs.
+    step_mode = bool(prepared.get("step_mode", False))
+    performance_profile = prepared.get("performance_profile")
+    margin_execution_profile = prepared.get("margin_execution_profile")
     run_spec = prepared["run_spec"]
     transient_sources = prepared.get("transient_sources") or []
     portable_sources = prepared.get("portable_factor_sources") or []
@@ -1499,12 +1457,12 @@ def preview_research_run():
         ),
         "analyses": prepared["analyses"],
         "retention_mode": prepared["retention_mode"],
-        "step_mode": prepared["step_mode"],
+        "step_mode": bool(prepared.get("step_mode", False)),
         "performance_profile": deepcopy(
-            prepared["performance_profile"]
+            prepared.get("performance_profile")
         ),
         "margin_execution_profile": deepcopy(
-            prepared["margin_execution_profile"]
+            prepared.get("margin_execution_profile")
         ),
         "output_requests": list(prepared["output_requests"]),
         "strategy_specs": deepcopy(prepared.get("strategy_specs") or []),

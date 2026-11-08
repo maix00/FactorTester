@@ -94,6 +94,7 @@ def test_backtest_plan_uses_only_immutable_nautilus_runspec(monkeypatch):
 
     assert plan["resolved"]["run_spec_version"] == NAUTILUS_RUN_SPEC_VERSION
     assert plan["resolved"]["run_spec_sha256"]
+    assert "continuous_adjustment_policy" not in plan["resolved"]
     assert plan["resolved"]["source_adapter"] == {
         "member_key": "LocalCNFuturesContractMIN1",
         "adapter_id": "local_cnfutures_contract_minute_parquet_v1",

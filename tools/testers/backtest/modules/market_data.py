@@ -1603,6 +1603,11 @@ def _factor_required_columns(factor: Any) -> tuple[str, ...]:
     refs = column_refs() if callable(column_refs) else column_refs
     columns: list[str] = []
     for ref in refs:
+        # Enumerated adjusted columns expand into raw inputs plus an Alpha
+        # adjustment operator. The enum identity itself is not a live market
+        # data input once it has been composed.
+        if not getattr(ref, "is_leaf_ref", True):
+            continue
         column = getattr(ref, "column", None)
         name = getattr(column, "name", str(column or ""))
         if name:
