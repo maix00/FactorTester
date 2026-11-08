@@ -33,7 +33,7 @@ def test_incremental_group_scope_counts_bars_with_derived_warmup_nan(
         for product in products
     }
     timeline = build_panel_timeline(products, DataFreq.MIN1, preloaded)
-    grouped = ColumnRef(DataColumn.CLOSE).rolling_mean(4).groupby_scope(
+    grouped = ColumnRef(DataColumn.CLOSE).rolling(4).mean().groupby_scope(
         scope_bars(4),
     )
     expression = getattr(grouped, operation)()

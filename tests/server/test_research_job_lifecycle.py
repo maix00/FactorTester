@@ -1116,9 +1116,9 @@ class ProfileScreen(FactorFamily):
 
     @staticmethod
     def factor_expr():
-        return DataColumnParam("TO", default_value="TO").rolling_mean(
+        return DataColumnParam("TO", default_value="TO").rolling(
             WindowParam("N", default_value="20d")
-        ).cs_ordinal_rank(ascending=False)
+        ).mean().cs_ordinal_rank(ascending=False)
 '''
     factor = _inline_factor(tmp_path, source, "ProfileScreen|N:20d")
     payload["analyses"]["backtest"]["execution"]["settings"].update({
@@ -1191,9 +1191,9 @@ class ProfileScreen(FactorFamily):
 
     @staticmethod
     def factor_expr():
-        return DataColumnParam("TO", default_value="TO").rolling_mean(
+        return DataColumnParam("TO", default_value="TO").rolling(
             WindowParam("N", default_value="20d")
-        ).cs_ordinal_rank(ascending=False)
+        ).mean().cs_ordinal_rank(ascending=False)
 '''
     factor = _inline_factor(tmp_path, source, "ProfileScreen|N:20d")
     created = client.post("/api/test-authoring/workspaces", json={
@@ -1245,9 +1245,9 @@ class ProfileScreen(FactorFamily):
 
     @staticmethod
     def factor_expr():
-        return DataColumnParam("TO", default_value="TO").rolling_mean(
+        return DataColumnParam("TO", default_value="TO").rolling(
             WindowParam("N", default_value="20d")
-        ).cs_ordinal_rank(ascending=False)
+        ).mean().cs_ordinal_rank(ascending=False)
 '''
     factor = _inline_factor(tmp_path, source, "ProfileScreen|N:20d")
     created = client.post("/api/test-authoring/workspaces", json={
@@ -1293,9 +1293,9 @@ class ProfileScreen(FactorFamily):
 
     @staticmethod
     def factor_expr():
-        return DataColumnParam("TO", default_value="TO").rolling_mean(
+        return DataColumnParam("TO", default_value="TO").rolling(
             WindowParam("N", default_value="20d")
-        )
+        ).mean()
 '''
     factor = _inline_factor(tmp_path, source, "ProfileScreen|N:20d")
     created = client.post("/api/test-authoring/workspaces", json={
@@ -1339,9 +1339,9 @@ class ProfileScreen(FactorFamily):
 
     @staticmethod
     def factor_expr():
-        return DataColumnParam("TO", default_value="TO").rolling_mean(
+        return DataColumnParam("TO", default_value="TO").rolling(
             WindowParam("N", default_value="20d")
-        )
+        ).mean()
 '''
     factor = _inline_factor(
         tmp_path, factor_source, "ProfileScreen|N:20d",

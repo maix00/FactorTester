@@ -56,7 +56,7 @@ def test_incremental_window_statistics_match_batch_with_missing_and_large_values
                 open_ref,
             )
         else:
-            expression = close_ref.rolling_corr(open_ref, window)
+            expression = close_ref.rolling(window).corr(open_ref)
     elif operation.endswith("_raw"):
         expression = HostRollingOp(operation, ConstExpr(window), close_ref)
     else:
@@ -135,8 +135,8 @@ def test_alpha_incremental_moments_are_stable_at_large_offsets() -> None:
     }
     close = ColumnRef(DataColumn.CLOSE)
     opening = ColumnRef(DataColumn.OPEN)
-    variance = close.rolling_var(window)
-    correlation = close.rolling_corr(opening, window)
+    variance = close.rolling(window).var()
+    correlation = close.rolling(window).corr(opening)
     context = EvaluateContext(
         products=products,
         freq=DataFreq.MIN1,

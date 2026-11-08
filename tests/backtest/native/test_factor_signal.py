@@ -859,7 +859,7 @@ def test_auto_warmup_infers_nested_time_windows_for_evaluate_warmup():
     strategy = Strategy(alias="A")
 
     class _FakeFactor:
-        _expr = ColumnRef(DataColumn.CLOSE).rolling_mean("2D").shift("1D")
+        _expr = ColumnRef(DataColumn.CLOSE).rolling("2D").mean().shift("1D")
 
         def __init__(self):
             self.calls: list[tuple[object, object, object]] = []
@@ -1412,7 +1412,7 @@ def test_signal_live_factor_expr_requires_canonical_data_column_snapshot_fields(
 
 def test_signal_live_shared_factor_expr_executor_updates_once_across_strategies():
     s1, s2 = Strategy(alias="A"), Strategy(alias="B")
-    factor = ColumnRef(DataColumn.CLOSE).rolling_mean(2)
+    factor = ColumnRef(DataColumn.CLOSE).rolling(2).mean()
     configs = {
         s1: StrategyConfig(strategy=s1, field_values={FactorModule.factor: factor}),
         s2: StrategyConfig(strategy=s2, field_values={FactorModule.factor: factor}),

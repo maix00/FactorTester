@@ -23,21 +23,21 @@ def test_incremental_robust_rolling_statistics_match_public_semantics():
     close = ColumnRef(DataColumn.CLOSE)
     values = [1.0, 100.0, 3.0, 4.0]
 
-    assert _final_value(close.rolling_median(3), values) == 4.0
-    assert _final_value(close.rolling_quantile(0.25, 3), values) == 3.5
-    assert _final_value(close.rolling_mad(3), values) == pytest.approx(1.0)
+    assert _final_value(close.rolling(3).median(), values) == 4.0
+    assert _final_value(close.rolling(3).quantile(0.25), values) == 3.5
+    assert _final_value(close.rolling(3).mad(), values) == pytest.approx(1.0)
 
 
 def test_incremental_rolling_regression_metrics_share_batch_definition():
     close = ColumnRef(DataColumn.CLOSE)
     values = [1.0, 2.0, 4.0, 5.0]
 
-    assert _final_value(close.rolling_linreg_slope(4), values) == pytest.approx(1.4)
-    assert _final_value(close.rolling_linreg_r2(4), values) == pytest.approx(0.98)
-    assert _final_value(close.rolling_linreg_tstat(4), values) == pytest.approx(
+    assert _final_value(close.rolling(4).linreg_slope(), values) == pytest.approx(1.4)
+    assert _final_value(close.rolling(4).linreg_r2(), values) == pytest.approx(0.98)
+    assert _final_value(close.rolling(4).linreg_tstat(), values) == pytest.approx(
         9.899494936611665
     )
-    assert _final_value(close.rolling_linreg_resid_std(4), values) == pytest.approx(
+    assert _final_value(close.rolling(4).linreg_resid_std(), values) == pytest.approx(
         0.31622776601683794
     )
 
@@ -96,7 +96,7 @@ def test_incremental_rolling_node_matches_batch_at_every_timestamp(
     if argument is None:
         expression = getattr(expression, operation)(11)
     elif operation == "rolling_quantile":
-        expression = expression.rolling_quantile(argument, 11)
+        expression = expression.rolling(11).quantile(argument)
 
     batch = expression.evaluate(
         ctx=EvaluateContext(

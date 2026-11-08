@@ -72,7 +72,7 @@ def test_same_display_token_from_different_nodes_does_not_collapse_expr_identity
 
     assert first.column.value == second.column.value == "CA"
     assert first._structural_key() != second._structural_key()
-    assert first.rolling_mean(2)._structural_key() != second.rolling_mean(2)._structural_key()
+    assert first.rolling(2).mean()._structural_key() != second.rolling(2).mean()._structural_key()
 
 
 def test_data_column_parameter_accepts_legacy_enum_and_source_bound_ref():
@@ -87,7 +87,7 @@ def test_data_column_parameter_accepts_legacy_enum_and_source_bound_ref():
 
 
 def test_source_bound_column_fails_closed_in_legacy_evaluator_and_rust_plan():
-    expression = ColumnRef(_column_ref()).rolling_mean(2)
+    expression = ColumnRef(_column_ref()).rolling(2).mean()
 
     with pytest.raises(ValueError, match="source-bound Bundle DataColumnRef"):
         evaluate_column_input(ColumnRef(_column_ref()), SimpleNamespace())

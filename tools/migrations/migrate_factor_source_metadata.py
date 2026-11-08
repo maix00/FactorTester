@@ -80,6 +80,10 @@ def _upgrade_legacy_formula_source(factor_id: str, source_code: str) -> str:
         "from tools.factors.FactorExpr import FactorExpr",
         "from tools.factors.expr import window_bars",
     )
+    value = value.replace(
+        "C.shift(0).rolling_var(N)",
+        "C.shift(0).rolling(N).var()",
+    )
     old = (
         "        yz_var = (sig_o2 + _DynamicWeight(N) * sig_c2 + "
         "(1.0 - _DynamicWeight(N)) * sig_rs2).as_intermediate('SIG_YZ2')"

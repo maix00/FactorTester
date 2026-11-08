@@ -576,9 +576,9 @@ def _live_term_eval(expr, products: tuple[_TermProduct, ...], index: pd.Index) -
         ColumnRef(DataColumn.CLOSE),
         (ColumnRef(DataColumn.CLOSE) - ColumnRef(DataColumn.OPEN)) / ColumnRef(DataColumn.OPEN),
         ColumnRef(DataColumn.CLOSE).shift(2),
-        ColumnRef(DataColumn.CLOSE).rolling_mean(3),
-        ColumnRef(DataColumn.CLOSE).rolling_ema(3),
-        ColumnRef(DataColumn.CLOSE).rolling_corr(ColumnRef(DataColumn.OPEN), 3),
+        ColumnRef(DataColumn.CLOSE).rolling(3).mean(),
+        ColumnRef(DataColumn.CLOSE).rolling(3).ema(),
+        ColumnRef(DataColumn.CLOSE).rolling(3).corr(ColumnRef(DataColumn.OPEN)),
         HostRollingOp("rolling_cov", ConstExpr(3), ColumnRef(DataColumn.CLOSE), ColumnRef(DataColumn.OPEN)),
         ColumnRef(DataColumn.CLOSE).cs_rank(),
         ColumnRef(DataColumn.CLOSE).cs_rank(
@@ -608,13 +608,13 @@ def test_incremental_factor_replay_matches_batch_evaluate_for_product_shaped_ops
 @pytest.mark.parametrize(
     "expr",
     [
-        ColumnRef(DataColumn.CLOSE).rolling_std(3),
-        ColumnRef(DataColumn.CLOSE).rolling_var(3),
-        ColumnRef(DataColumn.CLOSE).rolling_min(3),
-        ColumnRef(DataColumn.CLOSE).rolling_max(3),
-        ColumnRef(DataColumn.CLOSE).rolling_sum(3),
-        ColumnRef(DataColumn.CLOSE).rolling_skew(3),
-        ColumnRef(DataColumn.CLOSE).rolling_argmax(3),
+        ColumnRef(DataColumn.CLOSE).rolling(3).std(),
+        ColumnRef(DataColumn.CLOSE).rolling(3).var(),
+        ColumnRef(DataColumn.CLOSE).rolling(3).min(),
+        ColumnRef(DataColumn.CLOSE).rolling(3).max(),
+        ColumnRef(DataColumn.CLOSE).rolling(3).sum(),
+        ColumnRef(DataColumn.CLOSE).rolling(3).skew(),
+        ColumnRef(DataColumn.CLOSE).rolling(3).argmax(),
         HostRollingOp("rolling_argmin_raw", ConstExpr(3), ColumnRef(DataColumn.CLOSE)),
     ],
 )
@@ -636,10 +636,8 @@ def test_incremental_numpy_rolling_kernels_match_batch(expr):
 def test_incremental_nested_composite_lookbacks_match_batch_at_every_timestamp():
     products, rows = _panel()
     expr = (
-        (
-            ColumnRef(DataColumn.CLOSE).rolling_mean(3)
-            - ColumnRef(DataColumn.OPEN).rolling_ema(2)
-        ).rolling_mean(2)
+        ColumnRef(DataColumn.CLOSE).rolling(3).mean()
+            - ColumnRef(DataColumn.OPEN).rolling(2).ema().rolling(2).mean()
         + ColumnRef(DataColumn.CLOSE).shift(1)
     )
 
@@ -658,7 +656,9 @@ def test_incremental_nested_composite_lookbacks_match_batch_at_every_timestamp()
         products=products,
         source_freq=DataFreq.MIN1,
     )
-    assert plan._plan.lookback_contract.warmup == 5
+    # Warmup is the maximum support across parallel branches. The deepest
+    # serial branch is the 2-bar EMA followed by a 2-bar rolling mean.
+    assert plan._plan.lookback_contract.warmup == 4
     assert plan._plan.lookback_contract.max_window == 3
     assert plan._plan.lookback_contract.serial_depth == 2
 
@@ -674,7 +674,7 @@ def test_incremental_ewm_constant_state_matches_batch_with_missing_values():
         index=index,
     )
     rows.columns = pd.MultiIndex.from_tuples(rows.columns)
-    expr = ColumnRef(DataColumn.CLOSE).rolling_ema(4)
+    expr = ColumnRef(DataColumn.CLOSE).rolling(4).ema()
 
     batch = _batch_eval(expr, products, rows)
     live = _live_eval(expr, products, rows)
@@ -694,7 +694,7 @@ def test_incremental_ewm_keeps_last_value_after_a_long_missing_run():
     index = pd.date_range("2024-01-01 09:00", periods=len(values), freq="min")
     rows = pd.DataFrame({("P1", DataColumn.CLOSE.name): values}, index=index)
     rows.columns = pd.MultiIndex.from_tuples(rows.columns)
-    expr = ColumnRef(DataColumn.CLOSE).rolling_ema(4)
+    expr = ColumnRef(DataColumn.CLOSE).rolling(4).ema()
 
     batch = _batch_eval(expr, products, rows)
     live = _live_eval(expr, products, rows)

@@ -268,9 +268,9 @@ class ParamRef(FactorExpr, AlphaParamRef):
 
     示例：
         window_param = WindowParam('W', 5)            # 2. WindowParam 来自 tools/parameters
-        close_ma = ColumnRef(DataColumn.CLOSE_ADJUSTED).rolling_mean(window_param)
+        close_ma = ColumnRef(DataColumn.CLOSE_ADJUSTED).rolling(window_param).mean()
 
-        # 等价于：close_ma = CLOSE.rolling_mean(5)，但窗口长度由外部参数化
+        # 等价于：close_ma = CLOSE.rolling(5).mean()，但窗口长度由外部参数化
 
     支持的类型：
       - DataColumnParam: 值会被 rectify 为 DataColumn 后用于列查找

@@ -104,7 +104,7 @@ def test_batch_rolling_skew_recovers_after_consecutive_missing_values(
     missing_run: tuple[float, float],
 ) -> None:
     values = np.concatenate(([1.0, 2.0], missing_run, np.arange(1.0, window + 6)))
-    expression = ColumnRef(DataColumn.CLOSE).rolling_skew(window)
+    expression = ColumnRef(DataColumn.CLOSE).rolling(window).skew()
 
     batch, live = _evaluate_batch_and_incremental(expression, values)
 

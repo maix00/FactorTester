@@ -16,7 +16,7 @@ class _ParameterizedQuantileFamily(FactorFamily):
     @staticmethod
     def factor_expr():
         probability = TypeParam("M", default_value=0.9, typ=(int, float))
-        return ColumnRef(DataColumn.CLOSE).rolling_quantile(probability, 3)
+        return ColumnRef(DataColumn.CLOSE).rolling(3).quantile(probability)
 
 
 def _evaluate(expr, values) -> pd.DataFrame:
@@ -46,9 +46,9 @@ def test_robust_rolling_statistics_use_the_current_window():
     values = [1.0, 100.0, 3.0, 4.0]
     close = ColumnRef(DataColumn.CLOSE)
 
-    median = _evaluate(close.rolling_median(3), values)
-    quantile = _evaluate(close.rolling_quantile(0.25, 3), values)
-    mad = _evaluate(close.rolling_mad(3), values)
+    median = _evaluate(close.rolling(3).median(), values)
+    quantile = _evaluate(close.rolling(3).quantile(0.25), values)
+    mad = _evaluate(close.rolling(3).mad(), values)
 
     assert median.iloc[-1, 0] == 4.0
     assert quantile.iloc[-1, 0] == 3.5
@@ -57,14 +57,14 @@ def test_robust_rolling_statistics_use_the_current_window():
 
 def test_rolling_quantile_rejects_out_of_range_probability():
     with pytest.raises(ValueError, match="between 0 and 1"):
-        ColumnRef(DataColumn.CLOSE).rolling_quantile(1.1, 2)
+        ColumnRef(DataColumn.CLOSE).rolling(2).quantile(1.1)
 
 
 def test_rolling_quantile_accepts_scalar_parameter_after_resolution():
     values = [1.0, 2.0, 3.0, 4.0]
     close = ColumnRef(DataColumn.CLOSE)
     probability = TypeParam("M", default_value=0.9, typ=(int, float))
-    expression = close.rolling_quantile(probability, 3)
+    expression = close.rolling(3).quantile(probability)
 
     assert "M" in expression.to_latex()
 
@@ -89,30 +89,6 @@ def test_robust_rolling_statistics_ignore_missing_observations():
     assert _evaluate(close.rolling(4).semantics(**semantics).median(), values).iloc[-1, 0] == 3.0
     assert _evaluate(close.rolling(4).semantics(**semantics).quantile(0.25), values).iloc[-1, 0] == 2.0
     assert _evaluate(close.rolling(4).semantics(**semantics).mad(), values).iloc[-1, 0] == pytest.approx(2.0)
-
-
-def test_fluent_rolling_builder_exposes_new_statistics():
-    values = [1.0, 2.0, 4.0, 5.0]
-    close = ColumnRef(DataColumn.CLOSE)
-
-    pairs = (
-        (close.rolling(4).median(), close.rolling_median(4)),
-        (close.rolling(4).quantile(0.25), close.rolling_quantile(0.25, 4)),
-        (close.rolling(4).mad(), close.rolling_mad(4)),
-        (close.rolling(4).linreg_slope(), close.rolling_linreg_slope(4)),
-        (close.rolling(4).linreg_r2(), close.rolling_linreg_r2(4)),
-        (close.rolling(4).linreg_tstat(), close.rolling_linreg_tstat(4)),
-        (
-            close.rolling(4).linreg_resid_std(),
-            close.rolling_linreg_resid_std(4),
-        ),
-    )
-
-    for fluent, direct in pairs:
-        pd.testing.assert_frame_equal(
-            _evaluate(fluent, values), _evaluate(direct, values),
-        )
-        assert fluent._structural_key() == direct._structural_key()
 
 
 def test_new_rolling_statistics_compact_asynchronous_product_sessions():
@@ -140,9 +116,9 @@ def test_new_rolling_statistics_compact_asynchronous_product_sessions():
         ),
     )
 
-    median = values.rolling_median(2).evaluate(ctx=context)
-    quantile = values.rolling_quantile(0.5, 2).evaluate(ctx=context)
-    slope = values.rolling_linreg_slope(3).evaluate(ctx=context)
+    median = values.rolling(2).median().evaluate(ctx=context)
+    quantile = values.rolling(2).quantile(0.5).evaluate(ctx=context)
+    slope = values.rolling(3).linreg_slope().evaluate(ctx=context)
 
     assert median.loc[index[2], "A"] == 2.0
     assert median.loc[index[2], "B"] == 25.0

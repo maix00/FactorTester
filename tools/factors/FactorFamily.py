@@ -146,8 +146,8 @@ class FactorFamily(UniqueNameObject, FactorExpr):
             # 处理两种情况：
             #   1. 真正的最外层 neg：return -expr          → 剥离 neg, $Rev 默认=1
             #   2. 分子带 neg 的分式：return -A / B        → 剥离分子 neg, $Rev 默认=1
-            # 例：MmMADevRat 定义 return -P.rolling_mean(N)/(P+1e-10)
-            #     → 剥离后 _expr = P.rolling_mean(N)/(P+1e-10)，$Rev 默认=1
+            # 例：MmMADevRat 定义 return -P.rolling(N).mean()/(P+1e-10)
+            #     → 剥离后 _expr = P.rolling(N).mean()/(P+1e-10)，$Rev 默认=1
             _has_natural_neg = False
             declared_intermediate = _expr if getattr(_expr, '_is_intermediate', False) else None
             if _from_factor_expr and _expr is not None:

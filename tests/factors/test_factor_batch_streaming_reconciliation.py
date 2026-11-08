@@ -53,15 +53,15 @@ def _stream(expression, values, *, event_line=None):
 @pytest.mark.parametrize(
     "build",
     [
-        lambda close: close.rolling_mean(3),
-        lambda close: close.rolling_sum(3),
-        lambda close: close.rolling_std(3),
-        lambda close: close.rolling_min(3),
-        lambda close: close.rolling_max(3),
-        lambda close: close.rolling_median(3),
-        lambda close: close.rolling_quantile(0.25, 3),
-        lambda close: close.rolling_mad(3),
-        lambda close: close.rolling_skew(4),
+        lambda close: close.rolling(3).mean(),
+        lambda close: close.rolling(3).sum(),
+        lambda close: close.rolling(3).std(),
+        lambda close: close.rolling(3).min(),
+        lambda close: close.rolling(3).max(),
+        lambda close: close.rolling(3).median(),
+        lambda close: close.rolling(3).quantile(0.25),
+        lambda close: close.rolling(3).mad(),
+        lambda close: close.rolling(4).skew(),
     ],
 )
 def test_rolling_batch_and_streaming_agree(build):
@@ -82,9 +82,9 @@ def test_scope_batch_and_streaming_agree():
 
 def test_default_semantics_propagate_nan_and_full_window():
     values = [1.0, np.nan, 3.0, 4.0]
-    batch = ColumnRef(DataColumn.CLOSE).rolling_mean(2)
+    batch = ColumnRef(DataColumn.CLOSE).rolling(2).mean()
     expected = _batch(batch, values)
-    actual = _stream(ColumnRef(DataColumn.CLOSE).rolling_mean(2), values)
+    actual = _stream(ColumnRef(DataColumn.CLOSE).rolling(2).mean(), values)
     np.testing.assert_allclose(actual, expected.iloc[:, 0].to_numpy(dtype=float), equal_nan=True)
 
 

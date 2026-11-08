@@ -620,7 +620,7 @@ def test_bridge_plan_preserves_both_inputs_of_rolling_pair_operators():
     close = ColumnRef(DataColumn.CLOSE)
     opening = ColumnRef(DataColumn.OPEN)
     expressions = (
-        close.rolling_corr(opening, 5),
+        close.rolling(5).corr(opening),
         HostRollingOp("rolling_cov", ConstExpr(5), close, opening),
     )
 
