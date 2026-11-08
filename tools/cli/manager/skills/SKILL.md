@@ -44,14 +44,15 @@ Manager 会话、研究 CLI 会话、浏览器会话和主机凭据不能互相�
 | `client release` | 构建并发布已授权的客户端版本 |
 | `client release-upload` | 向明确指定的 Manager 发布已构建签名包 |
 
-当前 App 的 `login` 使用 Keycloak OAuth 设备授权：显示设备页和验证码，完成
-批准后再通过 `/api/session` 核验 Manager 返回的主体，之后才保存端点范围内的
-凭据。用户明确提供密码并授权登录时，只能在经过核验的 Keycloak 浏览器页面输入；
-不得将密码传给 CLI、shell、环境变量或 password grant。按用户授权完成设备批准，
-不要复制浏览器 cookie，也不要在不同 URL 之间复用凭据。若安装的 App 不支持当前
-设备流程，应及时更新 App-managed CLI，再继续登录。CLI 不创建用户、机构、Realm
-Group 或权限。登录能力、服务器路由、Keycloak client scope、TLS 信任和 Manager
-身份校验失败时，按当前代码与 runbook 诊断，不绕过校验。
+当前 App 的 `login` 使用 Keycloak OAuth 设备授权：显示设备页和验证码，完成批准后
+通过 `/api/session` 核验 Manager 主体，再保存 URL 范围内的凭据。用户明确提供凭据
+并要求登录时，可在 CLI 指向且已核验的 Keycloak 交互页面中使用；不得将其放入 CLI
+参数、shell、环境变量、日志或 password grant。没有用户提供的凭据时，让用户在该页
+完成登录和设备批准。不得复制浏览器 cookie 或跨 URL 复用凭据。每次先检查已安装
+App 的实际 CLI 路径、版本和 `login --help`；只有可执行代码落后于源代码时才重建或
+更新 App-managed CLI，文档或技能变化不要求重打大型运行时。登录能力、服务器路由、
+Keycloak scope、TLS 信任和 Manager 身份校验失败时，按代码与 runbook 诊断，不绕过
+校验。CLI 不创建用户、机构、Realm Group 或权限。
 
 `client release --channel beta` 省略 `--version`、`--build`（或使用 `auto`）时，根据可达服务器 Beta 清单分配下一版本。
 不可达服务器会跳过；可达但清单无效则报错。

@@ -41,11 +41,11 @@ authenticated server-to-server capability; this CLI does not manage peers,
 keys, routes, or tunnel lifecycle.
 
 `login` uses Keycloak OAuth device authorization and verifies the resulting
-Manager principal before saving an endpoint-scoped session. The user signs in
-and approves the device in the Keycloak browser page. When the user has supplied
-a password and authorized this login, enter it only in that verified browser
-page; never pass it to this CLI or use a password grant. Sessions are stored by
-the platform credential store (or the isolated client home used for acceptance)
-under the complete Manager URL. The same administrator may use this CLI against
-multiple servers, but each URL needs its own session; a token from one server is
-never sent to another.
+Manager principal before saving an endpoint-scoped session. When the user has
+provided credentials and asked to sign in, use them only on the verified
+interactive Keycloak page shown by the CLI; do not pass them to a CLI option,
+shell, environment variable, log, or password grant. Otherwise, have the user
+complete sign-in and device approval in that page. Sessions are stored by the
+platform credential store (or the isolated client home used for acceptance)
+under the complete Manager URL. Each Manager URL has its own session; a token
+from one server is never sent to another.
