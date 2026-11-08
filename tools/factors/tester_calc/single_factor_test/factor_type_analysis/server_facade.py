@@ -24,9 +24,9 @@ from server.modules.factors.helpers import (
 )
 from server.modules.shared.factor_tester_runtime import create_factor_tester_for_run
 from server.modules.shared.factor_tester_runtime import create_isolated_factor_tester_for_run
-from server.modules.shared.factor_tester_runtime import selection_from_request
 from server.modules.shared.factor_tester_runtime import require_run_window
 from server.modules.shared.factor_data_coverage import require_factor_data_coverage
+from server.modules.shared.run_spec_resolution.products import selection_from_request
 from tools.products.product_path_selection import ProductPathSelection
 from server.services.factor_registry import factor_from_alias, get_factor_family_instance, get_page_factor, page_factors
 from server.services.session_runtime import current_user_obj, user_obj_for_name
