@@ -778,6 +778,68 @@ def test_product_specific_duration_shift_routes_through_alpha_rust(monkeypatch):
     )
 
 
+def test_scalar_truncated_rolling_routes_through_alpha_rust(monkeypatch):
+    index = pd.date_range('2026-01-05 09:00', periods=8, freq='min')
+    frame = pd.DataFrame(
+        {DataColumn.CLOSE.name: np.arange(10.0, 18.0)}, index=index,
+    )
+    ctx = EvaluateContext(
+        products=('A',), freq=DataFreq.MIN1,
+        preloaded={('A', DataFreq.MIN1.name): frame}, cache={},
+    )
+    expression = (
+        ColumnRef(DataColumn.CLOSE)
+        .rolling(5).semantics(min_periods=1).truncate(0, 2).mean()
+    )
+
+    def reject_legacy_builder(*args, **kwargs):
+        raise AssertionError('truncated rolling used the legacy batch builder')
+
+    monkeypatch.setattr(
+        'tools.factors.evaluation.rust_batch_plan._PlanBuilder',
+        reject_legacy_builder,
+    )
+    result = expression.evaluate(ctx=ctx)
+
+    np.testing.assert_allclose(
+        result['A'].to_numpy(), [10.0, 10.5, 11.0, 11.0, 11.0, 12.0, 13.0, 14.0],
+    )
+
+
+def test_factor_bounded_truncated_rolling_routes_through_alpha_rust(monkeypatch):
+    index = pd.date_range('2026-01-05 09:00', periods=8, freq='min')
+    frame = pd.DataFrame(
+        {
+            DataColumn.CLOSE.name: np.arange(10.0, 18.0),
+            DataColumn.OPEN.name: np.zeros(8),
+        },
+        index=index,
+    )
+    ctx = EvaluateContext(
+        products=('A',), freq=DataFreq.MIN1,
+        preloaded={('A', DataFreq.MIN1.name): frame}, cache={},
+    )
+    expression = (
+        ColumnRef(DataColumn.CLOSE)
+        .rolling(3).semantics(min_periods=1)
+        .truncate(ColumnRef(DataColumn.OPEN), ColumnRef(DataColumn.OPEN))
+        .mean()
+    )
+
+    def reject_legacy_builder(*args, **kwargs):
+        raise AssertionError('factor-bounded rolling used the legacy batch builder')
+
+    monkeypatch.setattr(
+        'tools.factors.evaluation.rust_batch_plan._PlanBuilder',
+        reject_legacy_builder,
+    )
+    result = expression.evaluate(ctx=ctx)
+
+    np.testing.assert_allclose(
+        result['A'].to_numpy(), [10.0, 10.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0],
+    )
+
+
 def test_compat_plan_emits_scalar_truncation():
     from tools.factors.alpha_plan import alpha_plan_spec
 
