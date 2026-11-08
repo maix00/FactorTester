@@ -31,7 +31,7 @@ from alpha.factor.plan import IntervalBarsOp as AlphaIntervalBarsOp
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr.core import EvaluateContext, FactorExpr
-from tools.factors.expr.leaf import ColumnRef, ConstExpr, CategoryBoolRef
+from tools.factors.expr.leaf import ColumnRef, ConstExpr
 from tools.factors.adapters.rolling_windows import WindowBarsExpr, IntervalBarsExpr, _resolve_windows
 from tools.factors.adapters.host_rolling_op import HostRollingOp
 from tools.factors.adapters.shift import ShiftOp as HostShiftOp
@@ -503,9 +503,6 @@ class _PlanBuilder:
             if not isinstance(source_index, pd.DatetimeIndex):
                 raise ValueError('interval_bars requires source timestamps')
             result = self.add('bar_count', indices=[expr.start_ns, expr.end_ns])
-        elif isinstance(expr, CategoryBoolRef):
-            values = [float(expr.category.is_in_category(expr.category_name, p)) for p in self.products]
-            result = self.add('product', params=values)
         elif isinstance(expr, SignalAlign):
             result = self.signal(expr)
         elif isinstance(expr, AlphaTermStructureExpr):
@@ -849,7 +846,7 @@ def _matches_precomputed_adjustment(
 
 _PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
                    GroupByScopeOp, AlphaGroupByScopeOp, AlphaBarSinceExpr, AlphaMatchBarDistanceExpr, CrossSectionalExprAdapter,
-                   SignalAlign, CategoryBoolRef, MatchValueRef, ScopeLengthDefault,
+                   SignalAlign, MatchValueRef, ScopeLengthDefault,
                    AlphaTermStructureExpr)
 
 
