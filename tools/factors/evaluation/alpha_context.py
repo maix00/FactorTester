@@ -120,6 +120,7 @@ def alpha_batch_inputs(ctx: Any, expressions: Iterable[Any]):
     from alpha.factor.term import TermStructureExpr, term_plan_fields
     from tools.data.types import DataColumnRef
     from tools.factors.expr.leaf import ColumnRef
+    from tools.factors.evaluation.column_inputs import evaluate_column_input
 
     preloaded = dict(ctx.preloaded or {})
     graph = tuple(_expression_nodes(expressions))
@@ -128,7 +129,7 @@ def alpha_batch_inputs(ctx: Any, expressions: Iterable[Any]):
         if isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef)
     ]
     for node in bundle_columns:
-        frame = node._evaluate(ctx)
+        frame = evaluate_column_input(node, ctx)
         for product in ctx.products:
             source_frame = frame[[product]]
             key = (product, getattr(ctx.freq, "name", str(ctx.freq)))
