@@ -202,7 +202,7 @@ def test_exact_opt_in_adjusted_bundle_column_executes_in_alpha_rust_batch(monkey
     import pandas as pd
 
     from tools.factors.evaluation.timeline import PanelTimeline
-    from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
+    from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
     from tools.factors.expr.core import EvaluateContext
 
     _expression, policy = _adjusted_close_expression()
@@ -240,9 +240,9 @@ def test_exact_opt_in_adjusted_bundle_column_executes_in_alpha_rust_batch(monkey
         raise AssertionError("host adjusted-column batch plan was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_host_builder, raising=False)
-    outputs = evaluate_rust_plan([expression], context)
+    outputs = evaluate_alpha_batch_plan([expression], context)
 
     assert outputs is not None
     expected = frame["T"].rolling(3).mean().to_numpy()

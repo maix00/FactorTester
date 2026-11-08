@@ -104,14 +104,14 @@ def test_factor_plan_changes_select_concrete_consumers_without_full_suite():
 
 def test_factor_evaluation_modules_select_runtime_contracts():
     mode, targets = selector.select({
-        "tools/factors/evaluation/rust_batch_plan.py",
+        "tools/factors/evaluation/alpha_batch_plan.py",
         "tools/factors/evaluation/incremental.py",
         "tools/factors/evaluation/rust_incremental.py",
         "tools/factors/evaluation/calendar_window.py",
     })
     assert mode == "SCOPED"
     assert {
-        "tests/factors/test_rust_batch_plan.py",
+        "tests/factors/test_alpha_batch_plan.py",
         "tests/factors/test_factor_incremental_compile.py",
         "tests/server/test_factor_calendar_window.py",
     }.issubset(targets)
@@ -312,7 +312,7 @@ def test_nautilus_adjustment_and_node_routes_select_contract_tests():
         "tests/server/test_nautilus_bridge_factor_stream.py",
         "tests/server/test_nautilus_strategy_backtest.py",
         "tests/factors/test_alpha_factor_public_api.py",
-        "tests/factors/test_rust_batch_plan.py",
+        "tests/factors/test_alpha_batch_plan.py",
         "tests/server/test_nautilus_bridge_shared_inputs.py",
         "tests/factors/test_alpha_plan_bundle_adjustment.py",
         "tests/factors/test_bundle_data_column_refs.py",

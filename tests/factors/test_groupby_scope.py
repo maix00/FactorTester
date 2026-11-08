@@ -53,7 +53,7 @@ def _reject_legacy_batch_planner(monkeypatch):
         raise AssertionError("group scope evaluation entered the legacy planner")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder", reject, raising=False)
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder", reject, raising=False)
 
 
 def _daily_values() -> np.ndarray:
@@ -160,7 +160,7 @@ def test_quantile_and_truncate_bounds():
     assert quantile.iloc[BARS_PER_DAY + 2] == 1001.0
 
 
-def test_alpha_scope_mad_runs_through_the_rust_batch_plan():
+def test_alpha_scope_mad_runs_through_the_alpha_batch_plan():
     index, frame = _two_days(np.arange(BARS_PER_DAY * 2, dtype=float))
     ctx = _ctx(index, frame["A"].to_numpy())
     result = GroupByScopeExprAdapter(
@@ -190,7 +190,7 @@ def test_arg_extreme_rust_batch_matches_scalar_oracle(monkeypatch):
         raise AssertionError("group scope truncation entered the legacy planner")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_legacy_builder, raising=False)
 
     cases = [

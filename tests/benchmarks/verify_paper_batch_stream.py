@@ -78,7 +78,7 @@ def main():
     from tools.data.types import DataFreq, finest_index
     from tools.factors.alpha_plan import alpha_plan_spec
     from tools.factors.expr.core import EvaluateContext
-    from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
+    from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
     from tools.factors.evaluation.calendar_window import TradingCalendarWindow, TradingSession
     from tools.factors.evaluation.timeline import PanelTimeline
 
@@ -111,7 +111,7 @@ def main():
     ctx = EvaluateContext(products=[product], freq=DataFreq.MIN1,
                           preloaded={(product, DataFreq.MIN1.name): values}, cache={}, panel_timeline=timeline)
     started = time.perf_counter()
-    batch = evaluate_rust_plan([factor.expr], ctx)
+    batch = evaluate_alpha_batch_plan([factor.expr], ctx)
     batch_seconds = time.perf_counter() - started
     if batch is None:
         raise ValueError('batch factor is not supported')

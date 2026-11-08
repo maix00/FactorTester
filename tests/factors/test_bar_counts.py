@@ -6,7 +6,7 @@ from tools.data.types import DataFreq
 from tools.factors import interval_bars, window_bars
 from tools.factors.alpha_plan import alpha_plan_spec
 from tools.factors.expr.core import EvaluateContext
-from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
+from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
 from tools.factors.evaluation.rust_incremental import compile_rust_incremental
 
 
@@ -28,9 +28,9 @@ def test_window_count_is_a_standalone_rust_leaf(monkeypatch):
         raise AssertionError("window count used the legacy batch builder")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_legacy_builder, raising=False)
-    result = evaluate_rust_plan([expression], context())
+    result = evaluate_alpha_batch_plan([expression], context())
     assert result is not None
     np.testing.assert_array_equal(result[0]["A"], 30)
 
@@ -57,9 +57,9 @@ def test_window_count_is_product_specific_in_alpha_plan(monkeypatch):
         raise AssertionError("product-specific window count used the legacy batch builder")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_legacy_builder, raising=False)
-    result = evaluate_rust_plan([window_bars("1d")], ctx)
+    result = evaluate_alpha_batch_plan([window_bars("1d")], ctx)
 
     assert result is not None
     np.testing.assert_array_equal(result[0][products[0]], [2.0, 2.0, 2.0])
@@ -75,9 +75,9 @@ def test_interval_counts_are_causal_inclusive_and_match_incremental_rust(monkeyp
         raise AssertionError("interval bar count used the legacy batch builder")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_legacy_builder, raising=False)
-    result = evaluate_rust_plan([expression], ctx)
+    result = evaluate_alpha_batch_plan([expression], ctx)
     assert result is not None
     np.testing.assert_array_equal(result[0]["A"], expected)
     executor = compile_rust_incremental({"n": expression}, ("A",), source_freq=DataFreq.MIN1)
@@ -97,8 +97,8 @@ def test_interval_counts_do_not_count_union_padding(monkeypatch):
         raise AssertionError("interval bar count used the legacy batch builder")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_legacy_builder, raising=False)
-    result = evaluate_rust_plan([interval_bars(1, 3)], ctx)
+    result = evaluate_alpha_batch_plan([interval_bars(1, 3)], ctx)
     assert result is not None
     np.testing.assert_allclose(result[0]["B"], [0, np.nan, 1, np.nan, 1], equal_nan=True)

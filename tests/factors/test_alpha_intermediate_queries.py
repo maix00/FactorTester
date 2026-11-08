@@ -26,7 +26,7 @@ class _Product:
 
 
 def test_batch_queries_share_one_plan_and_are_opt_in(monkeypatch):
-    import tools.factors.evaluation.rust_batch_plan as compiler
+    import tools.factors.evaluation.alpha_batch_plan as compiler
     product=_Product()
     times=pd.date_range('2026-01-05 09:01',periods=4,freq='min')
     preloaded={(product,'MIN1'):pd.DataFrame({'CLOSE':[1.,3.,5.,7.]},index=times)}
@@ -34,11 +34,11 @@ def test_batch_queries_share_one_plan_and_are_opt_in(monkeypatch):
     prepared=PreparedEvaluationBatch((product,),DataFreq.MIN1,times[0],times[-1],None,preloaded,timeline)
     factor=_QueryFamily().get_factor(**{'$F':'1m'})
     calls=[]
-    original=compiler.evaluate_rust_plan
+    original=compiler.evaluate_alpha_batch_plan
     def execute(expressions,context):
         calls.append(len(expressions))
         return original(expressions,context)
-    monkeypatch.setattr(compiler,'evaluate_rust_plan',execute)
+    monkeypatch.setattr(compiler,'evaluate_alpha_batch_plan',execute)
     context=evaluate_factors([factor],products=[product],freq=DataFreq.MIN1,
         start_dt=times[0],end_dt=times[-1],prepared=prepared,intermediates=('mean',))
     assert len(calls)==1
@@ -56,7 +56,7 @@ def test_batch_queries_share_one_plan_and_are_opt_in(monkeypatch):
 
 
 def test_batch_does_not_swallow_alpha_plan_execution_errors(monkeypatch):
-    import tools.factors.evaluation.rust_batch_plan as compiler
+    import tools.factors.evaluation.alpha_batch_plan as compiler
 
     product = _Product()
     times = pd.date_range('2026-01-05 09:01', periods=4, freq='min')
@@ -68,7 +68,7 @@ def test_batch_does_not_swallow_alpha_plan_execution_errors(monkeypatch):
         (product,), DataFreq.MIN1, times[0], times[-1], None, preloaded, timeline,
     )
     factor = _QueryFamily().get_factor(**{'$F': '1m'})
-    original = compiler.evaluate_rust_plan
+    original = compiler.evaluate_alpha_batch_plan
     calls = 0
 
     def fail_once(expressions, context):
@@ -78,7 +78,7 @@ def test_batch_does_not_swallow_alpha_plan_execution_errors(monkeypatch):
             raise RuntimeError("Alpha plan execution failed")
         return original(expressions, context)
 
-    monkeypatch.setattr(compiler, 'evaluate_rust_plan', fail_once)
+    monkeypatch.setattr(compiler, 'evaluate_alpha_batch_plan', fail_once)
     with pytest.raises(RuntimeError, match="Alpha plan execution failed"):
         evaluate_factors(
             [factor], products=[product], freq=DataFreq.MIN1,

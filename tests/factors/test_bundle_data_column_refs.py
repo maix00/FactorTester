@@ -10,7 +10,7 @@ from tools.data.types import DataColumn, DataColumnRef, DataFreq
 from alpha.factor import ContinuousAdjustmentExpr
 from tools.factors.expr import ColumnRef, ParamRef, adjust_column
 from tools.factors.expr.core import EvaluateContext
-from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan, unsupported_plan_nodes
+from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan, unsupported_alpha_plan_nodes
 from tools.parameters import DataColumnParam
 
 
@@ -90,7 +90,7 @@ def test_source_bound_column_fails_closed_in_legacy_evaluator_and_rust_plan():
 
     with pytest.raises(ValueError, match="source-bound Bundle DataColumnRef"):
         ColumnRef(_column_ref())._evaluate(SimpleNamespace())
-    assert "source-bound Bundle DataColumnRef" in unsupported_plan_nodes(expression)
+    assert "source-bound Bundle DataColumnRef" in unsupported_alpha_plan_nodes(expression)
 
 
 def test_adjustment_operator_stays_nested_when_used_as_a_column_parameter():
@@ -112,7 +112,7 @@ def test_adjustment_operator_stays_nested_when_used_as_a_column_parameter():
     )._structural_key()
     assert any(
         "Alpha batch plan cannot execute this adjustment expression" in blocker
-        for blocker in unsupported_plan_nodes(resolved)
+        for blocker in unsupported_alpha_plan_nodes(resolved)
     )
     with pytest.raises(ValueError, match="requires the Nautilus native data engine"):
         resolved.evaluate(SimpleNamespace(source=None))
@@ -133,8 +133,8 @@ def test_rust_plan_resolves_exact_bundle_column_as_an_input_frame():
     )
     expression = ColumnRef(ref).rolling(3).semantics(min_periods=1).mean()
 
-    assert unsupported_plan_nodes(expression) == ("source-bound Bundle DataColumnRef",)
-    assert unsupported_plan_nodes(expression, ctx) == ()
+    assert unsupported_alpha_plan_nodes(expression) == ("source-bound Bundle DataColumnRef",)
+    assert unsupported_alpha_plan_nodes(expression, ctx) == ()
     result = expression.evaluate(ctx=ctx)
     assert calls == [(ref, ("A",))]
     np.testing.assert_allclose(
@@ -263,11 +263,11 @@ def test_generate_main_default_matches_source_metadata_including_ratio_selectors
 
 def test_source_bound_factor_requires_alpha_plan_without_python_math_fallback(monkeypatch):
     from tools.factors.expr import core as factor_core
-    from tools.factors.evaluation import rust_batch_plan as rust_plan
+    from tools.factors.evaluation import alpha_batch_plan as rust_plan
 
     expression = ColumnRef(_column_ref()).rolling(3).mean()
     monkeypatch.setattr(factor_core, "_evaluate_alpha_batch_plan", lambda *_args: None)
-    monkeypatch.setattr(rust_plan, "try_evaluate_rust_plan", lambda *_args: None)
+    monkeypatch.setattr(rust_plan, "try_evaluate_alpha_batch_plan", lambda *_args: None)
     assert not hasattr(rust_plan, "_PlanBuilder")
     ctx = EvaluateContext(
         products=("A",), freq=DataFreq.MIN1,

@@ -247,7 +247,7 @@ def evaluate_factors(
     shared_keys = set(shared_cache_keys_for_factors(factors))
     shared_cache: dict[tuple, pd.DataFrame] = {}
     from tools.factors.expr.core import EvaluateContext
-    from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
+    from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
 
     plan_expressions = []
     from alpha.factor.results import IntermediateIndex
@@ -268,7 +268,7 @@ def evaluate_factors(
         panel_timeline=prepared.panel_timeline,
         shared_cache_keys=frozenset(shared_keys),
     )
-    planned = evaluate_rust_plan(plan_expressions, plan_context)
+    planned = evaluate_alpha_batch_plan(plan_expressions, plan_context)
     if planned is not None:
         for expression, frame in zip(plan_expressions, planned, strict=True):
             shared_cache[expression._structural_key()] = frame

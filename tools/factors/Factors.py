@@ -362,11 +362,11 @@ class Factor(UniqueNameObject, FactorExpr):
                 planned_nodes.append(node)
                 planned_keys.add(key)
         if planned_nodes:
-            from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
+            from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
             plan_context=EvaluateContext(products=products,freq=freq,preloaded=preloaded,
                 cache=_intermediate_cache,start_dt=start_dt,end_dt=end_dt,
                 warmup_window=warmup_window,panel_timeline=panel_timeline)
-            planned=evaluate_rust_plan(planned_nodes,plan_context)
+            planned=evaluate_alpha_batch_plan(planned_nodes,plan_context)
             if planned is None:
                 raise RuntimeError("Alpha Rust plan did not produce the requested factor outputs")
             for node,frame in zip(planned_nodes,planned,strict=True):

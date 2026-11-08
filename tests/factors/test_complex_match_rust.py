@@ -32,7 +32,7 @@ def _reject_legacy_batch_planner(monkeypatch):
         raise AssertionError("bar distance entered the legacy planner")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder", reject, raising=False)
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder", reject, raising=False)
 
 
 def test_partition_barrier_is_not_a_sliding_lookback():

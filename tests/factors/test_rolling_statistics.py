@@ -38,7 +38,7 @@ def _require_alpha_plan(monkeypatch):
         pytest.fail("rolling statistics used the legacy matrix planner")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_legacy_builder, raising=False)
 
 

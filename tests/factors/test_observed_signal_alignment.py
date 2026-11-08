@@ -21,7 +21,7 @@ def test_batch_and_incremental_use_same_bar_ordinal_across_missing_bars(monkeypa
     ctx = EvaluateContext(products=['A'], freq=DataFreq.MIN1, cache={},
         preloaded={('A', DataFreq.MIN1.name): pd.DataFrame({'CLOSE': prices}, index=index)})
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan.try_evaluate_rust_plan",
+        "tools.factors.evaluation.alpha_batch_plan.try_evaluate_alpha_batch_plan",
         lambda *args, **kwargs: pytest.fail("host batch compiler was used"),
     )
     batch = expr.evaluate(ctx=ctx)

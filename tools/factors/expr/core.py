@@ -329,7 +329,7 @@ def _alpha_batch_plan_expression(
             if ctx is None:
                 memo[identity] = node
                 return node
-            from tools.factors.evaluation.rust_batch_plan import (
+            from tools.factors.evaluation.alpha_batch_plan import (
                 _matches_precomputed_adjustment,
             )
 
@@ -836,7 +836,7 @@ class FactorExpr(AlphaFactorExpr):
             return cache[sk]
         from .leaf import ColumnRef, ConstExpr, ParamRef
         from alpha.factor import MatchValueRef
-        from tools.factors.evaluation.rust_batch_plan import try_evaluate_rust_plan, unsupported_plan_nodes
+        from tools.factors.evaluation.alpha_batch_plan import try_evaluate_alpha_batch_plan, unsupported_alpha_plan_nodes
 
         # Parameters are bound before a numerical plan is built. Resolving a
         # default here is definition binding, not factor evaluation.
@@ -853,7 +853,7 @@ class FactorExpr(AlphaFactorExpr):
             # on which node happened to be at the graph root.
             planned = _evaluate_alpha_batch_plan(self, ctx)
             if planned is None:
-                planned = try_evaluate_rust_plan(self, ctx)
+                planned = try_evaluate_alpha_batch_plan(self, ctx)
             if planned is not None:
                 result = planned
             elif isinstance(self, (ColumnRef, ConstExpr)):
@@ -861,7 +861,7 @@ class FactorExpr(AlphaFactorExpr):
                 # math. All derived expressions must have a compiled plan.
                 result = self._evaluate(ctx)
             else:
-                blockers = unsupported_plan_nodes(self, ctx)
+                blockers = unsupported_alpha_plan_nodes(self, ctx)
                 details = ", ".join(blockers) if blockers else "planner returned no output"
                 raise RuntimeError(
                     "factor expression has no Alpha Rust execution plan; " + details

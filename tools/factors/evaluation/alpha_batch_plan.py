@@ -43,7 +43,7 @@ def _walk(expressions):
         yield from visit(expression)
 
 
-def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> list[pd.DataFrame] | None:
+def evaluate_alpha_batch_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> list[pd.DataFrame] | None:
     """Execute once for all products and outputs, sharing repeated subgraphs."""
     execution_mode = getattr(ctx, "execution_mode", "backtest")
     if execution_mode in {"paper", "live"}:
@@ -76,7 +76,7 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
         if any(
             blocker in alpha_input_blockers
             for expression in alpha_expressions
-            for blocker in unsupported_plan_nodes(expression, ctx)
+            for blocker in unsupported_alpha_plan_nodes(expression, ctx)
         ):
             return None
         from alpha.factor.plan import compile_plan
@@ -88,12 +88,12 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
     return None
 
 
-def try_evaluate_rust_plan(expression: FactorExpr, ctx: EvaluateContext) -> pd.DataFrame | None:
-    result = evaluate_rust_plan([expression], ctx)
+def try_evaluate_alpha_batch_plan(expression: FactorExpr, ctx: EvaluateContext) -> pd.DataFrame | None:
+    result = evaluate_alpha_batch_plan([expression], ctx)
     return None if result is None else result[0]
 
 
-def plan_identity(expressions: list[FactorExpr]) -> tuple[tuple, ...]:
+def alpha_plan_identity(expressions: list[FactorExpr]) -> tuple[tuple, ...]:
     return tuple(node._structural_key() for node in _walk(expressions))
 
 
@@ -147,7 +147,7 @@ _ALPHA_DIAGNOSTIC_NODE_TYPES = (
 )
 
 
-def unsupported_plan_nodes(
+def unsupported_alpha_plan_nodes(
     expression: FactorExpr,
     ctx: EvaluateContext | None = None,
 ) -> tuple[str, ...]:

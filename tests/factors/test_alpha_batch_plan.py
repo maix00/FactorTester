@@ -5,20 +5,20 @@ import pytest
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnRef
-from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
+from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
 
 
 @pytest.fixture(autouse=True)
 def _require_alpha_plan(monkeypatch):
-    from tools.factors.evaluation import rust_batch_plan
+    from tools.factors.evaluation import alpha_batch_plan
 
-    assert not hasattr(rust_batch_plan, "_PlanBuilder")
+    assert not hasattr(alpha_batch_plan, "_PlanBuilder")
 
     def reject_legacy_builder(*args, **kwargs):
         pytest.fail("batch factor evaluation used the legacy matrix planner")
 
     monkeypatch.setattr(
-        rust_batch_plan, "_PlanBuilder", reject_legacy_builder, raising=False,
+        alpha_batch_plan, "_PlanBuilder", reject_legacy_builder, raising=False,
     )
 
 
@@ -39,7 +39,7 @@ def test_shared_plan_executes_multiple_factors_and_cse_once():
     second = first.rolling(10).semantics(min_periods=2).std()
     combined = second + first
 
-    outputs = evaluate_rust_plan([first, second, combined], _ctx(values))
+    outputs = evaluate_alpha_batch_plan([first, second, combined], _ctx(values))
     assert outputs is not None
     close_series = pd.Series(values)
     expected_first = close_series.rolling(20, min_periods=1).mean().to_numpy()
@@ -63,9 +63,9 @@ def test_shared_batch_entry_routes_alpha_graphs_away_from_host_plan(monkeypatch)
         raise AssertionError("host batch plan builder was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_host_builder, raising=False)
-    outputs = evaluate_rust_plan([rolling, shifted], _ctx(values))
+    outputs = evaluate_alpha_batch_plan([rolling, shifted], _ctx(values))
 
     assert outputs is not None
     np.testing.assert_allclose(
@@ -86,9 +86,9 @@ def test_common_duration_rolling_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("duration rolling used the host batch plan")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_host_builder, raising=False)
-    outputs = evaluate_rust_plan([expression], _ctx(values))
+    outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
 
     assert outputs is not None
     np.testing.assert_allclose(
@@ -127,9 +127,9 @@ def test_heterogeneous_duration_rolling_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("heterogeneous rolling used the host batch plan")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_host_builder, raising=False)
-    outputs = evaluate_rust_plan([expression], ctx)
+    outputs = evaluate_alpha_batch_plan([expression], ctx)
 
     assert outputs is not None
     np.testing.assert_allclose(
@@ -154,9 +154,9 @@ def test_cross_sectional_batch_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("host cross-sectional plan builder was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_host_builder, raising=False)
-    outputs = evaluate_rust_plan([expression], context)
+    outputs = evaluate_alpha_batch_plan([expression], context)
 
     assert outputs is not None
     np.testing.assert_allclose(
@@ -169,7 +169,7 @@ def test_plan_reuses_a_repeated_subexpression_in_the_same_dag():
     close = ColumnRef(DataColumn.CLOSE)
     first = close.rolling(20).semantics(min_periods=1).mean()
     repeated = first + first
-    outputs = evaluate_rust_plan([first, repeated], _ctx(values))
+    outputs = evaluate_alpha_batch_plan([first, repeated], _ctx(values))
     assert outputs is not None
     np.testing.assert_allclose(
         outputs[1]['A'].to_numpy(), 2.0 * outputs[0]['A'].to_numpy(),
@@ -183,7 +183,7 @@ def test_plan_supports_where_and_comparison_nodes():
     close = ColumnRef(DataColumn.CLOSE)
     mean = close.rolling(10).semantics(min_periods=1).mean()
     expression = where(close > 50, mean, 0.0)
-    outputs = evaluate_rust_plan([expression], _ctx(values))
+    outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
     assert outputs is not None
     expected = np.where(values > 50, pd.Series(values).rolling(10, min_periods=1).mean(), 0.0)
     np.testing.assert_allclose(outputs[0]['A'].to_numpy(), expected)
@@ -197,7 +197,7 @@ def test_plan_supports_extrema_and_ema_rolling_ops():
         'min': (close.rolling(20).semantics(min_periods=1).min(), series.rolling(20, min_periods=1).min()),
         'max': (close.rolling(20).semantics(min_periods=1).max(), series.rolling(20, min_periods=1).max()),
     }
-    outputs = evaluate_rust_plan([expr for expr, _ in cases.values()], _ctx(values))
+    outputs = evaluate_alpha_batch_plan([expr for expr, _ in cases.values()], _ctx(values))
     assert outputs is not None
     for output, (_, expected) in zip(outputs, cases.values(), strict=True):
         np.testing.assert_allclose(output['A'].to_numpy(), expected.to_numpy())
@@ -206,7 +206,7 @@ def test_plan_supports_extrema_and_ema_rolling_ops():
 def test_plan_supports_ema_rolling_op():
     values = np.linspace(1.0, 100.0, 300)
     close = ColumnRef(DataColumn.CLOSE)
-    outputs = evaluate_rust_plan([
+    outputs = evaluate_alpha_batch_plan([
         close.rolling(20).semantics(min_periods=1).ema(),
     ], _ctx(values))
     assert outputs is not None
@@ -225,9 +225,9 @@ def test_fixed_rolling_quantile_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("host rolling-quantile plan was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_host_builder, raising=False)
-    outputs = evaluate_rust_plan([expression], _ctx(values))
+    outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
 
     assert outputs is not None
     expected = pd.Series(values).rolling(4, min_periods=2).quantile(0.25)
@@ -274,9 +274,9 @@ def test_fixed_rolling_pair_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("host rolling-pair plan was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_host_builder, raising=False)
-    outputs = evaluate_rust_plan(expressions, context)
+    outputs = evaluate_alpha_batch_plan(expressions, context)
 
     assert outputs is not None
     close_series = pd.Series(close_values)
@@ -292,7 +292,7 @@ def test_fixed_rolling_pair_routes_through_alpha_rust(monkeypatch):
 
 
 def test_batch_and_incremental_plans_share_node_identity():
-    from tools.factors.evaluation.rust_batch_plan import plan_identity
+    from tools.factors.evaluation.alpha_batch_plan import alpha_plan_identity
     from tools.factors.evaluation.incremental import (
         compile_incremental_factors,
     )
@@ -304,7 +304,7 @@ def test_batch_and_incremental_plans_share_node_identity():
 
     batch_keys = {
         semantic_structural_key(key)
-        for key in plan_identity([first, second])
+        for key in alpha_plan_identity([first, second])
         if key[0] != 'ConstExpr'
     }
     streaming = compile_incremental_factors(
@@ -329,9 +329,9 @@ def test_plan_supports_unary_and_shift_nodes(monkeypatch):
         raise AssertionError("shift entered the legacy batch builder")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_legacy_builder, raising=False)
-    outputs = evaluate_rust_plan([shifted, negated], _ctx(values))
+    outputs = evaluate_alpha_batch_plan([shifted, negated], _ctx(values))
     assert outputs is not None
     assert np.isnan(outputs[0]['A'].to_numpy()[:3]).all()
     np.testing.assert_allclose(outputs[0]['A'].to_numpy()[3:], values[:-3])
@@ -351,9 +351,9 @@ def test_plan_supports_bar_count_scope(monkeypatch):
         raise AssertionError("host group-scope plan builder was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_host_builder, raising=False)
-    outputs = evaluate_rust_plan([expression], _ctx(values))
+    outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
     assert outputs is not None
     expected = []
     for start in range(0, len(values), 3):
@@ -393,9 +393,9 @@ def test_calendar_group_scope_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("host trading-day group plan was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_host_builder, raising=False)
-    outputs = evaluate_rust_plan([expression], context)
+    outputs = evaluate_alpha_batch_plan([expression], context)
 
     assert outputs is not None
     np.testing.assert_allclose(
@@ -416,9 +416,9 @@ def test_fixed_group_quantile_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("host group-quantile plan was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_host_builder, raising=False)
-    outputs = evaluate_rust_plan([expression], _ctx(values))
+    outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
 
     assert outputs is not None
     np.testing.assert_allclose(
@@ -439,9 +439,9 @@ def test_nested_fixed_group_scope_stays_on_alpha_rust(monkeypatch):
         raise AssertionError("nested host group-scope plan was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_host_builder, raising=False)
-    outputs = evaluate_rust_plan([expression], _ctx(values))
+    outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
 
     assert outputs is not None
     np.testing.assert_allclose(
@@ -510,11 +510,11 @@ def test_trading_day_group_bridge_serializes_alpha_boundary_event():
 
 def test_unsupported_nodes_are_explicit_blockers():
     from tools.factors.expr.leaf import ParamRef
-    from tools.factors.evaluation.rust_batch_plan import unsupported_plan_nodes
+    from tools.factors.evaluation.alpha_batch_plan import unsupported_alpha_plan_nodes
     from tools.parameters import TypeParam
 
     blocker = ParamRef(TypeParam("M", default_value=1, typ=int))
-    assert "ParamRef" in unsupported_plan_nodes(blocker)
+    assert "ParamRef" in unsupported_alpha_plan_nodes(blocker)
 
 
 def test_public_evaluate_never_falls_back_to_python_factor_math():
@@ -561,7 +561,7 @@ def test_all_rolling_operators_enter_the_plan_without_a_whitelist():
         close.rolling(20).semantics(min_periods=20).linreg_tstat(),
         close.rolling(20).semantics(min_periods=20).linreg_resid_std(),
     ]
-    outputs = evaluate_rust_plan(expressions, _ctx(values))
+    outputs = evaluate_alpha_batch_plan(expressions, _ctx(values))
     assert outputs is not None
     from tests.factors.alpha_rolling import linear_metric
     frame = pd.DataFrame({DataColumn.CLOSE.name: values})
@@ -588,9 +588,9 @@ def test_bar_since_uses_alpha_plan_without_legacy_builder(monkeypatch):
         raise AssertionError("legacy batch planner handled Alpha bar search")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_legacy_builder, raising=False)
-    outputs = evaluate_rust_plan([expression], _ctx(values))
+    outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
     assert outputs is not None
     expected = []
     for start in range(0, len(values), 10):
@@ -749,7 +749,7 @@ def test_batch_250d_compiles_to_rust_session_rolling(monkeypatch):
         raise AssertionError("session rolling used the legacy batch builder")
 
     monkeypatch.setattr(
-        'tools.factors.evaluation.rust_batch_plan._PlanBuilder',
+        'tools.factors.evaluation.alpha_batch_plan._PlanBuilder',
         reject_legacy_builder, raising=False)
     result = ColumnRef(DataColumn.CLOSE).rolling(window_bars('250d')).mean().evaluate(ctx=ctx)
     np.testing.assert_allclose(result['A'].to_numpy(), [1.0, 1.5, 2.0, 2.5])
@@ -781,7 +781,7 @@ def test_product_specific_duration_shift_routes_through_alpha_rust(monkeypatch):
         raise AssertionError('product-specific shift used the legacy batch builder')
 
     monkeypatch.setattr(
-        'tools.factors.evaluation.rust_batch_plan._PlanBuilder',
+        'tools.factors.evaluation.alpha_batch_plan._PlanBuilder',
         reject_legacy_builder, raising=False)
     result = expression.evaluate(ctx=ctx)
 
@@ -813,7 +813,7 @@ def test_scalar_truncated_rolling_routes_through_alpha_rust(monkeypatch):
         raise AssertionError('truncated rolling used the legacy batch builder')
 
     monkeypatch.setattr(
-        'tools.factors.evaluation.rust_batch_plan._PlanBuilder',
+        'tools.factors.evaluation.alpha_batch_plan._PlanBuilder',
         reject_legacy_builder, raising=False)
     result = expression.evaluate(ctx=ctx)
 
@@ -846,7 +846,7 @@ def test_factor_bounded_truncated_rolling_routes_through_alpha_rust(monkeypatch)
         raise AssertionError('factor-bounded rolling used the legacy batch builder')
 
     monkeypatch.setattr(
-        'tools.factors.evaluation.rust_batch_plan._PlanBuilder',
+        'tools.factors.evaluation.alpha_batch_plan._PlanBuilder',
         reject_legacy_builder, raising=False)
     result = expression.evaluate(ctx=ctx)
 

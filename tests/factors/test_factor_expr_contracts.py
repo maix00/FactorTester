@@ -57,7 +57,7 @@ def _require_alpha_plan(monkeypatch):
         pytest.fail("factor expression contract used the legacy matrix planner")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
         reject_legacy_builder, raising=False)
 
 
@@ -159,7 +159,7 @@ def test_factor_expr_batch_evaluation_uses_alpha_rust_plan_first(monkeypatch):
     expression = ColumnRef(DataColumn.CLOSE) + 1.0
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan.try_evaluate_rust_plan",
+        "tools.factors.evaluation.alpha_batch_plan.try_evaluate_alpha_batch_plan",
         lambda *args, **kwargs: pytest.fail("host batch compiler was used"),
     )
     result = expression.evaluate(ctx=context)
@@ -183,7 +183,7 @@ def test_fixed_window_operator_uses_alpha_rust_plan_without_host_fallback(monkey
     expression = ColumnRef(DataColumn.CLOSE).rolling(3).mean()
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan.try_evaluate_rust_plan",
+        "tools.factors.evaluation.alpha_batch_plan.try_evaluate_alpha_batch_plan",
         lambda *args, **kwargs: pytest.fail("host batch compiler was used"),
     )
     result = expression.evaluate(ctx=context)
@@ -504,9 +504,9 @@ def test_timedelta_window_can_drive_dynamic_truncation_offsets():
     expr = (rise_close - fall_close) / (fall - rise + 1e-10)
 
     resolved = expr.resolve(param_values={"DynamicTruncWindow": pd.Timedelta("3m")})
-    from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
+    from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
 
-    result = evaluate_rust_plan(
+    result = evaluate_alpha_batch_plan(
         [resolved], EvaluateContext(
             ["P"], DataFreq.MIN1,
             preloaded={("P", DataFreq.MIN1.name): pd.DataFrame({

@@ -188,7 +188,7 @@ def test_nested_signal_align_uses_causal_inner_signal():
     np.testing.assert_allclose(nested['A'].to_numpy(), [2.0, 6.0])
 
 
-def test_unsupported_plan_nodes_are_explicit():
+def test_unsupported_alpha_plan_nodes_are_explicit():
     from alpha.factor import plan_blockers
 
     expression = ColumnRef('CLOSE').signal_align('2min')
