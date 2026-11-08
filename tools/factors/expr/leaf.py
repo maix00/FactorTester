@@ -250,10 +250,6 @@ class CategoryBoolRef(FactorExpr, AlphaCategoryBoolRef):
     def is_leaf_ref(self) -> bool:
         return True
 
-    def evaluate(self, *args: Any, **kwargs: Any) -> pd.DataFrame:
-        """Return the Rust-planned membership panel with its public bool dtype."""
-        return super().evaluate(*args, **kwargs).astype(bool)
-
     @property
     def op_name(self) -> str:
         return f"CAT[{self.category.alias}:{self.category_name}]"
