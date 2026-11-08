@@ -32,7 +32,9 @@ def freeze_run_spec_inputs(
     return factor_revisions.freeze_factor_revisions(frozen, owner=owner)
 
 
-def freeze_nautilus_execution_policy(configuration: dict[str, Any], *, data_requirements: list[dict] | None = None) -> dict[str, Any]:
+def freeze_nautilus_execution_policy(
+    configuration: dict[str, Any], *, data_requirements: list[dict] | None = None,
+) -> dict[str, Any]:
     """Replace Nautilus editor presets with a compact immutable policy.
 
     The RunSpec refers to already frozen product selections. It never stores

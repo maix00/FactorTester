@@ -20,7 +20,7 @@ def build_scoped_fields() -> dict[str, Any]:
     every scoped field.
     """
 
-    return {
+    fields = {
         "factor_candidates": {
             "label": "因子候选",
             "editor": "shared_object_multi_select",
@@ -177,6 +177,7 @@ def build_scoped_fields() -> dict[str, Any]:
             },
         },
     }
+    return fields
 
 
 __all__ = ["build_scoped_fields"]

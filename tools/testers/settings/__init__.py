@@ -2,8 +2,8 @@
 
 from .applications import backtest_setting_registry
 from .contracts import RunFieldDefinition, SettingScope, TabMountPoint
-from tools.testers.field_spec import FieldRules, FieldSpec, ValueDescriptor
 from .resolver import resolve_group_settings
+from tools.testers.field_spec import FieldRules, FieldSpec, ValueDescriptor
 
 __all__ = [
     "SettingScope",
