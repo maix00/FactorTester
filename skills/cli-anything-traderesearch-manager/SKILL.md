@@ -5,9 +5,10 @@ description: Use the TradeResearch Manager CLI to inspect authorized Jobs, artif
 
 # TradeResearch Manager CLI
 
-Use the installed `traderesearch-manager` command as a Click one-shot CLI. It
-calls authenticated TradeResearch Manager APIs and is not a host administration
-shell.
+Use the App-managed `traderesearch-manager` as a Click one-shot CLI for
+authenticated TradeResearch Manager APIs. It is not a host administration
+shell. Check the active entrypoint and its `--help` before assuming that an
+installed App has the current source features.
 
 ## Configure and authenticate
 
@@ -17,19 +18,23 @@ traderesearch-manager login
 traderesearch-manager status --json
 ```
 
-Check the installed entrypoint and its `--help` before use; older App releases
-may still expose `factortester-manager`. Use the App-managed runtime rather than
-installing the CLI into Conda, global Python or pipx. Record the installed client
-and target Manager versions separately from the source checkout.
+Use the App-managed runtime rather than installing the CLI into Conda, global
+Python or pipx. Check `traderesearch-manager --help` and `login --help`, then
+record the installed client and target Manager versions separately from the
+source checkout. An older App may still expose `factortester-manager` or a
+different login flow.
 
-Current source supports Keycloak OAuth device authorization when no valid
-endpoint-scoped session exists. Start `login` (or `login --no-browser`) and let
-the user approve the verification URL and code. Verify the returned Manager
-subject before saving credentials; never copy browser cookies, accept a password
-grant, or transfer tokens between Manager URLs. An older installed CLI may only
-reuse an existing native session. Use the current repository login runbook to
-distinguish missing server routes, realm-client scopes, TLS trust and admission
-failures; do not bypass validation to make acceptance pass.
+Current App releases use Keycloak OAuth device authorization when no valid
+endpoint-scoped session exists. Start `login` (or `login --no-browser`) and open
+the displayed verification URL. If the user explicitly supplied a password and
+authorized this login, enter it only in the verified Keycloak browser page; do
+not send it to the CLI, a shell, or a password grant. Complete the device
+approval only when authorized, then verify the returned Manager subject before
+using the session. Never copy browser cookies or transfer tokens between
+Manager URLs. If the installed App exposes a different login flow, inspect its
+help and update the App-managed CLI from the current release before continuing.
+Diagnose server routes, realm-client scopes, TLS trust and admission failures
+without bypassing identity validation.
 
 ## Network topology
 

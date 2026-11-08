@@ -40,9 +40,12 @@ managed by an external tool. A `wireguard` declaration describes only an
 authenticated server-to-server capability; this CLI does not manage peers,
 keys, routes, or tunnel lifecycle.
 
-Manager sessions are stored in the platform credential store under a hash of
-the complete Manager URL. This CLI reuses the Keycloak session established in
-the TradeResearch web or desktop client; it never accepts a local username or
-password. The same administrator may use this CLI against multiple servers,
-but each URL needs its own session; a token from one server is never sent to
-another.
+`login` uses Keycloak OAuth device authorization and verifies the resulting
+Manager principal before saving an endpoint-scoped session. The user signs in
+and approves the device in the Keycloak browser page. When the user has supplied
+a password and authorized this login, enter it only in that verified browser
+page; never pass it to this CLI or use a password grant. Sessions are stored by
+the platform credential store (or the isolated client home used for acceptance)
+under the complete Manager URL. The same administrator may use this CLI against
+multiple servers, but each URL needs its own session; a token from one server is
+never sent to another.
