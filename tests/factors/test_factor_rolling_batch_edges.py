@@ -10,6 +10,17 @@ from tools.factors.adapters.host_rolling_op import HostRollingOp
 from alpha.factor.semantics import NanPolicy
 
 
+@pytest.fixture(autouse=True)
+def _require_alpha_plan(monkeypatch):
+    def reject_legacy_builder(*args, **kwargs):
+        pytest.fail("rolling boundary test used the legacy matrix planner")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_legacy_builder,
+    )
+
+
 def _evaluate_batch_and_incremental(
     expression: HostRollingOp,
     values: np.ndarray,
