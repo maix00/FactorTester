@@ -18,7 +18,7 @@ def _rust_plan(window: int, products: tuple[str, ...], metric: str):
 
 @pytest.mark.parametrize("metric", sorted(ROLLING_LINEAR_METRICS))
 @pytest.mark.parametrize("window", [3, 4, 17, 63])
-def test_rust_incremental_linear_plan_matches_independent_ols_per_bar(
+def test_alpha_incremental_linear_plan_matches_independent_ols_per_bar(
     metric: str, window: int,
 ) -> None:
     rng = np.random.default_rng(912)
@@ -46,7 +46,7 @@ def test_rust_incremental_linear_plan_matches_independent_ols_per_bar(
         )
 
 
-def test_rust_incremental_linear_plan_stays_stable_at_high_level() -> None:
+def test_alpha_incremental_linear_plan_stays_stable_at_high_level() -> None:
     rng = np.random.default_rng(423_01)
     values = 1.0e12 + np.arange(4300, dtype=float) * 0.25
     values += rng.normal(scale=0.02, size=values.shape)
@@ -65,7 +65,7 @@ def test_rust_incremental_linear_plan_stays_stable_at_high_level() -> None:
             assert np.isnan(actual), position
 
 
-def test_rust_incremental_linear_plan_rejects_changed_product_width() -> None:
+def test_alpha_incremental_linear_plan_rejects_changed_product_width() -> None:
     plan = _rust_plan(5, ("A", "B"), "rolling_linreg_slope")
     with pytest.raises(ValueError, match="one value per product"):
         plan.update(np.array([1.0]))

@@ -1,4 +1,4 @@
-"""TradeResearch window descriptors required by the Alpha Rust plan bridge."""
+"""TradeResearch window descriptors required by the Alpha plan bridge."""
 from __future__ import annotations
 
 from typing import Any, Dict, Sequence, Tuple

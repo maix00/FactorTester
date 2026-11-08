@@ -109,7 +109,7 @@ def test_incremental_window_statistics_match_batch_with_missing_and_large_values
     )
 
 
-def test_rust_incremental_moments_are_stable_at_large_offsets() -> None:
+def test_alpha_incremental_moments_are_stable_at_large_offsets() -> None:
     window = 7
     base = 1.0e12
     quantum = np.spacing(base)

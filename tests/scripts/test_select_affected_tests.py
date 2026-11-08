@@ -106,7 +106,7 @@ def test_factor_evaluation_modules_select_runtime_contracts():
     mode, targets = selector.select({
         "tools/factors/evaluation/alpha_batch_plan.py",
         "tools/factors/evaluation/incremental.py",
-        "tools/factors/evaluation/rust_incremental.py",
+        "tools/factors/evaluation/alpha_incremental.py",
         "tools/factors/evaluation/calendar_window.py",
     })
     assert mode == "SCOPED"
@@ -481,7 +481,7 @@ def test_factor_incremental_changes_select_current_contract_tests():
     mode, targets = selector.select({
         "tools/factors/expr/core.py",
         "tools/factors/evaluation/incremental.py",
-        "tools/factors/evaluation/rust_incremental.py",
+        "tools/factors/evaluation/alpha_incremental.py",
         "tools/testers/backtest/modules/factor_signal.py",
     })
     assert mode == "SCOPED"

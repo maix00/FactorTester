@@ -7,7 +7,7 @@ from tools.factors import interval_bars, window_bars
 from tools.factors.alpha_plan import alpha_plan_spec
 from tools.factors.expr.core import EvaluateContext
 from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
-from tools.factors.evaluation.rust_incremental import compile_rust_incremental
+from tools.factors.evaluation.alpha_incremental import compile_alpha_incremental
 
 
 def context():
@@ -20,7 +20,7 @@ def test_window_count_is_a_standalone_rust_leaf(monkeypatch):
     expression = window_bars("30m")
     spec = alpha_plan_spec(expression, source_freq=DataFreq.MIN1, products=("A",))
     assert spec is not None
-    executor = compile_rust_incremental({"n": expression}, ("A",), source_freq=DataFreq.MIN1)
+    executor = compile_alpha_incremental({"n": expression}, ("A",), source_freq=DataFreq.MIN1)
     executor.on_bar(pd.Timestamp(1), {"A": {}})
     assert executor.on_signal(pd.Timestamp(1))["n"]["A"] == 30
 
@@ -80,7 +80,7 @@ def test_interval_counts_are_causal_inclusive_and_match_incremental_rust(monkeyp
     result = evaluate_alpha_batch_plan([expression], ctx)
     assert result is not None
     np.testing.assert_array_equal(result[0]["A"], expected)
-    executor = compile_rust_incremental({"n": expression}, ("A",), source_freq=DataFreq.MIN1)
+    executor = compile_alpha_incremental({"n": expression}, ("A",), source_freq=DataFreq.MIN1)
     actual = []
     for timestamp in ctx.preloaded[("A", "MIN1")].index:
         executor.on_bar(timestamp, {"A": {}})

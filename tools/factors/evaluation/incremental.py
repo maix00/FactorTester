@@ -1,4 +1,4 @@
-"""Thin FactorTester adapter to the shared Rust factor plan; no Python DAG state."""
+"""TradeResearch adapter for Alpha's shared incremental factor plan."""
 from __future__ import annotations
 from typing import Any
 import numpy as np
@@ -6,7 +6,7 @@ import pandas as pd
 from tools.data.types import DataFreq
 from tools.factors.expr.core import FactorExpr
 
-LAST_RUST_PLAN_ERROR: str | None = None
+LAST_ALPHA_PLAN_ERROR: str | None = None
 
 class UnsupportedStreamingFactor(ValueError):
     pass
@@ -19,7 +19,7 @@ class NormalizedBarFields(dict[str, float]):
 
 
 class SingleFactorIncrementalExecutor:
-    """Compatibility facade: one alias over the shared multi-factor executor."""
+    """Single-factor view over the shared multi-factor executor."""
 
     def __init__(self, factor_alias: str, multi: Any) -> None:
         self.factor_alias = factor_alias
@@ -55,8 +55,8 @@ def compile_incremental_factor(
     return SingleFactorIncrementalExecutor(factor_alias, multi)
 
 
-def last_rust_plan_error() -> str | None:
-    return LAST_RUST_PLAN_ERROR
+def last_alpha_plan_error() -> str | None:
+    return LAST_ALPHA_PLAN_ERROR
 
 
 def compile_incremental_factors(
@@ -69,20 +69,20 @@ def compile_incremental_factors(
     require_rust: bool = False,
     execution_mode: str = "backtest",
 ):
-    """Compile several factors into one shared Rust incremental DAG."""
+    """Compile several factors into one shared Alpha incremental plan."""
     if not expressions:
         raise ValueError("incremental factor set must be non-empty")
-    from tools.factors.evaluation.rust_incremental import compile_rust_incremental
-    global LAST_RUST_PLAN_ERROR
+    from tools.factors.evaluation.alpha_incremental import compile_alpha_incremental
+    global LAST_ALPHA_PLAN_ERROR
     try:
-        LAST_RUST_PLAN_ERROR = None
-        return compile_rust_incremental(
+        LAST_ALPHA_PLAN_ERROR = None
+        return compile_alpha_incremental(
             expressions, products, source_freq=source_freq,
             session_calendar=session_calendar, event_line=event_line,
             execution_mode=execution_mode,
         )
     except Exception as error:
-        LAST_RUST_PLAN_ERROR = f"{type(error).__name__}: {error}"
+        LAST_ALPHA_PLAN_ERROR = f"{type(error).__name__}: {error}"
         raise
 
 

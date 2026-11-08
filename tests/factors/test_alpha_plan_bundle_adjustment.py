@@ -5,8 +5,8 @@ import pytest
 from tools.data.types import DataColumn, DataFreq
 from tools.data.types import DataColumnRef
 from tools.factors.expr import CLOSE_RAW, ColumnRef, adjust_column
-from tools.factors.evaluation.rust_incremental import (
-    UnsupportedByRustPlan,
+from tools.factors.evaluation.alpha_incremental import (
+    UnsupportedByAlphaPlan,
     shared_factor_plan_spec,
 )
 

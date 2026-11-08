@@ -1169,7 +1169,7 @@ def test_alpha_vendor_adjustment_matches_compatibility_operator_in_both_modes(tm
 
 
 def test_term_curve_custom_data_matches_precomputed_and_incremental_native_replay(tmp_path):
-    """Source snapshots reach Alpha's Rust plan in both native replay modes."""
+    """Source snapshots reach Alpha's plan in both native replay modes."""
     import csv
 
     require_nautilus()

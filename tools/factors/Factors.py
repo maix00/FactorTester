@@ -368,7 +368,7 @@ class Factor(UniqueNameObject, FactorExpr):
                 warmup_window=warmup_window,panel_timeline=panel_timeline)
             planned=evaluate_alpha_batch_plan(planned_nodes,plan_context)
             if planned is None:
-                raise RuntimeError("Alpha Rust plan did not produce the requested factor outputs")
+                raise RuntimeError("Alpha plan did not produce the requested factor outputs")
             for node,frame in zip(planned_nodes,planned,strict=True):
                 _intermediate_cache[node._structural_key()]=frame
         output_keys={node._structural_key() for node in output_nodes}
@@ -389,7 +389,7 @@ class Factor(UniqueNameObject, FactorExpr):
         )
         result = self._expr.evaluate(ctx=expression_context)
 
-        # ── 2. 读取同一 Rust plan 输出的未对齐源序列 ──
+        # ── 2. 读取同一 Alpha plan 输出的未对齐源序列 ──
         raw_data: pd.DataFrame = _intermediate_cache.get(
             self._func_expr._structural_key(), result,
         )

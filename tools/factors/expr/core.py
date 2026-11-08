@@ -818,7 +818,7 @@ class FactorExpr(AlphaFactorExpr):
         )
 
     def evaluate(self, *, ctx: EvaluateContext) -> pd.DataFrame:
-        """Evaluate a historical expression using the Alpha Rust plan."""
+        """Evaluate a historical expression using the Alpha plan."""
         execution_mode = getattr(ctx, "execution_mode", "backtest")
         if execution_mode not in {"backtest", "paper", "live"}:
             raise ValueError(f"unsupported factor execution mode: {execution_mode!r}")
@@ -1315,7 +1315,7 @@ class FactorExpr(AlphaFactorExpr):
         return _lazy()['CompositeExprAdapter']('neg', self)
 
     # Cross-sectional construction and semantics live in Alpha. The host
-    # wrapper only supplies its evaluation context to the compiled Rust plan.
+    # wrapper only supplies its evaluation context to the compiled Alpha plan.
     def _alpha_cross_section(self, method: str, *args, **kwargs):
         from alpha.factor.core import FactorExpr as AlphaFactorExpr
 

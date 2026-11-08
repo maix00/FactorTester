@@ -246,7 +246,7 @@ def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback(monkeypat
     from tools.factors.adapters.lookback_scope import (
         scope_bars, scope_session, scope_trading_day,
     )
-    from tools.factors.evaluation.rust_incremental import shared_factor_plan_spec
+    from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
 
     close = ColumnRef(DataColumn.CLOSE)
     cases = (
@@ -285,7 +285,7 @@ def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback(monkeypat
 
 def test_trade_research_signal_align_is_alpha_owned_and_compiles_gap_in_rust(monkeypatch):
     from tools.factors.adapters.signal_align import SignalAlign
-    from tools.factors.evaluation.rust_incremental import (
+    from tools.factors.evaluation.alpha_incremental import (
         shared_factor_plan_spec,
     )
 

@@ -1,4 +1,4 @@
-"""Compatibility facade from tools.factors expressions to the Rust plan kernel."""
+"""Bind TradeResearch inputs to Alpha's shared incremental factor plan."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from .incremental import UnsupportedStreamingFactor
 from alpha.factor.adjustment import ContinuousAdjustmentExpr
 
 
-class UnsupportedByRustPlan(UnsupportedStreamingFactor):
+class UnsupportedByAlphaPlan(UnsupportedStreamingFactor):
     pass
 
 
@@ -59,7 +59,7 @@ def shared_factor_plan_spec(
     session_calendar=None, event_line=None, factor_mode: str | None = None,
 ):
     if not expressions or not products:
-        raise UnsupportedByRustPlan("empty factor set")
+        raise UnsupportedByAlphaPlan("empty factor set")
     specs = []
     for alias, expression in expressions.items():
         # Bind host DataColumn identities before Alpha serializes the graph.
@@ -78,9 +78,9 @@ def shared_factor_plan_spec(
             if isinstance(node, ConstExpr) and isinstance(
                 node.value, (list, tuple, dict, np.ndarray, pd.Series, pd.DataFrame),
             ):
-                raise UnsupportedByRustPlan("streaming constants must be scalar")
+                raise UnsupportedByAlphaPlan("streaming constants must be scalar")
             if isinstance(node, CrossSectionalExprAdapter) and node.op in {"cs_corr", "cs_spearman"}:
-                raise UnsupportedByRustPlan(
+                raise UnsupportedByAlphaPlan(
                     "cross-sectional correlation requires product-level live signal values"
                 )
             for child in getattr(node, "_operands", ()):
@@ -90,7 +90,7 @@ def shared_factor_plan_spec(
         from alpha.factor.core import FactorExpr as AlphaFactorExpr
         spec = None
         if isinstance(expression, AlphaFactorExpr):
-            # Alpha owns factor operators and their Rust plan serialization.
+            # Alpha owns factor operators and their plan serialization.
             # This layer only combines their typed plans with TradeResearch's
             # source identities and the shared Nautilus input streams.
             from alpha.factor.spec import to_plan_spec
@@ -101,7 +101,7 @@ def shared_factor_plan_spec(
         if spec is None:
             # Some host adapters already inherit Alpha's node contract while
             # carrying source-owned windows or scopes that still need the
-            # bridge's richer Rust serialization. Keep them executable until
+            # bridge's richer Alpha serialization. Keep them executable until
             # their Alpha serializers cover the same semantics.
             spec = alpha_plan_spec(
                 expression, source_freq=source_freq, products=products,
@@ -110,8 +110,8 @@ def shared_factor_plan_spec(
             )
         if spec is None:
             if type(expression).__name__ == "SignalAlign" and str(expression.signal_freq).lower() in {"1d", "1day", "daily"}:
-                raise UnsupportedByRustPlan("daily SignalAlign requires a session-calendar close compiler")
-            raise UnsupportedByRustPlan(f"{alias} is not representable by the Rust plan")
+                raise UnsupportedByAlphaPlan("daily SignalAlign requires a session-calendar close compiler")
+            raise UnsupportedByAlphaPlan(f"{alias} is not representable by the Alpha plan")
         specs.append(spec)
 
     columns: list[str] = []
@@ -138,7 +138,7 @@ def shared_factor_plan_spec(
             )
             previous = adjustment_input_plans.get(key)
             if previous is not None and previous != item:
-                raise UnsupportedByRustPlan(
+                raise UnsupportedByAlphaPlan(
                     "shared adjustment operator has conflicting ratio input plans"
                 )
             adjustment_input_plans[key] = item
@@ -150,15 +150,15 @@ def shared_factor_plan_spec(
         local_columns = list(spec["columns"])
         local_column_refs = list(spec.get("column_refs", [None] * len(local_columns)))
         if len(local_column_refs) != len(local_columns):
-            raise UnsupportedByRustPlan("factor input column reference map is malformed")
+            raise UnsupportedByAlphaPlan("factor input column reference map is malformed")
         local_reuse_policies = list(
             spec.get("column_reuse_policies", [None] * len(local_columns))
         )
         if len(local_reuse_policies) != len(local_columns):
-            raise UnsupportedByRustPlan("factor input source reuse map is malformed")
+            raise UnsupportedByAlphaPlan("factor input source reuse map is malformed")
         local_column_streams = list(spec.get("column_streams", [-1] * len(local_columns)))
         if len(local_column_streams) != len(local_columns):
-            raise UnsupportedByRustPlan("factor input column stream map is malformed")
+            raise UnsupportedByAlphaPlan("factor input column stream map is malformed")
         local_keys = spec.get(
             "key_tuples", spec.get("keys", [""] * len(spec["nodes"]))
         )
@@ -193,7 +193,7 @@ def shared_factor_plan_spec(
                 elif reuse_policy is not None:
                     existing = column_reuse_policies[column_indices[input_key]]
                     if existing is not None and existing != reuse_policy:
-                        raise UnsupportedByRustPlan(
+                        raise UnsupportedByAlphaPlan(
                             "one source column was frozen with conflicting reuse policies"
                         )
                     column_reuse_policies[column_indices[input_key]] = reuse_policy
@@ -223,7 +223,7 @@ def shared_factor_plan_spec(
             "adjustment_input_plans": list(adjustment_input_plans.values())}, specs
 
 
-def compile_rust_incremental(
+def compile_alpha_incremental(
     expressions: Mapping[str, Any],
     products: tuple[Any, ...],
     *,
@@ -239,14 +239,14 @@ def compile_rust_incremental(
     if mode in {"paper", "live"}:
         blockers = _realtime_input_blockers(expressions)
         if blockers:
-            raise UnsupportedByRustPlan(
+            raise UnsupportedByAlphaPlan(
                 f"{mode} factor plan cannot use historical adjustment inputs: "
                 + "; ".join(blockers)
             )
     spec, specs = shared_factor_plan_spec(expressions, products, source_freq=source_freq,
                                            session_calendar=session_calendar)
     state = FactorPlanState(json.dumps(spec), len(products))
-    return RustIncrementalExecutor(expressions, products, spec["columns"], state, specs,
+    return AlphaIncrementalExecutor(expressions, products, spec["columns"], state, specs,
                                    len(spec["nodes"]), spec["boundaries"], event_line,
                                    spec["term_columns"],
                                    _lookback_contract(
@@ -304,8 +304,8 @@ def _lookback_contract(expressions, *, source_freq, products):
     )
 
 
-class RustIncrementalExecutor:
-    """Same surface as MultiStreamingIncrementalExecutor, Rust arithmetic."""
+class AlphaIncrementalExecutor:
+    """Streaming surface backed by Alpha's incremental Rust execution state."""
 
     uses_rust = True
 

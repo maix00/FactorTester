@@ -110,7 +110,7 @@ def _validate_column_execution_mode(
                 f"precomputed or unspecified Bundle adjustment column "
                 f"{column.bundle_id}/{column.member_id}/{column.column_key} "
                 f"cannot be used for {mode} factor calculation; provide a raw "
-                "column and apply adjustment in the real-time Rust plan"
+                "column and apply adjustment in the real-time Alpha plan"
             )
         return
 
@@ -118,7 +118,7 @@ def _validate_column_execution_mode(
         raise ValueError(
             f"precomputed adjusted column {column.name} cannot be used for {mode} "
             "factor calculation; provide a raw column and apply adjustment in the "
-            "real-time Rust plan"
+            "real-time Alpha plan"
         )
 
 
