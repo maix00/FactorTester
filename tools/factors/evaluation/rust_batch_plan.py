@@ -21,7 +21,6 @@ from alpha.factor import (
 )
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
 from alpha.factor import BarSinceExpr as AlphaBarSinceExpr, MatchBarDistanceExpr as AlphaMatchBarDistanceExpr
-from alpha.factor.scope import GroupByScopeOp as AlphaGroupByScopeOp
 from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
 from alpha.factor.plan import SessionRollingOp as AlphaSessionRollingOp
 from alpha.factor.plan import ProductShiftOp as AlphaProductShiftOp
@@ -34,7 +33,6 @@ from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnRef, ConstExpr
 from tools.factors.adapters.rolling_windows import WindowBarsExpr, _resolve_windows
 from tools.factors.adapters.host_rolling_op import HostRollingOp
-from tools.factors.adapters.groupby_scope import GroupByScopeOp
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.adapters.bar_search import ScopeLengthDefault
 from tools.factors.adapters.lookback_scope import BarCountScope, TradingDayScope, SessionScope
@@ -277,17 +275,6 @@ class _PlanBuilder:
             )
         return result
 
-    def scope(self, scope):
-        if isinstance(scope, BarCountScope):
-            return 1, scope.resolved_count(ctx=self.ctx), 0
-        if isinstance(scope, TradingDayScope):
-            if self.ctx.panel_timeline is None:
-                raise ValueError('trading_day scope requires panel_timeline')
-            return 2, 0, 0
-        if isinstance(scope, SessionScope):
-            return 3, 0, int(pd.Timedelta(scope.gap).value)
-        raise TypeError(f'unsupported scope {scope!r}')
-
     def match_predicate(self,expr,grid,dependencies):
         if isinstance(expr,MatchValueRef):return {'op':expr.kind}
         if isinstance(expr,(ConstExpr,AlphaConstExpr)):
@@ -350,7 +337,7 @@ class _PlanBuilder:
             result = self.add('const', params=[float(expr.value)], scalar=True, columns=())
         elif isinstance(expr,(AlphaBarSinceExpr,AlphaMatchBarDistanceExpr)):
             result=self.search(expr)
-        elif isinstance(expr, (HostRollingOp, GroupByScopeOp)):
+        elif isinstance(expr, HostRollingOp):
             children = [self.build(c) for c in expr.operands[expr._data_start:expr._data_start + expr._n_data]]
             dynamic_truncation = isinstance(expr, HostRollingOp) and any(
                 boundary is not None and not (
@@ -426,12 +413,6 @@ class _PlanBuilder:
                     scope = (0, count, 0)
                     minimum = expr._min_periods_value(count)
                     quantile = expr.quantile
-            elif isinstance(expr, GroupByScopeOp):
-                scope = self.scope(expr.scope)
-                minimum = expr.min_periods if expr.min_periods is not None else 1
-                quantile = expr.quantile_value
-                if isinstance(quantile, ConstExpr):
-                    quantile = quantile.value
             if not session_window and not compiled_window:
                 start = float(expr.trunc_start.value) if isinstance(expr.trunc_start, ConstExpr) else -1.0
                 end = float(expr.trunc_end.value) if isinstance(expr.trunc_end, ConstExpr) else -1.0
@@ -666,7 +647,7 @@ def _matches_precomputed_adjustment(
 
 
 _PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp,
-                   GroupByScopeOp, AlphaGroupByScopeOp, AlphaBarSinceExpr, AlphaMatchBarDistanceExpr, CrossSectionalExprAdapter,
+                   AlphaBarSinceExpr, AlphaMatchBarDistanceExpr, CrossSectionalExprAdapter,
                    MatchValueRef, ScopeLengthDefault)
 
 
