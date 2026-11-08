@@ -1,4 +1,4 @@
-"""Stable identities for effective grouped-strategy configurations."""
+"""Stable identities for effective strategy configurations."""
 
 from __future__ import annotations
 
@@ -34,6 +34,7 @@ def _identity_value(value: Any) -> Any:
 def strategy_configuration_id(
     owner: dict[str, Any], settings: dict[str, Any],
 ) -> str:
+    """Return a stable identity independent of group display and ordering."""
     payload = {
         "product_path_selection_id": str(
             owner.get("product_path_selection_id") or ""

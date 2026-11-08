@@ -1,6 +1,4 @@
-from server.jobs.planning.grouped_research.strategy_identity import (
-    strategy_configuration_id,
-)
+from server.jobs.identities import strategy_configuration_id
 
 
 def test_strategy_configuration_identity_ignores_group_ordinal_and_presentation() -> None:
