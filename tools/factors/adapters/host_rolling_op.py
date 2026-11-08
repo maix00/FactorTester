@@ -6,7 +6,7 @@ from typing import List, Optional, Sequence
 import numpy as np
 from alpha.factor import DEFAULT_MIN_PERIODS, DEFAULT_NAN_POLICY, NanPolicy, default_min_periods
 from alpha.factor.annotations import copy_annotation
-from alpha.factor.core import RollingOp as AlphaRollingOp
+from alpha.factor import RollingOp as AlphaRollingOp
 from alpha.factor.semantics import WindowSemantics
 
 from tools.factors.expr.core import FactorExpr

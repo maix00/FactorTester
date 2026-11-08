@@ -537,7 +537,8 @@ def test_author_sdk_is_explicit_resolvable_and_excludes_runtime_internals(tmp_pa
         assert name not in combined
     assert "tools.factors.FactorExpr" not in combined
     assert "from tools.factors.expr import" in combined
-    assert "def rolling_mean(" in combined
+    assert "def rolling(" in combined
+    assert "def rolling_mean(" not in combined
     assert "def shift(" in combined
     assert "def tanh(" in combined
     assert "def where(" in combined

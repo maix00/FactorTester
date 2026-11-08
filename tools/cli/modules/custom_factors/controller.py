@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import ast
 import os
 import re
 from typing import Any
@@ -404,13 +405,59 @@ def _source_tree_checks(source: str, tree_repr: str, operator_keys: list[str]) -
 def _source_operator_tokens(source: str) -> list[str]:
     tokens: list[str] = []
     seen: set[str] = set()
+    rolling_method_to_token = {
+        "mean": "rolling_mean",
+        "std": "rolling_std",
+        "min": "rolling_min",
+        "max": "rolling_max",
+        "var": "rolling_var",
+        "sum": "rolling_sum",
+        "ema": "rolling_ema",
+        "corr": "rolling_corr",
+        "skew": "rolling_skew",
+        "median": "rolling_median",
+        "quantile": "rolling_quantile",
+        "mad": "rolling_mad",
+        "linreg_slope": "rolling_linreg_slope",
+        "linreg_r2": "rolling_linreg_r2",
+        "linreg_tstat": "rolling_linreg_tstat",
+        "linreg_resid_std": "rolling_linreg_resid_std",
+        "argmax": "rolling_argmax",
+        "argmin": "rolling_argmin",
+    }
+
+    def is_rolling_builder(node: ast.AST) -> bool:
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+            return False
+        if node.func.attr == "rolling":
+            return True
+        if node.func.attr in {"truncate", "semantics"}:
+            return is_rolling_builder(node.func.value)
+        return False
+
+    try:
+        syntax = ast.parse(source)
+    except SyntaxError:
+        syntax = None
+    if syntax is not None:
+        for node in ast.walk(syntax):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in rolling_method_to_token
+                and is_rolling_builder(node.func.value)
+            ):
+                seen.add(rolling_method_to_token[node.func.attr])
+
     for token in _SOURCE_TOKEN_TO_TREE_KEYS:
+        if token.startswith("rolling_"):
+            continue
         if re.search(rf"(?<![A-Za-z0-9_]){re.escape(token)}\s*\(", source):
             seen.add(token)
-            tokens.append(token)
+    tokens.extend(token for token in _SOURCE_TOKEN_TO_TREE_KEYS if token in seen)
     # Unary minus can be normalized away by FactorFamily, so it is intentionally
     # checked only when explicit .neg() is used.
-    return [token for token in tokens if token in seen]
+    return tokens
 
 
 def _family_source_id(source_code: str) -> str:

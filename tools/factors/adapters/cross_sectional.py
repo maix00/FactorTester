@@ -36,7 +36,7 @@ class CrossSectionalExprAdapter(FactorExpr, AlphaCrossSectionalExpr):
             'op': self.op,
             'operand': self.operand,
             'left': self.left,
-            'right': self.right,
+            'right': self.operands[1] if len(self.operands) > 1 else None,
         }
 
     @property

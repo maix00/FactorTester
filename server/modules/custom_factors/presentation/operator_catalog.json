@@ -39,7 +39,7 @@
         "key": "rolling_mean",
         "label": "均值",
         "symbol": "RMean",
-        "desc": "X.rolling_mean(N)",
+        "desc": "X.rolling(N).mean()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -50,7 +50,7 @@
         "key": "rolling_std",
         "label": "标准差",
         "symbol": "RStd",
-        "desc": "X.rolling_std(N)",
+        "desc": "X.rolling(N).std()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -61,7 +61,7 @@
         "key": "rolling_min",
         "label": "最小值",
         "symbol": "RMin",
-        "desc": "X.rolling_min(N)",
+        "desc": "X.rolling(N).min()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -72,7 +72,7 @@
         "key": "rolling_max",
         "label": "最大值",
         "symbol": "RMax",
-        "desc": "X.rolling_max(N)",
+        "desc": "X.rolling(N).max()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -152,7 +152,7 @@
         "key": "rolling_var",
         "label": "方差",
         "symbol": "RVar",
-        "desc": "X.rolling_var(N)",
+        "desc": "X.rolling(N).var()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -163,7 +163,7 @@
         "key": "rolling_sum",
         "label": "求和",
         "symbol": "RSum",
-        "desc": "X.rolling_sum(N)",
+        "desc": "X.rolling(N).sum()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -174,7 +174,7 @@
         "key": "rolling_ema",
         "label": "EMA",
         "symbol": "REMA",
-        "desc": "X.rolling_ema(N)",
+        "desc": "X.rolling(N).ema()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -185,7 +185,7 @@
         "key": "rolling_corr",
         "label": "滚动相关",
         "symbol": "RCorr",
-        "desc": "X.rolling_corr(Y, N)",
+        "desc": "X.rolling(N).corr(Y)",
         "arity": 3,
         "slots": [
           "序列 X",
@@ -197,7 +197,7 @@
         "key": "rolling_skew",
         "label": "偏度",
         "symbol": "RSkew",
-        "desc": "X.rolling_skew(N)",
+        "desc": "X.rolling(N).skew()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -208,7 +208,7 @@
         "key": "rolling_median",
         "label": "中位数",
         "symbol": "RMed",
-        "desc": "X.rolling_median(N)",
+        "desc": "X.rolling(N).median()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -219,7 +219,7 @@
         "key": "rolling_quantile",
         "label": "分位数",
         "symbol": "RQuant",
-        "desc": "X.rolling_quantile(q, N)",
+        "desc": "X.rolling(N).quantile(q)",
         "arity": 3,
         "slots": [
           "序列 X",
@@ -231,7 +231,7 @@
         "key": "rolling_mad",
         "label": "中位绝对偏差",
         "symbol": "RMAD",
-        "desc": "X.rolling_mad(N)",
+        "desc": "X.rolling(N).mad()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -242,7 +242,7 @@
         "key": "rolling_linreg_slope",
         "label": "回归趋势斜率",
         "symbol": "Rβ",
-        "desc": "X.rolling_linreg_slope(N)",
+        "desc": "X.rolling(N).linreg_slope()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -253,7 +253,7 @@
         "key": "rolling_linreg_r2",
         "label": "回归趋势R²",
         "symbol": "RR²",
-        "desc": "X.rolling_linreg_r2(N)",
+        "desc": "X.rolling(N).linreg_r2()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -264,7 +264,7 @@
         "key": "rolling_linreg_tstat",
         "label": "回归趋势t值",
         "symbol": "Rt",
-        "desc": "X.rolling_linreg_tstat(N)",
+        "desc": "X.rolling(N).linreg_tstat()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -275,7 +275,7 @@
         "key": "rolling_linreg_resid_std",
         "label": "回归残差波动",
         "symbol": "Rσe",
-        "desc": "X.rolling_linreg_resid_std(N)",
+        "desc": "X.rolling(N).linreg_resid_std()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -286,7 +286,7 @@
         "key": "rolling_argmax",
         "label": "最大位置",
         "symbol": "RArgMax",
-        "desc": "X.rolling_argmax(N)",
+        "desc": "X.rolling(N).argmax()",
         "arity": 2,
         "slots": [
           "序列 X",
@@ -297,7 +297,7 @@
         "key": "rolling_argmin",
         "label": "最小位置",
         "symbol": "RArgMin",
-        "desc": "X.rolling_argmin(N)",
+        "desc": "X.rolling(N).argmin()",
         "arity": 2,
         "slots": [
           "序列 X",

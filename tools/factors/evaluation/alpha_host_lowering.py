@@ -38,21 +38,21 @@ def alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):
 
 def alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     """Keep duration/truncated windows, scoped aggregation and adjustments adapted."""
-    from alpha.factor.core import (
+    from alpha.factor import (
         ColumnRef as AlphaColumnRef,
         CompositeExpr as AlphaCompositeExpr,
         ConstExpr as AlphaConstExpr,
-        RollingOp as AlphaRollingOp,
-        RollingPairOp as AlphaRollingPairOp,
         ShiftOp as AlphaShiftOp,
         WhereOp as AlphaWhereOp,
-    )
-    from alpha.factor import (
         BarSinceExpr as AlphaBarSinceExpr,
         CategoryBoolRef as AlphaCategoryBoolRef,
         CrossSectionalExpr as AlphaCrossSectionalExpr,
         MatchBarDistanceExpr as AlphaMatchBarDistanceExpr,
         SignalAlign as AlphaSignalAlign,
+    )
+    from alpha.factor.operators.rolling import (
+        RollingOp as AlphaRollingOp,
+        RollingPairOp as AlphaRollingPairOp,
     )
     from alpha.factor.scope import GroupByScopeOp as AlphaGroupByScopeOp
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
@@ -146,10 +146,10 @@ def lower_alpha_host_expression(
     """Lower fixed host scope wrappers throughout an Alpha-compatible graph."""
     from alpha.factor.core import FactorExpr as AlphaFactorExpr
     from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
-    from alpha.factor.core import (
-        ConstExpr as AlphaConstExpr, RollingOp as AlphaRollingOp,
+    from alpha.factor import ConstExpr as AlphaConstExpr, ShiftOp as AlphaShiftOp
+    from alpha.factor.operators.rolling import (
+        RollingOp as AlphaRollingOp,
         RollingPairOp as AlphaRollingPairOp,
-        ShiftOp as AlphaShiftOp,
     )
     from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
     from alpha.factor.plan import SessionRollingOp as AlphaSessionRollingOp
