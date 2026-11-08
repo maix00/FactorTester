@@ -29,8 +29,7 @@ def test_window_count_is_a_standalone_rust_leaf(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
     result = evaluate_rust_plan([expression], context())
     assert result is not None
     np.testing.assert_array_equal(result[0]["A"], 30)
@@ -59,8 +58,7 @@ def test_window_count_is_product_specific_in_alpha_plan(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
     result = evaluate_rust_plan([window_bars("1d")], ctx)
 
     assert result is not None
@@ -78,8 +76,7 @@ def test_interval_counts_are_causal_inclusive_and_match_incremental_rust(monkeyp
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
     result = evaluate_rust_plan([expression], ctx)
     assert result is not None
     np.testing.assert_array_equal(result[0]["A"], expected)
@@ -101,8 +98,7 @@ def test_interval_counts_do_not_count_union_padding(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
     result = evaluate_rust_plan([interval_bars(1, 3)], ctx)
     assert result is not None
     np.testing.assert_allclose(result[0]["B"], [0, np.nan, 1, np.nan, 1], equal_nan=True)

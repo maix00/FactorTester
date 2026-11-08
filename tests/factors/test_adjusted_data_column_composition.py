@@ -187,7 +187,7 @@ def test_native_adjusted_column_never_falls_back_to_python_adjustment() -> None:
     with pytest.raises(RuntimeError, match="resolve it to its adjustment operator"):
         reference._evaluate(context)
     assert unsupported_plan_nodes(expression, context) == (
-        "historical matrix planner cannot execute Alpha adjustment; "
+        "Alpha batch plan cannot execute this adjustment expression; "
         "use the Alpha/Nautilus plan or an exact precomputed backtest column",
     )
 

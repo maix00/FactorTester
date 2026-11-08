@@ -1,19 +1,11 @@
-"""Compile FactorExpr into a shared Rust time × product DAG.
-
-Python supplies source arrays and labelled timeline metadata. Sampling, causal
-as-of carry, arithmetic, temporal searches and matrix kernels execute in Rust.
-"""
+"""Bridge TradeResearch inputs to Alpha's Rust time × product plan."""
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any
-
-import numpy as np
 import pandas as pd
 
-from tools.data.types import DataColumnRef, DataFreq, finest_index
+from tools.data.types import DataColumnRef
 from alpha.factor import (
-    POINTWISE_OPS, CompositeExpr as AlphaCompositeExpr,
+    CompositeExpr as AlphaCompositeExpr,
     ConstExpr as AlphaConstExpr, ContinuousAdjustmentExpr,
     RollingOp as AlphaRollingOp,
     RollingPairOp as AlphaRollingPairOp,
@@ -31,33 +23,9 @@ from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnRef, ConstExpr
 from tools.factors.adapters.rolling_windows import (
-    IntervalBarsExpr, WindowBarsExpr, _resolve_windows,
+    IntervalBarsExpr, WindowBarsExpr,
 )
 from tools.factors.adapters.host_rolling_op import HostRollingOp
-
-
-@dataclass(eq=False)
-class _Grid:
-    id: int
-    index: pd.Index
-    positions: np.ndarray
-    times: np.ndarray
-
-
-@dataclass
-class _Ref:
-    id: int
-    grid: _Grid
-    signal: DataFreq | None = None
-    scalar: bool = False
-    columns: tuple = ()
-
-
-def _times(index: pd.Index) -> np.ndarray:
-    values = finest_index(index) if isinstance(index, pd.MultiIndex) else index
-    if isinstance(values, pd.DatetimeIndex):
-        return np.ascontiguousarray(values.as_unit('ns').asi8)
-    return np.arange(len(index), dtype=np.int64)
 
 
 def _walk(expressions):
@@ -73,363 +41,6 @@ def _walk(expressions):
                 yield from visit(operand)
     for expression in expressions:
         yield from visit(expression)
-
-
-class _PlanBuilder:
-    def __init__(self, ctx: EvaluateContext, expressions: list[FactorExpr]):
-        from alpha import BatchPlan
-        self.ctx = ctx
-        self.plan = BatchPlan()
-        self.inputs: list[np.ndarray] = []
-        self.memo: dict[tuple, _Ref] = {}
-        self.aligned: dict[tuple, _Ref] = {}
-        self.products = tuple(ctx.products)
-        self.frames = {}
-
-        def collect_input_frames(expr):
-            key = expr._structural_key()
-            if key in self.frames:
-                return
-            if isinstance(expr, ContinuousAdjustmentExpr):
-                if _matches_precomputed_adjustment(expr, ctx):
-                    collect_input_frames(expr.bundle_adjusted_data)
-                return
-            if isinstance(expr, ColumnRef):
-                self.frames[key] = expr._evaluate(ctx)
-                return
-            if not isinstance(expr, AlphaTermStructureExpr):
-                for operand in getattr(expr, '_operands', ()):
-                    collect_input_frames(operand)
-
-        for expression in expressions:
-            collect_input_frames(expression)
-        if ctx.panel_timeline is not None:
-            index = ctx.panel_timeline.index
-        elif self.frames:
-            index = next(iter(self.frames.values())).index
-        elif ctx.preloaded:
-            index = next(iter(ctx.preloaded.values())).index
-            for product in self.products:
-                frame = ctx.preloaded.get((product, ctx.freq.name))
-                if frame is not None:
-                    index = index.union(frame.index, sort=False)
-        else:
-            raise ValueError('a Rust panel plan requires a concrete source timeline')
-        for frame in self.frames.values():
-            if not index.equals(frame.index):
-                index = index.union(frame.index, sort=False)
-        if isinstance(index, pd.MultiIndex):
-            order = np.argsort(_times(index), kind='stable')
-            index = index.take(order)
-        elif isinstance(index, pd.DatetimeIndex):
-            index = index.sort_values()
-        self.index = index
-        if (ctx.panel_timeline is not None
-                and hasattr(ctx.panel_timeline, 'observed')
-                and ctx.panel_timeline.index.equals(index)
-                and ctx.panel_timeline.products == self.products):
-            self.observed = ctx.panel_timeline.observed
-            self.days = ctx.panel_timeline.days
-        elif ctx.panel_timeline is not None:
-            self.observed = ctx.panel_timeline.observed_mask.reindex(
-                index=index, columns=self.products, fill_value=False,
-            ).to_numpy(dtype=np.uint8).T
-            day_values = pd.Series(np.asarray(ctx.panel_timeline.trading_days),
-                                   index=ctx.panel_timeline.index).reindex(index)
-            self.days = pd.factorize(day_values, sort=False)[0].astype(np.int64)
-        else:
-            self.observed = np.ones((len(self.products), len(index)), dtype=np.uint8)
-            if ctx.preloaded:
-                for g, product in enumerate(self.products):
-                    frame = ctx.preloaded.get((product, ctx.freq.name))
-                    if frame is None:
-                        frame = ctx.preloaded.get(product)
-                    if frame is not None:
-                        self.observed[g] = index.isin(frame.index)
-            day_values = index.get_level_values(0) if isinstance(index, pd.MultiIndex) else index
-            if isinstance(day_values, pd.DatetimeIndex):
-                day_values = day_values.normalize()
-            self.days = pd.factorize(day_values, sort=False)[0].astype(np.int64)
-        self.base = self.grid(index, np.arange(len(index), dtype=np.int64))
-        self._session_calendar_indices = None
-
-    def session_calendar_indices(self):
-        """Freeze one compact session calendar for every node in the plan."""
-        if self._session_calendar_indices is None:
-            timeline = self.ctx.panel_timeline
-            if timeline is None or not timeline.index.equals(self.index):
-                raise ValueError('session rolling requires a timeline matching the source grid')
-            days = np.asarray(self.days)
-            if not len(days) or np.any(days < 0):
-                raise ValueError('session rolling requires trading-day labels')
-            starts = np.r_[0, np.flatnonzero(days[1:] != days[:-1]) + 1]
-            ends = np.r_[starts[1:], len(days)]
-            if len(np.unique(days[starts])) != len(starts):
-                raise ValueError('session rolling requires contiguous trading-day labels')
-            times = timeline.times_ns
-            indices = [len(starts)]
-            for start, end in zip(starts, ends):
-                indices.extend([int(times[start]), int(times[end - 1]), int(end - start)])
-            self._session_calendar_indices = indices
-        return self._session_calendar_indices
-
-    def input(self, values) -> int:
-        self.inputs.append(np.ascontiguousarray(values, dtype=float).reshape(-1))
-        return len(self.inputs) - 1
-
-    def grid(self, index, positions) -> _Grid:
-        times = _times(index)
-        grid_id = self.plan.grid(times, np.ascontiguousarray(self.days[positions]),
-                                 np.ascontiguousarray(self.observed[:, positions]).reshape(-1))
-        return _Grid(grid_id, index, positions, times)
-
-    def add(self, op, children=(), params=(), indices=(), *, grid=None,
-            signal=None, scalar=False, columns=None):
-        grid = self.base if grid is None else grid
-        node = self.plan.add(op, [child.id for child in children], list(params),
-                             list(indices), grid.id)
-        return _Ref(node, grid, signal, scalar,
-                    self.products if columns is None else tuple(columns))
-
-    def align(self, ref: _Ref, grid: _Grid) -> _Ref:
-        if ref.scalar or ref.grid is grid:
-            return ref
-        key = (ref.id, grid.id)
-        if key not in self.aligned:
-            if ref.signal is not None:
-                mapping = self.plan.asof_indices(ref.grid.times, grid.times)
-            else:
-                mapping = ref.grid.index.get_indexer(grid.index)
-            self.aligned[key] = self.add('reindex', [ref], indices=mapping,
-                                        grid=grid, columns=ref.columns)
-        return self.aligned[key]
-
-    def common(self, refs):
-        non_scalar = [ref for ref in refs if not ref.scalar]
-        if not non_scalar:
-            return self.base, None
-        raw = [ref for ref in non_scalar if ref.signal is None]
-        if raw:
-            return raw[0].grid, None
-        # Equal frequency follows the right operand, as in pointwise alignment.
-        chosen = min(reversed(non_scalar), key=lambda ref: ref.signal.value)
-        return chosen.grid, chosen.signal
-
-    def point(self, op, refs):
-        grid, signal = self.common(refs)
-        columns = max(refs, key=lambda ref: len(ref.columns) if not ref.scalar else 0).columns
-        return self.add(op, [self.align(ref, grid) for ref in refs], grid=grid,
-                        signal=signal, scalar=all(ref.scalar for ref in refs), columns=columns)
-
-    def select_product_lanes(self, value, selected_products, fallback, *, grid, signal=None):
-        selected = set(selected_products)
-        condition = self.add(
-            'product',
-            params=[float(product in selected) for product in self.products],
-            grid=grid,
-        )
-        return self.add(
-            'where', [condition, value, fallback], grid=grid,
-            signal=signal, columns=value.columns,
-        )
-
-    def rolling_by_product_window(self, expr, children, truncation_refs, product_periods,
-                                  *, grid, signal):
-        """Compile heterogeneous bar windows as Rust lane plans.
-
-        Product metadata resolves a duration to one of a small number of bar
-        counts. Keep all arithmetic in the Rust PanelPlan: each unique count
-        gets a native rolling node and a product-lane mask selects its result.
-        """
-        if expr._n_data != 1:
-            raise ValueError('heterogeneous rolling windows require a unary operator')
-        if truncation_refs:
-            raise ValueError('heterogeneous rolling windows do not support dynamic truncation')
-
-        fallback = self.add('const', params=[float('nan')], scalar=True, columns=(), grid=grid)
-        result = fallback
-        groups = {}
-        for product, count in product_periods.items():
-            groups.setdefault(int(count), []).append(product)
-        for count, products in sorted(groups.items()):
-            if count <= 0:
-                raise ValueError('rolling window must resolve to a positive bar count')
-            minimum = expr._min_periods_value(count)
-            quantile = expr.quantile
-            params = [0, count, 0, minimum,
-                      float(expr.nan_policy.value == 'propagate'),
-                      0.5 if quantile is None else float(quantile), -1.0, -1.0]
-            rolling = self.add(
-                'rolling:' + expr.op.removeprefix('rolling_'), children, params,
-                grid=grid, signal=signal, columns=children[0].columns,
-            )
-            result = self.select_product_lanes(
-                rolling, products, result, grid=grid, signal=signal,
-            )
-        return result
-
-    def build(self, expr) -> _Ref:
-        key = expr._structural_key()
-        if key in self.memo:
-            return self.memo[key]
-        if isinstance(expr, ContinuousAdjustmentExpr):
-            if not _matches_precomputed_adjustment(expr, self.ctx):
-                raise TypeError(
-                    "the historical matrix planner cannot execute Alpha adjustment; "
-                    "use the Alpha/Nautilus plan or an exact precomputed backtest column"
-                )
-            result = self.build(expr.bundle_adjusted_data)
-        elif isinstance(expr, ColumnRef):
-            frame = self.frames[key].reindex(index=self.index, columns=self.products)
-            result = self.add('column', params=[self.input(frame.to_numpy(dtype=float).T)])
-        elif isinstance(expr, (ConstExpr, AlphaConstExpr)):
-            result = self.add('const', params=[float(expr.value)], scalar=True, columns=())
-        elif isinstance(expr, HostRollingOp):
-            children = [self.build(c) for c in expr.operands[expr._data_start:expr._data_start + expr._n_data]]
-            dynamic_truncation = isinstance(expr, HostRollingOp) and any(
-                boundary is not None and not (
-                    isinstance(boundary, ConstExpr)
-                    and isinstance(boundary.value, int)
-                    and not isinstance(boundary.value, bool)
-                )
-                for boundary in (expr.trunc_start, expr.trunc_end)
-            )
-            truncation_refs = []
-            if dynamic_truncation:
-                truncation_refs = [
-                    self.build(boundary)
-                    for boundary in (expr.trunc_start, expr.trunc_end)
-                    if boundary is not None and not (
-                        isinstance(boundary, ConstExpr)
-                        and isinstance(boundary.value, int)
-                        and not isinstance(boundary.value, bool)
-                    )
-                ]
-            all_children = [*children, *truncation_refs]
-            grid, signal = self.common(all_children)
-            all_children = [self.align(c, grid) for c in all_children]
-            children = all_children[:len(children)]
-            truncation_refs = all_children[len(children):]
-            session_window = False
-            compiled_window = False
-            if isinstance(expr, HostRollingOp):
-                timeline = getattr(self.ctx, "panel_timeline", None)
-                window = expr.window.window if isinstance(expr.window, WindowBarsExpr) else expr.window
-                value = window.value if isinstance(window, ConstExpr) else None
-                duration = pd.Timedelta(value) if isinstance(value, (str, pd.Timedelta)) else None
-                if (duration is not None and duration >= pd.Timedelta(days=1)
-                        and duration % pd.Timedelta(days=1) == pd.Timedelta(0)
-                        and timeline is not None):
-                    if expr._n_data != 1 or expr.trunc_start is not None or expr.trunc_end is not None:
-                        raise ValueError('session rolling does not support multiple inputs or truncation')
-                    lookback = int(duration / pd.Timedelta(days=1))
-                    indices = self.session_calendar_indices()
-                    minimum = expr._min_periods_value(1)
-                    params = [lookback, minimum,
-                              float(expr.nan_policy.value == 'propagate'),
-                              0.5 if expr.quantile is None else float(expr.quantile)]
-                    result = self.add(
-                        'session_rolling:' + expr.op.removeprefix('rolling_'),
-                        children, params, indices, grid=grid, signal=signal,
-                        columns=children[0].columns,
-                    )
-                    session_window = True
-                elif (duration is not None and duration >= pd.Timedelta(days=1)
-                      and timeline is None and isinstance(expr.window, WindowBarsExpr)):
-                    raise TypeError('trading-day rolling requires panel timeline')
-            if isinstance(expr, HostRollingOp) and not session_window:
-                if not isinstance(expr.window, ConstExpr):
-                    if not isinstance(expr.window, WindowBarsExpr) or not isinstance(expr.window.window, ConstExpr):
-                        raise TypeError('rolling window must resolve to a constant')
-                    window_value = expr.window.window.value
-                else:
-                    window_value = expr.window.value
-                window_products = [product for product in self.products if product in children[0].columns]
-                common, count, product_periods = _resolve_windows(
-                    window_value, self.ctx.freq, window_products,
-                )
-                if not common:
-                    if isinstance(expr.window, WindowBarsExpr):
-                        raise ValueError('window_bars cannot resolve a scalar bar count across products')
-                    result = self.rolling_by_product_window(
-                        expr, children, truncation_refs, product_periods,
-                        grid=grid, signal=signal,
-                    )
-                    compiled_window = True
-                else:
-                    scope = (0, count, 0)
-                    minimum = expr._min_periods_value(count)
-                    quantile = expr.quantile
-            if not session_window and not compiled_window:
-                start = float(expr.trunc_start.value) if isinstance(expr.trunc_start, ConstExpr) else -1.0
-                end = float(expr.trunc_end.value) if isinstance(expr.trunc_end, ConstExpr) else -1.0
-                params = [*scope, minimum, float(expr.nan_policy.value == 'propagate'),
-                          0.5 if quantile is None else float(quantile), start, end]
-                if dynamic_truncation:
-                    if expr._n_data != 1:
-                        raise TypeError('dynamic truncation requires a unary rolling operator')
-                    import json
-
-                    column_nodes = [
-                        {'kind': 'column', 'index': index}
-                        for index in range(1 + len(truncation_refs))
-                    ]
-                    child_offsets = []
-                    ref_index = 1
-                    start_offset = end_offset = -1
-                    for boundary, slot in ((expr.trunc_start, 0), (expr.trunc_end, 1)):
-                        if boundary is None:
-                            child_offsets.append(None)
-                        elif (
-                            isinstance(boundary, ConstExpr)
-                            and isinstance(boundary.value, int)
-                            and not isinstance(boundary.value, bool)
-                        ):
-                            if slot == 0:
-                                start_offset = int(boundary.value)
-                            else:
-                                end_offset = int(boundary.value)
-                            child_offsets.append(None)
-                        else:
-                            child_offsets.append(ref_index)
-                            ref_index += 1
-                    operation = expr.op.removeprefix('rolling_')
-                    rolling_node = {
-                        'kind': 'rolling', 'child': 0, 'window': int(scope[1]),
-                        'op': operation, 'min_periods': int(minimum),
-                        'propagate_nan': expr.nan_policy.value == 'propagate',
-                        'trunc_start': start_offset, 'trunc_end': end_offset,
-                        'trunc_start_child': child_offsets[0],
-                        'trunc_end_child': child_offsets[1],
-                    }
-                    if operation == 'quantile':
-                        rolling_node['quantile'] = float(quantile)
-                    column_nodes.append(rolling_node)
-                    index = self.plan.add_kernel(
-                        json.dumps({'nodes': column_nodes, 'outputs': [len(column_nodes) - 1]},
-                                   allow_nan=False),
-                        [child.id for child in all_children], grid.id,
-                        len(self.products),
-                    )
-                    result = _Ref(index, grid, signal, False, children[0].columns)
-                else:
-                    result = self.add(('rolling:' if isinstance(expr, HostRollingOp) else 'scope:') + expr.op.removeprefix('rolling_'),
-                                      children, params, grid=grid, signal=signal, columns=children[0].columns)
-        elif isinstance(expr, (HostWhereOp, AlphaWhereOp)):
-            result = self.point('where', [self.build(c) for c in expr.operands])
-        elif type(expr) in {CompositeExprAdapter, AlphaCompositeExpr} and expr.op in POINTWISE_OPS:
-            children = [self.build(c) for c in expr.operands]
-            op = {'bimax': 'max', 'bimin': 'min'}.get(expr.op, expr.op)
-            if len(children) == 1:
-                result = self.point(op, children)
-            else:
-                result = children[0]
-                for child in children[1:]:
-                    result = self.point(op, [result, child])
-        else:
-            raise TypeError(f'unsupported Rust plan node: {type(expr).__name__}')
-        self.memo[key] = result
-        return result
 
 
 def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> list[pd.DataFrame] | None:
@@ -453,14 +64,13 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
         expression is not None and _alpha_batch_plan_eligible(expression)
         for expression in alpha_expressions
     ):
-        # Eligibility is Alpha's semantic node check. The compatibility
-        # planner's type allowlist must not veto nodes already owned by Alpha;
-        # retain only source/adjustment blockers that affect input binding.
+        # Eligibility is Alpha's semantic node check. Keep only source and
+        # adjustment blockers that affect input binding.
         alpha_input_blockers = {
             "source-bound Bundle DataColumnRef",
             "precomputed adjusted Bundle columns are backtest-only; "
             "paper/live execution uses the Alpha/Nautilus native stream",
-            "historical matrix planner cannot execute Alpha adjustment; "
+            "Alpha batch plan cannot execute this adjustment expression; "
             "use the Alpha/Nautilus plan or an exact precomputed backtest column",
         }
         if any(
@@ -474,23 +84,8 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
         planned = compile_plan(
             alpha_expressions, _alpha_batch_plan_context(ctx, alpha_expressions),
         )
-        if planned is not None:
-            return planned
-        return None
-    if any(unsupported_plan_nodes(e, ctx) for e in expressions):
-        return None
-    builder = _PlanBuilder(ctx, expressions)
-    outputs = [builder.build(expression) for expression in expressions]
-    arrays = builder.plan.execute_panel(
-        builder.inputs, [ref.id for ref in outputs], len(builder.products),
-    )
-    return [
-        pd.DataFrame(
-            np.asarray(values).reshape(len(ref.columns), len(ref.grid.index)).T,
-            index=ref.grid.index, columns=ref.columns,
-        )
-        for values, ref in zip(arrays, outputs, strict=True)
-    ]
+        return planned
+    return None
 
 
 def try_evaluate_rust_plan(expression: FactorExpr, ctx: EvaluateContext) -> pd.DataFrame | None:
@@ -543,7 +138,13 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp)
+_ALPHA_DIAGNOSTIC_NODE_TYPES = (
+    ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp,
+    AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp,
+    AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp,
+    AlphaIntervalBarsOp, WindowBarsExpr, IntervalBarsExpr,
+    CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp,
+)
 
 
 def unsupported_plan_nodes(
@@ -562,9 +163,8 @@ def unsupported_plan_nodes(
                 return
             seen.add(key)
             yield node
-            # This compatibility planner only reuses an exact stored column.
-            # Alpha/Nautilus owns operator execution; do not traverse into
-            # ratio inputs and accidentally evaluate them in a Python adapter.
+            # Exact Bundle reuse is an input binding rule. Do not traverse into
+            # adjustment ratio inputs as if the host were an operator runtime.
             if (isinstance(node, ContinuousAdjustmentExpr)
                     and not _matches_precomputed_adjustment(node, ctx)):
                 return
@@ -585,12 +185,12 @@ def unsupported_plan_nodes(
                     )
                 else:
                     unsupported.append(
-                        "historical matrix planner cannot execute Alpha adjustment; "
+                        "Alpha batch plan cannot execute this adjustment expression; "
                         "use the Alpha/Nautilus plan or an exact precomputed backtest column"
                     )
         elif isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef):
             if not callable(getattr(source, 'resolve_data_column_ref', None)):
                 unsupported.append("source-bound Bundle DataColumnRef")
-        elif not isinstance(node, _PLAN_SUPPORTED):
+        elif not isinstance(node, _ALPHA_DIAGNOSTIC_NODE_TYPES):
             unsupported.append(type(node).__name__)
     return tuple(dict.fromkeys(unsupported))

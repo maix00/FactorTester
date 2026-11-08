@@ -30,8 +30,7 @@ def test_partial_warmup_requires_an_explicit_minimum(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
     frame = pd.DataFrame({DataColumn.CLOSE.name: [1.0, 2.0, 3.0]})
     context = EvaluateContext(
         products=["A"], freq=DataFreq.MIN1, cache={},

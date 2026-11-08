@@ -97,7 +97,7 @@ def test_outer_signal_align_uses_its_own_grid_after_nested_signal_hold(monkeypat
         raise AssertionError("SignalAlign entered the legacy matrix builder")
 
     from tools.factors.evaluation import rust_batch_plan
-    monkeypatch.setattr(rust_batch_plan, "_PlanBuilder", reject_legacy_builder)
+    monkeypatch.setattr(rust_batch_plan, "_PlanBuilder", reject_legacy_builder, raising=False)
 
     result = expr.evaluate(
         ctx=_context(idx, CLOSE=[1.0, 2.0, 3.0, 4.0, 5.0, 6.0])._replace(panel_timeline=timeline),

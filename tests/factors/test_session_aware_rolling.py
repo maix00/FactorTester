@@ -64,8 +64,7 @@ def _require_alpha_plan(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
 
 
 def test_same_observed_slots_rolling_matches_master_path():

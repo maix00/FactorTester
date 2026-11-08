@@ -39,8 +39,7 @@ def _require_alpha_plan(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
 
 
 def test_robust_rolling_statistics_use_the_current_window():

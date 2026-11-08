@@ -132,7 +132,7 @@ def test_term_structure_ops_batch_evaluate_against_hand_calculated_curve_values(
         raise AssertionError("term structure entered the legacy matrix builder")
 
     from tools.factors.evaluation import rust_batch_plan
-    monkeypatch.setattr(rust_batch_plan, "_PlanBuilder", reject_legacy_builder)
+    monkeypatch.setattr(rust_batch_plan, "_PlanBuilder", reject_legacy_builder, raising=False)
 
     spread = term_spread(0, 2, DataColumn.CLOSE).evaluate(ctx=ctx)
     ratio = term_ratio(0, 1, DataColumn.CLOSE).evaluate(ctx=ctx)

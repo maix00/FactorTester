@@ -41,8 +41,7 @@ def _reject_legacy_shift_builder(monkeypatch):
         raise AssertionError("shift evaluation entered the legacy batch builder")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder", reject,
-    )
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder", reject, raising=False)
 
 
 def test_same_observed_slots_shift_matches_master_path():

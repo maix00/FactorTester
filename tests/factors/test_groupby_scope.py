@@ -53,8 +53,7 @@ def _reject_legacy_batch_planner(monkeypatch):
         raise AssertionError("group scope evaluation entered the legacy planner")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.rust_batch_plan._PlanBuilder", reject,
-    )
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder", reject, raising=False)
 
 
 def _daily_values() -> np.ndarray:
@@ -192,8 +191,7 @@ def test_arg_extreme_rust_batch_matches_scalar_oracle(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
 
     cases = [
         (op, scope, start, end)

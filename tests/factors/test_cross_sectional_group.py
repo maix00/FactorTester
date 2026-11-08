@@ -34,8 +34,7 @@ def _require_alpha_plan(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
 
 
 def test_cs_group_rank_ranks_each_category_independently():

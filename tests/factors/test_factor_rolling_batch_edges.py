@@ -17,8 +17,7 @@ def _require_alpha_plan(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
 
 
 def _evaluate_batch_and_incremental(

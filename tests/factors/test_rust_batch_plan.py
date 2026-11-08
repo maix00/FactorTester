@@ -1,10 +1,25 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnRef
 from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
+
+
+@pytest.fixture(autouse=True)
+def _require_alpha_plan(monkeypatch):
+    from tools.factors.evaluation import rust_batch_plan
+
+    assert not hasattr(rust_batch_plan, "_PlanBuilder")
+
+    def reject_legacy_builder(*args, **kwargs):
+        pytest.fail("batch factor evaluation used the legacy matrix planner")
+
+    monkeypatch.setattr(
+        rust_batch_plan, "_PlanBuilder", reject_legacy_builder, raising=False,
+    )
 
 
 def _ctx(values: np.ndarray) -> EvaluateContext:
@@ -49,8 +64,7 @@ def test_shared_batch_entry_routes_alpha_graphs_away_from_host_plan(monkeypatch)
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_host_builder,
-    )
+        reject_host_builder, raising=False)
     outputs = evaluate_rust_plan([rolling, shifted], _ctx(values))
 
     assert outputs is not None
@@ -73,8 +87,7 @@ def test_common_duration_rolling_routes_through_alpha_rust(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_host_builder,
-    )
+        reject_host_builder, raising=False)
     outputs = evaluate_rust_plan([expression], _ctx(values))
 
     assert outputs is not None
@@ -115,8 +128,7 @@ def test_heterogeneous_duration_rolling_routes_through_alpha_rust(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_host_builder,
-    )
+        reject_host_builder, raising=False)
     outputs = evaluate_rust_plan([expression], ctx)
 
     assert outputs is not None
@@ -143,8 +155,7 @@ def test_cross_sectional_batch_routes_through_alpha_rust(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_host_builder,
-    )
+        reject_host_builder, raising=False)
     outputs = evaluate_rust_plan([expression], context)
 
     assert outputs is not None
@@ -215,8 +226,7 @@ def test_fixed_rolling_quantile_routes_through_alpha_rust(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_host_builder,
-    )
+        reject_host_builder, raising=False)
     outputs = evaluate_rust_plan([expression], _ctx(values))
 
     assert outputs is not None
@@ -265,8 +275,7 @@ def test_fixed_rolling_pair_routes_through_alpha_rust(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_host_builder,
-    )
+        reject_host_builder, raising=False)
     outputs = evaluate_rust_plan(expressions, context)
 
     assert outputs is not None
@@ -321,8 +330,7 @@ def test_plan_supports_unary_and_shift_nodes(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
     outputs = evaluate_rust_plan([shifted, negated], _ctx(values))
     assert outputs is not None
     assert np.isnan(outputs[0]['A'].to_numpy()[:3]).all()
@@ -344,8 +352,7 @@ def test_plan_supports_bar_count_scope(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_host_builder,
-    )
+        reject_host_builder, raising=False)
     outputs = evaluate_rust_plan([expression], _ctx(values))
     assert outputs is not None
     expected = []
@@ -387,8 +394,7 @@ def test_calendar_group_scope_routes_through_alpha_rust(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_host_builder,
-    )
+        reject_host_builder, raising=False)
     outputs = evaluate_rust_plan([expression], context)
 
     assert outputs is not None
@@ -411,8 +417,7 @@ def test_fixed_group_quantile_routes_through_alpha_rust(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_host_builder,
-    )
+        reject_host_builder, raising=False)
     outputs = evaluate_rust_plan([expression], _ctx(values))
 
     assert outputs is not None
@@ -435,8 +440,7 @@ def test_nested_fixed_group_scope_stays_on_alpha_rust(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_host_builder,
-    )
+        reject_host_builder, raising=False)
     outputs = evaluate_rust_plan([expression], _ctx(values))
 
     assert outputs is not None
@@ -585,8 +589,7 @@ def test_bar_since_uses_alpha_plan_without_legacy_builder(monkeypatch):
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
     outputs = evaluate_rust_plan([expression], _ctx(values))
     assert outputs is not None
     expected = []
@@ -747,8 +750,7 @@ def test_batch_250d_compiles_to_rust_session_rolling(monkeypatch):
 
     monkeypatch.setattr(
         'tools.factors.evaluation.rust_batch_plan._PlanBuilder',
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
     result = ColumnRef(DataColumn.CLOSE).rolling(window_bars('250d')).mean().evaluate(ctx=ctx)
     np.testing.assert_allclose(result['A'].to_numpy(), [1.0, 1.5, 2.0, 2.5])
 
@@ -780,8 +782,7 @@ def test_product_specific_duration_shift_routes_through_alpha_rust(monkeypatch):
 
     monkeypatch.setattr(
         'tools.factors.evaluation.rust_batch_plan._PlanBuilder',
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
     result = expression.evaluate(ctx=ctx)
 
     np.testing.assert_allclose(
@@ -813,8 +814,7 @@ def test_scalar_truncated_rolling_routes_through_alpha_rust(monkeypatch):
 
     monkeypatch.setattr(
         'tools.factors.evaluation.rust_batch_plan._PlanBuilder',
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
     result = expression.evaluate(ctx=ctx)
 
     np.testing.assert_allclose(
@@ -847,8 +847,7 @@ def test_factor_bounded_truncated_rolling_routes_through_alpha_rust(monkeypatch)
 
     monkeypatch.setattr(
         'tools.factors.evaluation.rust_batch_plan._PlanBuilder',
-        reject_legacy_builder,
-    )
+        reject_legacy_builder, raising=False)
     result = expression.evaluate(ctx=ctx)
 
     np.testing.assert_allclose(

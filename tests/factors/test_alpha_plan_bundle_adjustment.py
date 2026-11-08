@@ -241,8 +241,7 @@ def test_exact_opt_in_adjusted_bundle_column_executes_in_alpha_rust_batch(monkey
 
     monkeypatch.setattr(
         "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
-        reject_host_builder,
-    )
+        reject_host_builder, raising=False)
     outputs = evaluate_rust_plan([expression], context)
 
     assert outputs is not None
