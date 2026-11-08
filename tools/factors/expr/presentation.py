@@ -43,7 +43,7 @@ def describe(expression):
             fields['display_column_name']=str(expression.value)
     elif hasattr(expression,'scope'):
         fields['scope']=expression.scope
-    from alpha.factor.presentation.latex_formatters import RENDERERS
+    from alpha.factor.presentation.latex import RENDERERS
     if kind not in RENDERERS:
         custom=type(expression).__dict__.get('_to_latex')
         if custom is not None:
