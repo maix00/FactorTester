@@ -19,7 +19,7 @@ from alpha.factor import (
     RollingPairOp as AlphaRollingPairOp, ShiftOp as AlphaShiftOp,
     WhereOp as AlphaWhereOp,
 )
-from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr, term_plan_fields
+from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
 from alpha.factor import BarSinceExpr as AlphaBarSinceExpr, MatchBarDistanceExpr as AlphaMatchBarDistanceExpr
 from alpha.factor.scope import GroupByScopeOp as AlphaGroupByScopeOp
 from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
@@ -63,40 +63,6 @@ def _times(index: pd.Index) -> np.ndarray:
     if isinstance(values, pd.DatetimeIndex):
         return np.ascontiguousarray(values.as_unit('ns').asi8)
     return np.arange(len(index), dtype=np.int64)
-
-
-def _trading_days_for_index(index: pd.Index) -> pd.DatetimeIndex:
-    if isinstance(index, pd.MultiIndex):
-        level = next(
-            (
-                position for position, name in enumerate(index.names)
-                if name and str(name).upper().startswith("DAY")
-            ),
-            0,
-        )
-        timestamps = pd.to_datetime(index.get_level_values(level))
-    else:
-        timestamps = pd.to_datetime(index)
-    days = pd.DatetimeIndex(timestamps)
-    if days.tz is not None:
-        days = days.tz_localize(None)
-    return days.normalize()
-
-
-def _term_source_index(product: Any, freq: Any, preloaded: dict | None) -> pd.Index:
-    if preloaded is not None:
-        data = preloaded.get((product, getattr(freq, "name", freq)))
-        if data is None:
-            data = preloaded.get(product)
-        if data is not None:
-            return data.index
-    try:
-        data = product.get_some_data(freq, copy=False)
-    except Exception:
-        return pd.Index([])
-    if data is None or data.empty:
-        return pd.Index([])
-    return data.index
 
 
 def _walk(expressions):
@@ -147,18 +113,6 @@ class _PlanBuilder:
 
         for expression in expressions:
             collect_input_frames(expression)
-        term_nodes = [
-            node
-            for expression in expressions
-            for node in _walk([expression])
-            if isinstance(node, AlphaTermStructureExpr)
-        ]
-        self._term_source_indexes = {}
-        if not self.frames and not ctx.preloaded and ctx.panel_timeline is None and term_nodes:
-            for product in self.products:
-                source_index = _term_source_index(product, ctx.freq, ctx.preloaded)
-                if len(source_index):
-                    self._term_source_indexes[product] = source_index
         if ctx.panel_timeline is not None:
             index = ctx.panel_timeline.index
         elif self.frames:
@@ -169,11 +123,6 @@ class _PlanBuilder:
                 frame = ctx.preloaded.get((product, ctx.freq.name))
                 if frame is not None:
                     index = index.union(frame.index, sort=False)
-        elif self._term_source_indexes:
-            index = next(iter(self._term_source_indexes.values()))
-            for source_index in self._term_source_indexes.values():
-                if not index.equals(source_index):
-                    index = index.union(source_index, sort=False)
         else:
             raise ValueError('a Rust panel plan requires a concrete source timeline')
         for frame in self.frames.values():
@@ -200,13 +149,7 @@ class _PlanBuilder:
             self.days = pd.factorize(day_values, sort=False)[0].astype(np.int64)
         else:
             self.observed = np.ones((len(self.products), len(index)), dtype=np.uint8)
-            if self._term_source_indexes:
-                self.observed = np.zeros((len(self.products), len(index)), dtype=np.uint8)
-                for g, product in enumerate(self.products):
-                    source_index = self._term_source_indexes.get(product)
-                    if source_index is not None:
-                        self.observed[g] = index.isin(source_index)
-            elif ctx.preloaded:
+            if ctx.preloaded:
                 for g, product in enumerate(self.products):
                     frame = ctx.preloaded.get((product, ctx.freq.name))
                     if frame is None:
@@ -390,56 +333,6 @@ class _PlanBuilder:
             [r.id for r in refs],child.grid.id,len(self.products),day)
         return _Ref(index,child.grid,child.signal,False,child.columns)
 
-    def term(self, expr):
-        from tools.products.AdjustableTermStructure import TERM_DAYS_TO_MATURITY_COL, TERM_RANK_COL
-        fields = term_plan_fields(expr)
-        if fields is None:
-            return None
-        near, far, depth, column = fields
-        if min(near, far, depth) < 0:
-            raise ValueError('term ranks and depth must be nonnegative')
-        slots = max(near, far, depth, 1) + 1
-        mapping = np.full((len(self.products), len(self.index)), -1.0)
-        raw_values, raw_days, lengths = [], [], []
-        trading_days = _trading_days_for_index(self.index)
-        needs_days = expr.op in {'term_carry_annualized', 'term_slope_segment', 'term_slope', 'term_curvature'}
-        for g, product in enumerate(self.products):
-            supports = getattr(product, 'supports_term_structure', None)
-            if callable(supports) and not supports():
-                continue
-            if not hasattr(product, 'get_term_structure'):
-                continue
-            days = trading_days[self.observed[g].astype(bool)].unique()
-            batch = getattr(product, 'get_term_structures', None)
-            curves = batch(days, depth=slots) if callable(batch) else {day: product.get_term_structure(day, depth=slots) for day in days}
-            by_day = {}
-            for day in days:
-                curve = curves.get(pd.Timestamp(day).normalize(), pd.DataFrame())
-                if not isinstance(curve, pd.DataFrame):
-                    curve = pd.DataFrame(curve)
-                if not curve.empty and TERM_RANK_COL in curve:
-                    curve = curve.sort_values(TERM_RANK_COL, kind='stable')
-                if not curve.empty and column not in curve:
-                    raise KeyError(f'{column!r} not in term curve')
-                if not curve.empty and needs_days and TERM_DAYS_TO_MATURITY_COL not in curve:
-                    raise KeyError(f'{TERM_DAYS_TO_MATURITY_COL!r} not in term curve')
-                count = min(len(curve), slots)
-                values, maturity = np.full(slots, np.nan), np.full(slots, np.nan)
-                if count:
-                    values[:count] = curve[column].to_numpy(dtype=float)[:count]
-                    if TERM_DAYS_TO_MATURITY_COL in curve:
-                        maturity[:count] = curve[TERM_DAYS_TO_MATURITY_COL].to_numpy(dtype=float)[:count]
-                by_day[day] = len(lengths)
-                lengths.append(count)
-                raw_values.append(values)
-                raw_days.append(maturity)
-            mapping[g] = [by_day.get(day, -1) if self.observed[g, i] else -1 for i, day in enumerate(trading_days)]
-        ops = ['term_spread', 'term_ratio', 'term_log_ratio', 'term_contango',
-               'term_carry_annualized', 'term_slope_segment', 'term_rank_value',
-               'term_slope', 'term_curvature']
-        inputs = [self.input(raw_values), self.input(raw_days), self.input(lengths), self.input(mapping), slots]
-        return self.add('term', params=[near, far, depth, ops.index(expr.op)], indices=inputs)
-
     def build(self, expr) -> _Ref:
         key = expr._structural_key()
         if key in self.memo:
@@ -468,8 +361,6 @@ class _PlanBuilder:
             if not isinstance(source_index, pd.DatetimeIndex):
                 raise ValueError('interval_bars requires source timestamps')
             result = self.add('bar_count', indices=[expr.start_ns, expr.end_ns])
-        elif isinstance(expr, AlphaTermStructureExpr):
-            result = self.term(expr)
         elif isinstance(expr,(AlphaBarSinceExpr,AlphaMatchBarDistanceExpr)):
             result=self.search(expr)
         elif isinstance(expr, (HostRollingOp, GroupByScopeOp)):
@@ -809,8 +700,7 @@ def _matches_precomputed_adjustment(
 
 _PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
                    GroupByScopeOp, AlphaGroupByScopeOp, AlphaBarSinceExpr, AlphaMatchBarDistanceExpr, CrossSectionalExprAdapter,
-                   MatchValueRef, ScopeLengthDefault,
-                   AlphaTermStructureExpr)
+                   MatchValueRef, ScopeLengthDefault)
 
 
 def unsupported_plan_nodes(
