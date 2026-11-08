@@ -108,14 +108,14 @@ def test_category_membership_uses_alpha_rust_plan_without_legacy_builder(monkeyp
         panel_timeline=_timeline([copper, soybean]),
     )
     from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
-    from tools.factors.expr.core import (
-        _alpha_batch_plan_eligible,
-        _alpha_batch_plan_expression,
+    from tools.factors.evaluation.alpha_host_lowering import (
+        alpha_batch_plan_eligible,
+        lower_alpha_host_expression,
     )
 
-    lowered = _alpha_batch_plan_expression(expression, context)
+    lowered = lower_alpha_host_expression(expression, context)
     assert isinstance(lowered, AlphaCategoryBoolRef)
-    assert _alpha_batch_plan_eligible(lowered)
+    assert alpha_batch_plan_eligible(lowered)
     result = expression.evaluate(
         ctx=context,
     )

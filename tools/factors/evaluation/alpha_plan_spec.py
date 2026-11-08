@@ -16,7 +16,10 @@ def alpha_plan_spec(
 ) -> dict[str, Any] | None:
     from alpha.factor.core import FactorExpr as AlphaFactorExpr
     from alpha.factor.spec import to_plan_spec
-    from tools.factors.expr.core import EvaluateContext, _alpha_batch_plan_expression
+    from tools.factors.expr.core import EvaluateContext
+    from tools.factors.evaluation.alpha_host_lowering import (
+        lower_alpha_host_expression,
+    )
 
     expression = expression.resolve()
     product_universe = tuple(products)
@@ -30,7 +33,7 @@ def alpha_plan_spec(
         ),
         execution_mode="incremental",
     )
-    vendor_expression = _alpha_batch_plan_expression(
+    vendor_expression = lower_alpha_host_expression(
         expression, conversion_context, preserve_adjustments=True,
     )
     if not isinstance(vendor_expression, AlphaFactorExpr):

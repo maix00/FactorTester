@@ -26,6 +26,10 @@ from tools.factors.adapters.rolling_windows import (
     IntervalBarsExpr, WindowBarsExpr,
 )
 from tools.factors.adapters.host_rolling_op import HostRollingOp
+from tools.factors.evaluation.alpha_host_lowering import (
+    alpha_batch_plan_context, alpha_batch_plan_eligible,
+    lower_alpha_host_expression,
+)
 
 
 def _walk(expressions):
@@ -53,15 +57,11 @@ def evaluate_alpha_batch_plan(expressions: list[FactorExpr], ctx: EvaluateContex
         )
     if not expressions or any(isinstance(e, (ConstExpr, AlphaConstExpr)) for e in expressions) or (len(expressions)==1 and isinstance(expressions[0],ColumnRef)):
         return None
-    from tools.factors.expr.core import (
-        _alpha_batch_plan_context, _alpha_batch_plan_eligible,
-        _alpha_batch_plan_expression,
-    )
     alpha_expressions = [
-        _alpha_batch_plan_expression(expression, ctx) for expression in expressions
+        lower_alpha_host_expression(expression, ctx) for expression in expressions
     ]
     if all(
-        expression is not None and _alpha_batch_plan_eligible(expression)
+        expression is not None and alpha_batch_plan_eligible(expression)
         for expression in alpha_expressions
     ):
         # Eligibility is Alpha's semantic node check. Keep only source and
@@ -82,7 +82,7 @@ def evaluate_alpha_batch_plan(expressions: list[FactorExpr], ctx: EvaluateContex
         from alpha.factor.plan import compile_plan
 
         planned = compile_plan(
-            alpha_expressions, _alpha_batch_plan_context(ctx, alpha_expressions),
+            alpha_expressions, alpha_batch_plan_context(ctx, alpha_expressions),
         )
         return planned
     return None
@@ -94,10 +94,11 @@ def try_evaluate_alpha_batch_plan(expression: FactorExpr, ctx: EvaluateContext) 
 
 
 def alpha_plan_identity(expressions: list[FactorExpr]) -> tuple[tuple, ...]:
-    from tools.factors.expr.core import _alpha_batch_plan_expression
-
+    from tools.factors.evaluation.alpha_host_lowering import (
+        lower_alpha_host_expression,
+    )
     alpha_expressions = tuple(
-        lowered if (lowered := _alpha_batch_plan_expression(expression)) is not None
+        lowered if (lowered := lower_alpha_host_expression(expression)) is not None
         else expression
         for expression in expressions
     )

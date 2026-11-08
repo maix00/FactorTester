@@ -10,7 +10,7 @@ from tools.data.types import DataFreq
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 
 
-def _alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):
+def alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):
     """Expose the host inputs through Alpha's small batch-context protocol."""
     from types import SimpleNamespace
     from tools.factors.evaluation.alpha_context import alpha_batch_inputs
@@ -35,7 +35,7 @@ def _alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):
     )
 
 
-def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
+def alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     """Keep duration/truncated windows, scoped aggregation and adjustments adapted."""
     from alpha.factor.core import (
         ColumnRef as AlphaColumnRef,
@@ -138,7 +138,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     return visit(expression)
 
 
-def _alpha_batch_plan_expression(
+def lower_alpha_host_expression(
     expression: "FactorExpr", ctx: EvaluateContext | None = None, *,
     preserve_adjustments: bool = False,
 ) -> "FactorExpr | None":
@@ -648,16 +648,16 @@ def _alpha_batch_plan_expression(
     return lower(expression)
 
 
-def _evaluate_alpha_batch_plan(
+def evaluate_alpha_host_plan(
     expression: "FactorExpr", ctx: EvaluateContext,
 ) -> pd.DataFrame | None:
     """Run vendor-owned Rust semantics before the remaining host adapters."""
-    alpha_expression = _alpha_batch_plan_expression(expression, ctx)
-    if alpha_expression is None or not _alpha_batch_plan_eligible(alpha_expression):
+    alpha_expression = lower_alpha_host_expression(expression, ctx)
+    if alpha_expression is None or not alpha_batch_plan_eligible(alpha_expression):
         return None
     from alpha.factor.plan import compile_plan
 
     planned = compile_plan(
-        [alpha_expression], _alpha_batch_plan_context(ctx, [alpha_expression]),
+        [alpha_expression], alpha_batch_plan_context(ctx, [alpha_expression]),
     )
     return None if planned is None else planned[0]

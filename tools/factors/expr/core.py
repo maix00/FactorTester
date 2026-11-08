@@ -77,33 +77,6 @@ def _lazy():
     return _LAZY
 
 
-def _alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):
-    from tools.factors.evaluation.alpha_host_lowering import _alpha_batch_plan_context as lower_context
-    return lower_context(ctx, expressions)
-
-
-def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
-    from tools.factors.evaluation.alpha_host_lowering import _alpha_batch_plan_eligible
-    return _alpha_batch_plan_eligible(expression)
-
-
-def _alpha_batch_plan_expression(
-    expression: "FactorExpr", ctx: EvaluateContext | None = None, *,
-    preserve_adjustments: bool = False,
-) -> "FactorExpr | None":
-    from tools.factors.evaluation.alpha_host_lowering import _alpha_batch_plan_expression
-    return _alpha_batch_plan_expression(
-        expression, ctx, preserve_adjustments=preserve_adjustments,
-    )
-
-
-def _evaluate_alpha_batch_plan(
-    expression: "FactorExpr", ctx: EvaluateContext,
-) -> pd.DataFrame | None:
-    from tools.factors.evaluation.alpha_host_lowering import _evaluate_alpha_batch_plan
-    return _evaluate_alpha_batch_plan(expression, ctx)
-
-
 @factor_workspace
 class FactorExpr(AlphaFactorExpr):
     """
@@ -241,7 +214,12 @@ class FactorExpr(AlphaFactorExpr):
             return cache[sk]
         from .leaf import ColumnRef, ConstExpr, ParamRef
         from alpha.factor import MatchValueRef
-        from tools.factors.evaluation.alpha_batch_plan import try_evaluate_alpha_batch_plan, unsupported_alpha_plan_nodes
+        from tools.factors.evaluation.alpha_batch_plan import (
+            try_evaluate_alpha_batch_plan, unsupported_alpha_plan_nodes,
+        )
+        from tools.factors.evaluation.alpha_host_lowering import (
+            evaluate_alpha_host_plan,
+        )
 
         # Parameters are bound before a numerical plan is built. Resolving a
         # default here is definition binding, not factor evaluation.
@@ -256,7 +234,7 @@ class FactorExpr(AlphaFactorExpr):
             # plan. The former `_evaluate` fallback silently moved unsupported
             # expressions back to Python and made the execution engine depend
             # on which node happened to be at the graph root.
-            planned = _evaluate_alpha_batch_plan(self, ctx)
+            planned = evaluate_alpha_host_plan(self, ctx)
             if planned is None:
                 planned = try_evaluate_alpha_batch_plan(self, ctx)
             if planned is not None:
