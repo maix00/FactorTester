@@ -39,8 +39,6 @@ from tools.factors.adapters.groupby_scope import GroupByScopeOp
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.adapters.bar_search import ScopeLengthDefault
 from tools.factors.adapters.lookback_scope import BarCountScope, TradingDayScope, SessionScope
-from tools.factors.adapters.signal_align import SignalAlign
-from tools.factors.evaluation.signal_alignment import _index_level_freqs, _named_time_index
 
 
 @dataclass(eq=False)
@@ -392,39 +390,6 @@ class _PlanBuilder:
             [r.id for r in refs],child.grid.id,len(self.products),day)
         return _Ref(index,child.grid,child.signal,False,child.columns)
 
-    def signal(self, expr):
-        child = self.build(expr.operands[0])
-        if child.signal is not None:
-            child = self.align(child, self.base)
-        source = child.grid
-        freq = DataFreq(expr.signal_freq)
-        levels = _index_level_freqs(source.index, target_freq=freq)
-        template, names = _named_time_index(pd.DataFrame(index=source.index), levels)
-        level = next((item for item in levels if freq.value % item.freq.value == pd.Timedelta(0)), None)
-        if level is None:
-            raise ValueError(f'frequency {freq} is not an integer multiple of an input frequency')
-        multiple = int(freq.value / level.freq.value)
-        keys = pd.DatetimeIndex(template.index.get_level_values(level.pos)).as_unit('ns').asi8
-        bp, mask = expr.basepoint, []
-        if freq.is_day_multiple() and expr.daily_basepoint is not None:
-            mask = list(pd.DatetimeIndex(finest_index(source.index)).time == pd.Timestamp(expr.daily_basepoint).time())
-            bp = 'mask'
-        elif callable(bp):
-            selection = bp(template.groupby(names[level.pos]))
-            if not isinstance(selection, pd.Series) or selection.dtype != bool:
-                raise TypeError('basepoint function must return a boolean Series')
-            mask, bp = selection.to_list(), 'mask'
-        gap = int(pd.Timedelta(expr.end_session_gap).value) if expr.end_session_skip and not freq.is_day_multiple() else None
-        positions = np.asarray(self.plan.signal_indices(np.ascontiguousarray(keys), source.times,
-                                                       multiple, bp, mask, gap), dtype=np.int64)
-        keep = [i for i, name in enumerate(names) if not str(name).startswith('_SIGNAL@')]
-        arrays = [template.index.get_level_values(i).take(positions) for i in keep]
-        new_names = [f'_SIGNAL@{freq.name}' if i == level.pos else str(names[i]).split('@')[-1] for i in keep]
-        index = pd.MultiIndex.from_arrays(arrays, names=new_names)
-        grid = self.grid(index, source.positions[positions])
-        return self.add('reindex', [child], indices=positions, grid=grid,
-                        signal=freq, columns=child.columns)
-
     def term(self, expr):
         from tools.products.AdjustableTermStructure import TERM_DAYS_TO_MATURITY_COL, TERM_RANK_COL
         fields = term_plan_fields(expr)
@@ -503,8 +468,6 @@ class _PlanBuilder:
             if not isinstance(source_index, pd.DatetimeIndex):
                 raise ValueError('interval_bars requires source timestamps')
             result = self.add('bar_count', indices=[expr.start_ns, expr.end_ns])
-        elif isinstance(expr, SignalAlign):
-            result = self.signal(expr)
         elif isinstance(expr, AlphaTermStructureExpr):
             result = self.term(expr)
         elif isinstance(expr,(AlphaBarSinceExpr,AlphaMatchBarDistanceExpr)):
@@ -846,7 +809,7 @@ def _matches_precomputed_adjustment(
 
 _PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
                    GroupByScopeOp, AlphaGroupByScopeOp, AlphaBarSinceExpr, AlphaMatchBarDistanceExpr, CrossSectionalExprAdapter,
-                   SignalAlign, MatchValueRef, ScopeLengthDefault,
+                   MatchValueRef, ScopeLengthDefault,
                    AlphaTermStructureExpr)
 
 
