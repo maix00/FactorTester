@@ -3,23 +3,21 @@ from __future__ import annotations
 import pandas as pd
 import numpy as np
 
-from tools.data.types import DataFreq
-from tools.factors.expr import EvaluateContext, FactorExpr, SignalAlign
+from tools.data.types import DataColumn, DataFreq
+from tools.factors.expr import ColumnRef, EvaluateContext, SignalAlign
 from tools.factors.evaluation.signal_alignment import signal_align
 from tools.factors.evaluation.timeline import PanelTimeline
 
 
-class _FrameExpr(FactorExpr):
-    _rust_frame_input = True
-
-    def __init__(self, value: pd.DataFrame):
-        self.frame = value
-
-    def _evaluate(self, ctx):
-        return self.frame
-
-    def _structural_key(self):
-        return ("frame", id(self))
+def _context(index: pd.Index, **columns: list[float]) -> EvaluateContext:
+    return EvaluateContext(
+        products=["A"],
+        freq=DataFreq.MIN1,
+        cache={},
+        preloaded={
+            ("A", DataFreq.MIN1.name): pd.DataFrame(columns, index=index),
+        },
+    )
 
 
 def test_signal_align_does_not_skip_session_gap_by_default():
@@ -48,12 +46,10 @@ def test_signal_align_uses_last_bar_of_each_fixed_window():
 
 def test_nested_signal_align_carries_only_formed_values_onto_finer_timeline():
     idx = pd.date_range("2026-01-01 09:01", periods=4, freq="min", name="1m")
-    source = pd.DataFrame({"A": [1.0, 2.0, 3.0, 4.0]}, index=idx)
-    fine = pd.DataFrame({"A": [10.0, 20.0, 30.0, 40.0]}, index=idx)
-    expr = SignalAlign(_FrameExpr(source), "2m") + _FrameExpr(fine)
+    expr = SignalAlign(ColumnRef(DataColumn.CLOSE), "2m") + ColumnRef(DataColumn.HIGH)
 
     result = expr.evaluate(
-        ctx=EvaluateContext(products=["A"], freq=DataFreq.MIN1, cache={}),
+        ctx=_context(idx, CLOSE=[1.0, 2.0, 3.0, 4.0], HIGH=[10.0, 20.0, 30.0, 40.0]),
     )
 
     assert result.index.equals(idx)
@@ -66,7 +62,6 @@ def test_nested_signal_align_carries_only_formed_values_onto_finer_timeline():
 
 def test_outer_finer_signal_align_carries_nested_signal_on_panel_timeline():
     idx = pd.date_range("2026-01-01 09:01", periods=4, freq="min", name="1m")
-    source = pd.DataFrame({"A": [1.0, 2.0, 3.0, 4.0]}, index=idx)
     timeline = PanelTimeline(
         index=idx,
         products=("A",),
@@ -74,15 +69,10 @@ def test_outer_finer_signal_align_carries_nested_signal_on_panel_timeline():
         observed_mask=pd.DataFrame(True, index=idx, columns=["A"]),
         same_session=True,
     )
-    expr = SignalAlign(SignalAlign(_FrameExpr(source), "2m"), "1m")
+    expr = SignalAlign(SignalAlign(ColumnRef(DataColumn.CLOSE), "2m"), "1m")
 
     result = expr.evaluate(
-        ctx=EvaluateContext(
-            products=["A"],
-            freq=DataFreq.MIN1,
-            cache={},
-            panel_timeline=timeline,
-        ),
+        ctx=_context(idx, CLOSE=[1.0, 2.0, 3.0, 4.0])._replace(panel_timeline=timeline),
     )
 
     np.testing.assert_allclose(
@@ -92,9 +82,8 @@ def test_outer_finer_signal_align_carries_nested_signal_on_panel_timeline():
     )
 
 
-def test_outer_signal_align_uses_its_own_grid_after_nested_signal_hold():
+def test_outer_signal_align_uses_its_own_grid_after_nested_signal_hold(monkeypatch):
     idx = pd.date_range("2026-01-01 09:01", periods=6, freq="min", name="1m")
-    source = pd.DataFrame({"A": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}, index=idx)
     timeline = PanelTimeline(
         index=idx,
         products=("A",),
@@ -102,15 +91,16 @@ def test_outer_signal_align_uses_its_own_grid_after_nested_signal_hold():
         observed_mask=pd.DataFrame(True, index=idx, columns=["A"]),
         same_session=True,
     )
-    expr = SignalAlign(SignalAlign(_FrameExpr(source), "2m"), "3m")
+    expr = SignalAlign(SignalAlign(ColumnRef(DataColumn.CLOSE), "2m"), "3m")
+
+    def reject_legacy_builder(*_args, **_kwargs):
+        raise AssertionError("SignalAlign entered the legacy matrix builder")
+
+    from tools.factors.evaluation import rust_batch_plan
+    monkeypatch.setattr(rust_batch_plan, "_PlanBuilder", reject_legacy_builder)
 
     result = expr.evaluate(
-        ctx=EvaluateContext(
-            products=["A"],
-            freq=DataFreq.MIN1,
-            cache={},
-            panel_timeline=timeline,
-        ),
+        ctx=_context(idx, CLOSE=[1.0, 2.0, 3.0, 4.0, 5.0, 6.0])._replace(panel_timeline=timeline),
     )
 
     assert list(result.index.get_level_values("_SIGNAL@MIN3")) == [idx[2], idx[5]]
@@ -119,14 +109,16 @@ def test_outer_signal_align_uses_its_own_grid_after_nested_signal_hold():
 
 def test_two_nested_signal_frequencies_use_the_finer_signal_timeline():
     idx = pd.date_range("2026-01-01 09:01", periods=6, freq="min", name="1m")
-    left = pd.DataFrame({"A": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}, index=idx)
-    right = pd.DataFrame({"A": [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]}, index=idx)
-    expr = SignalAlign(_FrameExpr(left), "2m") + SignalAlign(
-        _FrameExpr(right), "3m",
+    expr = SignalAlign(ColumnRef(DataColumn.CLOSE), "2m") + SignalAlign(
+        ColumnRef(DataColumn.HIGH), "3m",
     )
 
     result = expr.evaluate(
-        ctx=EvaluateContext(products=["A"], freq=DataFreq.MIN1, cache={}),
+        ctx=_context(
+            idx,
+            CLOSE=[1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            HIGH=[10.0, 20.0, 30.0, 40.0, 50.0, 60.0],
+        ),
     )
 
     assert list(result.index.get_level_values("_SIGNAL@MIN2")) == [
