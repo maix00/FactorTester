@@ -164,6 +164,8 @@ def test_legacy_static_module_route_is_retired():
         "/research-static/module-manifest.json",
         "/research-static/core/shared-ui.js",
         "/research-static/__groups__/core,profile",
+        "/compat-static/module-manifest.json",
+        "/compat-static/core/module-loader.js",
     ):
         handler = _Handler("")
         assert CoreGetRoutesMixin._get_entry_routes(handler, urlparse(path))
@@ -196,3 +198,25 @@ def test_react_shell_and_service_worker_remain_available():
     manifest, content_type = web_app_static_file("vendor/web-app/manifest.webmanifest")
     assert json.loads(manifest)["start_url"] == "/app"
     assert content_type == "application/manifest+json"
+
+
+def test_react_compatibility_assets_use_only_the_app_static_path():
+    relative = "compat-static/core/module-loader.js"
+    body, content_type = web_app_static_file(relative)
+    version = assets.web_app_asset_versions()[relative]
+
+    handler = _Handler("")
+    assert CoreGetRoutesMixin._get_entry_routes(
+        handler, urlparse(f"/app-static/{relative}?v={version}"),
+    )
+    assert handler.status == 200
+    assert handler.header("Content-Type") == content_type
+    assert handler.header("Cache-Control") == "public, max-age=31536000, immutable"
+    assert handler.wfile.getvalue() == body
+
+    handler = _Handler("")
+    assert CoreGetRoutesMixin._get_entry_routes(
+        handler, urlparse(f"/compat-static/{relative.removeprefix('compat-static/')}")
+    )
+    assert handler.status == 404
+    assert not handler.wfile.getvalue()

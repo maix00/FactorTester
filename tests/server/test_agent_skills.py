@@ -699,4 +699,4 @@ def test_react_assistant_uses_only_the_explicit_compatibility_group():
     assert "/api/client/profile-skills?profile_id=" in chat
     assert "FTXpertTransport.create" in chat
     assert "/app-static/vendor/xpert-chatkit/xpert-chatkit.js" in adapter
-    assert 'return `/compat-static/${relative}${query}`' in loader
+    assert 'return `/app-static/compat-static/${relative}${query}`' in loader

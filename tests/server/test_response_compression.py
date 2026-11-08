@@ -119,7 +119,7 @@ def test_static_module_is_gzipped_and_keeps_its_cache_policy():
     version = web_app_asset_versions()["compat-static/core/module-loader.js"]
     handler = _StaticHandler("gzip")
     assert handler._get_entry_routes(urlparse(
-        f"/compat-static/core/module-loader.js?v={version}"
+        f"/app-static/compat-static/core/module-loader.js?v={version}"
     ))
     assert handler.status == 200
     assert handler.header("Content-Encoding") == "gzip"

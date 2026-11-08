@@ -316,15 +316,8 @@ class CoreGetRoutesMixin:
                 return True
             json_response(self, value)
             return True
-        if parsed.path.startswith(("/app-static/", "/compat-static/")):
-            compatibility_request = parsed.path.startswith("/compat-static/")
-            if compatibility_request:
-                relative = "compat-static/" + parsed.path.removeprefix("/compat-static/")
-            else:
-                relative = parsed.path.removeprefix("/app-static/")
-            if not compatibility_request and relative.startswith("compat-static/"):
-                self.send_error(404)
-                return True
+        if parsed.path.startswith("/app-static/"):
+            relative = parsed.path.removeprefix("/app-static/")
             try:
                 body, content_type = web_app_static_file(relative)
             except ValueError:
@@ -354,7 +347,7 @@ class CoreGetRoutesMixin:
             self.end_headers()
             self.wfile.write(body)
             return True
-        if parsed.path.startswith("/research-static/"):
+        if parsed.path.startswith(("/research-static/", "/compat-static/")):
             self.send_error(404)
             return True
         if parsed.path == "/static/config/modules.json":
