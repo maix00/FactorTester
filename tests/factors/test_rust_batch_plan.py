@@ -737,6 +737,47 @@ def test_batch_250d_compiles_to_rust_session_rolling(monkeypatch):
     np.testing.assert_allclose(result['A'].to_numpy(), [1.0, 1.5, 2.0, 2.5])
 
 
+def test_product_specific_duration_shift_routes_through_alpha_rust(monkeypatch):
+    from types import SimpleNamespace
+
+    class Product:
+        def __init__(self, day_periods):
+            self.MIN1 = SimpleNamespace(day_periods=day_periods)
+
+    products = (Product(2), Product(3))
+    index = pd.date_range('2026-01-05 09:00', periods=6, freq='min')
+    preloaded = {
+        (products[0], DataFreq.MIN1.name): pd.DataFrame(
+            {DataColumn.CLOSE.name: np.arange(6, dtype=float)}, index=index,
+        ),
+        (products[1], DataFreq.MIN1.name): pd.DataFrame(
+            {DataColumn.CLOSE.name: np.arange(10, 16, dtype=float)}, index=index,
+        ),
+    }
+    ctx = EvaluateContext(
+        products=products, freq=DataFreq.MIN1, preloaded=preloaded, cache={},
+    )
+    expression = ColumnRef(DataColumn.CLOSE).shift('1d')
+
+    def reject_legacy_builder(*args, **kwargs):
+        raise AssertionError('product-specific shift used the legacy batch builder')
+
+    monkeypatch.setattr(
+        'tools.factors.evaluation.rust_batch_plan._PlanBuilder',
+        reject_legacy_builder,
+    )
+    result = expression.evaluate(ctx=ctx)
+
+    np.testing.assert_allclose(
+        result[products[0]].to_numpy(), [np.nan, np.nan, 0.0, 1.0, 2.0, 3.0],
+        equal_nan=True,
+    )
+    np.testing.assert_allclose(
+        result[products[1]].to_numpy(), [np.nan, np.nan, np.nan, 10.0, 11.0, 12.0],
+        equal_nan=True,
+    )
+
+
 def test_compat_plan_emits_scalar_truncation():
     from tools.factors.alpha_plan import alpha_plan_spec
 
