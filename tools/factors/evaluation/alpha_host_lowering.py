@@ -164,7 +164,6 @@ def lower_alpha_host_expression(
         IntervalBarsExpr, WindowBarsExpr, _resolve_windows,
     )
     from tools.factors.adapters.shift import ShiftOp as HostShiftOp
-    from tools.factors.expr.leaf import CategoryBoolRef as HostCategoryBoolRef
     from alpha.factor.scope import (
         BarCountScope as AlphaBarCountScope,
         GroupByScopeExpr as AlphaGroupByScopeExpr,
@@ -299,11 +298,6 @@ def lower_alpha_host_expression(
                 memo[identity] = None
                 return None
             result = lower(node.bundle_adjusted_data)
-            memo[identity] = result
-            return result
-
-        if isinstance(node, HostCategoryBoolRef):
-            result = AlphaCategoryBoolRef(node.category, node.category_name)
             memo[identity] = result
             return result
 

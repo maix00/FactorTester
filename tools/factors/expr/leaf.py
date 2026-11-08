@@ -29,6 +29,7 @@ from alpha.factor import (
     ConstExpr as AlphaConstExpr,
     ParamRef as AlphaParamRef,
 )
+from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
 
 from .core import FactorExpr, EvaluateContext
 
@@ -337,7 +338,7 @@ class ColumnRef(FactorExpr, AlphaColumnRef):
         return key + (('native_adjustment_inputs', adjustment_inputs),) if adjustment_inputs else key
 
 
-class CategoryBoolRef(FactorExpr):
+class CategoryBoolRef(FactorExpr, AlphaCategoryBoolRef):
     """A category membership selection evaluated as a boolean product panel."""
 
     def __init__(self, category: Any, category_name: str):
@@ -345,11 +346,7 @@ class CategoryBoolRef(FactorExpr):
 
         if not isinstance(category, Category):
             raise TypeError("CategoryBoolRef requires a Category")
-        if category_name not in category.categories:
-            raise ValueError(
-                f"Category name {category_name!r} is not in {category.alias!r}"
-            )
-        self.category = category
+        AlphaCategoryBoolRef.__init__(self, category, category_name)
         self.category_name = category_name
 
     @property
@@ -370,12 +367,7 @@ class CategoryBoolRef(FactorExpr):
         return ''.join(char if char.isalnum() or char == '_' else '_' for char in raw)
 
     def _structural_key(self) -> tuple:
-        return (
-            'CategoryBoolRef',
-            self.category.alias,
-            getattr(self.category, '_definition_key', None),
-            self.category_name,
-        )
+        return AlphaCategoryBoolRef._structural_key(self)
 
 class ParamRef(FactorExpr, AlphaParamRef):
     """
