@@ -63,6 +63,20 @@ def test_quantile_and_symbolic_window_keep_host_parameters():
     assert actual.quantile_expr is q
 
 
+def test_resolving_rolling_expression_preserves_factor_boundaries():
+    close = ColumnRef(DataColumn.CLOSE)
+    opening = ColumnRef(DataColumn.OPEN)
+    high = ColumnRef(DataColumn.HIGH)
+    expression = close.rolling(5).truncate(opening, high).mean()
+
+    resolved = expression.resolve()
+
+    assert isinstance(resolved, HostRollingOp)
+    assert resolved.trunc_start._structural_key() == opening._structural_key()
+    assert resolved.trunc_end._structural_key() == high._structural_key()
+    assert resolved.operand._structural_key() == close._structural_key()
+
+
 def test_factor_expr_rolling_shortcuts_use_the_alpha_builder_graph():
     close = ColumnRef(DataColumn.CLOSE)
     opening = ColumnRef(DataColumn.OPEN)

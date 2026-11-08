@@ -201,7 +201,19 @@ class HostRollingOp(FactorExpr, AlphaRollingOp):
         resolved = [opnd.resolve(*args, **kwargs) for opnd in self._operands]
         mp = (self.min_periods.resolve(*args, **kwargs)
               if isinstance(self.min_periods, FactorExpr) else self.min_periods)
-        return copy_annotation(self,type(self)(
-            self.op, *resolved,
+        quantile_input = 1 if self.op == 'rolling_quantile' else 0
+        data_end = self._data_start + self._n_data + quantile_input
+        resolved_data = resolved[self._data_start:data_end]
+        next_boundary = data_end
+        trunc_start = None
+        trunc_end = None
+        if self._trunc_start is not None:
+            trunc_start = resolved[next_boundary]
+            next_boundary += 1
+        if self._trunc_end is not None:
+            trunc_end = resolved[next_boundary]
+        return copy_annotation(self, type(self)(
+            self.op, resolved[0], *resolved_data,
+            trunc_start=trunc_start, trunc_end=trunc_end,
             min_periods=mp, nan_policy=self.nan_policy,
         ))
