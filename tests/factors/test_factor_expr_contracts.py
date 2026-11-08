@@ -23,7 +23,10 @@ from tools.data.types import DataFreq
 from tools.factors.host.conditional import WhereOp as HostWhereOp
 from tools.factors.host.composite import CompositeExprAdapter
 from tools.factors.host.shift import ShiftOp as HostShiftOp
-from tools.factors.expr.core import semantic_structural_key
+from tools.factors.host.expression import (
+    TradeResearchFactorExpr,
+    semantic_structural_key,
+)
 from tools.factors.expr import (
     ColumnRef,
     ConstExpr,
@@ -79,6 +82,8 @@ def test_structural_key_changes_when_formula_changes():
 
 def test_trade_research_uses_alpha_structural_identity_contract():
     assert semantic_structural_key is alpha_semantic_structural_key
+    assert FactorExpr is AlphaFactorExpr
+    assert issubclass(TradeResearchFactorExpr, AlphaFactorExpr)
     assert FactorExpr._SYMMETRIC_OPS is SYMMETRIC_FACTOR_OPS
     assert FactorExpr.semantic_fingerprint is AlphaFactorExpr.semantic_fingerprint
 

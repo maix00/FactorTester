@@ -46,7 +46,7 @@ def _lazy():
     """Import host adapters only when a graph operation needs one."""
     global _LAZY
     if _LAZY is None:
-        from .leaf import _to_expr, ConstExpr, ColumnRef, ParamRef
+        from .refs import _to_expr, ConstExpr, ColumnRef, ParamRef
         from tools.factors.host.rolling.builder import RollingBuilderAdapter
         from tools.factors.host.shift import ShiftOp
         from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
@@ -63,8 +63,8 @@ def _lazy():
 
 
 @factor_workspace
-class FactorExpr(AlphaFactorExpr):
-    """Alpha expression with TradeResearch source and execution context."""
+class TradeResearchFactorExpr(AlphaFactorExpr):
+    """TradeResearch host adapter over Alpha's canonical FactorExpr type."""
 
     def _make_operator(self, op: str, *operands: Any) -> "FactorExpr":
         """Bind Alpha's operator vocabulary to the host adapter node."""
@@ -120,7 +120,7 @@ class FactorExpr(AlphaFactorExpr):
         if cacheable and cache is not None and structural_key in cache:
             return cache[structural_key]
 
-        from .leaf import ColumnRef, ConstExpr, ParamRef
+        from .refs import ColumnRef, ConstExpr, ParamRef
         from alpha.factor import MatchValueRef
         from tools.factors.evaluation.alpha_batch_plan import (
             try_evaluate_alpha_batch_plan,
@@ -279,3 +279,10 @@ class FactorExpr(AlphaFactorExpr):
     @factor_workspace
     def cs_corr(self, other: "FactorExpr"):
         return self._alpha_cross_section("cs_corr", other)
+
+
+# Expression identity, operator aliases and the public type belong to Alpha.
+# TradeResearch-specific evaluation and data-source adaptation stay on the
+# host subclass above until the remaining host runtime is moved behind its
+# evaluator boundary.
+FactorExpr = AlphaFactorExpr

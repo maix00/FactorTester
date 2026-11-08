@@ -8,10 +8,10 @@ from tools.data.types import DataFreq
 from tools.data.types import DataColumn
 from tools.factors.expr import ConstExpr
 from tools.factors.evaluation.timeline import build_panel_timeline
-from tools.factors.expr.core import EvaluateContext
+from tools.factors.host.expression import EvaluateContext
 from tools.factors.host.shift import ShiftOp
 from tools.factors.host.rolling.builder import RollingBuilderAdapter
-from tools.factors.expr.leaf import ColumnRef
+from tools.factors.host.refs import ColumnRef
 
 
 class _Product:

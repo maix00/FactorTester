@@ -1,9 +1,9 @@
-"""Import normalization for persisted factor source during runtime loading.
+"""Normalize persisted factor imports at the source-loading boundary.
 
-Factor operators live in :mod:`tools.factors.expr`. Older saved source files
-may still import the former ``tools.factors.FactorExpr`` module; rewrite that
-module name at the source boundary instead of keeping a runtime shim in the
-operator package.
+Alpha owns FactorExpr, operator aliases and expression identity. TradeResearch
+keeps data-source references and runtime context adapters under
+``tools.factors.host``. Rewrite historical imports while loading saved source
+instead of keeping the retired modules in the production package tree.
 """
 
 from __future__ import annotations
@@ -13,6 +13,11 @@ import ast
 
 _LEGACY_EXPRESSION_MODULE = "tools.factors.FactorExpr"
 _EXPRESSION_MODULE = "tools.factors.expr"
+_LEGACY_EXPRESSION_SUBMODULES = {
+    "core": "tools.factors.host.expression",
+    "leaf": "tools.factors.host.refs",
+    "presentation": "tools.factors.host.presentation",
+}
 _LEGACY_ADAPTER_PREFIX = "tools.factors.adapters"
 _HOST_MODULES = {
     "adjustment": "tools.factors.host.adjustment",
@@ -35,6 +40,12 @@ _HOST_MODULES = {
 def _legacy_module_target(module: str) -> str | None:
     if module == _LEGACY_EXPRESSION_MODULE:
         return _EXPRESSION_MODULE
+    if module.startswith(_EXPRESSION_MODULE + "."):
+        suffix = module.removeprefix(_EXPRESSION_MODULE + ".")
+        target = _LEGACY_EXPRESSION_SUBMODULES.get(suffix)
+        if target is None:
+            raise ValueError(f"unsupported retired factor expression module: {module}")
+        return target
     if module == _LEGACY_ADAPTER_PREFIX:
         raise ValueError(
             "imports from tools.factors.adapters need an explicit submodule"

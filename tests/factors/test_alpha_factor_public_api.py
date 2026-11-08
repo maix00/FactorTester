@@ -452,7 +452,7 @@ def test_trading_day_scope_anchor_end_enters_rust_plan():
 
 def test_tools_incremental_uses_rust_facade_for_simple_rolling():
     from tools.data.types import DataColumn
-    from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
+    from tools.factors.host.refs import ColumnRef as ToolColumnRef
     from tools.factors.evaluation.incremental import compile_incremental_factor
 
     expression = ToolColumnRef(DataColumn.CLOSE).rolling(2).mean()
@@ -467,7 +467,7 @@ def test_tools_fixed_rolling_nodes_use_alpha_contract_and_serializer():
     from alpha.factor import RollingOp as AlphaRollingOp
     from alpha.factor.compiler.spec import to_plan_spec
     from tools.data.types import DataColumn
-    from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
+    from tools.factors.host.refs import ColumnRef as ToolColumnRef
 
     expression = ToolColumnRef(DataColumn.CLOSE).rolling(3).mean()
     spec = to_plan_spec([expression], products=("A",))
@@ -484,7 +484,7 @@ def test_tools_cross_section_nodes_use_alpha_contract_and_group_serializer():
     from alpha.factor import CrossSectionalExpr as AlphaCrossSectionalExpr
     from alpha.factor.compiler.spec import to_plan_spec
     from tools.data.types import DataColumn
-    from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
+    from tools.factors.host.refs import ColumnRef as ToolColumnRef
     from tools.products.categories.Category import Category
 
     category = Category.from_members(
@@ -505,7 +505,7 @@ def test_tools_cross_section_nodes_use_alpha_contract_and_group_serializer():
 
 def test_tools_incremental_rust_facade_supports_multiple_columns():
     from tools.data.types import DataColumn
-    from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
+    from tools.factors.host.refs import ColumnRef as ToolColumnRef
     from tools.factors.evaluation.incremental import compile_incremental_factor
 
     expression = ToolColumnRef(DataColumn.CLOSE) + ToolColumnRef(DataColumn.VOLUME)
@@ -530,7 +530,7 @@ def test_alpha_factor_ema_executes_in_rust_kernel():
 
 def test_tools_linreg_uses_single_pass_rust_state():
     from tools.data.types import DataColumn
-    from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
+    from tools.factors.host.refs import ColumnRef as ToolColumnRef
     from tools.factors.evaluation.incremental import compile_incremental_factor
 
     expression = ToolColumnRef(DataColumn.CLOSE).rolling(3).linreg_slope()
@@ -545,7 +545,7 @@ def test_tools_linreg_uses_single_pass_rust_state():
 
 def test_tools_incremental_facade_uses_global_cse():
     from tools.data.types import DataColumn
-    from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
+    from tools.factors.host.refs import ColumnRef as ToolColumnRef
     from tools.factors.evaluation.incremental import compile_incremental_factors
 
     close = ToolColumnRef(DataColumn.CLOSE)
@@ -607,7 +607,7 @@ def test_alpha_factor_unary_pointwise_compiles_to_rust():
 def test_tools_window_bars_compiles_to_rust():
     from tools.data.types import DataColumn
     from tools.factors import window_bars
-    from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
+    from tools.factors.host.refs import ColumnRef as ToolColumnRef
     from tools.factors.evaluation.incremental import compile_incremental_factor
 
     from tools.data.types import DataFreq
@@ -619,7 +619,7 @@ def test_tools_window_bars_compiles_to_rust():
 def test_window_bars_250d_compiles_to_rust_session_window():
     from tools.data.types import DataColumn, DataFreq
     from tools.factors import window_bars
-    from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
+    from tools.factors.host.refs import ColumnRef as ToolColumnRef
     from tools.factors.evaluation.calendar_window import (
         TradingCalendarWindow, TradingSession as ToolsSession,
     )
@@ -747,7 +747,7 @@ def test_alpha_factor_current_candidate_bar_distance_plan():
 def test_tools_bar_distance_compiles_to_rust_match_plan():
     from tools.data.types import DataColumn, DataFreq
     from tools.factors import CURRENT, CANDIDATE, bar_distance, scope_bars
-    from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
+    from tools.factors.host.refs import ColumnRef as ToolColumnRef
     from tools.factors.evaluation.incremental import compile_incremental_factor
 
     expression = bar_distance(

@@ -9,7 +9,7 @@ import pytest
 from tools.data.types import DataColumn, DataColumnRef, DataFreq
 from alpha.factor import ContinuousAdjustmentExpr
 from tools.factors.expr import ColumnRef, ParamRef, adjust_column
-from tools.factors.expr.core import EvaluateContext
+from tools.factors.host.expression import EvaluateContext
 from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan, unsupported_alpha_plan_nodes
 from tools.factors.evaluation.column_inputs import evaluate_column_input
 from tools.parameters import DataColumnParam

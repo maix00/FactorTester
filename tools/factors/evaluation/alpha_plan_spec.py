@@ -16,7 +16,7 @@ def alpha_plan_spec(
 ) -> dict[str, Any] | None:
     from alpha.factor import FactorExpr as AlphaFactorExpr
     from alpha.factor.compiler.spec import to_plan_spec
-    from tools.factors.expr.core import EvaluateContext
+    from tools.factors.host.expression import EvaluateContext
     from tools.factors.evaluation.alpha_host_lowering import (
         lower_alpha_host_expression,
     )

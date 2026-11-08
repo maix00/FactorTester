@@ -12,13 +12,13 @@ from alpha.factor.scope import (
     GroupByScopeOp as AlphaGroupByScopeOp,
 )
 
-from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.leaf import _to_expr
+from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from tools.factors.host.refs import _to_expr
 from tools.factors.host.scopes.lookback import LookbackScope
 from tools.factors.host.alpha_operator import HostOperatorAdapter
 
 
-class GroupByScopeExprAdapter(FactorExpr):
+class GroupByScopeExprAdapter(TradeResearchFactorExpr):
     """Bind TradeResearch scopes and evaluation context to Alpha's builder.
 
     Aggregation names, semantics, and graph identity are owned by Alpha. This

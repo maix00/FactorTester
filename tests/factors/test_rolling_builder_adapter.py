@@ -83,7 +83,7 @@ def test_alpha_operator_inventory_rejects_invalid_quantile():
 
 
 def test_rolling_alias_methods_are_inherited_from_alpha():
-    from tools.factors.expr.core import FactorExpr
+    from tools.factors.host.expression import FactorExpr
 
     assert "rolling_mean" not in FactorExpr.__dict__
     assert ColumnRef.rolling_mean.__module__ == "alpha.factor.operators.rolling_aliases"

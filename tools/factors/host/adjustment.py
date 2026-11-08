@@ -11,7 +11,7 @@ from alpha.factor.operators.adjustment import adjust_column as alpha_adjust_colu
 def _factor_or_column(value: Any) -> Any:
     if value is None or isinstance(value, AlphaFactorExpr):
         return value
-    from tools.factors.expr.leaf import ColumnRef, ParamRef
+    from tools.factors.host.refs import ColumnRef, ParamRef
     from tools.parameters.Parameter import Parameter
 
     if isinstance(value, Parameter):

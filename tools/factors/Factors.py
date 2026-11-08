@@ -346,12 +346,12 @@ class Factor(UniqueNameObject, FactorExpr):
 
         # ── 1. Rust 批量计划：一次生成信号值、源序列与请求的中间值 ──
         from alpha.factor.results import IntermediateIndex
-        from tools.factors.expr.core import EvaluateContext
+        from tools.factors.host.expression import EvaluateContext
         index=IntermediateIndex(self._expr) if intermediate_requests else None
         selected=index.select(intermediate_requests) if index is not None else ()
         retained={key:index.nodes[key] for key in selected}
         output_nodes=[self._expr,self._func_expr,*retained.values()]
-        from tools.factors.expr.leaf import ConstExpr
+        from tools.factors.host.refs import ConstExpr
         planned_nodes=[]
         planned_keys=set()
         for node in output_nodes:

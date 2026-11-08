@@ -1,4 +1,4 @@
-"""Translate legacy expression field types into alpha's presentation protocol.
+"""Translate TradeResearch reference fields into alpha's presentation protocol.
 
 No formatting, labeling, computation or result storage is implemented here.
 """

@@ -2,7 +2,7 @@
 import re
 
 from tools.factors.Parameters import FactorFreqParam
-from tools.factors.expr.leaf import ColumnRef, ParamRef
+from tools.factors.host.refs import ColumnRef, ParamRef
 from tools.factors.host.signal_align import SignalAlign
 from tools.data.types import DataColumn
 

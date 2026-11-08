@@ -36,9 +36,9 @@ from tools.data.types import DataFreq
 from tools.factors.expr import ColumnRef, EvaluateContext
 from tools.factors.FactorFamily import FactorFamily
 from tools.factors.FactorTester import FactorTester
-from tools.factors.expr.leaf import ConstExpr
-from tools.factors.adapters.host_rolling_op import HostRollingOp
-from tools.factors.adapters.rolling_windows import _resolve_windows
+from tools.factors.host.refs import ConstExpr
+from tools.factors.host.rolling.op import HostRollingOp
+from tools.factors.host.rolling.windows import _resolve_windows
 
 from tests.calc import (
     HEADER_FILL,

@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.leaf import ConstExpr, _to_expr
+from tools.factors.host.expression import FactorExpr
+from tools.factors.host.refs import ConstExpr, _to_expr
 
 
 class LookbackScope:

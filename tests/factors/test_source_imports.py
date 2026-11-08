@@ -41,6 +41,25 @@ class SavedFactor(FactorFamily):
     assert factor_type().expr is not None
 
 
+@pytest.mark.parametrize(
+    ("legacy_module", "host_module"),
+    [
+        ("tools.factors.expr.core", "tools.factors.host.expression"),
+        ("tools.factors.expr.leaf", "tools.factors.host.refs"),
+        ("tools.factors.expr.presentation", "tools.factors.host.presentation"),
+    ],
+)
+def test_normalize_retired_expression_adapter_imports(
+    legacy_module: str,
+    host_module: str,
+) -> None:
+    source = f"from {legacy_module} import Adapter\n"
+
+    assert normalize_factor_source_imports(source) == (
+        f"from {host_module} import Adapter\n"
+    )
+
+
 def test_bare_legacy_module_import_is_rejected_with_migration_guidance() -> None:
     with pytest.raises(ValueError, match="import names from tools.factors.expr"):
         normalize_factor_source_imports("import tools.factors.FactorExpr\n")
@@ -94,6 +113,13 @@ def test_bare_legacy_adapter_import_is_rejected() -> None:
 def test_cross_sectional_implementation_lives_outside_expr_package() -> None:
     assert importlib.util.find_spec("tools.factors.expr.cross_sectional") is None
     assert importlib.util.find_spec("tools.factors.host.cross_sectional") is not None
+
+
+def test_expression_runtime_and_trade_research_refs_live_in_host_layer() -> None:
+    assert importlib.util.find_spec("tools.factors.expr.core") is None
+    assert importlib.util.find_spec("tools.factors.expr.leaf") is None
+    assert importlib.util.find_spec("tools.factors.host.expression") is not None
+    assert importlib.util.find_spec("tools.factors.host.refs") is not None
 
 
 def test_rolling_implementation_lives_in_alpha_host_binding_layer() -> None:

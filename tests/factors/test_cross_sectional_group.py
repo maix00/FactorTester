@@ -5,7 +5,7 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq, UniqueNameObject
 from tools.factors.expr import EvaluateContext
-from tools.factors.expr.leaf import ColumnRef
+from tools.factors.host.refs import ColumnRef
 from tools.products.categories.Category import Category
 
 

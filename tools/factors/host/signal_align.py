@@ -8,10 +8,10 @@ import pandas as pd
 from alpha.factor import SignalAlign as AlphaSignalAlign
 from alpha.factor.annotations import copy_annotation
 
-from tools.factors.expr.core import FactorExpr
+from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
 
 
-class SignalAlign(FactorExpr, AlphaSignalAlign):
+class SignalAlign(TradeResearchFactorExpr, AlphaSignalAlign):
     """Preserve TradeResearch identity while Alpha owns signal semantics."""
 
     op = "SIGNAL_ALIGN"

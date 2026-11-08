@@ -58,7 +58,7 @@ def test_night_belongs_to_frozen_trading_day_and_lookback_stays_inside_scope():
 
 @pytest.mark.parametrize("missing_bar", [(),(2,),(3,),(2,3,7)])
 def test_where_with_nested_signal_matches_every_prefix_and_incremental_core(missing_bar):
-    from tools.factors.expr.leaf import ColumnRef
+    from tools.factors.host.refs import ColumnRef
     from tools.data.types import DataColumn
     index=pd.date_range('2026-01-01 09:01',periods=12,freq='min',name='MIN1')
     prices=np.array([1,2,5,3,8,7,9,2,4,12,1,15.],dtype=float)

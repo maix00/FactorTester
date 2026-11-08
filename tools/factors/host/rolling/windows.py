@@ -6,12 +6,12 @@ from typing import Any, Dict, Sequence, Tuple
 import pandas as pd
 
 from tools.data.types import DataFreq
-from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.leaf import _to_expr
+from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from tools.factors.host.refs import _to_expr
 from alpha.factor.annotations import copy_annotation
 
 
-class WindowBarsExpr(FactorExpr):
+class WindowBarsExpr(TradeResearchFactorExpr):
     """The observation count represented by a duration at runtime."""
 
     def __init__(self, window: FactorExpr):
@@ -98,7 +98,7 @@ def _resolve_windows(
     return False, 0, product_periods
 
 
-class IntervalBarsExpr(FactorExpr):
+class IntervalBarsExpr(TradeResearchFactorExpr):
     """Causal per-product count of observed bars in inclusive [start, end]."""
 
     def __init__(self, start_ns: int, end_ns: int):

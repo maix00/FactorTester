@@ -3,8 +3,11 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr.core import EvaluateContext, FactorExpr
-from tools.factors.expr.leaf import ColumnRef
+from tools.factors.host.expression import (
+    EvaluateContext,
+    TradeResearchFactorExpr as FactorExpr,
+)
+from tools.factors.host.refs import ColumnRef
 from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
 
 
@@ -300,7 +303,7 @@ def test_batch_and_incremental_plans_share_node_identity():
     close = ColumnRef(DataColumn.CLOSE)
     first = close.rolling(20).mean()
     second = first.rolling(10).std()
-    from tools.factors.expr.core import semantic_structural_key
+    from tools.factors.host.expression import semantic_structural_key
 
     batch_keys = {
         semantic_structural_key(key)
@@ -509,7 +512,7 @@ def test_trading_day_group_bridge_serializes_alpha_boundary_event():
 
 
 def test_unsupported_nodes_are_explicit_blockers():
-    from tools.factors.expr.leaf import ParamRef
+    from tools.factors.host.refs import ParamRef
     from tools.factors.evaluation.alpha_batch_plan import unsupported_alpha_plan_nodes
     from tools.parameters import TypeParam
 
@@ -614,7 +617,7 @@ def test_existing_tools_factor_can_emit_bridge_plan_json():
 
 def test_bridge_plan_preserves_both_inputs_of_rolling_pair_operators():
     from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
-    from tools.factors.expr.leaf import ConstExpr
+    from tools.factors.host.refs import ConstExpr
     from tools.factors.host.rolling.op import HostRollingOp
 
     close = ColumnRef(DataColumn.CLOSE)
@@ -734,7 +737,7 @@ def test_compat_plan_emits_per_product_dynamic_windows():
 def test_batch_250d_compiles_to_rust_session_rolling(monkeypatch):
     from tools.factors import window_bars
     from tools.factors.expr import EvaluateContext
-    from tools.factors.expr.leaf import ColumnRef
+    from tools.factors.host.refs import ColumnRef
     from tools.factors.evaluation.timeline import build_panel_timeline
 
     index = pd.date_range('2026-01-05', periods=4, freq='min')

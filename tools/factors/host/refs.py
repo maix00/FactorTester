@@ -1,6 +1,5 @@
 # =============================================================================
-# tools/factors/expr/leaf.py
-# 因子表达式系统 — 从 FactorExpr.py 拆分
+# TradeResearch data and parameter references for Alpha factor expressions
 # =============================================================================
 from __future__ import annotations
 
@@ -31,7 +30,7 @@ from alpha.factor import (
 )
 from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
 
-from .core import FactorExpr, EvaluateContext
+from .expression import EvaluateContext, FactorExpr, TradeResearchFactorExpr
 
 
 _REALTIME_EXECUTION_MODES = frozenset({"paper", "live"})
@@ -126,7 +125,7 @@ def _validate_column_execution_mode(
 
 
 
-class ColumnRef(FactorExpr, AlphaColumnRef):
+class ColumnRef(TradeResearchFactorExpr, AlphaColumnRef):
     """
     数据列身份。原生复权 OHLC 列会在 resolve 时展开为带默认参数的复合因子。
 
@@ -235,7 +234,7 @@ class ColumnRef(FactorExpr, AlphaColumnRef):
         return key + (('native_adjustment_inputs', adjustment_inputs),) if adjustment_inputs else key
 
 
-class CategoryBoolRef(FactorExpr, AlphaCategoryBoolRef):
+class CategoryBoolRef(TradeResearchFactorExpr, AlphaCategoryBoolRef):
     """A category membership selection evaluated as a boolean product panel."""
 
     def __init__(self, category: Any, category_name: str):
@@ -262,7 +261,7 @@ class CategoryBoolRef(FactorExpr, AlphaCategoryBoolRef):
     def _structural_key(self) -> tuple:
         return AlphaCategoryBoolRef._structural_key(self)
 
-class ParamRef(FactorExpr, AlphaParamRef):
+class ParamRef(TradeResearchFactorExpr, AlphaParamRef):
     """
     参数引用 — 表达式树的叶子节点，运行时从 FactorFamily 注册表取参数值。
 
@@ -358,7 +357,7 @@ class ParamRef(FactorExpr, AlphaParamRef):
         key = ('ParamRef', self.param.alias)
         return key + (('nested_param_inputs', nested),) if nested else key
 
-class ConstExpr(FactorExpr, AlphaConstExpr):
+class ConstExpr(TradeResearchFactorExpr, AlphaConstExpr):
     """
     常量表达式 — 标量、固定值或窗口/位移参数的叶子节点。
 

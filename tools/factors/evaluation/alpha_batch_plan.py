@@ -20,8 +20,8 @@ from alpha.factor.compiler import ProductValueOp as AlphaProductValueOp
 from alpha.factor.compiler import IntervalBarsOp as AlphaIntervalBarsOp
 from tools.factors.host.conditional import WhereOp as HostWhereOp
 from tools.factors.host.composite import CompositeExprAdapter
-from tools.factors.expr.core import EvaluateContext, FactorExpr
-from tools.factors.expr.leaf import ColumnRef, ConstExpr
+from tools.factors.host.expression import EvaluateContext, FactorExpr
+from tools.factors.host.refs import ColumnRef, ConstExpr
 from tools.factors.host.rolling.windows import (
     IntervalBarsExpr, WindowBarsExpr,
 )

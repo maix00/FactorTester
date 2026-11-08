@@ -4,7 +4,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from tools.data.types import DataFreq
-from tools.factors.expr.core import FactorExpr
+from tools.factors.host.expression import FactorExpr
 
 LAST_ALPHA_PLAN_ERROR: str | None = None
 

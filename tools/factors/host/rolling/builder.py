@@ -19,13 +19,13 @@ from alpha.factor import (
 )
 from alpha.factor.annotations import copy_annotation
 
-from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.leaf import ConstExpr, _to_expr
+from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from tools.factors.host.refs import ConstExpr, _to_expr
 from tools.factors.host.rolling.op import HostRollingOp
 from tools.factors.host.rolling.windows import WindowBarsExpr
 
 
-class RollingBuilderAdapter(FactorExpr):
+class RollingBuilderAdapter(TradeResearchFactorExpr):
     """Bind a host window and truncation to Alpha's rolling expression API."""
 
     def __init__(

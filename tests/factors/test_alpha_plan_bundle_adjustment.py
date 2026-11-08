@@ -203,7 +203,7 @@ def test_exact_opt_in_adjusted_bundle_column_executes_in_alpha_rust_batch(monkey
 
     from tools.factors.evaluation.timeline import PanelTimeline
     from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
-    from tools.factors.expr.core import EvaluateContext
+    from tools.factors.host.expression import EvaluateContext
 
     _expression, policy = _adjusted_close_expression()
     bundle_policy = {key: value for key, value in policy.items()

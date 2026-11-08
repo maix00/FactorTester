@@ -14,8 +14,8 @@ from alpha.factor import (
 )
 
 from tools.data.types import DataColumn, DataColumnRef
-from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.leaf import _to_expr
+from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from tools.factors.host.refs import _to_expr
 
 
 _ADJUSTED_TO_RAW = {
@@ -71,7 +71,7 @@ def _field_alias(value: Any, *, column: bool = False) -> str:
     return str(getattr(value, "value", value))
 
 
-class TermStructureExprAdapter(FactorExpr, AlphaTermStructureExpr):
+class TermStructureExprAdapter(TradeResearchFactorExpr, AlphaTermStructureExpr):
     """Host evaluation boundary around Alpha's serializable term node.
 
     Term ranks, column parameter binding, graph identity, and the Rust operator

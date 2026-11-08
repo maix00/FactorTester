@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from tools.data.types import DataFreq
-from tools.factors.expr.core import EvaluateContext, FactorExpr
+from tools.factors.host.expression import EvaluateContext, FactorExpr
 
 
 def alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):
@@ -70,7 +70,7 @@ def alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         IntervalBarsExpr as HostIntervalBarsExpr,
         WindowBarsExpr as HostWindowBarsExpr,
     )
-    from tools.factors.expr.leaf import ConstExpr as HostConstExpr
+    from tools.factors.host.refs import ConstExpr as HostConstExpr
 
     supported = (
         AlphaColumnRef, AlphaConstExpr, AlphaCompositeExpr, AlphaShiftOp,
@@ -177,7 +177,7 @@ def lower_alpha_host_expression(
     from tools.factors.host.scopes.lookback import (
         BarCountScope, SessionScope as HostSessionScope, TradingDayScope,
     )
-    from tools.factors.expr.leaf import ConstExpr
+    from tools.factors.host.refs import ConstExpr
 
     memo: dict[int, AlphaFactorExpr | None] = {}
 

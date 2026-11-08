@@ -9,7 +9,7 @@ from alpha import FactorPlanState
 from tools.data.types import DataColumn, DataFreq, finest_index
 from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
 from tools.factors.expr import EvaluateContext, SignalAlign
-from tools.factors.expr.leaf import ColumnRef
+from tools.factors.host.refs import ColumnRef
 
 
 def test_batch_and_incremental_use_same_bar_ordinal_across_missing_bars(monkeypatch):

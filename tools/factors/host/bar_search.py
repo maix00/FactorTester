@@ -12,8 +12,8 @@ from alpha.factor import (
     NanPolicy,
 )
 
-from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.leaf import ConstExpr, _to_expr
+from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from tools.factors.host.refs import ConstExpr, _to_expr
 from tools.factors.host.scopes.lookback import (
     BarCountScope,
     LookbackScope,
@@ -24,7 +24,7 @@ from tools.factors.host.scopes.lookback import (
 Selection = Literal["nearest", "farthest"]
 
 
-class ScopeLengthDefault(FactorExpr):
+class ScopeLengthDefault(TradeResearchFactorExpr):
     """Source-independent marker for Alpha's dynamic scope-age default."""
 
     _alpha_dynamic_default = True
@@ -126,7 +126,7 @@ def _search_plan_fields(
     }
 
 
-class BarSinceOp(FactorExpr, AlphaBarSinceExpr):
+class BarSinceOp(TradeResearchFactorExpr, AlphaBarSinceExpr):
     """Host-context facade; Alpha owns search fields and node resolution."""
 
     def __init__(
@@ -184,7 +184,7 @@ class BarSinceOp(FactorExpr, AlphaBarSinceExpr):
         return f"BAR_SINCE_{self.select.upper()}_{self.condition._get_alias()}"
 
 
-class BarDistanceOp(FactorExpr, AlphaMatchBarDistanceExpr):
+class BarDistanceOp(TradeResearchFactorExpr, AlphaMatchBarDistanceExpr):
     """Host constructor for Alpha's CURRENT/CANDIDATE match node."""
 
     def __init__(

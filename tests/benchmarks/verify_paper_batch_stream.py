@@ -77,7 +77,7 @@ def main():
     from sources.LocalCNFutures.CNFutures import get_all_futures
     from tools.data.types import DataFreq, finest_index
     from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
-    from tools.factors.expr.core import EvaluateContext
+    from tools.factors.host.expression import EvaluateContext
     from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
     from tools.factors.evaluation.calendar_window import TradingCalendarWindow, TradingSession
     from tools.factors.evaluation.timeline import PanelTimeline

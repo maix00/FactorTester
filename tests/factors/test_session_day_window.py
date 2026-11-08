@@ -4,7 +4,7 @@ import pandas as pd
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr import EvaluateContext
-from tools.factors.expr.leaf import ColumnRef
+from tools.factors.host.refs import ColumnRef
 
 def test_day_window_uses_complete_trading_days_with_variable_bar_counts():
     from types import SimpleNamespace

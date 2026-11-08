@@ -38,12 +38,12 @@ from tools.data.types import DataTime
 from tools.data.types import finest_index
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
-from tools.factors.adapters.shift import ShiftOp
+from tools.factors.host.shift import ShiftOp
 from tools.factors.expr import ColumnRef, EvaluateContext
 from tools.factors.FactorFamily import FactorFamily
 from tools.factors.FactorTester import FactorTester
-from tools.factors.adapters.rolling_windows import _resolve_windows
-from tools.factors.expr.leaf import ConstExpr
+from tools.factors.host.rolling.windows import _resolve_windows
+from tools.factors.host.refs import ConstExpr
 
 from tests.calc import (
     HEADER_FILL,

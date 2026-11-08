@@ -373,7 +373,7 @@ def _prepared_adjustment_input_sources(prepared):
         if id(node) in seen_nodes:
             continue
         seen_nodes.add(id(node))
-        if (type(node).__module__ == "tools.factors.expr.leaf"
+        if (type(node).__module__ == "tools.factors.host.refs"
                 and type(node).__name__ == "ColumnRef"
                 and str(getattr(getattr(node, "column", None), "name", "")).endswith("_ADJUSTED")):
             resolved = node.resolve()

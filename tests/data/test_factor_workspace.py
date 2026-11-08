@@ -117,7 +117,9 @@ def test_factor_workspace_build_refreshes_and_prunes_stale_files(monkeypatch, tm
     assert "WindowParam" in parameters_pkg_stub
     assert "FactorExpr" in factors_pkg_stub
     assert "EvaluateContext" not in expr_pkg_stub
+    assert "from alpha.factor import FactorExpr as FactorExpr" in expr_pkg_stub
     assert "as_intermediate" not in expr_pkg_stub
+    assert not (workspace_root / "tools" / "factors" / "expr" / "core.pyi").exists()
     assert (workspace_root / "tools" / "__init__.pyi").exists()
     assert (workspace_root / "tools" / "factors" / "__init__.pyi").exists()
     assert not (workspace_root / "tools" / "factors" / "FactorExpr.pyi").exists()
@@ -537,10 +539,8 @@ def test_author_sdk_is_explicit_resolvable_and_excludes_runtime_internals(tmp_pa
         assert name not in combined
     assert "tools.factors.FactorExpr" not in combined
     assert "from tools.factors.expr import" in combined
-    assert "def rolling(" in combined
-    assert "def rolling_mean(" not in combined
-    assert "def shift(" in combined
-    assert "def tanh(" in combined
+    assert "from alpha.factor import FactorExpr as FactorExpr" in combined
+    assert "class AlphaFactorExpr" not in combined
     assert "def where(" in combined
     assert "class CompositeExpr(FactorExpr)" not in combined
     assert "class WhereOp(FactorExpr)" not in combined

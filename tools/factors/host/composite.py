@@ -6,10 +6,10 @@ from __future__ import annotations
 
 from alpha.factor import CompositeExpr as AlphaCompositeExpr
 
-from tools.factors.expr.core import FactorExpr
+from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
 
 
-class CompositeExprAdapter(FactorExpr, AlphaCompositeExpr):
+class CompositeExprAdapter(TradeResearchFactorExpr, AlphaCompositeExpr):
     """Keep host annotations and evaluation context on an Alpha operator node."""
 
     _presentation_kind = "CompositeExpr"

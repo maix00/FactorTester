@@ -9,14 +9,14 @@ from alpha.factor.annotations import copy_annotation
 from alpha.factor import RollingOp as AlphaRollingOp
 from alpha.factor.semantics import WindowSemantics
 
-from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.leaf import ConstExpr
+from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from tools.factors.host.refs import ConstExpr
 
 # ═════════════════════════════════════════════════════════════════════════════
 # HostRollingOp — Alpha rolling node host-context adapter
 # ═════════════════════════════════════════════════════════════════════════════
 
-class HostRollingOp(FactorExpr, AlphaRollingOp):
+class HostRollingOp(TradeResearchFactorExpr, AlphaRollingOp):
     """
     Rust-plan adapter created from Alpha rolling operators plus host window context.
 

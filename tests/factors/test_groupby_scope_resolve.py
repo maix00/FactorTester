@@ -6,7 +6,7 @@ from alpha.factor.scope import GroupByScopeOp as AlphaGroupByScopeOp
 
 from tools.data.types import DataColumn
 from tools.factors.host.scopes.groupby import GroupByScopeOp
-from tools.factors.expr.leaf import ColumnRef
+from tools.factors.host.refs import ColumnRef
 from tools.factors.host.scopes.lookback import scope_trading_day
 
 

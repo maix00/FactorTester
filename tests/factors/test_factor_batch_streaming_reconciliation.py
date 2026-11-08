@@ -9,7 +9,7 @@ import pytest
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr import EvaluateContext
 from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-from tools.factors.expr.leaf import ColumnRef
+from tools.factors.host.refs import ColumnRef
 from tools.factors.host.scopes.lookback import scope_bars
 from tools.factors.evaluation.incremental import compile_incremental_factor
 

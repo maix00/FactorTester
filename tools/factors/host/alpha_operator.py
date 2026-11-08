@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from alpha.factor import OperatorExpr as AlphaOperatorExpr
 
-from tools.factors.expr.core import FactorExpr
+from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
 
 
-class HostOperatorAdapter(FactorExpr, AlphaOperatorExpr):
+class HostOperatorAdapter(TradeResearchFactorExpr, AlphaOperatorExpr):
     """Carry host identity into Alpha's operator node without owning math."""
 
     def resolve(self, *args, **kwargs) -> FactorExpr:

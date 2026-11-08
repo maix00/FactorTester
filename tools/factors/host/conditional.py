@@ -6,11 +6,11 @@ from typing import Any
 
 from alpha.factor import WhereOp as AlphaWhereOp
 
-from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.leaf import _to_expr
+from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from tools.factors.host.refs import _to_expr
 
 
-class WhereOp(FactorExpr, AlphaWhereOp):
+class WhereOp(TradeResearchFactorExpr, AlphaWhereOp):
     """Bind Alpha conditional semantics to the host evaluation context."""
 
     def __init__(self, *args):

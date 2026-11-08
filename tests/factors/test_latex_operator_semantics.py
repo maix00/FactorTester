@@ -2,7 +2,7 @@
 import pytest
 from tools.factors.expr import OPEN, CLOSE, HIGH, window_bars
 from tools.factors.Parameters import FactorFreqParam
-from tools.factors.expr.leaf import ConstExpr
+from tools.factors.host.refs import ConstExpr
 
 
 def test_shift_subtracts_the_entire_composite_window():
@@ -72,7 +72,7 @@ def test_groupby_scope_uses_the_same_symbol_with_a_superscript():
     """与 rolling 同字面 R：rolling 用下标承载窗口，groupby_scope 用上标承载作用域。"""
     import pandas as pd
 
-    from tools.factors.expr.core import FactorExpr
+    from tools.factors.host.expression import FactorExpr
     from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
     from tools.factors.host.scopes.lookback import scope_bars, scope_session, scope_trading_day
 
