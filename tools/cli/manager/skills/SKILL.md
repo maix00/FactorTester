@@ -9,8 +9,10 @@ description: 使用 TradeResearch Manager CLI 检查和操作已授权的应用�
 
 ## 登录与任务边界
 
-Manager CLI 由用户登录。可以使用已有的有效会话，不索取、提取或转移凭据。
-未登录时仅暂缓依赖认证的运行时操作，继续代码实现、本地测试，以及独立授权的部署；不得因为 CLI 登录阻塞实现。
+先检查 App 当前激活的 `traderesearch-manager` 路径和 `login --help`，不能把
+源码能力假定为已安装 App 的能力。CLI 版本与目标 Manager 版本分别记录。
+每个登录严格绑定一个完整 Manager URL；研究 CLI、Manager CLI、浏览器会话和
+主机凭据各自独立。
 
 ```bash
 traderesearch-manager status --json
@@ -42,7 +44,14 @@ Manager 会话、研究 CLI 会话、浏览器会话和主机凭据不能互相�
 | `client release` | 构建并发布已授权的客户端版本 |
 | `client release-upload` | 向明确指定的 Manager 发布已构建签名包 |
 
-登录只复用已经由 TradeResearch 网页或桌面端通过 Keycloak 建立、并保存在当前端点的会话。CLI 不收集本地密码，也不创建用户、机构、Realm Group 或权限。首次登录请在应用中完成 Keycloak 登录，再运行 `traderesearch-manager login` 验证会话。
+当前源码的 `login` 使用 Keycloak OAuth 设备授权：显示设备页和验证码，完成
+批准后再通过 `/api/session` 核验 Manager 返回的主体，之后才保存端点范围内的
+凭据。不要复制浏览器 cookie，也不要在不同 URL 之间复用凭据。旧版 App 可能仍有
+用户名/密码登录入口；若用户明确给出密码并要求使用旧版 CLI 登录，只能使用其
+交互式密码提示，不能把密码放进命令参数、环境变量、shell 历史或日志；随后及时
+将 App-managed CLI 更新到含当前登录流程的版本。CLI 不创建用户、机构、Realm Group
+或权限。登录能力、服务器路由、Keycloak client scope、TLS 信任和 Manager 身份
+校验失败时，按当前代码与 runbook 诊断，不绕过校验。
 
 `client release --channel beta` 省略 `--version`、`--build`（或使用 `auto`）时，根据可达服务器 Beta 清单分配下一版本。
 不可达服务器会跳过；可达但清单无效则报错。

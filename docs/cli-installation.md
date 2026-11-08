@@ -34,8 +34,12 @@ profile，也不要用 `pipx` 或 Conda 路径覆盖 `TRADERESEARCH_CLI` 与
 `TRADERESEARCH_MANAGER_CLI`。
 
 CLI 通过签名客户端的版本化 runtime 发布；仓库不再提供旧的 pipx 安装脚本。
-Keycloak 登录必须先在 TradeResearch Web 或桌面端完成，CLI 只验证并复用
-当前 Manager URL 对应的会话，不接受用户名或密码参数。
+当前源码中的 Manager `login` 使用 Keycloak OAuth 设备授权，并在保存凭据前
+向目标 Manager 核验身份。已安装 App 可能尚未包含当前源码功能，因此每次登录前
+以 App 激活的 `traderesearch-manager login --help` 为准；不要用源码版本号代替
+安装版本。不同 Manager URL 的凭据不能互换，不能复制浏览器 cookie。若旧版
+App 仍提供用户名/密码提示，仅在用户明确提供密码并授权该次登录时使用其交互式
+提示，不把密码写入命令行参数、环境变量或日志；随后及时更新 App。
 
 当前发布包包含两个明确的 console entrypoint：
 
