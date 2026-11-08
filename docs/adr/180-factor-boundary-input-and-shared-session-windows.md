@@ -496,18 +496,20 @@ DataFusion SortPreservingMergeExec 分配失败。bridge 默认预算现在按�
 约 70 GiB。容量值对应本机 macOS arm64、GTHT Python 3.14、NautilusTrader 2.0.0rc8，
 不是公网 Linux/Celery 工作负载测量。
 
-`FactorExpr.evaluate` 现在要求派生因子必须编译成 Alpha Rust plan；无法编译时报告阻塞节点，
-不再调用 Python `_evaluate` 数学回退。列读取、常量物化及参数绑定保留为输入/绑定边界。
+`FactorExpr`、表达式节点与运算别名由 Alpha 持有。`tools.factors.expr` 只保留既有
+作者源码的导出入口；TradeResearch 数据列、参数及执行上下文适配位于
+`tools.factors.host`。派生因子必须编译成 Alpha Rust plan；无法编译时报告阻塞节点，
+不调用 Python 数学回退。列读取、常量物化及参数绑定保留为输入/绑定边界。
 异步产品的非整日时长窗口按各自 `DataMeta` 换算为 bar 数，在 `PanelPlan` 中按唯一窗口
 生成 Rust rolling 节点并通过产品 lane 选择结果；shift 则按各产品 observed ordinal 构造 Rust
 reindex 映射。历史 batch 可以表达前移序列供标签使用，Alpha 增量计划拒绝负 shift，避免
 前视值进入策略信号。回归覆盖不同产品窗口、union 空行、batch 前移及实时增量拒绝前移。
 回归覆盖常见 rolling、窗口、跨品种、信号对齐、分组、曲线、调整输入和搜索语义。
-但 `tools.factors.expr` 的旧表达式类型仍被研究与桥接代码引用；关闭 Python 数学回退
-不等于移除了旧表达式图。
+宿主适配器不定义 Alpha 运算语义；`tools.factors.expr` 中的公开入口仍为兼容旧因子源码而保留，
+并不表示 TradeResearch 持有另一套表达式图。
 
-删除所有旧回测与旧表达式路径的门槛仍未满足：运行时引用检查显示
+删除旧回测实现的门槛仍未满足：运行时引用检查显示
 `server/modules/single_factor_test`、`tools/factors/tester_calc` 和测试设置仍使用
-`tools/testers/backtest`。bridge 策略回放与本机完整 T/TL 策略矩阵已经走 Alpha Rust 和
+`tools/testers/backtest`；配置注册表仍从旧模块收集策略字段。bridge 策略回放与本机完整 T/TL 策略矩阵已经走 Alpha Rust 和
 Nautilus，但不能据此声称旧因子研究入口和历史 Job 因子定义已迁移。还需把这些活跃入口
 迁入 Alpha/Nautilus、补等价回放后再删除相应实现；本轮不以拒绝配置或删路径代替迁移。
