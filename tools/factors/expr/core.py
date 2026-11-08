@@ -199,7 +199,7 @@ def _alpha_batch_plan_expression(
     from alpha.factor.core import FactorExpr as AlphaFactorExpr
     from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
     from alpha.factor.core import (
-        RollingOp as AlphaRollingOp,
+        ConstExpr as AlphaConstExpr, RollingOp as AlphaRollingOp,
         RollingPairOp as AlphaRollingPairOp,
         ShiftOp as AlphaShiftOp,
     )
@@ -573,9 +573,6 @@ def _alpha_batch_plan_expression(
         if isinstance(node, HostGroupByScopeOp):
             operator = node._alpha_op
             owner = operator.owner
-            if owner.trunc_start is not None or owner.trunc_end is not None:
-                memo[identity] = None
-                return None
             op, _, embedded_quantile = operator.op.partition(":")
             if op == "quantile":
                 if operator.quantile is not None or not embedded_quantile:
@@ -615,8 +612,22 @@ def _alpha_batch_plan_expression(
             if data is None:
                 memo[identity] = None
                 return None
+            truncation = []
+            for boundary in (owner.trunc_start, owner.trunc_end):
+                if boundary is None:
+                    truncation.append(None)
+                    continue
+                lowered = lower(boundary)
+                if not isinstance(lowered, AlphaConstExpr):
+                    memo[identity] = None
+                    return None
+                offset = float(lowered.value)
+                if not np.isfinite(offset) or not offset.is_integer():
+                    memo[identity] = None
+                    return None
+                truncation.append(lowered)
             alpha_owner = AlphaGroupByScopeExpr(
-                alpha_scope, data, owner.partition_semantics,
+                alpha_scope, data, owner.partition_semantics, *truncation,
             )
             result = AlphaGroupByScopeOp(operator.op, alpha_owner)
             memo[identity] = result
