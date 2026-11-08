@@ -32,7 +32,6 @@ from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnRef, ConstExpr
 from tools.factors.adapters.rolling_windows import WindowBarsExpr, _resolve_windows
 from tools.factors.adapters.host_rolling_op import HostRollingOp
-from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 
 
 @dataclass(eq=False)
@@ -419,28 +418,6 @@ class _PlanBuilder:
                 else:
                     result = self.add(('rolling:' if isinstance(expr, HostRollingOp) else 'scope:') + expr.op.removeprefix('rolling_'),
                                       children, params, grid=grid, signal=signal, columns=children[0].columns)
-        elif isinstance(expr, CrossSectionalExprAdapter):
-            children = [self.build(c) for c in expr.operands]
-            grid, signal = self.common(children)
-            categories = []
-            if expr.category is not None:
-                categories = [-1] * len(self.products)
-                for label_id, label in enumerate(expr.category.categories):
-                    for g, product in enumerate(self.products):
-                        if expr.category.is_in_category(label, product):
-                            categories[g] = label_id
-            priority = {p: i for i, p in enumerate(sorted(self.products, key=str))}
-            op = expr.op.removeprefix('cs_')
-            if expr.category is not None:
-                op = {
-                    'rank': 'group_rank', 'group_rank': 'group_rank',
-                    'zscore': 'group_zscore', 'group_zscore': 'group_zscore',
-                    'demean': 'group_demean', 'group_demean': 'group_demean',
-                }.get(op, op)
-            result = self.add('cross:' + op,
-                              [self.align(c, grid) for c in children], categories,
-                              [priority[p] for p in self.products], grid=grid, signal=signal,
-                              columns=('IC',) if expr.op in {'cs_corr', 'cs_spearman'} else self.products)
         elif isinstance(expr, (HostWhereOp, AlphaWhereOp)):
             result = self.point('where', [self.build(c) for c in expr.operands])
         elif type(expr) in {CompositeExprAdapter, AlphaCompositeExpr} and expr.op in POINTWISE_OPS:
@@ -509,42 +486,17 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
     if any(unsupported_plan_nodes(e, ctx) for e in expressions):
         return None
     builder = _PlanBuilder(ctx, expressions)
-    results: list[pd.DataFrame | None] = [None] * len(expressions)
-    planned_indices = []
-    for index, expression in enumerate(expressions):
-        if isinstance(expression, CrossSectionalExprAdapter) and expression.op in {
-            "cs_corr", "cs_spearman",
-        }:
-            left = builder.frames.get(expression.left._structural_key())
-            right = builder.frames.get(expression.right._structural_key())
-            if (
-                left is not None and right is not None
-                and (
-                    not len(left.columns.intersection(right.columns))
-                    or not len(left.index.intersection(right.index))
-                )
-            ):
-                # Preserve the public IC contract for disjoint source panels:
-                # the Rust kernel produces per-time NaN for an undefined
-                # correlation, while this input has no shared panel to index.
-                results[index] = pd.DataFrame(
-                    {"IC": pd.Series(dtype=float)}, index=left.index[:0],
-                )
-                continue
-        planned_indices.append(index)
-    if planned_indices:
-        outputs = [builder.build(expressions[index]) for index in planned_indices]
-        arrays = builder.plan.execute_panel(
-            builder.inputs, [ref.id for ref in outputs], len(builder.products),
+    outputs = [builder.build(expression) for expression in expressions]
+    arrays = builder.plan.execute_panel(
+        builder.inputs, [ref.id for ref in outputs], len(builder.products),
+    )
+    return [
+        pd.DataFrame(
+            np.asarray(values).reshape(len(ref.columns), len(ref.grid.index)).T,
+            index=ref.grid.index, columns=ref.columns,
         )
-        for index, values, ref in zip(planned_indices, arrays, outputs, strict=True):
-            results[index] = pd.DataFrame(
-                np.asarray(values).reshape(len(ref.columns), len(ref.grid.index)).T,
-                index=ref.grid.index, columns=ref.columns,
-            )
-    if any(result is None for result in results):
-        raise RuntimeError("Rust factor plan did not produce every requested output")
-    return [result for result in results if result is not None]
+        for values, ref in zip(arrays, outputs, strict=True)
+    ]
 
 
 def try_evaluate_rust_plan(expression: FactorExpr, ctx: EvaluateContext) -> pd.DataFrame | None:
@@ -597,8 +549,7 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp,
-                   CrossSectionalExprAdapter)
+_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp)
 
 
 def unsupported_plan_nodes(
