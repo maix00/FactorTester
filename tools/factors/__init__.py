@@ -1,23 +1,25 @@
 FACTOR_WORKSPACE = True
 
 if FACTOR_WORKSPACE:
-    from alpha.factor import FactorExpr
-    from tools.factors.expr import (
+    from alpha.factor import (
         CANDIDATE,
         CURRENT,
-        SMALL_VAL,
-        ConstExpr,
         ContinuousAdjustmentExpr,
-        ParamRef,
-        SignalAlign,
-        bar_distance,
-        bar_since,
-        adjust_column,
-        expr_max,
-        expr_min,
+        FactorExpr,
+    )
+    from tools.factors.host.adjustment import adjust_column
+    from tools.factors.host.bar_search import bar_distance, bar_since
+    from tools.factors.host.composite import expr_max, expr_min
+    from tools.factors.host.conditional import where
+    from tools.factors.host.refs import ConstExpr, ParamRef
+    from tools.factors.host.rolling.windows import interval_bars, window_bars
+    from tools.factors.host.scopes.lookback import (
         scope_bars,
         scope_session,
         scope_trading_day,
+    )
+    from tools.factors.host.signal_align import SignalAlign
+    from tools.factors.host.term_structure import (
         term_carry_annualized,
         term_contango,
         term_curvature,
@@ -27,10 +29,8 @@ if FACTOR_WORKSPACE:
         term_slope,
         term_slope_segment,
         term_spread,
-        where,
-        window_bars,
-        interval_bars,
     )
+    SMALL_VAL = ConstExpr(1e-10)
     from tools.factors.FactorFamily import FactorFamily
     from tools.factors.Factors import Factor
     from tools.factors.Parameters import (
