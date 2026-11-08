@@ -16,7 +16,7 @@ from alpha.factor import (
     POINTWISE_OPS, CompositeExpr as AlphaCompositeExpr,
     ConstExpr as AlphaConstExpr, ContinuousAdjustmentExpr,
     MatchValueRef, RollingOp as AlphaRollingOp,
-    RollingPairOp as AlphaRollingPairOp, ShiftOp as AlphaShiftOp,
+    RollingPairOp as AlphaRollingPairOp,
     WhereOp as AlphaWhereOp,
 )
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
@@ -34,7 +34,6 @@ from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnRef, ConstExpr
 from tools.factors.adapters.rolling_windows import WindowBarsExpr, IntervalBarsExpr, _resolve_windows
 from tools.factors.adapters.host_rolling_op import HostRollingOp
-from tools.factors.adapters.shift import ShiftOp as HostShiftOp
 from tools.factors.adapters.groupby_scope import GroupByScopeOp
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.adapters.bar_search import ScopeLengthDefault
@@ -522,40 +521,6 @@ class _PlanBuilder:
                               [self.align(c, grid) for c in children], categories,
                               [priority[p] for p in self.products], grid=grid, signal=signal,
                               columns=('IC',) if expr.op in {'cs_corr', 'cs_spearman'} else self.products)
-        elif isinstance(expr, (HostShiftOp, AlphaShiftOp)):
-            child = self.build(expr.operand)
-            period_value = expr.periods.value
-            window_products = [product for product in self.products if product in child.columns]
-            common, common_periods, product_periods = _resolve_windows(
-                period_value, self.ctx.freq, window_products,
-                allow_zero=True, allow_negative=True,
-            )
-            if common and common_periods >= 0:
-                result = self.add('shift', [child], [common_periods], grid=child.grid,
-                                  signal=child.signal, columns=child.columns)
-            else:
-                rows = len(child.grid.index)
-                width = len(child.columns)
-                mapping = np.full((width, rows), -1, dtype=np.int64)
-                if width == len(self.products):
-                    observed = self.observed[:, child.grid.positions]
-                elif common:
-                    observed = np.ones((width, rows), dtype=np.uint8)
-                else:
-                    raise ValueError('product-specific shift requires the full product axis')
-                for lane in range(width):
-                    product = child.columns[lane]
-                    periods = common_periods if common else product_periods[product]
-                    source_rows = np.flatnonzero(observed[lane])
-                    target_ordinals = np.arange(len(source_rows), dtype=np.int64)
-                    source_ordinals = target_ordinals - int(periods)
-                    valid = (source_ordinals >= 0) & (source_ordinals < len(source_rows))
-                    target_rows = source_rows[valid]
-                    mapping[lane, target_rows] = source_rows[source_ordinals[valid]]
-                result = self.add(
-                    'reindex', [child], indices=mapping.reshape(-1).tolist(),
-                    grid=child.grid, signal=child.signal, columns=child.columns,
-                )
         elif isinstance(expr, (HostWhereOp, AlphaWhereOp)):
             result = self.point('where', [self.build(c) for c in expr.operands])
         elif type(expr) in {CompositeExprAdapter, AlphaCompositeExpr} and expr.op in POINTWISE_OPS:
@@ -698,7 +663,7 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp, HostShiftOp, AlphaShiftOp,
+_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp,
                    GroupByScopeOp, AlphaGroupByScopeOp, AlphaBarSinceExpr, AlphaMatchBarDistanceExpr, CrossSectionalExprAdapter,
                    MatchValueRef, ScopeLengthDefault)
 

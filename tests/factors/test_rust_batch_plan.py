@@ -310,11 +310,19 @@ def test_batch_and_incremental_plans_share_node_identity():
     assert batch_keys == streaming_keys
 
 
-def test_plan_supports_unary_and_shift_nodes():
+def test_plan_supports_unary_and_shift_nodes(monkeypatch):
     values = np.linspace(1.0, 100.0, 200)
     close = ColumnRef(DataColumn.CLOSE)
     shifted = close.shift(3)
     negated = close.rolling(10).semantics(min_periods=1).mean().neg()
+
+    def reject_legacy_builder(*args, **kwargs):
+        raise AssertionError("shift entered the legacy batch builder")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_legacy_builder,
+    )
     outputs = evaluate_rust_plan([shifted, negated], _ctx(values))
     assert outputs is not None
     assert np.isnan(outputs[0]['A'].to_numpy()[:3]).all()
