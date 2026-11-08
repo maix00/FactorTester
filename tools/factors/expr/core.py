@@ -358,12 +358,20 @@ def _alpha_batch_plan_expression(
             return result
 
         if isinstance(node, HostShiftOp):
-            if ctx is None:
-                memo[identity] = None
-                return None
             period = node.periods
             if isinstance(period, ConstExpr):
                 period = period.value
+            # Integer shifts are already source-independent.  Keep them
+            # lowerable while serializing a bridge plan without an evaluation
+            # context, including when nested under SignalAlign/bar-distance.
+            if ctx is None:
+                if isinstance(period, (int, np.integer)) and not isinstance(period, bool):
+                    data = lower(node.operand)
+                    result = None if data is None else AlphaShiftOp(int(period), data)
+                    memo[identity] = result
+                    return result
+                memo[identity] = None
+                return None
             try:
                 common, common_periods, periods = _resolve_windows(
                     period, ctx.freq, ctx.products,
