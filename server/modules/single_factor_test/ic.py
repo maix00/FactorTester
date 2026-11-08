@@ -470,7 +470,6 @@ def _compute_ic_groups(
     # sizing and evaluation; progress reporting must not rebuild the factor DAG.
     from collections import defaultdict
     batch_partitions: Dict[str, list[tuple[tuple, List[Factor], Factor, Any, Any | None]]] = defaultdict(list)
-    fallback_items: list[tuple[tuple, List[Factor], Factor, Any | None]] = []
     pending_roots: dict[int, Factor] = {}
 
     def _cleanup_preserving_active_failure(cleanup: Any) -> None:
@@ -505,17 +504,18 @@ def _compute_ic_groups(
             _check_cancelled()
             ic_factor, source_freq = build_ic_factor(param_payloads[key], factor_list)
             pending_roots[id(ic_factor)] = ic_factor
+            if source_freq is None:
+                from tools.factors.evaluation.source_frequency import resolve_source_frequency
+
+                if not factor_list:
+                    raise ValueError("IC factor has no source factor for frequency resolution")
+                source_freq = resolve_source_frequency(factor_list[0], tester.products)
             temporal_support = _temporal_support_for_payload(
                 param_payloads[key], factor_list,
             )
-            if source_freq is None:
-                fallback_items.append(
-                    (key, factor_list, ic_factor, temporal_support),
-                )
-            else:
-                batch_partitions[source_freq.name].append(
-                    (key, factor_list, ic_factor, source_freq, temporal_support),
-                )
+            batch_partitions[source_freq.name].append(
+                (key, factor_list, ic_factor, source_freq, temporal_support),
+            )
 
         # ── node-level 进度统计 ──
         if emitter is not None:
@@ -533,19 +533,12 @@ def _compute_ic_groups(
                         for item in partition[offset:offset + batch_size]
                         if hasattr(item[2], '_expr')
                     ])
-            total_nodes += sum(
-                count_evaluation_nodes([item[2]])
-                for item in fallback_items
-                if hasattr(item[2], '_expr')
-            )
             setup_progress(total_nodes, lambda c, t: emitter.emit_progress(c, t, 'eval'))
             emitter.emit_start(total=total_nodes, groups=total_groups, phase='init')
 
         # All roots in one source-frequency partition share the same products,
         # run window and preload.  Evaluate them serially inside a batch so
         # structurally identical FE subtrees can use one run-scoped cache.
-        # Roots without an explicit source frequency retain the old isolated
-        # path because their compatible context cannot be asserted safely.
         from tools.factors.evaluation import (
             evaluate_factors,
             prepare_evaluation_batch,
@@ -580,17 +573,11 @@ def _compute_ic_groups(
             # projection prevents one DataHub projection per root's column set.
             # The explicit release in the partition ``finally`` bounds the
             # lifetime of this one superset panel.
-            # Lightweight/unit-test callers may use sentinel product objects
-            # and monkeypatch ``evaluate_factors``.  Keep that legacy seam
-            # intact; real Product instances always expose the frequency
-            # contract and take the reusable preparation path.
-            prepared = None
-            if all(hasattr(product, "list_available_freqs") for product in tester.products):
-                prepared = prepare_evaluation_batch(
-                    [item[2] for item in partition],
-                    products=tester.products,
-                    **evaluate_kwargs,
-                )
+            prepared = prepare_evaluation_batch(
+                [item[2] for item in partition],
+                products=tester.products,
+                **evaluate_kwargs,
+            )
             try:
                 batch_size = _evaluation_batch_size(
                     partition[0][3], partition_size=len(partition),
@@ -600,14 +587,11 @@ def _compute_ic_groups(
                     chunk = partition[offset:offset + batch_size]
                     roots = [item[2] for item in chunk]
                     try:
-                        if prepared is None:
-                            evaluate_factors(roots, products=tester.products, intermediates=("FE","RE"), **evaluate_kwargs)
-                        else:
-                            evaluate_factors(
-                                roots, products=tester.products, prepared=prepared,
-                                intermediates=("FE","RE"),
-                                **evaluate_kwargs,
-                            )
+                        evaluate_factors(
+                            roots, products=tester.products, prepared=prepared,
+                            intermediates=("FE","RE"),
+                            **evaluate_kwargs,
+                        )
                         for key, factor_list, ic_factor, _source_freq, temporal_support in chunk:
                             result = collect_ic_result(tester, ic_factor, factor_list)
                             if temporal_support is not None:
@@ -641,56 +625,14 @@ def _compute_ic_groups(
                     # derive the next slice.
                     del roots, chunk
             finally:
-                if prepared is not None:
-                    prepared_batch = prepared
-                    try:
-                        _cleanup_preserving_active_failure(
-                            lambda: release_evaluation_batch(prepared_batch),
-                        )
-                    finally:
-                        del prepared
+                prepared_batch = prepared
+                try:
+                    _cleanup_preserving_active_failure(
+                        lambda: release_evaluation_batch(prepared_batch),
+                    )
+                finally:
+                    del prepared
 
-        # This branch is expected only for legacy factors that do not declare
-        # a source frequency.  Evaluate the prebuilt root directly so progress
-        # sizing and execution still share one DAG construction.
-        for key, factor_list, ic_factor, temporal_support in fallback_items:
-            _check_cancelled()
-            try:
-                evaluate_kwargs: Dict[str, Any] = {
-                    "freq": None,
-                    "start_dt": tester.start_dt,
-                    "end_dt": ic_evaluation_end_dt(tester, temporal_support),
-                }
-                fallback_warmup = _effective_ic_warmup(
-                    (temporal_support,),
-                    mode=warmup_mode,
-                    fixed_window=fixed_warmup_window,
-                )
-                if fallback_warmup is not None:
-                    evaluate_kwargs["warmup_window"] = fallback_warmup
-                ic_factor.evaluate(tester.products, **evaluate_kwargs)
-                expected_sign, expected_sign_source = (
-                    expected_sign_for_factor(factor_list[0])
-                    if factor_list else (None, None)
-                )
-                result = collect_ic_result(
-                    tester,
-                    ic_factor,
-                    factor_list,
-                    temporal_support=temporal_support,
-                    expected_sign=expected_sign,
-                    expected_sign_source=expected_sign_source,
-                )
-            finally:
-                _discard_owned_roots((ic_factor,))
-            group_done += 1
-            if emitter is not None:
-                emitter.emit_progress(group_done, total_groups, 'group_done')
-            _merge_ic_result(
-                state, key, result, tester, primary_ic_lag, primary_horizons,
-                all_products=all_products,
-                quantile_portfolio_config=quantile_portfolio_config,
-            )
     finally:
         # A build, progress setup, or prepared-batch failure may happen before a
         # chunk reaches its local cleanup.  Release every root still owned by
