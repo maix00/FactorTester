@@ -18,35 +18,16 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, ".")
-from tools.data.types import DataFreq
+from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr import EvaluateContext
-from tools.factors.expr.core import FactorExpr
 from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
 from tools.factors.adapters.lookback_scope import scope_bars, scope_trading_day
+from tools.factors.expr.leaf import ColumnRef
 from tools.factors.evaluation.timeline import PanelTimeline
 
 DAYS = 318
 BARS_PER_DAY = 255
 OPS = ("mean", "std", "min", "max", "argmax", "median")
-
-
-class _FrameInput(FactorExpr):
-    _rust_frame_input = True
-
-    def __init__(self, frame: pd.DataFrame) -> None:
-        self.frame = frame
-
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        return self.frame
-
-    def _structural_key(self) -> tuple:
-        return ("groupby-scope-benchmark-frame", id(self))
-
-    def _to_latex(self, subst=None) -> str:
-        return "X"
-
-    def _get_alias(self) -> str:
-        return "X"
 
 
 def build(products_n: int, seed: int = 5):
@@ -70,8 +51,15 @@ def build(products_n: int, seed: int = 5):
         observed_mask=frame.notna(),
         same_session=True,
     )
+    preloaded = {
+        (product, DataFreq.MIN1.name): frame[[product]].rename(
+            columns={product: DataColumn.CLOSE.name},
+        )
+        for product in products
+    }
     ctx = EvaluateContext(
-        products=products, freq=DataFreq.MIN1, cache={}, panel_timeline=timeline
+        products=products, freq=DataFreq.MIN1, cache={}, panel_timeline=timeline,
+        preloaded=preloaded,
     )
     return frame, ctx
 
@@ -81,7 +69,7 @@ def main():
     print(f"{'products':>8s} {'op':7s} {'scope':>12s} {'秒':>8s} {'每列每根 µs':>10s}")
     for products_n in (2, 8):
         frame, ctx = build(products_n)
-        data = _FrameInput(frame)
+        data = ColumnRef(DataColumn.CLOSE)
         rows = len(frame)
         for scope_name, scope in (("trading_day", scope_trading_day), ("bars(255)", lambda: scope_bars(255))):
             for op in OPS:

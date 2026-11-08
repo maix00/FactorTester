@@ -95,11 +95,6 @@ class _PlanBuilder:
             if isinstance(expr, ColumnRef):
                 self.frames[key] = expr._evaluate(ctx)
                 return
-            if (getattr(expr, '_rust_frame_input', False)
-                    and isinstance(getattr(expr, 'frame', None), pd.DataFrame)
-                    and not getattr(expr, '_operands', ())):
-                self.frames[key] = expr.frame
-                return
             if not isinstance(expr, AlphaTermStructureExpr):
                 for operand in getattr(expr, '_operands', ()):
                     collect_input_frames(operand)
@@ -429,9 +424,6 @@ class _PlanBuilder:
                 result = children[0]
                 for child in children[1:]:
                     result = self.point(op, [result, child])
-        elif key in self.frames and getattr(expr,'_rust_frame_input',False) and not getattr(expr,'_operands',()):
-            frame=self.frames[key].reindex(index=self.index,columns=self.products)
-            result=self.add('column',params=[self.input(frame.to_numpy(dtype=float).T)])
         else:
             raise TypeError(f'unsupported Rust plan node: {type(expr).__name__}')
         self.memo[key] = result

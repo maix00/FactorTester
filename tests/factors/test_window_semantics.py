@@ -16,31 +16,30 @@ def test_defaults_follow_upstream_full_window_nan_propagation():
     assert semantics.nan_policy is NanPolicy.PROPAGATE
 
 
-def test_partial_warmup_requires_an_explicit_minimum():
+def test_partial_warmup_requires_an_explicit_minimum(monkeypatch):
     import pandas as pd
 
-    from tools.data.types import DataFreq
+    from tools.data.types import DataColumn, DataFreq
     from tools.factors.expr.core import EvaluateContext
-    from tools.factors.expr.core import FactorExpr
     from tools.factors.expr.leaf import ConstExpr
+    from tools.factors.expr.leaf import ColumnRef
     from tools.factors.adapters.rolling_builder import RollingBuilderAdapter
 
-    class FrameInput(FactorExpr):
-        _rust_frame_input = True
+    def reject_legacy_builder(*args, **kwargs):
+        pytest.fail("rolling semantics used the legacy matrix planner")
 
-        def __init__(self, value):
-            self.frame = value
-
-        def _structural_key(self):
-            return ("FrameInput", id(self))
-
-        def _evaluate(self, _ctx):
-            return self.frame
-
-    frame = pd.DataFrame({"A": [1.0, 2.0, 3.0]})
-    context = EvaluateContext(products=["A"], freq=DataFreq.MIN1, cache={})
-    default = RollingBuilderAdapter(FrameInput(frame), ConstExpr(3)).mean().evaluate(ctx=context)
-    partial = RollingBuilderAdapter(FrameInput(frame), ConstExpr(3)).semantics(
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_legacy_builder,
+    )
+    frame = pd.DataFrame({DataColumn.CLOSE.name: [1.0, 2.0, 3.0]})
+    context = EvaluateContext(
+        products=["A"], freq=DataFreq.MIN1, cache={},
+        preloaded={("A", DataFreq.MIN1.name): frame},
+    )
+    close = ColumnRef(DataColumn.CLOSE)
+    default = RollingBuilderAdapter(close, ConstExpr(3)).mean().evaluate(ctx=context)
+    partial = RollingBuilderAdapter(close, ConstExpr(3)).semantics(
         min_periods=1,
     ).mean().evaluate(ctx=context)
 

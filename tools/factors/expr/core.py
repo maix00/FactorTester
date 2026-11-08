@@ -162,9 +162,14 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
                 minimum = minimum.value
             rolling_op = node.op.removeprefix("rolling_")
             expected_data = 2 if rolling_op in {"corr", "cov"} else 1
+            numeric_window = (
+                isinstance(window, (int, np.integer))
+                or isinstance(window, str)
+                and window.strip().lstrip("-").isdigit()
+            )
             if (
                 isinstance(window, bool)
-                or not isinstance(window, (int, np.integer))
+                or not numeric_window
                 or int(window) <= 0
                 or node._n_data != expected_data
                 or node.trunc_start is not None
@@ -255,6 +260,11 @@ def _alpha_batch_plan_expression(
             return int(value) if value > 0 else None
         if ctx is None:
             return None
+        # Preserve the public error for a numeric bar count without a
+        # resolved data frequency; it must not silently fall through to the
+        # removed matrix evaluator.
+        if isinstance(value, str) and value.strip().lstrip("-").isdigit() and ctx.freq is None:
+            _resolve_windows(value, ctx.freq, ctx.products)
         try:
             # Whole-day windows are calendar/session rolling, not a fixed
             # number of source bars; lower them to Alpha's session node below.
