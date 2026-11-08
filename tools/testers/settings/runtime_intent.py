@@ -21,6 +21,7 @@ _NORMALIZABLE_REASONS = frozenset({
     "local_only_group_value_ignored",
     "non_editable_value_ignored",
 })
+_RETIRED_LOCAL_ONLY_GROUP_FIELDS = frozenset({"engine"})
 
 
 def normalize_backtest_runtime_setting_intent(
@@ -94,7 +95,29 @@ def normalize_backtest_runtime_setting_intent(
         resolved,
         changes,
     )
+    _remove_retired_local_only_group_fields(all_items, group_ids, changes)
     return normalized, changes
+
+
+def _remove_retired_local_only_group_fields(
+    items: list[dict[str, Any]],
+    group_ids: list[str],
+    changes: list[dict[str, Any]],
+) -> None:
+    """Drop group overrides for settings retired from the public schema."""
+    for item, group_id in zip(items, group_ids):
+        for key in _RETIRED_LOCAL_ONLY_GROUP_FIELDS:
+            if key not in item:
+                continue
+            requested_value = item.pop(key)
+            changes.append({
+                "scope": "group",
+                "group_id": group_id,
+                "setting_key": key,
+                "requested_value": requested_value,
+                "applied_value": None,
+                "reason": "remove_ignored_local_only_override",
+            })
 
 
 def _fallbacks_for(resolved: dict[str, Any], key: str) -> list[dict[str, Any]]:

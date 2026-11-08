@@ -292,8 +292,9 @@ def test_setting_manifest_loads_tabs_before_tab_controls() -> None:
         "group_strategy", "cost", "order", "volume_capacity", "strategy_book", "margin",
         "accounting", "calendar",
     ]
-    assert index["defaults"]["engine"]["value"] == "native"
-    assert index["defaults"]["engine"]["execution_policy"] == "include"
+    assert "engine" not in index["defaults"]
+    assert "engine" not in index["field_contracts"]["settings"]
+    assert index["defaults"]["engine_mode"]["value"] == "auto"
     assert index["defaults"]["setting_template"]["execution_policy"] == (
         "authoring_only"
     )
@@ -311,7 +312,6 @@ def test_setting_manifest_loads_tabs_before_tab_controls() -> None:
     assert index["defaults"]["factor_role_bindings"]["serialization"]["visible_when"] == {
         "min_items": {"factor_candidates": 2},
     }
-    assert index["defaults"]["engine"]["tab_key"] == "engine"
     assert [section["key"] for section in index["settings_sections"]] == [
         "authoring", "scope", "portfolio", "execution", "risk", "inputs",
     ]
@@ -319,8 +319,6 @@ def test_setting_manifest_loads_tabs_before_tab_controls() -> None:
         tab["key"]: tab["section_key"]
         for tab in index["tab_lists"]["local-settings"]
     }["group_strategy"] == "portfolio"
-    assert index["defaults"]["engine"]["scope_policy"] == "local_only"
-    assert index["defaults"]["engine"]["chip_template"] == "引擎: {value}"
     assert index["defaults"]["engine_mode"]["scope_policy"] == "overridable"
     assert index["defaults"]["start_date"]["scope_policy"] == "overridable"
     assert index["defaults"]["start_date"]["label"] == "开始日期"
@@ -333,10 +331,6 @@ def test_setting_manifest_loads_tabs_before_tab_controls() -> None:
     assert index["defaults"]["equity_compute_live"]["label"] == "净值实时计算"
     assert index["defaults"]["equity_compute_live"]["module"] == "equity_curve"
     assert index["defaults"]["equity_compute_live"]["tab_key"] == "engine"
-    assert index["defaults"]["engine"]["value_descriptor"]["options"][0] == {
-        "value": "native",
-        "label": "Native 事件驱动回测工具",
-    }
     assert index["defaults"]["order_type"]["value"] == "market"
     assert index["defaults"]["matching_model"]["value"] == "auto"
     assert index["defaults"]["quantity_rounding_policy"]["value"] == "floor_to_lot"
@@ -346,7 +340,6 @@ def test_setting_manifest_loads_tabs_before_tab_controls() -> None:
     assert index["defaults"]["volatility_warmup"]["rules"]["visible_if"] == {
         "allocation_policy": ["inverse_volatility"],
     }
-    assert index["defaults"]["engine_mode"]["value"] == "auto"
     assert index["defaults"]["engine_mode"]["scope_policy"] == "overridable"
     assert index["defaults"]["force_close_before_expiry"]["value"] == "2d"
     assert index["defaults"]["rollover_policy"]["value"] == "date_before_expiry"
@@ -497,7 +490,7 @@ def test_setting_manifest_loads_tabs_before_tab_controls() -> None:
     assert run_input_chip["source_adapter"] == "run_inputs"
     assert run_input_chip["target_tab"] == "run_inputs"
     assert [setting["key"] for setting in engine_tab["settings"]] == [
-        "engine", "engine_mode", "counterparty_profile", "bar_open_visibility_delay",
+        "engine_mode", "counterparty_profile", "bar_open_visibility_delay",
         "bar_end_visibility_delay", "historical_field_policy", "equity_compute_live",
         "custom_product_fields",
     ]
@@ -957,27 +950,6 @@ def test_group_settings_override_local_values_for_each_combination() -> None:
     assert resolved["combination-b:group-1"]["rebalance_trigger"] == "on_factor_signal"
     assert resolved["combination-b:group-1"]["position_policy"] == "buy_and_hold"
     assert resolved["combination-a:group-1"]["initial_capital_major"] == 1_000_000.0
-
-
-def test_local_only_group_value_is_ignored_with_diagnostics() -> None:
-    application = backtest_setting_registry.get("group_test")
-
-    resolved = resolve_group_settings(
-        application,
-        local_values={"engine": "native"},
-        group_values={"group-1": {"engine": "backtrader"}},
-        group_ids=("group-1",),
-    )
-
-    assert resolved["group-1"]["engine"] == "native"
-    assert resolved["group-1"]["_setting_fallbacks"] == [{
-        "setting_key": "engine",
-        "module": "execution_engine",
-        "engine": "native",
-        "requested_value": "backtrader",
-        "applied_value": "native",
-        "reason": "local_only_group_value_ignored",
-    }]
 
 
 def test_numeric_setting_strings_are_normalized() -> None:

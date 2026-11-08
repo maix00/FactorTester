@@ -1,4 +1,4 @@
-"""EngineModule — owns the user-facing backtest engine selector."""
+"""Execution policy settings used by the Nautilus backtest runtime."""
 
 from __future__ import annotations
 
@@ -15,32 +15,12 @@ class EngineModule(ExecutableModule):
     key: ClassVar[str] = "execution_engine"
     label: ClassVar[str] = "执行引擎"
 
-    engine: ClassVar[FieldRef[str]] = FieldRef("engine")
     engine_mode: ClassVar[FieldRef[str]] = FieldRef("engine_mode")
     counterparty_profile: ClassVar[FieldRef[str | None]] = FieldRef("counterparty_profile")
     bar_open_visibility_delay: ClassVar[FieldRef[str]] = FieldRef("bar_open_visibility_delay")
     bar_end_visibility_delay: ClassVar[FieldRef[str]] = FieldRef("bar_end_visibility_delay")
 
     fields: ClassVar[dict[str, FieldDefinition]] = {
-        "engine": FieldDefinition(
-            public=True,
-            label="引擎",
-            default="native",
-            editor="select",
-            tab="engine",
-            scope_policy="local_only",
-            options=(
-                ("native", "Native 事件驱动回测工具"),
-                ("backtrader", "Backtrader 事件驱动回测工具"),
-                ("qlib", "Qlib 事件驱动回测工具"),
-                ("zipline", "Zipline 事件驱动回测工具"),
-                ("rqalpha", "RQAlpha 事件驱动回测工具"),
-            ),
-            chip_template="引擎: {value}",
-            tab_label="执行引擎",
-            tab_order=10,
-            tab_default_mount_points=("local-settings",),
-        ),
         "engine_mode": FieldDefinition(
             public=True,
             label="模式",
