@@ -122,6 +122,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
     from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
     from alpha.factor.plan import SessionRollingOp as AlphaSessionRollingOp
+    from alpha.factor.plan import ProductShiftOp as AlphaProductShiftOp
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
     from tools.factors.expr.leaf import ConstExpr as HostConstExpr
@@ -129,7 +130,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     supported = (
         AlphaColumnRef, AlphaConstExpr, AlphaCompositeExpr, AlphaShiftOp,
         AlphaWhereOp, AlphaRollingOp, AlphaRollingPairOp,
-        AlphaRollingDynamicOp, AlphaSessionRollingOp,
+        AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp,
         AlphaGroupByScopeOp,
         AlphaCrossSectionalExpr, AlphaSignalAlign, AlphaBarSinceExpr,
         AlphaMatchBarDistanceExpr, AlphaCategoryBoolRef,
@@ -191,14 +192,17 @@ def _alpha_batch_plan_expression(
     from alpha.factor.core import (
         RollingOp as AlphaRollingOp,
         RollingPairOp as AlphaRollingPairOp,
+        ShiftOp as AlphaShiftOp,
     )
     from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
     from alpha.factor.plan import SessionRollingOp as AlphaSessionRollingOp
+    from alpha.factor.plan import ProductShiftOp as AlphaProductShiftOp
     from alpha.factor.semantics import WindowSemantics
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
     from tools.factors.adapters.rolling_windows import WindowBarsExpr, _resolve_windows
+    from tools.factors.adapters.shift import ShiftOp as HostShiftOp
     from alpha.factor.scope import (
         BarCountScope as AlphaBarCountScope,
         GroupByScopeExpr as AlphaGroupByScopeExpr,
@@ -300,6 +304,37 @@ def _alpha_batch_plan_expression(
                 memo[identity] = None
                 return None
             result = lower(node.bundle_adjusted_data)
+            memo[identity] = result
+            return result
+
+        if isinstance(node, HostShiftOp):
+            if ctx is None:
+                memo[identity] = None
+                return None
+            period = node.periods
+            if isinstance(period, ConstExpr):
+                period = period.value
+            try:
+                common, common_periods, periods = _resolve_windows(
+                    period, ctx.freq, ctx.products,
+                    allow_zero=True, allow_negative=True,
+                )
+            except (AttributeError, TypeError, ValueError):
+                memo[identity] = None
+                return None
+            data = lower(node.operand)
+            if data is None:
+                memo[identity] = None
+                return None
+            if common:
+                result = AlphaShiftOp(int(common_periods), data)
+            else:
+                try:
+                    by_product = tuple(int(periods[product]) for product in ctx.products)
+                except (KeyError, TypeError, ValueError):
+                    memo[identity] = None
+                    return None
+                result = AlphaProductShiftOp(data, by_product)
             memo[identity] = result
             return result
 
