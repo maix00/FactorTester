@@ -14,31 +14,32 @@
 # =============================================================================
 from __future__ import annotations
 
-import json
 import threading
 import uuid
-import pandas as pd
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, cast
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, cast
 
-from tools.decorators import factor_workspace
-from tools.factors.Factors import Factor
+import pandas as pd
 from alpha.factor import CompositeExpr as AlphaCompositeExpr
-from tools.factors.host.composite import CompositeExprAdapter
+from alpha.factor.identity import parse_factor_alias, render_factor_alias
+
+from tools.data.types import DataFreq, UniqueNameObject
+from tools.decorators import factor_workspace
 from tools.factors.expr import (
     FactorExpr,
     SignalAlign,
 )
-from tools.data.types import DataFreq
+from tools.factors.Factors import Factor
+from tools.factors.host.composite import CompositeExprAdapter
 from tools.factors.Parameters import FactorFreqParam, ReverseParam
-from tools.data.types import UniqueNameObject
 from tools.parameters import Parameter
 from tools.parameters.Parameter import FactorParam
-
 
 if TYPE_CHECKING:
     pass
 
 from tools.factors.runtime_context import _active_user_prefix
+
 
 @factor_workspace
 class FactorFamily(UniqueNameObject, FactorExpr):
@@ -335,41 +336,12 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         若无参数则直接返回家族别名。
         """
         normalized = self._normalize_param_kwargs(**params)
-        ordered_keys = sorted(
-            (k for k in normalized.keys() if k in self.params_dict),
-            key=lambda k: (k.startswith('$'), type(self.params_dict[k]).__name__, self.params_dict[k].alias),
+        return render_factor_alias(
+            self.alias,
+            self.params_dict,
+            normalized,
+            factor_param_type=FactorParam,
         )
-
-        parts = []
-        for key in ordered_keys:
-            value = normalized[key]
-            param = self.params_dict[key]
-            # Native adjusted-column defaults are part of the stable CA/OA/HA/LA
-            # column identity. Include these parameters in aliases only when a
-            # caller changes their value; otherwise a default CA alias would
-            # expand into implementation details and break stored references.
-            if (
-                key in {
-                    "BundleAdjustedDataColumn",
-                    "ContinuousAdjustmentDirection",
-                    "ContinuousAdjustmentNumerator",
-                    "ContinuousAdjustmentDenominator",
-                    "ReuseBundleAdjustedData",
-                }
-                and value == param.default_value
-            ):
-                continue
-            val_alias = param._value_space.alias(value)
-            if val_alias:
-                if key == '$Rev':
-                    if val_alias == '1':
-                        parts.append(key)
-                elif isinstance(param, FactorParam):
-                    parts.append(f"{key}:[{val_alias}]")
-                else:
-                    parts.append(f"{key}:{val_alias}")
-        params_str = '|'.join(parts)
-        return f"{self.alias}|{params_str}" if params_str else self.alias
 
     def parse_alias(self, alias: str) -> dict[str, Any]:
         """Parse this family's canonical alias into normalized parameters.
@@ -378,100 +350,16 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         Nested ``FactorParam`` aliases may contain ``|`` inside ``[...]`` and
         therefore cannot be parsed with a plain string split.
         """
-        text = str(alias or "").strip()
-        if text == self.alias:
-            return {}
-        prefix = f"{self.alias}|"
-        if not text.startswith(prefix):
-            raise ValueError(f"Factor alias {text!r} does not belong to family {self.alias!r}")
-
-        parsed: dict[str, Any] = {}
-        legacy_bracketed: set[str] = set()
-        for part in self._split_alias_parts(text[len(prefix):]):
-            if ":" in part:
-                key, raw_value = part.split(":", 1)
-            else:
-                key, raw_value = part, "1"
-            if key not in self.params_dict:
-                raise ValueError(
-                    f"Unknown parameter {key!r} in factor alias {text!r}; "
-                    f"available: {list(self.params_dict)}"
-                )
-            if key in parsed:
-                raise ValueError(f"Duplicate parameter {key!r} in factor alias {text!r}")
-            param = self.params_dict[key]
-            if raw_value.startswith("[") and raw_value.endswith("]"):
-                raw_value = raw_value[1:-1]
-                if not isinstance(param, FactorParam):
-                    legacy_bracketed.add(key)
-            parsed[key] = self._value_from_alias(param, raw_value)
-
-        canonical = self.get_alias(**parsed)
-        accepted = {canonical}
-        if legacy_bracketed:
-            legacy = canonical
-            for key in legacy_bracketed:
-                alias = self.params_dict[key]._value_space.alias(parsed[key])
-                legacy = legacy.replace(
-                    f"|{key}:{alias}", f"|{key}:[{alias}]",
-                )
-            accepted.add(legacy)
-        if text not in accepted:
-            raise ValueError(f"Non-canonical factor alias {text!r}; expected {canonical!r}")
-        return parsed
+        return parse_factor_alias(
+            alias,
+            self.alias,
+            self.params_dict,
+            factor_param_type=FactorParam,
+        )
 
     def factor_from_alias(self, alias: str) -> Factor:
         """Create a one-off Factor from an alias without page/session storage."""
         return self.get_factor(**self.parse_alias(alias))
-
-    @staticmethod
-    def _split_alias_parts(text: str) -> list[str]:
-        parts: list[str] = []
-        start = 0
-        depth = 0
-        for index, char in enumerate(text):
-            if char == "[":
-                depth += 1
-            elif char == "]":
-                depth -= 1
-                if depth < 0:
-                    raise ValueError(f"Unbalanced brackets in factor alias parameters: {text!r}")
-            elif char == "|" and depth == 0:
-                if index > start:
-                    parts.append(text[start:index])
-                start = index + 1
-        if depth:
-            raise ValueError(f"Unbalanced brackets in factor alias parameters: {text!r}")
-        if start < len(text):
-            parts.append(text[start:])
-        return parts
-
-    @staticmethod
-    def _value_from_alias(param: Parameter, raw_value: str) -> Any:
-        candidates: list[Any] = [raw_value]
-        try:
-            decoded = json.loads(raw_value)
-        except (TypeError, ValueError, json.JSONDecodeError):
-            decoded = raw_value
-        if decoded != raw_value:
-            from tools.factors.expr import ConstExpr
-            if (
-                isinstance(param, FactorParam)
-                and isinstance(getattr(param, 'default_value', None), ConstExpr)
-            ):
-                candidates.insert(0, decoded)
-            else:
-                candidates.append(decoded)
-        candidates.extend(getattr(param, "_fin_values", ()))
-
-        for candidate in candidates:
-            try:
-                value = param._value_space.rectify(candidate)
-                if value in param and param._value_space.alias(value) == raw_value:
-                    return value
-            except (TypeError, ValueError):
-                continue
-        raise ValueError(f"Cannot parse value alias {raw_value!r} for parameter {param.alias!r}")
 
     @factor_workspace
     def get_factor(self, **kwargs) -> Factor:
