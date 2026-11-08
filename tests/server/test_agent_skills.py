@@ -676,20 +676,20 @@ def test_upload_short_body_is_rejected():
 
 def test_react_assistant_uses_only_the_explicit_compatibility_group():
     manifest = json.loads(
-        (REPO_ROOT / "static/vendor/legacy-web-compat/module-manifest.json").read_text(
+        (REPO_ROOT / "static/vendor/web-app/compat/module-manifest.json").read_text(
             encoding="utf-8",
         )
     )
     assistant = (REPO_ROOT / "web/app/src/components/agent-assistant.tsx").read_text(
         encoding="utf-8",
     )
-    chat = (REPO_ROOT / "static/vendor/legacy-web-compat/profile/agent-chat.js").read_text(
+    chat = (REPO_ROOT / "static/vendor/web-app/compat/profile/agent-chat.js").read_text(
         encoding="utf-8",
     )
-    adapter = (REPO_ROOT / "static/vendor/legacy-web-compat/profile/chatkit-adapter.js").read_text(
+    adapter = (REPO_ROOT / "static/vendor/web-app/compat/profile/chatkit-adapter.js").read_text(
         encoding="utf-8",
     )
-    loader = (REPO_ROOT / "static/vendor/legacy-web-compat/core/module-loader.js").read_text(
+    loader = (REPO_ROOT / "static/vendor/web-app/compat/core/module-loader.js").read_text(
         encoding="utf-8",
     )
 
@@ -699,4 +699,4 @@ def test_react_assistant_uses_only_the_explicit_compatibility_group():
     assert "/api/client/profile-skills?profile_id=" in chat
     assert "FTXpertTransport.create" in chat
     assert "/app-static/vendor/xpert-chatkit/xpert-chatkit.js" in adapter
-    assert 'return `/app-static/compat-static/${relative}${query}`' in loader
+    assert 'return `/app-static/compat/${relative}${query}`' in loader

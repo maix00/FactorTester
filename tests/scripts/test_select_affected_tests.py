@@ -194,8 +194,7 @@ def test_js_runner_change_checks_conda_playwright_module_resolution():
 
 def test_retired_frontend_and_app_assets_select_retirement_contract_tests():
     mode, targets = selector.select({
-        "server/manager/web/app/route-dispatch.js",
-        "server/manager/web/assets.py",
+        "server/manager/web_assets.py",
         "server/manager/http/core_get_routes.py",
         "server/manager/http/request_security.py",
         "static/vendor/web-app/compat/core/module-loader.js",
@@ -209,12 +208,12 @@ def test_retired_frontend_and_app_assets_select_retirement_contract_tests():
     }
 
 
-def test_legacy_web_compat_removals_select_asset_delivery_contracts():
+def test_compat_asset_removals_select_asset_delivery_contracts():
     assert selector.select({
-        "static/vendor/legacy-web-compat/core/icons.js",
+        "static/vendor/web-app/compat/core/icons.js",
     }) == (
         "SCOPED",
-        ["tests/server/test_asset_bundles.py", "tests/server/test_response_compression.py"],
+        ["tests/js/test_compat_module_loader.js", "tests/server/test_asset_bundles.py"],
     )
 
 

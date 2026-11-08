@@ -791,10 +791,6 @@ PREFIX_PATH_TESTS = {
         "tests/server/test_asset_bundles.py",
         "tests/release/test_configuration_editor_frontend.py",
     ),
-    "static/vendor/legacy-web-compat/": (
-        "tests/server/test_asset_bundles.py",
-        "tests/server/test_response_compression.py",
-    ),
     "server/services/versioning/": ("tests/server/test_versioning_revisions.py",),
 }
 FULL_PATHS = {

@@ -80,10 +80,10 @@ def test_only_react_and_explicit_compatibility_assets_are_readable():
         "vendor/web-app/loader.js",
         "vendor/web-app/desktop.js",
         "base.css",
-        "compat-static/core/module-loader.js",
-        "compat-static/core/shared-ui.js",
-        "compat-static/profile/agent-chat.js",
-        "compat-static/module-manifest.json",
+        "compat/core/module-loader.js",
+        "compat/core/shared-ui.js",
+        "compat/profile/agent-chat.js",
+        "compat/module-manifest.json",
         "vendor/chart-workbench/chart-workbench.js",
         "vendor/lightweight-charts/lightweight-charts.standalone.production.js",
         "vendor/xpert-chatkit/index.html",
@@ -127,7 +127,7 @@ def test_only_react_and_explicit_compatibility_assets_are_readable():
 
 
 def test_legacy_chat_compatibility_loads_only_the_shared_ui_core():
-    manifest, _content_type = web_app_static_file("compat-static/module-manifest.json")
+    manifest, _content_type = web_app_static_file("compat/module-manifest.json")
     value = json.loads(manifest)
     assert value["groups"]["core"] == ["core/shared-ui.js"]
     assert value["group_dependencies"]["profile-agent-chat"] == ["core"]
@@ -201,7 +201,7 @@ def test_react_shell_and_service_worker_remain_available():
 
 
 def test_react_compatibility_assets_use_only_the_app_static_path():
-    relative = "compat-static/core/module-loader.js"
+    relative = "compat/core/module-loader.js"
     body, content_type = web_app_static_file(relative)
     version = assets.web_app_asset_versions()[relative]
 
@@ -216,7 +216,7 @@ def test_react_compatibility_assets_use_only_the_app_static_path():
 
     handler = _Handler("")
     assert CoreGetRoutesMixin._get_entry_routes(
-        handler, urlparse(f"/compat-static/{relative.removeprefix('compat-static/')}")
+        handler, urlparse("/compat-static/core/module-loader.js")
     )
     assert handler.status == 404
     assert not handler.wfile.getvalue()

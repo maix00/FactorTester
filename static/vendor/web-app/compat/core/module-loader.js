@@ -8,12 +8,12 @@
     let version = "";
     try {
       const versions = JSON.parse(root?.dataset.trAssetVersions || "{}");
-      version = versions[`compat-static/${relative}`] || "";
+      version = versions[`compat/${relative}`] || "";
     } catch (_) {
       version = "";
     }
     const query = version ? `?v=${encodeURIComponent(version)}` : "";
-    return `/app-static/compat-static/${relative}${query}`;
+    return `/app-static/compat/${relative}${query}`;
   }
 
   function manifest() {

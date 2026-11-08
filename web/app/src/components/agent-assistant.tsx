@@ -193,7 +193,7 @@ function AgentAssistantContent({ open, onOpenChange, presentation = "drawer" }: 
       }
       if (!mountRef.current) throw new Error(t("assistant.mountUnavailable"));
 
-      if (!legacyRef.current.FTStaticLoader?.loadGroups) await loadScript("/app-static/compat-static/core/module-loader.js");
+      if (!legacyRef.current.FTStaticLoader?.loadGroups) await loadScript("/app-static/compat/core/module-loader.js");
       if (!legacyRef.current.FTStaticLoader?.loadGroups) throw new Error(t("assistant.loaderUnavailable"));
       await legacyRef.current.FTStaticLoader.loadGroups(["profile-agent-chat"]);
       if (!legacyRef.current.FTAgentChat?.render) throw new Error(t("assistant.chatUnavailable"));

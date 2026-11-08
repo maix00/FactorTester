@@ -9,9 +9,9 @@ test("shell and workers use per-file content identities without invalidating unc
  assert.equal(versionedAssetURL('/app-static/vendor/web-app/configuration-json-worker.js',{'vendor/web-app/configuration-json-worker.js':'worker'}),'/app-static/vendor/web-app/configuration-json-worker.js?v=worker');
 });
 test("asset versioning preserves explicit identities, other queries, and external URLs",()=>{
- assert.equal(versionedAssetURL('/app-static/compat-static/core/shared-ui.js?feature=1#part',{'compat-static/core/shared-ui.js':'shared'}),'/app-static/compat-static/core/shared-ui.js?feature=1&v=shared#part');
- assert.equal(versionedAssetURL('/app-static/compat-static/core/shared-ui.js?v=frozen',{}),'/app-static/compat-static/core/shared-ui.js?v=frozen');
- assert.equal(versionedAssetURL('/compat-static/core/shared-ui.js',{'compat-static/core/shared-ui.js':'shared'}),'/compat-static/core/shared-ui.js');
+ assert.equal(versionedAssetURL('/app-static/compat/core/shared-ui.js?feature=1#part',{'compat/core/shared-ui.js':'shared'}),'/app-static/compat/core/shared-ui.js?feature=1&v=shared#part');
+ assert.equal(versionedAssetURL('/app-static/compat/core/shared-ui.js?v=frozen',{}),'/app-static/compat/core/shared-ui.js?v=frozen');
+ assert.equal(versionedAssetURL('/compat/core/shared-ui.js',{'compat/core/shared-ui.js':'shared'}),'/compat/core/shared-ui.js');
  assert.equal(versionedAssetURL('https://external.invalid/file.js',{}),'https://external.invalid/file.js');
  assert.equal(versionedAssetURL('/app-static/vendor/web-app/unknown.js',{}),'/app-static/vendor/web-app/unknown.js');
 });
