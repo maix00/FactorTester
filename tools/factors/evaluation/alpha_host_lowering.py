@@ -641,18 +641,3 @@ def lower_alpha_host_expression(
         return result
 
     return lower(expression)
-
-
-def evaluate_alpha_host_plan(
-    expression: "FactorExpr", ctx: EvaluateContext,
-) -> pd.DataFrame | None:
-    """Run vendor-owned Rust semantics before the remaining host adapters."""
-    alpha_expression = lower_alpha_host_expression(expression, ctx)
-    if alpha_expression is None or not alpha_batch_plan_eligible(alpha_expression):
-        return None
-    from alpha.factor.compiler import compile_plan
-
-    planned = compile_plan(
-        [alpha_expression], alpha_batch_plan_context(ctx, [alpha_expression]),
-    )
-    return None if planned is None else planned[0]

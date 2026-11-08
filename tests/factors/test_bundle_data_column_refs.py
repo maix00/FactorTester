@@ -263,11 +263,9 @@ def test_generate_main_default_matches_source_metadata_including_ratio_selectors
 
 
 def test_source_bound_factor_requires_alpha_plan_without_python_math_fallback(monkeypatch):
-    from tools.factors.evaluation import alpha_host_lowering
     from tools.factors.evaluation import alpha_batch_plan as rust_plan
 
     expression = ColumnRef(_column_ref()).rolling(3).mean()
-    monkeypatch.setattr(alpha_host_lowering, "evaluate_alpha_host_plan", lambda *_args: None)
     monkeypatch.setattr(rust_plan, "try_evaluate_alpha_batch_plan", lambda *_args: None)
     assert not hasattr(rust_plan, "_PlanBuilder")
     ctx = EvaluateContext(

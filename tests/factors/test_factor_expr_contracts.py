@@ -163,12 +163,17 @@ def test_factor_expr_batch_evaluation_uses_alpha_rust_plan_first(monkeypatch):
     )
     expression = ColumnRef(DataColumn.CLOSE) + 1.0
 
-    monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan.try_evaluate_alpha_batch_plan",
-        lambda *args, **kwargs: pytest.fail("host batch compiler was used"),
-    )
+    from alpha.factor.compiler import compile_plan as alpha_compile_plan
+    compile_calls = []
+
+    def compile_once(*args, **kwargs):
+        compile_calls.append(None)
+        return alpha_compile_plan(*args, **kwargs)
+
+    monkeypatch.setattr("alpha.factor.compiler.compile_plan", compile_once)
     result = expression.evaluate(ctx=context)
 
+    assert len(compile_calls) == 1
     pd.testing.assert_frame_equal(
         result,
         pd.DataFrame({product: [11.0, 12.0, 13.0]}, index=index),
@@ -187,12 +192,17 @@ def test_fixed_window_operator_uses_alpha_rust_plan_without_host_fallback(monkey
     )
     expression = ColumnRef(DataColumn.CLOSE).rolling(3).mean()
 
-    monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan.try_evaluate_alpha_batch_plan",
-        lambda *args, **kwargs: pytest.fail("host batch compiler was used"),
-    )
+    from alpha.factor.compiler import compile_plan as alpha_compile_plan
+    compile_calls = []
+
+    def compile_once(*args, **kwargs):
+        compile_calls.append(None)
+        return alpha_compile_plan(*args, **kwargs)
+
+    monkeypatch.setattr("alpha.factor.compiler.compile_plan", compile_once)
     result = expression.evaluate(ctx=context)
 
+    assert len(compile_calls) == 1
     np.testing.assert_allclose(
         result[product].to_numpy(), [np.nan, np.nan, 2.0, 3.0],
         equal_nan=True,

@@ -126,10 +126,6 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
             try_evaluate_alpha_batch_plan,
             unsupported_alpha_plan_nodes,
         )
-        from tools.factors.evaluation.alpha_host_lowering import (
-            evaluate_alpha_host_plan,
-        )
-
         if isinstance(self, ParamRef):
             result = self.resolve().evaluate(ctx=ctx)
         elif isinstance(self, MatchValueRef):
@@ -137,9 +133,7 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
                 f"{self.kind.upper()} is only valid inside FactorExpr.bar_distance condition"
             )
         else:
-            planned = evaluate_alpha_host_plan(self, ctx)
-            if planned is None:
-                planned = try_evaluate_alpha_batch_plan(self, ctx)
+            planned = try_evaluate_alpha_batch_plan(self, ctx)
             if planned is not None:
                 result = planned
             elif isinstance(self, ColumnRef):
