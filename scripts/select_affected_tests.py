@@ -506,7 +506,7 @@ FACTOR_PLAN_TESTS = (
     "tests/server/test_nautilus_bridge_factor_stream.py",
 )
 for _path in (
-    "tools/factors/alpha_plan.py",
+    "tools/factors/evaluation/alpha_plan_spec.py",
     "tools/factors/FactorExpr.py",
     "tools/factors/__init__.py",
     "tools/factors/expr/__init__.py",
@@ -735,7 +735,7 @@ for _path in (
 for _path in ("apple/Sources/Networking/ManagerSessionTokenStore.swift",
               "tests/fixtures/manager_session_token_isolation.swift"):
     EXACT_PATH_TESTS[_path] = ("tests/release/test_manager_session_token_isolation.py",)
-EXACT_PATH_TESTS["tools/factors/alpha_plan.py"] = (*FACTOR_PLAN_TESTS,"tests/server/test_nautilus_strategy_runspec.py")
+EXACT_PATH_TESTS["tools/factors/evaluation/alpha_plan_spec.py"] = (*FACTOR_PLAN_TESTS,"tests/server/test_nautilus_strategy_runspec.py")
 EXACT_PATH_TESTS[".gitmodules"] = ("tests/scripts/test_nautilus_extension_build.py",)
 EXACT_PATH_TESTS["scripts/test_alpha_nautilus_adapter.py"] = ("tests/scripts/test_nautilus_extension_build.py",)
 EXACT_PATH_TESTS["tests/factors/test_bar_counts.py"] = ("tests/factors/test_bar_counts.py",)
