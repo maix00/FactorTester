@@ -51,8 +51,7 @@ def test_preview_requires_login_and_reflects_runner_readiness(monkeypatch):
         }}}}},
     }
     assert client.post("/api/nautilus/config/preview", json=body).status_code == 401
-    with client.session_transaction() as session:
-        session["username"] = "tester"
+    monkeypatch.setattr(workbench, "current_user", lambda: "tester")
     response = client.post("/api/nautilus/config/preview", json=body)
     assert response.status_code == 200
     assert response.json["ready"] is False
@@ -75,9 +74,8 @@ def test_preview_does_not_add_unconditional_runner_blocker(monkeypatch):
         "compile_frozen_execution_plan",
         lambda *args, **kwargs: SimpleNamespace(manifest=lambda: {"engine": "nautilus_trader"}),
     )
+    monkeypatch.setattr(workbench, "current_user", lambda: "tester")
     client = _client()
-    with client.session_transaction() as session:
-        session["username"] = "tester"
     response = client.post("/api/nautilus/config/preview", json={
         "analysis_kind": "backtest",
         "configuration": {"analyses": {"backtest": {"execution": {

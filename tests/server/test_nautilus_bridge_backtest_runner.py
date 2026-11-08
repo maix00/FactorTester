@@ -29,10 +29,21 @@ def _real_catalog(tmp_path, code="T", month="2403", count=8, *, batch_bars=3):
         pytest.skip("read-only local T/TL source unavailable")
     original = list(islice(iter_minute_bars(source, batch_size=max(4, batch_bars)), count))
     assert len(original) == count
+    prices = (
+        value
+        for bar in original
+        for value in (bar.open, bar.high, bar.low, bar.close)
+    )
+    price_precision = max(
+        max(0, -value.normalize().as_tuple().exponent)
+        for value in prices
+    )
     spec = FuturesContractSpec(
         instrument_code=f"{code}{month}", venue="CFFEX", underlying=code,
-        price_increment=Decimal("0.005" if code == "T" else "0.01"),
-        price_precision=3 if code == "T" else 2,
+        # This synthetic execution probe only needs a valid Decimal grid for
+        # the source bars. Its metadata is not exchange tick-size authority.
+        price_increment=Decimal(1).scaleb(-price_precision),
+        price_precision=price_precision,
         multiplier=Decimal("10000"), currency="CNY",
         activation_ns=1, expiration_ns=2_000_000_000_000_000_000,
         margin_init=Decimal("0.02"), margin_maint=Decimal("0.02"),

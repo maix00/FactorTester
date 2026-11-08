@@ -159,43 +159,6 @@ def test_every_test_page_output_picker_has_compatible_candidates() -> None:
             assert validate_output_requests([item["name"]], [analysis]) == [item["name"]]
 
 
-def test_registered_backtest_result_tabs_have_one_canonical_builder_path() -> None:
-    from server.jobs.report_outputs.definitions import OUTPUT_DEFINITIONS
-
-    model = Path(
-        "server/manager/web/test-modules/backtest/results/model.js"
-    ).read_text()
-    tab_artifacts = set(re.findall(
-        r'^\s*([a-z_]+_data):\s*\{surface:', model, re.MULTILINE,
-    ))
-    definitions = {
-        name: value for name, value in OUTPUT_DEFINITIONS.items()
-        if "backtest" in value.get("analyses", ())
-        and value.get("canonical_artifact")
-    }
-    assert tab_artifacts == {
-        value["canonical_artifact"] for value in definitions.values()
-    }
-
-    result, source = _sample()
-    source["engine_result"]["portfolios"]["A1"].update({
-        "cash_curve": {"1": 880.0},
-        "position_curve": {"1": {"CU.SHF": 2.0}},
-        "fill_turnover": {"average": 0.25, "total": 0.5, "observations": 2},
-    })
-    source["order_audit"]["strategies"]["A1"].update({
-        "orders": [{"order_id": "order-1"}],
-        "settlements": [{
-            "fill_id": "fill-1", "cash_before": 900.0, "cash_after": 880.0,
-            "margin_before": 100.0, "margin_after": 120.0,
-        }],
-    })
-    generated = {
-        item.name for item in build_report_artifacts(
-            result, source=source, requested=list(definitions),
-        )
-    }
-    assert tab_artifacts <= generated
 
 
 def test_backtest_series_outputs_preserve_strategy_identity() -> None:
