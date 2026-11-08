@@ -111,7 +111,7 @@ def test_adjustment_operator_stays_nested_when_used_as_a_column_parameter():
         ColumnRef(_column_ref()), {**policy, "price_basis": "vwap"},
     )._structural_key()
     assert any(
-        "historical matrix planner cannot execute Alpha adjustment" in blocker
+        "Alpha batch plan cannot execute this adjustment expression" in blocker
         for blocker in unsupported_plan_nodes(resolved)
     )
     with pytest.raises(ValueError, match="requires the Nautilus native data engine"):
@@ -140,6 +140,41 @@ def test_rust_plan_resolves_exact_bundle_column_as_an_input_frame():
     np.testing.assert_allclose(
         result["A"].to_numpy(), pd.Series(values).rolling(3, min_periods=1).mean(),
     )
+
+
+def test_alpha_plan_unions_bundle_sources_across_nodes_with_native_timeline():
+    from tools.factors.evaluation.timeline import build_panel_timeline
+
+    index = pd.date_range("2026-01-05 09:00", periods=4, freq="min")
+    first_ref = _column_ref()
+    second_ref = _column_ref(
+        authority="manager-b", installation_ref="install-b", node_id="node-b",
+        bundle_id="Remote", member_id="RemoteFuturesMIN1",
+    )
+    source_frames = {
+        first_ref: pd.DataFrame({"A": [10.0, 20.0]}, index=index[1:3]),
+        second_ref: pd.DataFrame({"A": [100.0, 200.0]}, index=index[2:4]),
+    }
+
+    class Source:
+        def resolve_data_column_ref(self, requested, *, context):
+            assert context.products == ("A",)
+            return source_frames[requested]
+
+    native = pd.DataFrame({DataColumn.CLOSE.name: [1.0, 2.0]}, index=index[:2])
+    preloaded = {("A", DataFreq.MIN1.name): native}
+    context = EvaluateContext(
+        products=("A",), freq=DataFreq.MIN1, source=Source(), cache={},
+        preloaded=preloaded,
+        panel_timeline=build_panel_timeline(("A",), DataFreq.MIN1, preloaded),
+    )
+    expression = ColumnRef(first_ref) + ColumnRef(second_ref)
+
+    result = expression.evaluate(ctx=context)
+
+    assert result.index.equals(index)
+    assert result["A"].iloc[2] == 120.0
+    assert result["A"].iloc[[0, 1, 3]].isna().all()
 
 
 def test_backtest_does_not_reuse_adjusted_bundle_column_by_default():
@@ -226,17 +261,19 @@ def test_generate_main_default_matches_source_metadata_including_ratio_selectors
     assert mismatched_plan["adjustment_operators"][0]["direction"] == "backward"
 
 
-def test_source_bound_factor_never_falls_back_to_python_math(monkeypatch):
+def test_source_bound_factor_requires_alpha_plan_without_python_math_fallback(monkeypatch):
+    from tools.factors.expr import core as factor_core
     from tools.factors.evaluation import rust_batch_plan as rust_plan
 
     expression = ColumnRef(_column_ref()).rolling(3).mean()
+    monkeypatch.setattr(factor_core, "_evaluate_alpha_batch_plan", lambda *_args: None)
     monkeypatch.setattr(rust_plan, "try_evaluate_rust_plan", lambda *_args: None)
-    monkeypatch.setattr(
-        type(expression), "_evaluate",
-        lambda *_args: pytest.fail("source-bound factor fell back to Python math"),
-    )
+    assert not hasattr(rust_plan, "_PlanBuilder")
     ctx = EvaluateContext(
-        products=("A",), freq=DataFreq.MIN1, source=SimpleNamespace(),
+        products=("A",), freq=DataFreq.MIN1,
+        source=SimpleNamespace(
+            resolve_data_column_ref=lambda *_args, **_kwargs: pd.DataFrame({"A": [1.0]}),
+        ),
         cache={}, preloaded={},
     )
 

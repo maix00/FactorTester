@@ -222,16 +222,20 @@ class ColumnRef(FactorExpr, AlphaColumnRef):
             )
 
         if isinstance(self.column, DataColumnRef):
+            cache = getattr(ctx, "cache", None)
+            cache_key = ("bundle-column-ref-input", self._structural_key())
+            result = cache.get(cache_key) if isinstance(cache, dict) else None
             source = getattr(ctx, "source", None)
             resolver = getattr(source, "resolve_data_column_ref", None)
-            if not callable(resolver):
+            if result is None and not callable(resolver):
                 raise ValueError(
                     "source-bound Bundle DataColumnRef requires a capability-backed "
                     "resolve_data_column_ref adapter for "
                     f"{self.column.installation_ref}/{self.column.member_id}/"
                     f"{self.column.column_key} on node {self.column.node_id}"
                 )
-            result = resolver(self.column, context=ctx)
+            if result is None:
+                result = resolver(self.column, context=ctx)
             if not isinstance(result, pd.DataFrame):
                 raise TypeError("Bundle data column adapter must return a DataFrame")
             missing = set(ctx.products) - set(result.columns)
@@ -240,6 +244,8 @@ class ColumnRef(FactorExpr, AlphaColumnRef):
                     "Bundle data column adapter omitted requested products: "
                     + ", ".join(map(str, sorted(missing, key=str)))
                 )
+            if isinstance(cache, dict):
+                cache[cache_key] = result
             return result.reindex(columns=list(ctx.products))
 
         from tools.data.views.ProductDataView import ProductDataView

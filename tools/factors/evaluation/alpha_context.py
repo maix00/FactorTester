@@ -118,10 +118,31 @@ def _curve_snapshots(product: Any, frame: pd.DataFrame, slots: int):
 def alpha_batch_inputs(ctx: Any, expressions: Iterable[Any]):
     """Return preloaded panels, timeline, and Alpha term-curve snapshots."""
     from alpha.factor.term import TermStructureExpr, term_plan_fields
+    from tools.data.types import DataColumnRef
+    from tools.factors.expr.leaf import ColumnRef
 
     preloaded = dict(ctx.preloaded or {})
+    graph = tuple(_expression_nodes(expressions))
+    bundle_columns = [
+        node for node in graph
+        if isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef)
+    ]
+    for node in bundle_columns:
+        frame = node._evaluate(ctx)
+        for product in ctx.products:
+            source_frame = frame[[product]]
+            key = (product, getattr(ctx.freq, "name", str(ctx.freq)))
+            existing_keys = [candidate for candidate in (product, key) if candidate in preloaded]
+            for existing_key in existing_keys or [key]:
+                existing = preloaded.get(existing_key)
+                if existing is None:
+                    preloaded[existing_key] = pd.DataFrame(index=source_frame.index)
+                elif not existing.index.equals(source_frame.index):
+                    index = existing.index.union(source_frame.index, sort=False)
+                    preloaded[existing_key] = existing.reindex(index=index)
+
     term_nodes = [
-        node for node in _expression_nodes(expressions)
+        node for node in graph
         if isinstance(node, TermStructureExpr)
         and term_plan_fields(node) is not None
     ]
@@ -142,11 +163,25 @@ def alpha_batch_inputs(ctx: Any, expressions: Iterable[Any]):
             preloaded.setdefault((product, getattr(ctx.freq, "name", str(ctx.freq))), frame)
             term_curves[product] = _curve_snapshots(product, frame, slots)
 
-    if timeline is None and preloaded:
-        from alpha.factor.timeline import build_timeline
+    if preloaded and (timeline is None or bundle_columns):
+        from tools.factors.evaluation.timeline import build_panel_timeline
 
-        timeline = build_timeline(
-            tuple(ctx.products), preloaded,
-            frequency=getattr(ctx.freq, "name", ctx.freq),
-        )
+        rebuilt = build_panel_timeline(tuple(ctx.products), ctx.freq, preloaded)
+        if timeline is None:
+            timeline = rebuilt
+        elif not timeline.index.equals(rebuilt.index):
+            from alpha.factor.timeline import from_observed
+
+            previous_days = pd.Series(
+                np.asarray(timeline.trading_days), index=timeline.index,
+            )
+            rebuilt_days = pd.Series(
+                np.asarray(rebuilt.trading_days), index=rebuilt.index,
+            )
+            trading_days = previous_days.reindex(rebuilt.index)
+            trading_days = trading_days.where(trading_days.notna(), rebuilt_days)
+            timeline = from_observed(
+                rebuilt.index, tuple(ctx.products), trading_days.to_numpy(),
+                rebuilt.observed, times=rebuilt.times_ns,
+            )
     return preloaded, timeline, term_curves
