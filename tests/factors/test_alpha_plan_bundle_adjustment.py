@@ -354,7 +354,7 @@ def test_adjustment_streams_do_not_alias_identical_tokens_from_two_nodes():
 
 def test_alpha_rust_adjustment_input_plan_supports_constant_factor_inputs():
     import numpy as np
-    from alpha.factor.adjustment import evaluate_adjustment_factor_plan
+    from alpha.factor.operators.adjustment import evaluate_adjustment_factor_plan
 
     plan = {
         "columns": [], "nodes": [{"kind": "const", "value": 2.5}],

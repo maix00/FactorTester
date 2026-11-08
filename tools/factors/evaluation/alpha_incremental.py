@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from .incremental import UnsupportedStreamingFactor
-from alpha.factor.adjustment import ContinuousAdjustmentExpr
+from alpha.factor.operators.adjustment import ContinuousAdjustmentExpr
 
 
 class UnsupportedByAlphaPlan(UnsupportedStreamingFactor):

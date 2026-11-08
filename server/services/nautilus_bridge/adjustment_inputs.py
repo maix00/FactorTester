@@ -147,7 +147,7 @@ def _load_panel(reader, reference, *, contract_uids, start, end, remaining_rows)
 
 def _evaluate_plan(definition, contract_uid, asof, panels, native_refs, product_ref):
     import numpy as np
-    from alpha.factor.adjustment import evaluate_adjustment_factor_plan
+    from alpha.factor.operators.adjustment import evaluate_adjustment_factor_plan
 
     plan = definition.get("plan")
     if not isinstance(plan, dict):

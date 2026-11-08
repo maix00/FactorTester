@@ -55,7 +55,7 @@ def alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         RollingPairOp as AlphaRollingPairOp,
     )
     from alpha.factor.scope import GroupByScopeOp as AlphaGroupByScopeOp
-    from alpha.factor.adjustment import ContinuousAdjustmentExpr
+    from alpha.factor.operators.adjustment import ContinuousAdjustmentExpr
     from alpha.factor.compiler import RollingDynamicOp as AlphaRollingDynamicOp
     from alpha.factor.compiler import SessionRollingOp as AlphaSessionRollingOp
     from alpha.factor.compiler import ProductShiftOp as AlphaProductShiftOp
@@ -158,7 +158,7 @@ def lower_alpha_host_expression(
     from alpha.factor.compiler import ProductValueOp as AlphaProductValueOp
     from alpha.factor.compiler import IntervalBarsOp as AlphaIntervalBarsOp
     from alpha.factor.semantics import WindowSemantics
-    from alpha.factor.adjustment import ContinuousAdjustmentExpr
+    from alpha.factor.operators.adjustment import ContinuousAdjustmentExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
     from tools.factors.adapters.rolling_windows import (

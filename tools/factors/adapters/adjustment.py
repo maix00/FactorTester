@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from alpha.factor import FactorExpr as AlphaFactorExpr
-from alpha.factor.adjustment import adjust_column as alpha_adjust_column
+from alpha.factor.operators.adjustment import adjust_column as alpha_adjust_column
 
 
 def _factor_or_column(value: Any) -> Any:

@@ -211,7 +211,7 @@ def _native_signal_bar_inputs(
     from nautilus_trader.model import (
         BarType, FuturesContract, InstrumentId, Symbol, Venue,
     )
-    from alpha.factor.adjustment import ContinuousAdjustmentOperator
+    from alpha.factor.operators.adjustment import ContinuousAdjustmentOperator
 
     operators = tuple(plan.get("adjustment_operators") or ())
     column_streams = tuple(plan.get("column_streams") or ())
@@ -914,7 +914,7 @@ def _required_adjustment_data_columns(
 
 def _required_adjustment_operators(expressions) -> tuple[dict[str, Any], ...]:
     """Freeze each Alpha-owned adjustment policy once across factor roots."""
-    from alpha.factor.adjustment import ContinuousAdjustmentOperator
+    from alpha.factor.operators.adjustment import ContinuousAdjustmentOperator
 
     operators: dict[str, dict[str, Any]] = {}
     for node in _walk_factor_nodes(expressions):
