@@ -1,12 +1,11 @@
-/** Keep unchanged lazy/editor assets on their own content identity. */
-export function versionedAssetURL(src: string, versions: Record<string,string>, legacyRevision = ""): string {
-  const prefix=src.startsWith("/app-static/")?"/app-static/":src.startsWith("/compat-static/")?"/compat-static/":"";
-  if (!prefix) return src;
+/** Resolve only React-owned assets through the single /app-static path. */
+export function versionedAssetURL(src: string, versions: Record<string,string>): string {
+  const prefix="/app-static/";
+  if (!src.startsWith(prefix)) return src;
   const url = new URL(src, "https://traderesearch.invalid");
   if (url.searchParams.has("v")) return src;
   const relative=url.pathname.slice(prefix.length);
-  const versionKey=prefix==="/compat-static/"?`compat-static/${relative}`:relative;
-  const version=versions[versionKey] || legacyRevision;
+  const version=versions[relative];
   if (!version) return src;
   url.searchParams.set("v",version);
   return url.pathname+url.search+url.hash;
@@ -14,7 +13,7 @@ export function versionedAssetURL(src: string, versions: Record<string,string>, 
 export function assetURL(src: string): string {
   const root=document.querySelector<HTMLElement>("[data-tr-web-app]");
   if(!root)return src;
-  try { return versionedAssetURL(src,JSON.parse(root.dataset.trAssetVersions || "{}"),root.dataset.trLegacyRevision); }
+  try { return versionedAssetURL(src,JSON.parse(root.dataset.trAssetVersions || "{}")); }
   catch { return src; }
 }
 
