@@ -129,6 +129,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     from alpha.factor.plan import ProductValueOp as AlphaProductValueOp
     from alpha.factor.plan import IntervalBarsOp as AlphaIntervalBarsOp
     from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
+    from alpha.factor.match import MatchValueRef as AlphaMatchValueRef
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
     from tools.factors.expr.leaf import ConstExpr as HostConstExpr
@@ -141,7 +142,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         AlphaGroupByScopeOp,
         AlphaCrossSectionalExpr, AlphaSignalAlign, AlphaBarSinceExpr,
         AlphaMatchBarDistanceExpr, AlphaCategoryBoolRef,
-        AlphaTermStructureExpr,
+        AlphaTermStructureExpr, AlphaMatchValueRef,
     )
     seen: set[int] = set()
 
@@ -150,6 +151,8 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         if identity in seen:
             return True
         seen.add(identity)
+        if getattr(node, "_alpha_dynamic_default", False):
+            return True
         if isinstance(node, HostRollingOp):
             window = node.window
             if isinstance(window, HostConstExpr):
