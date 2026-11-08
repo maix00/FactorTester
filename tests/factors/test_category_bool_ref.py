@@ -85,7 +85,7 @@ def test_category_label_selection_returns_category_boolean_factor_expr_leaf():
     assert sector["metal"]._get_alias() == "CAT_LeafResearchSector_metal"
 
 
-def test_category_membership_uses_shared_alpha_rust_plan(monkeypatch):
+def test_category_membership_uses_alpha_rust_plan_without_legacy_builder(monkeypatch):
     copper = _Product(name="CU.SHF")
     soybean = _Product(name="M.DCE")
     sector = Category.from_members(
@@ -97,22 +97,27 @@ def test_category_membership_uses_shared_alpha_rust_plan(monkeypatch):
 
     from tools.factors.evaluation import rust_batch_plan as rust_plan
 
-    planned = []
-    original = rust_plan.try_evaluate_rust_plan
+    def reject_legacy_builder(*_args, **_kwargs):
+        raise AssertionError("category membership entered the legacy matrix builder")
 
-    def observe_plan(expr, context):
-        planned.append(expr)
-        return original(expr, context)
-
-    monkeypatch.setattr(rust_plan, "try_evaluate_rust_plan", observe_plan)
-    result = expression.evaluate(
-        ctx=EvaluateContext(
-            products=[copper, soybean],
-            freq=DataFreq.MIN1,
-            cache={},
-            panel_timeline=_timeline([copper, soybean]),
-        )
+    monkeypatch.setattr(rust_plan, "_PlanBuilder", reject_legacy_builder)
+    context = EvaluateContext(
+        products=[copper, soybean],
+        freq=DataFreq.MIN1,
+        cache={},
+        panel_timeline=_timeline([copper, soybean]),
+    )
+    from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
+    from tools.factors.expr.core import (
+        _alpha_batch_plan_eligible,
+        _alpha_batch_plan_expression,
     )
 
-    assert planned == [expression]
+    lowered = _alpha_batch_plan_expression(expression, context)
+    assert isinstance(lowered, AlphaCategoryBoolRef)
+    assert _alpha_batch_plan_eligible(lowered)
+    result = expression.evaluate(
+        ctx=context,
+    )
+
     assert result.iloc[0].to_dict() == {copper: True, soybean: False}
