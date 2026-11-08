@@ -4,8 +4,8 @@ import pytest
 
 from alpha.factor import ROLLING_AGGREGATIONS, RollingOp, RollingPairOp
 from tools.data.types import DataColumn
-from tools.factors.adapters.host_rolling_op import HostRollingOp
-from tools.factors.adapters.rolling_builder import RollingBuilderAdapter
+from tools.factors.host.rolling.op import HostRollingOp
+from tools.factors.host.rolling.builder import RollingBuilderAdapter
 from tools.factors.expr import ColumnRef, ConstExpr
 
 

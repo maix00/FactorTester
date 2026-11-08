@@ -20,8 +20,8 @@ import pandas as pd
 sys.path.insert(0, ".")
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr import EvaluateContext
-from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
-from tools.factors.adapters.lookback_scope import scope_bars, scope_trading_day
+from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
+from tools.factors.host.scopes.lookback import scope_bars, scope_trading_day
 from tools.factors.expr.leaf import ColumnRef
 from tools.factors.evaluation.timeline import PanelTimeline
 

@@ -21,8 +21,8 @@ from alpha.factor.annotations import copy_annotation
 
 from tools.factors.expr.core import FactorExpr
 from tools.factors.expr.leaf import ConstExpr, _to_expr
-from tools.factors.adapters.host_rolling_op import HostRollingOp
-from tools.factors.adapters.rolling_windows import WindowBarsExpr
+from tools.factors.host.rolling.op import HostRollingOp
+from tools.factors.host.rolling.windows import WindowBarsExpr
 
 
 class RollingBuilderAdapter(FactorExpr):

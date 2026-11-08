@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, cast
 from tools.decorators import factor_workspace
 from tools.factors.Factors import Factor
 from alpha.factor import CompositeExpr as AlphaCompositeExpr
-from tools.factors.adapters.composite import CompositeExprAdapter
+from tools.factors.host.composite import CompositeExprAdapter
 from tools.factors.expr import (
     FactorExpr,
     SignalAlign,

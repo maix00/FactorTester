@@ -185,7 +185,7 @@ class ColumnRef(FactorExpr, AlphaColumnRef):
                 "continuous adjustment operator"
             )
         _raw, direction, numerator, denominator, bundle_adjusted_data, reuse_source_data = self._operands
-        from tools.factors.adapters.adjustment import adjust_column
+        from tools.factors.host.adjustment import adjust_column
 
         expression = adjust_column(
             ColumnRef(_NATIVE_ADJUSTED_RAW_COLUMNS[self.column]),

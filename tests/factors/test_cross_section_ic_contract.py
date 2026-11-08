@@ -3,8 +3,8 @@ from __future__ import annotations
 from typing import Any
 
 from tools.data.types import DataColumn
-from tools.factors.adapters.shift import ShiftOp
-from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
+from tools.factors.host.shift import ShiftOp
+from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.tester_calc.CrossSectionIC import CrossSectionIC
 from tools.factors.tester_calc.CrossSectionPearsonIC import CrossSectionPearsonIC
 from tools.factors.tester_calc.NextReturns import NextReturns

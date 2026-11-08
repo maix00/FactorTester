@@ -65,7 +65,7 @@ def shared_factor_plan_spec(
         # Native adjusted columns resolve to Alpha's adjustment operator here;
         # no host operator plan is needed for SignalAlign or its child.
         expression = expression.resolve()
-        from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
+        from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
         from tools.factors.expr.leaf import ConstExpr
 
         seen = set()
@@ -256,7 +256,7 @@ class _PlanView:
 def _lookback_contract(expressions, *, source_freq, products):
     from tools.data.types import DataFreq
     from tools.factors.lookback import LookbackContract, infer_lookback_contract
-    from tools.factors.adapters.rolling_windows import _resolve_windows
+    from tools.factors.host.rolling.windows import _resolve_windows
 
     frequency = None if source_freq is None else DataFreq(source_freq)
 

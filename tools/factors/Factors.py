@@ -35,7 +35,7 @@ from tools.decorators import factor_workspace
 from tools.data.types import DataFreq, UniqueNameObject
 from tools.products.Product import Product
 from alpha.factor import CompositeExpr as AlphaCompositeExpr
-from tools.factors.adapters.composite import CompositeExprAdapter
+from tools.factors.host.composite import CompositeExprAdapter
 from tools.factors.expr import FactorExpr, SignalAlign
 from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.factors.FactorRunResult import FactorRunResult

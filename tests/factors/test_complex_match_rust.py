@@ -88,7 +88,7 @@ def test_where_with_nested_signal_matches_every_prefix_and_incremental_core(miss
 
 
 def test_since_partition_resets_and_lookback_does_not_cross_barrier():
-    from tools.factors.adapters.bar_search import bar_since
+    from tools.factors.host.bar_search import bar_since
     index=pd.date_range('2026-01-01 09:01',periods=6,freq='min',name='MIN1')
     values=np.array([1.,0.,0.,0.,1.,0.])
     condition=CLOSE_RAW>0

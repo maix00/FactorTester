@@ -23,7 +23,7 @@ def test_partial_warmup_requires_an_explicit_minimum(monkeypatch):
     from tools.factors.expr.core import EvaluateContext
     from tools.factors.expr.leaf import ConstExpr
     from tools.factors.expr.leaf import ColumnRef
-    from tools.factors.adapters.rolling_builder import RollingBuilderAdapter
+    from tools.factors.host.rolling.builder import RollingBuilderAdapter
 
     def reject_legacy_builder(*args, **kwargs):
         pytest.fail("rolling semantics used the legacy matrix planner")
@@ -80,9 +80,9 @@ def test_rolling_operator_carries_semantics_in_its_structural_key():
 
 def test_groupby_scope_operator_carries_partition_semantics():
     from tools.data.types import DataColumn
-    from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
+    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
     from tools.factors.expr.leaf import ColumnRef
-    from tools.factors.adapters.lookback_scope import scope_bars
+    from tools.factors.host.scopes.lookback import scope_bars
 
     base = GroupByScopeExprAdapter(scope_bars(5), ColumnRef(DataColumn.CLOSE)).mean()
     partial = (
@@ -99,9 +99,9 @@ def test_groupby_scope_operator_carries_partition_semantics():
 
 def test_bar_search_operator_carries_nan_policy():
     from tools.data.types import DataColumn
-    from tools.factors.adapters.bar_search import bar_since
+    from tools.factors.host.bar_search import bar_since
     from tools.factors.expr.leaf import ColumnRef
-    from tools.factors.adapters.lookback_scope import scope_trading_day
+    from tools.factors.host.scopes.lookback import scope_trading_day
     from alpha.factor.semantics import NanPolicy
 
     condition = ColumnRef(DataColumn.CLOSE) > 0

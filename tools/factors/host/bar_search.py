@@ -14,7 +14,7 @@ from alpha.factor import (
 
 from tools.factors.expr.core import FactorExpr
 from tools.factors.expr.leaf import ConstExpr, _to_expr
-from tools.factors.adapters.lookback_scope import (
+from tools.factors.host.scopes.lookback import (
     BarCountScope,
     LookbackScope,
     SessionScope,

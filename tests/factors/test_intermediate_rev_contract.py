@@ -4,7 +4,7 @@ import pytest
 
 from tools.data.types import DataColumn
 from tools.factors import FactorFamily
-from tools.factors.adapters.composite import CompositeExprAdapter
+from tools.factors.host.composite import CompositeExprAdapter
 from tools.factors.expr import ColumnRef
 
 

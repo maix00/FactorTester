@@ -14,9 +14,9 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr import EvaluateContext
-from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
+from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
 from tools.factors.expr.leaf import ColumnRef, ConstExpr
-from tools.factors.adapters.lookback_scope import scope_bars, scope_trading_day
+from tools.factors.host.scopes.lookback import scope_bars, scope_trading_day
 from tools.factors.evaluation.timeline import PanelTimeline
 
 BARS_PER_DAY = 255

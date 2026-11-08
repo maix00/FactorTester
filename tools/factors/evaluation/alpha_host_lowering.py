@@ -64,9 +64,9 @@ def alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     from alpha.factor.compiler import IntervalBarsOp as AlphaIntervalBarsOp
     from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
     from alpha.factor.match import MatchValueRef as AlphaMatchValueRef
-    from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
-    from tools.factors.adapters.host_rolling_op import HostRollingOp
-    from tools.factors.adapters.rolling_windows import (
+    from tools.factors.host.scopes.groupby import GroupByScopeOp as HostGroupByScopeOp
+    from tools.factors.host.rolling.op import HostRollingOp
+    from tools.factors.host.rolling.windows import (
         IntervalBarsExpr as HostIntervalBarsExpr,
         WindowBarsExpr as HostWindowBarsExpr,
     )
@@ -159,12 +159,12 @@ def lower_alpha_host_expression(
     from alpha.factor.compiler import IntervalBarsOp as AlphaIntervalBarsOp
     from alpha.factor.semantics import WindowSemantics
     from alpha.factor.operators.adjustment import ContinuousAdjustmentExpr
-    from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
-    from tools.factors.adapters.host_rolling_op import HostRollingOp
-    from tools.factors.adapters.rolling_windows import (
+    from tools.factors.host.scopes.groupby import GroupByScopeOp as HostGroupByScopeOp
+    from tools.factors.host.rolling.op import HostRollingOp
+    from tools.factors.host.rolling.windows import (
         IntervalBarsExpr, WindowBarsExpr, _resolve_windows,
     )
-    from tools.factors.adapters.shift import ShiftOp as HostShiftOp
+    from tools.factors.host.shift import ShiftOp as HostShiftOp
     from alpha.factor.scope import (
         BarCountScope as AlphaBarCountScope,
         GroupByScopeExpr as AlphaGroupByScopeExpr,
@@ -174,7 +174,7 @@ def lower_alpha_host_expression(
         EventBoundaryScope as AlphaEventBoundaryScope,
         TradingDayScope as AlphaTradingDayScope,
     )
-    from tools.factors.adapters.lookback_scope import (
+    from tools.factors.host.scopes.lookback import (
         BarCountScope, SessionScope as HostSessionScope, TradingDayScope,
     )
     from tools.factors.expr.leaf import ConstExpr

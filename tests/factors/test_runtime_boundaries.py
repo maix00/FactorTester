@@ -5,9 +5,9 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.events import EventId
-from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
+from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
 from tools.factors.expr.leaf import ColumnRef
-from tools.factors.adapters.lookback_scope import scope_trading_day, scope_session
+from tools.factors.host.scopes.lookback import scope_trading_day, scope_session
 from tools.factors.evaluation.incremental import compile_incremental_factors
 
 

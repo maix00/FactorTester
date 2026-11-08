@@ -6,7 +6,7 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr import ColumnRef, ConstExpr, EvaluateContext
-from tools.factors.adapters.host_rolling_op import HostRollingOp
+from tools.factors.host.rolling.op import HostRollingOp
 
 
 @pytest.mark.parametrize(

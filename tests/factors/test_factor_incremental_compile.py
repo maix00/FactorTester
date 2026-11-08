@@ -27,8 +27,8 @@ from tools.factors.expr import (
     term_slope_segment,
     term_spread,
 )
-from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
-from tools.factors.adapters.host_rolling_op import HostRollingOp
+from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
+from tools.factors.host.rolling.op import HostRollingOp
 from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.parameters import WindowParam
 from tools.products.AdjustableTermStructure import (

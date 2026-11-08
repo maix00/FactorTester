@@ -11,16 +11,16 @@ if FACTOR_WORKSPACE:
     # ═════════════════════════════════════════════════════════════════════════
     from tools.data.types import DataColumn, DataFreq
 
-    from tools.factors.adapters.bar_search import bar_distance, bar_since
-    from tools.factors.adapters.composite import expr_max, expr_min
-    from tools.factors.adapters.conditional import where
+    from tools.factors.host.bar_search import bar_distance, bar_since
+    from tools.factors.host.composite import expr_max, expr_min
+    from tools.factors.host.conditional import where
     from .core import EvaluateContext, FactorExpr
     from .leaf import (
         CategoryBoolRef, ColumnRef, ConstExpr, ParamRef, _to_expr,
     )
     from alpha.factor import ContinuousAdjustmentExpr
-    from tools.factors.adapters.adjustment import adjust_column
-    from tools.factors.adapters.lookback_scope import (
+    from tools.factors.host.adjustment import adjust_column
+    from tools.factors.host.scopes.lookback import (
         BarCountScope,
         LookbackScope,
         SessionScope,
@@ -30,15 +30,15 @@ if FACTOR_WORKSPACE:
         scope_trading_day,
     )
     from alpha.factor import CANDIDATE, CURRENT, MatchValueRef
-    from tools.factors.adapters.rolling_builder import RollingBuilderAdapter
-    from tools.factors.adapters.rolling_windows import (
+    from tools.factors.host.rolling.builder import RollingBuilderAdapter
+    from tools.factors.host.rolling.windows import (
         WindowBarsExpr,
         _resolve_windows,
         window_bars,
         interval_bars,
     )
-    from tools.factors.adapters.signal_align import SignalAlign
-    from tools.factors.adapters.term_structure import (
+    from tools.factors.host.signal_align import SignalAlign
+    from tools.factors.host.term_structure import (
         term_carry_annualized,
         term_contango,
         term_curvature,

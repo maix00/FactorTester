@@ -14,8 +14,8 @@ from alpha.factor.scope import (
 
 from tools.factors.expr.core import FactorExpr
 from tools.factors.expr.leaf import _to_expr
-from tools.factors.adapters.lookback_scope import LookbackScope
-from tools.factors.adapters.alpha_operator import HostOperatorAdapter
+from tools.factors.host.scopes.lookback import LookbackScope
+from tools.factors.host.alpha_operator import HostOperatorAdapter
 
 
 class GroupByScopeExprAdapter(FactorExpr):
