@@ -28,7 +28,7 @@ from tools.testers.backtest.engines.native.ledger import Ledger, ledger_identity
 from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.registry import _ALL_MODULE_CLASSES
 from tools.testers.backtest.modules.strategy_book import StrategyBookSimple, materialize_strategy_book_store
-from tools.testers.settings.counterparty import (
+from tools.testers.backtest.counterparty import (
     CounterPartyProfile,
     counterparty_profile,
     resolve_counterparty_profiles_by_ledger,

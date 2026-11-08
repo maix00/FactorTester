@@ -11,7 +11,7 @@ from tools.testers.backtest.modules.market_data import _required_market_rule_fie
 from tools.testers.backtest.modules.market_data import _transaction_fee_source_for_state
 from tools.testers.backtest.modules.margin import MarginModule
 from tools.testers.backtest.modules.trading_rule import TradingRuleModule
-from tools.testers.settings.counterparty import (
+from tools.testers.backtest.counterparty import (
     CounterPartyProfile,
     apply_counterparty_profile_defaults,
     counterparty_profile,

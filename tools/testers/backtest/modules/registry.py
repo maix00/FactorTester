@@ -197,7 +197,7 @@ def register_module_field_settings(
 
 def register_all_module_settings(app: Any) -> None:
     """Register every executable module's public fields for group_test."""
-    from tools.testers.settings.counterparty import apply_counterparty_profile_defaults
+    from tools.testers.backtest.counterparty import apply_counterparty_profile_defaults
 
     refresh_custom_product_field_definitions()
     apply_counterparty_profile_defaults()
