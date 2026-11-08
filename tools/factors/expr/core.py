@@ -193,6 +193,7 @@ def _alpha_batch_plan_expression(
 ) -> "FactorExpr | None":
     """Lower fixed host scope wrappers throughout an Alpha-compatible graph."""
     from alpha.factor.core import FactorExpr as AlphaFactorExpr
+    from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
     from alpha.factor.core import (
         RollingOp as AlphaRollingOp,
         RollingPairOp as AlphaRollingPairOp,
@@ -212,6 +213,7 @@ def _alpha_batch_plan_expression(
         IntervalBarsExpr, WindowBarsExpr, _resolve_windows,
     )
     from tools.factors.adapters.shift import ShiftOp as HostShiftOp
+    from tools.factors.expr.leaf import CategoryBoolRef as HostCategoryBoolRef
     from alpha.factor.scope import (
         BarCountScope as AlphaBarCountScope,
         GroupByScopeExpr as AlphaGroupByScopeExpr,
@@ -313,6 +315,11 @@ def _alpha_batch_plan_expression(
                 memo[identity] = None
                 return None
             result = lower(node.bundle_adjusted_data)
+            memo[identity] = result
+            return result
+
+        if isinstance(node, HostCategoryBoolRef):
+            result = AlphaCategoryBoolRef(node.category, node.category_name)
             memo[identity] = result
             return result
 
