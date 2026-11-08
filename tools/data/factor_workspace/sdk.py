@@ -118,8 +118,9 @@ AUTHOR_SDK_MODULES = (
         content=_HEADER
         + "from tools.factors.FactorFamily import FactorFamily as FactorFamily\n"
         + "from tools.factors.Factors import Factor as Factor\n"
+        + "from alpha.factor import FactorExpr as FactorExpr\n"
         + "from tools.factors.expr import (\n"
-        + "    FactorExpr as FactorExpr, ConstExpr as ConstExpr, ParamRef as ParamRef,\n"
+        + "    ConstExpr as ConstExpr, ParamRef as ParamRef,\n"
         + "    ColumnRef as ColumnRef, expr_max as expr_max, expr_min as expr_min,\n"
         + "    where as where,\n"
         + "    window_bars as window_bars,\n"
@@ -147,7 +148,7 @@ AUTHOR_SDK_MODULES = (
             "import threading\nimport pandas as pd\n"
             "from typing import Callable, Dict, List, Optional\n"
             "from tools.data.types import DataFreq, UniqueNameObject\n"
-            "from tools.factors.expr import FactorExpr\n"
+            "from alpha.factor import FactorExpr\n"
             "from tools.parameters import Parameter\n"
             "Factor = Any\n"
         ),
@@ -159,7 +160,7 @@ AUTHOR_SDK_MODULES = (
             "import pandas as pd\n"
             "from typing import Dict, Optional, Set, Tuple, Union\n"
             "from tools.data.types import DataFreq, UniqueNameObject\n"
-            "from tools.factors.expr import FactorExpr\n"
+            "from alpha.factor import FactorExpr\n"
             "FactorFamily = Any\n"
             "Product = Any\n"
         ),

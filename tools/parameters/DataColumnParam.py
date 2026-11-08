@@ -95,7 +95,7 @@ def data_column_parameter_manifest(value: Any) -> Any:
         FactorParam as AlphaFactorParam, ParamRef as AlphaParamRef,
         TypeParam as AlphaTypeParam,
     )
-    from tools.factors.expr import ColumnRef, ConstExpr, ParamRef
+    from tools.factors.host.refs import ColumnRef, ConstExpr, ParamRef
     from tools.parameters.Parameter import FactorParam, FinRangeParam
 
     def encode_value(value: Any, parameter_stack: tuple[str, ...]) -> dict[str, Any]:
@@ -213,7 +213,8 @@ def _data_column_expression_from_manifest(value: dict[str, Any]) -> Any:
         raise ValueError("unsupported data-column expression version")
 
     from alpha.factor import TypeParam as AlphaTypeParam
-    from tools.factors.expr import ColumnRef, ConstExpr, ParamRef, adjust_column
+    from tools.factors.host.adjustment import adjust_column
+    from tools.factors.host.refs import ColumnRef, ConstExpr, ParamRef
     from tools.parameters.Parameter import FactorParam, FinRangeParam
 
     def decode(expression: Any) -> Any:

@@ -34,9 +34,9 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple, Union, Any, 
 from tools.decorators import factor_workspace
 from tools.data.types import DataFreq, UniqueNameObject
 from tools.products.Product import Product
-from alpha.factor import CompositeExpr as AlphaCompositeExpr
+from alpha.factor import CompositeExpr as AlphaCompositeExpr, FactorExpr
 from tools.factors.host.composite import CompositeExprAdapter
-from tools.factors.expr import FactorExpr, SignalAlign
+from tools.factors.host.signal_align import SignalAlign
 from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.factors.FactorRunResult import FactorRunResult
 

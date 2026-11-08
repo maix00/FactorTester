@@ -203,7 +203,7 @@ class Parameter(UniqueNameObject):
         # 避免在 __init__ 期间提前触发 ParamRef 导入
         if name.startswith('_'):
             raise AttributeError(name)
-        from tools.factors.expr import ParamRef
+        from tools.factors.host.refs import ParamRef
         return getattr(ParamRef(self), name)
 
     # ── 运算符代理 ──
@@ -211,7 +211,7 @@ class Parameter(UniqueNameObject):
 
     @factor_workspace
     def _ref(self):
-        from tools.factors.expr import ParamRef
+        from tools.factors.host.refs import ParamRef
         return ParamRef(self)
 
     @staticmethod
@@ -219,7 +219,7 @@ class Parameter(UniqueNameObject):
     def _to_expr_arg(x):
         """若 x 是 Parameter，转成 ParamRef，否则原样返回。"""
         if isinstance(x, Parameter):
-            from tools.factors.expr import ParamRef
+            from tools.factors.host.refs import ParamRef
             return ParamRef(x)
         return x
 
@@ -297,7 +297,8 @@ class FactorParam(TypeParam):
                  *args, **kwargs):
         if hasattr(self, '_initialized'):
             return
-        from tools.factors.expr import FactorExpr, ConstExpr, ParamRef
+        from alpha.factor import FactorExpr
+        from tools.factors.host.refs import ConstExpr, ParamRef
         from tools.factors.factor_param_resolution import coerce_factor_param_expr
         from tools.parameters.DataColumnParam import DataColumnParam
 
