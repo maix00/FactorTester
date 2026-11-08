@@ -63,7 +63,7 @@ def main():
     source='''from tools.factors import FactorFamily
 from tools.data.types import DataColumn
 from tools.factors.expr import ColumnRef
-from tools.factors.adapters.signal_align import SignalAlign
+from tools.factors.host.signal_align import SignalAlign
 class VersionProbe(FactorFamily):
     signal_freq = "30m"
     @staticmethod
@@ -71,7 +71,7 @@ class VersionProbe(FactorFamily):
         return SignalAlign(ColumnRef(DataColumn.CLOSE).rolling('20m').mean(),'30m')
 '''
     if args.complex_match:
-        source=source.replace("from tools.factors.adapters.signal_align import SignalAlign", "from tools.factors.adapters.signal_align import SignalAlign\nfrom tools.factors.expr import CURRENT,CANDIDATE,scope_bars,where")
+        source=source.replace("from tools.factors.host.signal_align import SignalAlign", "from tools.factors.host.signal_align import SignalAlign\nfrom tools.factors.expr import CURRENT,CANDIDATE,scope_bars,where")
         source=source.replace("return SignalAlign(ColumnRef(DataColumn.CLOSE).rolling('20m').mean(),'30m')", "price=ColumnRef(DataColumn.CLOSE)\n        formed=SignalAlign(price.rolling(2).mean(),'3m')\n        predicate=where(CURRENT>CANDIDATE,(CURRENT-CANDIDATE)>formed/100000,False)\n        return price.bar_distance(predicate,scope=scope_bars(120),lookback=60,default=60)")
     frozen={**_frozen_probe(source),'source_kind':'transient','source_code':source,'temporary':True}
     factors=[frozen]
