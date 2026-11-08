@@ -19,6 +19,15 @@ def _ctx(values):
     )
 
 
+def test_traderesearch_expression_facades_reexport_alpha_factor_expr():
+    from alpha.factor import FactorExpr as AlphaFactorExpr
+    from tools import factors as public_factors
+    from tools.factors import expr as public_expr
+
+    assert public_expr.FactorExpr is AlphaFactorExpr
+    assert public_factors.FactorExpr is AlphaFactorExpr
+
+
 def test_alpha_factor_public_api_evaluates_without_factortester_objects():
     values = np.arange(20, dtype=float)
     expression = ColumnRef('CLOSE').rolling(3).semantics(min_periods=1).mean()

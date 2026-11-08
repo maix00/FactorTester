@@ -1,13 +1,13 @@
 FACTOR_WORKSPACE = True
 
 if FACTOR_WORKSPACE:
+    from alpha.factor import FactorExpr
     from tools.factors.expr import (
         CANDIDATE,
         CURRENT,
         SMALL_VAL,
         ConstExpr,
         ContinuousAdjustmentExpr,
-        FactorExpr,
         ParamRef,
         SignalAlign,
         bar_distance,

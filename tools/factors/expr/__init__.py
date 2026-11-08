@@ -14,7 +14,8 @@ if FACTOR_WORKSPACE:
     from tools.factors.host.bar_search import bar_distance, bar_since
     from tools.factors.host.composite import expr_max, expr_min
     from tools.factors.host.conditional import where
-    from tools.factors.host.expression import EvaluateContext, FactorExpr
+    from alpha.factor import FactorExpr
+    from tools.factors.host.expression import EvaluateContext
     from tools.factors.host.refs import (
         CategoryBoolRef, ColumnRef, ConstExpr, ParamRef, _to_expr,
     )
