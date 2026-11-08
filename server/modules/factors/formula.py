@@ -1,7 +1,9 @@
 """Authenticated, source-free alpha formula previews for editors."""
 import json
 
-from alpha.factor.serialized_formula import RESOLVED_MATH_EXPR_VERSION, preview_expression
+from alpha.factor.presentation.serialized_formula import (
+    RESOLVED_MATH_EXPR_VERSION, preview_expression,
+)
 from flask import request
 
 from server.modules.custom_factors import factor_library_internal_bp

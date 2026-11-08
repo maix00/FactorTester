@@ -3,7 +3,7 @@ from flask import Flask
 from server.modules.custom_factors import factor_library_internal_bp
 from server.modules.factors import factors_bp
 from server.modules.factors import formula  # register the real endpoint
-from alpha.factor.serialized_formula import preview_expression
+from alpha.factor.presentation.serialized_formula import preview_expression
 
 
 @pytest.fixture(autouse=True)
