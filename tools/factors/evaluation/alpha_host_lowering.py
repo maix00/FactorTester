@@ -15,13 +15,14 @@ def alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):
     from types import SimpleNamespace
     from tools.factors.evaluation.alpha_context import alpha_batch_inputs
 
-    preloaded, timeline, term_curves = alpha_batch_inputs(ctx, expressions)
+    preloaded, timeline, term_curves, column_inputs = alpha_batch_inputs(ctx, expressions)
     return SimpleNamespace(
         products=tuple(ctx.products),
         freq=ctx.freq,
         source=ctx.source,
         execution_mode=ctx.execution_mode,
         preloaded=preloaded,
+        column_inputs=column_inputs,
         cache=ctx.cache if ctx.cache is not None else {},
         categories=None,
         trading_days=(getattr(timeline, "trading_days", None) if timeline is not None else None),

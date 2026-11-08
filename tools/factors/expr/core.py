@@ -239,9 +239,14 @@ class FactorExpr(AlphaFactorExpr):
                 planned = try_evaluate_alpha_batch_plan(self, ctx)
             if planned is not None:
                 result = planned
-            elif isinstance(self, (ColumnRef, ConstExpr)):
-                # These are source/scalar inputs; they do not perform factor
-                # math. All derived expressions must have a compiled plan.
+            elif isinstance(self, ColumnRef):
+                # Source resolution belongs to the TradeResearch host adapter;
+                # Alpha ColumnRef._evaluate only reads already-preloaded frames.
+                from tools.factors.evaluation.column_inputs import evaluate_column_input
+
+                result = evaluate_column_input(self, ctx)
+            elif isinstance(self, ConstExpr):
+                # Scalars are Alpha expression inputs and do not perform math.
                 result = self._evaluate(ctx)
             else:
                 blockers = unsupported_alpha_plan_nodes(self, ctx)

@@ -213,11 +213,6 @@ class ColumnRef(FactorExpr, AlphaColumnRef):
 
         return DataSource.select_for_product(product, freq, source)
 
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        from tools.factors.evaluation.column_inputs import evaluate_column_input
-
-        return evaluate_column_input(self, ctx)
-
     @property
     def op_name(self) -> str:
         return self.column.value

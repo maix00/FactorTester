@@ -11,6 +11,7 @@ from alpha.factor import ContinuousAdjustmentExpr
 from tools.factors.expr import ColumnRef, ParamRef, adjust_column
 from tools.factors.expr.core import EvaluateContext
 from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan, unsupported_alpha_plan_nodes
+from tools.factors.evaluation.column_inputs import evaluate_column_input
 from tools.parameters import DataColumnParam
 
 
@@ -89,7 +90,7 @@ def test_source_bound_column_fails_closed_in_legacy_evaluator_and_rust_plan():
     expression = ColumnRef(_column_ref()).rolling_mean(2)
 
     with pytest.raises(ValueError, match="source-bound Bundle DataColumnRef"):
-        ColumnRef(_column_ref())._evaluate(SimpleNamespace())
+        evaluate_column_input(ColumnRef(_column_ref()), SimpleNamespace())
     assert "source-bound Bundle DataColumnRef" in unsupported_alpha_plan_nodes(expression)
 
 
@@ -323,9 +324,9 @@ def test_paper_and_live_reject_precomputed_adjusted_columns(mode):
     )
 
     with pytest.raises(ValueError, match="cannot be used for"):
-        ColumnRef(ref)._evaluate(ctx)
+        evaluate_column_input(ColumnRef(ref), ctx)
     with pytest.raises(ValueError, match="precomputed adjusted column"):
-        ColumnRef(DataColumn.CLOSE_ADJUSTED)._evaluate(ctx)
+        evaluate_column_input(ColumnRef(DataColumn.CLOSE_ADJUSTED), ctx)
 
     expression = adjust_column(
         ColumnRef(ref), {
@@ -389,4 +390,4 @@ def test_bundle_column_adapter_must_return_every_requested_product():
         products=("A",), freq=DataFreq.MIN1, source=Source(), cache={}, preloaded={},
     )
     with pytest.raises(ValueError, match="omitted requested products: A"):
-        ColumnRef(_column_ref())._evaluate(ctx)
+        evaluate_column_input(ColumnRef(_column_ref()), ctx)

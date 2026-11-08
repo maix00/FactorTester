@@ -123,6 +123,7 @@ def alpha_batch_inputs(ctx: Any, expressions: Iterable[Any]):
     from tools.factors.evaluation.column_inputs import evaluate_column_input
 
     preloaded = dict(ctx.preloaded or {})
+    column_inputs = {}
     graph = tuple(_expression_nodes(expressions))
     bundle_columns = [
         node for node in graph
@@ -130,6 +131,7 @@ def alpha_batch_inputs(ctx: Any, expressions: Iterable[Any]):
     ]
     for node in bundle_columns:
         frame = evaluate_column_input(node, ctx)
+        column_inputs[node._structural_key()] = frame
         for product in ctx.products:
             source_frame = frame[[product]]
             key = (product, getattr(ctx.freq, "name", str(ctx.freq)))
@@ -185,4 +187,4 @@ def alpha_batch_inputs(ctx: Any, expressions: Iterable[Any]):
                 rebuilt.index, tuple(ctx.products), trading_days.to_numpy(),
                 rebuilt.observed, times=rebuilt.times_ns,
             )
-    return preloaded, timeline, term_curves
+    return preloaded, timeline, term_curves, column_inputs

@@ -9,6 +9,7 @@ from tools.factors.expr import (
     ColumnRef, ConstExpr, EvaluateContext, ParamRef, adjust_column,
 )
 from tools.factors.evaluation.alpha_batch_plan import unsupported_alpha_plan_nodes
+from tools.factors.evaluation.column_inputs import evaluate_column_input
 from tools.parameters import DataColumnParam
 from tools.parameters.DataColumnParam import data_column_parameter_manifest
 from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
@@ -185,7 +186,7 @@ def test_native_adjusted_column_never_falls_back_to_python_adjustment() -> None:
     expression = reference.resolve()
 
     with pytest.raises(RuntimeError, match="resolve it to its adjustment operator"):
-        reference._evaluate(context)
+        evaluate_column_input(reference, context)
     assert unsupported_alpha_plan_nodes(expression, context) == (
         "Alpha batch plan cannot execute this adjustment expression; "
         "use the Alpha/Nautilus plan or an exact precomputed backtest column",

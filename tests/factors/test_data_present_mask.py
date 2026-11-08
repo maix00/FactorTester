@@ -7,6 +7,7 @@ import pandas as pd
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
 from tools.factors.expr import ColumnRef, EvaluateContext
+from tools.factors.evaluation.column_inputs import evaluate_column_input
 from tools.factors.FactorRunResult import FactorRunResult
 from tools.products.Product import Product
 from tests._repo import repo_root
@@ -32,7 +33,7 @@ def test_column_ref_records_raw_product_presence_once():
     second_index = _raw_index(["2026-05-25 09:01"])
     run_result = FactorRunResult()
 
-    ColumnRef(DataColumn.CLOSE)._evaluate(EvaluateContext(
+    evaluate_column_input(ColumnRef(DataColumn.CLOSE), EvaluateContext(
         products=[first, second],
         freq=freq,
         preloaded={
@@ -52,7 +53,7 @@ def test_column_ref_records_raw_product_presence_once():
     assert isinstance(run_result.data_present_mask.index, pd.MultiIndex)
     assert run_result.data_present_mask.index.names == ["交易日", "数据源时间"]
 
-    ColumnRef(DataColumn.VOLUME)._evaluate(EvaluateContext(
+    evaluate_column_input(ColumnRef(DataColumn.VOLUME), EvaluateContext(
         products=[first, second],
         freq=freq,
         preloaded={
