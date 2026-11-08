@@ -77,17 +77,18 @@ def _lazy():
     return _LAZY
 
 
-def _alpha_batch_plan_context(ctx: EvaluateContext):
+def _alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):
     """Expose the host inputs through Alpha's small batch-context protocol."""
     from types import SimpleNamespace
+    from tools.factors.evaluation.alpha_context import alpha_batch_inputs
 
-    timeline = ctx.panel_timeline
+    preloaded, timeline, term_curves = alpha_batch_inputs(ctx, expressions)
     return SimpleNamespace(
         products=tuple(ctx.products),
         freq=ctx.freq,
         source=ctx.source,
         execution_mode=ctx.execution_mode,
-        preloaded=ctx.preloaded or {},
+        preloaded=preloaded,
         cache=ctx.cache if ctx.cache is not None else {},
         categories=None,
         trading_days=(getattr(timeline, "trading_days", None) if timeline is not None else None),
@@ -97,6 +98,7 @@ def _alpha_batch_plan_context(ctx: EvaluateContext):
         warmup_window=ctx.warmup_window,
         run_result=ctx.run_result,
         shared_cache_keys=ctx.shared_cache_keys,
+        term_curves=term_curves,
     )
 
 
@@ -126,6 +128,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     from alpha.factor.plan import RollingTruncateOp as AlphaRollingTruncateOp
     from alpha.factor.plan import ProductValueOp as AlphaProductValueOp
     from alpha.factor.plan import IntervalBarsOp as AlphaIntervalBarsOp
+    from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
     from tools.factors.expr.leaf import ConstExpr as HostConstExpr
@@ -138,6 +141,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         AlphaGroupByScopeOp,
         AlphaCrossSectionalExpr, AlphaSignalAlign, AlphaBarSinceExpr,
         AlphaMatchBarDistanceExpr, AlphaCategoryBoolRef,
+        AlphaTermStructureExpr,
     )
     seen: set[int] = set()
 
@@ -652,7 +656,9 @@ def _evaluate_alpha_batch_plan(
         return None
     from alpha.factor.plan import compile_plan
 
-    planned = compile_plan([alpha_expression], _alpha_batch_plan_context(ctx))
+    planned = compile_plan(
+        [alpha_expression], _alpha_batch_plan_context(ctx, [alpha_expression]),
+    )
     return None if planned is None else planned[0]
 
 

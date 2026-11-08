@@ -711,7 +711,7 @@ def evaluate_rust_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> l
         from alpha.factor.plan import compile_plan
 
         planned = compile_plan(
-            alpha_expressions, _alpha_batch_plan_context(ctx),
+            alpha_expressions, _alpha_batch_plan_context(ctx, alpha_expressions),
         )
         if planned is not None:
             return planned
