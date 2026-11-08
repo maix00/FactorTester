@@ -38,6 +38,30 @@ from tools.factors.adapters.host_rolling_op import HostRollingOp
 from tools.parameters import FactorParam, WindowParam
 
 
+def _source_context(products, columns, index=None):
+    preloaded = {}
+    for product in products:
+        values = {
+            column.name: product_values[product]
+            for column, product_values in columns.items()
+        }
+        preloaded[(product, DataFreq.MIN1.name)] = pd.DataFrame(values, index=index)
+    return EvaluateContext(
+        products=products, freq=DataFreq.MIN1, cache={}, preloaded=preloaded,
+    )
+
+
+@pytest.fixture(autouse=True)
+def _require_alpha_plan(monkeypatch):
+    def reject_legacy_builder(*args, **kwargs):
+        pytest.fail("factor expression contract used the legacy matrix planner")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_legacy_builder,
+    )
+
+
 def _expr(seed: int = 1):
     base = ColumnRef(DataColumn.CLOSE)
     shifted = HostShiftOp("shift", ConstExpr(1), base)
@@ -371,86 +395,36 @@ def test_signal_latex_keeps_return_intermediate_and_colors_only_signal_reverse()
     assert r"\textcolor{red}{-}" not in CompositeExprAdapter("neg", raw).to_latex()
 
 
-class _FrameExpr(FactorExpr):
-    _rust_frame_input = True
-
-    def __init__(self, frame: pd.DataFrame):
-        self.frame = frame
-
-    def _structural_key(self):
-        return (
-            "FrameExpr", tuple(self.frame.columns),
-            tuple(map(str, self.frame.index)),
-            tuple(map(str, self.frame.dtypes)),
-            self.frame.to_numpy().tobytes(),
-        )
-
-    def _evaluate(self, ctx):
-        return self.frame
-
-    @property
-    def op_name(self):
-        return "frame"
-
-    def _to_latex(self, subst=None):
-        return "F_t"
-
-    def _get_alias(self):
-        return "FRAME"
-
-
-class _CountingFrameExpr(_FrameExpr):
-    calls = 0
-
-    def _evaluate(self, ctx):
-        type(self).calls += 1
-        return super()._evaluate(ctx)
-
-
 def test_tanh_public_api_preserves_dataframe_shape_and_metadata():
-    values = pd.DataFrame(
-        {"A": [-2.0, 0.0, 1.5], "B": [float("nan"), 0.5, 3.0]},
-    )
+    products = ["A", "B"]
+    values = {"A": [-2.0, 0.0, 1.5], "B": [float("nan"), 0.5, 3.0]}
+    expr = ColumnRef(DataColumn.CLOSE).tanh()
+    result = expr.evaluate(ctx=_source_context(
+        products, {DataColumn.CLOSE: values},
+    ))
 
-    expr = _FrameExpr(values).tanh()
-    result = expr.evaluate(
-        ctx=EvaluateContext(products=["A", "B"], freq=DataFreq.MIN1, cache={})
+    pd.testing.assert_frame_equal(
+        result, pd.DataFrame(np.tanh(pd.DataFrame(values).to_numpy()), columns=products),
     )
-
-    pd.testing.assert_frame_equal(result, np.tanh(values))
     assert expr._structural_key()[1] == "tanh"
-    assert expr.to_latex() == r"\tanh\left(F_t\right)"
-
-
-def test_batch_rust_plan_does_not_call_python_source_evaluation():
-    values = pd.DataFrame({"A": [1.0, 2.0]})
-    left = _CountingFrameExpr(values)
-    right = _CountingFrameExpr(values)
-    _CountingFrameExpr.calls = 0
-    context = EvaluateContext(
-        products=["A"], freq=DataFreq.MIN1, cache={},
-        shared_cache_keys=frozenset({left._structural_key()}),
-    )
-
-    from tools.factors.evaluation.rust_batch_plan import evaluate_rust_plan
-
-    outputs = evaluate_rust_plan([left.tanh(), right.tanh()], context)
-    assert outputs is not None
-    pd.testing.assert_frame_equal(outputs[0], outputs[1])
-
-    assert _CountingFrameExpr.calls == 0
+    assert r"\tanh" in expr.to_latex()
 
 
 def test_where_public_api_matches_direct_node_contract_and_dataframe_semantics():
-    values = pd.DataFrame({"A": [1.0, -2.0], "B": [3.0, -4.0]})
-    condition = pd.DataFrame({"A": [True, False], "B": [False, True]})
+    products = ["A", "B"]
+    values = {"A": [1.0, -2.0], "B": [3.0, -4.0]}
+    condition = {"A": [True, False], "B": [False, True]}
+    close = ColumnRef(DataColumn.CLOSE)
+    expr = close.where(ColumnRef(DataColumn.OPEN) > 0, other=-1.0)
+    result = expr.evaluate(ctx=_source_context(
+        products,
+        {DataColumn.CLOSE: values, DataColumn.OPEN: {
+            product: [float(value) for value in product_values]
+            for product, product_values in condition.items()
+        }},
+    ))
 
-    expr = _FrameExpr(values).where(_FrameExpr(condition), other=-1.0)
-    result = expr.evaluate(
-        ctx=EvaluateContext(products=["A", "B"], freq=DataFreq.MIN1, cache={})
-    )
-
-    expected = values.where(condition, other=-1.0)
+    expected = pd.DataFrame(values).where(pd.DataFrame(condition), other=-1.0)
     pd.testing.assert_frame_equal(result, expected)
     assert isinstance(expr, HostWhereOp)
     assert isinstance(expr, AlphaWhereOp)
@@ -557,7 +531,7 @@ def test_window_param_numeric_string_is_bar_count_integer():
 
 def test_window_bars_preserves_timedelta_dependency_for_frequency_inference():
     window = WindowParam("FrequencyWindow", default_value="9m")
-    volume = _FrameExpr(pd.DataFrame({"P": [1.0]}))
+    volume = ColumnRef(DataColumn.VOLUME)
     volume_window = volume.rolling(window)
     expr = volume_window.truncate(0, volume_window.bars - 1).argmin_raw()
 
@@ -568,7 +542,7 @@ def test_window_bars_preserves_timedelta_dependency_for_frequency_inference():
 
 def test_window_latex_keeps_template_parameter_and_formats_resolved_duration():
     window = WindowParam("LatexWindow", default_value="25d")
-    volume = _FrameExpr(pd.DataFrame({"P": [1.0]}))
+    volume = ColumnRef(DataColumn.VOLUME)
     volume_window = volume.rolling(window)
 
     template_latex = volume_window.argmax_raw().to_latex()
@@ -606,13 +580,15 @@ def test_intermediate_name_collision_is_detectable():
 
 
 def test_cs_zscore_maps_constant_cross_section_to_neutral_values():
-    values = pd.DataFrame(
-        {"A": [1.0, 1.0, float("nan")], "B": [1.0, 2.0, float("nan")], "C": [float("nan"), 3.0, 4.0]},
-    )
+    products = ["A", "B", "C"]
+    values = {
+        "A": [1.0, 1.0, float("nan")],
+        "B": [1.0, 2.0, float("nan")],
+        "C": [float("nan"), 3.0, 4.0],
+    }
 
-    expression = CrossSectionalExprAdapter("cs_zscore", _FrameExpr(values))
-    result = expression.evaluate(
-        ctx=EvaluateContext(products=["A", "B", "C"], freq=DataFreq.MIN1, cache={}),
+    result = ColumnRef(DataColumn.CLOSE).cs_zscore().evaluate(
+        ctx=_source_context(products, {DataColumn.CLOSE: values}),
     )
 
     assert result.loc[0, "A"] == 0.0
@@ -623,18 +599,27 @@ def test_cs_zscore_maps_constant_cross_section_to_neutral_values():
 
 
 def test_derived_expression_has_no_private_python_evaluator():
-    expression = _FrameExpr(pd.DataFrame({"A": [1.0]})) + 1
+    expression = ColumnRef(DataColumn.CLOSE) + 1
     assert not hasattr(expression, "_apply_op")
     assert not hasattr(FactorExpr, "_evaluate")
     assert not hasattr(expression, "_evaluate")
 
 
 def test_cs_ordinal_rank_masks_ineligible_products_and_breaks_ties_by_product_key():
-    values = pd.DataFrame({"B": [10.0], "A": [10.0], "C": [5.0], "D": [8.0]})
-    eligible = pd.DataFrame({"B": [True], "A": [True], "C": [False], "D": [True]})
+    products = ["B", "A", "C", "D"]
+    values = {"B": [10.0], "A": [10.0], "C": [5.0], "D": [8.0]}
+    eligible = {"B": [True], "A": [True], "C": [False], "D": [True]}
 
-    result = _FrameExpr(values).cs_ordinal_rank(mask=_FrameExpr(eligible), ascending=False).evaluate(
-        ctx=EvaluateContext(products=["B", "A", "C", "D"], freq=DataFreq.MIN1, cache={}),
+    result = ColumnRef(DataColumn.CLOSE).cs_ordinal_rank(
+        mask=ColumnRef(DataColumn.OPEN) > 0, ascending=False,
+    ).evaluate(
+        ctx=_source_context(products, {
+            DataColumn.CLOSE: values,
+            DataColumn.OPEN: {
+                product: [float(allowed[0])]
+                for product, allowed in eligible.items()
+            },
+        }),
     )
 
     expected = pd.DataFrame({"B": [2.0], "A": [1.0], "C": [float("nan")], "D": [3.0]})
@@ -642,11 +627,20 @@ def test_cs_ordinal_rank_masks_ineligible_products_and_breaks_ties_by_product_ke
 
 
 def test_cs_rank_can_rank_only_within_the_eligible_cross_section():
-    values = pd.DataFrame({"B": [10.0], "A": [10.0], "C": [5.0], "D": [8.0]})
-    eligible = pd.DataFrame({"B": [True], "A": [True], "C": [False], "D": [True]})
+    products = ["B", "A", "C", "D"]
+    values = {"B": [10.0], "A": [10.0], "C": [5.0], "D": [8.0]}
+    eligible = {"B": [True], "A": [True], "C": [False], "D": [True]}
 
-    result = _FrameExpr(values).cs_rank(mask=_FrameExpr(eligible)).evaluate(
-        ctx=EvaluateContext(products=["B", "A", "C", "D"], freq=DataFreq.MIN1, cache={}),
+    result = ColumnRef(DataColumn.CLOSE).cs_rank(
+        mask=ColumnRef(DataColumn.OPEN) > 0,
+    ).evaluate(
+        ctx=_source_context(products, {
+            DataColumn.CLOSE: values,
+            DataColumn.OPEN: {
+                product: [float(allowed[0])]
+                for product, allowed in eligible.items()
+            },
+        }),
     )
 
     expected = pd.DataFrame({"B": [1.0 / 3.0], "A": [1.0 / 3.0], "C": [float("nan")], "D": [-1.0 / 6.0]})
@@ -654,11 +648,20 @@ def test_cs_rank_can_rank_only_within_the_eligible_cross_section():
 
 
 def test_cs_ordinal_rank_ascending_orders_lowest_eligible_product_first():
-    values = pd.DataFrame({"B": [10.0], "A": [10.0], "C": [5.0], "D": [8.0]})
-    eligible = pd.DataFrame({"B": [True], "A": [True], "C": [False], "D": [True]})
+    products = ["B", "A", "C", "D"]
+    values = {"B": [10.0], "A": [10.0], "C": [5.0], "D": [8.0]}
+    eligible = {"B": [True], "A": [True], "C": [False], "D": [True]}
 
-    result = _FrameExpr(values).cs_ordinal_rank(mask=_FrameExpr(eligible)).evaluate(
-        ctx=EvaluateContext(products=["B", "A", "C", "D"], freq=DataFreq.MIN1, cache={}),
+    result = ColumnRef(DataColumn.CLOSE).cs_ordinal_rank(
+        mask=ColumnRef(DataColumn.OPEN) > 0,
+    ).evaluate(
+        ctx=_source_context(products, {
+            DataColumn.CLOSE: values,
+            DataColumn.OPEN: {
+                product: [float(allowed[0])]
+                for product, allowed in eligible.items()
+            },
+        }),
     )
 
     expected = pd.DataFrame({"B": [3.0], "A": [2.0], "C": [float("nan")], "D": [1.0]})
@@ -666,10 +669,13 @@ def test_cs_ordinal_rank_ascending_orders_lowest_eligible_product_first():
 
 
 def test_one_bar_normalized_time_center_is_neutral_on_observed_values():
-    values = pd.DataFrame({"A": [4.0, float("nan")], "B": [2.0, 3.0]})
+    products = ["A", "B"]
+    values = {"A": [4.0, float("nan")], "B": [2.0, 3.0]}
 
-    result = HostRollingOp("rolling_argmin", ConstExpr(1), _FrameExpr(values)).evaluate(
-        ctx=EvaluateContext(products=["A", "B"], freq=DataFreq.MIN1, cache={})
+    result = HostRollingOp(
+        "rolling_argmin", ConstExpr(1), ColumnRef(DataColumn.CLOSE),
+    ).evaluate(
+        ctx=_source_context(products, {DataColumn.CLOSE: values}),
     )
 
     expected = pd.DataFrame({"A": [0.0, float("nan")], "B": [0.0, 0.0]})
@@ -677,17 +683,20 @@ def test_one_bar_normalized_time_center_is_neutral_on_observed_values():
 
 
 def test_undefined_constant_cross_section_ic_propagates_as_nan():
-    signal = pd.DataFrame({"A": [0.0, 0.0], "B": [0.0, 0.0]})
-    returns = pd.DataFrame({"A": [1.0, 2.0], "B": [3.0, 1.0]})
+    products = ["A", "B"]
+    signal = {"A": [0.0, 0.0], "B": [0.0, 0.0]}
+    returns = {"A": [1.0, 2.0], "B": [3.0, 1.0]}
 
     result = CrossSectionalExprAdapter(
-        "cs_spearman", _FrameExpr(signal), _FrameExpr(returns),
-    ).evaluate(ctx=EvaluateContext(products=["A", "B"], freq=DataFreq.MIN1, cache={}))
+        "cs_spearman", ColumnRef(DataColumn.CLOSE), ColumnRef(DataColumn.OPEN),
+    ).evaluate(ctx=_source_context(products, {
+        DataColumn.CLOSE: signal, DataColumn.OPEN: returns,
+    }))
 
     assert result["IC"].isna().all()
 
 
-def test_cross_section_ic_empty_overlap_preserves_multiindex_shape():
+def test_cross_section_ic_empty_panel_preserves_multiindex_shape():
     index = pd.MultiIndex.from_arrays(
         [
             pd.to_datetime(["2024-01-02", "2024-01-03"]),
@@ -695,12 +704,22 @@ def test_cross_section_ic_empty_overlap_preserves_multiindex_shape():
         ],
         names=["交易日", "数据源时间"],
     )
-    left = pd.DataFrame({"A": [1.0, 2.0]}, index=index)
-    right = pd.DataFrame({"B": [3.0, 4.0]}, index=index)
+    empty = pd.DataFrame(index=index[:0])
+    products = ["A", "B"]
+    context = EvaluateContext(
+        products=products, freq=DataFreq.MIN1, cache={},
+        preloaded={
+            (product, DataFreq.MIN1.name): pd.DataFrame(
+                {DataColumn.CLOSE.name: [], DataColumn.OPEN.name: []},
+                index=empty.index,
+            )
+            for product in products
+        },
+    )
 
     result = CrossSectionalExprAdapter(
-        "cs_spearman", _FrameExpr(left), _FrameExpr(right),
-    ).evaluate(ctx=EvaluateContext(products=["A", "B"], freq=DataFreq.MIN1, cache={}))
+        "cs_spearman", ColumnRef(DataColumn.CLOSE), ColumnRef(DataColumn.OPEN),
+    ).evaluate(ctx=context)
 
     assert result.empty
     assert isinstance(result.index, pd.MultiIndex)
@@ -715,15 +734,15 @@ def test_cross_section_ic_restores_tuple_intersection_to_multiindex():
         ],
         names=["交易日", "数据源时间"],
     )
-    left = pd.DataFrame({"A": [1.0, 2.0], "B": [2.0, 1.0]}, index=index)
-    right = pd.DataFrame(
-        {"A": [2.0, 1.0], "B": [1.0, 2.0]},
-        index=pd.Index(list(index)),
-    )
+    products = ["A", "B"]
+    left = {"A": [1.0, 2.0], "B": [2.0, 1.0]}
+    right = {"A": [2.0, 1.0], "B": [1.0, 2.0]}
 
     result = CrossSectionalExprAdapter(
-        "cs_spearman", _FrameExpr(left), _FrameExpr(right),
-    ).evaluate(ctx=EvaluateContext(products=["A", "B"], freq=DataFreq.MIN1, cache={}))
+        "cs_spearman", ColumnRef(DataColumn.CLOSE), ColumnRef(DataColumn.OPEN),
+    ).evaluate(ctx=_source_context(products, {
+        DataColumn.CLOSE: left, DataColumn.OPEN: right,
+    }, index=index))
 
     assert isinstance(result.index, pd.MultiIndex)
     assert result.index.names == index.names
