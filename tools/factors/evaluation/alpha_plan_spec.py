@@ -1,8 +1,8 @@
-"""Temporary import shim for Alpha-owned factor-plan serialization.
+"""Adapt TradeResearch expressions to Alpha's factor-plan serializer.
 
-TradeResearch adapts its data-column and calendar leaves, then delegates the
-plan contract to ``alpha.factor.spec``. This module intentionally contains no
-second operator walker or plan serializer.
+TradeResearch resolves its source and calendar inputs, lowers host scope
+wrappers into Alpha nodes, then delegates the plan contract to
+``alpha.factor.spec``. Operator serialization remains owned by Alpha.
 """
 
 from __future__ import annotations
@@ -40,10 +40,3 @@ def alpha_plan_spec(
         factor_mode=factor_mode, source_freq=source_freq,
         session_calendar=session_calendar, warmup_only=warmup_only,
     )
-
-
-def factor_alpha_plan_spec(factor: Any) -> dict[str, Any] | None:
-    expression = getattr(factor, "_func_expr", None) or getattr(factor, "_expr", None)
-    if expression is None:
-        return None
-    return alpha_plan_spec(expression)

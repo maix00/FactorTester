@@ -8,7 +8,7 @@ from tools.data.types import DataColumn, DataFreq
 from tools.factors.expr import CURRENT,CANDIDATE,scope_bars,scope_trading_day,SignalAlign,EvaluateContext
 from tools.factors.expr import where
 from tools.factors.evaluation.timeline import PanelTimeline
-from tools.factors.alpha_plan import alpha_plan_spec
+from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
 from tools.factors.expr import CLOSE_RAW
 
 

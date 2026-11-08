@@ -195,7 +195,7 @@ def test_fixed_window_operator_uses_alpha_rust_plan_without_host_fallback(monkey
 
 
 def test_bridge_serializer_delegates_alpha_owned_graphs_to_vendor(monkeypatch):
-    from tools.factors.alpha_plan import alpha_plan_spec
+    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
 
     expression = ColumnRef(DataColumn.CLOSE) + 1.0
     vendor_result = {"nodes": [{"kind": "vendor-owned"}], "outputs": [0]}
@@ -243,7 +243,7 @@ def test_trade_research_bar_search_nodes_are_alpha_owned():
     assert isinstance(nested, AlphaFactorExpr)
 
 
-def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback(monkeypatch):
+def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback():
     from alpha.factor import CANDIDATE, CURRENT
     from alpha.factor.spec import to_plan_spec
     from tools.factors.adapters.bar_search import bar_distance, bar_since
@@ -275,19 +275,14 @@ def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback(monkeypat
             else:
                 assert search[field] == value
 
-    # A supported host scope must stay on Alpha's serializer in the shared
-    # incremental plan; the duplicate host factor-plan walker is not needed.
-    monkeypatch.setattr(
-        "tools.factors.alpha_plan.alpha_plan_spec",
-        lambda *args, **kwargs: pytest.fail("host plan serializer was used"),
-    )
+    # The shared incremental spec contains Alpha-owned search nodes.
     combined, _ = shared_factor_plan_spec(
         {"since": cases[0][0]}, ("A",), source_freq=DataFreq.MIN1,
     )
     assert combined["nodes"][combined["outputs"][0]]["kind"] == "search"
 
 
-def test_product_specific_shift_uses_alpha_rust_plan_without_host_fallback(monkeypatch):
+def test_product_specific_shift_uses_alpha_rust_plan_without_host_fallback():
     from types import SimpleNamespace
     from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
 
@@ -297,11 +292,6 @@ def test_product_specific_shift_uses_alpha_rust_plan_without_host_fallback(monke
 
     products = (Product(390), Product(480))
     expression = ColumnRef(DataColumn.CLOSE).shift("1d")
-    monkeypatch.setattr(
-        "tools.factors.alpha_plan.alpha_plan_spec",
-        lambda *args, **kwargs: pytest.fail("legacy factor serializer was used"),
-    )
-
     plan, _ = shared_factor_plan_spec(
         {"shifted": expression}, products, source_freq=DataFreq.MIN1,
     )
@@ -343,7 +333,7 @@ def test_product_specific_shift_streams_through_alpha_rust_state():
     }
 
 
-def test_host_rolling_adapters_serialize_through_alpha_vendor(monkeypatch):
+def test_host_rolling_adapters_serialize_through_alpha_vendor():
     from types import SimpleNamespace
     from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
 
@@ -359,11 +349,6 @@ def test_host_rolling_adapters_serialize_through_alpha_vendor(monkeypatch):
         SimpleNamespace(start_ns=20, end_ns=29, bar_count=10),
         SimpleNamespace(start_ns=30, end_ns=39, bar_count=10),
     ))
-    monkeypatch.setattr(
-        "tools.factors.alpha_plan.alpha_plan_spec",
-        lambda *args, **kwargs: pytest.fail("legacy factor serializer was used"),
-    )
-
     plan, _ = shared_factor_plan_spec(
         expressions, ("A",), source_freq=DataFreq.MIN1,
         session_calendar=calendar,
@@ -416,7 +401,7 @@ def test_product_specific_rolling_uses_per_product_full_window_warmup():
     assert observed == {products[0]: 2.5, products[1]: 20.0}
 
 
-def test_trade_research_signal_align_is_alpha_owned_and_compiles_gap_in_rust(monkeypatch):
+def test_trade_research_signal_align_is_alpha_owned_and_compiles_gap_in_rust():
     from tools.factors.adapters.signal_align import SignalAlign
     from tools.factors.evaluation.alpha_incremental import (
         shared_factor_plan_spec,
@@ -430,10 +415,6 @@ def test_trade_research_signal_align_is_alpha_owned_and_compiles_gap_in_rust(mon
     assert expression.gap_ns == 10_800_000_000_000
     assert expression._structural_key()[0] == "alpha.factor.CompositeExpr"
 
-    monkeypatch.setattr(
-        "tools.factors.alpha_plan.alpha_plan_spec",
-        lambda *args, **kwargs: pytest.fail("host plan serializer was used"),
-    )
     combined, _ = shared_factor_plan_spec(
         {"signal": expression}, ("A",), source_freq=DataFreq.MIN1,
     )

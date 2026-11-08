@@ -86,30 +86,15 @@ def shared_factor_plan_spec(
                 validate_supported_inputs(child)
 
         validate_supported_inputs(expression)
-        from alpha.factor.core import FactorExpr as AlphaFactorExpr
-        from tools.factors.expr.core import (
-            EvaluateContext, _alpha_batch_plan_expression,
+        from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+
+        # Alpha owns factor operators and plan serialization. This adapter
+        # lowers host scope wrappers and binds the source context; this module
+        # then merges Alpha's typed specs with shared Nautilus input streams.
+        spec = alpha_plan_spec(
+            expression, products=products, source_freq=source_freq,
+            session_calendar=session_calendar, factor_mode=factor_mode,
         )
-        conversion_context = EvaluateContext(
-            products=products, freq=source_freq,
-            panel_timeline=session_calendar,
-            execution_mode="incremental",
-        )
-        plan_expression = _alpha_batch_plan_expression(
-            expression, conversion_context, preserve_adjustments=True,
-        )
-        spec = None
-        if isinstance(expression, AlphaFactorExpr):
-            # Alpha owns factor operators and their plan serialization.
-            # This layer only combines their typed plans with TradeResearch's
-            # source identities and the shared Nautilus input streams.
-            from alpha.factor.spec import to_plan_spec
-            if isinstance(plan_expression, AlphaFactorExpr):
-                spec = to_plan_spec(
-                    [plan_expression], products=products,
-                    factor_mode=factor_mode, source_freq=source_freq,
-                    session_calendar=session_calendar,
-                )
         if spec is None:
             if type(expression).__name__ == "SignalAlign" and str(expression.signal_freq).lower() in {"1d", "1day", "daily"}:
                 raise UnsupportedByAlphaPlan("daily SignalAlign requires a session-calendar close compiler")

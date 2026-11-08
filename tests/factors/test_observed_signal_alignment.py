@@ -7,7 +7,7 @@ import pytest
 
 from alpha import FactorPlanState
 from tools.data.types import DataColumn, DataFreq, finest_index
-from tools.factors.alpha_plan import alpha_plan_spec
+from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
 from tools.factors.expr import EvaluateContext, SignalAlign
 from tools.factors.expr.leaf import ColumnRef
 
