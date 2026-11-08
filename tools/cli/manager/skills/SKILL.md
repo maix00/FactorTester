@@ -10,7 +10,9 @@ description: 使用 TradeResearch Manager CLI 检查和操作已授权的应用�
 ## 登录与任务边界
 
 先检查 App 当前激活的 `traderesearch-manager` 路径和 `login --help`，不能把
-源码能力假定为已安装 App 的能力。CLI 版本与目标 Manager 版本分别记录。
+源码能力假定为已安装 App 的能力。CLI 未必实现 `--version`；从 App 的活动版本指针
+和安装回执读取客户端版本，从 health/server inspection 读取 Manager 版本，不能用
+源码 checkout 或可执行文件名推断。
 每个登录严格绑定一个完整 Manager URL；研究 CLI、Manager CLI、浏览器会话和
 主机凭据各自独立。
 
@@ -45,12 +47,13 @@ Manager 会话、研究 CLI 会话、浏览器会话和主机凭据不能互相�
 | `client release-upload` | 向明确指定的 Manager 发布已构建签名包 |
 
 当前 App 的 `login` 使用 Keycloak OAuth 设备授权：显示设备页和验证码，完成批准后
-通过 `/api/session` 核验 Manager 主体，再保存 URL 范围内的凭据。用户明确提供凭据
-并要求登录时，可在 CLI 指向且已核验的 Keycloak 交互页面中使用；不得将其放入 CLI
-参数、shell、环境变量、日志或 password grant。没有用户提供的凭据时，让用户在该页
-完成登录和设备批准。不得复制浏览器 cookie 或跨 URL 复用凭据。每次先检查已安装
-App 的实际 CLI 路径、版本和 `login --help`；只有可执行代码落后于源代码时才重建或
-更新 App-managed CLI，文档或技能变化不要求重打大型运行时。登录能力、服务器路由、
+通过 `/api/session` 核验 Manager 主体，再保存 URL 范围内的凭据。用户已提供凭据并
+明确要求自行登录时，只在本次 CLI 输出且已核验的 Keycloak 交互页面中输入凭据，并
+完成匹配的设备批准，不要再要求用户重复批准。不得将凭据放入 CLI 参数、shell、
+环境变量、日志或 password grant。没有凭据和自行登录指示时，才请用户在该页完成
+登录。不得复制浏览器 cookie 或跨 URL 复用凭据。每次先检查已安装 App 的实际 CLI
+路径、活动版本回执和 `login --help`；只有可执行代码落后于源代码时才重建或更新
+App-managed CLI，文档或技能变化不要求重打大型运行时。登录能力、服务器路由、
 Keycloak scope、TLS 信任和 Manager 身份校验失败时，按代码与 runbook 诊断，不绕过
 校验。CLI 不创建用户、机构、Realm Group 或权限。
 

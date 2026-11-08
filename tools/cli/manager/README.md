@@ -41,11 +41,20 @@ authenticated server-to-server capability; this CLI does not manage peers,
 keys, routes, or tunnel lifecycle.
 
 `login` uses Keycloak OAuth device authorization and verifies the resulting
-Manager principal before saving an endpoint-scoped session. When the user has
-provided credentials and asked to sign in, use them only on the verified
-interactive Keycloak page shown by the CLI; do not pass them to a CLI option,
-shell, environment variable, log, or password grant. Otherwise, have the user
-complete sign-in and device approval in that page. Sessions are stored by the
-platform credential store (or the isolated client home used for acceptance)
-under the complete Manager URL. Each Manager URL has its own session; a token
-from one server is never sent to another.
+Manager principal before saving an endpoint-scoped session. If the user has
+provided credentials and explicitly asked Codex to sign in, enter them only on
+the verified interactive Keycloak page emitted by that CLI invocation and
+complete its matching device approval; do not ask the user to repeat approval.
+Never pass credentials through a CLI option, shell, environment variable, log,
+or password grant. Without credentials and a self-sign-in instruction, ask the
+user to complete sign-in. Sessions are stored by the platform credential store
+(or the isolated client home used for acceptance) under the complete Manager
+URL. Each Manager URL has its own session; a token from one server is never
+sent to another.
+
+The CLI may not expose `--version`. Read the App-managed client's active release
+pointer and receipt for its version; read the Manager's health/inspection
+response separately. A source checkout SHA is not proof of the installed CLI
+version. Update the installed CLI only when required executable code is behind
+the checked-out source; text-only documentation changes do not require rebuilding
+the packaged runtime.
