@@ -124,6 +124,8 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     from alpha.factor.plan import SessionRollingOp as AlphaSessionRollingOp
     from alpha.factor.plan import ProductShiftOp as AlphaProductShiftOp
     from alpha.factor.plan import RollingTruncateOp as AlphaRollingTruncateOp
+    from alpha.factor.plan import ProductValueOp as AlphaProductValueOp
+    from alpha.factor.plan import IntervalBarsOp as AlphaIntervalBarsOp
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
     from tools.factors.expr.leaf import ConstExpr as HostConstExpr
@@ -132,7 +134,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         AlphaColumnRef, AlphaConstExpr, AlphaCompositeExpr, AlphaShiftOp,
         AlphaWhereOp, AlphaRollingOp, AlphaRollingPairOp,
         AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp,
-        AlphaRollingTruncateOp,
+        AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp,
         AlphaGroupByScopeOp,
         AlphaCrossSectionalExpr, AlphaSignalAlign, AlphaBarSinceExpr,
         AlphaMatchBarDistanceExpr, AlphaCategoryBoolRef,
@@ -200,11 +202,15 @@ def _alpha_batch_plan_expression(
     from alpha.factor.plan import SessionRollingOp as AlphaSessionRollingOp
     from alpha.factor.plan import ProductShiftOp as AlphaProductShiftOp
     from alpha.factor.plan import RollingTruncateOp as AlphaRollingTruncateOp
+    from alpha.factor.plan import ProductValueOp as AlphaProductValueOp
+    from alpha.factor.plan import IntervalBarsOp as AlphaIntervalBarsOp
     from alpha.factor.semantics import WindowSemantics
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
-    from tools.factors.adapters.rolling_windows import WindowBarsExpr, _resolve_windows
+    from tools.factors.adapters.rolling_windows import (
+        IntervalBarsExpr, WindowBarsExpr, _resolve_windows,
+    )
     from tools.factors.adapters.shift import ShiftOp as HostShiftOp
     from alpha.factor.scope import (
         BarCountScope as AlphaBarCountScope,
@@ -307,6 +313,33 @@ def _alpha_batch_plan_expression(
                 memo[identity] = None
                 return None
             result = lower(node.bundle_adjusted_data)
+            memo[identity] = result
+            return result
+
+        if isinstance(node, WindowBarsExpr):
+            if ctx is None:
+                memo[identity] = None
+                return None
+            window = node.window
+            if isinstance(window, ConstExpr):
+                window = window.value
+            try:
+                common, count, counts = _resolve_windows(
+                    window, ctx.freq, ctx.products,
+                )
+                values = (
+                    (count,) * len(ctx.products)
+                    if common else tuple(counts[product] for product in ctx.products)
+                )
+                result = AlphaProductValueOp(values)
+            except (AttributeError, KeyError, TypeError, ValueError):
+                memo[identity] = None
+                return None
+            memo[identity] = result
+            return result
+
+        if isinstance(node, IntervalBarsExpr):
+            result = AlphaIntervalBarsOp(node.start_ns, node.end_ns)
             memo[identity] = result
             return result
 
