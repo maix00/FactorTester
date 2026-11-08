@@ -62,8 +62,8 @@ def _compile_frozen_roots(
     expressions, products, calendar, *, source_freq=DataFreq.MIN1,
     factor_mode=None,
 ):
-    from alpha.factor.core import FactorExpr
-    from alpha.factor.spec import to_plan_spec
+    from alpha.factor import FactorExpr
+    from alpha.factor.compiler.spec import to_plan_spec
     from tools.data.types import DataColumn
 
     roots = list(expressions.values())
@@ -788,7 +788,7 @@ def _required_adjustment_input_plans(
                         separators=(",", ":"), ensure_ascii=False,
                     )
                     for role, expression in ratio_expressions.items():
-                        from alpha.factor.core import (
+                        from alpha.factor import (
                             ColumnRef as AlphaColumnRef, FactorExpr,
                         )
 
@@ -797,7 +797,7 @@ def _required_adjustment_input_plans(
                         def serialize(*, products_for_plan):
                             if not isinstance(expression, FactorExpr):
                                 raise TypeError("adjustment ratio inputs must be Alpha expressions")
-                            from alpha.factor.spec import to_plan_spec
+                            from alpha.factor.compiler.spec import to_plan_spec
 
                             return to_plan_spec(
                                 [expression], products=products_for_plan,
@@ -1224,7 +1224,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         from .term_curve_data import register_term_curve_snapshot_type
 
         register_term_curve_snapshot_type()
-    from alpha.factor.spec import scope_plan_outputs
+    from alpha.factor.compiler.inspect import scope_plan_outputs
     requests=[];requested_roles=[]
     for consumer,strategy in zip(consumers,strategies,strict=True):
         identity = str(strategy['strategy_id'])

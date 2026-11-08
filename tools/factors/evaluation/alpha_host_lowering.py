@@ -56,12 +56,12 @@ def alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     )
     from alpha.factor.scope import GroupByScopeOp as AlphaGroupByScopeOp
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
-    from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
-    from alpha.factor.plan import SessionRollingOp as AlphaSessionRollingOp
-    from alpha.factor.plan import ProductShiftOp as AlphaProductShiftOp
-    from alpha.factor.plan import RollingTruncateOp as AlphaRollingTruncateOp
-    from alpha.factor.plan import ProductValueOp as AlphaProductValueOp
-    from alpha.factor.plan import IntervalBarsOp as AlphaIntervalBarsOp
+    from alpha.factor.compiler import RollingDynamicOp as AlphaRollingDynamicOp
+    from alpha.factor.compiler import SessionRollingOp as AlphaSessionRollingOp
+    from alpha.factor.compiler import ProductShiftOp as AlphaProductShiftOp
+    from alpha.factor.compiler import RollingTruncateOp as AlphaRollingTruncateOp
+    from alpha.factor.compiler import ProductValueOp as AlphaProductValueOp
+    from alpha.factor.compiler import IntervalBarsOp as AlphaIntervalBarsOp
     from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
     from alpha.factor.match import MatchValueRef as AlphaMatchValueRef
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
@@ -144,19 +144,19 @@ def lower_alpha_host_expression(
     preserve_adjustments: bool = False,
 ) -> "FactorExpr | None":
     """Lower fixed host scope wrappers throughout an Alpha-compatible graph."""
-    from alpha.factor.core import FactorExpr as AlphaFactorExpr
+    from alpha.factor import FactorExpr as AlphaFactorExpr
     from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
     from alpha.factor import ConstExpr as AlphaConstExpr, ShiftOp as AlphaShiftOp
     from alpha.factor.operators.rolling import (
         RollingOp as AlphaRollingOp,
         RollingPairOp as AlphaRollingPairOp,
     )
-    from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
-    from alpha.factor.plan import SessionRollingOp as AlphaSessionRollingOp
-    from alpha.factor.plan import ProductShiftOp as AlphaProductShiftOp
-    from alpha.factor.plan import RollingTruncateOp as AlphaRollingTruncateOp
-    from alpha.factor.plan import ProductValueOp as AlphaProductValueOp
-    from alpha.factor.plan import IntervalBarsOp as AlphaIntervalBarsOp
+    from alpha.factor.compiler import RollingDynamicOp as AlphaRollingDynamicOp
+    from alpha.factor.compiler import SessionRollingOp as AlphaSessionRollingOp
+    from alpha.factor.compiler import ProductShiftOp as AlphaProductShiftOp
+    from alpha.factor.compiler import RollingTruncateOp as AlphaRollingTruncateOp
+    from alpha.factor.compiler import ProductValueOp as AlphaProductValueOp
+    from alpha.factor.compiler import IntervalBarsOp as AlphaIntervalBarsOp
     from alpha.factor.semantics import WindowSemantics
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
@@ -650,7 +650,7 @@ def evaluate_alpha_host_plan(
     alpha_expression = lower_alpha_host_expression(expression, ctx)
     if alpha_expression is None or not alpha_batch_plan_eligible(alpha_expression):
         return None
-    from alpha.factor.plan import compile_plan
+    from alpha.factor.compiler import compile_plan
 
     planned = compile_plan(
         [alpha_expression], alpha_batch_plan_context(ctx, [alpha_expression]),

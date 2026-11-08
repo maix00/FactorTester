@@ -2,7 +2,7 @@
 
 TradeResearch resolves its source and calendar inputs, lowers host scope
 wrappers into Alpha nodes, then delegates the plan contract to
-``alpha.factor.spec``. Operator serialization remains owned by Alpha.
+``alpha.factor.compiler.spec``. Operator serialization remains owned by Alpha.
 """
 
 from __future__ import annotations
@@ -14,8 +14,8 @@ def alpha_plan_spec(
     expression: Any, *, source_freq=None, products=(), session_calendar=None,
     factor_mode: str | None = None, warmup_only: bool = False,
 ) -> dict[str, Any] | None:
-    from alpha.factor.core import FactorExpr as AlphaFactorExpr
-    from alpha.factor.spec import to_plan_spec
+    from alpha.factor import FactorExpr as AlphaFactorExpr
+    from alpha.factor.compiler.spec import to_plan_spec
     from tools.factors.expr.core import EvaluateContext
     from tools.factors.evaluation.alpha_host_lowering import (
         lower_alpha_host_expression,

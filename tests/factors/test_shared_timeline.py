@@ -44,7 +44,7 @@ def test_timeline_filters_frozen_frequency_and_product_set():
 
 def test_different_frozen_session_calendars_do_not_share_one_scope_node():
     from alpha.factor import ColumnRef, EvalContext, TradingSession, scope_session
-    from alpha.factor.plan import compile_plan
+    from alpha.factor.compiler import compile_plan
     index = pd.to_datetime([1, 2, 3, 4], unit="ns")
     frame = pd.DataFrame({"CLOSE": [1, 3, 9, 13]}, index=index)
     close = ColumnRef("CLOSE")

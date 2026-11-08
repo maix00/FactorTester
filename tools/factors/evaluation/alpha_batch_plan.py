@@ -12,12 +12,12 @@ from alpha.factor import (
     WhereOp as AlphaWhereOp,
 )
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
-from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
-from alpha.factor.plan import SessionRollingOp as AlphaSessionRollingOp
-from alpha.factor.plan import ProductShiftOp as AlphaProductShiftOp
-from alpha.factor.plan import RollingTruncateOp as AlphaRollingTruncateOp
-from alpha.factor.plan import ProductValueOp as AlphaProductValueOp
-from alpha.factor.plan import IntervalBarsOp as AlphaIntervalBarsOp
+from alpha.factor.compiler import RollingDynamicOp as AlphaRollingDynamicOp
+from alpha.factor.compiler import SessionRollingOp as AlphaSessionRollingOp
+from alpha.factor.compiler import ProductShiftOp as AlphaProductShiftOp
+from alpha.factor.compiler import RollingTruncateOp as AlphaRollingTruncateOp
+from alpha.factor.compiler import ProductValueOp as AlphaProductValueOp
+from alpha.factor.compiler import IntervalBarsOp as AlphaIntervalBarsOp
 from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr.core import EvaluateContext, FactorExpr
@@ -79,7 +79,7 @@ def evaluate_alpha_batch_plan(expressions: list[FactorExpr], ctx: EvaluateContex
             for blocker in unsupported_alpha_plan_nodes(expression, ctx)
         ):
             return None
-        from alpha.factor.plan import compile_plan
+        from alpha.factor.compiler import compile_plan
 
         planned = compile_plan(
             alpha_expressions, alpha_batch_plan_context(ctx, alpha_expressions),

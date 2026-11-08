@@ -449,7 +449,7 @@ def test_overlapping_netting_targets_fail_before_engine_construction(monkeypatch
 
 def test_alpha_family_bar_window_compiles_to_native_plan():
     from alpha.factor import FactorFamily
-    from alpha.factor.spec import to_plan_spec
+    from alpha.factor.compiler.spec import to_plan_spec
     class VersionProbe(FactorFamily):
         @staticmethod
         def factor_expr():

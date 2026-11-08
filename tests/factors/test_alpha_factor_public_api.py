@@ -465,7 +465,7 @@ def test_tools_incremental_uses_rust_facade_for_simple_rolling():
 
 def test_tools_fixed_rolling_nodes_use_alpha_contract_and_serializer():
     from alpha.factor import RollingOp as AlphaRollingOp
-    from alpha.factor.spec import to_plan_spec
+    from alpha.factor.compiler.spec import to_plan_spec
     from tools.data.types import DataColumn
     from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
 
@@ -482,7 +482,7 @@ def test_tools_fixed_rolling_nodes_use_alpha_contract_and_serializer():
 
 def test_tools_cross_section_nodes_use_alpha_contract_and_group_serializer():
     from alpha.factor import CrossSectionalExpr as AlphaCrossSectionalExpr
-    from alpha.factor.spec import to_plan_spec
+    from alpha.factor.compiler.spec import to_plan_spec
     from tools.data.types import DataColumn
     from tools.factors.expr.leaf import ColumnRef as ToolColumnRef
     from tools.products.categories.Category import Category

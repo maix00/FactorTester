@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from alpha.factor.core import FactorExpr as AlphaFactorExpr
+from alpha.factor import FactorExpr as AlphaFactorExpr
 from alpha.factor.identity import semantic_structural_key as alpha_semantic_structural_key
 from alpha.factor import (
     BarSinceExpr as AlphaBarSinceExpr,
@@ -205,7 +205,7 @@ def test_bridge_serializer_delegates_alpha_owned_graphs_to_vendor(monkeypatch):
         calls.append((expressions, kwargs))
         return vendor_result
 
-    monkeypatch.setattr("alpha.factor.spec.to_plan_spec", serialize)
+    monkeypatch.setattr("alpha.factor.compiler.spec.to_plan_spec", serialize)
 
     result = alpha_plan_spec(
         expression, source_freq=DataFreq.MIN1, products=("A",),
@@ -245,7 +245,7 @@ def test_trade_research_bar_search_nodes_are_alpha_owned():
 
 def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback():
     from alpha.factor import CANDIDATE, CURRENT
-    from alpha.factor.spec import to_plan_spec
+    from alpha.factor.compiler.spec import to_plan_spec
     from tools.factors.adapters.bar_search import bar_distance, bar_since
     from tools.factors.adapters.lookback_scope import (
         scope_bars, scope_session, scope_trading_day,

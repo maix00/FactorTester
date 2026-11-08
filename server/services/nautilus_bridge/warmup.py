@@ -106,7 +106,7 @@ def resolve_run_warmup(spec,receipts, *, policy, trading_start_utc,end_utc):
 def derive_catalog_history_requirement(expressions, *, source_freq, products, factor_mode=None):
     """Ask Alpha for the full-window input bound before any source staging."""
     from alpha.factor import warmup_requirements
-    from alpha.factor.core import FactorExpr as AlphaFactorExpr
+    from alpha.factor import FactorExpr as AlphaFactorExpr
 
     maxima = {name: 0 for name in (
         'source_bars', 'trading_days', 'elapsed_ns', 'full_partitions',
@@ -123,7 +123,7 @@ def derive_catalog_history_requirement(expressions, *, source_freq, products, fa
                 'Nautilus bridge accepts only Alpha factor expressions; '
                 f'got {type(expression).__name__}'
             )
-        from alpha.factor.spec import to_plan_spec
+        from alpha.factor.compiler.spec import to_plan_spec
 
         plan = to_plan_spec(
             [expression], products=products, factor_mode=factor_mode,
