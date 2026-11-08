@@ -44,6 +44,7 @@ packages = [
   "tools.cli.release.research_reporting.maintenance",
   "tools.cli.release.research_reporting.public_research",
   "tools.cli.release.research_reporting.references",
+  "tools.strategy_contract",
 ]
 
 [tool.setuptools.package-dir]
@@ -69,6 +70,7 @@ packages = [
 "tools.cli.release.research_reporting.maintenance" = "release/research_reporting/maintenance"
 "tools.cli.release.research_reporting.public_research" = "release/research_reporting/public_research"
 "tools.cli.release.research_reporting.references" = "release/research_reporting/references"
+"tools.strategy_contract" = "../strategy_contract"
 [tool.setuptools.package-data]
 "tools.cli.manager" = [
   "skills/*.md",

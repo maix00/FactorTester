@@ -9,7 +9,7 @@ from typing import Any
 
 import click
 
-from tools.strategies.actor import STRATEGY_CALLBACKS
+from tools.strategy_contract import STRATEGY_CALLBACKS
 
 _STRATEGY_CALLBACK_SET = frozenset(STRATEGY_CALLBACKS)
 

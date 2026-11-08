@@ -36,6 +36,11 @@ def _build_wheel(output_dir: Path) -> Path:
             "*.pyc",
         ),
     )
+    shutil.copytree(
+        REPO_ROOT / "tools" / "strategy_contract",
+        source_dir.parent / "strategy_contract",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+    )
     subprocess.run(
         [
             sys.executable,
@@ -68,6 +73,7 @@ def test_client_wheel_contains_only_remote_client(tmp_path: Path) -> None:
         }
 
     assert "tools/cli/app.py" in names
+    assert "tools/strategy_contract/__init__.py" in names
     assert "tools/cli/step/__init__.py" in names
     assert "tools/cli/step/renderer.py" in names
     assert not any(

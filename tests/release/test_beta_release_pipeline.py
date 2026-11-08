@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from hashlib import sha256
 import json
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -107,9 +107,104 @@ def test_runtime_cache_key_includes_embedded_skill_and_build_recipe(tmp_path: Pa
     assert assets.runtime_input_digest(repo) != second
 
 
+def test_runtime_cache_key_tracks_reused_host_node_binary(tmp_path, monkeypatch) -> None:
+    repo = _runtime_repo(tmp_path / "repo")
+    site_packages = tmp_path / "host-site-packages"
+    node = site_packages / "nodejs_wheel/bin/node"
+    node.parent.mkdir(parents=True)
+    node.write_bytes(b"node build one")
+    node.chmod(0o755)
+
+    class Distribution:
+        def __init__(self, version, files):
+            self.version = version
+            self.files = [Path(path) for path in files]
+
+        def locate_file(self, path):
+            return site_packages / str(path)
+
+    distributions = {
+        "pyright": Distribution("1.1.411", ["pyright/__init__.py"]),
+        "nodejs-wheel-binaries": Distribution(
+            "24.16.0", ["nodejs_wheel/bin/node"]
+        ),
+    }
+    monkeypatch.setattr(assets.sysconfig, "get_path", lambda _name: str(site_packages))
+    monkeypatch.setattr(
+        assets.metadata, "distribution", lambda name: distributions[name]
+    )
+
+    first = assets.runtime_input_digest(repo)
+    node.write_bytes(b"node build two")
+    assert assets.runtime_input_digest(repo) != first
+
+
+def test_release_venv_reuses_host_pyright_and_node_distribution(
+    tmp_path, monkeypatch
+) -> None:
+    site_packages = tmp_path / "host-site-packages"
+    (site_packages / "pyright").mkdir(parents=True)
+    (site_packages / "pyright/__init__.py").write_text("# Pyright\n")
+    (site_packages / "pyright-1.1.411.dist-info").mkdir()
+    (site_packages / "pyright-1.1.411.dist-info/METADATA").write_text(
+        "Name: pyright\nVersion: 1.1.411\n"
+    )
+    node = site_packages / "nodejs_wheel/bin/node"
+    node.parent.mkdir(parents=True)
+    node.write_bytes(b"node executable")
+    node.chmod(0o755)
+    (site_packages / "nodejs_wheel/__pycache__").mkdir()
+    (site_packages / "nodejs_wheel/__pycache__/cache.pyc").write_bytes(b"cache")
+    (site_packages / "nodejs_wheel_binaries-24.16.0.dist-info").mkdir()
+    (site_packages / "nodejs_wheel_binaries-24.16.0.dist-info/METADATA").write_text(
+        "Name: nodejs-wheel-binaries\nVersion: 24.16.0\n"
+    )
+
+    class Distribution:
+        def __init__(self, version, files):
+            self.version = version
+            self.files = [Path(path) for path in files]
+
+        def locate_file(self, path):
+            return site_packages / str(path)
+
+    distributions = {
+        "pyright": Distribution(
+            "1.1.411",
+            [
+                "pyright/__init__.py",
+                "pyright-1.1.411.dist-info/METADATA",
+                "../../../bin/pyright",
+            ],
+        ),
+        "nodejs-wheel-binaries": Distribution(
+            "24.16.0",
+            [
+                "nodejs_wheel/bin/node",
+                "nodejs_wheel/__pycache__/cache.pyc",
+                "nodejs_wheel_binaries-24.16.0.dist-info/METADATA",
+            ],
+        ),
+    }
+    monkeypatch.setattr(assets.sysconfig, "get_path", lambda _name: str(site_packages))
+    monkeypatch.setattr(
+        assets.metadata, "distribution", lambda name: distributions[name]
+    )
+    environment = tmp_path / "venv"
+    destination = environment / "lib/python3.14/site-packages"
+    destination.mkdir(parents=True)
+
+    assert assets._seed_release_environment_from_host(environment)
+    assert (destination / "pyright/__init__.py").is_file()
+    assert (destination / "pyright-1.1.411.dist-info/METADATA").is_file()
+    assert (destination / "nodejs_wheel/bin/node").stat().st_mode & 0o111
+    assert (destination / "nodejs_wheel_binaries-24.16.0.dist-info/METADATA").is_file()
+    assert not (destination / "nodejs_wheel/__pycache__").exists()
+
+
 def test_runtime_uses_one_frozen_binary_and_a_script_entrypoint() -> None:
     source = (Path(__file__).resolve().parents[2] / "scripts/release/assets.py").read_text()
-    assert "RUNTIME_CACHE_SCHEMA = 9" in source
+    assert "RUNTIME_CACHE_SCHEMA = 10" in source
     assert "TRADERESEARCH_ENTRYPOINT" in source
     assert '"--collect-data",\n                "tools.cli.release"' in source
     assert "manager_launcher.write_text" in source

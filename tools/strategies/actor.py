@@ -4,9 +4,10 @@ implements __eq__/__hash__)."""
 
 from __future__ import annotations
 
-from typing import Any, Final
+from typing import Any
 
 from tools.data.types.base import UniqueNameObject
+from tools.strategy_contract import STRATEGY_CALLBACKS
 
 
 class Strategy(UniqueNameObject):
@@ -100,38 +101,6 @@ class Strategy(UniqueNameObject):
         return self.on_position_event(ctx, position_event)
 
 
-# One authoritative list is used by runtime capability discovery and event
-# dispatch.  Keeping it next to the Actor base class prevents a new callback
-# from being silently omitted by one of those paths.
-STRATEGY_CALLBACKS: Final[tuple[str, ...]] = (
-    "on_start",
-    "on_stop",
-    "on_event",
-    "on_market_feed",
-    "on_bar",
-    "on_timer",
-    "on_quote",
-    "on_trade",
-    "on_book_delta",
-    "on_book_snapshot",
-    "on_order_event",
-    "on_order_blocked",
-    "on_order_submitted",
-    "on_order_accepted",
-    "on_order_partially_filled",
-    "on_order_pending_cancel",
-    "on_order_pending_update",
-    "on_order_filled",
-    "on_order_canceled",
-    "on_order_rejected",
-    "on_order_expired",
-    "on_position_event",
-    "on_position_opened",
-    "on_position_changed",
-    "on_position_closed",
-)
-
-
 def overridden_strategy_callbacks(strategy: Any) -> frozenset[str]:
     """Return callbacks implemented by this Actor, excluding base no-ops."""
 
@@ -142,8 +111,6 @@ def overridden_strategy_callbacks(strategy: Any) -> frozenset[str]:
         if callable(getattr(actor_type, name, None))
         and getattr(actor_type, name) is not getattr(Strategy, name)
     )
-
-
 
 
 class BarStrategy(Strategy):

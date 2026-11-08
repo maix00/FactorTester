@@ -9,9 +9,11 @@ import re
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import zipfile
 from hashlib import sha256
+from importlib import metadata
 from pathlib import Path
 from uuid import uuid4
 
@@ -35,7 +37,7 @@ BUILD_DEPENDENCIES = (
 )
 PYINSTALLER_VERSION = "6.21.0"
 PYRIGHT_VERSION = "1.1.411"
-RUNTIME_CACHE_SCHEMA = 9
+RUNTIME_CACHE_SCHEMA = 10
 _SOURCE_REVISION = re.compile(r"^[0-9a-f]{40}$")
 _MACHO_PREFIXES = {
     b"\xcf\xfa\xed\xfe",
@@ -105,11 +107,22 @@ def runtime_input_digest(
     digest.update(f"platform={sys.platform}:{platform.machine()}\n".encode())
     digest.update(f"pyinstaller={PYINSTALLER_VERSION}\n".encode())
     digest.update(f"pyright={PYRIGHT_VERSION}\n".encode())
+    host_runtime = _host_release_runtime()
+    if host_runtime is None:
+        digest.update(b"release-host-nodejs=unavailable\n")
+    else:
+        _site_packages, _distributions, node_binary, node_version = host_runtime
+        digest.update(
+            f"release-host-nodejs={node_version}:".encode()
+            + _sha256_file(node_binary).encode()
+            + b"\n"
+        )
     digest.update(("\n".join(BUILD_DEPENDENCIES) + "\n").encode())
     digest.update(("\n".join(DEPENDENCIES) + "\n").encode())
     roots = (
         repo / "tools/cli/pyproject.toml",
         repo / "tools/cli",
+        repo / "tools/strategy_contract",
         repo / "skills/traderesearch-research-skill/SKILL.md",
         repo / "scripts/release/assets.py",
     )
@@ -145,7 +158,16 @@ def runtime_input_digest(
 
 
 def build_python_assets(repo: Path, output: Path) -> list[Path]:
-    wheels = [_build_wheel(repo / "tools" / "cli", "traderesearch", output)]
+    wheels = [
+        _build_wheel(
+            repo / "tools" / "cli",
+            "traderesearch",
+            output,
+            extra_package_sources=(
+                (repo / "tools" / "strategy_contract", "../strategy_contract"),
+            ),
+        )
+    ]
     subprocess.run(
         [
             sys.executable,
@@ -293,6 +315,7 @@ def embed_client_runtime(
         root = Path(raw)
         environment = root / "venv"
         _create_runtime_environment(environment)
+        _seed_release_environment_from_host(environment)
         python = environment / "bin" / "python"
         # Install the two build tools first, then install the source packages
         # without dependency resolution.  The explicit runtime dependency
@@ -633,10 +656,107 @@ def _nodejs_wheel_binary(environment: Path) -> Path:
     return matches[0]
 
 
+def _host_release_runtime() -> tuple[
+    Path, tuple[metadata.Distribution, ...], Path, str
+] | None:
+    """Return compatible host Pyright/Node distributions for a local build."""
+    try:
+        site_packages = Path(sysconfig.get_path("purelib")).resolve()
+        pyright = metadata.distribution("pyright")
+        nodejs = metadata.distribution("nodejs-wheel-binaries")
+    except (metadata.PackageNotFoundError, OSError, TypeError):
+        return None
+    if pyright.version != PYRIGHT_VERSION:
+        return None
+    try:
+        if Path(pyright.locate_file("")).resolve() != site_packages:
+            return None
+        if Path(nodejs.locate_file("")).resolve() != site_packages:
+            return None
+    except (OSError, TypeError):
+        return None
+    node_binary = site_packages / "nodejs_wheel" / "bin" / "node"
+    if not node_binary.is_file() or not (node_binary.stat().st_mode & 0o111):
+        return None
+    return site_packages, (pyright, nodejs), node_binary, nodejs.version
+
+
+def _seed_release_environment_from_host(environment: Path) -> bool:
+    """Copy pinned host build packages into a fresh venv before pip resolves them."""
+    host_runtime = _host_release_runtime()
+    if host_runtime is None:
+        return False
+    source_site, distributions, _node_binary, _node_version = host_runtime
+    destinations = list(environment.glob("lib/python*/site-packages"))
+    if len(destinations) != 1:
+        return False
+    destination_site = destinations[0]
+    if not destination_site.is_dir():
+        return False
+
+    roots: set[str] = set()
+    for distribution in distributions:
+        for package_file in distribution.files or ():
+            relative = Path(str(package_file))
+            if (
+                not relative.parts
+                or relative.is_absolute()
+                or ".." in relative.parts
+                or relative.parts[0] in {".", "__pycache__"}
+                or relative.suffix == ".pyc"
+            ):
+                continue
+            source = source_site / relative
+            if source.exists() and source.resolve().is_relative_to(source_site):
+                roots.add(relative.parts[0])
+    if not roots or any((destination_site / root).exists() for root in roots):
+        return False
+
+    try:
+        with tempfile.TemporaryDirectory(
+            prefix="release-host-packages-", dir=environment.parent
+        ) as raw_stage:
+            stage = Path(raw_stage)
+            for root in sorted(roots):
+                source = source_site / root
+                target = stage / root
+                if source.is_dir():
+                    shutil.copytree(
+                        source,
+                        target,
+                        ignore=shutil.ignore_patterns(
+                            "__pycache__", "*.pyc", ".DS_Store", "._*"
+                        ),
+                    )
+                else:
+                    shutil.copy2(source, target)
+            for root in sorted(roots):
+                (stage / root).replace(destination_site / root)
+    except OSError:
+        for root in roots:
+            target = destination_site / root
+            if target.is_dir():
+                shutil.rmtree(target, ignore_errors=True)
+            else:
+                target.unlink(missing_ok=True)
+        return False
+    return True
+
+
+def _sha256_file(path: Path) -> str:
+    digest = sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _build_wheel(
     source: Path,
     distribution: str,
     output: Path,
+    *,
+    extra_package_sources: tuple[tuple[Path, str], ...] = (),
 ) -> Path:
     with tempfile.TemporaryDirectory(prefix=f"{distribution}-source-") as raw:
         copied = Path(raw) / "source"
@@ -651,6 +771,18 @@ def _build_wheel(
                 "*.pyc",
             ),
         )
+        for extra_source, target in extra_package_sources:
+            shutil.copytree(
+                extra_source,
+                copied / target,
+                ignore=shutil.ignore_patterns(
+                    "build",
+                    "dist",
+                    "*.egg-info",
+                    "__pycache__",
+                    "*.pyc",
+                ),
+            )
         subprocess.run(
             [
                 sys.executable,
