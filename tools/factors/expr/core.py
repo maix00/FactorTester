@@ -123,6 +123,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
     from alpha.factor.plan import SessionRollingOp as AlphaSessionRollingOp
     from alpha.factor.plan import ProductShiftOp as AlphaProductShiftOp
+    from alpha.factor.plan import RollingTruncateOp as AlphaRollingTruncateOp
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
     from tools.factors.expr.leaf import ConstExpr as HostConstExpr
@@ -131,6 +132,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         AlphaColumnRef, AlphaConstExpr, AlphaCompositeExpr, AlphaShiftOp,
         AlphaWhereOp, AlphaRollingOp, AlphaRollingPairOp,
         AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp,
+        AlphaRollingTruncateOp,
         AlphaGroupByScopeOp,
         AlphaCrossSectionalExpr, AlphaSignalAlign, AlphaBarSinceExpr,
         AlphaMatchBarDistanceExpr, AlphaCategoryBoolRef,
@@ -197,6 +199,7 @@ def _alpha_batch_plan_expression(
     from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
     from alpha.factor.plan import SessionRollingOp as AlphaSessionRollingOp
     from alpha.factor.plan import ProductShiftOp as AlphaProductShiftOp
+    from alpha.factor.plan import RollingTruncateOp as AlphaRollingTruncateOp
     from alpha.factor.semantics import WindowSemantics
     from alpha.factor.adjustment import ContinuousAdjustmentExpr
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
@@ -341,6 +344,57 @@ def _alpha_batch_plan_expression(
         if isinstance(node, HostRollingOp):
             op = node.op.removeprefix("rolling_")
             window = resolved_window(node)
+            if node.trunc_start is not None or node.trunc_end is not None:
+                if (
+                    window is None or node._n_data != 1
+                    or op in {"corr", "cov"}
+                ):
+                    memo[identity] = None
+                    return None
+                try:
+                    minimum = node._min_periods_value(window)
+                    quantile = float(node.quantile) if op == "quantile" else 0.5
+                except (AttributeError, TypeError, ValueError):
+                    memo[identity] = None
+                    return None
+                if (
+                    isinstance(minimum, bool)
+                    or not isinstance(minimum, (int, np.integer))
+                    or minimum < 1
+                    or not np.isfinite(quantile)
+                    or not 0.0 <= quantile <= 1.0
+                ):
+                    memo[identity] = None
+                    return None
+
+                def truncate_boundary(value: Any) -> Any:
+                    if value is None:
+                        return None
+                    if (
+                        isinstance(value, ConstExpr)
+                        and isinstance(value.value, (int, np.integer))
+                        and not isinstance(value.value, bool)
+                    ):
+                        return int(value.value)
+                    return lower(value)
+
+                data = lower(node.operands[node._data_start])
+                start = truncate_boundary(node.trunc_start)
+                end = truncate_boundary(node.trunc_end)
+                if (
+                    data is None
+                    or (node.trunc_start is not None and start is None)
+                    or (node.trunc_end is not None and end is None)
+                ):
+                    memo[identity] = None
+                    return None
+                result = AlphaRollingTruncateOp(
+                    op, data, window, minimum,
+                    node.nan_policy.value == "propagate", quantile,
+                    start, end,
+                )
+                memo[identity] = result
+                return result
             lookback = session_lookback(node)
             if (
                 lookback is not None
