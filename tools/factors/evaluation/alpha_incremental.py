@@ -9,7 +9,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from tools.factors.alpha_plan import alpha_plan_spec
 from .incremental import UnsupportedStreamingFactor
 from alpha.factor.adjustment import ContinuousAdjustmentExpr
 
@@ -88,26 +87,29 @@ def shared_factor_plan_spec(
 
         validate_supported_inputs(expression)
         from alpha.factor.core import FactorExpr as AlphaFactorExpr
+        from tools.factors.expr.core import (
+            EvaluateContext, _alpha_batch_plan_expression,
+        )
+        conversion_context = EvaluateContext(
+            products=products, freq=source_freq,
+            panel_timeline=session_calendar,
+            execution_mode="incremental",
+        )
+        plan_expression = _alpha_batch_plan_expression(
+            expression, conversion_context, preserve_adjustments=True,
+        )
         spec = None
         if isinstance(expression, AlphaFactorExpr):
             # Alpha owns factor operators and their plan serialization.
             # This layer only combines their typed plans with TradeResearch's
             # source identities and the shared Nautilus input streams.
             from alpha.factor.spec import to_plan_spec
-            spec = to_plan_spec(
-                [expression], products=products, factor_mode=factor_mode,
-                source_freq=source_freq,
-            )
-        if spec is None:
-            # Some host adapters already inherit Alpha's node contract while
-            # carrying source-owned windows or scopes that still need the
-            # bridge's richer Alpha serialization. Keep them executable until
-            # their Alpha serializers cover the same semantics.
-            spec = alpha_plan_spec(
-                expression, source_freq=source_freq, products=products,
-                session_calendar=session_calendar,
-                factor_mode=factor_mode,
-            )
+            if isinstance(plan_expression, AlphaFactorExpr):
+                spec = to_plan_spec(
+                    [plan_expression], products=products,
+                    factor_mode=factor_mode, source_freq=source_freq,
+                    session_calendar=session_calendar,
+                )
         if spec is None:
             if type(expression).__name__ == "SignalAlign" and str(expression.signal_freq).lower() in {"1d", "1day", "daily"}:
                 raise UnsupportedByAlphaPlan("daily SignalAlign requires a session-calendar close compiler")

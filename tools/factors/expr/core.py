@@ -206,7 +206,8 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
 
 
 def _alpha_batch_plan_expression(
-    expression: "FactorExpr", ctx: EvaluateContext | None = None,
+    expression: "FactorExpr", ctx: EvaluateContext | None = None, *,
+    preserve_adjustments: bool = False,
 ) -> "FactorExpr | None":
     """Lower fixed host scope wrappers throughout an Alpha-compatible graph."""
     from alpha.factor.core import FactorExpr as AlphaFactorExpr
@@ -236,8 +237,13 @@ def _alpha_batch_plan_expression(
         GroupByScopeExpr as AlphaGroupByScopeExpr,
         GroupByScopeOp as AlphaGroupByScopeOp,
     )
-    from alpha.factor.scopes import TradingDayScope as AlphaTradingDayScope
-    from tools.factors.adapters.lookback_scope import BarCountScope, TradingDayScope
+    from alpha.factor.scopes import (
+        EventBoundaryScope as AlphaEventBoundaryScope,
+        TradingDayScope as AlphaTradingDayScope,
+    )
+    from tools.factors.adapters.lookback_scope import (
+        BarCountScope, SessionScope as HostSessionScope, TradingDayScope,
+    )
     from tools.factors.expr.leaf import ConstExpr
 
     memo: dict[int, AlphaFactorExpr | None] = {}
@@ -271,11 +277,7 @@ def _alpha_batch_plan_expression(
         if isinstance(value, str) and value.strip().lstrip("-").isdigit() and ctx.freq is None:
             _resolve_windows(value, ctx.freq, ctx.products)
         try:
-            # Whole-day windows are calendar/session rolling, not a fixed
-            # number of source bars; lower them to Alpha's session node below.
-            duration = DataFreq(value)
-            if duration.days > 0 and duration.subday == pd.Timedelta(0):
-                return None
+            DataFreq(value)
         except (TypeError, ValueError):
             pass
         try:
@@ -293,9 +295,7 @@ def _alpha_batch_plan_expression(
         if isinstance(value, ConstExpr):
             value = value.value
         try:
-            duration = DataFreq(value)
-            if duration.days > 0 and duration.subday == pd.Timedelta(0):
-                return None
+            DataFreq(value)
             common, _, counts = _resolve_windows(value, ctx.freq, ctx.products)
         except (AttributeError, TypeError, ValueError):
             return None
@@ -326,9 +326,38 @@ def _alpha_batch_plan_expression(
             return memo[identity]
 
         if isinstance(node, ContinuousAdjustmentExpr):
-            if ctx is None:
+            if ctx is None and not preserve_adjustments:
                 memo[identity] = node
                 return node
+            if preserve_adjustments:
+                values = {
+                    name: lower_value(getattr(node, name))
+                    for name in (
+                        "operand", "direction", "ratio_numerator",
+                        "ratio_denominator", "bundle_adjusted_data",
+                        "reuse_source_data",
+                    )
+                }
+                if any(
+                    getattr(node, name) is not None and values[name] is None
+                    for name in (
+                        "operand", "direction", "ratio_numerator",
+                        "ratio_denominator", "bundle_adjusted_data",
+                        "reuse_source_data",
+                    )
+                ):
+                    memo[identity] = None
+                    return None
+                result = ContinuousAdjustmentExpr(
+                    values["operand"], node.operator,
+                    direction=values["direction"],
+                    ratio_numerator=values["ratio_numerator"],
+                    ratio_denominator=values["ratio_denominator"],
+                    bundle_adjusted_data=values["bundle_adjusted_data"],
+                    reuse_source_data=values["reuse_source_data"],
+                )
+                memo[identity] = result
+                return result
             from tools.factors.evaluation.alpha_batch_plan import (
                 _matches_precomputed_adjustment,
             )
@@ -630,6 +659,8 @@ def _alpha_batch_plan_expression(
                     return None
             elif isinstance(scope, TradingDayScope):
                 alpha_scope = AlphaTradingDayScope()
+            elif isinstance(scope, HostSessionScope):
+                alpha_scope = AlphaEventBoundaryScope("trading_session_start")
             else:
                 memo[identity] = None
                 return None

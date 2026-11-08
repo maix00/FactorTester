@@ -675,7 +675,7 @@ def test_bridge_plan_compiles_product_specific_duration_regression_windows():
     assert spec["nodes"][-1] == {
         "kind": "rolling_dynamic", "child": 0, "windows": [390, 480],
         "op": "linreg_slope", "quantile": None,
-        "min_periods": 1, "propagate_nan": True,
+        "min_periods": [390, 480], "propagate_nan": True,
     }
 
 
@@ -888,7 +888,7 @@ def test_interval_bars_compiles_to_bar_count_and_drives_truncation():
     assert spec['nodes'][-1]['trunc_start_child'] is not None
 
 
-def test_calendar_groupby_scope_compiles_to_rust_session_rolling():
+def test_calendar_groupby_scope_uses_alpha_boundary_reset():
     from types import SimpleNamespace
     from tools.factors.alpha_plan import alpha_plan_spec
     from tools.factors.adapters.groupby_scope import GroupByScopeExprAdapter
@@ -901,5 +901,5 @@ def test_calendar_groupby_scope_compiles_to_rust_session_rolling():
     expression = GroupByScopeExprAdapter(scope_trading_day(), ColumnRef(DataColumn.CLOSE)).mean()
     spec = alpha_plan_spec(expression, source_freq=DataFreq.MIN1, products=('A',), session_calendar=calendar)
     node = spec['nodes'][-1]
-    assert node['kind'] == 'session_rolling'
-    assert node['lookback_sessions'] == 1
+    assert node['kind'] == 'session_reset'
+    assert spec['nodes'][node['boundary']]['kind'] == 'boundary'

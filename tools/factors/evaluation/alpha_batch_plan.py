@@ -94,7 +94,14 @@ def try_evaluate_alpha_batch_plan(expression: FactorExpr, ctx: EvaluateContext) 
 
 
 def alpha_plan_identity(expressions: list[FactorExpr]) -> tuple[tuple, ...]:
-    return tuple(node._structural_key() for node in _walk(expressions))
+    from tools.factors.expr.core import _alpha_batch_plan_expression
+
+    alpha_expressions = tuple(
+        lowered if (lowered := _alpha_batch_plan_expression(expression)) is not None
+        else expression
+        for expression in expressions
+    )
+    return tuple(node._structural_key() for node in _walk(alpha_expressions))
 
 
 def _matches_precomputed_adjustment(

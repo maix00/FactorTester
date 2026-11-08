@@ -214,7 +214,11 @@ def test_bridge_serializer_delegates_alpha_owned_graphs_to_vendor(monkeypatch):
     assert result is vendor_result
     assert calls == [(
         [expression],
-        {"products": ("A",), "factor_mode": None, "source_freq": DataFreq.MIN1},
+        {
+            "products": ("A",), "factor_mode": None,
+            "source_freq": DataFreq.MIN1, "session_calendar": None,
+            "warmup_only": False,
+        },
     )]
 
 
@@ -281,6 +285,135 @@ def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback(monkeypat
         {"since": cases[0][0]}, ("A",), source_freq=DataFreq.MIN1,
     )
     assert combined["nodes"][combined["outputs"][0]]["kind"] == "search"
+
+
+def test_product_specific_shift_uses_alpha_rust_plan_without_host_fallback(monkeypatch):
+    from types import SimpleNamespace
+    from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
+
+    class Product:
+        def __init__(self, day_periods):
+            self.MIN1 = SimpleNamespace(day_periods=day_periods)
+
+    products = (Product(390), Product(480))
+    expression = ColumnRef(DataColumn.CLOSE).shift("1d")
+    monkeypatch.setattr(
+        "tools.factors.alpha_plan.alpha_plan_spec",
+        lambda *args, **kwargs: pytest.fail("legacy factor serializer was used"),
+    )
+
+    plan, _ = shared_factor_plan_spec(
+        {"shifted": expression}, products, source_freq=DataFreq.MIN1,
+    )
+
+    assert plan["nodes"][plan["outputs"][0]] == {
+        "kind": "product_shift", "child": 0, "periods": [390, 480],
+    }
+
+
+def test_product_specific_shift_streams_through_alpha_rust_state():
+    from types import SimpleNamespace
+    from tools.factors.evaluation.alpha_incremental import compile_alpha_incremental
+
+    class Product:
+        def __init__(self, name, day_periods):
+            self.name = name
+            self.MIN1 = SimpleNamespace(day_periods=day_periods)
+
+        def __str__(self):
+            return self.name
+
+    products = (Product("A", 1), Product("B", 2))
+    expression = ColumnRef(DataColumn.CLOSE).shift("1d")
+    executor = compile_alpha_incremental(
+        {"shifted": expression}, products, source_freq=DataFreq.MIN1,
+    )
+    values = ((1.0, 10.0), (2.0, 20.0), (3.0, 30.0))
+
+    for index, pair in enumerate(values):
+        stamp = pd.Timestamp("2026-01-05 09:31") + pd.Timedelta(minutes=index)
+        executor.on_bar(stamp, {
+            product: {DataColumn.CLOSE.name: value}
+            for product, value in zip(products, pair, strict=True)
+        })
+
+    assert executor.on_signal(stamp)["shifted"] == {
+        products[0]: 2.0,
+        products[1]: 10.0,
+    }
+
+
+def test_host_rolling_adapters_serialize_through_alpha_vendor(monkeypatch):
+    from types import SimpleNamespace
+    from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
+
+    close = ColumnRef(DataColumn.CLOSE)
+    open_ = ColumnRef(DataColumn.OPEN)
+    expressions = {
+        "truncated": close.rolling(5).semantics(min_periods=1)
+        .truncate(1, open_).mean(),
+        "session": close.rolling(pd.Timedelta(days=2)).mean(),
+    }
+    calendar = SimpleNamespace(sessions=(
+        SimpleNamespace(start_ns=10, end_ns=19, bar_count=10),
+        SimpleNamespace(start_ns=20, end_ns=29, bar_count=10),
+        SimpleNamespace(start_ns=30, end_ns=39, bar_count=10),
+    ))
+    monkeypatch.setattr(
+        "tools.factors.alpha_plan.alpha_plan_spec",
+        lambda *args, **kwargs: pytest.fail("legacy factor serializer was used"),
+    )
+
+    plan, _ = shared_factor_plan_spec(
+        expressions, ("A",), source_freq=DataFreq.MIN1,
+        session_calendar=calendar,
+    )
+    by_alias = {
+        alias: plan["nodes"][output]
+        for alias, output in zip(expressions, plan["outputs"], strict=True)
+    }
+
+    assert by_alias["truncated"]["kind"] == "rolling"
+    assert by_alias["truncated"]["trunc_start"] == 1
+    assert by_alias["truncated"]["trunc_end_child"] is not None
+    assert by_alias["session"]["kind"] == "session_rolling"
+    assert by_alias["session"]["sessions"] == [
+        [10, 19, 10], [20, 29, 10], [30, 39, 10],
+    ]
+
+
+def test_product_specific_rolling_uses_per_product_full_window_warmup():
+    from types import SimpleNamespace
+    from tools.factors.evaluation.alpha_incremental import compile_alpha_incremental
+
+    class Product:
+        def __init__(self, name, day_periods):
+            self.name = name
+            self.MIN1 = SimpleNamespace(day_periods=day_periods)
+
+        def __str__(self):
+            return self.name
+
+    products = (Product("A", 2), Product("B", 3))
+    expression = ColumnRef(DataColumn.CLOSE).rolling(pd.Timedelta(days=1)).mean()
+    executor = compile_alpha_incremental(
+        {"mean": expression}, products, source_freq=DataFreq.MIN1,
+    )
+
+    for index, values in enumerate(((1.0, 10.0), (2.0, 20.0), (3.0, 30.0))):
+        stamp = pd.Timestamp("2026-01-05 09:31") + pd.Timedelta(minutes=index)
+        executor.on_bar(stamp, {
+            product: {DataColumn.CLOSE.name: value}
+            for product, value in zip(products, values, strict=True)
+        })
+        observed = executor.on_signal(stamp)["mean"]
+        if index == 0:
+            assert all(pd.isna(value) for value in observed.values())
+        elif index == 1:
+            assert observed[products[0]] == 1.5
+            assert pd.isna(observed[products[1]])
+
+    assert observed == {products[0]: 2.5, products[1]: 20.0}
 
 
 def test_trade_research_signal_align_is_alpha_owned_and_compiles_gap_in_rust(monkeypatch):
