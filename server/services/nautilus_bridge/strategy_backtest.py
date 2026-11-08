@@ -699,7 +699,7 @@ def _catalog_set_inputs(catalogs):
 
 def _required_term_curve_columns(expressions) -> tuple[str, ...]:
     """Collect Alpha-owned term inputs before source-owned catalog staging."""
-    from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
+    from alpha.factor.operators.term_structure import TermStructureExpr as AlphaTermStructureExpr
 
     columns = set()
     seen = set()

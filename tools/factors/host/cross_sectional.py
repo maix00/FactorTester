@@ -1,6 +1,6 @@
 """Thin host adapter for Alpha's cross-sectional factor node."""
 
-from alpha.factor.cross_sectional import CrossSectionalExpr as AlphaCrossSectionalExpr
+from alpha.factor.operators.cross_sectional import CrossSectionalExpr as AlphaCrossSectionalExpr
 
 from tools.factors.expr.core import FactorExpr
 

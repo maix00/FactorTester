@@ -117,7 +117,7 @@ def _curve_snapshots(product: Any, frame: pd.DataFrame, slots: int):
 
 def alpha_batch_inputs(ctx: Any, expressions: Iterable[Any]):
     """Return preloaded panels, timeline, and Alpha term-curve snapshots."""
-    from alpha.factor.term import TermStructureExpr, term_plan_fields
+    from alpha.factor.operators.term_structure import TermStructureExpr, term_plan_fields
     from tools.data.types import DataColumnRef
     from tools.factors.expr.leaf import ColumnRef
     from tools.factors.evaluation.column_inputs import evaluate_column_input

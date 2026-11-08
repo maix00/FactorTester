@@ -62,8 +62,8 @@ def alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     from alpha.factor.compiler import RollingTruncateOp as AlphaRollingTruncateOp
     from alpha.factor.compiler import ProductValueOp as AlphaProductValueOp
     from alpha.factor.compiler import IntervalBarsOp as AlphaIntervalBarsOp
-    from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
-    from alpha.factor.match import MatchValueRef as AlphaMatchValueRef
+    from alpha.factor.operators.term_structure import TermStructureExpr as AlphaTermStructureExpr
+    from alpha.factor.operators.search.match import MatchValueRef as AlphaMatchValueRef
     from tools.factors.host.scopes.groupby import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.host.rolling.op import HostRollingOp
     from tools.factors.host.rolling.windows import (

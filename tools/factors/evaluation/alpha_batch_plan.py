@@ -11,7 +11,7 @@ from alpha.factor import (
     RollingPairOp as AlphaRollingPairOp,
     WhereOp as AlphaWhereOp,
 )
-from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
+from alpha.factor.operators.term_structure import TermStructureExpr as AlphaTermStructureExpr
 from alpha.factor.compiler import RollingDynamicOp as AlphaRollingDynamicOp
 from alpha.factor.compiler import SessionRollingOp as AlphaSessionRollingOp
 from alpha.factor.compiler import ProductShiftOp as AlphaProductShiftOp
