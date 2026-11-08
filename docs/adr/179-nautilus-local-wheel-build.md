@@ -7,7 +7,11 @@ Status: accepted.
 The platform never publishes a hand-built or downloaded Nautilus wheel.
 `scripts/server/build_nautilus_linux_wheel.sh` builds from the clean local
 `vendor/nautilus_trader` submodule on an x86_64 Linux host and caches the wheel
-by the submodule commit.
+by the submodule commit. The upstream base commit and FactorTester fork commit
+are recorded for each accepted build; no upstream release is a permanent
+version requirement. Choose and merge upstream updates using
+[ADR-162](162-nautilus-execution-and-results.md), then rebuild and validate the
+new fork commit before changing the deployed artifact.
 
 - Source transfer is incremental (`sync_nautilus_source.sh`); the cargo target
   and registry stay on the host.

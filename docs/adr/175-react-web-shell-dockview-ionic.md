@@ -1,6 +1,6 @@
 # ADR 175: One React web shell with desktop Dockview and mobile Ionic tabs
 
-Status: proposed migration; existing IIFE pages remain the fallback.
+Status: React shell active; the legacy IIFE frontend is retired.
 
 Brand rule: the new shell is TradeResearch. FactorTester remains the name of the
 factor-testing sub-capability and of compatibility aliases only; do not add new
@@ -51,14 +51,22 @@ apt/pip/Docker and build caches are reused across releases. A new release
 transfers only changed repository objects and the Nautilus submodule delta, and
 compiles only affected artifacts. A failed release keeps the previous image.
 
-## Migration order
+## Migration and retirement
 
 1. Baseline routes, tab sessions, assets, startup and chart memory.
 2. Add the React Router shell and page registry.
 3. Move one real page (Job result or product chart) into Dockview.
 4. Add Ionic tabs and the mobile open-page list.
 5. Migrate routes with desktop/mobile/macOS viewport acceptance.
-6. Add PWA/Capacitor and remove legacy IIFE pages only after parity.
+6. The product no longer supports the old IIFE pages. Their source tree and page
+   modules are removed; former page URLs redirect to `/app`, and the retired
+   `/research-static` asset route returns 404.
+
+Only explicitly allow-listed compatibility helpers remain under
+`static/vendor/web-app/compat/` where current React pages still consume them.
+These helpers are not a second page shell or a supported route surface. New Web
+work belongs in `web/app`; removing a compatibility helper requires first
+replacing its React consumers.
 
 
 ## ADR hygiene

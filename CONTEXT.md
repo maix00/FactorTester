@@ -83,8 +83,8 @@ IC 的一个核心测试单元由产品范围、冻结因子、前瞻收益期�
 `factor_evaluation` 是与 IC、回测平行的测试类型，不属于“单因子测试”或“单因子
 家族测试”容器。它冻结一个因子引用、一个产品范围及数据源/时间配置，生成可保留的
 因子序列 Job 结果。测试台、因子详情入口、智能体辅助文档和 CLI 均使用同一个测试
-类型与 RunSpec；结果实现位于 `test-modules/factor-evaluation/results/`。完整决策见
-ADR-143。
+类型与 RunSpec；Job 结果页由 React `web/app/src/components/job-detail.tsx` 组合，
+因子序列图表位于 `web/app/src/components/factor-results.tsx`。完整决策见 ADR-143。
 
 ### 因子 (Factor)
 

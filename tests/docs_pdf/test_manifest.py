@@ -27,10 +27,10 @@ class ProjectPdfManifestTests(unittest.TestCase):
         self.assertNotIn("<figure>", figures)
 
     def test_localized_topology_assets_are_served_as_static_svg(self) -> None:
-        from server.manager.web.assets import static_file
+        from server.manager.web.assets import web_app_static_file
 
         for language in ("zh", "en"):
-            image, content_type = static_file(f"vendor/web-app/network-topology.{language}.svg")
+            image, content_type = web_app_static_file(f"vendor/web-app/network-topology.{language}.svg")
             self.assertEqual(content_type, "image/svg+xml")
             self.assertIn(b"<svg", image[:512])
 
@@ -45,7 +45,12 @@ class ProjectPdfManifestTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("document manifest check: passed", result.stdout)
         manifest = tomllib.loads((ROOT / "docs/latex/manifest.toml").read_text(encoding="utf-8"))
-        sources = {doc["source"] for section in manifest["sections"] for doc in section["documents"]}
+        sources = {
+            document["source"]
+            for section in manifest["sections"]
+            for chapter in section["chapters"]
+            for document in chapter["documents"]
+        }
         self.assertIn("docs/latex/operations.md", sources)
         self.assertIn("product_docs/concepts/identity-permissions.md", sources)
         self.assertFalse(any(source.startswith(("docs/operations/", "docs/audits/", "docs/adr/")) for source in sources))

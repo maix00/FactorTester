@@ -26,13 +26,15 @@ Markdown 使用受限 CommonMark 配置；HTML、脚本、内嵌图片、iframe 
 
 ## 前端懒加载 {#lazy-reader}
 
-`server/manager/web/docs/source.js` 负责目录和正文的缓存读取，`server/manager/web/docs/reader.js` 只在文档入口或具体页面打开时请求相应数据；`server/manager/web/styles/docs.css` 提供桌面目录、正文和移动端折叠布局。
+`web/app/src/pages/technical-docs.tsx` 负责目录、正文的懒加载和页面呈现。
+它先读取目录索引，仅在打开页面时请求对应正文；桌面和移动端共用 React
+文档 surface。
 
 目录先行的设计让首屏只下载页面元数据和搜索索引，长正文按需读取；字段参考页在打开后才加载当前表格页，筛选或换页只请求新的窗口，不预取整张表。它不是安全边界，真正的公开范围仍由 Manager 路由和编译清单决定。
 
 字段参考页使用 `tools/testers/settings/registry.py` 和
 `tools/testers/settings/applications.py` 中的同一测试设置注册协议生成 projection；
-`server/manager/web/docs/field-catalog.js` 只负责读取当前页窗口并呈现表格。它展示
+技术文档页面只呈现服务端编译后的字段窗口。它展示
 业务字段的类型、默认值、作用域、所在 tab 和客户端适用性；Web、Swift、CLI 只是
 筛选视图。API schema、结果 Artifact schema 和内部 UI 状态不复制到这张表，而
 分别由接口参考、结果文档和实现说明承载。

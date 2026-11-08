@@ -2,10 +2,14 @@
 
 Status: accepted for issue 443.
 
-The vendored `vendor/nautilus_trader` commit `6800ea1150` adds transfer
+The FactorTester fork history includes commit `6800ea1150`, which adds transfer
 commands, bar-volume allocation, next-bar-open orders, dynamic instrument
-updates, lot/settlement basis, inventory roll and batch data APIs. RunSpec must
-never accept a setting that it cannot execute.
+updates, lot/settlement basis, inventory roll and batch data APIs. This is a
+historical FactorTester fork commit, not a permanent upstream version target.
+RunSpec must never accept a setting that it cannot execute. Re-evaluate this
+matrix after every upstream merge using the workflow in
+[ADR-162](162-nautilus-execution-and-results.md); upstream changes do not
+automatically make FactorTester execution support those settings.
 
 ## Current mapping
 
