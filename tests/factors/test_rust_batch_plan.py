@@ -572,13 +572,21 @@ def test_all_rolling_operators_enter_the_plan_without_a_whitelist():
         )
 
 
-def test_plan_supports_bar_since_with_bar_count_scope():
+def test_bar_since_uses_alpha_plan_without_legacy_builder(monkeypatch):
     from tools.factors.adapters.bar_search import bar_since
     from tools.factors.adapters.lookback_scope import scope_bars
 
     values = np.arange(30, dtype=float)
     close = ColumnRef(DataColumn.CLOSE)
     expression = bar_since(close > 12, scope=scope_bars(10))
+
+    def reject_legacy_builder(*args, **kwargs):
+        raise AssertionError("legacy batch planner handled Alpha bar search")
+
+    monkeypatch.setattr(
+        "tools.factors.evaluation.rust_batch_plan._PlanBuilder",
+        reject_legacy_builder,
+    )
     outputs = evaluate_rust_plan([expression], _ctx(values))
     assert outputs is not None
     expected = []

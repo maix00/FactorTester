@@ -15,12 +15,11 @@ from tools.data.types import DataColumnRef, DataFreq, finest_index
 from alpha.factor import (
     POINTWISE_OPS, CompositeExpr as AlphaCompositeExpr,
     ConstExpr as AlphaConstExpr, ContinuousAdjustmentExpr,
-    MatchValueRef, RollingOp as AlphaRollingOp,
+    RollingOp as AlphaRollingOp,
     RollingPairOp as AlphaRollingPairOp,
     WhereOp as AlphaWhereOp,
 )
 from alpha.factor.term import TermStructureExpr as AlphaTermStructureExpr
-from alpha.factor import BarSinceExpr as AlphaBarSinceExpr, MatchBarDistanceExpr as AlphaMatchBarDistanceExpr
 from alpha.factor.plan import RollingDynamicOp as AlphaRollingDynamicOp
 from alpha.factor.plan import SessionRollingOp as AlphaSessionRollingOp
 from alpha.factor.plan import ProductShiftOp as AlphaProductShiftOp
@@ -34,8 +33,6 @@ from tools.factors.expr.leaf import ColumnRef, ConstExpr
 from tools.factors.adapters.rolling_windows import WindowBarsExpr, _resolve_windows
 from tools.factors.adapters.host_rolling_op import HostRollingOp
 from tools.factors.adapters.cross_sectional import CrossSectionalExprAdapter
-from tools.factors.adapters.bar_search import ScopeLengthDefault
-from tools.factors.adapters.lookback_scope import BarCountScope, TradingDayScope, SessionScope
 
 
 @dataclass(eq=False)
@@ -275,50 +272,6 @@ class _PlanBuilder:
             )
         return result
 
-    def match_predicate(self,expr,grid,dependencies):
-        if isinstance(expr,MatchValueRef):return {'op':expr.kind}
-        if isinstance(expr,(ConstExpr,AlphaConstExpr)):
-            return {'op':'const','value':None if np.isnan(float(expr.value)) else float(expr.value)}
-        if isinstance(expr, (HostWhereOp, AlphaWhereOp)):
-            c,a,b=[self.match_predicate(x,grid,dependencies) for x in expr.operands]
-            return dict(op='where',condition=c,when_true=a,when_false=b)
-        if isinstance(expr, (CompositeExprAdapter, AlphaCompositeExpr)) and expr.op in POINTWISE_OPS:
-            args=[self.match_predicate(x,grid,dependencies) for x in expr.operands]
-            op={'bimax':'max','bimin':'min'}.get(expr.op,expr.op)
-            if len(args)==1:return dict(op='unary',kind=op,a=args[0])
-            result=args[0]
-            for child in args[1:]:result=dict(op='binary',kind=op,a=result,b=child)
-            return result
-        child=self.align(self.build(expr),grid)
-        if all(child.id!=old.id for old in dependencies):dependencies.append(child)
-        return dict(op='input',index=next(i for i,x in enumerate(dependencies) if x.id==child.id))
-
-    def search(self,expr):
-        import json
-        is_match=isinstance(expr,AlphaMatchBarDistanceExpr)
-        child=self.build(expr.value if is_match else expr.condition)
-        if child.signal is not None:child=self.align(child,self.base)
-        dependencies=[]
-        predicate=self.match_predicate(expr.condition,child.grid,dependencies) if is_match else None
-        refs=[child,*dependencies]
-        nodes=[dict(kind='column',index=i) for i in range(len(refs))]
-        partition=expr.scope.resolved_count(ctx=self.ctx) if isinstance(expr.scope,BarCountScope) else None
-        lookback=BarCountScope(expr.lookback).resolved_count(ctx=self.ctx) if expr.lookback is not None else None
-        day=isinstance(expr.scope,TradingDayScope)
-        if day and self.ctx.panel_timeline is None:raise ValueError('trading_day search requires frozen panel_timeline')
-        boundary=None
-        if day:boundary=len(nodes);nodes.append(dict(kind='boundary',index=0))
-        default=expr.operands[-1];dynamic=isinstance(default,ScopeLengthDefault)
-        value=0.0 if dynamic else float(default.value)
-        nodes.append(dict(kind='search',child=0,dependencies=list(range(1,len(refs))),boundary=boundary,
-            predicate=predicate,partition=partition,lookback=lookback,
-            gap_ns=int(pd.Timedelta(expr.scope.gap).value) if isinstance(expr.scope,SessionScope) else None,
-            nearest=expr.select=='nearest',default_scope=dynamic,default=None if np.isnan(value) else value,
-            include_current=getattr(expr,'include_current',False),propagate_nan=expr.nan_policy.value=='propagate'))
-        index=self.plan.add_kernel(json.dumps(dict(nodes=nodes,outputs=[len(nodes)-1]),allow_nan=False),
-            [r.id for r in refs],child.grid.id,len(self.products),day)
-        return _Ref(index,child.grid,child.signal,False,child.columns)
-
     def build(self, expr) -> _Ref:
         key = expr._structural_key()
         if key in self.memo:
@@ -335,8 +288,6 @@ class _PlanBuilder:
             result = self.add('column', params=[self.input(frame.to_numpy(dtype=float).T)])
         elif isinstance(expr, (ConstExpr, AlphaConstExpr)):
             result = self.add('const', params=[float(expr.value)], scalar=True, columns=())
-        elif isinstance(expr,(AlphaBarSinceExpr,AlphaMatchBarDistanceExpr)):
-            result=self.search(expr)
         elif isinstance(expr, HostRollingOp):
             children = [self.build(c) for c in expr.operands[expr._data_start:expr._data_start + expr._n_data]]
             dynamic_truncation = isinstance(expr, HostRollingOp) and any(
@@ -647,8 +598,7 @@ def _matches_precomputed_adjustment(
 
 
 _PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp,
-                   AlphaBarSinceExpr, AlphaMatchBarDistanceExpr, CrossSectionalExprAdapter,
-                   MatchValueRef, ScopeLengthDefault)
+                   CrossSectionalExprAdapter)
 
 
 def unsupported_plan_nodes(
