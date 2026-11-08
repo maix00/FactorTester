@@ -132,6 +132,10 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     from alpha.factor.match import MatchValueRef as AlphaMatchValueRef
     from tools.factors.adapters.groupby_scope import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.adapters.host_rolling_op import HostRollingOp
+    from tools.factors.adapters.rolling_windows import (
+        IntervalBarsExpr as HostIntervalBarsExpr,
+        WindowBarsExpr as HostWindowBarsExpr,
+    )
     from tools.factors.expr.leaf import ConstExpr as HostConstExpr
 
     supported = (
@@ -143,6 +147,7 @@ def _alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
         AlphaCrossSectionalExpr, AlphaSignalAlign, AlphaBarSinceExpr,
         AlphaMatchBarDistanceExpr, AlphaCategoryBoolRef,
         AlphaTermStructureExpr, AlphaMatchValueRef,
+        HostIntervalBarsExpr, HostWindowBarsExpr,
     )
     seen: set[int] = set()
 

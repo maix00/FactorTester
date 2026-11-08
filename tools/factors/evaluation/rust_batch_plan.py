@@ -30,7 +30,9 @@ from tools.factors.adapters.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.composite import CompositeExprAdapter
 from tools.factors.expr.core import EvaluateContext, FactorExpr
 from tools.factors.expr.leaf import ColumnRef, ConstExpr
-from tools.factors.adapters.rolling_windows import WindowBarsExpr, _resolve_windows
+from tools.factors.adapters.rolling_windows import (
+    IntervalBarsExpr, WindowBarsExpr, _resolve_windows,
+)
 from tools.factors.adapters.host_rolling_op import HostRollingOp
 
 
@@ -541,7 +543,7 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp)
+_PLAN_SUPPORTED = (ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp, AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp, WindowBarsExpr, IntervalBarsExpr, CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp)
 
 
 def unsupported_plan_nodes(
@@ -589,8 +591,6 @@ def unsupported_plan_nodes(
         elif isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef):
             if not callable(getattr(source, 'resolve_data_column_ref', None)):
                 unsupported.append("source-bound Bundle DataColumnRef")
-        elif (not isinstance(node, _PLAN_SUPPORTED)
-              and not (isinstance(getattr(node, "frame", None), pd.DataFrame)
-                       and not getattr(node, "_operands", ()))):
+        elif not isinstance(node, _PLAN_SUPPORTED):
             unsupported.append(type(node).__name__)
     return tuple(dict.fromkeys(unsupported))
