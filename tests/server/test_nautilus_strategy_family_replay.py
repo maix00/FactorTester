@@ -17,8 +17,9 @@ from alpha.factor import (
 from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_bridge_backtest_runner import ROOT, _real_catalog
 from server.services.nautilus_bridge.replay.strategy import (
-    _family_rule, run_strategy_family_replay,
+    run_strategy_family_replay,
 )
+from server.services.nautilus_bridge.replay.family_policy import _family_rule
 from server.services.nautilus_bridge.replay.factor_plan import (
     _native_signal_bar_inputs,
 )
@@ -115,7 +116,7 @@ def test_group_screen_parameters_survive_formal_execution_plan_freezing():
 
 def test_inverse_volatility_hidden_factor_is_included_in_catalog_warmup():
     from alpha.factor import ColumnRef, FactorExpr
-    from server.services.nautilus_bridge.replay.strategy import (
+    from server.services.nautilus_bridge.replay.family_policy import (
         _family_factor_expressions,
     )
     from server.services.nautilus_bridge.warmup import (

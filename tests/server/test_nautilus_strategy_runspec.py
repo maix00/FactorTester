@@ -8,6 +8,7 @@ from alpha.factor import ColumnRef, ContinuousAdjustmentOperator, SignalAlign, a
 
 from server.services.nautilus_bridge.replay import strategy as strategy_replay
 from server.services.nautilus_bridge.replay import factor_plan
+from server.services.nautilus_bridge.replay import family_policy
 from tools.data.types import DataColumn, DataFreq
 
 CLOSE_RAW = ColumnRef(DataColumn.CLOSE)
@@ -20,7 +21,7 @@ CLOSE = adjust_column(
 def test_cross_sectional_screen_policy_is_frozen_in_native_rule():
     from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 
-    assert strategy_replay._family_rule(CrossSectionalGroup(
+    assert family_policy._family_rule(CrossSectionalGroup(
         3, 2, "between", 0.1, 0.9,
     )) == {
         "kind": "cross_sectional_group",
@@ -38,7 +39,7 @@ def test_cross_sectional_screen_policy_is_frozen_in_native_rule():
 def test_group_position_and_rebalance_policies_are_frozen_into_rust_rule():
     from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 
-    assert strategy_replay._family_rule(CrossSectionalGroup(
+    assert family_policy._family_rule(CrossSectionalGroup(
         2, 1,
         position_policy="incremental_buy_and_hold_fixed_leverage",
         rebalance_trigger="membership_change",
@@ -58,7 +59,7 @@ def test_group_position_and_rebalance_policies_are_frozen_into_rust_rule():
 def test_native_group_screen_settings_are_frozen_for_rust_consumer():
     from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 
-    frozen = strategy_replay._family_rule(CrossSectionalGroup(
+    frozen = family_policy._family_rule(CrossSectionalGroup(
         2, 1, "gte", 0.5, 0.0,
     ))
     assert frozen["kind"] == "cross_sectional_group"
@@ -75,7 +76,7 @@ def test_threshold_order_policy_is_consumer_metadata_not_a_rule_field():
         quantity_rounding_policy="nearest_lot",
     )
 
-    assert strategy_replay._family_rule(family) == {
+    assert family_policy._family_rule(family) == {
         "kind": "threshold",
         "entry": 1.0,
         "exit": 0.25,
@@ -418,7 +419,7 @@ def test_strategy_family_engine_uses_frozen_venue(monkeypatch):
             plan=plan, instruments=instruments, trader_id=trader_id,
         ) or "engine",
     )
-    engine, venue = strategy_replay._build_strategy_family_engine(plan, ["i"])
+    engine, venue = family_policy._build_strategy_family_engine(plan, ["i"])
     assert engine == "engine"
     assert str(venue) == "CFFEX"
     assert calls["instruments"] == {"s1": ["i"]}
@@ -462,7 +463,7 @@ def test_overlapping_netting_targets_fail_before_engine_construction(monkeypatch
     plan=SimpleNamespace(venues=[{'name':'CFFEX','oms_type':'NETTING'}])
     monkeypatch.setattr('server.services.nautilus_bridge.engine_factory.build_backtest_engine',lambda *a,**kw:pytest.fail('no engine should be constructed'))
     with pytest.raises(ValueError,match='HEDGING'):
-        strategy_replay._build_strategy_family_engine(plan,[instrument],by_strategy={'A':[instrument],'B':[instrument]})
+        family_policy._build_strategy_family_engine(plan,[instrument],by_strategy={'A':[instrument],'B':[instrument]})
 
 
 def test_alpha_family_bar_window_compiles_to_native_plan():
