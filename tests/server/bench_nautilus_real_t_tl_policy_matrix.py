@@ -417,7 +417,6 @@ def main() -> None:
                     "bars": result["bars"],
                     "orders": len(orders),
                     "fills": len(fills),
-                    "risk_denied_orders": 0,
                     "route_count": result["execution_route_count"],
                     "strategy_publications": strategy_publications[0],
                     "factor_plan_nodes": result["factor_plan_nodes"],
