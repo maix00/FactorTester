@@ -153,8 +153,10 @@ FactorExpr 是唯一作者接口，执行方式属于编译器后端：
 - **Incremental backend**：编译为有状态 kernel，随行情或完整横截面逐 bar 更新，
   直接在回测框架生命周期内产生同一种 `FactorSignal`。
 
-增量数值状态的唯一实现是 `alpha-algo::FactorPlanKernel`；
-`tools/factors/expr/streaming/` 负责编译与字段适配。实际内置家族回测中，
+增量数值状态的唯一实现是 `alpha-algo::FactorPlanKernel`；Alpha 的表达式与算子
+按 `alpha.factor/expression/`、`alpha.factor/operators/`、`alpha.factor/compiler/`
+分层，TradeResearch 的动态窗口和数据源字段绑定位于
+`tools/factors/evaluation/alpha_incremental.py` 与 `tools/factors/host/`。实际内置家族回测中，
 Nautilus Rust Catalog/DataEngine 将 Bar 分发给共享 FactorActor，原生策略借用
 发布结果，不经过 Python 因子回调。`native/traderesearch_nautilus_runtime/` 将
 alpha 的 `adapters/nautilus`（包含阈值/分组公共策略）与 Nautilus 组合为

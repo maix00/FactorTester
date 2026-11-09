@@ -34,20 +34,22 @@ are stable enough for review, while a release receipt pins the final commit.
 
 ### Current code facts
 
-- **C-FP** — [`tools/factors/expr/leaf.py`](../../../tools/factors/expr/leaf.py)
+- **C-FP** — [`tools/factors/host/refs.py`](../../../tools/factors/host/refs.py)
   resolves a `FactorParam` from the referenced factor's `_func_expr`; the child
   does not carry an independent SignalAlign into the parent expression.
 - **C-ALIGN** —
   [`tools/factors/FactorFamily.py`](../../../tools/factors/FactorFamily.py),
   [`tools/factors/Factors.py`](../../../tools/factors/Factors.py), and
-  [`tools/factors/expr/signal_align.py`](../../../tools/factors/expr/signal_align.py)
+  [`tools/factors/host/signal_align.py`](../../../tools/factors/host/signal_align.py)
   own final factor alignment and the raw/function/aligned expression boundary.
-- **C-WHERE** —
-  [`tools/factors/expr/conditional.py`](../../../tools/factors/expr/conditional.py)
+- **C-WHERE** — Alpha owns the conditional node and generic `where` constructor in
+  [`alpha/factor/operators/pointwise.py`](../../../vendor/py-alpha-lib/py-binding/python/alpha/factor/operators/pointwise.py).
+  [`tools/factors/host/conditional.py`](../../../tools/factors/host/conditional.py)
+  is only a TradeResearch evaluation-context adapter over that Alpha node.
+- **C-POINTWISE** — generic max/min helpers and plan lowering are Alpha-owned in
+  [`alpha/factor/operators/pointwise.py`](../../../vendor/py-alpha-lib/py-binding/python/alpha/factor/operators/pointwise.py)
   and
-  [`tools/factors/expr/composite.py`](../../../tools/factors/expr/composite.py)
-  currently contain duplicate `WhereOp` definitions, motivating the sole-owner
-  migration gate.
+  [`alpha/factor/compiler/plan_spec/compiler.py`](../../../vendor/py-alpha-lib/py-binding/python/alpha/factor/compiler/plan_spec/compiler.py).
 - **C-SDK** —
   [`tools/data/factor_workspace/sdk.py`](../../../tools/data/factor_workspace/sdk.py)
   is the explicit Factor Author SDK surface described by ADR-015; generated

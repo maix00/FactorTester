@@ -496,17 +496,32 @@ DataFusion SortPreservingMergeExec 分配失败。bridge 默认预算现在按�
 约 70 GiB。容量值对应本机 macOS arm64、GTHT Python 3.14、NautilusTrader 2.0.0rc8，
 不是公网 Linux/Celery 工作负载测量。
 
-`FactorExpr`、表达式节点与运算别名由 Alpha 持有。`tools.factors.expr` 只保留既有
-作者源码的导出入口；TradeResearch 数据列、参数及执行上下文适配位于
-`tools.factors.host`。派生因子必须编译成 Alpha Rust plan；无法编译时报告阻塞节点，
+`FactorExpr`、表达式节点与运算别名由 Alpha 持有。TradeResearch 数据列、参数及
+执行上下文适配位于 `tools.factors.host`；运行时与生成 SDK 均不再提供
+`tools.factors.expr` 包。保存源码在装载边界按符号所有权拆分旧导入，迁移到
+`alpha.factor`、`tools.data.types` 和 `tools.factors.host`，不要求旧包继续存在。
+派生因子必须编译成 Alpha Rust plan；无法编译时报告阻塞节点，
 不调用 Python 数学回退。列读取、常量物化及参数绑定保留为输入/绑定边界。
 异步产品的非整日时长窗口按各自 `DataMeta` 换算为 bar 数，在 `PanelPlan` 中按唯一窗口
 生成 Rust rolling 节点并通过产品 lane 选择结果；shift 则按各产品 observed ordinal 构造 Rust
 reindex 映射。历史 batch 可以表达前移序列供标签使用，Alpha 增量计划拒绝负 shift，避免
 前视值进入策略信号。回归覆盖不同产品窗口、union 空行、batch 前移及实时增量拒绝前移。
 回归覆盖常见 rolling、窗口、跨品种、信号对齐、分组、曲线、调整输入和搜索语义。
-宿主适配器不定义 Alpha 运算语义；`tools.factors.expr` 中的公开入口仍为兼容旧因子源码而保留，
-并不表示 TradeResearch 持有另一套表达式图。
+宿主适配器不定义 Alpha 运算语义。应用级 `tools.factors.host.authoring` 仅绑定
+TradeResearch 的列身份、参数和批量执行上下文；`where`、`expr_max`、`expr_min` 的
+通用图节点与 Rust 计划 lowering 由 Alpha 管理。离线因子工作区的 `.pyi` 只镜像
+FactorExpr 的作者类型契约，不复制运行实现，也不要求作者工作区安装 Alpha 运行包。
+
+2026-11-10：新增 Alpha `factor/operators/pointwise.py` 通用别名，并让 Alpha BatchPlan
+将 max/min/pow lowering 到 Rust 二元算子。移除 `tools/factors/expr/__init__.py` 旧聚合入口；
+TradeResearch SDK 改从 `tools.factors` 和 `tools.factors.host.authoring` 生成，旧冻结源码由
+`tools.factors.source_imports` 按类拆分导入。回归覆盖 Alpha 原生表达式执行、TradeResearch
+数据列别名、冻结源码迁移和真实 Pyright 工作区检查。
+
+离线作者工作区使用的 Alpha 类型声明由 `py-alpha-lib/py-binding/stubs/alpha/` 持有，
+TradeResearch 只按原文复制，不再维护 `tools.factors._types` 的 FactorExpr 影子声明。
+这些声明不覆盖或缩减 Alpha 包完整的运行时类型面；Alpha DSL 名称、别名与工作区类型契约
+仍在同一仓库维护。`tools.factors.host` 只保留 TradeResearch 数据引用和执行上下文适配。
 
 删除旧回测实现的门槛仍未满足：运行时引用检查显示
 `server/modules/single_factor_test`、`tools/factors/tester_calc` 和测试设置仍使用

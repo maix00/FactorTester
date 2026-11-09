@@ -1,5 +1,11 @@
 # groupby_scope 实现交接（Issue #397）
 
+> 历史交接文件，路径与“待写文件”均已被后续 Alpha/Nautilus 迁移取代，不应继续
+> 按下文旧 `tools/factors/expr/` 方案实现。当前 Alpha 算子位于
+> `vendor/py-alpha-lib/py-binding/python/alpha/factor/scope.py`；TradeResearch
+> 适配位于 `tools/factors/host/scopes/groupby.py`，增量 lowering 位于
+> `tools/factors/evaluation/alpha_incremental.py`。`tools/factors/expr` 包已删除。
+
 ## 环境
 - worktree: `/Users/maxdeux/Documents/GTHT/Codes/.workspace/codex/groupby-scope`（分支 `codex/groupby-scope`，基于 origin/feat）
 - Python: `/opt/homebrew/Caskroom/miniconda/base/envs/GTHT/bin/python`
