@@ -15,6 +15,8 @@ description: 使用 TradeResearch App 管理 CLI 执行已授权的 Manager、Jo
 
 每个完整 Manager URL 使用独立身份会话。必要时显式配置目标 URL，再运行 `traderesearch-manager login`；登录使用 Keycloak OAuth device authorization，并在保存会话前核验 Manager 主体。
 
+TLS 信任必须先于设备登录验证。复用与该完整 URL 绑定、已由可信安装或原生会话核验的 CA/证书；若当前服务指纹与本机信任记录不同，先停止并通过可信部署或云控制台渠道核实轮换后的指纹。不能把刚从同一未验证连接取得的证书当作信任依据，也不能关闭 TLS 校验或使用 `curl -k`。
+
 若用户已提供密码且明确授权自行登录，使用 CUA 在本次 CLI 输出的准确 Keycloak 设备页完成登录和批准：核对设备码与目标 Manager，再仅在该页面输入凭据并批准匹配请求；不要让用户重复操作。密码不得进入 CLI 参数、shell、环境变量、日志或 password grant。不要复制浏览器 cookie 或跨 Manager URL 复用会话。成功后运行 `traderesearch-manager status --json` 核验主体。
 
 若 Manager 或设备页不可达，先核对已配置 URL 与网络可达性，报告具体失败；不得静默切换到公网/内网另一端、复用其他会话或重启服务器。
