@@ -13,7 +13,7 @@ from alpha.factor import (
 from server.services.nautilus_bridge.adjustment_inputs import (
     build_adjustment_ratio_overrides,
 )
-from server.services.nautilus_bridge.replay.strategy import (
+from server.services.nautilus_bridge.replay.factor_plan import (
     _required_adjustment_data_columns, _required_adjustment_input_plans,
     _required_adjustment_operators,
 )

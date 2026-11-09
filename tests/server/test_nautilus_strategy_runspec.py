@@ -7,7 +7,8 @@ import pytest
 from alpha.factor import ColumnRef, ContinuousAdjustmentOperator, SignalAlign, adjust_column
 
 from server.services.nautilus_bridge.replay import strategy as strategy_replay
-from tools.data.types import DataColumn
+from server.services.nautilus_bridge.replay import factor_plan
+from tools.data.types import DataColumn, DataFreq
 
 CLOSE_RAW = ColumnRef(DataColumn.CLOSE)
 CLOSE = adjust_column(
@@ -102,18 +103,18 @@ def test_alpha_plan_preserves_explicit_source_bar_window():
 
     minute = "T2403.CFFEX-1-MINUTE-LAST-EXTERNAL"
     thirty_minutes = "T2403.CFFEX-30-MINUTE-LAST-EXTERNAL"
-    frequency = strategy_replay._source_frequency(opened(thirty_minutes))
-    spec, _ = strategy_replay._compile_frozen_roots(
+    frequency = factor_plan._source_frequency(opened(thirty_minutes))
+    spec, _ = factor_plan._compile_frozen_roots(
         {"factor": CLOSE.rolling(60).mean()}, ("T",), None,
         source_freq=frequency,
     )
     assert next(node for node in spec["nodes"] if node["kind"] == "rolling")["window"] == 60
-    daily = strategy_replay._source_frequency(opened("T2403.CFFEX-1-DAY-LAST-EXTERNAL"))
-    assert daily == strategy_replay.DataFreq.DAY1
+    daily = factor_plan._source_frequency(opened("T2403.CFFEX-1-DAY-LAST-EXTERNAL"))
+    assert daily == DataFreq.DAY1
     with pytest.raises(ValueError, match="single positive Bar frequency"):
-        strategy_replay._source_frequency(opened(minute, thirty_minutes))
+        factor_plan._source_frequency(opened(minute, thirty_minutes))
     with pytest.raises(ValueError, match="time-aggregated"):
-        strategy_replay._source_frequency(opened("T2403.CFFEX-1-TICK-LAST-EXTERNAL"))
+        factor_plan._source_frequency(opened("T2403.CFFEX-1-TICK-LAST-EXTERNAL"))
 
 
 def test_nautilus_alpha_plan_freezes_signal_cadence_from_actual_source_frequency():
@@ -122,7 +123,7 @@ def test_nautilus_alpha_plan_freezes_signal_cadence_from_actual_source_frequency
     expression = SignalAlign(
         CLOSE, "2m", end_session_skip=True, end_session_gap="3h",
     )
-    spec, _ = strategy_replay._compile_frozen_roots(
+    spec, _ = factor_plan._compile_frozen_roots(
         {"signal": expression}, ("T",), None,
         source_freq=DataFreq.MIN1,
     )
@@ -175,12 +176,12 @@ def test_strategy_replay_uses_frozen_catalog_frequency_before_compilation(monkey
     ))
     monkeypatch.setattr(strategy_replay, "preflight_catalogs", lambda *args, **kwargs: None)
     class StopAfterCompilation(Exception): pass
-    original = strategy_replay._compile_frozen_roots
+    original = factor_plan._compile_frozen_roots
     def check_compile(expressions, products, calendar, **kwargs):
         spec, _ = original(expressions, products, calendar, **kwargs)
         assert next(node for node in spec["nodes"] if node["kind"] == "rolling")["window"] == 60
         raise StopAfterCompilation
-    monkeypatch.setattr(strategy_replay, "_compile_frozen_roots", check_compile)
+    monkeypatch.setattr(factor_plan, "_compile_frozen_roots", check_compile)
     with pytest.raises(StopAfterCompilation):
         strategy_replay.run_strategy_families_replay(
             inputs={"T": object()}, output_dir=tmp_path,
@@ -198,7 +199,7 @@ def test_frozen_node_bar_budget_is_total_across_products(monkeypatch, tmp_path):
     monkeypatch.setattr(strategy_replay, "_load_input", lambda _: (
         None, None, {"selected_count": 6, "first_available_ns": 1, "last_available_ns": 2}, None,
     ))
-    monkeypatch.setattr(strategy_replay, "_compile_frozen_roots",
+    monkeypatch.setattr(factor_plan, "_compile_frozen_roots",
                         lambda *args, **kwargs: pytest.fail("budget must be checked before compilation"))
     strategies = [{"strategy_id": "s", "factor_bindings": {"signal": CLOSE},
                    "factor_refs": {"signal": "factor:v2:" + "a" * 43},

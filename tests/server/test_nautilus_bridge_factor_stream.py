@@ -7,7 +7,8 @@ import pytest
 from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
 from server.services.nautilus_bridge.backtest_runner import _load_input, replay_catalog_batches
-from server.services.nautilus_bridge.replay.strategy import run_strategy_family_replay, _frozen_shared_plan
+from server.services.nautilus_bridge.replay.strategy import run_strategy_family_replay
+from server.services.nautilus_bridge.replay.factor_plan import _frozen_shared_plan
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 from tools.factors.host.columns import CLOSE
 from tools.factors.host.authoring import (

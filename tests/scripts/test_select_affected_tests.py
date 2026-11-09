@@ -402,6 +402,21 @@ def test_nautilus_runspec_freezing_and_preview_select_focused_tests():
     assert all((selector.ROOT / path).is_file() for path in targets)
 
 
+def test_nautilus_factor_plan_selects_only_its_input_and_replay_tests():
+    mode, targets = selector.select({
+        "server/services/nautilus_bridge/replay/factor_plan.py",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == {
+        "tests/server/test_nautilus_bridge_adjustment_inputs.py",
+        "tests/server/test_nautilus_bridge_factor_stream.py",
+        "tests/server/test_nautilus_bridge_shared_inputs.py",
+        "tests/server/test_nautilus_strategy_family_replay.py",
+        "tests/server/test_nautilus_strategy_runspec.py",
+    }
+    assert all((selector.ROOT / path).is_file() for path in targets)
+
+
 def test_selector_change_runs_its_own_contract_test_not_full_suite():
     assert selector.select({"scripts/select_affected_tests.py"}) == (
         "SCOPED", ["tests/scripts/test_select_affected_tests.py"],

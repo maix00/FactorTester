@@ -17,7 +17,10 @@ from alpha.factor import (
 from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_bridge_backtest_runner import ROOT, _real_catalog
 from server.services.nautilus_bridge.replay.strategy import (
-    _family_rule, _native_signal_bar_inputs, run_strategy_family_replay,
+    _family_rule, run_strategy_family_replay,
+)
+from server.services.nautilus_bridge.replay.factor_plan import (
+    _native_signal_bar_inputs,
 )
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup, ThresholdState
 from tools.data.types import DataColumn, DataColumnRef
@@ -343,7 +346,7 @@ def test_formal_adjustment_staging_extracts_exact_alpha_bundle_columns():
         ContinuousAdjustmentOperator,
         adjust_column as alpha_adjust_column,
     )
-    from server.services.nautilus_bridge.replay.strategy import (
+    from server.services.nautilus_bridge.replay.factor_plan import (
         _required_adjustment_data_columns, _required_adjustment_input_plans,
     )
     from tools.data.types import DataColumn
