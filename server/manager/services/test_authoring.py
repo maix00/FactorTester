@@ -248,18 +248,32 @@ class TestAuthoringService:
         """Reuse established owner-scoped handlers without a business listener."""
         verified = _verified_manager_identity(owner)
         from server.jobs.repository.sqlite import JobRepository
-        record = JobRepository().load(job_id, owner=owner)
+        job_repository = JobRepository()
+        record = job_repository.load(job_id, owner=owner)
         if record is None or not record.job_spec.get("execution_binding"):
             return TestAuthoringResponse({"success": False, "error": "node Job not found"}, 404)
+        if suffix == "/cancel":
+            try:
+                job = job_repository.request_cancel(
+                    job_id, owner=owner, reason="explicit_cancel",
+                )
+            except KeyError:
+                return TestAuthoringResponse({
+                    "success": False, "error": "research job not found",
+                }, 404)
+            return TestAuthoringResponse({
+                "success": True,
+                "job_id": job.job_id,
+                "status": job.status.value,
+            })
+        if suffix not in {"", "/result", "/artifacts"}:
+            raise ValueError("unsupported node Job operation")
         from flask import Flask, session
         from server.modules.single_factor_test.backtest_job_reads import (
             get_test_job, get_test_job_result, list_test_job_artifacts,
         )
-        from server.modules.single_factor_test.backtest_jobs import cancel_test_job
         actions = {"": get_test_job, "/result": get_test_job_result,
-                   "/artifacts": list_test_job_artifacts, "/cancel": cancel_test_job}
-        if suffix not in actions:
-            raise ValueError("unsupported node Job operation")
+                   "/artifacts": list_test_job_artifacts}
         app = Flask("traderesearch-job-control")
         import secrets
         app.secret_key = secrets.token_bytes(32)
