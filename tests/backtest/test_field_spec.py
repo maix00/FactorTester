@@ -152,9 +152,9 @@ def test_native_field_descriptor_uses_registry_key_for_dynamic_catalogs() -> Non
 
 
 def test_module_settings_project_both_setting_and_runtime_roles() -> None:
-    from tools.testers.settings import backtest_setting_registry
+    from tests.backtest.legacy_settings import group_test_application
 
-    contracts = backtest_setting_registry.get("group_test").manifest()["field_contracts"]
+    contracts = group_test_application().manifest()["field_contracts"]
     margin = contracts["settings"]["margin_mode"]
 
     assert margin["roles"] == ["runtime", "setting"]

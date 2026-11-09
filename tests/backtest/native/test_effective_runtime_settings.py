@@ -15,15 +15,16 @@ from tools.testers.backtest.modules.market_data import (
     _transaction_fee_source_for_ledger_config,
 )
 from tools.testers.backtest.modules.minor_unit import resolve_use_minor_units
-from tools.testers.settings import backtest_setting_registry, resolve_group_settings
+from tools.testers.settings import resolve_group_settings
 from tools.testers.settings.applications import nautilus_configuration_registry
+from tests.backtest.legacy_settings import group_test_application
 
 
 _GROUP_FIELDS = {"split_count": 5, "group_index": 1}
 
 
 def _resolve(local_values: dict) -> dict:
-    application = backtest_setting_registry.get("group_test")
+    application = group_test_application()
     return resolve_group_settings(
         application,
         local_values=local_values,

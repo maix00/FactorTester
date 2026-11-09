@@ -3,15 +3,15 @@ list/panel infrastructure consumed by the neutral frontend common components).""
 
 from __future__ import annotations
 
-from tools.testers.settings import backtest_setting_registry
+from tests.backtest.legacy_settings import setting_application
 
 
 def _surfaces(app: str) -> dict[str, dict]:
-    return {s["key"]: s for s in backtest_setting_registry.get(app).manifest()["surfaces"]}
+    return {s["key"]: s for s in setting_application(app).manifest()["surfaces"]}
 
 
 def _flows(app: str) -> dict[str, dict]:
-    return {f["key"]: f for f in backtest_setting_registry.get(app).manifest()["flows"]}
+    return {f["key"]: f for f in setting_application(app).manifest()["flows"]}
 
 
 def test_group_test_declares_one_strategy_group_list() -> None:
@@ -63,7 +63,7 @@ def test_ic_flows_declared() -> None:
 
 def test_flows_only_reference_declared_list_surfaces() -> None:
     for app in ("group_test", "ic_test", "factor_evaluation"):
-        manifest = backtest_setting_registry.get(app).manifest()
+        manifest = setting_application(app).manifest()
         list_surface_keys = {s["key"] for s in manifest["surfaces"] if s["kind"] == "list"}
         for flow in manifest["flows"]:
             assert flow["surface"] in list_surface_keys, (

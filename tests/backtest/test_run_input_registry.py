@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from tools.testers.settings import backtest_setting_registry
+from tests.backtest.legacy_settings import setting_application
 
 
 def test_backtest_run_inputs_are_fully_declared_by_the_backend() -> None:
-    manifest = backtest_setting_registry.get("group_test").manifest()
+    manifest = setting_application("group_test").manifest()
     tabs = {
         item["key"]: item
         for item in manifest["tab_lists"]["local-settings"]
@@ -39,7 +39,7 @@ def test_factor_upload_control_is_declared_for_every_factor_test() -> None:
     for application in (
         "group_test", "ic_test", "factor_evaluation", "factor_type_analysis",
     ):
-        manifest = backtest_setting_registry.get(application).manifest()
+        manifest = setting_application(application).manifest()
         factor_tab = next(
             item
             for item in manifest["tab_lists"]["local-settings"]

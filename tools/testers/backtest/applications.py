@@ -11,6 +11,7 @@ from tools.testers.settings.applications import (
     ApplicationSettings, SettingsSurface, SurfaceFlow, TabMountPoint,
     register_run_fields,
 )
+from tools.testers.settings.registry import BacktestSettingRegistry
 
 
 def group_test_settings() -> ApplicationSettings:
@@ -49,3 +50,7 @@ def group_test_settings() -> ApplicationSettings:
     ):
         app.register_flow(flow)
     return app
+
+
+legacy_backtest_setting_registry = BacktestSettingRegistry()
+legacy_backtest_setting_registry.register_lazy("group_test", group_test_settings)

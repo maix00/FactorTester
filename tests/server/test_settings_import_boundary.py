@@ -19,14 +19,18 @@ def test_settings_package_does_not_import_retired_backtest_executor():
 
 
 def test_current_group_test_application_uses_only_nautilus_settings():
-    from tools.testers.settings.applications import nautilus_configuration_registry
-
-    application = nautilus_configuration_registry.get("group_test")
-
-    assert application.application == "group_test"
-    assert application.settings
-    assert application.tabs
-    assert not any(
-        module.startswith("tools.testers.backtest")
-        for module in sys.modules
+    code = (
+        "import sys\n"
+        "from tools.testers.settings import backtest_setting_registry\n"
+        "from tools.testers.settings.applications import nautilus_configuration_registry\n"
+        "application = nautilus_configuration_registry.get('group_test')\n"
+        "assert application.application == 'group_test'\n"
+        "assert application.settings and application.tabs\n"
+        "assert 'group_test' not in backtest_setting_registry._applications\n"
+        "bad = sorted(m for m in sys.modules if m.startswith('tools.testers.backtest'))\n"
+        "assert not bad, bad\n"
     )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=120,
+    )
+    assert result.returncode == 0, result.stderr

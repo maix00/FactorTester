@@ -3,7 +3,9 @@ from __future__ import annotations
 import pytest
 
 from tools.testers.backtest.modules.registry import _ALL_MODULE_CLASSES
-from tools.testers.settings import backtest_setting_registry, resolve_group_settings
+from tools.testers.settings import resolve_group_settings
+from tools.testers.settings.resolver import _LEGACY_BACKTEST_RUNTIME_DEFAULTS
+from tests.backtest.legacy_settings import group_test_application, setting_application
 
 
 _APPLICATIONS = (
@@ -24,7 +26,7 @@ def _public_module_setting_keys() -> set[str]:
 
 
 def _resolve(local_values: dict, group_values: dict | None = None) -> dict:
-    application = backtest_setting_registry.get("group_test")
+    application = group_test_application()
     return resolve_group_settings(
         application,
         local_values=local_values,
@@ -36,7 +38,7 @@ def _resolve(local_values: dict, group_values: dict | None = None) -> dict:
 @pytest.mark.parametrize("application_name", _APPLICATIONS)
 def test_registered_setting_projections_have_exact_keys(application_name: str) -> None:
     """A client must see the same closed setting set in every projection."""
-    application = backtest_setting_registry.get(application_name)
+    application = setting_application(application_name)
     manifest = application.manifest()
 
     registered = set(application.settings)
@@ -50,7 +52,7 @@ def test_registered_setting_projections_have_exact_keys(application_name: str) -
 
 def test_group_test_registers_every_public_executable_field_and_no_extra_field() -> None:
     """The module FieldDefinition set is the source of truth for group settings."""
-    application = backtest_setting_registry.get("group_test")
+    application = group_test_application()
     manual_settings = {
         "setting_template",
         "category_candidates",
@@ -64,7 +66,7 @@ def test_group_test_registers_every_public_executable_field_and_no_extra_field()
 def test_condition_dependencies_are_registered_before_they_reach_clients(
     application_name: str,
 ) -> None:
-    application = backtest_setting_registry.get(application_name)
+    application = setting_application(application_name)
 
     for setting in application.settings.values():
         dependencies = set(setting.visible_if)
@@ -199,7 +201,7 @@ def test_custom_engine_rejects_unknown_fee_mode() -> None:
 
 
 def test_resolved_settings_have_no_missing_or_unregistered_keys() -> None:
-    application = backtest_setting_registry.get("group_test")
+    application = group_test_application()
     resolved = resolve_group_settings(
         application,
         local_values={"engine": "native", "engine_mode": "auto"},
@@ -208,7 +210,9 @@ def test_resolved_settings_have_no_missing_or_unregistered_keys() -> None:
     )["group-1"]
 
     resolved_setting_keys = set(resolved) - {"_setting_fallbacks"}
-    assert resolved_setting_keys == set(application.settings)
+    assert resolved_setting_keys == (
+        set(application.settings) | set(_LEGACY_BACKTEST_RUNTIME_DEFAULTS)
+    )
     if "_setting_fallbacks" in resolved:
         assert all(
             item["setting_key"] in application.settings

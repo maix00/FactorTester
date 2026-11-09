@@ -488,15 +488,6 @@ def factor_type_analysis_settings() -> ApplicationSettings:
 
 
 backtest_setting_registry = BacktestSettingRegistry()
-
-
-def _legacy_group_test_settings() -> ApplicationSettings:
-    from tools.testers.backtest.applications import group_test_settings
-
-    return group_test_settings()
-
-
-backtest_setting_registry.register_lazy("group_test", _legacy_group_test_settings)
 backtest_setting_registry.register(ic_test_settings())
 backtest_setting_registry.register(factor_evaluation_settings())
 backtest_setting_registry.register(factor_type_analysis_settings())

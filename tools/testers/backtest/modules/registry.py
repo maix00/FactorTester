@@ -208,8 +208,8 @@ def register_all_module_settings(app: Any) -> None:
 
 # Import at runtime to avoid circular imports
 def _get_backtest_setting_registry():
-    from tools.testers.settings import backtest_setting_registry
-    return backtest_setting_registry
+    from tools.testers.backtest.applications import legacy_backtest_setting_registry
+    return legacy_backtest_setting_registry
 
 
 class BacktestModuleRegistry(ModuleRegistry):

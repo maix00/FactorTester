@@ -8,6 +8,7 @@ from server.manager.http.page_assistance_routes import validate_document
 from server.modules.single_factor_test import sft_bp
 from tools.testers.backtest.modules.registry import _ALL_MODULE_CLASSES
 from tools.testers.settings import backtest_setting_registry, resolve_group_settings
+from tests.backtest.legacy_settings import group_test_application, setting_application
 
 
 def test_retired_single_factor_html_entry_is_not_registered() -> None:
@@ -20,7 +21,7 @@ def test_retired_single_factor_html_entry_is_not_registered() -> None:
 
 
 def test_backtest_strategy_contract_is_backend_registered() -> None:
-    manifest = backtest_setting_registry.get("group_test").manifest()
+    manifest = group_test_application().manifest()
     assert manifest["research_configuration_schema_version"] == 3
     contract = manifest[
         "configuration_item_contract"
@@ -115,7 +116,7 @@ def test_run_fields_are_backend_registered_outside_reusable_templates() -> None:
     }
     backtest_fields = {
         item["key"]: item
-        for item in backtest_setting_registry.get("group_test").manifest()["run_fields"]
+        for item in group_test_application().manifest()["run_fields"]
     }
 
     assert list(ic_fields) == [
@@ -233,7 +234,7 @@ def test_time_range_is_always_mounted_by_default(
     application: str,
     expected: list[str],
 ) -> None:
-    manifest = backtest_setting_registry.get(application).manifest()
+    manifest = setting_application(application).manifest()
 
     assert manifest["default_mounted_tabs"]["local-settings"] == expected
 
@@ -256,7 +257,7 @@ def test_every_mountable_tab_audits_every_registered_field() -> None:
 
 
 def test_setting_manifest_loads_tabs_before_tab_controls() -> None:
-    application = backtest_setting_registry.get("group_test")
+    application = group_test_application()
 
     index = application.manifest()
     engine_tab = application.tab_manifest("engine")
@@ -602,7 +603,7 @@ def test_ic_setting_manifest_is_registered_and_lazy_loaded() -> None:
     assert chips["product_path_selection"]["source_keys"] == ("product_group",)
     backtest_chips = {
         chip["key"]: chip
-        for chip in backtest_setting_registry.get("group_test").manifest()["chip_fields"]
+        for chip in group_test_application().manifest()["chip_fields"]
     }
     for key in ("factor_candidates", "product_path_selection"):
         assert chips[key] == backtest_chips[key]
@@ -910,7 +911,7 @@ def test_factor_evaluation_reuses_product_path_selection_setting() -> None:
 
 
 def test_group_settings_override_local_values_for_each_combination() -> None:
-    application = backtest_setting_registry.get("group_test")
+    application = group_test_application()
 
     resolved = resolve_group_settings(
         application,
@@ -953,7 +954,7 @@ def test_group_settings_override_local_values_for_each_combination() -> None:
 
 
 def test_numeric_setting_strings_are_normalized() -> None:
-    application = backtest_setting_registry.get("group_test")
+    application = group_test_application()
 
     resolved = resolve_group_settings(
         application,
@@ -967,7 +968,7 @@ def test_numeric_setting_strings_are_normalized() -> None:
 
 
 def test_invalid_explicit_numeric_setting_is_rejected() -> None:
-    application = backtest_setting_registry.get("group_test")
+    application = group_test_application()
 
     with pytest.raises(
         ValueError,
@@ -990,7 +991,7 @@ def test_invalid_explicit_numeric_setting_is_rejected() -> None:
 
 
 def test_order_execution_price_basis_is_not_a_public_setting() -> None:
-    application = backtest_setting_registry.get("group_test")
+    application = group_test_application()
 
     with pytest.raises(ValueError, match="unknown backtest settings"):
         resolve_group_settings(
@@ -1006,7 +1007,7 @@ def test_order_execution_price_basis_is_not_a_public_setting() -> None:
 
 
 def test_setting_summary_preserves_defaults_but_defers_tab_control_metadata() -> None:
-    application = backtest_setting_registry.get("group_test")
+    application = group_test_application()
     summary = application.summary()
     full = application.manifest()
 
@@ -1034,7 +1035,7 @@ def test_nested_strategy_editor_contract_is_shared_by_backtest_and_ic() -> None:
         "ic_test": ["__configuration__", "factor", "product_path_selection"],
     }
     for application_name, expected in expected_by_application.items():
-        contract = backtest_setting_registry.get(application_name).manifest()["strategy_editor"]
+        contract = setting_application(application_name).manifest()["strategy_editor"]
         assert [item["key"] for item in contract["inner_default_tabs"]] == expected
         assert [item["key"] for item in contract["outer_pre_mounted_tabs"]] == expected
         assert [item["key"] for item in contract["pre_mounted_tabs"]] == expected
@@ -1130,7 +1131,7 @@ def test_nested_strategy_editor_contract_is_shared_by_backtest_and_ic() -> None:
             "editable": True,
         }
         assert contract["outer_scope_tabs"]["category"]["candidate_kind"] == "category"
-        index = backtest_setting_registry.get(application_name).manifest()
+        index = setting_application(application_name).manifest()
         if "factor" in index["defaults"]:
             assert index["defaults"]["factor"]["serialization"]["resolution"] == {
                 "kind": "automatic",
@@ -1140,7 +1141,7 @@ def test_nested_strategy_editor_contract_is_shared_by_backtest_and_ic() -> None:
             }
         assert "time" in contract["outer_only_tabs"]
         assert "data_source" in contract["outer_only_tabs"]
-        data_source = backtest_setting_registry.get(application_name).manifest()["defaults"]["data_source"]
+        data_source = setting_application(application_name).manifest()["defaults"]["data_source"]
         if application_name == "group_test":
             assert data_source["value_descriptor"]["cardinality"] == "many"
         else:
