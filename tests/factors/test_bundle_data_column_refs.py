@@ -270,9 +270,17 @@ def test_generate_main_default_matches_source_metadata_including_ratio_selectors
 def test_source_bound_factor_requires_alpha_plan_without_python_math_fallback(monkeypatch):
     from tools.factors.evaluation import alpha_batch_plan as rust_plan
 
+    legacy_builder_calls = []
+
+    def reject_legacy_builder(*_args, **_kwargs):
+        legacy_builder_calls.append(True)
+        raise AssertionError("legacy Python plan builder must not execute")
+
     expression = ColumnRef(_column_ref()).rolling(3).mean()
     monkeypatch.setattr(rust_plan, "try_evaluate_alpha_batch_plan", lambda *_args: None)
-    assert not hasattr(rust_plan, "_PlanBuilder")
+    monkeypatch.setattr(
+        rust_plan, "_PlanBuilder", reject_legacy_builder, raising=False,
+    )
     ctx = EvaluateContext(
         products=("A",), freq=DataFreq.MIN1,
         source=SimpleNamespace(
@@ -283,6 +291,7 @@ def test_source_bound_factor_requires_alpha_plan_without_python_math_fallback(mo
 
     with pytest.raises(RuntimeError, match="no Alpha Rust execution plan"):
         expression.evaluate(ctx=ctx)
+    assert legacy_builder_calls == []
 
 
 def test_legacy_batch_preload_does_not_guess_bundle_column_source():
