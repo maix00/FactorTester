@@ -391,8 +391,9 @@ def test_public_factor_templates_are_a_distinct_read_only_library_scope() -> Non
         ("sizing_transform", "enum"),
         ("volatility_lookback", "integer"),
         ("volatility_warmup", "enum"),
+        ("quantity_rounding_policy", "enum"),
     ]
-    assert group["family_revision_ref"].endswith(":3")
+    assert group["family_revision_ref"].endswith(":4")
 
 
 def test_group_strategy_binding_freezes_family_schema_and_required_product_group() -> None:

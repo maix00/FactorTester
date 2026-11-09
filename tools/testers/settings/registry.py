@@ -433,7 +433,10 @@ class BacktestSettingRegistry:
                 counts[key] = counts.get(key, 0) + 1
         return [key for key in ordered if counts.get(key, 0) >= 2]
 
-    def field_catalog(self, *, client: str = "web") -> list[dict[str, Any]]:
+    def field_catalog(
+        self, *, client: str = "web",
+        applications: tuple[str, ...] | None = None,
+    ) -> list[dict[str, Any]]:
         """Return the generated, lifecycle-neutral field reference catalog.
 
         The catalog is intentionally derived from the same application
@@ -444,10 +447,15 @@ class BacktestSettingRegistry:
         if client not in {"web", "swift", "cli"}:
             raise ValueError(f"unknown tester manifest client: {client}")
 
+        if applications is None:
+            selected = self._materialized_values()
+        else:
+            if len(set(applications)) != len(applications):
+                raise ValueError("field catalog applications must be unique")
+            selected = [self.get(name) for name in applications]
+
         rows: list[dict[str, Any]] = []
-        for application in sorted(
-            self._materialized_values(), key=lambda item: item.application,
-        ):
+        for application in sorted(selected, key=lambda item: item.application):
             manifest = application.manifest(client=client)
             default_tab_keys = {
                 tab_key

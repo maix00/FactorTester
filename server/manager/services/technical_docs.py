@@ -62,10 +62,20 @@ class TechnicalDocsLibrary:
         if client not in {"web", "swift", "cli"}:
             raise ValueError(f"unknown tester manifest client: {client}")
         if client not in self._test_field_catalog:
-            from tools.testers.settings import backtest_setting_registry
+            from tools.testers.settings.applications import (
+                backtest_setting_registry,
+                nautilus_configuration_registry,
+            )
 
-            self._test_field_catalog[client] = backtest_setting_registry.field_catalog(
+            rows = backtest_setting_registry.field_catalog(
                 client=client,
+                applications=("factor_evaluation", "factor_type_analysis", "ic_test"),
+            )
+            rows.extend(nautilus_configuration_registry.field_catalog(
+                client=client, applications=("group_test",),
+            ))
+            self._test_field_catalog[client] = sorted(
+                rows, key=lambda item: str(item.get("application") or ""),
             )
         return deepcopy(self._test_field_catalog[client])
 

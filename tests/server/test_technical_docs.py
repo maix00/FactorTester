@@ -97,6 +97,36 @@ def test_registered_field_catalog_is_a_flat_projection_of_application_manifests(
     }]
 
 
+def test_technical_docs_catalog_uses_nautilus_group_test_schema(monkeypatch) -> None:
+    from tools.testers.settings.applications import backtest_setting_registry
+
+    # Even if an older test has already materialized this application, make
+    # sure the docs projection does not retrieve it from the legacy factory.
+    monkeypatch.delitem(
+        backtest_setting_registry._applications, "group_test", raising=False,
+    )
+
+    def retired_group_test_factory():
+        raise AssertionError("technical docs must not materialize legacy group_test")
+
+    monkeypatch.setitem(
+        backtest_setting_registry._factories,
+        "group_test",
+        retired_group_test_factory,
+    )
+
+    rows = TechnicalDocsLibrary(ROOT / "product_docs").test_field_catalog()
+    applications = {str(row["application"]) for row in rows}
+    group_test_fields = [
+        row for row in rows if row["application"] == "group_test"
+    ]
+
+    assert applications == {
+        "factor_evaluation", "factor_type_analysis", "group_test", "ic_test",
+    }
+    assert any(row["key"] == "venues" for row in group_test_fields)
+
+
 def test_technical_docs_manifest_cannot_be_private(tmp_path: Path) -> None:
     (tmp_path / "page.md").write_text("## Page {#page}\n", encoding="utf-8")
     (tmp_path / "manifest.json").write_text(
