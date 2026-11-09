@@ -18,8 +18,8 @@ from alpha.factor.compiler import ProductShiftOp as AlphaProductShiftOp
 from alpha.factor.compiler import RollingTruncateOp as AlphaRollingTruncateOp
 from alpha.factor.compiler import ProductValueOp as AlphaProductValueOp
 from alpha.factor.compiler import IntervalBarsOp as AlphaIntervalBarsOp
-from tools.factors.host.conditional import WhereOp as HostWhereOp
 from tools.factors.host.composite import CompositeExprAdapter
+from tools.factors.host.conditional import WhereOp as HostWhereOp
 from tools.factors.host.expression import EvaluateContext, FactorExpr
 from tools.factors.host.refs import ColumnRef, ConstExpr
 from tools.factors.host.rolling.windows import (

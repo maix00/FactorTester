@@ -109,19 +109,22 @@ def test_factor_workspace_build_refreshes_and_prunes_stale_files(monkeypatch, tm
     assert ".factor_workspace/" in (workspace_root / ".gitignore").read_text(encoding="utf-8")
     parameters_pkg_stub = (workspace_root / "tools" / "parameters" / "__init__.pyi").read_text(encoding="utf-8")
     factors_pkg_stub = (workspace_root / "tools" / "factors" / "__init__.pyi").read_text(encoding="utf-8")
-    expr_pkg_stub = (workspace_root / "tools" / "factors" / "expr" / "__init__.pyi").read_text(encoding="utf-8")
+    host_authoring_stub = (workspace_root / "tools" / "factors" / "host" / "authoring.pyi").read_text(encoding="utf-8")
     assert "WindowParam" in parameters_pkg_stub
     assert "FactorTester" not in factors_pkg_stub
     assert "EvaluateContext" not in factors_pkg_stub
     assert "visual_groups" not in factors_pkg_stub
     assert "WindowParam" in parameters_pkg_stub
     assert "FactorExpr" in factors_pkg_stub
-    assert "EvaluateContext" not in expr_pkg_stub
-    assert "from alpha.factor import FactorExpr as FactorExpr" in expr_pkg_stub
-    assert "as_intermediate" not in expr_pkg_stub
-    assert not (workspace_root / "tools" / "factors" / "expr" / "core.pyi").exists()
+    assert "EvaluateContext" not in host_authoring_stub
+    assert "from tools.factors.expr import" not in factors_pkg_stub
+    assert "from alpha.factor import (" in factors_pkg_stub
+    assert "FactorExpr as FactorExpr" in factors_pkg_stub
+    assert "as_intermediate" not in host_authoring_stub
+    assert not (workspace_root / "tools" / "factors" / "expr").exists()
     assert (workspace_root / "tools" / "__init__.pyi").exists()
     assert (workspace_root / "tools" / "factors" / "__init__.pyi").exists()
+    assert not (workspace_root / "tools" / "factors" / "_types.pyi").exists()
     assert not (workspace_root / "tools" / "factors" / "FactorExpr.pyi").exists()
     assert (workspace_root / "tools" / "testers" / "backtest" / "modules" / "strategy_book.pyi").exists()
     assert (workspace_root / "tools" / "testers" / "backtest" / "modules" / "volume_capacity.pyi").exists()
@@ -135,7 +138,7 @@ def test_factor_workspace_build_refreshes_and_prunes_stale_files(monkeypatch, tm
     assert settings["python.analysis.autoSearchPaths"] is True
     assert settings["python.analysis.diagnosticSeverityOverrides"]["reportMissingModuleSource"] == "none"
     pyright_config = json.loads((workspace_root / "pyrightconfig.json").read_text(encoding="utf-8"))
-    assert pyright_config["include"] == ["custom_factors", "public_factors", "policies", "tools", "pandas"]
+    assert pyright_config["include"] == ["custom_factors", "public_factors", "policies", "tools", "pandas", "alpha"]
     assert pyright_config["pythonVersion"] == "3.10"
     assert pyright_config["reportMissingModuleSource"] == "none"
     assert "venv" not in pyright_config
@@ -489,7 +492,7 @@ def test_new_workspace_can_commit_without_global_git_identity(
 def test_factor_workspace_exports_only_singletons():
     source_paths = [
         Path("tools/factors/Parameters.py"),
-        Path("tools/factors/expr/__init__.py"),
+        Path("tools/factors/host/columns.py"),
     ]
     for path in source_paths:
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -524,6 +527,10 @@ def test_author_sdk_is_explicit_resolvable_and_excludes_runtime_internals(tmp_pa
         for path in workspace_root.rglob("*.pyi")
     }
     assert generated == author_sdk_paths()
+    alpha_factor_stub = workspace_root / "alpha" / "factor" / "__init__.pyi"
+    assert alpha_factor_stub.read_text(encoding="utf-8") == Path(
+        "vendor/py-alpha-lib/py-binding/stubs/alpha/factor/__init__.pyi"
+    ).read_text(encoding="utf-8")
 
     forbidden = (
         "EvaluateContext",
@@ -538,10 +545,11 @@ def test_author_sdk_is_explicit_resolvable_and_excludes_runtime_internals(tmp_pa
     for name in forbidden:
         assert name not in combined
     assert "tools.factors.FactorExpr" not in combined
-    assert "from tools.factors.expr import" in combined
-    assert "from alpha.factor import FactorExpr as FactorExpr" in combined
+    assert "from tools.factors.expr import" not in combined
+    assert "FactorExpr as FactorExpr" in combined
+    assert "from alpha.factor import" in combined
     assert "class AlphaFactorExpr" not in combined
-    assert "def where(" in combined
+    assert "where as where" in combined
     assert "class CompositeExpr(FactorExpr)" not in combined
     assert "class WhereOp(FactorExpr)" not in combined
     assert "class ShiftOp(FactorExpr)" not in combined
@@ -568,9 +576,9 @@ def test_generated_factor_workspace_passes_real_pyright(tmp_path):
         "from tools.data.types import DataColumn\n"
         "from tools.factors import FactorFamily, where\n"
         "from tools.factors import term_carry_annualized\n"
-        "from tools.factors.expr import term_carry_annualized as expr_carry\n"
-        "from tools.factors.expr import ColumnRef\n"
-        "from tools.factors.expr import term_carry_annualized as direct_carry\n\n"
+        "from tools.factors import term_carry_annualized as expr_carry\n"
+        "from tools.factors import ColumnRef\n"
+        "from tools.factors import term_carry_annualized as direct_carry\n\n"
         "class ClientAlpha(FactorFamily):\n"
         "    @staticmethod\n"
         "    def factor_expr():\n"

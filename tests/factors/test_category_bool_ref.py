@@ -4,7 +4,8 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataFreq, UniqueNameObject
-from tools.factors.expr import CategoryBoolRef, EvaluateContext
+from alpha.factor import CategoryBoolRef
+from tools.factors.host.expression import EvaluateContext
 from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.products.categories.Category import Category
 

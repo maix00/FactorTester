@@ -5,11 +5,20 @@ import numpy as np
 import pandas as pd
 from alpha import FactorPlanState
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr import CURRENT,CANDIDATE,scope_bars,scope_trading_day,SignalAlign,EvaluateContext
-from tools.factors.expr import where
+from alpha.factor import (
+    CURRENT,
+    CANDIDATE,
+)
+from tools.factors.host.authoring import (
+    scope_bars,
+    scope_trading_day,
+    SignalAlign,
+)
+from tools.factors.host.expression import EvaluateContext
+from alpha.factor import where
 from tools.factors.evaluation.timeline import PanelTimeline
 from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
-from tools.factors.expr import CLOSE_RAW
+from tools.factors.host.columns import CLOSE_RAW
 
 
 def ctx(index,days=None,values=None):

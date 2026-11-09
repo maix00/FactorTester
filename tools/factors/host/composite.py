@@ -1,5 +1,4 @@
 # =============================================================================
-# tools/factors/expr/composite.py
 # TradeResearch host-context adapter for Alpha-owned pointwise operators.
 # =============================================================================
 from __future__ import annotations
@@ -7,6 +6,7 @@ from __future__ import annotations
 from alpha.factor import CompositeExpr as AlphaCompositeExpr
 
 from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from tools.factors.host.refs import _to_expr
 
 
 class CompositeExprAdapter(TradeResearchFactorExpr, AlphaCompositeExpr):
@@ -31,22 +31,21 @@ class CompositeExprAdapter(TradeResearchFactorExpr, AlphaCompositeExpr):
         return f"{self.op.upper()}_{'_'.join(aliases)}"
 
 
-def expr_max(*exprs: FactorExpr) -> FactorExpr:
-    """多元逐元素最大值。"""
-    if len(exprs) == 0:
-        raise ValueError("expr_max requires at least one argument")
-    if len(exprs) == 1:
-        return exprs[0]
-    return CompositeExprAdapter('max', *exprs)
+def _extreme(op: str, *expressions: FactorExpr) -> FactorExpr:
+    if not expressions:
+        raise ValueError(f"expr_{op} requires at least one argument")
+    result = _to_expr(expressions[0])
+    for expression in expressions[1:]:
+        result = CompositeExprAdapter(op, result, _to_expr(expression))
+    return result
 
 
-def expr_min(*exprs: FactorExpr) -> FactorExpr:
-    """多元逐元素最小值。"""
-    if len(exprs) == 0:
-        raise ValueError("expr_min requires at least one argument")
-    if len(exprs) == 1:
-        return exprs[0]
-    return CompositeExprAdapter('min', *exprs)
+def expr_max(*expressions: FactorExpr) -> FactorExpr:
+    return _extreme("max", *expressions)
+
+
+def expr_min(*expressions: FactorExpr) -> FactorExpr:
+    return _extreme("min", *expressions)
 
 
 __all__ = ["CompositeExprAdapter", "expr_max", "expr_min"]

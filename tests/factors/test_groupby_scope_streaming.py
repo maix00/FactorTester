@@ -41,7 +41,7 @@ class _DayEvents:
 import pytest
 
 from tools.data.types import DataFreq
-from tools.factors.expr import EvaluateContext
+from tools.factors.host.expression import EvaluateContext
 from tools.factors.host.scopes.lookback import (
     scope_bars,
     scope_session,

@@ -6,7 +6,8 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr import EvaluateContext, term_carry_annualized
+from tools.factors.host.expression import EvaluateContext
+from tools.factors.host.authoring import term_carry_annualized
 from tools.products.AdjustableTermStructure import (
     TERM_DAYS_TO_MATURITY_COL,
     TERM_RANK_COL,

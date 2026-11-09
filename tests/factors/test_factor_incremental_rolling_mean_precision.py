@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr import ColumnRef, EvaluateContext
+from tools.factors.host.authoring import ColumnRef
+from tools.factors.host.expression import EvaluateContext
 
 
 @pytest.mark.parametrize("operation", ["rolling_mean", "rolling_sum"])

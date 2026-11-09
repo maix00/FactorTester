@@ -67,7 +67,7 @@ def stage_real(root, rows, contract_month=None):
 
 
 def replay(root,out,complex_match=False):
-    from tools.factors.expr import CLOSE
+    from tools.factors.host.columns import CLOSE
     from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
     from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
     manifest=json.loads((root/'manifest.json').read_text());rows=manifest['expected_slices'];inputs={}
@@ -77,8 +77,15 @@ def replay(root,out,complex_match=False):
     mean=CLOSE.rolling(20).semantics(min_periods=1).mean()
     median=CLOSE.rolling(4096).semantics(min_periods=1).median()
     if complex_match:
-        from tools.factors.expr import CURRENT,CANDIDATE,scope_bars,SignalAlign
-        from tools.factors.expr import where
+        from alpha.factor import (
+            CURRENT,
+            CANDIDATE,
+        )
+        from tools.factors.host.authoring import (
+            scope_bars,
+            SignalAlign,
+        )
+        from alpha.factor import where
         formed=SignalAlign(CLOSE.rolling(2).mean(),'3m')
         median=CLOSE.bar_distance(where(CURRENT>CANDIDATE,(CURRENT-CANDIDATE)>formed/100000,False),scope=scope_bars(120),lookback=60,default=60)
     refs={'signal':'factor:v2:'+'a'*43,'confirm':'factor:v2:'+'b'*43}

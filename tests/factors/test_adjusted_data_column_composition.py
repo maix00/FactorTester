@@ -5,9 +5,13 @@ import pytest
 from tools.data.types import DataColumn, DataColumnRef, DataFreq
 from alpha.factor import ContinuousAdjustmentExpr, ContinuousAdjustmentOperator
 from tools.factors import FactorFamily
-from tools.factors.expr import (
-    ColumnRef, ConstExpr, EvaluateContext, ParamRef, adjust_column,
+from tools.factors.host.authoring import (
+    ColumnRef,
+    ConstExpr,
+    ParamRef,
+    adjust_column,
 )
+from tools.factors.host.expression import EvaluateContext
 from tools.factors.evaluation.alpha_batch_plan import unsupported_alpha_plan_nodes
 from tools.factors.evaluation.column_inputs import evaluate_column_input
 from tools.parameters import DataColumnParam

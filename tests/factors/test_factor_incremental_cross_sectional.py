@@ -3,7 +3,8 @@ from __future__ import annotations
 import pandas as pd
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr import ColumnRef, EvaluateContext
+from tools.factors.host.authoring import ColumnRef
+from tools.factors.host.expression import EvaluateContext
 from tools.products.categories.Category import Category
 def test_alpha_rust_group_transforms_match_batch_values() -> None:
     products = ("P1", "P2", "P3", "P4")

@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr import ColumnRef
+from tools.factors.host.authoring import ColumnRef
 from tools.products.Product import Product
 from tools.testers.backtest.engines.native.state import BacktestRunState
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowRegistry, run

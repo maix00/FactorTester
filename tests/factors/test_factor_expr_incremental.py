@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 
 from tools.data.types import DataColumn
-from tools.factors.expr import ColumnRef
+from tools.factors.host.authoring import ColumnRef
 
 
 def test_factor_expr_compiles_to_bounded_incremental_executor() -> None:

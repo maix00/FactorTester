@@ -15,6 +15,7 @@ class AuthorSdkModule:
     destination: str
     source: str | None = None
     content: str | None = None
+    copy_verbatim: bool = False
     prelude: str = ""
     footer: str = ""
 
@@ -23,6 +24,16 @@ _HEADER = "from __future__ import annotations\nfrom typing import Any\n\n"
 
 
 AUTHOR_SDK_MODULES = (
+    AuthorSdkModule(
+        "alpha/__init__.pyi",
+        source="vendor/py-alpha-lib/py-binding/stubs/alpha/__init__.pyi",
+        copy_verbatim=True,
+    ),
+    AuthorSdkModule(
+        "alpha/factor/__init__.pyi",
+        source="vendor/py-alpha-lib/py-binding/stubs/alpha/factor/__init__.pyi",
+        copy_verbatim=True,
+    ),
     AuthorSdkModule(
         "pandas/__init__.pyi",
         content=_HEADER
@@ -118,28 +129,35 @@ AUTHOR_SDK_MODULES = (
         content=_HEADER
         + "from tools.factors.FactorFamily import FactorFamily as FactorFamily\n"
         + "from tools.factors.Factors import Factor as Factor\n"
-        + "from alpha.factor import FactorExpr as FactorExpr\n"
-        + "from tools.factors.expr import (\n"
-        + "    ConstExpr as ConstExpr, ParamRef as ParamRef,\n"
-        + "    ColumnRef as ColumnRef, expr_max as expr_max, expr_min as expr_min,\n"
-        + "    where as where,\n"
-        + "    window_bars as window_bars,\n"
-        + "    term_spread as term_spread, term_ratio as term_ratio, term_slope as term_slope,\n"
+        + "from alpha.factor import (\n"
+        + "    CANDIDATE as CANDIDATE, CURRENT as CURRENT,\n"
+        + "    ContinuousAdjustmentExpr as ContinuousAdjustmentExpr,\n"
+        + "    FactorExpr as FactorExpr,\n"
+        + ")\n"
+        + "from tools.factors.host.authoring import (\n"
+        + "    CLOSE as CLOSE, CLOSE_RAW as CLOSE_RAW, ColumnRef as ColumnRef,\n"
+        + "    ConstExpr as ConstExpr, DataColumn as DataColumn, DataFreq as DataFreq,\n"
+        + "    HIGH as HIGH, HIGH_RAW as HIGH_RAW, LOW as LOW, LOW_RAW as LOW_RAW,\n"
+        + "    OPEN as OPEN, OPEN_RAW as OPEN_RAW, OPEN_INTEREST as OPEN_INTEREST,\n"
+        + "    ParamRef as ParamRef, SETTLE as SETTLE,\n"
+        + "    SMALL_VAL as SMALL_VAL, TURNOVER as TURNOVER, VOLUME as VOLUME,\n"
+        + "    VWAP as VWAP, adjust_column as adjust_column, bar_distance as bar_distance,\n"
+        + "    bar_since as bar_since, interval_bars as interval_bars,\n"
+        + "    scope_bars as scope_bars, scope_session as scope_session,\n"
+        + "    scope_trading_day as scope_trading_day, SignalAlign as SignalAlign,\n"
         + "    term_carry_annualized as term_carry_annualized,\n"
-        + "    SMALL_VAL as SMALL_VAL,\n"
+        + "    term_contango as term_contango, term_curvature as term_curvature,\n"
+        + "    term_log_ratio as term_log_ratio, term_rank_value as term_rank_value,\n"
+        + "    term_ratio as term_ratio, term_slope as term_slope,\n"
+        + "    term_slope_segment as term_slope_segment, term_spread as term_spread,\n"
+        + "    window_bars as window_bars, expr_max as expr_max, expr_min as expr_min,\n"
+        + "    where as where,\n"
         + ")\n"
         + "from tools.factors.Parameters import (\n"
         + "    FactorNextPeriodReturns as FactorNextPeriodReturns,\n"
         + "    FactorFreqParam as FactorFreqParam,\n"
         + "    ReverseParam as ReverseParam,\n"
         + ")\n",
-        footer=(
-            "\nclass LookbackScope: ...\n"
-            "CURRENT: FactorExpr\nCANDIDATE: FactorExpr\n"
-            "def scope_bars(window: Any) -> LookbackScope: ...\n"
-            "def scope_session(*, gap: str = ...) -> LookbackScope: ...\n"
-            "def scope_trading_day() -> LookbackScope: ...\n"
-        ),
     ),
     AuthorSdkModule(
         "tools/factors/FactorFamily.pyi",
@@ -166,25 +184,29 @@ AUTHOR_SDK_MODULES = (
         ),
     ),
     AuthorSdkModule(
-        "tools/factors/expr/__init__.pyi",
+        "tools/factors/host/authoring.pyi",
         content=_HEADER
-        + "from tools.data.types import DataColumn, DataFreq\n"
-        + "from alpha.factor import FactorExpr as FactorExpr\n\n"
-        + "class ColumnRef(FactorExpr):\n    def __init__(self, column: DataColumn) -> None: ...\n"
+        + "from alpha.factor import FactorExpr\n"
+        + "from tools.data.types import DataColumn, DataFreq\n\n"
+        + "class ColumnRef(FactorExpr):\n    def __init__(self, column: DataColumn | str | dict[str, Any]) -> None: ...\n"
         + "class ParamRef(FactorExpr): ...\n"
         + "class ConstExpr(FactorExpr):\n    def __init__(self, value: Any) -> None: ...\n"
-        + "class ContinuousAdjustmentExpr(FactorExpr): ...\n"
-        + "class WindowBarsExpr(FactorExpr): ...\n"
-        + "class SignalAlign(FactorExpr): ...\n\n"
+        + "class SignalAlign(FactorExpr): ...\n"
+        + "OPEN: ColumnRef\nHIGH: ColumnRef\nLOW: ColumnRef\nCLOSE: ColumnRef\n"
+        + "VOLUME: ColumnRef\nTURNOVER: ColumnRef\nOPEN_INTEREST: ColumnRef\n"
+        + "VWAP: ColumnRef\nSETTLE: ColumnRef\nOPEN_RAW: ColumnRef\nHIGH_RAW: ColumnRef\n"
+        + "LOW_RAW: ColumnRef\nCLOSE_RAW: ColumnRef\nSMALL_VAL: ConstExpr\n\n"
         + "def adjust_column(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def bar_since(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def bar_distance(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
         + "def expr_max(*expressions: Any) -> FactorExpr: ...\n"
         + "def expr_min(*expressions: Any) -> FactorExpr: ...\n"
         + "def where(condition: Any, true_value: Any, false_value: Any = ...) -> FactorExpr: ...\n"
-        + "# Numeric FactorExpr helper; search boundaries use scope_bars(K).\n"
-        + "def window_bars(window: Any) -> WindowBarsExpr: ...\n"
         + "def interval_bars(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
-        + "def bar_since(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
-        + "def bar_distance(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def window_bars(window: Any) -> FactorExpr: ...\n"
+        + "def scope_bars(window: Any) -> Any: ...\n"
+        + "def scope_session(*, gap: str = ...) -> Any: ...\n"
+        + "def scope_trading_day() -> Any: ...\n"
         + "def term_spread(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
         + "def term_ratio(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
         + "def term_slope(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
@@ -193,16 +215,7 @@ AUTHOR_SDK_MODULES = (
         + "def term_curvature(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
         + "def term_log_ratio(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
         + "def term_rank_value(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
-        + "def term_slope_segment(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
-        + "def scope_bars(window: Any) -> Any: ...\n"
-        + "def scope_session(*, gap: str = ...) -> Any: ...\n"
-        + "def scope_trading_day() -> Any: ...\n"
-        + "def _to_expr(value: Any) -> FactorExpr: ...\n\n"
-        + "OPEN: ColumnRef\nHIGH: ColumnRef\nLOW: ColumnRef\nCLOSE: ColumnRef\n"
-        + "VOLUME: ColumnRef\nTURNOVER: ColumnRef\nOPEN_INTEREST: ColumnRef\n"
-        + "VWAP: ColumnRef\nSETTLE: ColumnRef\nOPEN_RAW: ColumnRef\nHIGH_RAW: ColumnRef\n"
-        + "LOW_RAW: ColumnRef\nCLOSE_RAW: ColumnRef\nSMALL_VAL: ConstExpr\n"
-        + "CURRENT: FactorExpr\nCANDIDATE: FactorExpr\n",
+        + "def term_slope_segment(*args: Any, **kwargs: Any) -> FactorExpr: ...\n",
     ),
     AuthorSdkModule(
         "tools/factors/Parameters.pyi",

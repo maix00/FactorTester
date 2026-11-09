@@ -87,7 +87,7 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_bridge_integration.py",
         "tests/server/test_nautilus_bridge_rule_transition.py",
     ),
-    "tools/factors/expr/core.py": (
+    "tools/factors/host/expression.py": (
         "tests/factors/test_factor_expr_incremental.py",
     ),
     "tools/testers/backtest/modules/factor_signal.py": (
@@ -509,18 +509,18 @@ for _path in (
     "tools/factors/evaluation/alpha_plan_spec.py",
     "tools/factors/FactorExpr.py",
     "tools/factors/__init__.py",
-    "tools/factors/expr/__init__.py",
-    "tools/factors/expr/rust_plan.py",
+    "tools/factors/__init__.py",
+    "tools/factors/evaluation/alpha_plan_spec.py",
     "tools/factors/evaluation/alpha_batch_plan.py",
-    "tools/factors/expr/groupby_scope_eval.py",
-    "tools/factors/expr/timeline.py",
+    "tools/factors/host/scopes/groupby.py",
+    "tools/factors/evaluation/timeline.py",
     "vendor/py-alpha-lib/py-binding/python/alpha/factor/timeline.py",
     "vendor/py-alpha-lib/py-binding/python/alpha/factor/plan.py",
     "vendor/py-alpha-lib/py-binding/python/alpha/factor/scope.py",
-    "tools/factors/expr/rolling.py",
-    "tools/factors/expr/rolling_arg_extrema.py",
-    "tools/factors/expr/rolling_regression.py",
-    "tools/factors/expr/window_semantics.py",
+    "tools/factors/host/rolling/builder.py",
+    "vendor/py-alpha-lib/py-binding/python/alpha/factor/operators/rolling.py",
+    "vendor/py-alpha-lib/py-binding/python/alpha/factor/operators/rolling.py",
+    "vendor/py-alpha-lib/py-binding/python/alpha/factor/semantics.py",
     "vendor/py-alpha-lib/py-binding/python/alpha/factor/semantics.py",
     "tools/factors/factor_param_resolution.py",
     "vendor/py-alpha-lib/alpha-algo/src/algo/factor_plan.rs",
@@ -609,17 +609,17 @@ for _path in (
     "tools/factors/factor_tester_tasks.py", "tools/factors/evaluation/batch.py",
     "tools/factors/tester_calc/single_factor_test/ic.py",
     "server/modules/single_factor_test/ic.py", "server/modules/single_factor_test/evaluation.py",
-    "tools/factors/expr/presentation.py", "tools/factors/expr/core.py",
-    "tools/factors/expr/bar_search.py", "tools/factors/expr/composite.py",
-    "tools/factors/expr/cross_sectional.py", "tools/factors/expr/groupby_scope.py",
-    "tools/factors/expr/leaf.py", "tools/factors/expr/lookback_scope.py",
-    "tools/factors/expr/match_refs.py", "tools/factors/expr/operands.py",
-    "tools/factors/expr/rolling.py", "tools/factors/expr/shift.py",
-    "tools/factors/expr/signal_align.py", "tools/factors/expr/term_structure.py",
+    "tools/factors/host/presentation.py", "tools/factors/host/expression.py",
+    "tools/factors/host/bar_search.py", "tools/factors/host/composite.py",
+    "tools/factors/host/cross_sectional.py", "tools/factors/host/scopes/groupby.py",
+    "tools/factors/host/refs.py", "tools/factors/host/scopes/lookback.py",
+    "vendor/py-alpha-lib/py-binding/python/alpha/factor/operators/search/match.py", "vendor/py-alpha-lib/py-binding/python/alpha/factor/expression/nodes/operations.py",
+    "tools/factors/host/rolling/builder.py", "tools/factors/host/shift.py",
+    "tools/factors/host/signal_align.py", "tools/factors/host/term_structure.py",
 ):
     EXACT_PATH_TESTS[_path] = LATEX_QUERY_TESTS
-EXACT_PATH_TESTS["tools/factors/expr/core.py"] = (
-    *EXACT_PATH_TESTS["tools/factors/expr/core.py"],
+EXACT_PATH_TESTS["tools/factors/host/expression.py"] = (
+    *EXACT_PATH_TESTS["tools/factors/host/expression.py"],
     "tests/factors/test_factor_expr_incremental.py",
 )
 for _path in (
@@ -937,7 +937,7 @@ def main() -> int:
     return 0
 
 
-EXACT_PATH_TESTS["tools/factors/expr/bar_search_eval.py"] = FACTOR_PLAN_TESTS
+EXACT_PATH_TESTS["tools/factors/host/bar_search.py"] = FACTOR_PLAN_TESTS
 EXACT_PATH_TESTS["tests/benchmarks/bench_complex_match.py"] = ("tests/factors/test_complex_match_rust.py", "tests/factors/test_bar_search.py")
 
 

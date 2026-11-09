@@ -5,7 +5,11 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr import ColumnRef, ConstExpr, EvaluateContext
+from tools.factors.host.authoring import (
+    ColumnRef,
+    ConstExpr,
+)
+from tools.factors.host.expression import EvaluateContext
 from tools.factors.host.rolling.op import HostRollingOp
 
 

@@ -78,7 +78,7 @@ def _upgrade_legacy_formula_source(factor_id: str, source_code: str) -> str:
         return source_code
     value = source_code.replace(
         "from tools.factors.FactorExpr import FactorExpr",
-        "from tools.factors.expr import window_bars",
+        "from tools.factors.host.authoring import window_bars",
     )
     value = value.replace(
         "C.shift(0).rolling_var(N)",

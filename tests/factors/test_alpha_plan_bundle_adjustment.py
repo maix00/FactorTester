@@ -4,7 +4,11 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.data.types import DataColumnRef
-from tools.factors.expr import CLOSE_RAW, ColumnRef, adjust_column
+from tools.factors.host.columns import CLOSE_RAW
+from tools.factors.host.authoring import (
+    ColumnRef,
+    adjust_column,
+)
 from tools.factors.evaluation.alpha_incremental import (
     UnsupportedByAlphaPlan,
     shared_factor_plan_spec,

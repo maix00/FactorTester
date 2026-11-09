@@ -33,7 +33,7 @@ from openpyxl.styles import Alignment
 
 from sources.LocalCNFutures.CNFutures import CNFutures
 from tools.data.types import DataColumn, DataTime
-from tools.factors.expr import ColumnRef
+from tools.factors.host.authoring import ColumnRef
 from tools.factors.FactorFamily import FactorFamily
 from tools.factors.FactorTester import FactorTester
 from tools.factors.tester_calc.NextReturns import NextReturns

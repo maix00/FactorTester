@@ -4,7 +4,10 @@ import pytest
 
 from tools.data.types import DataColumn
 from tools.factors import FactorFamily
-from tools.factors.expr import ColumnRef, ConstExpr
+from tools.factors.host.authoring import (
+    ColumnRef,
+    ConstExpr,
+)
 from tools.parameters import DataColumnParam, FactorParam, WindowParam
 
 

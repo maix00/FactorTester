@@ -88,7 +88,7 @@ def test_factor_plan_changes_select_concrete_consumers_without_full_suite():
     mode, targets = selector.select({
         "tools/factors/evaluation/alpha_plan_spec.py",
         "tools/factors/FactorExpr.py",
-        "tools/factors/expr/rolling_arg_extrema.py",
+        "vendor/py-alpha-lib/py-binding/python/alpha/factor/operators/rolling.py",
         "tools/factors/factor_param_resolution.py",
         "vendor/py-alpha-lib/alpha-algo/src/algo/panel_plan.rs",
     })
@@ -478,7 +478,7 @@ def test_factor_batch_and_parameter_resolution_select_direct_consumers():
 
 def test_factor_incremental_changes_select_current_contract_tests():
     mode, targets = selector.select({
-        "tools/factors/expr/core.py",
+        "tools/factors/host/expression.py",
         "tools/factors/evaluation/incremental.py",
         "tools/factors/evaluation/alpha_incremental.py",
         "tools/testers/backtest/modules/factor_signal.py",
@@ -573,7 +573,7 @@ def test_native_catalog_runtime_changes_keep_python_hook_scoped():
 
 
 def test_latex_and_intermediate_migration_selects_shared_public_contracts():
-    mode,targets=selector.select({'tools/factors/expr/presentation.py',
+    mode,targets=selector.select({'tools/factors/host/presentation.py',
         'tools/factors/FactorRunResult.py','server/modules/single_factor_test/evaluation.py'})
     assert mode=='SCOPED'
     assert set(targets)==set(selector.LATEX_QUERY_TESTS)

@@ -7,7 +7,7 @@ LaTeX-incompatible and then prints as raw source.
 
 from __future__ import annotations
 
-from tools.factors.expr import CLOSE
+from tools.factors.host.columns import CLOSE
 
 
 def test_chinese_intermediate_renders_as_text():

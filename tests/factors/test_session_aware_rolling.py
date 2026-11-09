@@ -6,7 +6,7 @@ import pytest
 
 from tools.data.types import DataFreq
 from tools.data.types import DataColumn
-from tools.factors.expr import ConstExpr
+from tools.factors.host.authoring import ConstExpr
 from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.factors.host.expression import EvaluateContext
 from tools.factors.host.shift import ShiftOp

@@ -7,7 +7,8 @@ import pandas as pd
 from alpha import FactorPlanState
 from tools.data.types import DataColumn, DataFreq, finest_index
 from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
-from tools.factors.expr import EvaluateContext, SignalAlign
+from tools.factors.host.expression import EvaluateContext
+from tools.factors.host.authoring import SignalAlign
 from tools.factors.host.refs import ColumnRef
 
 

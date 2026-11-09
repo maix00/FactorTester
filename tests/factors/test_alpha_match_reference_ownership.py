@@ -1,9 +1,9 @@
 from alpha.factor import CANDIDATE, CURRENT, MatchValueRef
 import importlib.util
 
-from tools.factors.expr import CANDIDATE as EXPR_CANDIDATE
-from tools.factors.expr import CURRENT as EXPR_CURRENT
-from tools.factors.expr import MatchValueRef as EXPR_MATCH_VALUE_REF
+from alpha.factor import CANDIDATE as EXPR_CANDIDATE
+from alpha.factor import CURRENT as EXPR_CURRENT
+from alpha.factor import MatchValueRef as EXPR_MATCH_VALUE_REF
 
 
 def test_trade_research_exports_alpha_owned_match_references():
@@ -23,4 +23,8 @@ def test_alpha_match_predicates_keep_vendor_expression_nodes():
 
 
 def test_old_trade_research_match_reference_module_is_removed():
-    assert importlib.util.find_spec("tools.factors.expr.match_refs") is None
+    try:
+        legacy_expr_spec = importlib.util.find_spec("tools.factors.expr")
+    except ModuleNotFoundError:
+        legacy_expr_spec = None
+    assert legacy_expr_spec is None

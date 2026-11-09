@@ -20,21 +20,23 @@ from alpha.factor import (
 )
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
-from tools.factors.host.conditional import WhereOp as HostWhereOp
 from tools.factors.host.composite import CompositeExprAdapter
+from tools.factors.host.conditional import WhereOp as HostWhereOp
 from tools.factors.host.shift import ShiftOp as HostShiftOp
 from tools.factors.host.expression import (
     TradeResearchFactorExpr,
     semantic_structural_key,
 )
-from tools.factors.expr import (
+from tools.factors.host.authoring import (
     ColumnRef,
     ConstExpr,
-    EvaluateContext,
-    FactorExpr,
     ParamRef,
     SignalAlign,
     where,
+)
+from tools.factors.host.expression import EvaluateContext
+from alpha.factor import (
+    FactorExpr,
 )
 from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.host.rolling.op import HostRollingOp
@@ -554,13 +556,12 @@ def test_where_public_api_matches_direct_node_contract_and_dataframe_semantics()
 
     expected = pd.DataFrame(values).where(pd.DataFrame(condition), other=-1.0)
     pd.testing.assert_frame_equal(result, expected)
-    assert isinstance(expr, HostWhereOp)
     assert isinstance(expr, AlphaWhereOp)
     assert expr._operands == expr.operands
 
     close = ColumnRef(DataColumn.CLOSE)
     public = close.where(close > 0, other=-1.0)
-    direct = HostWhereOp("where", close > 0, close, ConstExpr(-1.0))
+    direct = HostWhereOp(close > 0, close, ConstExpr(-1.0))
     alpha_direct = AlphaWhereOp(close > 0, close, ConstExpr(-1.0))
     function_form = where(close > 0, close, -1.0)
     assert public._structural_key() == direct._structural_key()

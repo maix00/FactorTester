@@ -1,0 +1,35 @@
+"""TradeResearch native-column references and factor-author aliases."""
+from __future__ import annotations
+
+from tools.data.types import DataColumn, DataFreq
+from tools.factors.host.refs import ColumnRef, ConstExpr
+
+
+OPEN = ColumnRef(DataColumn.OPEN_ADJUSTED)
+HIGH = ColumnRef(DataColumn.HIGH_ADJUSTED)
+LOW = ColumnRef(DataColumn.LOW_ADJUSTED)
+CLOSE = ColumnRef(DataColumn.CLOSE_ADJUSTED)
+VOLUME = ColumnRef(DataColumn.VOLUME)
+TURNOVER = ColumnRef(DataColumn.TURNOVER)
+OPEN_INTEREST = ColumnRef(DataColumn.OPEN_INTEREST)
+VWAP = ColumnRef(DataColumn.VWAP)
+SETTLE = ColumnRef(DataColumn.SETTLEMENT_PRICE)
+
+OPEN_RAW = ColumnRef(DataColumn.OPEN)
+HIGH_RAW = ColumnRef(DataColumn.HIGH)
+LOW_RAW = ColumnRef(DataColumn.LOW)
+CLOSE_RAW = ColumnRef(DataColumn.CLOSE)
+
+SMALL_VAL = ConstExpr(1e-10)
+
+__all__ = [
+    "DataColumn", "DataFreq", "ColumnRef", "OPEN", "HIGH", "LOW", "CLOSE",
+    "VOLUME", "TURNOVER", "OPEN_INTEREST", "VWAP", "SETTLE", "OPEN_RAW",
+    "HIGH_RAW", "LOW_RAW", "CLOSE_RAW", "SMALL_VAL",
+]
+
+__factor_workspace__ = (
+    "OPEN", "HIGH", "LOW", "CLOSE", "VOLUME", "TURNOVER", "OPEN_INTEREST",
+    "VWAP", "SETTLE", "OPEN_RAW", "HIGH_RAW", "LOW_RAW", "CLOSE_RAW",
+    "SMALL_VAL",
+)

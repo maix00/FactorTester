@@ -50,7 +50,7 @@ def test_removed_member_detail_reads_historical_source_not_current(monkeypatch,t
     from server.modules.custom_factors.crud_routes import _family_formula_fingerprint
     from tools.data.sqlite.account_manager.factor_set import delete_factor_set
     monkeypatch.setattr(settings,'CACHE_DB_PATH',tmp_path/'db.sqlite')
-    source='from tools.factors import FactorFamily\nfrom tools.factors.expr import OPEN\n\nclass Historical(FactorFamily):\n    @staticmethod\n    def factor_expr():\n        return OPEN\n'
+    source='from tools.factors import FactorFamily\nfrom tools.factors import OPEN\n\nclass Historical(FactorFamily):\n    @staticmethod\n    def factor_expr():\n        return OPEN\n'
     fp=_family_formula_fingerprint(source,'Historical')
     frozen=freeze_factor_identity(owner_ref='public',family_alias='Historical',factor_alias='Historical',
         family_formula_fingerprint=fp,self_formula_fingerprint='b'*64,params={'$F':'1d','$Rev':0})

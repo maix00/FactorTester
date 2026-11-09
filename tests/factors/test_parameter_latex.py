@@ -17,7 +17,7 @@ def test_frequency_parameter_in_shift_is_escaped_everywhere():
 
 def test_term_structure_column_parameter_uses_same_literal_label():
     expr = ParamRef(FactorFreqParam)
-    from tools.factors.expr import term_spread
+    from tools.factors.host.authoring import term_spread
     assert r'\textcolor{red}{\$F}' in term_spread(column=FactorFreqParam).to_latex()
 
 

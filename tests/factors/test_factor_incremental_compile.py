@@ -5,13 +5,14 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr import (
+from alpha.factor import (
     CANDIDATE,
-    CLOSE,
     CURRENT,
+)
+from tools.factors.host.columns import CLOSE
+from tools.factors.host.authoring import (
     ColumnRef,
     ConstExpr,
-    EvaluateContext,
     SignalAlign,
     bar_since,
     scope_bars,
@@ -27,6 +28,7 @@ from tools.factors.expr import (
     term_slope_segment,
     term_spread,
 )
+from tools.factors.host.expression import EvaluateContext
 from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
 from tools.factors.host.rolling.op import HostRollingOp
 from tools.factors.evaluation.timeline import build_panel_timeline

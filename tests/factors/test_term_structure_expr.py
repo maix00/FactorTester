@@ -8,10 +8,9 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr import (
-    CLOSE,
+from tools.factors.host.columns import CLOSE
+from tools.factors.host.authoring import (
     ColumnRef,
-    EvaluateContext,
     SignalAlign,
     term_carry_annualized,
     term_contango,
@@ -23,6 +22,7 @@ from tools.factors.expr import (
     term_slope_segment,
     term_spread,
 )
+from tools.factors.host.expression import EvaluateContext
 from tools.products.AdjustableTermStructure import (
     AdjustableProductMixin,
     TERM_CONTRACT_COL,

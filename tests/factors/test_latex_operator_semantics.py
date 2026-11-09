@@ -1,6 +1,11 @@
 """Rendering must preserve operator grouping without changing expression identity."""
 import pytest
-from tools.factors.expr import OPEN, CLOSE, HIGH, window_bars
+from tools.factors.host.columns import (
+    OPEN,
+    CLOSE,
+    HIGH,
+)
+from tools.factors.host.authoring import window_bars
 from tools.factors.Parameters import FactorFreqParam
 from tools.factors.host.refs import ConstExpr
 

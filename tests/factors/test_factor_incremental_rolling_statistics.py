@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr import ColumnRef, EvaluateContext
+from tools.factors.host.authoring import ColumnRef
+from tools.factors.host.expression import EvaluateContext
 
 
 def _final_value(expr, values: list[float]) -> float:

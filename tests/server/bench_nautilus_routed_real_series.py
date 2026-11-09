@@ -27,7 +27,7 @@ from server.services.nautilus_bridge.strategy_backtest import (
     run_strategy_families_replay,
 )
 from server.services.nautilus_bridge.strategy_families import ThresholdState
-from tools.factors.expr import CLOSE
+from tools.factors.host.columns import CLOSE
 from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
 from traderesearch_data.nautilus import (
     CatalogLoadRequest,

@@ -481,7 +481,13 @@ def _sync_tools_sdk(root: str) -> bool:
         else:
             source_path = repo_root / str(module.source)
             source_code = source_path.read_text(encoding="utf-8")
-            stub_code = _render_stub_module(source_code, str(module.source), explicit_author_api=True)
+            stub_code = (
+                source_code
+                if module.copy_verbatim
+                else _render_stub_module(
+                    source_code, str(module.source), explicit_author_api=True
+                )
+            )
             if module.prelude:
                 marker = "from typing import Any\n"
                 stub_code = stub_code.replace(marker, marker + module.prelude, 1)
@@ -519,7 +525,7 @@ def _sync_pyright_config(root: str) -> bool:
     return _write_json(
         os.path.join(root, "pyrightconfig.json"),
         {
-            "include": ["custom_factors", "public_factors", "policies", "tools", "pandas"],
+            "include": ["custom_factors", "public_factors", "policies", "tools", "pandas", "alpha"],
             "extraPaths": ["."],
             "pythonVersion": "3.10",
             "reportMissingModuleSource": "none",

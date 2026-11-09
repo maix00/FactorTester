@@ -33,7 +33,11 @@ from server.services.nautilus_bridge.strategy_families import (
     ThresholdState,
 )
 from tools.data.types import DataColumn, DataColumnRef
-from tools.factors.expr import CLOSE_RAW, ColumnRef, adjust_column
+from tools.factors.host.columns import CLOSE_RAW
+from tools.factors.host.authoring import (
+    ColumnRef,
+    adjust_column,
+)
 from tests.nautilus_runtime import require_nautilus
 from tests.nautilus_source_fixture import resolved_contract_minute_source
 from traderesearch_data.nautilus import ContinuousAdjustmentPolicy

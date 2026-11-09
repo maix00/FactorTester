@@ -19,9 +19,22 @@ def test_normalize_legacy_expression_import_without_reformatting_source() -> Non
 
     normalized = normalize_factor_source_imports(source)
 
-    assert normalized.startswith("from tools.factors.expr import (\n")
+    assert normalized.startswith("from alpha.factor import FactorExpr\n")
     assert normalized.endswith("class Example(FactorExpr):\n    pass\n")
     assert normalize_factor_source_imports(normalized) == normalized
+
+
+def test_normalize_mixed_legacy_expression_imports_by_owner() -> None:
+    source = "from tools.factors.expr import FactorExpr, ColumnRef, CLOSE, where\n"
+
+    assert normalize_factor_source_imports(source) == (
+        "from alpha.factor import FactorExpr\n"
+        "from tools.factors.host.authoring import (\n"
+        "    ColumnRef,\n"
+        "    where,\n"
+        ")\n"
+        "from tools.factors.host.columns import CLOSE\n"
+    )
 
 
 def test_factor_loader_executes_saved_source_after_import_normalization() -> None:
@@ -61,8 +74,11 @@ def test_normalize_retired_expression_adapter_imports(
 
 
 def test_bare_legacy_module_import_is_rejected_with_migration_guidance() -> None:
-    with pytest.raises(ValueError, match="import names from tools.factors.expr"):
+    with pytest.raises(ValueError, match="import explicit names"):
         normalize_factor_source_imports("import tools.factors.FactorExpr\n")
+
+    with pytest.raises(ValueError, match="import explicit names"):
+        normalize_factor_source_imports("import tools.factors.expr as expr\n")
 
 
 @pytest.mark.parametrize(
@@ -111,43 +127,34 @@ def test_bare_legacy_adapter_import_is_rejected() -> None:
 
 
 def test_cross_sectional_implementation_lives_outside_expr_package() -> None:
-    assert importlib.util.find_spec("tools.factors.expr.cross_sectional") is None
+    assert _find_spec("tools.factors.expr") is None
     assert importlib.util.find_spec("tools.factors.host.cross_sectional") is not None
 
 
 def test_expression_runtime_and_trade_research_refs_live_in_host_layer() -> None:
-    assert importlib.util.find_spec("tools.factors.expr.core") is None
-    assert importlib.util.find_spec("tools.factors.expr.leaf") is None
+    assert _find_spec("tools.factors.expr") is None
     assert importlib.util.find_spec("tools.factors.host.expression") is not None
     assert importlib.util.find_spec("tools.factors.host.refs") is not None
 
 
 def test_rolling_implementation_lives_in_alpha_host_binding_layer() -> None:
-    from tools.factors import expr
     from alpha.factor import RollingOp
     from tools.factors.host.rolling.op import HostRollingOp
 
-    assert not hasattr(expr, "RollingOp")
+    assert _find_spec("tools.factors.expr") is None
     assert importlib.util.find_spec("tools.factors.adapters") is None
     assert importlib.util.find_spec("tools.factors.host") is not None
     assert issubclass(HostRollingOp, RollingOp)
 
 
 def test_term_structure_implementation_lives_outside_expr_package() -> None:
-    from tools.factors import expr
-
-    assert importlib.util.find_spec("tools.factors.expr.term_structure") is None
+    assert _find_spec("tools.factors.expr") is None
     assert importlib.util.find_spec("tools.factors.host.term_structure") is not None
-    assert not hasattr(expr, "TermStructureOp")
 
 
 def test_bar_search_implementation_lives_outside_expr_package() -> None:
-    from tools.factors import expr
-
-    assert importlib.util.find_spec("tools.factors.expr.bar_search") is None
+    assert _find_spec("tools.factors.expr") is None
     assert importlib.util.find_spec("tools.factors.host.bar_search") is not None
-    assert not hasattr(expr, "BarSinceOp")
-    assert not hasattr(expr, "BarDistanceOp")
 
 
 def test_group_scope_builder_is_owned_by_alpha_and_host_adapter_is_separate() -> None:
@@ -157,14 +164,14 @@ def test_group_scope_builder_is_owned_by_alpha_and_host_adapter_is_separate() ->
         GroupByScopeOp,
     )
 
-    assert importlib.util.find_spec("tools.factors.expr.groupby_scope") is None
+    assert _find_spec("tools.factors.expr") is None
     assert AlphaGroupByScopeExpr.__module__ == "alpha.factor.scope"
     assert GroupByScopeExprAdapter.__module__ == "tools.factors.host.scopes.groupby"
     assert GroupByScopeOp.__module__ == "tools.factors.host.scopes.groupby"
 
 
 def test_panel_timeline_adapter_lives_in_the_evaluation_layer() -> None:
-    assert importlib.util.find_spec("tools.factors.expr.timeline") is None
+    assert _find_spec("tools.factors.expr") is None
     assert importlib.util.find_spec("tools.factors.evaluation.timeline") is not None
 
 
@@ -175,7 +182,14 @@ def test_signal_alignment_operator_lives_in_adapter_layer() -> None:
     from tools.factors.evaluation.signal_alignment import signal_align
 
     assert SignalAlign.__module__ == "tools.factors.host.signal_align"
-    assert importlib.util.find_spec("tools.factors.expr.signal_align") is None
+    assert _find_spec("tools.factors.expr") is None
     assert importlib.util.find_spec("tools.factors.evaluation.signal_alignment") is not None
     assert not hasattr(importlib.import_module("tools.factors.evaluation.signal_alignment"), "SignalAlign")
     assert callable(signal_align)
+
+
+def _find_spec(module_name: str):
+    try:
+        return importlib.util.find_spec(module_name)
+    except ModuleNotFoundError:
+        return None

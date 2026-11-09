@@ -180,7 +180,7 @@ def test_plan_reuses_a_repeated_subexpression_in_the_same_dag():
 
 
 def test_plan_supports_where_and_comparison_nodes():
-    from tools.factors.expr import where
+    from alpha.factor import where
 
     values = np.linspace(1.0, 100.0, 120)
     close = ColumnRef(DataColumn.CLOSE)
@@ -736,7 +736,7 @@ def test_compat_plan_emits_per_product_dynamic_windows():
 
 def test_batch_250d_compiles_to_rust_session_rolling(monkeypatch):
     from tools.factors import window_bars
-    from tools.factors.expr import EvaluateContext
+    from tools.factors.host.expression import EvaluateContext
     from tools.factors.host.refs import ColumnRef
     from tools.factors.evaluation.timeline import build_panel_timeline
 

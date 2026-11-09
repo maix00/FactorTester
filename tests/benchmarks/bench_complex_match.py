@@ -3,7 +3,12 @@ from pathlib import Path
 import argparse,json,resource,sys,time
 import numpy as np
 import pandas as pd
-from tools.factors.expr import EvaluateContext, CANDIDATE,CURRENT,scope_bars
+from tools.factors.host.expression import EvaluateContext
+from alpha.factor import (
+    CANDIDATE,
+    CURRENT,
+)
+from tools.factors.host.authoring import scope_bars
 from tools.data.types import DataFreq
 from tests.factors.test_bar_search import _FrameExpr
 

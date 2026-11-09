@@ -18,7 +18,7 @@ from server.services.nautilus_bridge.backtest_runner import (
     ReplayInput,
 )
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
-from tools.factors.expr import CLOSE
+from tools.factors.host.columns import CLOSE
 
 
 def main():

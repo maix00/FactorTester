@@ -5,7 +5,6 @@ import pandas as pd
 import pytest
 
 import tools.factors as public_factors
-import tools.factors.expr as public_expr
 from tools.data.types import DataColumn, DataFreq
 from tools.factors import (
     CANDIDATE as PUBLIC_CANDIDATE,
@@ -19,10 +18,12 @@ from tools.factors import (
 from tools.factors import (
     scope_bars as public_scope_bars,
 )
-from tools.factors.expr import (
+from alpha.factor import (
     CANDIDATE,
     CURRENT,
-    EvaluateContext,
+)
+from tools.factors.host.expression import EvaluateContext
+from tools.factors.host.authoring import (
     SignalAlign,
     bar_since,
     scope_bars,
@@ -30,7 +31,10 @@ from tools.factors.expr import (
     scope_trading_day,
 )
 from tools.factors.evaluation.timeline import PanelTimeline
-from tools.factors.expr import CLOSE_RAW, VOLUME
+from tools.factors.host.columns import (
+    CLOSE_RAW,
+    VOLUME,
+)
 from tools.parameters import FactorParam, WindowParam
 
 
@@ -331,7 +335,7 @@ class _DurationFamily(FactorFamily):
 
 
 def test_lookback_scope_public_api_has_only_explicit_scope_names():
-    for module in (public_factors, public_expr):
+    for module in (public_factors,):
         assert hasattr(module, "scope_bars")
         assert hasattr(module, "scope_session")
         assert hasattr(module, "scope_trading_day")

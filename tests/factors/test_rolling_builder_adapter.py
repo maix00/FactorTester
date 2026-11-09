@@ -6,7 +6,10 @@ from alpha.factor import ROLLING_AGGREGATIONS, RollingOp, RollingPairOp
 from tools.data.types import DataColumn
 from tools.factors.host.rolling.op import HostRollingOp
 from tools.factors.host.rolling.builder import RollingBuilderAdapter
-from tools.factors.expr import ColumnRef, ConstExpr
+from tools.factors.host.authoring import (
+    ColumnRef,
+    ConstExpr,
+)
 
 
 def test_host_rolling_builder_exposes_alpha_operator_inventory():

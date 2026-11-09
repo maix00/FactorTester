@@ -6,7 +6,11 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn
-from tools.factors.expr import CLOSE, ColumnRef, term_ratio
+from tools.factors.host.columns import CLOSE
+from tools.factors.host.authoring import (
+    ColumnRef,
+    term_ratio,
+)
 from tools.products.AdjustableTermStructure import TERM_DAYS_TO_MATURITY_COL, TERM_RANK_COL
 from tools.data.types.time_freq import DataFreq
 from tools.testers.backtest.engines.native.state import BacktestRunState

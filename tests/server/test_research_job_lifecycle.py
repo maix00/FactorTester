@@ -184,7 +184,7 @@ def client(tmp_path, monkeypatch):
         family: f"""
 from tools.data.types import DataColumn
 from tools.factors import FactorFamily
-from tools.factors.expr import ColumnRef
+from tools.factors import ColumnRef
 
 class {family}(FactorFamily):
     @staticmethod

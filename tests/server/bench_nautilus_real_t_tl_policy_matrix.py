@@ -38,7 +38,7 @@ from server.services.nautilus_bridge.strategy_backtest import (
 )
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 from server.services.nautilus_bridge.catalog_staging import build_run_spec_session_calendar
-from tools.factors.expr import CLOSE_RAW
+from tools.factors.host.columns import CLOSE_RAW
 from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
 from traderesearch_data.nautilus import CatalogLoadRequest, CatalogStagingRequest
 
