@@ -34,12 +34,19 @@ profile，也不要用 `pipx` 或 Conda 路径覆盖 `TRADERESEARCH_CLI` 与
 `TRADERESEARCH_MANAGER_CLI`。
 
 CLI 通过签名客户端的版本化 runtime 发布；仓库不再提供旧的 pipx 安装脚本。
-当前源码中的 Manager `login` 使用 Keycloak OAuth 设备授权，并在保存凭据前
-向目标 Manager 核验身份。已安装 App 可能尚未包含当前源码功能，因此每次登录前
-以 App 激活的 `traderesearch-manager login --help` 为准；不要用源码版本号代替
-安装版本。不同 Manager URL 的凭据不能互换，不能复制浏览器 cookie。若旧版
-App 仍提供用户名/密码提示，仅在用户明确提供密码并授权该次登录时使用其交互式
-提示，不把密码写入命令行参数、环境变量或日志；随后及时更新 App。
+Manager `login` 使用 Keycloak OAuth 设备授权：CLI 打开或显示本次登录的验证页和
+验证码，随后通过目标 Manager 核验主体，再保存该 URL 对应的会话。使用
+`traderesearch-manager login --help` 确认已安装入口支持此流程，并用
+`traderesearch-manager status --json` 核验登录身份。
+
+用户已提供凭据并明确要求代为登录时，只在这次 CLI 发出的、已核验的 Keycloak
+验证页输入凭据并完成对应设备批准；不得把凭据放入命令参数、shell、环境变量、日志
+或 password grant，也不得在用户已批准后再次要求批准。没有凭据或代登录指示时，才请
+用户完成验证页登录。不同 Manager URL 的会话不能互换，也不能复制浏览器 cookie。
+
+更新客户端时检查 App 的实际资源树、活动 runtime 回执和 CLI 能力；版本号较高本身
+不能证明内容更新。App 与 Manager 的版本可以不同，只要双方协议与能力兼容；发现旧
+产品资源或缺少所需 CLI 功能时，不把它当作有效更新。
 
 当前发布包包含两个明确的 console entrypoint：
 
