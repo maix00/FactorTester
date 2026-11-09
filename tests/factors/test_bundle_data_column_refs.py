@@ -75,6 +75,7 @@ def test_same_display_token_from_different_nodes_does_not_collapse_expr_identity
     ))
 
     assert first.column.value == second.column.value == "CA"
+    assert first._get_alias() == second._get_alias() == "CA"
     assert first._structural_key() != second._structural_key()
     assert first.rolling(2).mean()._structural_key() != second.rolling(2).mean()._structural_key()
 

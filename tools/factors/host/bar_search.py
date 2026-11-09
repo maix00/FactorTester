@@ -10,6 +10,7 @@ from alpha.factor import (
     DEFAULT_NAN_POLICY,
     MatchBarDistanceExpr as AlphaMatchBarDistanceExpr,
     NanPolicy,
+    ScopeLengthDefault,
 )
 
 from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
@@ -22,22 +23,6 @@ from tools.factors.host.scopes.lookback import (
 )
 
 Selection = Literal["nearest", "farthest"]
-
-
-class ScopeLengthDefault(TradeResearchFactorExpr):
-    """Source-independent marker for Alpha's dynamic scope-age default."""
-
-    _alpha_dynamic_default = True
-
-    def _structural_key(self) -> tuple[str]:
-        return ("ScopeLengthDefault",)
-
-    @property
-    def op_name(self) -> str:
-        return "scope_length"
-
-    def _get_alias(self) -> str:
-        return "SCOPE_LENGTH"
 
 
 SCOPE_LENGTH = ScopeLengthDefault()
@@ -180,9 +165,6 @@ class BarSinceOp(TradeResearchFactorExpr, AlphaBarSinceExpr):
     def op_name(self) -> str:
         return "BAR_SINCE"
 
-    def _get_alias(self) -> str:
-        return f"BAR_SINCE_{self.select.upper()}_{self.condition._get_alias()}"
-
 
 class BarDistanceOp(TradeResearchFactorExpr, AlphaMatchBarDistanceExpr):
     """Host constructor for Alpha's CURRENT/CANDIDATE match node."""
@@ -239,9 +221,6 @@ class BarDistanceOp(TradeResearchFactorExpr, AlphaMatchBarDistanceExpr):
     @property
     def op_name(self) -> str:
         return "BAR_DISTANCE"
-
-    def _get_alias(self) -> str:
-        return f"BAR_DISTANCE_{self.select.upper()}_{self.value._get_alias()}"
 
 
 def bar_since(

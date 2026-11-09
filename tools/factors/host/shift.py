@@ -55,10 +55,4 @@ class ShiftOp(TradeResearchFactorExpr, AlphaShiftOp):
         label = str(period.value) if isinstance(period, ConstExpr) else str(period)
         return f"SHIFT_{label}"
 
-    def _get_alias(self) -> str:
-        period = self.periods
-        label = str(period.value) if isinstance(period, ConstExpr) else str(period).replace(" ", "")
-        return f"shift_{self.operand._get_alias()}_{label}"
-
-
 __all__ = ["ShiftOp"]

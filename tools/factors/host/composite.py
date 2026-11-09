@@ -26,11 +26,6 @@ class CompositeExprAdapter(TradeResearchFactorExpr, AlphaCompositeExpr):
     def _presentation_fields(self):
         return "CompositeExpr", {"op": self.op, "operands": self.operands}
 
-    def _get_alias(self) -> str:
-        aliases = [operand._get_alias() for operand in self.operands]
-        return f"{self.op.upper()}_{'_'.join(aliases)}"
-
-
 def _extreme(op: str, *expressions: FactorExpr) -> FactorExpr:
     if not expressions:
         raise ValueError(f"expr_{op} requires at least one argument")

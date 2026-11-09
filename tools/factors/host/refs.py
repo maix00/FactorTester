@@ -216,10 +216,6 @@ class ColumnRef(TradeResearchFactorExpr, AlphaColumnRef):
     def op_name(self) -> str:
         return self.column.value
 
-
-    def _get_alias(self) -> str:
-        return self.column.value
-
     def _structural_key(self) -> tuple:
         column = (
             json.dumps(
@@ -253,13 +249,9 @@ class CategoryBoolRef(TradeResearchFactorExpr, AlphaCategoryBoolRef):
     def op_name(self) -> str:
         return f"CAT[{self.category.alias}:{self.category_name}]"
 
-
-    def _get_alias(self) -> str:
-        raw = f"CAT_{self.category.alias}_{self.category_name}"
-        return ''.join(char if char.isalnum() or char == '_' else '_' for char in raw)
-
     def _structural_key(self) -> tuple:
         return AlphaCategoryBoolRef._structural_key(self)
+
 
 class ParamRef(TradeResearchFactorExpr, AlphaParamRef):
     """
@@ -347,11 +339,6 @@ class ParamRef(TradeResearchFactorExpr, AlphaParamRef):
     def op_name(self) -> str:
         return f"${{{self.param.alias}}}"
 
-
-
-    def _get_alias(self) -> str:
-        return f"P{self.param.alias}"
-
     def _structural_key(self) -> tuple:
         nested = tuple(item._structural_key() for item in self._operands)
         key = ('ParamRef', self.param.alias)
@@ -388,13 +375,6 @@ class ConstExpr(TradeResearchFactorExpr, AlphaConstExpr):
     @property
     def op_name(self) -> str:
         return f"const({self.value})"
-
-
-    def _get_alias(self) -> str:
-        v = self.value
-        if isinstance(v, (int, float)):
-            return str(v).replace('.', 'd').replace('-', 'N')
-        return 'const'
 
     def _structural_key(self) -> tuple:
         v = self.value

@@ -28,9 +28,6 @@ class CrossSectionalExprAdapter(TradeResearchFactorExpr, AlphaCrossSectionalExpr
     def _structural_key(self):
         return AlphaCrossSectionalExpr._structural_key(self)
 
-    def _get_alias(self):
-        return AlphaCrossSectionalExpr._get_alias(self)
-
     def _presentation_fields(self):
         return 'CrossSectionalOp', {
             'op': self.op,

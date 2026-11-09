@@ -8,14 +8,15 @@ import pandas as pd
 from tools.data.types import DataFreq
 from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
 from tools.factors.host.refs import _to_expr
+from alpha.factor import WindowBarsExpr as AlphaWindowBarsExpr
 from alpha.factor.annotations import copy_annotation
 
 
-class WindowBarsExpr(TradeResearchFactorExpr):
+class WindowBarsExpr(TradeResearchFactorExpr, AlphaWindowBarsExpr):
     """The observation count represented by a duration at runtime."""
 
     def __init__(self, window: FactorExpr):
-        self.window = window
+        AlphaWindowBarsExpr.__init__(self, _to_expr(window))
 
     @property
     def _operands(self) -> tuple[FactorExpr, ...]:
@@ -27,9 +28,6 @@ class WindowBarsExpr(TradeResearchFactorExpr):
 
     def resolve(self, *args, **kwargs) -> 'WindowBarsExpr':
         return copy_annotation(self, WindowBarsExpr(self.window.resolve(*args, **kwargs)))
-
-    def _get_alias(self) -> str:
-        return f'BARS_{self.window._get_alias()}'
 
     def _structural_key(self) -> tuple:
         return ('WindowBarsExpr', self.window._structural_key())

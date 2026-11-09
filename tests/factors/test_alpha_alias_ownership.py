@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+from tools.factors.host.alpha_operator import HostOperatorAdapter
+from tools.factors.host.bar_search import BarDistanceOp, BarSinceOp, ScopeLengthDefault
+from tools.factors.host.composite import CompositeExprAdapter
+from tools.factors.host.conditional import WhereOp
+from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
+from tools.factors.host.expression import TradeResearchFactorExpr
+from tools.factors.host.refs import CategoryBoolRef, ColumnRef, ConstExpr, ParamRef
+from tools.factors.host.rolling.builder import RollingBuilderAdapter
+from tools.factors.host.rolling.op import HostRollingOp
+from tools.factors.host.rolling.windows import WindowBarsExpr
+from tools.factors.host.scopes.groupby import GroupByScopeOp
+from tools.factors.host.shift import ShiftOp
+from tools.factors.host.signal_align import SignalAlign
+from tools.factors.host.term_structure import TermStructureExprAdapter
+
+
+def test_host_factor_adapters_inherit_alpha_alias_implementations():
+    adapters = (
+        TradeResearchFactorExpr,
+        ColumnRef,
+        CategoryBoolRef,
+        ConstExpr,
+        ParamRef,
+        CompositeExprAdapter,
+        HostOperatorAdapter,
+        WhereOp,
+        ShiftOp,
+        CrossSectionalExprAdapter,
+        HostRollingOp,
+        RollingBuilderAdapter,
+        WindowBarsExpr,
+        SignalAlign,
+        GroupByScopeOp,
+        TermStructureExprAdapter,
+        BarSinceOp,
+        BarDistanceOp,
+        ScopeLengthDefault,
+    )
+
+    assert all(
+        adapter._get_alias.__module__.startswith("alpha.factor")
+        for adapter in adapters
+    )
+
+
+def test_host_alias_outputs_keep_existing_factor_spellings():
+    close = ColumnRef("CLOSE")
+
+    assert CompositeExprAdapter("add", close, ConstExpr(1))._get_alias() == (
+        "ADD_C_1"
+    )
+    assert WhereOp(close > 0, close, ConstExpr(0))._get_alias() == (
+        "WHERE_GT_C_0_C_0"
+    )
+    assert ShiftOp(2, close)._get_alias() == "shift_C_2"
+    assert close.rolling(5).mean()._get_alias() == "rolling_mean_C_5"
+    assert RollingBuilderAdapter(close, ConstExpr(5))._get_alias() == "rolling"
+    assert WindowBarsExpr(ConstExpr(5))._get_alias() == "BARS_5"

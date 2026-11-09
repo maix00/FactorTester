@@ -28,6 +28,8 @@ from tools.factors.host.rolling.windows import WindowBarsExpr
 class RollingBuilderAdapter(TradeResearchFactorExpr):
     """Bind a host window and truncation to Alpha's rolling expression API."""
 
+    _alpha_alias_token = "rolling"
+
     def __init__(
         self,
         data: FactorExpr,
@@ -198,9 +200,5 @@ class RollingBuilderAdapter(TradeResearchFactorExpr):
         if isinstance(self._min_periods, FactorExpr):
             refs.update(self._min_periods.get_ref_types(typ, leaf_only))
         return refs
-
-    def _get_alias(self) -> str:
-        return "rolling"
-
 
 __all__ = ["RollingBuilderAdapter"]

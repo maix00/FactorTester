@@ -94,6 +94,8 @@ class GroupByScopeExprAdapter(TradeResearchFactorExpr):
 class GroupByScopeOp(HostOperatorAdapter):
     """Thin adapter that gives an Alpha node the host's Rust-plan contract."""
 
+    _alpha_alias_token = "groupby_scope"
+
     def __init__(self, alpha_op: AlphaGroupByScopeOp) -> None:
         if not isinstance(alpha_op, AlphaGroupByScopeOp):
             raise TypeError("GroupByScopeOp requires an Alpha scope operator")
@@ -153,9 +155,6 @@ class GroupByScopeOp(HostOperatorAdapter):
         if self.op != "quantile":
             return None
         return self.operands[1]
-
-    def _get_alias(self) -> str:
-        return "groupby_scope"
 
     def _structural_extra(self) -> tuple:
         return (self._alpha_op._structural_key(),)

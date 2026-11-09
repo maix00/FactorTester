@@ -63,7 +63,7 @@ def _field_alias(value: Any, *, column: bool = False) -> str:
         if isinstance(value, DataColumn):
             return value.value
         if isinstance(value, DataColumnRef):
-            return value.column_key
+            return value.factor_name_token
     if callable(getattr(value, "_get_alias", None)):
         return value._get_alias()
     if hasattr(value, "alias"):
@@ -87,8 +87,13 @@ class TermStructureExprAdapter(TradeResearchFactorExpr, AlphaTermStructureExpr):
         far_rank: Any = 1,
         depth: Any = 4,
         column: Any = "CLOSE",
+        display_alias: str | None = None,
     ) -> None:
-        column_alias = _field_alias(column, column=True)
+        column_alias = (
+            display_alias
+            if display_alias is not None
+            else _field_alias(column, column=True)
+        )
         AlphaTermStructureExpr.__init__(
             self,
             op,
@@ -96,24 +101,13 @@ class TermStructureExprAdapter(TradeResearchFactorExpr, AlphaTermStructureExpr):
             far_rank=_to_expr(far_rank) if not isinstance(far_rank, (int, float)) else far_rank,
             depth=_to_expr(depth) if not isinstance(depth, (int, float)) else depth,
             column=_column_token(column),
+            display_alias=column_alias,
         )
         self._term_column_alias = column_alias
 
     @property
     def op_name(self) -> str:
         return self.op.upper()
-
-    def _get_alias(self) -> str:
-        if self.op in TERM_PAIR_OPS:
-            return (
-                f"{self.op}_{self._term_column_alias}_"
-                f"{_field_alias(self.near_rank)}_{_field_alias(self.far_rank)}"
-            )
-        elif self.op in TERM_RANK_OPS:
-            values = (_field_alias(self.near_rank), self._term_column_alias)
-        else:
-            values = (_field_alias(self.depth), self._term_column_alias)
-        return f"{self.op}_{'_'.join(values)}"
 
     def _structural_key(self) -> tuple:
         return AlphaTermStructureExpr._structural_key(self)

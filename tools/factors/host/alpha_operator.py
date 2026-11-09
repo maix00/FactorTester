@@ -17,9 +17,5 @@ class HostOperatorAdapter(TradeResearchFactorExpr, AlphaOperatorExpr):
     def op_name(self) -> str:
         return self.op.upper()
 
-    def _get_alias(self) -> str:
-        parts = [operand._get_alias() for operand in self.operands]
-        return f"{self.op.upper()}_{'_'.join(parts)}"
-
     def _structural_key(self) -> tuple:
         return AlphaOperatorExpr._structural_key(self)

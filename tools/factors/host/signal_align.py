@@ -101,6 +101,3 @@ class SignalAlign(TradeResearchFactorExpr, AlphaSignalAlign):
     @property
     def op_name(self) -> str:
         return f"SIGNAL@{self.signal_freq}"
-
-    def _get_alias(self) -> str:
-        return f"SIGNAL_{self.child._get_alias()}"

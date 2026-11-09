@@ -156,17 +156,10 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
         bump()
         return result
 
-    @property
-    def op_name(self) -> str:
-        raise NotImplementedError
-
     def _presentation_fields(self):
         from .presentation import describe
 
         return describe(self)
-
-    def _get_alias(self) -> str:
-        raise NotImplementedError
 
     @factor_workspace
     def groupby_scope(self, scope: Any) -> "FactorExpr":

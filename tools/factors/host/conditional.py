@@ -29,9 +29,6 @@ class WhereOp(TradeResearchFactorExpr, AlphaWhereOp):
     def op_name(self) -> str:
         return "WHERE"
 
-    def _get_alias(self) -> str:
-        return "WHERE_" + "_".join(item._get_alias() for item in self.operands)
-
     def _presentation_fields(self):
         return "OperandExpr", {"op": "where", "operands": self.operands}
 

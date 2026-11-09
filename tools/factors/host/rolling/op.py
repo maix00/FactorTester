@@ -178,15 +178,6 @@ class HostRollingOp(TradeResearchFactorExpr, AlphaRollingOp):
         return f"{self.op.upper()}_{label}"
 
 
-    def _get_alias(self) -> str:
-        parts = [self.op]
-        for opnd in self.operands[self._data_start:]:
-            parts.append(opnd._get_alias())
-        p_expr = self.window
-        p = str(p_expr.value) if isinstance(p_expr, ConstExpr) else str(p_expr).replace(' ', '')
-        parts.append(p)
-        return "_".join(parts)
-
     def _structural_extra(self) -> tuple:
         extra = ()
         if self._trunc_start is not None:
