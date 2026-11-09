@@ -692,5 +692,10 @@ Nautilus 原生订单，不得另建撮合、填单、账户或账本语义，�
 因子执行核及表达式构造阶段的数值常量折叠；Rust plan adapter 仅保留操作名 schema，
 计算由 Alpha Rust plan 执行。`CategoryBoolRef` 也改为共享 Alpha Rust 计划，只有在
 返回边界恢复公开的 bool dtype。`tests/factors` 515 项及 Nautilus family/bridge 87 项
-通过。旧表达式树和 `alpha_plan_spec` 兼容编译器仍被 FactorFamily、冻结定义和历史
-Job 路径使用；本次没有宣称这些输入表示已迁入 Alpha，也没有移除旧回测框架。
+通过。这里的“旧表达式树”不能理解为仍存在第二套 Python 数学执行引擎：当前图节点
+继承 Alpha 的 `FactorExpr`，TradeResearch 子类只承载 Bundle 列、参数和日历输入；
+`alpha_plan_spec` 是输入 lowering 适配器，最终调用 Alpha `to_plan_spec`，不是兼容
+编译器。Alpha Rust plan 不支持的算子会 fail closed。2026-11-10 对别名 codec 的
+解析、渲染和值空间拆分进入 Alpha `factor/identity/aliases/`；宿主的旧保存源码导入
+改写仍是持久化兼容边界，不执行旧数学算子。旧回测 Runner、旧策略/账本路径和历史
+Job 读取尚未完成替代，本次也未删除这些路径。
