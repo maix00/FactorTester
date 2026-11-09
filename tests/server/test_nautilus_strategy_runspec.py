@@ -66,6 +66,23 @@ def test_native_group_screen_settings_are_frozen_for_rust_consumer():
     assert frozen["screen_upper"] == 0.0
 
 
+def test_threshold_order_policy_is_consumer_metadata_not_a_rule_field():
+    from server.services.nautilus_bridge.strategy_families import ThresholdState
+
+    family = ThresholdState(
+        entry=1.0, exit=0.25, side_mode="long_only",
+        quantity_rounding_policy="nearest_lot",
+    )
+
+    assert strategy_backtest._family_rule(family) == {
+        "kind": "threshold",
+        "entry": 1.0,
+        "exit": 0.25,
+        "side_mode": "long_only",
+    }
+    assert family.quantity_rounding_policy == "nearest_lot"
+
+
 @pytest.mark.parametrize(("rule", "lower", "upper"), [
     ("unknown", 0.0, 1.0),
     ("between", 2.0, 1.0),

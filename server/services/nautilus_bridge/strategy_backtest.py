@@ -485,7 +485,12 @@ def _family_rule(family):
             },
         }
     if isinstance(family,ThresholdState):
-        return {"kind":"threshold",**asdict(family)}
+        return {
+            "kind": "threshold",
+            "entry": family.entry,
+            "exit": family.exit,
+            "side_mode": family.side_mode,
+        }
     raise ValueError("unsupported native strategy family")
 
 
