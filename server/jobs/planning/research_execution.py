@@ -254,8 +254,11 @@ def _strategy_execution_block(data: dict[str, Any], shared: Any) -> dict[str, An
     parameters = spec.get("parameters") if isinstance(spec.get("parameters"), dict) else {}
     if kind == "threshold":
         family = {
+            "threshold_mode": parameters.get("threshold_mode", "absolute"),
             "entry_threshold": parameters.get("entry_threshold", parameters.get("entry", 0)),
             "exit_threshold": parameters.get("exit_threshold", parameters.get("exit", 0)),
+            "quantile_entry": parameters.get("quantile_entry", 0.8),
+            "quantile_exit": parameters.get("quantile_exit", 0.6),
             "side_mode": parameters.get("side_mode", "long_short"),
             "quantity_rounding_policy": parameters.get("quantity_rounding_policy", "floor_to_lot"),
         }

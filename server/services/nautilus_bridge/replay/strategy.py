@@ -279,9 +279,12 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         native_ids.add(native_id)
         bindings=strategy['factor_bindings'];refs=strategy['factor_refs']
         if set(bindings)!=set(refs) or 'signal' not in refs:raise ValueError('factor roles must exactly bind frozen refs and include signal')
-        allowed_roles = {"signal", "ranking", "screen", "sizing"} if isinstance(
-            strategy['family'], CrossSectionalGroup,
-        ) else {"signal"}
+        if isinstance(strategy['family'], CrossSectionalGroup):
+            allowed_roles = {"signal", "ranking", "screen", "sizing"}
+        elif isinstance(strategy['family'], ThresholdState):
+            allowed_roles = {"signal", "entry", "exit"}
+        else:
+            allowed_roles = {"signal"}
         unknown_roles = set(bindings) - allowed_roles
         if unknown_roles:
             raise ValueError(
@@ -506,7 +509,11 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     for consumer,strategy in zip(consumers,strategies,strict=True):
         identity = str(strategy['strategy_id'])
         consumer['signal_output']=strategy_slots[identity]['signal']
-        if isinstance(strategy['family'], CrossSectionalGroup):
+        if isinstance(strategy['family'], ThresholdState):
+            for role in ("entry", "exit"):
+                if role in strategy_slots[identity]:
+                    consumer[f"{role}_output"] = strategy_slots[identity][role]
+        elif isinstance(strategy['family'], CrossSectionalGroup):
             consumer['ranking_output'] = strategy_slots[identity].get(
                 'ranking', consumer['signal_output'],
             )
@@ -767,11 +774,19 @@ def run_strategy_family_run_spec(
                 float(parameters.get('exit_threshold') or 0),
                 str(parameters.get('side_mode') or 'long_short'),
                 str(parameters.get('quantity_rounding_policy') or 'floor_to_lot'),
+                str(parameters.get('threshold_mode') or 'absolute'),
+                float(parameters.get('quantile_entry', 0.8)),
+                float(parameters.get('quantile_exit', 0.6)),
             )
         else:raise ValueError(f'unsupported strategy family: {kind}')
         roles=template.get('factor_roles')
         if not isinstance(roles,dict) or not roles:raise ValueError('strategy has no factor role bindings')
-        allowed_roles = {"signal", "ranking", "screen", "sizing"} if kind == "cross_sectional_group" else {"signal"}
+        if kind == "cross_sectional_group":
+            allowed_roles = {"signal", "ranking", "screen", "sizing"}
+        elif kind == "threshold":
+            allowed_roles = {"signal", "entry", "exit"}
+        else:
+            allowed_roles = {"signal"}
         unknown_roles = set(map(str, roles)) - allowed_roles
         if unknown_roles:
             raise ValueError(
@@ -789,8 +804,13 @@ def run_strategy_family_run_spec(
                 if expression is None:raise ValueError(f'factor role {role!r} has no FactorExpr')
                 resolved_factors[ref]=expression
             bindings[str(role)]=resolved_factors[ref];factor_refs[str(role)]=ref
-        if 'signal' not in bindings and len(bindings)==1:
-            role=next(iter(bindings));bindings={'signal':bindings[role]};factor_refs={'signal':factor_refs[role]}
+        if "signal" not in bindings and len(bindings) == 1:
+            role = next(iter(bindings))
+            if not (kind == "threshold" and role in {"entry", "exit"}):
+                bindings = {"signal": bindings[role]}
+                factor_refs = {"signal": factor_refs[role]}
+        if kind == "threshold" and "signal" not in bindings:
+            raise ValueError("threshold strategies require a signal factor role")
         consumers.append(dict(strategy_id=str(template.get('strategy_id') or f'FactorFamily-{i:03}'),
             family=family,factor_bindings=bindings,factor_refs=factor_refs,products=template.get('products') or None))
     term_columns = factor_plan._required_term_curve_columns(

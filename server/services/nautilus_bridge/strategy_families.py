@@ -71,12 +71,24 @@ class ThresholdState:
     exit: float
     side_mode: str = STRATEGY_PARAMETER_DEFAULTS["side_mode"]
     quantity_rounding_policy: str = STRATEGY_PARAMETER_DEFAULTS["quantity_rounding_policy"]
+    threshold_mode: str = "absolute"
+    quantile_entry: float = 0.8
+    quantile_exit: float = 0.6
 
     def __post_init__(self) -> None:
+        if not math.isfinite(self.entry) or not math.isfinite(self.exit):
+            raise ValueError("thresholds must be finite")
         if self.entry < 0 or self.exit < 0:
             raise ValueError("thresholds must be non-negative")
-        if self.exit > self.entry:
+        if self.threshold_mode not in {"absolute", "cross_section_quantile"}:
+            raise ValueError("invalid threshold_mode")
+        if self.threshold_mode == "absolute" and self.exit > self.entry:
             raise ValueError("exit threshold must not exceed entry threshold")
+        if any(
+            not math.isfinite(value) or not 0.0 <= value <= 1.0
+            for value in (self.quantile_entry, self.quantile_exit)
+        ):
+            raise ValueError("threshold quantiles must be finite values in [0, 1]")
         if self.side_mode == "long_short_spread":
             object.__setattr__(self, "side_mode", "long_short")
         if self.side_mode not in STRATEGY_PARAMETER_OPTIONS["side_mode"]:

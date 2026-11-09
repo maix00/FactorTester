@@ -29,6 +29,9 @@ def _family_rule(family):
             "entry": family.entry,
             "exit": family.exit,
             "side_mode": family.side_mode,
+            "threshold_mode": family.threshold_mode,
+            "quantile_entry": family.quantile_entry,
+            "quantile_exit": family.quantile_exit,
         }
     raise ValueError("unsupported native strategy family")
 
