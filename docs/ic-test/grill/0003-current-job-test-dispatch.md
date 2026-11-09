@@ -1,6 +1,6 @@
 # Grill 173.4 — 当前 Job 与测试分发
 
-Status: audited; registration proposal open
+Status: historical audit; the backtest path below supersedes the original Group trace.
 
 ## Job 公共入口
 
@@ -20,7 +20,7 @@ POST /api/runs
 
 | Job kind | process runner |
 |---|---|
-| `backtest` | `run_group` |
+| `backtest` | `server.services.nautilus_bridge.job_executor:execute_nautilus_job` |
 | `ic` | `run_ic` |
 | `factor_evaluation` | `run_factor_evaluation` |
 | `factor_type_analysis` | `run_factor_type_analysis` |
@@ -29,22 +29,21 @@ Job 只知道 runner path，不知道 `TestModule`，也没有向 `FactorTester`
 
 ## 四种测试的真实路径
 
-### Backtest / Group
+### Backtest / Group — current path
 
 ```text
-run_group
-  -> verify_execution_plan
-  -> execute_group_run_spec
-  -> prepare_group_run_spec
-  -> 建 BacktestRunState
-  -> FactorTester(products=[]).dispatch("backtest")
-  -> native/external backtest engine
-  -> serialize_event_execution
-  -> emit_group_run_outputs
-  -> sink.emit_result + artifacts
+frozen NautilusTrader RunSpec
+  -> server.jobs.planning.research_execution.build_execution_plan
+  -> immutable JobAttempt + execution plan
+  -> job_executor._verify_dispatch (identity and content hashes)
+  -> Nautilus bridge strategy runner
+  -> Nautilus engine
+  -> Job sink and report artifacts
 ```
 
-这是唯一通过 `FactorTester.dispatch()` 运行完整测试的路径。此处 `FactorTester` 没有承载产品和回测状态；真实运行状态在 `BacktestRunState`。
+Backtests execute only from the frozen NautilusTrader RunSpec. The retired
+`server.jobs.planning.grouped_research` package and legacy Python backtest
+engine are not part of the production route.
 
 ### IC
 

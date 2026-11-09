@@ -28,6 +28,35 @@ from server.modules.single_factor_test.research_jobs import _execution_payload
 from server.services.frozen_product_scope import freeze_product_scope
 
 
+def test_child_group_uses_parent_product_scope_from_frozen_run_payload(monkeypatch) -> None:
+    product = object()
+    # Avoid expanding domain product data; this exercises only the frozen group
+    # ancestry and selection handoff used by the runtime resolver.
+    monkeypatch.setattr(
+        "tools.products.product_path_selection.resolve_products_from_paths",
+        lambda paths: (paths, [product]),
+    )
+    selection = selection_for_product_path_selection(
+        {
+            "groups": [
+                {
+                    "id": "parent",
+                    "product_path_selection": {
+                        "product_path_selection_id": "scope-parent",
+                        "paths": ["Futures/Metals"],
+                    },
+                },
+                {"id": "child", "parentId": "parent"},
+            ],
+        },
+        "scope-parent",
+        page_uuid="",
+    )
+
+    assert selection.selected_paths == ["Futures/Metals"]
+    assert selection.products == [product]
+
+
 def test_freeze_product_scope_moves_reusable_objects_to_shared() -> None:
     configuration = {
         "payload": {
