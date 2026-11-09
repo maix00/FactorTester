@@ -32,7 +32,7 @@ from server.services.nautilus_bridge.config import (
     compile_frozen_execution_plan,
     freeze_instrument_execution_policy,
 )
-from server.services.nautilus_bridge.strategy_backtest import (
+from server.services.nautilus_bridge.replay.strategy import (
     _catalog_set_inputs,
     run_strategy_families_replay,
 )

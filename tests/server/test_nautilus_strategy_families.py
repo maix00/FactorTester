@@ -46,7 +46,7 @@ def test_group_configuration_rejects_fractional_integer_parameters(field, value)
 
 
 def test_family_runspec_integer_freezing_never_truncates_fractional_values():
-    from server.services.nautilus_bridge.strategy_backtest import _family_integer
+    from server.services.nautilus_bridge.replay.strategy import _family_integer
 
     assert _family_integer("32", "volatility_lookback", default=20) == 32
     with pytest.raises(ValueError, match="integer"):

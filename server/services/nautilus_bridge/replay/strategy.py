@@ -1207,7 +1207,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     additional_catalogs = ()
     if term_curve_events:
         import tempfile
-        from .term_curve_data import register_term_curve_snapshot_type, write_term_curve_catalog
+        from ..term_curve_data import register_term_curve_snapshot_type, write_term_curve_catalog
 
         register_term_curve_snapshot_type()
         term_curve_tmp = tempfile.TemporaryDirectory(prefix="tr-term-curve-")
@@ -1226,7 +1226,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             raise ValueError("source term curve catalogs do not cover every frozen signal product")
         additional_catalogs = term_curve_catalogs
     if additional_catalogs:
-        from .term_curve_data import register_term_curve_snapshot_type
+        from ..term_curve_data import register_term_curve_snapshot_type
 
         register_term_curve_snapshot_type()
     from alpha.factor.compiler.inspect import scope_plan_outputs
@@ -1237,7 +1237,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             requests.append((slots[ref],consumer['product_indices']))
             requested_roles.append((identity,role))
     spec,scoped_slots=scope_plan_outputs(spec,requests,len(products))
-    from .warmup import bind_observed_source_clock, require_observed_clock_runtime
+    from ..warmup import bind_observed_source_clock, require_observed_clock_runtime
     spec = bind_observed_source_clock(spec, {str(p): row[2] for p, row in opened.items()})
     require_observed_clock_runtime(spec, native)
     strategy_slots={identity:{} for identity in consumer_output_refs}
@@ -1257,7 +1257,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             consumer['screen_output']=strategy_slots[identity]['screen']
     warmup=None
     if execution_plan is not None:
-        from .warmup import freeze_warmup_settings,resolve_run_warmup
+        from ..warmup import freeze_warmup_settings,resolve_run_warmup
         warmup=resolve_run_warmup(spec,{str(p):row[2] for p,row in opened.items()},
             policy=execution_plan.factor_warmup or freeze_warmup_settings(),
             trading_start_utc=execution_plan.start_utc,end_utc=execution_plan.end_utc)
@@ -1711,7 +1711,7 @@ def run_strategy_family_run_spec(
         "source_reader_calls": 0, "rust_plan_evaluations": 0,
     }
     if adjustment_operators and signal_refs:
-        from .adjustment_inputs import build_adjustment_ratio_overrides
+        from ..adjustment_inputs import build_adjustment_ratio_overrides
 
         binding = plan.get("execution_binding") or {}
         if not isinstance(binding, dict):

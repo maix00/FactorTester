@@ -311,7 +311,7 @@ def _prepared_adjustment_input_sources(prepared):
             or ()
         )
     }))
-    from server.services.nautilus_bridge.strategy_backtest import (
+    from server.services.nautilus_bridge.replay.strategy import (
         _required_adjustment_data_columns, _required_adjustment_input_plans,
     )
 

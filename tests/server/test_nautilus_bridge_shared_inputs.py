@@ -64,7 +64,7 @@ def test_actual_shared_replay_matches_catalog_engine(tmp_path, monkeypatch):
     from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
     from tests.server.test_nautilus_bridge_factor_stream import _engine
     from server.services.nautilus_bridge.backtest_runner import _load_input, replay_catalog_batches
-    from server.services.nautilus_bridge.strategy_backtest import _frozen_shared_plan
+    from server.services.nautilus_bridge.replay.strategy import _frozen_shared_plan
     from tools.factors.host.columns import CLOSE
     cache = SharedColumnarCache(tmp_path/'cache', CacheScope('server','test','platform','local'))
     monkeypatch.setattr(shared_inputs, 'host_input_cache', lambda: cache)
@@ -109,7 +109,7 @@ def test_actual_nautilus_replay_consumes_data_io_socket_handles(tmp_path, monkey
     from nautilus_trader import _libnautilus as native
     from server.data_io.service import DataIOService
     from server.services.nautilus_bridge.backtest_runner import _load_input, replay_catalog_batches
-    from server.services.nautilus_bridge.strategy_backtest import _frozen_shared_plan
+    from server.services.nautilus_bridge.replay.strategy import _frozen_shared_plan
     from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
     from tests.server.test_nautilus_bridge_factor_stream import _engine
     from tools.factors.host.columns import CLOSE

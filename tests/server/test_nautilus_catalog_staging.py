@@ -208,7 +208,7 @@ def test_typed_signal_calendar_and_run_inputs_keep_series_and_physical_routes_di
         CatalogMemberRef, CatalogSet, ExecutionRouteRef, SignalCatalogRef,
     )
     from server.services.nautilus_bridge.catalog_staging import build_run_spec_session_calendar
-    from server.services.nautilus_bridge.strategy_backtest import _catalog_set_inputs
+    from server.services.nautilus_bridge.replay.strategy import _catalog_set_inputs
 
     physical_dir = tmp_path / "contract"
     physical_dir.mkdir()

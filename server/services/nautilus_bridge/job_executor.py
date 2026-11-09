@@ -259,7 +259,7 @@ class _StrategyRunner:
         self.context = context
 
     def __call__(self, payload: dict[str, Any], sink: Any, cancel_event: Any) -> None:
-        from server.services.nautilus_bridge.strategy_backtest import (
+        from server.services.nautilus_bridge.replay.strategy import (
             run_strategy_family_run_spec,
         )
 

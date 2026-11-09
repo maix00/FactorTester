@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
-from server.services.nautilus_bridge.strategy_backtest import run_strategy_replay
+from server.services.nautilus_bridge.replay.strategy import run_strategy_replay
 from tools.factors.host.columns import CLOSE
 
 

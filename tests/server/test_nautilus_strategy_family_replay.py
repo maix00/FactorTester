@@ -16,7 +16,7 @@ from alpha.factor import (
 
 from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_bridge_backtest_runner import ROOT, _real_catalog
-from server.services.nautilus_bridge.strategy_backtest import (
+from server.services.nautilus_bridge.replay.strategy import (
     _family_rule, _native_signal_bar_inputs, run_strategy_family_replay,
 )
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup, ThresholdState
@@ -112,7 +112,7 @@ def test_group_screen_parameters_survive_formal_execution_plan_freezing():
 
 def test_inverse_volatility_hidden_factor_is_included_in_catalog_warmup():
     from alpha.factor import ColumnRef, FactorExpr
-    from server.services.nautilus_bridge.strategy_backtest import (
+    from server.services.nautilus_bridge.replay.strategy import (
         _family_factor_expressions,
     )
     from server.services.nautilus_bridge.warmup import (
@@ -343,7 +343,7 @@ def test_formal_adjustment_staging_extracts_exact_alpha_bundle_columns():
         ContinuousAdjustmentOperator,
         adjust_column as alpha_adjust_column,
     )
-    from server.services.nautilus_bridge.strategy_backtest import (
+    from server.services.nautilus_bridge.replay.strategy import (
         _required_adjustment_data_columns, _required_adjustment_input_plans,
     )
     from tools.data.types import DataColumn
@@ -581,7 +581,7 @@ def test_precompute_and_trading_replay_share_explicit_catalog_memory_budget(
     pytest.importorskip("pyarrow")
     (tmp_path / "T").mkdir()
     catalog = _real_catalog(tmp_path / "T", code="T", month="2403")
-    from server.services.nautilus_bridge import strategy_backtest as bridge
+    from server.services.nautilus_bridge.replay import strategy as bridge
 
     observed = []
     original = bridge.replay_catalog_batches
@@ -619,7 +619,7 @@ def test_precompute_and_trading_replay_share_explicit_catalog_memory_budget(
 def test_catalog_query_memory_budget_scales_to_source_count_with_a_hard_cap(
     source_count, expected_bytes,
 ):
-    from server.services.nautilus_bridge.strategy_backtest import (
+    from server.services.nautilus_bridge.replay.strategy import (
         _catalog_query_memory_budget,
     )
 
@@ -1371,7 +1371,7 @@ def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
     import csv
     from types import SimpleNamespace
 
-    from server.services.nautilus_bridge.strategy_backtest import run_strategy_family_run_spec
+    from server.services.nautilus_bridge.replay.strategy import run_strategy_family_run_spec
     from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
     from tests.server.test_nautilus_bridge_config import _minimal_frozen
 
@@ -1460,7 +1460,7 @@ def test_real_actor_preserves_source_sampling_phase_for_suffix(tmp_path):
     from server.services.nautilus_bridge.backtest_runner import ReplayInput
     from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
     from server.services.nautilus_bridge.market_data import FuturesContractSpec, iter_minute_bars
-    from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
+    from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     from tests.nautilus_source_fixture import resolved_contract_minute_source
     require_nautilus()
     source = ROOT / 'data_mink_product/CFFEX_F_T_2403.parquet'
@@ -1510,7 +1510,7 @@ def test_unsupported_python_family_cannot_register_a_callback(tmp_path):
 
 def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
     import pandas as pd
-    from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
+    from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     require_nautilus()
     for p in ('T','TL'):(tmp_path/p).mkdir()
     inputs={'T':_real_catalog(tmp_path/'T',code='T',month='2403',count=32),
@@ -1535,7 +1535,7 @@ def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
 
 
 def test_real_consumers_cannot_trade_outside_their_frozen_product_scope(tmp_path):
-    from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
+    from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     import pandas as pd
     require_nautilus()
     for p in ('T','TL'):(tmp_path/p).mkdir()
@@ -1556,7 +1556,7 @@ def test_real_consumers_cannot_trade_outside_their_frozen_product_scope(tmp_path
 
 
 def test_conflicting_frozen_factor_ref_rejected_before_loading_inputs(monkeypatch,tmp_path):
-    from server.services.nautilus_bridge import strategy_backtest as module
+    from server.services.nautilus_bridge.replay import strategy as module
     import pytest
     require_nautilus()
     monkeypatch.setattr(module,'_load_input',lambda *a:pytest.fail('must reject before reading'))
@@ -1569,7 +1569,7 @@ def test_conflicting_frozen_factor_ref_rejected_before_loading_inputs(monkeypatc
 
 def test_real_cross_factor_uses_each_strategy_universe(tmp_path):
     import pandas as pd
-    from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
+    from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     require_nautilus()
     for p in ('T','TL'):(tmp_path/p).mkdir()
     inputs={'T':_real_catalog(tmp_path/'T',code='T',month='2403'),
@@ -1596,7 +1596,7 @@ def test_real_cross_factor_uses_each_strategy_universe(tmp_path):
     ([dict(strategy_id="Alias"), dict(strategy_id="Alias-000")], "normalization"),
 ])
 def test_invalid_consumer_scope_or_identity_fails_before_catalog_read(monkeypatch,tmp_path,strategies,message):
-    from server.services.nautilus_bridge import strategy_backtest as module
+    from server.services.nautilus_bridge.replay import strategy as module
     require_nautilus()
     monkeypatch.setattr(module,"_load_input",lambda *a:pytest.fail("must validate before loading"))
     values=[dict(factor_bindings={"signal":CLOSE},factor_refs={"signal":"factor:v2:"+"a"*43},
@@ -1607,7 +1607,7 @@ def test_invalid_consumer_scope_or_identity_fails_before_catalog_read(monkeypatc
 
 def test_group_and_threshold_with_same_suffix_have_traceable_unique_runtime_ids(tmp_path):
     import pandas as pd
-    from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
+    from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     require_nautilus()
     for p in ('T','TL'):(tmp_path/p).mkdir()
     inputs={'T':_real_catalog(tmp_path/'T',code='T',month='2403'),
@@ -1634,7 +1634,7 @@ def test_hedging_target_reversals_close_existing_native_position(tmp_path):
     from alpha.factor import ConstExpr
     signal=ConstExpr(-1).where(age<2,1)
     output=tmp_path/'reports'
-    from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
+    from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     strategies=[dict(strategy_id=f'Reverse-{i}',factor_bindings={'signal':signal},
         factor_refs={'signal':'factor:v2:'+'a'*43},family=ThresholdState(entry=1,exit=0)) for i in (1,2)]
     execution_plan=_sizing_execution_plan(10_000_000, ('Reverse-1','Reverse-2'))

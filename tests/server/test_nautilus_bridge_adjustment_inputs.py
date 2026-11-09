@@ -13,7 +13,7 @@ from alpha.factor import (
 from server.services.nautilus_bridge.adjustment_inputs import (
     build_adjustment_ratio_overrides,
 )
-from server.services.nautilus_bridge.strategy_backtest import (
+from server.services.nautilus_bridge.replay.strategy import (
     _required_adjustment_data_columns, _required_adjustment_input_plans,
     _required_adjustment_operators,
 )
@@ -212,7 +212,7 @@ def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
 ):
     from traderesearch_data.nautilus import CatalogSet, SignalCatalogRef
 
-    from server.services.nautilus_bridge import strategy_backtest as bridge
+    from server.services.nautilus_bridge.replay import strategy as bridge
 
     numerator = _ref(bundle="BundleA", node="node-a", install="install-a")
     denominator = _ref(bundle="BundleB", node="node-b", install="install-b")

@@ -23,7 +23,7 @@ if str(ROOT) not in sys.path:
 
 from sources.LocalCNFutures import nautilus_catalog as source_catalog
 from server.services.nautilus_bridge.catalog_staging import _ns
-from server.services.nautilus_bridge.strategy_backtest import (
+from server.services.nautilus_bridge.replay.strategy import (
     _catalog_set_inputs,
     run_strategy_families_replay,
 )

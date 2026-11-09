@@ -68,7 +68,7 @@ def stage_real(root, rows, contract_month=None):
 
 def replay(root,out,complex_match=False):
     from tools.factors.host.columns import CLOSE
-    from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
+    from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
     manifest=json.loads((root/'manifest.json').read_text());rows=manifest['expected_slices'];inputs={}
     for item in manifest['products']:

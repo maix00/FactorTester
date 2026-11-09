@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from alpha.factor import ColumnRef, ContinuousAdjustmentOperator, SignalAlign, adjust_column
 
-from server.services.nautilus_bridge import strategy_backtest
+from server.services.nautilus_bridge.replay import strategy as strategy_replay
 from tools.data.types import DataColumn
 
 CLOSE_RAW = ColumnRef(DataColumn.CLOSE)
@@ -19,7 +19,7 @@ CLOSE = adjust_column(
 def test_cross_sectional_screen_policy_is_frozen_in_native_rule():
     from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 
-    assert strategy_backtest._family_rule(CrossSectionalGroup(
+    assert strategy_replay._family_rule(CrossSectionalGroup(
         3, 2, "between", 0.1, 0.9,
     )) == {
         "kind": "cross_sectional_group",
@@ -37,7 +37,7 @@ def test_cross_sectional_screen_policy_is_frozen_in_native_rule():
 def test_group_position_and_rebalance_policies_are_frozen_into_rust_rule():
     from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 
-    assert strategy_backtest._family_rule(CrossSectionalGroup(
+    assert strategy_replay._family_rule(CrossSectionalGroup(
         2, 1,
         position_policy="incremental_buy_and_hold_fixed_leverage",
         rebalance_trigger="membership_change",
@@ -57,7 +57,7 @@ def test_group_position_and_rebalance_policies_are_frozen_into_rust_rule():
 def test_native_group_screen_settings_are_frozen_for_rust_consumer():
     from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 
-    frozen = strategy_backtest._family_rule(CrossSectionalGroup(
+    frozen = strategy_replay._family_rule(CrossSectionalGroup(
         2, 1, "gte", 0.5, 0.0,
     ))
     assert frozen["kind"] == "cross_sectional_group"
@@ -74,7 +74,7 @@ def test_threshold_order_policy_is_consumer_metadata_not_a_rule_field():
         quantity_rounding_policy="nearest_lot",
     )
 
-    assert strategy_backtest._family_rule(family) == {
+    assert strategy_replay._family_rule(family) == {
         "kind": "threshold",
         "entry": 1.0,
         "exit": 0.25,
@@ -102,18 +102,18 @@ def test_alpha_plan_preserves_explicit_source_bar_window():
 
     minute = "T2403.CFFEX-1-MINUTE-LAST-EXTERNAL"
     thirty_minutes = "T2403.CFFEX-30-MINUTE-LAST-EXTERNAL"
-    frequency = strategy_backtest._source_frequency(opened(thirty_minutes))
-    spec, _ = strategy_backtest._compile_frozen_roots(
+    frequency = strategy_replay._source_frequency(opened(thirty_minutes))
+    spec, _ = strategy_replay._compile_frozen_roots(
         {"factor": CLOSE.rolling(60).mean()}, ("T",), None,
         source_freq=frequency,
     )
     assert next(node for node in spec["nodes"] if node["kind"] == "rolling")["window"] == 60
-    daily = strategy_backtest._source_frequency(opened("T2403.CFFEX-1-DAY-LAST-EXTERNAL"))
-    assert daily == strategy_backtest.DataFreq.DAY1
+    daily = strategy_replay._source_frequency(opened("T2403.CFFEX-1-DAY-LAST-EXTERNAL"))
+    assert daily == strategy_replay.DataFreq.DAY1
     with pytest.raises(ValueError, match="single positive Bar frequency"):
-        strategy_backtest._source_frequency(opened(minute, thirty_minutes))
+        strategy_replay._source_frequency(opened(minute, thirty_minutes))
     with pytest.raises(ValueError, match="time-aggregated"):
-        strategy_backtest._source_frequency(opened("T2403.CFFEX-1-TICK-LAST-EXTERNAL"))
+        strategy_replay._source_frequency(opened("T2403.CFFEX-1-TICK-LAST-EXTERNAL"))
 
 
 def test_nautilus_alpha_plan_freezes_signal_cadence_from_actual_source_frequency():
@@ -122,7 +122,7 @@ def test_nautilus_alpha_plan_freezes_signal_cadence_from_actual_source_frequency
     expression = SignalAlign(
         CLOSE, "2m", end_session_skip=True, end_session_gap="3h",
     )
-    spec, _ = strategy_backtest._compile_frozen_roots(
+    spec, _ = strategy_replay._compile_frozen_roots(
         {"signal": expression}, ("T",), None,
         source_freq=DataFreq.MIN1,
     )
@@ -166,23 +166,23 @@ def test_strategy_replay_uses_frozen_catalog_frequency_before_compilation(monkey
 
     monkeypatch.setattr(_libnautilus, "attach_factor_family", lambda **kwargs: None, raising=False)
     from types import SimpleNamespace
-    monkeypatch.setattr(strategy_backtest, "_load_input", lambda _: (
+    monkeypatch.setattr(strategy_replay, "_load_input", lambda _: (
         None, None, {
             "bar_type": "T2403.CFFEX-30-MINUTE-LAST-EXTERNAL",
             "selected_count": 1,
         },
         SimpleNamespace(id="T2403.CFFEX"),
     ))
-    monkeypatch.setattr(strategy_backtest, "preflight_catalogs", lambda *args, **kwargs: None)
+    monkeypatch.setattr(strategy_replay, "preflight_catalogs", lambda *args, **kwargs: None)
     class StopAfterCompilation(Exception): pass
-    original = strategy_backtest._compile_frozen_roots
+    original = strategy_replay._compile_frozen_roots
     def check_compile(expressions, products, calendar, **kwargs):
         spec, _ = original(expressions, products, calendar, **kwargs)
         assert next(node for node in spec["nodes"] if node["kind"] == "rolling")["window"] == 60
         raise StopAfterCompilation
-    monkeypatch.setattr(strategy_backtest, "_compile_frozen_roots", check_compile)
+    monkeypatch.setattr(strategy_replay, "_compile_frozen_roots", check_compile)
     with pytest.raises(StopAfterCompilation):
-        strategy_backtest.run_strategy_families_replay(
+        strategy_replay.run_strategy_families_replay(
             inputs={"T": object()}, output_dir=tmp_path,
             strategies=[{"strategy_id": "s", "factor_bindings": {"signal": CLOSE.rolling(60).mean()},
                          "factor_refs": {"signal": "factor:v2:" + "a" * 43},
@@ -195,16 +195,16 @@ def test_frozen_node_bar_budget_is_total_across_products(monkeypatch, tmp_path):
     from server.services.nautilus_bridge.strategy_families import ThresholdState
 
     monkeypatch.setattr(_libnautilus, "attach_factor_family", lambda **kwargs: None, raising=False)
-    monkeypatch.setattr(strategy_backtest, "_load_input", lambda _: (
+    monkeypatch.setattr(strategy_replay, "_load_input", lambda _: (
         None, None, {"selected_count": 6, "first_available_ns": 1, "last_available_ns": 2}, None,
     ))
-    monkeypatch.setattr(strategy_backtest, "_compile_frozen_roots",
+    monkeypatch.setattr(strategy_replay, "_compile_frozen_roots",
                         lambda *args, **kwargs: pytest.fail("budget must be checked before compilation"))
     strategies = [{"strategy_id": "s", "factor_bindings": {"signal": CLOSE},
                    "factor_refs": {"signal": "factor:v2:" + "a" * 43},
                    "family": ThresholdState(1, 0)}]
     with pytest.raises(ValueError, match="exceed the explicit replay bar cap"):
-        strategy_backtest.run_strategy_families_replay(
+        strategy_replay.run_strategy_families_replay(
             inputs={"T": object(), "TL": object()}, strategies=strategies,
             output_dir=tmp_path, max_bars=10, max_total_bars=10,
         )
@@ -225,7 +225,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
     )
     captured = {}
     monkeypatch.setattr(
-        strategy_backtest, "run_strategy_family_replay",
+        strategy_replay, "run_strategy_family_replay",
         lambda **kwargs: captured.update(kwargs) or {"ok": True},
     )
     job_spec = {
@@ -251,7 +251,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
         },
         "max_input_bars": 8,
     }
-    result = strategy_backtest.run_strategy_family_run_spec(
+    result = strategy_replay.run_strategy_family_run_spec(
         job_spec=job_spec, plan=plan, output_dir=tmp_path / "out",
     )
     assert result == {"ok": True}
@@ -281,7 +281,7 @@ def test_strategy_family_compiles_run_spec_execution_plan(monkeypatch, tmp_path)
     )
     captured = {}
     monkeypatch.setattr(
-        strategy_backtest, "run_strategy_family_replay",
+        strategy_replay, "run_strategy_family_replay",
         lambda **kwargs: captured.update(kwargs) or {"ok": True},
     )
     settings = _minimal_frozen()
@@ -301,7 +301,7 @@ def test_strategy_family_compiles_run_spec_execution_plan(monkeypatch, tmp_path)
         "catalog_inputs": {"T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"}},
         "max_input_bars": 8,
     }
-    strategy_backtest.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
+    strategy_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
     assert captured["execution_plan"] is not None
 
 
@@ -328,7 +328,7 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
             "T": {"catalog_dir": str(tmp_path), "contract_uid": "CFFEX|F|T|2403"}
         },
     )
-    monkeypatch.setattr(strategy_backtest, "run_strategy_family_replay", lambda **kwargs: kwargs)
+    monkeypatch.setattr(strategy_replay, "run_strategy_family_replay", lambda **kwargs: kwargs)
     settings = _minimal_frozen(factor_warmup=warmup)
     job_spec = {"run_spec": {"configuration": {
         "shared": {"factors": []},
@@ -347,10 +347,10 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
     }
     if expected_start is None:
         with pytest.raises(ValueError, match="custom warmup starts after the run window"):
-            strategy_backtest.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
+            strategy_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
         assert calls == {}
         return
-    result = strategy_backtest.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
+    result = strategy_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
     assert calls["start_utc"] == expected_start
     assert calls["end_utc"] == settings["end_utc"]
     assert calls["max_input_bars"] == result["max_total_bars"] == 1234
@@ -381,7 +381,7 @@ def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_p
             "T": {"catalog_dir": str(tmp_path), "contract_uid": "CFFEX|F|T|2403"}
         },
     )
-    monkeypatch.setattr(strategy_backtest, "run_strategy_family_replay", lambda **kwargs: kwargs)
+    monkeypatch.setattr(strategy_replay, "run_strategy_family_replay", lambda **kwargs: kwargs)
     settings = _minimal_frozen(factor_warmup={"mode": "custom", "data_start_utc": "2024-01-02T01:30:00Z"})
     job_spec = {"run_spec": {"configuration": {
         "shared": {"factors": []},
@@ -395,14 +395,14 @@ def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_p
         "catalog_staging": [{"paths": ["CFFEX|F|T|2403"]}],
         "session_calendar": object(),
     }
-    result = strategy_backtest.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
+    result = strategy_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
     assert captured["start_utc"] == "2023-11-01T00:00:00Z"
     assert result["execution_plan"].start_utc == "2025-04-01T01:00:00+00:00"
 
 
 def test_strategy_family_engine_uses_frozen_venue(monkeypatch):
     from types import SimpleNamespace
-    from server.services.nautilus_bridge import strategy_backtest
+    from server.services.nautilus_bridge.replay import strategy as strategy_replay
 
     plan = SimpleNamespace(
         venues=[{"name": "CFFEX"}, {"name": "SHFE"}],
@@ -417,7 +417,7 @@ def test_strategy_family_engine_uses_frozen_venue(monkeypatch):
             plan=plan, instruments=instruments, trader_id=trader_id,
         ) or "engine",
     )
-    engine, venue = strategy_backtest._build_strategy_family_engine(plan, ["i"])
+    engine, venue = strategy_replay._build_strategy_family_engine(plan, ["i"])
     assert engine == "engine"
     assert str(venue) == "CFFEX"
     assert calls["instruments"] == {"s1": ["i"]}
@@ -430,14 +430,14 @@ def test_multiple_strategy_run_spec_resolves_same_frozen_factor_once(monkeypatch
         def __init__(self,**kwargs):pass
         def resolve(self,**kwargs):calls.append(kwargs);return SimpleNamespace(expr=CLOSE)
     monkeypatch.setattr('server.modules.shared.run_spec_resolution.factors.RunFactorResolver',Resolver)
-    monkeypatch.setattr(strategy_backtest,'run_strategy_families_replay',lambda **kwargs:captured.update(kwargs) or {'ok':True})
+    monkeypatch.setattr(strategy_replay,'run_strategy_families_replay',lambda **kwargs:captured.update(kwargs) or {'ok':True})
     ref='factor:v2:'+'a'*43
     plan={'strategy_families':[dict(strategy_id=f'Group-{i}',kind='cross_sectional_group',
         parameters={'split_count':2,'group_index':i},factor_roles={'signal':{'ref':ref}}) for i in (1,2)],
         'catalog_inputs':{'T':{'catalog_dir':str(tmp_path),'contract_uid':'CFFEX|F|T|2403'}},'max_input_bars':8}
     job_spec={'_owner':'alice','run_spec':{'configuration':{'shared':{'factors':[{'ref':ref}]},
         'analyses':{'backtest':{'execution':{'nautilus_contract':{'settings':_minimal_frozen()}}}}}}}
-    result=strategy_backtest.run_strategy_family_run_spec(job_spec=job_spec,plan=plan,output_dir=tmp_path/'out')
+    result=strategy_replay.run_strategy_family_run_spec(job_spec=job_spec,plan=plan,output_dir=tmp_path/'out')
     assert result=={'ok':True} and len(calls)==1
     assert len(captured['strategies'])==2
     assert captured['strategies'][0]['factor_bindings']['signal'] is captured['strategies'][1]['factor_bindings']['signal']
@@ -452,7 +452,7 @@ def test_strategy_job_rejects_missing_execution_before_factor_resolution(monkeyp
     job_spec = {'run_spec': {'configuration': {'analyses': {'backtest': {'execution': {
         'nautilus_contract': {'settings': settings}}}}}}}
     with pytest.raises(ValueError, match='requires frozen Nautilus execution settings'):
-        strategy_backtest.run_strategy_family_run_spec(job_spec=job_spec, plan={}, output_dir=tmp_path)
+        strategy_replay.run_strategy_family_run_spec(job_spec=job_spec, plan={}, output_dir=tmp_path)
 
 
 def test_overlapping_netting_targets_fail_before_engine_construction(monkeypatch):
@@ -461,7 +461,7 @@ def test_overlapping_netting_targets_fail_before_engine_construction(monkeypatch
     plan=SimpleNamespace(venues=[{'name':'CFFEX','oms_type':'NETTING'}])
     monkeypatch.setattr('server.services.nautilus_bridge.engine_factory.build_backtest_engine',lambda *a,**kw:pytest.fail('no engine should be constructed'))
     with pytest.raises(ValueError,match='HEDGING'):
-        strategy_backtest._build_strategy_family_engine(plan,[instrument],by_strategy={'A':[instrument],'B':[instrument]})
+        strategy_replay._build_strategy_family_engine(plan,[instrument],by_strategy={'A':[instrument],'B':[instrument]})
 
 
 def test_alpha_family_bar_window_compiles_to_native_plan():
