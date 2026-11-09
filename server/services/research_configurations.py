@@ -423,9 +423,11 @@ def legacy_snapshot_to_payload(
     """One-time migration adapter. Runtime APIs never call this function."""
     source = deepcopy(snapshot)
     backtest = deepcopy(source)
-    from tools.testers.settings import backtest_setting_registry
+    from tools.testers.settings.legacy_group_setting_keys import (
+        LEGACY_GROUP_SETTING_KEYS,
+    )
 
-    setting_keys = set(backtest_setting_registry.get("group_test").settings)
+    setting_keys = LEGACY_GROUP_SETTING_KEYS
     execution_settings = deepcopy(source.get("local_settings") or source.get("settings") or {})
     for key in setting_keys:
         if key in source and key not in execution_settings:
@@ -547,7 +549,9 @@ def legacy_snapshot_to_payload(
 
 def _repair_registered_backtest_settings(payload: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     """Repair canonical records produced by the pre-scope migration."""
-    from tools.testers.settings import backtest_setting_registry
+    from tools.testers.settings.legacy_group_setting_keys import (
+        LEGACY_GROUP_SETTING_KEYS,
+    )
 
     value = deepcopy(payload)
     backtest = (value.get("analyses") or {}).get("backtest")
@@ -558,7 +562,7 @@ def _repair_registered_backtest_settings(payload: dict[str, Any]) -> tuple[dict[
         execution.get("settings") or backtest.get("local_settings") or backtest.get("settings") or {}
     )
     changed = "local_settings" in backtest or "settings" in backtest
-    for key in set(backtest_setting_registry.get("group_test").settings):
+    for key in LEGACY_GROUP_SETTING_KEYS:
         if key not in backtest:
             continue
         if key not in execution_settings:

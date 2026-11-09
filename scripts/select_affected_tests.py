@@ -958,6 +958,21 @@ EXACT_PATH_TESTS["server/services/nautilus_bridge/replay/family_policy.py"] = (
     "tests/server/test_nautilus_strategy_family_replay.py",
     "tests/server/test_nautilus_strategy_runspec.py",
 )
+EXACT_PATH_TESTS["server/modules/templates/backend_settings_migration.py"] = (
+    "tests/templates/test_legacy_group_setting_migration.py",
+    "tests/templates/test_setting_snapshot_product_groups.py",
+)
+EXACT_PATH_TESTS["server/modules/templates/summary.py"] = (
+    "tests/templates/test_legacy_group_setting_migration.py",
+)
+EXACT_PATH_TESTS["server/services/research_configurations.py"] = (
+    "tests/templates/test_legacy_group_setting_migration.py",
+    "tests/server/test_research_configuration_factor_identity.py",
+)
+EXACT_PATH_TESTS["tools/testers/settings/legacy_group_setting_keys.py"] = (
+    "tests/templates/test_legacy_group_setting_migration.py",
+    "tests/server/test_settings_import_boundary.py",
+)
 EXACT_PATH_TESTS["vendor/py-alpha-lib"] = (*ALPHA_RUNTIME_TESTS, *FACTOR_WARMUP_TESTS)
 
 EXACT_PATH_TESTS["tests/benchmarks/verify_paper_factor_values.py"] = ("tests/server/test_factor_session_rolling.py", "tests/factors/test_complex_match_rust.py", "tests/factors/test_alpha_intermediate_queries.py", "vendor/py-alpha-lib/py-binding/python/tests/test_factor_warmup.py")

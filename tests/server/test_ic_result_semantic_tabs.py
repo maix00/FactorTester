@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 
 from server.jobs.report_outputs import build_report_artifacts, output_declarations
-from tools.testers.settings.applications import backtest_setting_registry
+from tools.testers.settings.applications import (
+    backtest_setting_registry, nautilus_configuration_registry,
+)
 
 
 def _ic_result_projections():
@@ -34,10 +36,10 @@ def _result_with_cached_ic_categories() -> dict:
     }
 
 
-def test_ic_configuration_reuses_registered_common_tabs_and_run_contract() -> None:
-    """IC and backtest must share the same tab/control ownership boundary."""
+def test_ic_and_nautilus_group_settings_have_separate_tabs_and_shared_run_contract() -> None:
+    """IC keeps analysis pickers; backtests use the Nautilus settings surface."""
     ic = backtest_setting_registry.get("ic_test")
-    backtest = backtest_setting_registry.get("group_test")
+    backtest = nautilus_configuration_registry.get("group_test")
     ic_manifest = ic.manifest()
     backtest_manifest = backtest.manifest()
     ic_tabs = {
@@ -48,8 +50,11 @@ def test_ic_configuration_reuses_registered_common_tabs_and_run_contract() -> No
         for item in backtest_manifest["tab_lists"]["local-settings"]
     }
 
-    for key in ("factor", "product_path_selection", "category"):
-        assert ic_tabs[key]["content_adapter"] == backtest_tabs[key]["content_adapter"]
+    assert backtest_manifest["default_mounted_tabs"]["local-settings"] == [
+        "factor", "data_source", "time", "frequency", "execution",
+    ]
+    assert "venues" in backtest_manifest["defaults"]
+    assert "instrument_execution_policy" in backtest_manifest["defaults"]
     for key in ("data_source", "frequency"):
         assert ic_tabs[key]["content_adapter"] == backtest_tabs[key]["content_adapter"] == "settings"
         assert ic_tabs[key]["layout_template"] == backtest_tabs[key]["layout_template"] == "settings-grid"

@@ -430,6 +430,23 @@ def test_nautilus_family_policy_selects_native_strategy_contracts():
     assert all((selector.ROOT / path).is_file() for path in targets)
 
 
+def test_legacy_group_migration_selects_only_snapshot_and_schema_tests():
+    mode, targets = selector.select({
+        "server/modules/templates/backend_settings_migration.py",
+        "server/modules/templates/summary.py",
+        "server/services/research_configurations.py",
+        "tools/testers/settings/legacy_group_setting_keys.py",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == {
+        "tests/templates/test_legacy_group_setting_migration.py",
+        "tests/templates/test_setting_snapshot_product_groups.py",
+        "tests/server/test_research_configuration_factor_identity.py",
+        "tests/server/test_settings_import_boundary.py",
+    }
+    assert all((selector.ROOT / path).is_file() for path in targets)
+
+
 def test_selector_change_runs_its_own_contract_test_not_full_suite():
     assert selector.select({"scripts/select_affected_tests.py"}) == (
         "SCOPED", ["tests/scripts/test_select_affected_tests.py"],

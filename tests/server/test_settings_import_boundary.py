@@ -18,11 +18,15 @@ def test_settings_package_does_not_import_retired_backtest_executor():
     assert result.returncode == 0, result.stderr
 
 
-def test_legacy_group_test_application_is_materialized_on_demand():
-    from tools.testers.settings import backtest_setting_registry
+def test_current_group_test_application_uses_only_nautilus_settings():
+    from tools.testers.settings.applications import nautilus_configuration_registry
 
-    application = backtest_setting_registry.get("group_test")
+    application = nautilus_configuration_registry.get("group_test")
 
     assert application.application == "group_test"
     assert application.settings
     assert application.tabs
+    assert not any(
+        module.startswith("tools.testers.backtest")
+        for module in sys.modules
+    )

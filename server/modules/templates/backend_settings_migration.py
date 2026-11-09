@@ -5,7 +5,10 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-from tools.testers.settings import backtest_setting_registry
+from tools.testers.settings.applications import nautilus_configuration_registry
+from tools.testers.settings.legacy_group_setting_keys import (
+    LEGACY_GROUP_SETTING_KEYS,
+)
 
 
 STRUCTURAL_GROUP_KEYS = {
@@ -235,7 +238,7 @@ def _match_product_group(paths: list[str], item: dict[str, Any], product_groups:
 
 
 def _defaults() -> dict[str, Any]:
-    manifest = backtest_setting_registry.get("group_test").manifest()
+    manifest = nautilus_configuration_registry.get("group_test").manifest()
     return {
         key: value.get("value")
         for key, value in (manifest.get("defaults") or {}).items()
@@ -252,7 +255,7 @@ def _extract_local_values(snapshot: dict[str, Any]) -> dict[str, Any]:
         values.update(backend["local_values"])
     defaults = _defaults()
     if isinstance(local_settings, dict):
-        for key in defaults:
+        for key in set(defaults) | LEGACY_GROUP_SETTING_KEYS:
             if key in local_settings:
                 values[key] = local_settings[key]
 
@@ -320,7 +323,9 @@ def _migrate_items(items: Any, backend_group_values: dict[str, dict[str, Any]], 
         # fields only; unknown display metadata is discarded here.  This
         # makes old aliases disappear without keeping their names in the
         # runtime schema or serializer.
-        contract_keys = structural_keys | set(defaults) | set(backend)
+        contract_keys = (
+            structural_keys | LEGACY_GROUP_SETTING_KEYS | set(defaults) | set(backend)
+        )
         for key in list(item.keys()):
             if key == "rebalance_mode":
                 item.pop(key, None)

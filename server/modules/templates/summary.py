@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tools.testers.settings import backtest_setting_registry
+from tools.testers.settings.applications import nautilus_configuration_registry
 
 
 def build_snapshot_summary(snapshot: dict) -> dict[str, Any]:
@@ -17,9 +17,7 @@ def build_snapshot_summary(snapshot: dict) -> dict[str, Any]:
 
     if backend_local:
         try:
-            app_settings = backtest_setting_registry.get(
-                'group_test'
-            )
+            app_settings = nautilus_configuration_registry.get('group_test')
             manifest = app_settings.manifest()
             defaults = manifest.get('defaults') or {}
             values = {
