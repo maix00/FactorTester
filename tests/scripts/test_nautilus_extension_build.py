@@ -41,7 +41,7 @@ def test_builder_uses_vendor_toolchain_and_reused_dev_target():
     assert 'NAUTILUS_HOST_CACHE_MAX_GB:-3' in builder
     assert 'NAUTILUS_HOST_CACHE_TOLERANCE_KB:-64' in builder
     assert 'NAUTILUS_BUILD_RSS_MAX_GB:-3' in builder
-    assert 'NAUTILUS_BUILD_DISK_RESERVE_MB:-64' in builder
+    assert 'NAUTILUS_BUILD_DISK_RESERVE_MB:-256' in builder
     assert 'NAUTILUS_BUILD_MONITOR_INTERVAL_MS:-250' in builder
     assert 'CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"' in builder
     assert 'time.sleep(interval_ms / 1000)' in builder
@@ -123,7 +123,8 @@ def test_alpha_owns_adapter_and_public_strategies_without_a_second_copy():
     adapter = ROOT / "vendor/py-alpha-lib/adapters/nautilus"
     assert not (ROOT / "native/nautilus_factor_bridge").exists()
     assert not (ROOT / "native/factortester_nautilus_runtime").exists()
-    assert (adapter / "src/family.rs").is_file()
+    assert (adapter / "src/family/mod.rs").is_file()
+    assert (adapter / "src/family/actor.rs").is_file()
     assert (adapter / "src/runtime.rs").is_file()
     core = tomllib.loads((ROOT / "vendor/py-alpha-lib/alpha-algo/Cargo.toml").read_text())
     assert not any(key.startswith("nautilus") for key in core["dependencies"])

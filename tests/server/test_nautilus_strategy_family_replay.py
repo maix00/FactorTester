@@ -78,6 +78,7 @@ def test_group_screen_parameters_survive_formal_execution_plan_freezing():
                     "rebalance_trigger": "membership_change",
                     "allocation_policy": "equal_notional",
                     "sizing_transform": "inverse",
+                    "quantity_rounding_policy": "floor_to_lot",
                     "volatility_lookback": 32,
                     "volatility_warmup": "error",
                 },
@@ -102,6 +103,7 @@ def test_group_screen_parameters_survive_formal_execution_plan_freezing():
         "rebalance_trigger": "membership_change",
         "allocation_policy": "equal_notional",
         "sizing_transform": "inverse",
+        "quantity_rounding_policy": "floor_to_lot",
         "volatility_lookback": 32,
         "volatility_warmup": "error",
     }

@@ -75,26 +75,10 @@ def test_rendering_is_pure_for_identity_and_parameters():
 
 def test_groupby_scope_uses_the_same_symbol_with_a_superscript():
     """与 rolling 同字面 R：rolling 用下标承载窗口，groupby_scope 用上标承载作用域。"""
-    import pandas as pd
-
-    from tools.factors.host.expression import FactorExpr
     from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
     from tools.factors.host.scopes.lookback import scope_bars, scope_session, scope_trading_day
 
-    class _Frame(FactorExpr):
-        def _evaluate(self, ctx):
-            return pd.DataFrame({"A": [1.0]})
-
-        def _structural_key(self):
-            return ("latex-frame", id(self))
-
-        def _to_latex(self, subst=None):
-            return "X"
-
-        def _get_alias(self):
-            return "X"
-
-    data = _Frame()
+    data = CLOSE
 
     assert GroupByScopeExprAdapter(scope_trading_day(), data).mean()._to_latex() == \
         r"\mathrm{R}^{\text{trading\_day}}"

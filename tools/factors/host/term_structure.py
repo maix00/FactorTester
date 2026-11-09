@@ -132,12 +132,17 @@ class TermStructureExprAdapter(TradeResearchFactorExpr, AlphaTermStructureExpr):
             )
             return result
 
+        column_operand = (
+            self.column
+            if callable(getattr(self.column, "_structural_key", None))
+            else self._term_column_alias
+        )
         if self.op in TERM_PAIR_OPS:
-            values = (self.near_rank, self.far_rank, self._term_column_alias)
+            values = (self.near_rank, self.far_rank, column_operand)
         elif self.op in TERM_RANK_OPS:
-            values = (self.near_rank, self._term_column_alias)
+            values = (self.near_rank, column_operand)
         else:
-            values = (self.depth, self._term_column_alias)
+            values = (self.depth, column_operand)
         operands = tuple(
             value if callable(getattr(value, "_structural_key", None))
             else constant(value, self._term_column_alias if index == len(values) - 1 else None)

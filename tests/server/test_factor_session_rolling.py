@@ -45,7 +45,14 @@ def test_resolved_duration_quantile_preserves_q_and_day_scope():
     for expression,want in zip(expressions,expected):
         executor=compile_incremental_factor('quantile',expression,(product,),source_freq=DataFreq.MIN1,session_calendar=calendar)
         actual=[]
-        for value,stamp in enumerate([10,20,1010,1020,1030,2010],1):
-            time=pd.Timestamp(stamp,unit='ns');executor.on_bar(time,{product:{'CLOSE':value}})
+        trading_days = ('2025-02-03', '2025-02-03', '2025-02-04',
+                        '2025-02-04', '2025-02-04', '2025-02-05')
+        for index, (value, stamp) in enumerate(zip(
+            range(1, 7), [10, 20, 1010, 1020, 1030, 2010], strict=True,
+        )):
+            time = pd.Timestamp(stamp, unit='ns')
+            executor.on_bar(
+                time, {product: {'CLOSE': value}}, trading_day=trading_days[index],
+            )
             actual.append(executor.on_signal(time)['A'])
         np.testing.assert_allclose(actual,want,rtol=0,atol=1e-12)
