@@ -11,6 +11,7 @@ import pandas as pd
 
 from .incremental import UnsupportedStreamingFactor
 from alpha.factor.operators.adjustment import ContinuousAdjustmentExpr
+from alpha.factor.compiler.plan_spec import PlanSpecMergeError, merge_plan_specs
 
 
 class UnsupportedByAlphaPlan(UnsupportedStreamingFactor):
@@ -101,113 +102,11 @@ def shared_factor_plan_spec(
             raise UnsupportedByAlphaPlan(f"{alias} is not representable by the Alpha plan")
         specs.append(spec)
 
-    columns: list[str] = []
-    column_refs: list[dict[str, Any] | None] = []
-    column_reuse_policies: list[dict[str, Any] | None] = []
-    column_streams: list[int] = []
-    column_indices: dict[tuple[str, int, str], int] = {}
-    adjustment_operators: list[dict[str, Any]] = []
-    adjustment_input_plans: dict[tuple[str, str], dict[str, Any]] = {}
-    boundaries: list[str] = []
-    term_columns: list[str] = []
-    nodes: list[dict[str, Any]] = []
-    keys: list[str] = []
-    outputs: list[int] = []
-    by_key: dict[str, int] = {}
-    for spec in specs:
-        for item in spec.get("adjustment_input_plans", ()):
-            key = (
-                json.dumps(
-                    item.get("operator"), sort_keys=True, separators=(",", ":"),
-                    ensure_ascii=False,
-                ),
-                str(item.get("role") or ""),
-            )
-            previous = adjustment_input_plans.get(key)
-            if previous is not None and previous != item:
-                raise UnsupportedByAlphaPlan(
-                    "shared adjustment operator has conflicting ratio input plans"
-                )
-            adjustment_input_plans[key] = item
-        local_stream_to_global: dict[int, int] = {}
-        for policy in spec.get("adjustment_operators", ()):
-            if policy not in adjustment_operators:
-                adjustment_operators.append(policy)
-            local_stream_to_global[len(local_stream_to_global)] = adjustment_operators.index(policy)
-        local_columns = list(spec["columns"])
-        local_column_refs = list(spec.get("column_refs", [None] * len(local_columns)))
-        if len(local_column_refs) != len(local_columns):
-            raise UnsupportedByAlphaPlan("factor input column reference map is malformed")
-        local_reuse_policies = list(
-            spec.get("column_reuse_policies", [None] * len(local_columns))
-        )
-        if len(local_reuse_policies) != len(local_columns):
-            raise UnsupportedByAlphaPlan("factor input source reuse map is malformed")
-        local_column_streams = list(spec.get("column_streams", [-1] * len(local_columns)))
-        if len(local_column_streams) != len(local_columns):
-            raise UnsupportedByAlphaPlan("factor input column stream map is malformed")
-        local_keys = spec.get(
-            "key_tuples", spec.get("keys", [""] * len(spec["nodes"]))
-        )
-        local_to_global: dict[int, int] = {}
-        for local_index, node in enumerate(spec["nodes"]):
-            key = local_keys[local_index]
-            if key and key in by_key:
-                local_to_global[local_index] = by_key[key]
-                continue
-            node = dict(node)
-            for field in ("child", "left", "right", "condition", "when_true", "when_false", "boundary", "trunc_start_child", "trunc_end_child"):
-                if field in node and node[field] is not None:
-                    node[field] = local_to_global[node[field]]
-            if "dependencies" in node:node["dependencies"]=[local_to_global[child] for child in node["dependencies"]]
-            if node.get("kind") == "column":
-                name = local_columns[node["index"]]
-                reference = local_column_refs[node["index"]]
-                reuse_policy = local_reuse_policies[node["index"]]
-                local_stream = local_column_streams[node["index"]]
-                stream = -1 if local_stream < 0 else local_stream_to_global[local_stream]
-                source_identity = json.dumps(
-                    reference, sort_keys=True, separators=(",", ":"),
-                    ensure_ascii=False,
-                ) if reference is not None else ""
-                input_key = (name, stream, source_identity)
-                if input_key not in column_indices:
-                    column_indices[input_key] = len(columns)
-                    columns.append(name)
-                    column_refs.append(reference)
-                    column_reuse_policies.append(reuse_policy)
-                    column_streams.append(stream)
-                elif reuse_policy is not None:
-                    existing = column_reuse_policies[column_indices[input_key]]
-                    if existing is not None and existing != reuse_policy:
-                        raise UnsupportedByAlphaPlan(
-                            "one source column was frozen with conflicting reuse policies"
-                        )
-                    column_reuse_policies[column_indices[input_key]] = reuse_policy
-                node["index"] = column_indices[input_key]
-            elif node.get("kind") == "boundary":
-                name = spec["boundaries"][node["index"]]
-                if name not in boundaries:
-                    boundaries.append(name)
-                node["index"] = boundaries.index(name)
-            elif node.get("kind") == "term":
-                name = spec["term_columns"][node["column"]]
-                if name not in term_columns:
-                    term_columns.append(name)
-                node["column"] = term_columns.index(name)
-            local_to_global[local_index] = len(nodes)
-            if key:
-                by_key[key] = len(nodes)
-            keys.append(repr(key) if not isinstance(key, str) else key)
-            nodes.append(node)
-        outputs.append(local_to_global[spec["outputs"][0]])
-    return {"columns": columns, "column_refs": column_refs,
-            "column_reuse_policies": column_reuse_policies,
-            "column_streams": column_streams,
-            "keys": keys, "nodes": nodes, "outputs": outputs,
-            "boundaries": boundaries, "term_columns": term_columns,
-            "adjustment_operators": adjustment_operators,
-            "adjustment_input_plans": list(adjustment_input_plans.values())}, specs
+    try:
+        merged = merge_plan_specs(specs)
+    except PlanSpecMergeError as exc:
+        raise UnsupportedByAlphaPlan(str(exc)) from exc
+    return merged, specs
 
 
 def compile_alpha_incremental(
