@@ -6,10 +6,8 @@ factor mathematics. Native execution warm-up remains owned by Alpha.
 
 from __future__ import annotations
 from collections.abc import Iterable
-from operator import add
 from typing import Any, cast
 import pandas as pd
-from tools.factors.lookback import infer_lookback_contract
 
 
 def _zero_warmup() -> pd.Timedelta:
@@ -96,11 +94,13 @@ def _infer_expr_warmup_window(
     # probe would stop before inspecting the actual expression.
     if not _expr_operands(expr) and not hasattr(expr, "_structural_key"):
         return None
-    contract = infer_lookback_contract(
+    from alpha.factor import infer_expression_lookback
+
+    contract = infer_expression_lookback(
         expr,
         resolve_window=_expr_window_to_timedelta,
         zero=_zero_warmup(),
-        add=add,
+        add=lambda left, right: left + right,
     )
     return contract.warmup
 

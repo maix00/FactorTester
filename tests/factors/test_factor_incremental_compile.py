@@ -473,7 +473,7 @@ def test_incremental_bar_search_scopes_reset_at_session_and_trading_day():
     np.testing.assert_allclose(day_values, [0, 1, 9])
 
 
-def test_incremental_bar_distance_reports_fixed_scope_lookback_contract():
+def test_incremental_bar_distance_uses_alpha_history_requirement():
     close = ColumnRef(DataColumn.CLOSE)
     executor = close.bar_distance(
         CANDIDATE < CURRENT,
@@ -485,9 +485,10 @@ def test_incremental_bar_distance_reports_fixed_scope_lookback_contract():
         source_freq=DataFreq.MIN1,
     )
 
-    contract = executor._plan.lookback_contract
-    assert contract.warmup == 4
-    assert contract.max_window == 4
+    contract = executor._plan.history_requirement["combined"]
+    assert contract["source_bars"] == 3
+    assert contract["blockers"] == []
+    assert executor._plan.history_requirement["source_bars_exclude_current"] is True
 
 
 class _MemoryTermStore:
@@ -658,11 +659,13 @@ def test_incremental_nested_composite_lookbacks_match_batch_at_every_timestamp()
         products=products,
         source_freq=DataFreq.MIN1,
     )
-    # Warmup is the maximum support across parallel branches. The deepest
-    # serial branch is the 2-bar EMA followed by a 2-bar rolling mean.
-    assert plan._plan.lookback_contract.warmup == 4
-    assert plan._plan.lookback_contract.max_window == 3
-    assert plan._plan.lookback_contract.serial_depth == 2
+    # The adapter publishes Alpha's compiled-plan history contract. It counts
+    # prior source Bars, not window labels or a second Python graph traversal.
+    requirement = plan._plan.history_requirement
+    assert requirement["policy"] == "full_windows_and_all_dependencies"
+    assert requirement["combined"]["source_bars"] == 2
+    assert requirement["combined"]["blockers"] == []
+    assert requirement["node_count"] == len(plan._plan.plans[0].node_keys)
 
 
 def test_incremental_ewm_constant_state_matches_batch_with_missing_values():

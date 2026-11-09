@@ -119,6 +119,7 @@ def compile_alpha_incremental(
     execution_mode: str = "backtest",
 ):
     from alpha import FactorPlanState
+    from alpha.factor import warmup_requirements
     mode = str(execution_mode).strip().lower()
     if mode not in {"backtest", "paper", "live"}:
         raise ValueError(f"unsupported factor execution mode: {execution_mode!r}")
@@ -132,13 +133,12 @@ def compile_alpha_incremental(
     spec, specs = shared_factor_plan_spec(expressions, products, source_freq=source_freq,
                                            session_calendar=session_calendar)
     state = FactorPlanState(json.dumps(spec), len(products))
-    return AlphaIncrementalExecutor(expressions, products, spec["columns"], state, specs,
-                                   len(spec["nodes"]), spec["boundaries"], event_line,
-                                   spec["term_columns"],
-                                   _lookback_contract(
-                                       expressions, source_freq=source_freq,
-                                       products=products,
-                                   ))
+    history_requirement = warmup_requirements(spec)
+    return AlphaIncrementalExecutor(
+        expressions, products, spec["columns"], state, specs,
+        len(spec["nodes"]), spec["boundaries"], event_line,
+        spec["term_columns"], history_requirement,
+    )
 
 
 class _NodePlan:
@@ -147,47 +147,9 @@ class _NodePlan:
 
 
 class _PlanView:
-    def __init__(self, specs, lookback_contract):
+    def __init__(self, specs, history_requirement):
         self.plans = tuple(_NodePlan(spec.get("key_tuples", [])) for spec in specs)
-        self.lookback_contract = lookback_contract
-
-
-def _lookback_contract(expressions, *, source_freq, products):
-    from tools.data.types import DataFreq
-    from tools.factors.lookback import LookbackContract, infer_lookback_contract
-    from tools.factors.host.rolling.windows import _resolve_windows
-
-    frequency = None if source_freq is None else DataFreq(source_freq)
-
-    def resolve_window(value):
-        if hasattr(value, "value") and not isinstance(value, (str, pd.Timedelta)):
-            value = value.value
-        if isinstance(value, (int, np.integer)) and not isinstance(value, bool):
-            return int(value)
-        if isinstance(value, (str, pd.Timedelta)) and frequency is not None:
-            common, count, _ = _resolve_windows(value, frequency, products)
-            return int(count) if common else None
-        return None
-
-    contracts = [
-        infer_lookback_contract(
-            expression,
-            resolve_window=resolve_window,
-            zero=0,
-            add=lambda left, right: left + right,
-        )
-        for expression in expressions.values()
-    ]
-    known = [item for item in contracts if item.warmup is not None]
-    windows = [item.max_window for item in contracts if item.max_window is not None]
-    unknown = any(item.unknown for item in contracts)
-    return LookbackContract(
-        warmup=None if unknown else max((item.warmup for item in known), default=0),
-        max_window=max(windows) if windows else None,
-        serial_depth=max((item.serial_depth for item in contracts), default=0),
-        node_count=sum(item.node_count for item in contracts),
-        unknown=unknown,
-    )
+        self.history_requirement = history_requirement
 
 
 class AlphaIncrementalExecutor:
@@ -195,12 +157,12 @@ class AlphaIncrementalExecutor:
 
     uses_rust = True
 
-    def __init__(self, expressions, products, columns, state, specs, node_count, boundaries=(), event_line=None, term_columns=(), lookback_contract=None) -> None:
+    def __init__(self, expressions, products, columns, state, specs, node_count, boundaries=(), event_line=None, term_columns=(), history_requirement=None) -> None:
         self._aliases = tuple(expressions)
         self._products = tuple(products)
         self._columns = tuple(columns)
         self._state = state
-        self._plan = _PlanView(specs, lookback_contract)
+        self._plan = _PlanView(specs, history_requirement)
         self.node_count = node_count
         self._latest: dict[str, dict[Any, float]] = {}
         self._boundaries = tuple(boundaries)
