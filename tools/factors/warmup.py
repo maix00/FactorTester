@@ -5,7 +5,6 @@ factor mathematics. Native execution warm-up remains owned by Alpha.
 """
 
 from __future__ import annotations
-from collections.abc import Iterable
 from typing import Any, cast
 import pandas as pd
 
@@ -84,17 +83,12 @@ def _factor_warmup_candidates(factor: Any) -> tuple[Any, ...]:
 def _infer_expr_warmup_window(
     expr: Any, seen: set[int] | None = None
 ) -> pd.Timedelta | None:
-    # ``seen`` remains an accepted compatibility argument for callers that
-    # used the old recursive helper.  The shared contract owns memoization so
-    # a DAG with a reused nested node cannot accidentally lose a serial path.
+    # ``seen`` remains accepted for callers of the old helper signature.
     del seen
-    # ``auto_warmup_window`` also probes wrapper objects such as Factor before
-    # reaching their ``_expr`` attribute.  A wrapper with no expression-shaped
-    # operands must not look like a resolved zero-window factor, otherwise the
-    # probe would stop before inspecting the actual expression.
-    if not _expr_operands(expr) and not hasattr(expr, "_structural_key"):
+    from alpha.factor import FactorExpr, infer_expression_lookback
+
+    if not isinstance(expr, FactorExpr):
         return None
-    from alpha.factor import infer_expression_lookback
 
     contract = infer_expression_lookback(
         expr,
@@ -103,19 +97,6 @@ def _infer_expr_warmup_window(
         add=lambda left, right: left + right,
     )
     return contract.warmup
-
-
-def _expr_operands(expr: Any) -> tuple[Any, ...]:
-    operands = getattr(expr, "_operands", None)
-    if operands is None:
-        operands = getattr(expr, "operands", ())
-    if operands is None:
-        return ()
-    try:
-        return tuple(cast(Iterable[Any], operands))
-    except TypeError:
-        return ()
-
 
 def _expr_window_to_timedelta(expr: Any) -> pd.Timedelta | None:
     value = getattr(expr, "value", expr)
@@ -128,8 +109,3 @@ def _expr_window_to_timedelta(expr: Any) -> pd.Timedelta | None:
         return parse_warmup_window(value)
     except ValueError:
         return None
-
-
-def _max_timedelta(values: Any) -> pd.Timedelta | None:
-    concrete = [value for value in values if value is not None]
-    return max(concrete) if concrete else None

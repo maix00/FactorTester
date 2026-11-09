@@ -8,7 +8,7 @@ values up at SIGNAL events.
 
 from __future__ import annotations
 
-from tools.factors.warmup import auto_warmup_window, parse_warmup_window
+from tools.factors.warmup import parse_warmup_window
 
 import inspect
 from collections import defaultdict
@@ -46,18 +46,6 @@ from tools.testers.backtest.modules.run_window import (
     strategy_run_window_datetimes,
     warmup_window_for_strategies,
     warmup_window_for_strategy,
-)
-from tools.factors.warmup import (
-    _expr_operands as _run_window_expr_operands,
-)
-from tools.factors.warmup import (
-    _expr_window_to_timedelta as _run_window_expr_window_to_timedelta,
-)
-from tools.factors.warmup import (
-    _infer_expr_warmup_window as _run_window_infer_expr_warmup_window,
-)
-from tools.factors.warmup import (
-    _max_timedelta as _run_window_max_timedelta,
 )
 from tools.testers.backtest.modules.time_index_lookup import (
     IndexEventTime,
@@ -703,34 +691,6 @@ def _market_data_source_for_strategies(strategies: list, ctx) -> tuple[str, ...]
 
 def _warmup_window_for_strategies(factor: Any, strategies: list, state) -> pd.Timedelta | None:
     return warmup_window_for_strategies(strategies, state)
-
-
-def _zero_warmup() -> pd.Timedelta:
-    return cast(pd.Timedelta, pd.Timedelta(0))
-
-
-def _parse_warmup_window(value: Any) -> pd.Timedelta:
-    return parse_warmup_window(value)
-
-
-def _auto_warmup_window(factor: Any) -> pd.Timedelta | None:
-    return auto_warmup_window(factor)
-
-
-def _infer_expr_warmup_window(expr: Any, seen: set[int] | None = None) -> pd.Timedelta | None:
-    return _run_window_infer_expr_warmup_window(expr, seen)
-
-
-def _expr_operands(expr: Any) -> tuple[Any, ...]:
-    return _run_window_expr_operands(expr)
-
-
-def _expr_window_to_timedelta(expr: Any) -> pd.Timedelta | None:
-    return _run_window_expr_window_to_timedelta(expr)
-
-
-def _max_timedelta(values: Any) -> pd.Timedelta | None:
-    return _run_window_max_timedelta(values)
 
 
 def _run_window_envelope_for_strategies(strategies: list, state) -> tuple[DataTime | None, DataTime | None]:
