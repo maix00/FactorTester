@@ -62,6 +62,7 @@ def test_legacy_long_short_spread_mode_maps_to_native_threshold_rule():
     assert family.side_mode == "long_short"
     assert _family_rule(family) == {
         "kind": "threshold", "entry": 1, "exit": 0, "side_mode": "long_short",
+        "threshold_mode": "absolute", "quantile_entry": 0.8, "quantile_exit": 0.6,
     }
 
 
@@ -1007,6 +1008,33 @@ def test_real_threshold_family_consumes_signal_and_creates_orders(tmp_path):
     fills = pd.read_csv(tmp_path / "threshold-reports" / "fills.csv")
     assert not fills.empty
     assert Decimal(str(fills.iloc[0]["last_qty"])) == expected_contracts
+
+
+def test_real_threshold_family_binds_distinct_entry_and_exit_factor_outputs(tmp_path):
+    require_nautilus()
+    source = _real_catalog(tmp_path, count=8)
+    result = run_strategy_family_replay(
+        inputs={"T": source},
+        factor_bindings={
+            "signal": CLOSE_RAW,
+            "entry": AlphaColumnRef(DataColumn.HIGH),
+            "exit": OPEN_RAW,
+        },
+        factor_refs={
+            "signal": "factor:v2:" + "a" * 43,
+            "entry": "factor:v2:" + "b" * 43,
+            "exit": "factor:v2:" + "c" * 43,
+        },
+        family=ThresholdState(entry=1, exit=0, side_mode="long_only"),
+        output_dir=tmp_path / "threshold-role-reports", max_bars=8,
+        execution_plan=_sizing_execution_plan(10_000_000, ("FactorFamily-000",)),
+        inspect_outputs=True,
+    )
+
+    slots = result["strategy_output_slots"]["FactorFamily-000"]
+    assert set(slots) == {"signal", "entry", "exit"}
+    assert len({slots[role] for role in slots}) == 3
+    assert result["orders"] >= 1
 
 
 def test_precomputed_and_incremental_modes_match_native_factor_and_trade_replay(tmp_path):

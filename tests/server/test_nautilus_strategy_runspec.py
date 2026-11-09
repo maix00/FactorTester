@@ -81,6 +81,9 @@ def test_threshold_order_policy_is_consumer_metadata_not_a_rule_field():
         "entry": 1.0,
         "exit": 0.25,
         "side_mode": "long_only",
+        "threshold_mode": "absolute",
+        "quantile_entry": 0.8,
+        "quantile_exit": 0.6,
     }
     assert family.quantity_rounding_policy == "nearest_lot"
 
@@ -268,6 +271,104 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
     assert captured["family"].screen_lower == -0.25
     assert captured["family"].screen_upper == 0.75
     assert captured["max_total_bars"] == 8
+
+
+def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tmp_path):
+    from tests.server.test_nautilus_bridge_config import _minimal_frozen
+
+    class Resolver:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        def resolve(self, *, factor_ref="", alias=""):
+            return SimpleNamespace(expr=CLOSE)
+
+    monkeypatch.setattr(
+        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
+        Resolver,
+    )
+    captured = {}
+    monkeypatch.setattr(
+        strategy_replay, "run_strategy_family_replay",
+        lambda **kwargs: captured.update(kwargs) or {"ok": True},
+    )
+    refs = {
+        role: "factor:v2:" + char * 43
+        for role, char in (("signal", "a"), ("entry", "b"), ("exit", "c"))
+    }
+    job_spec = {
+        "_owner": "alice",
+        "run_spec": {"configuration": {"shared": {
+            "factors": [{"ref": ref} for ref in refs.values()],
+        }, "analyses": {"backtest": {"execution": {
+            "nautilus_contract": {"settings": _minimal_frozen()},
+        }}}}},
+    }
+    plan = {
+        "strategy": {
+            "kind": "threshold",
+            "parameters": {
+                "threshold_mode": "cross_section_quantile",
+                "quantile_entry": 0.75,
+                "quantile_exit": 0.4,
+            },
+            "factor_roles": {
+                role: {"ref": ref} for role, ref in refs.items()
+            },
+        },
+        "catalog_inputs": {
+            "T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"},
+        },
+        "max_input_bars": 8,
+    }
+
+    assert strategy_replay.run_strategy_family_run_spec(
+        job_spec=job_spec, plan=plan, output_dir=tmp_path / "threshold-out",
+    ) == {"ok": True}
+    assert set(captured["factor_bindings"]) == {"signal", "entry", "exit"}
+    assert captured["family"].threshold_mode == "cross_section_quantile"
+    assert captured["family"].quantile_entry == 0.75
+    assert captured["family"].quantile_exit == 0.4
+
+
+def test_threshold_run_spec_requires_primary_signal_role(monkeypatch, tmp_path):
+    from tests.server.test_nautilus_bridge_config import _minimal_frozen
+
+    class Resolver:
+        def __init__(self, **kwargs):
+            pass
+
+        def resolve(self, *, factor_ref="", alias=""):
+            return SimpleNamespace(expr=CLOSE)
+
+    monkeypatch.setattr(
+        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
+        Resolver,
+    )
+    ref = "factor:v2:" + "b" * 43
+    job_spec = {
+        "_owner": "alice",
+        "run_spec": {"configuration": {"shared": {"factors": [{"ref": ref}]},
+            "analyses": {"backtest": {"execution": {
+                "nautilus_contract": {"settings": _minimal_frozen()},
+            }}}}},
+    }
+    plan = {
+        "strategy": {
+            "kind": "threshold",
+            "parameters": {},
+            "factor_roles": {"entry": {"ref": ref}},
+        },
+        "catalog_inputs": {
+            "T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"},
+        },
+        "max_input_bars": 8,
+    }
+
+    with pytest.raises(ValueError, match="require a signal factor role"):
+        strategy_replay.run_strategy_family_run_spec(
+            job_spec=job_spec, plan=plan, output_dir=tmp_path / "threshold-no-signal",
+        )
 
 
 def test_strategy_family_compiles_run_spec_execution_plan(monkeypatch, tmp_path):

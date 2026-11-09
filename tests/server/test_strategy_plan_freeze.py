@@ -18,9 +18,13 @@ def test_threshold_family_is_frozen_into_trade_research_plan():
         "kind": "threshold",
         "family_id": "threshold",
         "parameters": {
+            "threshold_mode": "absolute",
             "entry_threshold": 0.5,
             "exit_threshold": 0.5,
+            "quantile_entry": 0.8,
+            "quantile_exit": 0.6,
             "side_mode": "long_short",
+            "quantity_rounding_policy": "floor_to_lot",
         },
         "factor_roles": {
             "factor": {"alias": "momentum", "ref": "factor:v2:abc"},
@@ -52,6 +56,7 @@ def test_group_family_is_frozen_into_trade_research_plan():
         "sizing_transform": "proportional",
         "volatility_lookback": 20,
         "volatility_warmup": "equal_notional",
+        "quantity_rounding_policy": "floor_to_lot",
     }
 
 
