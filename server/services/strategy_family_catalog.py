@@ -12,8 +12,12 @@ PUBLIC_STRATEGY_FAMILIES = (
     {
         "family_id": "threshold",
         "name": "因子阈值策略家族",
-        "description": "按因子阈值进入/退出，支持 long_short、long_only、short_only。",
-        "parameters": ("entry_threshold", "exit_threshold", "side_mode"),
+        "description": "按绝对阈值或截面分位进出场，支持多空方向与因子角色。",
+        "parameters": (
+            "threshold_mode", "entry_threshold", "exit_threshold",
+            "quantile_entry", "quantile_exit", "side_mode",
+            "quantity_rounding_policy",
+        ),
     },
     {
         "family_id": "cross_sectional_group",

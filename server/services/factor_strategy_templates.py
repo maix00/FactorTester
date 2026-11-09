@@ -64,6 +64,40 @@ _TEMPLATES: tuple[dict[str, Any], ...] = (
     },
     {
         "template_ref": "nautilus-factor-strategy:threshold",
+        "revision_ref": "nautilus-factor-strategy-revision:threshold:3",
+        "family_revision_ref": "nautilus-strategy-family-revision:factor-threshold:3",
+        "version": 3,
+        "kind": "threshold",
+        "name": "因子阈值买卖策略",
+        "description": "按绝对阈值或截面分位进出场；中间区域保持现有目标。",
+        "factor_roles": [
+            {"key": "signal", "label": "信号因子", "required": True},
+            {"key": "entry", "label": "入场因子", "required": False},
+            {"key": "exit", "label": "退出因子", "required": False},
+        ],
+        "parameters": [
+            {"key": "threshold_mode", "label": "阈值模式", "type": "enum",
+             "values": ["absolute", "cross_section_quantile"], "default": "absolute"},
+            {"key": "entry_threshold", "label": "入场阈值（绝对值）", "type": "number", "minimum": 0, "default": 1,
+             "visible_when": {"threshold_mode": ["absolute"]}},
+            {"key": "exit_threshold", "label": "退出阈值（绝对值）", "type": "number", "minimum": 0, "default": 0,
+             "visible_when": {"threshold_mode": ["absolute"]}},
+            {"key": "quantile_entry", "label": "入场分位", "type": "number", "minimum": 0, "maximum": 1, "step": 0.01, "default": 0.8,
+             "visible_when": {"threshold_mode": ["cross_section_quantile"]}},
+            {"key": "quantile_exit", "label": "退出分位", "type": "number", "minimum": 0, "maximum": 1, "step": 0.01, "default": 0.6,
+             "visible_when": {"threshold_mode": ["cross_section_quantile"]}},
+            {"key": "side_mode", "label": "方向", "type": "enum", "values": ["long_short", "long_only", "short_only"], "default": "long_short"},
+            {"key": "quantity_rounding_policy", "label": "下单数量取整", "type": "enum",
+             "values": ["floor_to_lot", "nearest_lot"], "default": "floor_to_lot"},
+        ],
+        "execution": "nautilus_strategy",
+        "batch_optimization": "相同信号因子只发布一次事件时间因子值；各阈值策略在同一发布结果上生成目标。",
+    },
+)
+_BY_REF = {item["template_ref"]: item for item in _TEMPLATES}
+_HISTORICAL_TEMPLATES: tuple[dict[str, Any], ...] = (
+    {
+        "template_ref": "nautilus-factor-strategy:threshold",
         "revision_ref": "nautilus-factor-strategy-revision:threshold:2",
         "family_revision_ref": "nautilus-strategy-family-revision:factor-threshold:2",
         "version": 2,
@@ -79,11 +113,7 @@ _TEMPLATES: tuple[dict[str, Any], ...] = (
              "values": ["floor_to_lot", "nearest_lot"], "default": "floor_to_lot"},
         ],
         "execution": "nautilus_strategy",
-        "batch_optimization": "相同信号因子只发布一次事件时间因子值；各阈值策略在同一发布结果上生成目标。",
     },
-)
-_BY_REF = {item["template_ref"]: item for item in _TEMPLATES}
-_HISTORICAL_TEMPLATES: tuple[dict[str, Any], ...] = (
     {
         "template_ref": "nautilus-factor-strategy:cross-sectional-group",
         "revision_ref": "nautilus-factor-strategy-revision:cross-sectional-group:3",
@@ -198,7 +228,7 @@ _FAMILY_DEFINITIONS: dict[str, dict[str, Any]] = {
     },
     "threshold": {
         "family_ref": "nautilus-strategy-family:factor-threshold",
-        "family_revision_ref": "nautilus-strategy-family-revision:factor-threshold:2",
+        "family_revision_ref": "nautilus-strategy-family-revision:factor-threshold:3",
         "name": "因子阈值交易",
         "description": "使用因子阈值生成进出场目标。",
     },
@@ -480,6 +510,8 @@ def _normalize_parameters(template: Mapping[str, Any], raw: Mapping[str, Any]) -
                 raise ValueError(f"{key} must be a finite number") from exc
             if not math.isfinite(number) or number < float(spec.get("minimum", -math.inf)):
                 raise ValueError(f"{key} must be a finite number at or above {spec.get('minimum', '-infinity')}")
+            if number > float(spec.get("maximum", math.inf)):
+                raise ValueError(f"{key} must be no greater than {spec['maximum']}")
             result[key] = number
         elif kind == "enum":
             selected = str(value or "")
@@ -490,8 +522,11 @@ def _normalize_parameters(template: Mapping[str, Any], raw: Mapping[str, Any]) -
             if not isinstance(value, bool):
                 raise ValueError(f"{key} must be a boolean")
             result[key] = value
-    if template["kind"] == "threshold" and result["exit_threshold"] > result["entry_threshold"]:
-        raise ValueError("exit_threshold must not exceed entry_threshold")
+    if template["kind"] == "threshold":
+        if result.get("threshold_mode", "absolute") == "absolute" and result["exit_threshold"] > result["entry_threshold"]:
+            raise ValueError("exit_threshold must not exceed entry_threshold")
+        if result.get("threshold_mode") == "cross_section_quantile" and result["quantile_exit"] > result["quantile_entry"]:
+            raise ValueError("quantile_exit must not exceed quantile_entry")
     if template["kind"] == "cross_sectional_group" and result["group_index"] > result["split_count"]:
         raise ValueError("group_index must not exceed split_count")
     if template["kind"] == "cross_sectional_group":

@@ -13,7 +13,9 @@ def test_public_strategy_families_are_owned_by_tradresearch():
         "sizing_transform", "volatility_lookback", "volatility_warmup",
     ]
     assert strategy_family("threshold")["parameters"] == [
-        "entry_threshold", "exit_threshold", "side_mode",
+        "threshold_mode", "entry_threshold", "exit_threshold",
+        "quantile_entry", "quantile_exit", "side_mode",
+        "quantity_rounding_policy",
     ]
 
 
