@@ -12,8 +12,9 @@ DEV_OPT_LEVEL="${CARGO_PROFILE_DEV_OPT_LEVEL:-1}"
 CACHE_LIMIT_GB="${NAUTILUS_HOST_CACHE_MAX_GB:-3}"
 CACHE_TOLERANCE_KB="${NAUTILUS_HOST_CACHE_TOLERANCE_KB:-64}"
 RSS_LIMIT_GB="${NAUTILUS_BUILD_RSS_MAX_GB:-3}"
-DISK_RESERVE_MB="${NAUTILUS_BUILD_DISK_RESERVE_MB:-64}"
+DISK_RESERVE_MB="${NAUTILUS_BUILD_DISK_RESERVE_MB:-256}"
 MONITOR_INTERVAL_MS="${NAUTILUS_BUILD_MONITOR_INTERVAL_MS:-250}"
+MATURIN_SKIP_INSTALL="${NAUTILUS_MATURIN_SKIP_INSTALL:-1}"
 
 for limit in "$CACHE_LIMIT_GB" "$CACHE_TOLERANCE_KB" "$RSS_LIMIT_GB" "$DISK_RESERVE_MB" "$MONITOR_INTERVAL_MS"; do
   [[ "$limit" =~ ^[1-9][0-9]*$ ]] || {
@@ -21,6 +22,10 @@ for limit in "$CACHE_LIMIT_GB" "$CACHE_TOLERANCE_KB" "$RSS_LIMIT_GB" "$DISK_RESE
     exit 2
   }
 done
+[[ "$MATURIN_SKIP_INSTALL" == 0 || "$MATURIN_SKIP_INSTALL" == 1 ]] || {
+  echo "NAUTILUS_MATURIN_SKIP_INSTALL must be 0 or 1" >&2
+  exit 2
+}
 if [[ -L "$HOST_TARGET" ]]; then
   echo "Cargo target cache must be a real directory, not a symlink: $HOST_TARGET" >&2
   exit 2
@@ -164,6 +169,9 @@ fi
 
 echo "Building vendored NautilusTrader ${EXPECTED_VERSION} in ${ENV_NAME} (dev profile, opt=${DEV_OPT_LEVEL}, ${BUILD_JOBS} job)."
 echo "Cargo artifacts are reused from ${HOST_TARGET}."
+if [[ "$MATURIN_SKIP_INSTALL" == 1 ]]; then
+  echo "Maturin will build the extension in place without installing another package copy."
+fi
 cd "${NAUTILUS_ROOT}"
 
 CACHE_LIMIT_KB=$(( CACHE_LIMIT_GB * 1024 * 1024 + CACHE_TOLERANCE_KB ))
@@ -181,12 +189,38 @@ if (( $(host_cache_kb) > CACHE_LIMIT_KB )); then
   exit 2
 fi
 
+# A native relink can add a full extension-sized temporary output between
+# monitor samples. Reserve at least the current extension size (or 256 MiB
+# when no prior binary exists) plus the configured safety margin before Cargo
+# starts, so the monitor never has to react after a large linker write.
+LINK_OUTPUT_RESERVE_KB=$(( 256 * 1024 ))
+for candidate in \
+  "${HOST_TARGET}/debug/lib_libnautilus.dylib" \
+  "${HOST_TARGET}/debug/lib_libnautilus.so" \
+  "${HOST_TARGET}/debug/deps/lib_libnautilus.dylib" \
+  "${HOST_TARGET}/debug/deps/lib_libnautilus.so" \
+  "${PYTHON_SOURCE}"/nautilus_trader/_libnautilus*.so; do
+  [[ -f "${candidate}" ]] || continue
+  size_bytes="$(wc -c <"${candidate}")"
+  size_kb=$(( (size_bytes + 1023) / 1024 ))
+  if (( size_kb > LINK_OUTPUT_RESERVE_KB )); then
+    LINK_OUTPUT_RESERVE_KB="${size_kb}"
+  fi
+done
+INITIAL_CACHE_KB="$(host_cache_kb)"
+REQUIRED_HEADROOM_KB=$(( LINK_OUTPUT_RESERVE_KB + DISK_RESERVE_KB * 1024 ))
+if (( INITIAL_CACHE_KB + REQUIRED_HEADROOM_KB > CACHE_LIMIT_KB )); then
+  echo "Insufficient bounded build headroom: Cargo target is ${INITIAL_CACHE_KB} KiB and relinking may need ${LINK_OUTPUT_RESERVE_KB} KiB plus ${DISK_RESERVE_MB} MiB reserve (budget ${CACHE_LIMIT_GB} GiB). No build was started; prune only owned rebuildable cache or use another builder." >&2
+  exit 2
+fi
+
 CARGO_BUILD_JOBS="${BUILD_JOBS}" \
 CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}" \
 CARGO_PROFILE_DEV_OPT_LEVEL="${DEV_OPT_LEVEL}" \
 CARGO_TARGET_DIR="${HOST_TARGET}" \
   python3 - "${HOST_TARGET}" "$CACHE_STOP_LIMIT_KB" "$RSS_STOP_LIMIT_KB" \
-    "$MONITOR_INTERVAL_MS" "${ENV_NAME}" "${COMPOSITION_ROOT}/Cargo.toml" <<'PY'
+    "$MONITOR_INTERVAL_MS" "${ENV_NAME}" "${COMPOSITION_ROOT}/Cargo.toml" \
+    "${MATURIN_SKIP_INSTALL}" <<'PY'
 import os
 import signal
 import subprocess
@@ -196,11 +230,13 @@ from pathlib import Path
 
 target = Path(sys.argv[1])
 target_stop_kb, rss_stop_kb, interval_ms = map(int, sys.argv[2:5])
-env_name, manifest = sys.argv[5:]
+env_name, manifest, skip_install = sys.argv[5:]
 command = [
     "conda", "run", "--no-capture-output", "-n", env_name,
     "maturin", "develop", "--profile", "dev", "--locked", "--manifest-path", manifest,
 ]
+if skip_install == "1":
+    command.append("--skip-install")
 process = subprocess.Popen(command, start_new_session=True)
 
 def target_size_kb():
