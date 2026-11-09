@@ -11,6 +11,8 @@ from pathlib import Path
 import sys
 from typing import Any
 
+from alpha.factor.identity import split_factor_alias_identity
+
 from tools.factors.FactorFamily import FactorFamily
 
 
@@ -70,7 +72,7 @@ def factor_formula_identity(
     object_kind: str,
     blob_hash: str,
 ) -> dict[str, Any]:
-    family_alias = identity.split("|", 1)[0]
+    family_alias, _ = split_factor_alias_identity(identity)
     family = _load_factor_family(
         str(source_file.expanduser().resolve()), family_alias, blob_hash,
     )
