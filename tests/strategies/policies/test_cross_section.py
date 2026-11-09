@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 
-from tools.testers.backtest.policies.cross_section import (
+from tools.strategies.policies.cross_section import (
     bottom,
     rank_cross_section,
     screen_cross_section,

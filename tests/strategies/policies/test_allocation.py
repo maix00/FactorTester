@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from tools.testers.backtest.policies.allocation import equal_weight, inverse_measure_weight
+from tools.strategies.policies.allocation import equal_weight, inverse_measure_weight
 
 
 def test_equal_weight_normalizes_selected_items():

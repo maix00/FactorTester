@@ -14,7 +14,7 @@ from typing import Any, ClassVar
 
 from tools.testers.backtest.engines.native.fields import ExecutableModule, FieldDefinition, FieldRef
 from tools.testers.backtest.engines.native.flow import Flow, Phase
-from tools.testers.backtest.policies.registry import (
+from tools.testers.backtest.modules.strategy_policy_dispatch import (
     generate_strategy_intents as _generate_strategy_intents,
     precompute_strategy_intents as _precompute_strategy_intents,
     register_strategy_intent_policy,

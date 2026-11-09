@@ -18,7 +18,7 @@ from tools.testers.backtest.modules.margin_budget import MarginBudgetModule
 from tools.testers.backtest.modules.market_data import MarketDataModule
 from tools.testers.backtest.modules.strategy_book import strategy_book_store_for
 from tools.testers.backtest.modules.target import TargetStrategyModule, TargetWeightIntent
-from tools.testers.backtest.policies.margin_budget import default_margin_budget_policy
+from tools.strategies.policies.margin_budget import default_margin_budget_policy
 
 
 def _product() -> Product:

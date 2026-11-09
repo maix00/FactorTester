@@ -13,7 +13,7 @@ from tools.testers.backtest.modules.group_membership import _record_target_trace
 from tools.testers.backtest.modules.market_data import MarketDataModule
 from tools.testers.backtest.modules.target import TargetStrategyModule, target_weight_intent
 from tools.testers.backtest.modules.threshold_signal import ThresholdSignalModule
-from tools.testers.backtest.policies.contracts import StrategyIntentPolicy
+from tools.strategies.policies.contracts import StrategyIntentPolicy
 
 from .precompute import precompute_threshold_target_intents
 from .selection import compute_threshold_target_weights

@@ -11,9 +11,9 @@ from tools.testers.backtest.modules.factor import FactorModule, factor_role_bind
 from tools.testers.backtest.modules.factor_signal import FactorSignalModule
 from tools.testers.backtest.modules.market_data import MarketDataModule, is_product_tradable
 from tools.testers.backtest.modules.group.allocation import allocate_weights
-from tools.testers.backtest.policies.cross_section import rank_cross_section, select_rank_group
-from tools.testers.backtest.policies.factor_roles import screen_ranking_values
-from tools.testers.backtest.policies.rebalance import (
+from tools.strategies.policies.cross_section import rank_cross_section, select_rank_group
+from tools.strategies.policies.factor_roles import screen_ranking_values
+from tools.strategies.policies.rebalance import (
     reuse_buy_and_hold_target,
     reuse_unchanged_membership_target,
     validate_rebalance_configuration,

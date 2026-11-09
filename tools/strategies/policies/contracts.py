@@ -6,9 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from tools.testers.backtest.engines.native.ledger import Ledger
-
-OrderRoutingPolicy = Callable[[object, object], str | Ledger]
+OrderRoutingPolicy = Callable[[object, object], Any]
 CashAvailabilityPolicy = Callable[[object, object, float, str], float]
 OrderSizingPolicy = Callable[[object, object, object, dict[Any, float]], dict[Any, float]]
 PendingOrderConflictPolicy = Callable[[object, object, object, object], None]

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from tools.testers.backtest.policies.rebalance import (
+from tools.strategies.policies.rebalance import (
     reuse_buy_and_hold_target,
     reuse_unchanged_membership_target,
     validate_rebalance_configuration,

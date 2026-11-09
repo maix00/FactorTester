@@ -140,7 +140,7 @@ class ThresholdSignalModule(TargetStrategyModule):
     flows: ClassVar[tuple[Flow, ...]] = (threshold_signal_target,)
 
 
-from tools.testers.backtest.policies.threshold import (
+from tools.strategies.policies.threshold import (
     ThresholdSignalIntentPolicy,
     precompute_threshold_target_intents as _precompute_threshold_target_intents,
     threshold_signal_target as _threshold_signal_target,

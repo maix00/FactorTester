@@ -21,7 +21,7 @@ from tools.testers.backtest.engines.native.config import CashPoolConfig
 from tools.testers.backtest.engines.native.flow import Flow, Phase
 from tools.testers.backtest.engines.native.ledger import Ledger, ledger_identity
 from tools.testers.backtest.modules.product_selection import ProductSelectionModule
-from tools.testers.backtest.policies import (
+from tools.strategies.policies import (
     CashAvailabilityPolicy,
     HierarchyConstraintPolicy,
     MarginBudgetPolicy,

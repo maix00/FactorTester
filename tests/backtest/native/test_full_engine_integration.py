@@ -15,6 +15,7 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.host.authoring import ColumnRef
+from tools.factors.host.expression import EvaluateContext
 from tools.products.Product import Product
 from tools.testers.backtest.engines.native.state import BacktestRunState
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowRegistry, run
@@ -147,11 +148,14 @@ class _PreloadedFactorExprFixture:
 
     def evaluate(self, products, *, start_dt=None, end_dt=None, **kwargs) -> pd.DataFrame:
         return self._expr.evaluate(
-            products,
-            self._freq,
-            preloaded=self._preloaded,
-            start_dt=start_dt,
-            end_dt=end_dt,
+            ctx=EvaluateContext(
+                products=tuple(products),
+                freq=self._freq,
+                preloaded=self._preloaded,
+                start_dt=start_dt,
+                end_dt=end_dt,
+                warmup_window=kwargs.get("warmup_window"),
+            ),
         )
 
 

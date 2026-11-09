@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from tools.testers.backtest.policies.margin_budget import (
+from tools.strategies.policies.margin_budget import (
     MarginBudgetRequest,
     default_margin_budget_policy,
 )

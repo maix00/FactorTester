@@ -14,8 +14,8 @@ from tools.testers.backtest.modules.market_data import (
     historical_fields_for_product,
 )
 from tools.testers.backtest.modules.time_index_lookup import TableRowLocator
-from tools.testers.backtest.policies.allocation import equal_weight, inverse_measure_weight
-from tools.testers.backtest.policies.factor_roles import factor_weight
+from tools.strategies.policies.allocation import equal_weight, inverse_measure_weight
+from tools.strategies.policies.factor_roles import factor_weight
 
 
 def allocate_weights(state, ctx, strategy, members: frozenset) -> dict:

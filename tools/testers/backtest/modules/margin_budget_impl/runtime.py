@@ -9,7 +9,7 @@ from typing import Any
 
 from tools.testers.backtest.modules.strategy_book import strategy_book_store_for
 from tools.testers.backtest.modules.target import TargetStrategyModule, TargetWeightIntent
-from tools.testers.backtest.policies.margin_budget import (
+from tools.strategies.policies.margin_budget import (
     MarginBudgetRequest,
     default_margin_budget_policy,
     validate_margin_budget_decision,
