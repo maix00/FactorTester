@@ -19,13 +19,14 @@ def _ctx(values):
     )
 
 
-def test_traderesearch_expression_facades_reexport_alpha_factor_expr():
+def test_traderesearch_exports_alpha_factor_expr_without_legacy_module():
+    import importlib.util
+
     from alpha.factor import FactorExpr as AlphaFactorExpr
     from tools import factors as public_factors
-    from tools.factors import expr as public_expr
 
-    assert public_expr.FactorExpr is AlphaFactorExpr
     assert public_factors.FactorExpr is AlphaFactorExpr
+    assert importlib.util.find_spec("tools.factors.expr") is None
 
 
 def test_alpha_factor_public_api_evaluates_without_factortester_objects():
