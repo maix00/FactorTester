@@ -1,5 +1,5 @@
 """End-to-end integration test: wires every real module in
-_ALL_MODULE_CLASSES through FlowRegistry, builds StrategyConfig via the
+BACKTEST_MODULE_CLASSES through FlowRegistry, builds StrategyConfig via the
 real bootstrap (build_strategy_configs), and runs a small synthetic
 backtest through the actual scheduler -- the strongest available proof
 that the whole framework (not just isolated units) works together.
@@ -23,7 +23,7 @@ from tools.testers.backtest.engines.native.strategy_config_builder import apply_
 from tools.testers.backtest.modules.equity_curve import equity_curve_for, position_curve_for
 from tools.testers.backtest.modules.factor import FactorModule
 from tools.testers.backtest.modules.product_selection import ProductSelectionModule
-from tools.testers.backtest.modules.registry import _ALL_MODULE_CLASSES
+from tools.testers.backtest.modules.catalog import BACKTEST_MODULE_CLASSES
 
 
 def _product() -> Product:
@@ -50,7 +50,7 @@ class _FakeFactor:
 
 def _build_registry() -> FlowRegistry:
     registry = FlowRegistry()
-    for cls in _ALL_MODULE_CLASSES:
+    for cls in BACKTEST_MODULE_CLASSES:
         for flow in getattr(cls, "flows", ()):
             registry.register_flow(flow)
     return registry

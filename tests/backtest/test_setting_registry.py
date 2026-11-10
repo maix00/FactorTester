@@ -6,7 +6,7 @@ from flask import Flask
 
 from server.manager.http.page_assistance_routes import validate_document
 from server.modules.single_factor_test import sft_bp
-from tools.testers.backtest.modules.registry import _ALL_MODULE_CLASSES
+from tools.testers.backtest.modules.catalog import BACKTEST_MODULE_CLASSES
 from tools.testers.settings import backtest_setting_registry, resolve_group_settings
 from tests.backtest.legacy_settings import group_test_application, setting_application
 
@@ -497,13 +497,13 @@ def test_setting_manifest_loads_tabs_before_tab_controls() -> None:
     ]
     executable_public_fields = {
         key
-        for cls in _ALL_MODULE_CLASSES
+        for cls in BACKTEST_MODULE_CLASSES
         for key, field in getattr(cls, "fields", {}).items()
         if field.public
     }
     missing_public_labels = [
         f"{cls.__name__}.{key}"
-        for cls in _ALL_MODULE_CLASSES
+        for cls in BACKTEST_MODULE_CLASSES
         for key, field in getattr(cls, "fields", {}).items()
         if field.public and not field.label
     ]

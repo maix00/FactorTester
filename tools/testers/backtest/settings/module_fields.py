@@ -9,7 +9,7 @@ from tools.testers.backtest.modules.base import ExecutableModule
 from tools.testers.backtest.modules.custom_product import (
     refresh_custom_product_field_definitions,
 )
-from tools.testers.backtest.modules.registry import _ALL_MODULE_CLASSES
+from tools.testers.backtest.modules.catalog import BACKTEST_MODULE_CLASSES
 
 
 def register_module_field_settings(
@@ -111,4 +111,4 @@ def register_all_module_settings(app: Any) -> None:
 
     refresh_custom_product_field_definitions()
     apply_counterparty_profile_defaults()
-    register_module_field_settings(app, _ALL_MODULE_CLASSES)
+    register_module_field_settings(app, BACKTEST_MODULE_CLASSES)

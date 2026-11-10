@@ -7,12 +7,12 @@ from tools.testers.backtest.engines.native.scheduler import (
     sort_and_validate,
 )
 from tools.testers.backtest.engines.native.strategy_config_builder import apply_strategy_configs
-from tools.testers.backtest.modules.registry import _ALL_MODULE_CLASSES
+from tools.testers.backtest.modules.catalog import BACKTEST_MODULE_CLASSES
 
 
 def _registry() -> FlowRegistry:
     registry = FlowRegistry()
-    for cls in _ALL_MODULE_CLASSES:
+    for cls in BACKTEST_MODULE_CLASSES:
         for flow in getattr(cls, "flows", ()):
             registry.register_flow(flow)
     return registry
@@ -25,7 +25,7 @@ def _event_labels(manifest: list[dict]) -> list[str]:
 
 def test_registered_native_flows_all_have_chinese_descriptions():
     missing = []
-    for cls in _ALL_MODULE_CLASSES:
+    for cls in BACKTEST_MODULE_CLASSES:
         for flow in getattr(cls, "flows", ()):
             if not flow.description:
                 missing.append(f"{cls.__name__}.{flow.name}")

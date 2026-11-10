@@ -148,9 +148,9 @@ def _put_counterparty_profile(result: dict[str, str], ledger_id: str, profile: o
 
 
 def _remove_default_if(ref: FieldRef, profile_id: str) -> None:
-    from tools.testers.backtest.modules.registry import _ALL_MODULE_CLASSES
+    from tools.testers.backtest.modules.catalog import BACKTEST_MODULE_CLASSES
 
-    for cls in _ALL_MODULE_CLASSES:
+    for cls in BACKTEST_MODULE_CLASSES:
         for field_name, fd in cls.fields.items():
             if getattr(cls, field_name, None) != ref:
                 continue
@@ -173,9 +173,9 @@ def apply_counterparty_profile_defaults() -> None:
 
 
 def _inject_default_if(ref: FieldRef, profile_id: str, value: Any) -> None:
-    from tools.testers.backtest.modules.registry import _ALL_MODULE_CLASSES
+    from tools.testers.backtest.modules.catalog import BACKTEST_MODULE_CLASSES
 
-    for cls in _ALL_MODULE_CLASSES:
+    for cls in BACKTEST_MODULE_CLASSES:
         for field_name, fd in cls.fields.items():
             if getattr(cls, field_name, None) != ref:
                 continue

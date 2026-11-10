@@ -26,7 +26,7 @@ from tools.testers.backtest.engines.native.config import (
 )
 from tools.testers.backtest.engines.native.ledger import Ledger, ledger_identity
 from tools.strategies.actor import Strategy
-from tools.testers.backtest.modules.registry import _ALL_MODULE_CLASSES
+from tools.testers.backtest.modules.catalog import BACKTEST_MODULE_CLASSES
 from tools.testers.backtest.modules.strategy_book import StrategyBookSimple, materialize_strategy_book_store
 from tools.testers.backtest.counterparty import (
     CounterPartyProfile,
@@ -112,7 +112,7 @@ _LEDGER_INFERRED_SETTING_NAMES = {
 
 def _all_flow_names() -> set[str]:
     names: set[str] = set()
-    for cls in _ALL_MODULE_CLASSES:
+    for cls in BACKTEST_MODULE_CLASSES:
         for flow in getattr(cls, "flows", ()):
             names.add(flow.name)
     return names
@@ -275,7 +275,7 @@ def _field_entries() -> list[tuple[str, Any, Any, frozenset[str]]]:
     `frontend_only_default` enforcement checks against `active_flow_names`
     to decide whether a missing value actually matters for this strategy."""
     entries: list[tuple[str, Any, Any, frozenset[str]]] = []
-    for cls in _ALL_MODULE_CLASSES:
+    for cls in BACKTEST_MODULE_CLASSES:
         module_flow_names = frozenset(flow.name for flow in getattr(cls, "flows", ()))
         for field_name, fd in getattr(cls, "fields", {}).items():
             ref = getattr(cls, field_name, None)

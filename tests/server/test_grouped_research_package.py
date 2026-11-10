@@ -18,7 +18,7 @@ def test_grouped_result_metadata_is_owned_by_job_reports() -> None:
                 "import sys; "
                 "from server.jobs.report_outputs.grouped_research import metadata; "
                 "assert 'Total Return' in metadata.GROUP_TEST_METRICS_META['cn']; "
-                "assert 'tools.testers.backtest.modules.registry' not in sys.modules"
+                "assert 'tools.testers.backtest.modules.catalog' not in sys.modules"
             ),
         ],
         cwd=REPOSITORY_ROOT,

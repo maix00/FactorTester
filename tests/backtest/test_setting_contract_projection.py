@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from tools.testers.backtest.modules.registry import _ALL_MODULE_CLASSES
+from tools.testers.backtest.modules.catalog import BACKTEST_MODULE_CLASSES
 from tools.testers.settings import resolve_group_settings
 from tools.testers.settings.resolver import _LEGACY_BACKTEST_RUNTIME_DEFAULTS
 from tests.backtest.legacy_settings import group_test_application, setting_application
@@ -19,7 +19,7 @@ _APPLICATIONS = (
 def _public_module_setting_keys() -> set[str]:
     return {
         key
-        for module in _ALL_MODULE_CLASSES
+        for module in BACKTEST_MODULE_CLASSES
         for key, field in getattr(module, "fields", {}).items()
         if field.public
     }

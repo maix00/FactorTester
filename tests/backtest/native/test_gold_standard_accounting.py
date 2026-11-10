@@ -1,5 +1,5 @@
 """Gold-standard accounting E2E: drives the REAL scheduler (every module in
-_ALL_MODULE_CLASSES, real build_strategy_configs, real run()) through a
+BACKTEST_MODULE_CLASSES, real build_strategy_configs, real run()) through a
 hand-computable margin-accounting scenario and asserts the exact ledger
 trajectory for each cost-basis method.
 
@@ -65,7 +65,7 @@ from tools.testers.backtest.engines.native.strategy_config_builder import apply_
 from tools.testers.backtest.modules.cash_pool import cash_for_ledger
 from tools.testers.backtest.modules.equity_curve import equity_curve_for
 from tools.testers.backtest.modules.ledger_module import LedgerModule
-from tools.testers.backtest.modules.registry import _ALL_MODULE_CLASSES
+from tools.testers.backtest.modules.catalog import BACKTEST_MODULE_CLASSES
 
 
 def _product() -> Product:
@@ -92,7 +92,7 @@ class _FakeFactor:
 
 def _build_registry() -> FlowRegistry:
     registry = FlowRegistry()
-    for cls in _ALL_MODULE_CLASSES:
+    for cls in BACKTEST_MODULE_CLASSES:
         for flow in getattr(cls, "flows", ()):
             registry.register_flow(flow)
     return registry

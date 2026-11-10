@@ -1,9 +1,4 @@
-"""Group-test (backtest) application settings.
-
-Moved here from GroupTestModuleRegistry so the registry only deals with
-module aggregation (build_group_params, collect_outputs, progress_manifest),
-not application-level UI declarations.
-"""
+"""Group-test setting declarations for the compatibility executor."""
 
 from __future__ import annotations
 
