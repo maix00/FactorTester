@@ -5,29 +5,14 @@ import pandas as pd
 
 from tools.data.types import DataColumnRef
 from alpha.factor import (
-    CompositeExpr as AlphaCompositeExpr,
-    ConstExpr as AlphaConstExpr, ContinuousAdjustmentExpr,
-    RollingOp as AlphaRollingOp,
-    RollingPairOp as AlphaRollingPairOp,
-    WhereOp as AlphaWhereOp,
+    ConstExpr as AlphaConstExpr,
+    ContinuousAdjustmentExpr,
     walk_expression,
 )
 from alpha.factor.operators.term_structure import TermStructureExpr as AlphaTermStructureExpr
-from alpha.factor.compiler import RollingDynamicOp as AlphaRollingDynamicOp
-from alpha.factor.compiler import SessionRollingOp as AlphaSessionRollingOp
-from alpha.factor.compiler import ProductShiftOp as AlphaProductShiftOp
-from alpha.factor.compiler import RollingTruncateOp as AlphaRollingTruncateOp
-from alpha.factor.compiler import ProductValueOp as AlphaProductValueOp
-from alpha.factor.compiler import IntervalBarsOp as AlphaIntervalBarsOp
-from tools.factors.host.composite import CompositeExprAdapter
-from tools.factors.host.conditional import WhereOp as HostWhereOp
 from alpha.factor import FactorExpr
 from tools.factors.host.expression import EvaluateContext
 from tools.factors.host.refs import ColumnRef, ConstExpr
-from tools.factors.host.rolling.windows import (
-    IntervalBarsExpr, WindowBarsExpr,
-)
-from tools.factors.host.rolling.op import HostRollingOp
 from tools.factors.evaluation.alpha_host_lowering import (
     alpha_batch_plan_context, alpha_batch_plan_eligible,
     lower_alpha_host_expression,
@@ -145,43 +130,29 @@ def _matches_precomputed_adjustment(
     return all(actual.get(key) == expected.get(key) for key in compared)
 
 
-_ALPHA_DIAGNOSTIC_NODE_TYPES = (
-    ColumnRef, ConstExpr, AlphaConstExpr, HostRollingOp, AlphaRollingOp,
-    AlphaRollingPairOp, AlphaRollingDynamicOp, AlphaSessionRollingOp,
-    AlphaProductShiftOp, AlphaRollingTruncateOp, AlphaProductValueOp,
-    AlphaIntervalBarsOp, WindowBarsExpr, IntervalBarsExpr,
-    CompositeExprAdapter, AlphaCompositeExpr, HostWhereOp, AlphaWhereOp,
-)
-
-
 def unsupported_alpha_plan_nodes(
     expression: FactorExpr,
     ctx: EvaluateContext | None = None,
 ) -> tuple[str, ...]:
-    unsupported = []
+    unsupported: list[str] = []
     source = getattr(ctx, 'source', None)
 
-    def plan_nodes(root):
-        seen = set()
+    def stop_input_boundaries(node):
+        # Adjustment ratios are not runtime inputs when the exact frozen
+        # Bundle column is reused; other adjustment plans are diagnosed below.
+        return isinstance(node, (ContinuousAdjustmentExpr, AlphaTermStructureExpr))
 
-        def stop_at_boundary(node):
-            # Exact Bundle reuse is an input binding rule. Do not traverse into
-            # adjustment ratio inputs as if the host were an operator runtime.
-            if (isinstance(node, ContinuousAdjustmentExpr)
-                    and not _matches_precomputed_adjustment(node, ctx)):
-                return True
-            return isinstance(node, AlphaTermStructureExpr)
-
-        for node in walk_expression(root, skip_children=stop_at_boundary):
-            key = node._structural_key()
-            if key in seen:
-                continue
-            seen.add(key)
-            yield node
-
-    for node in plan_nodes(expression):
+    for node in walk_expression(expression, skip_children=stop_input_boundaries):
         if isinstance(node, ContinuousAdjustmentExpr):
-            if not _matches_precomputed_adjustment(node, ctx):
+            if _matches_precomputed_adjustment(node, ctx):
+                bundle_data = node.bundle_adjusted_data
+                if (
+                    isinstance(bundle_data, ColumnRef)
+                    and isinstance(bundle_data.column, DataColumnRef)
+                    and not callable(getattr(source, 'resolve_data_column_ref', None))
+                ):
+                    unsupported.append("source-bound Bundle DataColumnRef")
+            else:
                 if getattr(ctx, "execution_mode", "backtest") in {"paper", "live"}:
                     unsupported.append(
                         "precomputed adjusted Bundle columns are backtest-only; "
@@ -195,6 +166,16 @@ def unsupported_alpha_plan_nodes(
         elif isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef):
             if not callable(getattr(source, 'resolve_data_column_ref', None)):
                 unsupported.append("source-bound Bundle DataColumnRef")
-        elif not isinstance(node, _ALPHA_DIAGNOSTIC_NODE_TYPES):
-            unsupported.append(type(node).__name__)
-    return tuple(dict.fromkeys(unsupported))
+    if unsupported:
+        return tuple(dict.fromkeys(unsupported))
+
+    # Alpha owns the canonical expression graph and its executable node set.
+    # Lower only TradeResearch's source/window adapters before asking Alpha;
+    # there is no local operator whitelist or Python evaluation fallback.
+    lowered = lower_alpha_host_expression(expression, ctx)
+    from alpha.factor.compiler.inspect import plan_blockers
+
+    if lowered is None:
+        blockers = plan_blockers(expression, execution="batch")
+        return blockers or (type(expression).__name__,)
+    return plan_blockers(lowered, execution="batch")

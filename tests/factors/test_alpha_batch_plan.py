@@ -520,6 +520,14 @@ def test_unsupported_nodes_are_explicit_blockers():
     assert "ParamRef" in unsupported_alpha_plan_nodes(blocker)
 
 
+def test_plan_diagnostics_use_alpha_capabilities_for_cross_sectional_nodes():
+    from tools.factors.evaluation.alpha_batch_plan import unsupported_alpha_plan_nodes
+
+    expression = ColumnRef(DataColumn.CLOSE).cs_rank()
+
+    assert unsupported_alpha_plan_nodes(expression) == ()
+
+
 def test_public_evaluate_never_falls_back_to_python_factor_math():
     import pytest
 
