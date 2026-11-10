@@ -102,6 +102,38 @@ def test_factor_plan_changes_select_concrete_consumers_without_full_suite():
     assert selector.select({"tools/cli/app.py", "mystery/new.py"}) == ("FULL", [])
 
 
+def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
+    for path in (
+        "tools/factors/FactorTester.py",
+        "tools/factors/factor_tester_tasks.py",
+    ):
+        assert selector.select({path}) == (
+            "SCOPED", sorted(selector.FACTOR_BATCH_DISPATCH_TESTS),
+        )
+    assert selector.select({"tools/factors/PrecomputedFactorArtifact.py"}) == (
+        "SCOPED", [
+            "tests/factors/test_factor_tester_batch_dispatch.py",
+            "tests/factors/test_precomputed_factor_artifact.py",
+        ],
+    )
+    assert selector.select({"tools/factors/backtest_progress.py"}) == (
+        "SCOPED", ["tests/factors/test_factor_tester_dispatch.py"],
+    )
+    mode, targets = selector.select({
+        "server/modules/single_factor_test/evaluation.py",
+        "tools/factors/tester_calc/single_factor_test/factor_type_analysis/server_facade.py",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == {
+        "tests/factors/test_factor_tester_batch_dispatch.py",
+        "tests/factors/test_alpha_intermediate_queries.py",
+        "tests/factors/test_factor_type_analysis.py",
+        "tests/server/test_factor_series_nested_layers.py",
+        "tests/server/test_factor_evaluation_frozen_input.py",
+    }
+    assert all((selector.ROOT / target).is_file() for target in targets)
+
+
 def test_factor_evaluation_modules_select_runtime_contracts():
     mode, targets = selector.select({
         "tools/factors/evaluation/alpha_batch_plan.py",
@@ -626,7 +658,9 @@ def test_latex_and_intermediate_migration_selects_shared_public_contracts():
     mode,targets=selector.select({'tools/factors/host/presentation.py',
         'tools/factors/FactorRunResult.py','server/modules/single_factor_test/evaluation.py'})
     assert mode=='SCOPED'
-    assert set(targets)==set(selector.LATEX_QUERY_TESTS)
+    assert set(targets)==set(selector.LATEX_QUERY_TESTS) | {
+        "tests/factors/test_factor_tester_batch_dispatch.py",
+    }
     assert 'vendor/py-alpha-lib/py-binding/python/tests/test_factor_presentation.py' in targets
 
 

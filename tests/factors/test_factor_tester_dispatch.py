@@ -8,6 +8,8 @@ tools/factors/FactorFamily.py rely on via duck typing).
 
 from __future__ import annotations
 
+import importlib.util
+
 import pytest
 
 from tools.factors.FactorTester import FactorTester
@@ -61,3 +63,7 @@ def test_factor_tester_no_longer_exposes_legacy_account_state():
     tester = _tester()
     assert not hasattr(tester, "account")
     assert not hasattr(tester.state, "account")
+
+
+def test_orphaned_legacy_backtest_progress_registry_stays_removed():
+    assert importlib.util.find_spec("tools.factors.backtest_progress") is None

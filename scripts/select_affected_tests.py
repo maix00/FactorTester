@@ -993,5 +993,39 @@ EXACT_PATH_TESTS["tests/benchmarks/bench_nautilus_roll_adjustment_parity.py"] = 
     "tests/server/test_nautilus_bridge_factor_stream.py",
 )
 
+# Keep the Alpha batch migration on its direct contracts. The generic factor
+# impact set includes the retired backtest suite and unrelated server modules,
+# which makes small migration commits needlessly expensive to verify.
+FACTOR_BATCH_DISPATCH_TESTS = (
+    "tests/factors/test_factor_tester_batch_dispatch.py",
+    "tests/factors/test_precomputed_factor_artifact.py",
+    "tests/factors/test_factor_source_frequency.py",
+    "tests/factors/test_alpha_intermediate_queries.py",
+    "tests/factors/test_factor_tester_dispatch.py",
+)
+for _path in (
+    "tools/factors/FactorTester.py",
+    "tools/factors/factor_tester_tasks.py",
+):
+    EXACT_PATH_TESTS[_path] = FACTOR_BATCH_DISPATCH_TESTS
+EXACT_PATH_TESTS["tools/factors/PrecomputedFactorArtifact.py"] = (
+    "tests/factors/test_precomputed_factor_artifact.py",
+    "tests/factors/test_factor_tester_batch_dispatch.py",
+)
+EXACT_PATH_TESTS["server/modules/single_factor_test/evaluation.py"] = (
+    "tests/factors/test_factor_tester_batch_dispatch.py",
+    "tests/factors/test_alpha_intermediate_queries.py",
+    "tests/server/test_factor_series_nested_layers.py",
+    "tests/server/test_factor_evaluation_frozen_input.py",
+)
+EXACT_PATH_TESTS[
+    "tools/factors/tester_calc/single_factor_test/factor_type_analysis/server_facade.py"
+] = ("tests/factors/test_factor_type_analysis.py",)
+# The deleted registry has no runtime consumers; retain a narrow guard so it
+# cannot quietly return as an unused branch of the old framework.
+EXACT_PATH_TESTS["tools/factors/backtest_progress.py"] = (
+    "tests/factors/test_factor_tester_dispatch.py",
+)
+
 if __name__ == "__main__":
     raise SystemExit(main())
