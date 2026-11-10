@@ -151,15 +151,15 @@ def test_native_field_descriptor_uses_registry_key_for_dynamic_catalogs() -> Non
     assert field.field_spec("data_source").to_dict()["roles"] == ["runtime"]
 
 
-def test_module_settings_project_both_setting_and_runtime_roles() -> None:
-    from tests.backtest.legacy_settings import group_test_application
+def test_run_spec_settings_use_the_canonical_setting_role() -> None:
+    from tests.backtest.setting_applications import nautilus_configuration_application
 
-    contracts = group_test_application().manifest()["field_contracts"]
-    margin = contracts["settings"]["margin_mode"]
+    field = nautilus_configuration_application().settings["factor_mode"].field_spec()
+    contract = field.to_dict()
 
-    assert margin["roles"] == ["runtime", "setting"]
-    assert margin["runtime"]["owner"]
-    assert margin["setting"]["scope_policy"]
+    assert contract["roles"] == ["setting"]
+    assert contract["setting"]["scope_policy"] == "local_only"
+    assert contract["runtime"] is None
 
 
 def test_field_spec_rejects_role_metadata_drift() -> None:

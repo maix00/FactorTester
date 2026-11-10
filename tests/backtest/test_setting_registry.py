@@ -8,7 +8,10 @@ from server.manager.http.page_assistance_routes import validate_document
 from server.modules.single_factor_test import sft_bp
 from tools.testers.backtest.modules.catalog import BACKTEST_MODULE_CLASSES
 from tools.testers.settings import backtest_setting_registry, resolve_group_settings
-from tests.backtest.legacy_settings import group_test_application, setting_application
+from tests.backtest.setting_applications import (
+    nautilus_configuration_application,
+    setting_application,
+)
 
 
 def test_retired_single_factor_html_entry_is_not_registered() -> None:
@@ -20,61 +23,14 @@ def test_retired_single_factor_html_entry_is_not_registered() -> None:
     assert response.status_code == 404
 
 
-def test_backtest_strategy_contract_is_backend_registered() -> None:
-    manifest = group_test_application().manifest()
-    assert manifest["research_configuration_schema_version"] == 3
-    contract = manifest[
-        "configuration_item_contract"
-    ]
-    assert contract["schema_version"] == 1
-    assert contract["item_kind"] == "strategy"
-    assert contract["schema"]["required"] == [
-        "id", "batchId", "name", "factor_candidate_refs", "product_path_selection",
-        "splitCount", "groupIndex",
-    ]
-    assert contract["schema"]["properties"]["groupIndex"] == {
-        "type": "integer", "minimum": 1, "title": "分组序号",
-    }
-    assert contract["create_template"] == {
-        "id": "<unique-strategy-id>",
-        "batchId": "<shared-addition-batch-id>",
-        "name": "<strategy-name>",
-        "factor_candidate_refs": ["<factor-ref>"],
-        "product_path_selection": {
-            "product_path_selection_id": "<product-group-ref>",
-        },
-        "splitCount": 5,
-        "groupIndex": 1,
-    }
-    assert contract["field_sources"] == {
-        "factor_candidate_refs": "field:factor_candidates",
-        "product_path_selection": "field:product_path_selection",
-    }
-    assert contract["batch_contract"] == {
-        "identity_field": "batchId",
-        "semantics": "one_addition_event",
-        "shared_for_partition_members": True,
-        "partition_fields": ["splitCount", "groupIndex"],
-        "instruction": (
-            "Strategies created as the members of one N-group partition "
-            "must share one batchId; vary groupIndex from 1 through splitCount."
-        ),
-    }
-    item = {
-        **contract["create_template"],
-        "id": "strategy-agent-1",
-        "batchId": "batch:agent-1",
-        "name": "Agent strategy 1",
-        "factor_candidate_refs": [f"factor:v2:{'a' * 43}"],
-        "product_path_selection": {
-            "product_path_selection_id": "product-group:agent-1",
-        },
-    }
-    validate_document(contract["schema"], item)
-    with pytest.raises(ValueError, match="batchId"):
-        validate_document(contract["schema"], {
-            key: value for key, value in item.items() if key != "batchId"
-        })
+def test_backtest_settings_are_owned_by_the_run_spec_registry() -> None:
+    application = nautilus_configuration_application()
+    assert application.application == "group_test"
+    assert application.settings["factor_mode"].default == "precomputed"
+    assert application.settings["warmup_mode"].default == "auto"
+    assert application.settings["venues"].serialization["kind"] == "nautilus_venue_configs"
+    assert "engine_mode" not in application.settings
+    assert "strategy_editor" not in application.manifest()
 
 
 def test_ic_configuration_group_contract_teaches_canonical_creation() -> None:
@@ -116,7 +72,7 @@ def test_run_fields_are_backend_registered_outside_reusable_templates() -> None:
     }
     backtest_fields = {
         item["key"]: item
-        for item in group_test_application().manifest()["run_fields"]
+        for item in nautilus_configuration_application().manifest()["run_fields"]
     }
 
     assert list(ic_fields) == [
@@ -125,8 +81,7 @@ def test_run_fields_are_backend_registered_outside_reusable_templates() -> None:
     ]
     assert list(backtest_fields) == [
         "task_name", "acting_profile_ref", "service_port", "retention_mode",
-        "step_mode", "output_requests",
-        "performance_profile", "margin_execution_profile",
+        "output_requests",
     ]
     for fields in (ic_fields, backtest_fields):
         assert all("chip_group" not in field for field in fields.values())
@@ -195,16 +150,8 @@ def test_run_fields_are_backend_registered_outside_reusable_templates() -> None:
     assert ic_fields["output_requests"]["value_descriptor"]["editor"] == "output_picker"
     assert ic_fields["output_requests"]["value_descriptor"]["cardinality"] == "many"
     assert ic_fields["output_requests"]["placement"] == "outputs"
-    assert backtest_fields["step_mode"]["freeze_target"] == "run_spec.step_mode"
-    assert backtest_fields["performance_profile"]["freeze_target"] == (
-        "job.job_spec.performance_profile"
-    )
-    assert backtest_fields["performance_profile"]["enabled_payload"] == {
-        "kind": "cumulative_flow", "min_total_ms": 1000.0,
-    }
-    assert backtest_fields["margin_execution_profile"]["enabled_payload"] == {
-        "kind": "cumulative", "min_total_ms": 0.0,
-    }
+    assert backtest_fields["retention_mode"]["freeze_target"] == "run_spec.retention_mode"
+    assert backtest_fields["output_requests"]["freeze_target"] == "run_spec.output_requests"
     assert all(
         field["template_policy"] == "exclude"
         for key, field in backtest_fields.items()
@@ -215,7 +162,7 @@ def test_run_fields_are_backend_registered_outside_reusable_templates() -> None:
 @pytest.mark.parametrize(
     ("application", "expected"),
     (
-        ("group_test", ["test_template", "engine", "time"]),
+        ("group_test", ["factor", "data_source", "time", "frequency", "execution"]),
         (
             "ic_test",
             ["test_template", "time"],
@@ -254,276 +201,6 @@ def test_every_mountable_tab_audits_every_registered_field() -> None:
     assert tabs["product_path_selection"]["content_adapter"] == (
         "product_path_selection"
     )
-
-
-def test_setting_manifest_loads_tabs_before_tab_controls() -> None:
-    application = group_test_application()
-
-    index = application.manifest()
-    engine_tab = application.tab_manifest("engine")
-
-    assert "settings" not in index
-    assert [tab["key"] for tab in index["tab_lists"]["local-settings"]] == [
-        "test_template", "engine", "category", "factor", "product_path_selection", "data_source", "frequency",
-        "delivery_force_close", "time", "rollover", "capital", "target_allocation", "rebalance_trigger",
-        "position_policy", "term_carry_strategy", "group_strategy", "cost", "order", "volume_capacity", "strategy_book", "margin",
-        "accounting", "run_inputs", "calendar",
-    ]
-    assert index["default_mounted_tabs"] == {
-        "local-settings": ["test_template", "engine", "time"],
-        "group-settings": [],
-    }
-    assert index["run_settings"]["key"] == "run_context"
-    assert index["run_settings"]["default_mounted"] is True
-    tabs = {tab["key"]: tab for tab in index["tab_lists"]["local-settings"]}
-    assert tabs["test_template"]["content_adapter"] == "test_templates"
-    assert tabs["factor"]["content_adapter"] == "factor_selection"
-    assert tabs["product_path_selection"]["content_adapter"] == (
-        "product_path_selection"
-    )
-    assert tabs["run_inputs"]["content_adapter"] == "run_inputs"
-    assert [
-        item["kind"] for item in tabs["run_inputs"]["content_options"]["inputs"]
-    ] == ["run_dependency"]
-    assert tabs["factor"].get("content_options") == {}
-    assert [tab["key"] for tab in index["tab_lists"]["group-settings"]] == [
-        "engine", "factor", "product_path_selection", "data_source", "frequency",
-        "delivery_force_close", "time", "rollover", "capital", "target_allocation",
-        "rebalance_trigger", "position_policy", "term_carry_strategy",
-        "group_strategy", "cost", "order", "volume_capacity", "strategy_book", "margin",
-        "accounting", "calendar",
-    ]
-    assert "engine" not in index["defaults"]
-    assert "engine" not in index["field_contracts"]["settings"]
-    assert index["defaults"]["engine_mode"]["value"] == "auto"
-    assert index["defaults"]["setting_template"]["execution_policy"] == (
-        "authoring_only"
-    )
-    for key in (
-        "factor_candidates",
-        "factor_source_selections",
-        "product_path_candidates",
-        "product_path_selection",
-    ):
-        assert index["defaults"][key]["execution_policy"] == "authoring_only"
-    assert index["defaults"]["factor_role_bindings"]["execution_policy"] == (
-        "include"
-    )
-    assert index["defaults"]["factor_role_bindings"]["adapter_managed"] is True
-    assert index["defaults"]["factor_role_bindings"]["serialization"]["visible_when"] == {
-        "min_items": {"factor_candidates": 2},
-    }
-    assert [section["key"] for section in index["settings_sections"]] == [
-        "authoring", "scope", "portfolio", "execution", "risk", "inputs",
-    ]
-    assert {
-        tab["key"]: tab["section_key"]
-        for tab in index["tab_lists"]["local-settings"]
-    }["group_strategy"] == "portfolio"
-    assert index["defaults"]["engine_mode"]["scope_policy"] == "overridable"
-    assert index["defaults"]["start_date"]["scope_policy"] == "overridable"
-    assert index["defaults"]["start_date"]["label"] == "开始日期"
-    assert index["defaults"]["end_date"]["label"] == "结束日期"
-    assert index["defaults"]["time_precision"]["label"] == "时间精度"
-    assert index["defaults"]["start_time"]["label"] == "开始时间"
-    assert index["defaults"]["end_time"]["label"] == "结束时间"
-    assert index["defaults"]["timezone"]["label"] == "时区"
-    assert index["defaults"]["evaluation_split"]["tab_key"] == "time"
-    assert index["defaults"]["equity_compute_live"]["label"] == "净值实时计算"
-    assert index["defaults"]["equity_compute_live"]["module"] == "equity_curve"
-    assert index["defaults"]["equity_compute_live"]["tab_key"] == "engine"
-    assert index["defaults"]["order_type"]["value"] == "market"
-    assert index["defaults"]["matching_model"]["value"] == "auto"
-    assert index["defaults"]["quantity_rounding_policy"]["value"] == "floor_to_lot"
-    assert index["defaults"]["volatility_lookback"]["rules"]["visible_if"] == {
-        "allocation_policy": ["inverse_volatility"],
-    }
-    assert index["defaults"]["volatility_warmup"]["rules"]["visible_if"] == {
-        "allocation_policy": ["inverse_volatility"],
-    }
-    assert index["defaults"]["engine_mode"]["scope_policy"] == "overridable"
-    assert index["defaults"]["force_close_before_expiry"]["value"] == "2d"
-    assert index["defaults"]["rollover_policy"]["value"] == "date_before_expiry"
-    assert index["defaults"]["rollover_before_expiry"]["value"] == "5d"
-    assert index["defaults"]["rollover_before_expiry"]["rules"]["visible_if"] == {
-        "rollover_policy": ["date_before_expiry"],
-    }
-    assert index["defaults"]["fee_mode"]["rules"]["editable_if"] == {
-        "engine_mode": ["custom"],
-    }
-    assert index["defaults"]["fee_mode"]["rules"]["default_if"] == {
-        "engine_mode": {"basic": "zero", "auto": "auto", "exact": "exact"},
-        "counterparty_profile": {"exchange_base": "auto", "openctp_broker": "auto"},
-    }
-    assert {option["value"] for option in index["defaults"]["fee_mode"]["value_descriptor"]["options"]} == {
-        "auto", "exact", "custom", "close_yesterday", "close_today", "fixed", "zero",
-    }
-    assert index["defaults"]["transaction_fee_source"]["label"] == "交易费来源"
-    assert index["defaults"]["transaction_fee_source"]["chip_template"] == "交易费来源: {value}"
-    assert index["defaults"]["transaction_fee_source"]["rules"]["default_if"] == {
-        "counterparty_profile": {"exchange_base": "exchange", "openctp_broker": "openctp"},
-    }
-    assert {option["value"] for option in index["defaults"]["transaction_fee_source"]["value_descriptor"]["options"]} == {
-        "auto", "exchange", "openctp",
-    }
-    assert index["defaults"]["fixed_fee_rate"]["rules"]["visible_if"] == {
-        "fee_mode": ["fixed"],
-    }
-    assert index["defaults"]["slippage_bps"]["rules"]["visible_if"] == {
-        "slippage_mode": ["fixed_bps"],
-    }
-    assert index["defaults"]["participation_rate"]["rules"]["visible_if"] == {
-        "liquidity_mode": ["volume_participation"],
-    }
-    assert index["defaults"]["collateral_fraction"]["rules"]["visible_if"] == {
-        "margin_mode": ["fixed", "auto", "exact", "custom"],
-    }
-    assert index["defaults"]["margin_mode"]["value"] == "auto"
-    assert index["defaults"]["margin_mode"]["label"] == "保证金模式"
-    assert index["defaults"]["margin_mode"]["chip_template"] == "保证金模式: {value}"
-    assert index["defaults"]["margin_mode"]["rules"]["editable_if"] == {
-        "engine_mode": ["auto", "custom"],
-    }
-    assert index["defaults"]["margin_mode"]["rules"]["default_if"] == {
-        "engine_mode": {"basic": "none", "auto": "auto", "exact": "exact"},
-        "counterparty_profile": {"exchange_base": "auto", "openctp_broker": "auto"},
-    }
-    assert index["defaults"]["target_margin_utilization"]["value"] == 0.30
-    assert index["defaults"]["max_margin_utilization"]["value"] == 0.40
-    assert index["defaults"]["target_margin_utilization"]["rules"]["visible_if"] == {
-        "margin_mode": ["auto", "exact", "custom", "fixed"],
-    }
-    assert index["defaults"]["accounting_mode"]["rules"]["editable_if"] == {
-        "engine_mode": ["custom"],
-    }
-    assert index["defaults"]["custom_product_fields"]["label"] == "自定义字段"
-    assert index["defaults"]["custom_product_fields"]["rules"]["visible_if"] == {
-        "engine_mode": ["custom"],
-    }
-    assert index["defaults"]["custom_product_fields"]["chip_template"] == "自定义字段: {value}"
-    assert index["defaults"]["custom_product_fields"]["serialization"]["kind"] == "custom_product_overrides"
-    custom_fields = index["defaults"]["custom_product_fields"]["serialization"]["fields"]
-    assert {field["value"] for field in custom_fields} >= {
-        "LongMarginRatioByMoney",
-        "ShortMarginRatioByMoney",
-        "LongMarginRatioByVolume",
-        "ShortMarginRatioByVolume",
-        "OpenRatioByMoney",
-        "CostBasisMethod",
-    }
-    assert index["defaults"]["historical_field_policy"]["value_descriptor"]["options"][0] == {
-        "value": "auto",
-        "label": "按执行模式自动选择",
-    }
-    assert index["defaults"]["historical_field_policy"]["value_descriptor"]["options"][2] == {
-        "value": "latest_available",
-        "label": "缺失历史数据由时间差最近的数据向后填充",
-    }
-    assert index["defaults"]["fee_custom_product_fields"]["tab_key"] == "cost"
-    assert index["defaults"]["fee_custom_product_fields"]["chip_template"] is None
-    assert index["defaults"]["fee_custom_product_fields"]["rules"]["visible_if"] == {
-        "engine_mode": ["custom"],
-        "fee_mode": ["custom"],
-    }
-    assert index["defaults"]["fee_custom_product_fields"]["serialization"]["storage_key"] == "custom_product_fields"
-    assert index["defaults"]["fee_custom_product_fields"]["serialization"]["module_filter"] == "fee"
-    assert index["defaults"]["fee_custom_product_fields"]["serialization"]["module_editor"] == {
-        "tab": "cost",
-        "mode_when": {"fee_mode": ["custom"]},
-    }
-    assert index["defaults"]["margin_custom_product_fields"]["tab_key"] == "margin"
-    assert index["defaults"]["margin_custom_product_fields"]["chip_template"] is None
-    assert index["defaults"]["margin_custom_product_fields"]["rules"]["visible_if"] == {
-        "engine_mode": ["custom"],
-        "margin_mode": ["custom"],
-    }
-    assert index["defaults"]["margin_custom_product_fields"]["serialization"]["module_filter"] == "margin"
-    margin_fields = index["defaults"]["margin_custom_product_fields"]["serialization"]["fields"]
-    assert {field["value"] for field in margin_fields} == {
-        "LongMarginRatioByMoney",
-        "ShortMarginRatioByMoney",
-        "LongMarginRatioByVolume",
-        "ShortMarginRatioByVolume",
-    }
-    assert index["defaults"]["trading_rule_custom_product_fields"]["tab_key"] == "accounting"
-    assert index["defaults"]["trading_rule_custom_product_fields"]["chip_template"] is None
-    assert index["defaults"]["trading_rule_custom_product_fields"]["rules"]["visible_if"] == {
-        "engine_mode": ["custom"],
-        "accounting_mode": ["Custom"],
-    }
-    assert index["defaults"]["trading_rule_custom_product_fields"]["serialization"]["module_filter"] == "trading_rule"
-    # money_unit_policy (with per-engine override: rqalpha forces
-    # "engine_native", disabling "minor_units") was an execution-engine
-    # dispatch concern spanning native/backtrader/qlib/rqalpha -- replaced
-    # by MinorUnitModule.use_minor_units, a tri-state intent scoped to the
-    # native engine only (other engines' money-precision handling is their
-    # own concern, not modeled here).
-    assert index["defaults"]["use_minor_units"]["value"] == "auto"
-    assert all(item.get("module") for item in index["defaults"].values())
-    assert all(chip.get("module") for chip in index["chip_fields"])
-    assert all(chip.get("target_tab") for chip in index["chip_fields"])
-    assert {
-        chip["module"] for chip in index["chip_fields"]
-    } >= {"factor_execution", "product_selection", "group_strategy"}
-    assert {chip["key"] for chip in index["chip_fields"]} >= {
-        "factor_candidates",
-        "product_path_selection",
-        "group_index",
-        "run_inputs",
-    }
-    chips = {chip["key"]: chip for chip in index["chip_fields"]}
-    assert chips["split_count"]["display_scope"] == "strategy"
-    assert chips["group_index"]["display_scope"] == "strategy"
-    assert "product_mask" not in chips
-    assert chips["factor_candidates"]["source_keys"] == ("factorCandidateLabel",)
-    assert chips["factor_candidates"]["detail_overlay"] == {
-        "kind_source_key": "factorCandidateDetailKind", "mode": "view",
-        "source_key": "factor_candidate_detail", "ref_key": "target_ref",
-    }
-    assert chips["product_path_selection"]["label"] == "产品组"
-    assert chips["product_path_selection"]["source_keys"] == ("product_group",)
-    assert chips["product_path_selection"]["detail_overlay"] == {
-        "kind": "product_group", "mode": "view", "source_key": "product_group",
-    }
-    run_input_chip = next(
-        chip for chip in index["chip_fields"] if chip["key"] == "run_inputs"
-    )
-    assert run_input_chip["source_adapter"] == "run_inputs"
-    assert run_input_chip["target_tab"] == "run_inputs"
-    assert [setting["key"] for setting in engine_tab["settings"]] == [
-        "engine_mode", "counterparty_profile", "bar_open_visibility_delay",
-        "bar_end_visibility_delay", "historical_field_policy", "equity_compute_live",
-        "custom_product_fields",
-    ]
-    executable_public_fields = {
-        key
-        for cls in BACKTEST_MODULE_CLASSES
-        for key, field in getattr(cls, "fields", {}).items()
-        if field.public
-    }
-    missing_public_labels = [
-        f"{cls.__name__}.{key}"
-        for cls in BACKTEST_MODULE_CLASSES
-        for key, field in getattr(cls, "fields", {}).items()
-        if field.public and not field.label
-    ]
-    assert missing_public_labels == []
-    assert set(index["defaults"]) - {
-        "setting_template", "category_candidates", "category",
-    } <= executable_public_fields
-    assert index["defaults"]["calendar_frequency"]["module"] == "factor_execution"
-    assert index["defaults"]["warmup_mode"]["module"] == "factor_execution"
-    assert index["defaults"]["warmup_mode"]["rules"]["default_if"]["engine_mode"]["basic"] == "none"
-    assert index["defaults"]["warmup_window"]["rules"]["visible_if"] == {"warmup_mode": ["fixed"]}
-    assert index["defaults"]["evaluation_split"]["module"] == "run_window"
-    assert "execution_price_basis" not in index["defaults"]
-    assert {
-        key: index["defaults"][key]["module"]
-        for key in ("order_type", "matching_model")
-    } == {
-        "order_type": "order_execution",
-        "matching_model": "order_execution",
-    }
 
 
 def test_ic_setting_manifest_is_registered_and_lazy_loaded() -> None:
@@ -601,12 +278,6 @@ def test_ic_setting_manifest_is_registered_and_lazy_loaded() -> None:
     chips = {chip["key"]: chip for chip in index["chip_fields"]}
     assert chips["factor_candidates"]["source_adapter"] == "selected_factor_candidates"
     assert chips["product_path_selection"]["source_keys"] == ("product_group",)
-    backtest_chips = {
-        chip["key"]: chip
-        for chip in group_test_application().manifest()["chip_fields"]
-    }
-    for key in ("factor_candidates", "product_path_selection"):
-        assert chips[key] == backtest_chips[key]
     assert chips["factor_candidates"]["detail_overlay"] == {
         "kind_source_key": "factorCandidateDetailKind", "mode": "view",
         "source_key": "factor_candidate_detail", "ref_key": "target_ref",
@@ -911,55 +582,33 @@ def test_factor_evaluation_reuses_product_path_selection_setting() -> None:
 
 
 def test_group_settings_override_local_values_for_each_combination() -> None:
-    application = group_test_application()
+    application = nautilus_configuration_application()
 
     resolved = resolve_group_settings(
         application,
         local_values={
-            "engine": "native",
-            "factor_mode": "auto",
+            "factor_mode": "incremental",
             "initial_capital_major": 1_000_000.0,
-            "allocation_policy": "inverse_volatility",
-            "volatility_lookback": 20,
-            "rebalance_trigger": "on_factor_signal",
-            "position_policy": "rebalance_to_target",
-            "engine_mode": "auto",
-            "fee_mode": "auto",
-            "liquidity_mode": "volume_participation",
-            "participation_rate": 0.1,
-            "historical_field_policy": "latest_available",
         },
         group_values={
-            "combination-a:group-1": {
-            },
-            "combination-b:group-1": {
-                "factor_mode": "incremental",
-                "rebalance_trigger": "on_factor_signal",
-                "position_policy": "buy_and_hold",
-                "engine_mode": "basic",
-                "fee_mode": "zero",
-                "liquidity_mode": "infinite",
-                "participation_rate": 1.0,
-            },
+            "run-1": {},
+            "run-2": {},
         },
-        group_ids=("combination-a:group-1", "combination-b:group-1"),
+        group_ids=("run-1", "run-2"),
     )
 
-    assert resolved["combination-a:group-1"]["rebalance_trigger"] == "on_factor_signal"
-    assert resolved["combination-a:group-1"]["factor_mode"] == "auto"
-    assert resolved["combination-b:group-1"]["factor_mode"] == "incremental"
-    assert resolved["combination-b:group-1"]["rebalance_trigger"] == "on_factor_signal"
-    assert resolved["combination-b:group-1"]["position_policy"] == "buy_and_hold"
-    assert resolved["combination-a:group-1"]["initial_capital_major"] == 1_000_000.0
+    assert resolved["run-1"]["factor_mode"] == "incremental"
+    assert resolved["run-2"]["factor_mode"] == "incremental"
+    assert resolved["run-1"]["initial_capital_major"] == 1_000_000.0
 
 
 def test_numeric_setting_strings_are_normalized() -> None:
-    application = group_test_application()
+    application = nautilus_configuration_application()
 
     resolved = resolve_group_settings(
         application,
-        local_values={},
-        group_values={"group-1": {"initial_capital_major": "123456.5"}},
+        local_values={"initial_capital_major": "123456.5"},
+        group_values={"group-1": {}},
         group_ids=("group-1",),
     )
 
@@ -968,7 +617,7 @@ def test_numeric_setting_strings_are_normalized() -> None:
 
 
 def test_invalid_explicit_numeric_setting_is_rejected() -> None:
-    application = group_test_application()
+    application = nautilus_configuration_application()
 
     with pytest.raises(
         ValueError,
@@ -976,8 +625,8 @@ def test_invalid_explicit_numeric_setting_is_rejected() -> None:
     ):
         resolve_group_settings(
             application,
-            local_values={},
-            group_values={"group-1": {"initial_capital_major": ""}},
+            local_values={"initial_capital_major": ""},
+            group_values={"group-1": {}},
             group_ids=("group-1",),
         )
 
@@ -990,24 +639,16 @@ def test_invalid_explicit_numeric_setting_is_rejected() -> None:
 # isn't modeled here, so there's no equivalent cross-engine fallback to test.
 
 
-def test_order_execution_price_basis_is_not_a_public_setting() -> None:
-    application = group_test_application()
-
-    with pytest.raises(ValueError, match="unknown backtest settings"):
-        resolve_group_settings(
-            application,
-            local_values={
-                "engine": "native",
-                "execution_timing": "same_bar",
-                "execution_price_basis": "close",
-            },
-            group_values={"group-1": {}},
-            group_ids=("group-1",),
-        )
+def test_execution_price_basis_is_declared_by_the_run_spec() -> None:
+    setting = nautilus_configuration_application().settings["execution_price_basis"]
+    assert setting.default == "open"
+    assert [(option.value, option.label) for option in setting.options] == [
+        ("open", "下一 Bar 开盘价"),
+    ]
 
 
 def test_setting_summary_preserves_defaults_but_defers_tab_control_metadata() -> None:
-    application = group_test_application()
+    application = nautilus_configuration_application()
     summary = application.summary()
     full = application.manifest()
 
@@ -1021,7 +662,7 @@ def test_setting_summary_preserves_defaults_but_defers_tab_control_metadata() ->
             assert field["value_descriptor"] == full["defaults"][key]["value_descriptor"]
         assert "help_text" not in field
 
-    tab = application.tab_manifest("engine")
+    tab = application.tab_manifest("execution")
     assert tab["defaults"]
     assert any(
         field.get("value_descriptor", {}).get("options")
@@ -1029,142 +670,111 @@ def test_setting_summary_preserves_defaults_but_defers_tab_control_metadata() ->
     )
 
 
-def test_nested_strategy_editor_contract_is_shared_by_backtest_and_ic() -> None:
-    expected_by_application = {
-        "group_test": ["__strategy__", "factor", "product_path_selection"],
-        "ic_test": ["__configuration__", "factor", "product_path_selection"],
+def test_ic_strategy_editor_contract_is_registered() -> None:
+    application = setting_application("ic_test")
+    manifest = application.manifest()
+    ic_manifest = manifest
+    contract = manifest["strategy_editor"]
+    expected = ["__configuration__", "factor", "product_path_selection"]
+    assert [item["key"] for item in contract["inner_default_tabs"]] == expected
+    assert [item["key"] for item in contract["outer_pre_mounted_tabs"]] == expected
+    assert [item["key"] for item in contract["pre_mounted_tabs"]] == expected
+    labels = {item["key"]: item["label"] for item in contract["inner_default_tabs"]}
+    assert labels["factor"] == "因子"
+    assert not set(expected).intersection(contract["outer_only_tabs"])
+    assert [item["key"] for item in contract["inner_manual_tabs"]] == ["delay"]
+    delay = contract["inner_manual_tabs"][0]
+    assert delay["field"] == "ic_lags"
+    assert delay["cardinality"] == "one"
+    assert delay["minimum"] == 0
+    assert delay["item_field"] == "entry_delay_bars"
+    assert delay["item_default"] == 0
+    assert delay["registration_source"] == {"tab": "delay", "field": "ic_lags"}
+
+    assert contract["outer_scope_tabs"]["factor"]["selection_fields"] == [
+        "factor_candidates",
+    ]
+    assert contract["factor_scope"]["strategy_selection_field"] == "factor_candidate_refs"
+    assert contract["outer_scope_tabs"]["factor"]["scope_fields"] == [
+        "factor_candidates",
+    ]
+    assert contract["factor_candidate_sources"]["inner"] == {
+        "source_when_outer_mounted": "factor_candidates",
+        "selection_mode_when_outer_mounted": "filter",
+        "sources_when_outer_unmounted": [
+            "factor_set_selections", "factor_source_selections",
+        ],
+        "selection_mode_when_outer_unmounted": "build_candidate_pool",
+        "editor": "shared_object_multi_select",
     }
-    for application_name, expected in expected_by_application.items():
-        contract = setting_application(application_name).manifest()["strategy_editor"]
-        assert [item["key"] for item in contract["inner_default_tabs"]] == expected
-        assert [item["key"] for item in contract["outer_pre_mounted_tabs"]] == expected
-        assert [item["key"] for item in contract["pre_mounted_tabs"]] == expected
-        labels = {item["key"]: item["label"] for item in contract["inner_default_tabs"]}
-        assert labels["factor"] == (
-            "因子" if application_name == "ic_test" else "因子执行"
-        )
-        assert not set(expected).intersection(contract["outer_only_tabs"])
-        manual_keys = [item["key"] for item in contract["inner_manual_tabs"]]
-        if application_name == "ic_test":
-            assert manual_keys == ["delay"]
-            assert "category" not in manual_keys
-            assert "trading_product_filter" not in manual_keys
-            delay = next(item for item in contract["inner_manual_tabs"] if item["key"] == "delay")
-            assert delay["field"] == "ic_lags"
-            assert delay["cardinality"] == "one"
-            assert delay["minimum"] == 0
-            assert delay["item_field"] == "entry_delay_bars"
-            assert delay["item_default"] == 0
-            assert delay["registration_source"] == {
-                "tab": "delay", "field": "ic_lags",
-            }
-        else:
-            assert "delay" not in manual_keys
-            product_filter = next(
-                item for item in contract["inner_manual_tabs"]
-                if item["key"] == "trading_product_filter"
-            )
-            assert product_filter["item_field"] == "productMask"
-            assert product_filter["item_default"] == {}
+    inner = contract["inner_factor_fields"]
+    assert inner["candidate_selection"]["cardinality"] == "many"
+    assert inner["candidate_selection"]["filter_only_when_outer_mounted"] is True
+    assert inner["combination_mode"]["key"] == "factor_combination_mode"
+    assert inner["combination_mode"]["required_when"] == {
+        "min_items": {"factor_candidates": 2},
+    }
+    assert inner["shared_overridable_fields"] == [
+        "factor_role_bindings", "factor_mode", "warmup_mode", "warmup_window",
+    ]
 
-        assert contract["outer_scope_tabs"]["factor"]["selection_fields"] == [
-            "factor_candidates",
-        ]
-        assert contract["factor_scope"]["strategy_selection_field"] == (
-            "factor_candidate_refs"
-        )
-        assert contract["outer_scope_tabs"]["factor"]["scope_fields"] == [
-            "factor_candidates",
-        ]
-        assert contract["factor_candidate_sources"]["inner"] == {
-            "source_when_outer_mounted": "factor_candidates",
-            "selection_mode_when_outer_mounted": "filter",
-            "sources_when_outer_unmounted": [
-                "factor_set_selections", "factor_source_selections",
-            ],
-            "selection_mode_when_outer_unmounted": "build_candidate_pool",
-            "editor": "shared_object_multi_select",
-        }
-        inner_factor = contract["inner_factor_fields"]
-        assert inner_factor["candidate_selection"]["cardinality"] == "many"
-        assert inner_factor["candidate_selection"]["filter_only_when_outer_mounted"] is True
-        assert inner_factor["combination_mode"]["key"] == "factor_combination_mode"
-        assert inner_factor["combination_mode"]["options"] == []
-        assert inner_factor["combination_mode"]["required_when"] == {
-            "min_items": {"factor_candidates": 2},
-        }
-        assert inner_factor["shared_overridable_fields"] == [
-            "factor_role_bindings", "factor_mode", "warmup_mode", "warmup_window",
-        ]
-        scoped = contract["scoped_fields"]
-        assert scoped["factor_candidates"]["outer"]["selection_mode"] == (
-            "build_candidate_pool"
-        )
-        assert scoped["factor_candidates"]["inner"]["selection_mode"] == (
-            "filter_or_build_candidates"
-        )
-        assert scoped["factor_candidates"]["inner"]["source_when_outer_mounted"] == (
-            "outer_candidate_pool"
-        )
-        assert "factor" not in scoped
-        assert scoped["factor_role_bindings"]["outer"]["visible_when"] == {
-            "min_items": {"factor_candidates": 2},
-        }
-        assert scoped["factor_role_bindings"]["inner"]["visible_when"] == {
-            "min_items": {"factor_candidates": 2},
-        }
-        assert scoped["warmup_window"]["inner"]["visible_when"] == {
-            "field_values": {"warmup_mode": ["fixed"]},
-        }
-        for key in ("factor_mode", "warmup_mode", "warmup_window"):
-            assert scoped[key]["inner"]["override_control"] == "direct"
-        assert scoped["product_path_candidates"]["inner"][
-            "source_when_outer_unmounted"
-        ] == "visible_product_group_catalog"
-        assert scoped["category_candidates"]["inner"] == {
-            "source_when_outer_mounted": "outer_category_pool",
-            "source_when_outer_unmounted": "visible_category_catalog",
-            "cardinality": "many",
-            "selection_mode": "filter_or_build_candidates",
-            "filter_only_when_outer_mounted": True,
-            "allow_inline_create_when_outer_unmounted": True,
-            "editable": True,
-        }
-        assert contract["outer_scope_tabs"]["category"]["candidate_kind"] == "category"
-        index = setting_application(application_name).manifest()
-        if "factor" in index["defaults"]:
-            assert index["defaults"]["factor"]["serialization"]["resolution"] == {
-                "kind": "automatic",
-                "source": "factor_candidates",
-                "resolver": "primary_item",
-                "editable": False,
-            }
-        assert "time" in contract["outer_only_tabs"]
-        assert "data_source" in contract["outer_only_tabs"]
-        data_source = setting_application(application_name).manifest()["defaults"]["data_source"]
-        if application_name == "group_test":
-            assert data_source["value_descriptor"]["cardinality"] == "many"
-        else:
-            assert data_source["value"] == "auto"
-            assert data_source["value_descriptor"]["cardinality"] == "one"
-            assert data_source["value_descriptor"]["editor"] == "select"
-        assert contract["candidate_constraints"]["category_candidates"] == {
-            "source_field": "data_source",
-            "mode_field": "data_source_mode",
-            "automatic_mode": "auto",
-            "coverage": "complete_path_coverage",
-            "side": "outer",
-        }
-        assert contract["candidate_constraints"]["product_path_candidates"] == {
-            "source_field": "data_source",
-            "mode_field": "data_source_mode",
-            "automatic_mode": "auto",
-            "coverage": "complete_product_coverage",
-            "side": "outer",
-        }
+    scoped = contract["scoped_fields"]
+    assert scoped["factor_candidates"]["outer"]["selection_mode"] == (
+        "build_candidate_pool"
+    )
+    assert scoped["factor_candidates"]["inner"]["selection_mode"] == (
+        "filter_or_build_candidates"
+    )
+    assert scoped["factor_candidates"]["inner"]["source_when_outer_mounted"] == (
+        "outer_candidate_pool"
+    )
+    assert scoped["factor_role_bindings"]["outer"]["visible_when"] == {
+        "min_items": {"factor_candidates": 2},
+    }
+    assert scoped["factor_role_bindings"]["inner"]["visible_when"] == {
+        "min_items": {"factor_candidates": 2},
+    }
+    assert scoped["warmup_window"]["inner"]["visible_when"] == {
+        "field_values": {"warmup_mode": ["fixed"]},
+    }
+    for key in ("factor_mode", "warmup_mode", "warmup_window"):
+        assert scoped[key]["inner"]["override_control"] == "direct"
+    assert scoped["product_path_candidates"]["inner"][
+        "source_when_outer_unmounted"
+    ] == "visible_product_group_catalog"
+    assert scoped["category_candidates"]["inner"] == {
+        "source_when_outer_mounted": "outer_category_pool",
+        "source_when_outer_unmounted": "visible_category_catalog",
+        "cardinality": "many",
+        "selection_mode": "filter_or_build_candidates",
+        "filter_only_when_outer_mounted": True,
+        "allow_inline_create_when_outer_unmounted": True,
+        "editable": True,
+    }
+    assert contract["outer_scope_tabs"]["category"]["candidate_kind"] == "category"
 
-    ic_manifest = backtest_setting_registry.get("ic_test").manifest()
-    ic_chips = {item["key"]: item for item in ic_manifest["chip_fields"]}
+    assert "time" in contract["outer_only_tabs"]
+    assert "data_source" in contract["outer_only_tabs"]
+    data_source = manifest["defaults"]["data_source"]
+    assert data_source["value"] == "auto"
+    assert data_source["value_descriptor"]["cardinality"] == "one"
+    assert data_source["value_descriptor"]["editor"] == "select"
+    assert contract["candidate_constraints"]["category_candidates"] == {
+        "source_field": "data_source",
+        "mode_field": "data_source_mode",
+        "automatic_mode": "auto",
+        "coverage": "complete_path_coverage",
+        "side": "outer",
+    }
+    assert contract["candidate_constraints"]["product_path_candidates"] == {
+        "source_field": "data_source",
+        "mode_field": "data_source_mode",
+        "automatic_mode": "auto",
+        "coverage": "complete_product_coverage",
+        "side": "outer",
+    }
+
+    ic_chips = {item["key"]: item for item in manifest["chip_fields"]}
     assert ic_chips["configuration_name"] == {
         "key": "configuration_name",
         "label": "配置",

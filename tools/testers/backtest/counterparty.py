@@ -162,10 +162,9 @@ def _remove_default_if(ref: FieldRef, profile_id: str) -> None:
 def apply_counterparty_profile_defaults() -> None:
     """Inject every registered profile's field defaults into each target
     field's own `default_if["counterparty_profile"]` dict, and refresh
-    `EngineModule.counterparty_profile`'s select options. Called once from
-    `register_all_module_settings`, after all profiles have been registered
-    by their source modules -- mirrors
-    `refresh_custom_product_field_definitions`'s timing."""
+    `EngineModule.counterparty_profile`'s select options. Call after all
+    profile modules have registered and before producing compatibility field
+    metadata; repeated calls are safe."""
     for profile in _COUNTERPARTY_PROFILES.values():
         for ref, value in profile.field_defaults.items():
             _inject_default_if(ref, profile.id, value)
