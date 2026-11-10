@@ -38,52 +38,15 @@ def alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):
 
 
 def alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
-    """Keep duration/truncated windows, scoped aggregation and adjustments adapted."""
-    from alpha.factor import (
-        ColumnRef as AlphaColumnRef,
-        CompositeExpr as AlphaCompositeExpr,
-        ConstExpr as AlphaConstExpr,
-        ShiftOp as AlphaShiftOp,
-        WhereOp as AlphaWhereOp,
-        BarSinceExpr as AlphaBarSinceExpr,
-        CategoryBoolRef as AlphaCategoryBoolRef,
-        CrossSectionalExpr as AlphaCrossSectionalExpr,
-        MatchBarDistanceExpr as AlphaMatchBarDistanceExpr,
-        SignalAlign as AlphaSignalAlign,
-    )
-    from alpha.factor.operators.rolling import (
-        RollingOp as AlphaRollingOp,
-        RollingPairOp as AlphaRollingPairOp,
-    )
-    from alpha.factor.scope import GroupByScopeOp as AlphaGroupByScopeOp
+    """Check Alpha's batch support after the host window has been lowered."""
+    from alpha.factor.compiler.inspect import plan_blockers
     from alpha.factor.operators.adjustment import ContinuousAdjustmentExpr
-    from alpha.factor.compiler import RollingDynamicOp as AlphaRollingDynamicOp
-    from alpha.factor.compiler import SessionRollingOp as AlphaSessionRollingOp
-    from alpha.factor.compiler import ProductShiftOp as AlphaProductShiftOp
-    from alpha.factor.compiler import RollingTruncateOp as AlphaRollingTruncateOp
-    from alpha.factor.compiler import ProductValueOp as AlphaProductValueOp
-    from alpha.factor.compiler import IntervalBarsOp as AlphaIntervalBarsOp
-    from alpha.factor.operators.term_structure import TermStructureExpr as AlphaTermStructureExpr
-    from alpha.factor.operators.search.match import MatchValueRef as AlphaMatchValueRef
     from tools.factors.host.scopes.groupby import GroupByScopeOp as HostGroupByScopeOp
     from tools.factors.host.rolling.op import HostRollingOp
-    from tools.factors.host.rolling.windows import (
-        IntervalBarsExpr as HostIntervalBarsExpr,
-        WindowBarsExpr as HostWindowBarsExpr,
-    )
     from tools.factors.host.refs import ConstExpr as HostConstExpr
 
-    supported = (
-        AlphaColumnRef, AlphaConstExpr, AlphaCompositeExpr, AlphaShiftOp,
-        AlphaWhereOp, AlphaRollingOp, AlphaRollingPairOp,
-        AlphaRollingDynamicOp, AlphaSessionRollingOp, AlphaProductShiftOp,
-        AlphaRollingTruncateOp, AlphaProductValueOp, AlphaIntervalBarsOp,
-        AlphaGroupByScopeOp,
-        AlphaCrossSectionalExpr, AlphaSignalAlign, AlphaBarSinceExpr,
-        AlphaMatchBarDistanceExpr, AlphaCategoryBoolRef,
-        AlphaTermStructureExpr, AlphaMatchValueRef,
-        HostIntervalBarsExpr, HostWindowBarsExpr,
-    )
+    if plan_blockers(expression, execution="batch"):
+        return False
     seen: set[int] = set()
 
     def visit(node: Any) -> bool:
@@ -127,12 +90,7 @@ def alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
                     return False
                 if not np.isfinite(quantile) or not 0.0 <= quantile <= 1.0:
                     return False
-        if (
-            not isinstance(node, supported)
-            or isinstance(node, (
-                HostGroupByScopeOp, ContinuousAdjustmentExpr,
-            ))
-        ):
+        if isinstance(node, (HostGroupByScopeOp, ContinuousAdjustmentExpr)):
             return False
         return all(visit(child) for child in expression_children(node))
 
