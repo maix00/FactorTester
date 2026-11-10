@@ -4,4 +4,4 @@ short_description: "审计并维护已授权的 TradeResearch 服务器、容器
 default_prompt: |
   使用 $traderesearch-server-maintenance 诊断并修复当前已授权的服务器维护问题。
   先确认目标与实际请求链路，复用现有实现和部署脚本，记录测试、部署与回退结果。
-  Manager CLI 登录由用户完成；未登录不阻塞本地实现或独立授权的脚本部署。
+  用户已提供凭据并授权代登录时，使用 CUA 完成 App-managed Manager CLI 发起的匹配设备登录；凭据只输入已核验的 Keycloak 页面。否则再请用户完成登录。未登录不阻塞本地实现或独立授权的脚本部署。

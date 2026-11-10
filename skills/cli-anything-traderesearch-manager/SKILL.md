@@ -15,7 +15,9 @@ macOS App 内的入口是 /Applications/TradeResearch.app/Contents/Resources/Tra
 
 ## 登录与身份
 
-完整 Manager URL 各自绑定独立身份会话。需要时使用 traderesearch-manager configure --base-url 配置准确目标，再运行 traderesearch-manager login。当前 App CLI 使用 Keycloak OAuth device authorization；登录后用 traderesearch-manager status --json 核对主体。
+完整 Manager URL 各自绑定独立身份会话。先读取 `configure --help`，当前 App CLI 使用 `traderesearch-manager configure --url <完整 URL>`。`login --no-browser --json` 发起 Keycloak OAuth device authorization，并显示本次请求的设备页和验证码；登录后用 `status --json` 核对主体。不要假设存在用户名/密码 CLI 参数，也不要把密码改成 password grant。
+
+用户已在本会话提供密码并授权代登录时，直接用 CUA 打开本次 CLI 输出的准确设备页；核对设备码、Manager 主机和 Realm 后，在该可信页面输入密码并批准匹配请求。CUA 可用时不要再次要求用户登录或批准。只有设备页无法访问、身份不符或所需权限超出授权时才交还用户。
 
 先验证该完整 URL 的 TLS 信任。若实时证书指纹与已知记录不一致，应先经可信部署或云控制台渠道确认轮换；不要信任从同一未验证连接刚取到的证书，不要关闭 TLS 校验或使用 curl -k。
 
@@ -25,10 +27,7 @@ Manager 或设备页不可达时，核对目标 URL 和网络可达性并报告�
 
 ## 更新本机客户端
 
-TradeResearch App 和随包 CLI 由同一 Sparkle App 更新器发布。检查：
-traderesearch client app-update check --wait 30 --json
-
-只有检查返回 current 才能记录为已是最新；返回 available 后才下载，准备完成后再重启安装。若超时、状态仍为旧 idle，或没有新鲜状态，结果是未确认；不要当作 current，也不要绕过签名手工替换 App。
+TradeResearch App 和随包 CLI 由同一 Sparkle App 更新器发布。运行 `traderesearch client app-update check --wait 30 --json` 后再读 `client app-update status --json`。只有新鲜状态为 `current` 才能记录为已是最新；若 `latest_version` 为空，要明确报告该值为空。返回 `available` 后才下载，准备完成后再重启安装。若超时或状态没有更新，结果是未确认；不要绕过签名手工替换 App。
 
 独立运行时 bundle 另有更新机制。只有活动 receipt 或可执行代码确实落后于所需源码，且存在可信签名 profile 时，才用 traderesearch client update --profile <profile> --dry-run 审查计划，再按授权执行。Skill/文档变更不要求重建大型运行时。
 
