@@ -5,6 +5,7 @@ from tools.testers.backtest.engines.native.strategy_config_builder import (
     apply_strategy_configs,
     build_strategy_configs,
 )
+from tools.testers.backtest.modules.engine import EngineModule
 from tools.testers.backtest.modules.fee import FeeModule
 from tools.testers.backtest.modules.market_data import (
     _required_market_rule_field_names,
@@ -16,6 +17,15 @@ from tools.testers.backtest.modules.trading_rule import TradingRuleModule
 
 
 _GROUP_FIELDS = {"split_count": 5, "group_index": 1}
+
+
+def test_retired_profile_is_absent_while_explicit_fee_sources_remain() -> None:
+    assert "counterparty_profile" not in EngineModule.fields
+    fee_source = FeeModule.fields["transaction_fee_source"]
+    fee_options = {value for value, _label in fee_source.options}
+
+    assert {"exchange", "openctp"} <= fee_options
+    assert "counterparty_profile" not in (fee_source.default_if or {})
 
 
 def test_market_data_fee_source_is_selected_from_explicit_ledger_config() -> None:
