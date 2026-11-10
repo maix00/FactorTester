@@ -17,7 +17,8 @@ from typing import Any, Literal
 
 FeedKind = Literal["bar", "quote", "trade", "l2", "l3"]
 CapacityKind = Literal[
-    "unconstrained", "bar_volume", "recorded_depth", "native_liquidity", "mixed",
+    "unconstrained", "bar_volume", "volume_participation", "recorded_depth",
+    "native_liquidity", "mixed",
 ]
 DailySettlementPolicy = Literal["eligible_products", "disabled"]
 PositionCostBasis = Literal["WEIGHTED_AVERAGE", "FIFO", "LIFO", "HIFO"]
@@ -515,6 +516,7 @@ class CapacityPlan:
     bar_volume_weights_bps: tuple[int, int, int, int] | None
     bar_volume_remainder_to: Literal["open", "high", "low", "close"]
     assumptions: tuple[str, ...]
+    participation_rate: str | None = None
 
     def venue_options(self) -> dict[str, object]:
         """Only options supported by the pinned ``BacktestVenueConfig``."""
@@ -541,6 +543,10 @@ class CapacityPlan:
                     "bar_volume_remainder_to": self.bar_volume_remainder_to,
                 }
                 if self.kind == "bar_volume" else None
+            ),
+            "volume_participation": (
+                {"fill_model": "VolumeParticipationFillModel", "rate": self.participation_rate}
+                if self.kind == "volume_participation" else None
             ),
             "assumptions": list(self.assumptions),
         }
@@ -757,10 +763,18 @@ class FrozenExecutionPlan:
             or venue.get("native_config", {}).get("bar_volume_weights_bps")
             for venue in self.venues
         )
+        volume_participation = any(
+            venue.get("native_config", {}).get("fill_model", {}).get("type")
+            == "volume_participation"
+            for venue in self.venues
+        )
         settlement = self.instrument_execution_policy.daily_settlement_default
         return {
             "next_bar_open_market": "supported",
             "ohlc_bar_volume_allocation": "supported" if bar_volume else "not_requested",
+            "bar_volume_participation_fill_model": (
+                "supported" if volume_participation else "not_requested"
+            ),
             "position_cost_basis_by_instrument": "supported",
             "lot_aware_settlement_basis": "supported",
             "daily_settlement_event_stream": (
@@ -1125,7 +1139,22 @@ def _compile_venue_capacity(
         native = venue["native_config"]
         consumes = bool(native["liquidity_consumption"])
         book_type = str(native["book_type"])
-        if not consumes:
+        fill_model = native["fill_model"]
+        fill_model_type = str(fill_model["type"])
+        participation_rate = fill_model.get("participation_rate")
+        if fill_model_type == "volume_participation":
+            if feed_kind != "bar" or book_type != "L1_MBP" or not native["bar_execution"]:
+                raise UnsupportedExecutionConfig(
+                    f"venues.{venue['name']}.native_config.fill_model.type",
+                    "volume_participation requires L1 OHLC Bar execution",
+                )
+            if consumes:
+                raise UnsupportedExecutionConfig(
+                    f"venues.{venue['name']}.native_config.liquidity_consumption",
+                    "volume_participation already applies shared Bar capacity; a second liquidity-consumption policy would change its limit",
+                )
+            kind = "volume_participation"
+        elif not consumes:
             kind = "unconstrained"
         elif book_type in {"L2_MBP", "L3_MBO"}:
             expected = "l2" if book_type == "L2_MBP" else "l3"
@@ -1147,6 +1176,8 @@ def _compile_venue_capacity(
             "price_protection_points": int(native["price_protection_points"]),
             "bar_volume_weights_bps": native["bar_volume_weights_bps"],
             "bar_volume_remainder_to": native["bar_volume_remainder_to"],
+            "fill_model_type": fill_model_type,
+            "participation_rate": participation_rate,
         })
     kinds = {str(item["capacity_kind"]) for item in details}
     policies = {
@@ -1155,12 +1186,20 @@ def _compile_venue_capacity(
             bool(item["liquidity_consumption"]), int(item["price_protection_points"]),
             tuple(item["bar_volume_weights_bps"] or ()),
             str(item["bar_volume_remainder_to"]),
+            str(item["fill_model_type"])
+            if item["capacity_kind"] == "volume_participation" else "",
+            str(item["participation_rate"])
+            if item["capacity_kind"] == "volume_participation" else "",
         )
         for item in details
     }
     single_kind = next(iter(kinds)) if len(kinds) == 1 and len(policies) == 1 else "mixed"
     first = details[0]
     weights = first["bar_volume_weights_bps"] if single_kind == "bar_volume" else None
+    participation_rate = (
+        str(first["participation_rate"])
+        if single_kind == "volume_participation" else None
+    )
     summary = CapacityPlan(
         kind=single_kind, feed_kind=feed_kind,
         liquidity_consumption=any(bool(item["liquidity_consumption"]) for item in details),
@@ -1168,6 +1207,7 @@ def _compile_venue_capacity(
         bar_volume_weights_bps=(tuple(weights) if weights is not None else None),
         bar_volume_remainder_to=str(first["bar_volume_remainder_to"]),
         assumptions=("Per-Venue Nautilus matching and liquidity parameters are authoritative.",),
+        participation_rate=participation_rate,
     )
     return summary, tuple(details)
 

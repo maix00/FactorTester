@@ -102,6 +102,44 @@ def test_frozen_runspec_uses_nautilus_venue_parameter_names():
     ]
 
 
+def test_frozen_plan_records_per_bar_volume_participation_fill_model():
+    settings = _minimal_frozen(venues=[{
+        "name": "CFFEX", "account_type": "MARGIN", "oms_type": "NETTING",
+        "starting_balances": ["1000000 CNY"], "base_currency": "CNY",
+        "native_config": {
+            "fill_model": {"type": "volume_participation", "participation_rate": 0.25},
+            "fee_model": {"type": "zero"},
+        },
+    }])
+    plan = compile_frozen_execution_plan(
+        settings, feed_kind="bar",
+        adapter_capabilities=frozenset({"native_bar_open_market_orders", "daily_settlement"}),
+    )
+    manifest = plan.manifest()
+    assert manifest["capacity"]["capacity_kind"] == "volume_participation"
+    assert manifest["capacity"]["volume_participation"] == {
+        "fill_model": "VolumeParticipationFillModel", "rate": "0.25",
+    }
+    assert manifest["venues"][0]["native_config"]["fill_model"]["type"] == "volume_participation"
+
+
+def test_volume_participation_requires_l1_bar_input():
+    settings = _minimal_frozen(venues=[{
+        "name": "CFFEX", "account_type": "MARGIN", "oms_type": "NETTING",
+        "starting_balances": ["1000000 CNY"], "base_currency": "CNY",
+        "native_config": {
+            "book_type": "L2_MBP",
+            "fill_model": {"type": "volume_participation", "participation_rate": 0.25},
+            "fee_model": {"type": "zero"},
+        },
+    }])
+    with pytest.raises(UnsupportedExecutionConfig, match="L1 OHLC Bar"):
+        compile_frozen_execution_plan(
+            settings, feed_kind="bar",
+            adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+        )
+
+
 @pytest.mark.parametrize("allocation", [
     {"bar_volume_weights_bps": [25, 25, 25], "bar_volume_remainder_to": "close"},
     {"bar_volume_weights_bps": [2_500, 2_500, 2_500, 2_499], "bar_volume_remainder_to": "close"},

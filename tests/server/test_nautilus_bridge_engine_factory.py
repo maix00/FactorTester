@@ -13,7 +13,11 @@ from server.services.nautilus_bridge.config import (
     compile_frozen_execution_plan,
     freeze_instrument_execution_policy,
 )
-from server.services.nautilus_bridge.engine_factory import add_data_batch, build_backtest_engine
+from server.services.nautilus_bridge.engine_factory import (
+    _fill_model,
+    add_data_batch,
+    build_backtest_engine,
+)
 
 
 def _plan():
@@ -104,6 +108,7 @@ def _install_nautilus_fakes(monkeypatch):
         "PerContractFeeModel", "ProbabilisticFillModel", "ProbabilityPriceFeeModel",
         "SizeAwareFillModel", "StaticLatencyModel", "ThreeTierFillModel",
         "TieredNotionalOptionFeeModel", "TwoTierFillModel", "VolumeSensitiveFillModel",
+        "VolumeParticipationFillModel",
     )
     for name in execution_names:
         setattr(execution, name, lambda *args, _name=name, **kwargs: (_name, args, kwargs))
@@ -208,3 +213,11 @@ def test_data_batch_is_added_once_to_the_single_engine():
     add_data_batch(engine, batch)
     assert engine.received[0][0] is batch
     assert engine.received[0][1] == {"client_id": None, "validate": True, "sort": False}
+
+
+def test_factory_builds_native_volume_participation_fill_model():
+    model = _fill_model({
+        "type": "volume_participation", "participation_rate": 0.25,
+        "prob_fill_on_limit": 0.9, "prob_slippage": 0.1, "random_seed": 17,
+    }, VolumeParticipationFillModel=lambda *args: args)
+    assert model == (0.25, 0.9, 0.1, 17)

@@ -142,6 +142,7 @@ def build_backtest_engine(
         ThreeTierFillModel,
         TieredNotionalOptionFeeModel,
         TwoTierFillModel,
+        VolumeParticipationFillModel,
     )
     from nautilus_trader.model import (
         AccountType,
@@ -209,6 +210,7 @@ def build_backtest_engine(
                     SizeAwareFillModel=SizeAwareFillModel,
                     CompetitionAwareFillModel=CompetitionAwareFillModel,
                     MarketHoursFillModel=MarketHoursFillModel,
+                    VolumeParticipationFillModel=VolumeParticipationFillModel,
                 ),
                 fee_model=_venue_fee_model(
                     plan, config, fee_models_by_venue, Money,
@@ -398,6 +400,7 @@ def _fill_model(config: Mapping[str, Any], **constructors: Any) -> Any:
         "size_aware": "SizeAwareFillModel",
         "competition_aware": "CompetitionAwareFillModel",
         "market_hours": "MarketHoursFillModel",
+        "volume_participation": "VolumeParticipationFillModel",
     }.get(model_type)
     constructor = constructors.get(class_name)
     if constructor is None:
@@ -411,6 +414,8 @@ def _fill_model(config: Mapping[str, Any], **constructors: Any) -> Any:
     )
     if model_type == "competition_aware":
         return constructor(*args, liquidity_factor=float(config["liquidity_factor"]))
+    if model_type == "volume_participation":
+        return constructor(float(config["participation_rate"]), *args)
     return constructor(*args)
 
 
