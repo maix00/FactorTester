@@ -13,6 +13,7 @@ CACHE_LIMIT_GB="${NAUTILUS_HOST_CACHE_MAX_GB:-3}"
 CACHE_TOLERANCE_KB="${NAUTILUS_HOST_CACHE_TOLERANCE_KB:-64}"
 RSS_LIMIT_GB="${NAUTILUS_BUILD_RSS_MAX_GB:-3}"
 DISK_RESERVE_MB="${NAUTILUS_BUILD_DISK_RESERVE_MB:-256}"
+DISK_MONITOR_GUARD_KB=$((64 * 1024))
 MONITOR_INTERVAL_MS="${NAUTILUS_BUILD_MONITOR_INTERVAL_MS:-250}"
 MATURIN_SKIP_INSTALL="${NAUTILUS_MATURIN_SKIP_INSTALL:-1}"
 
@@ -178,11 +179,11 @@ CACHE_LIMIT_KB=$(( CACHE_LIMIT_GB * 1024 * 1024 + CACHE_TOLERANCE_KB ))
 RSS_LIMIT_KB=$(( RSS_LIMIT_GB * 1024 * 1024 ))
 DISK_RESERVE_KB=$(( DISK_RESERVE_MB * 1024 ))
 RSS_RESERVE_KB=$(( 64 * 1024 ))
-(( CACHE_LIMIT_KB > DISK_RESERVE_KB && RSS_LIMIT_KB > RSS_RESERVE_KB )) || {
-  echo "resource limits must exceed the configured disk reserve and 64 MiB RSS reserve" >&2
+(( CACHE_LIMIT_KB > DISK_RESERVE_KB + DISK_MONITOR_GUARD_KB && RSS_LIMIT_KB > RSS_RESERVE_KB )) || {
+  echo "resource limits must exceed the configured disk reserve, 64 MiB monitor guard, and 64 MiB RSS reserve" >&2
   exit 2
 }
-CACHE_STOP_LIMIT_KB=$(( CACHE_LIMIT_KB - DISK_RESERVE_KB ))
+CACHE_STOP_LIMIT_KB=$(( CACHE_LIMIT_KB - DISK_RESERVE_KB - DISK_MONITOR_GUARD_KB ))
 RSS_STOP_LIMIT_KB=$(( RSS_LIMIT_KB - RSS_RESERVE_KB ))
 if (( $(host_cache_kb) > CACHE_LIMIT_KB )); then
   echo "Cargo target already exceeds the ${CACHE_LIMIT_GB} GiB cache budget: ${HOST_TARGET}" >&2
@@ -208,9 +209,9 @@ for candidate in \
   fi
 done
 INITIAL_CACHE_KB="$(host_cache_kb)"
-REQUIRED_HEADROOM_KB=$(( LINK_OUTPUT_RESERVE_KB + DISK_RESERVE_KB * 1024 ))
+REQUIRED_HEADROOM_KB=$(( LINK_OUTPUT_RESERVE_KB + DISK_RESERVE_KB + DISK_MONITOR_GUARD_KB ))
 if (( INITIAL_CACHE_KB + REQUIRED_HEADROOM_KB > CACHE_LIMIT_KB )); then
-  echo "Insufficient bounded build headroom: Cargo target is ${INITIAL_CACHE_KB} KiB and relinking may need ${LINK_OUTPUT_RESERVE_KB} KiB plus ${DISK_RESERVE_MB} MiB reserve (budget ${CACHE_LIMIT_GB} GiB). No build was started; prune only owned rebuildable cache or use another builder." >&2
+  echo "Insufficient bounded build headroom: Cargo target is ${INITIAL_CACHE_KB} KiB and relinking may need ${LINK_OUTPUT_RESERVE_KB} KiB, ${DISK_RESERVE_MB} MiB reserve, and a 64 MiB monitor guard (budget ${CACHE_LIMIT_GB} GiB). No build was started; prune only owned rebuildable cache or use another builder." >&2
   exit 2
 fi
 
@@ -321,7 +322,7 @@ while process.poll() is None:
     if rss_kb is not None:
         peak_rss_kb = max(peak_rss_kb, rss_kb)
     if disk_kb is not None and disk_kb > disk_stop_kb:
-        stop_reason = f"Cargo target reached {disk_kb} KiB; stopping with the configured disk reserve below the cap."
+        stop_reason = f"Cargo target reached {disk_kb} KiB; stopping with the configured reserve and monitor guard below the cap."
     elif rss_kb is not None and rss_kb > rss_stop_kb:
         stop_reason = f"Build process-tree RSS sum reached {rss_kb} KiB; stopping with a 64 MiB margin below the configured cap."
     if stop_reason:
