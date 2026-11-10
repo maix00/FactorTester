@@ -396,6 +396,32 @@ def test_public_factor_templates_are_a_distinct_read_only_library_scope() -> Non
     assert group["family_revision_ref"].endswith(":4")
 
 
+def test_current_group_template_policy_schema_matches_strategy_contract() -> None:
+    from server.services.factor_strategy_templates import factor_strategy_catalog
+    from tools.strategies.parameter_contract import (
+        registered_default_value,
+        registered_option_values,
+    )
+
+    group = next(
+        item for item in factor_strategy_catalog()["items"]
+        if item["kind"] == "cross_sectional_group"
+    )
+    parameters = {item["key"]: item for item in group["parameters"]}
+    for key in (
+        "position_policy",
+        "rebalance_trigger",
+        "allocation_policy",
+        "sizing_transform",
+        "volatility_warmup",
+        "quantity_rounding_policy",
+    ):
+        assert parameters[key]["default"] == registered_default_value(key)
+        assert set(parameters[key]["values"]) == set(
+            registered_option_values(key)
+        )
+
+
 def test_group_strategy_binding_freezes_family_schema_and_required_product_group() -> None:
     from server.services.factor_strategy_templates import normalize_factor_strategy_binding
 
