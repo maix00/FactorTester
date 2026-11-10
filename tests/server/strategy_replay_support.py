@@ -5,6 +5,64 @@ from server.services.nautilus_bridge.replay.strategy import (
 )
 
 
+def sizing_execution_plan(
+    capital,
+    strategy_ids,
+    *,
+    factor_mode="incremental",
+    oms_type="HEDGING",
+    data_source_ref="local:T-TL-sizing-fixture",
+    source_version="sha256:" + "1" * 64,
+    start_utc="2024-01-01T00:00:00Z",
+    end_utc="2025-01-01T00:00:00Z",
+):
+    """Freeze the minimal venue/account contract needed for native orders."""
+    from server.services.nautilus_bridge.config import (
+        compile_frozen_execution_plan,
+        freeze_instrument_execution_policy,
+    )
+
+    amount = str(capital)
+    return compile_frozen_execution_plan(
+        {
+            "factor_mode": factor_mode,
+            # Small local catalogs exercise the adapter contract only; formal
+            # Runs still require the Alpha-derived history window.
+            "factor_warmup": {"mode": "disabled", "diagnostic_only": True},
+            "data_source_ref": data_source_ref,
+            "source_version": source_version,
+            "product_scope_refs": ["product-group:all"],
+            "instrument_execution_policy": freeze_instrument_execution_policy(
+                preset="basic",
+            ).manifest(),
+            "start_utc": start_utc,
+            "end_utc": end_utc,
+            "bar_end_timestamps": True,
+            "execution_price_basis": "open",
+            "execution_timing": "next_bar_open",
+            "fee_mode": "zero",
+            "initial_capital_major": amount,
+            "base_currency": "CNY",
+            "account_model": "one_account_per_venue",
+            "execution_model": "one_backtest_engine_per_run",
+            "shared_market_data": True,
+            "venues": [{
+                "name": "CFFEX", "account_type": "MARGIN", "oms_type": oms_type,
+                "starting_balances": [f"{amount} CNY"], "base_currency": "CNY",
+            }],
+            "strategy_venue_bindings": [
+                {
+                    "strategy_id": identity, "venue_ids": ["CFFEX"],
+                    "product_scope_refs": ["product-group:all"],
+                }
+                for identity in strategy_ids
+            ],
+        },
+        feed_kind="bar",
+        adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+    )
+
+
 def run_strategy_family_replay(
     *, inputs, factor_bindings, factor_refs, family, output_dir,
     max_bars=8, max_total_bars=None, execution_plan=None,
