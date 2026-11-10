@@ -16,9 +16,7 @@ from alpha.factor import (
 
 from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_bridge_backtest_runner import ROOT, _real_catalog
-from server.services.nautilus_bridge.replay.strategy import (
-    run_strategy_family_replay,
-)
+from tests.server.strategy_replay_support import run_strategy_family_replay
 from server.services.nautilus_bridge.replay.family_policy import _family_rule
 from server.services.nautilus_bridge.replay.factor_plan import (
     _native_signal_bar_inputs,

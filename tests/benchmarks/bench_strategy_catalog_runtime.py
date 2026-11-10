@@ -13,10 +13,10 @@ import resource
 import sys
 import time
 
-from server.services.nautilus_bridge.replay import strategy as strategy_replay
 from server.services.nautilus_bridge.backtest_runner import (
     ReplayInput,
 )
+from tests.server.strategy_replay_support import run_strategy_family_replay
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 from tools.factors.host.columns import CLOSE
 
@@ -34,7 +34,7 @@ def main():
         receipt = json.loads((folder / "factor_tester_catalog_receipt.json").read_text())
         inputs[row["product"]] = ReplayInput(folder, receipt["contract_uid"])
     started = time.perf_counter()
-    result = strategy_replay.run_strategy_family_replay(
+    result = run_strategy_family_replay(
         inputs=inputs, factor_bindings={"signal": CLOSE.rolling(20).semantics(min_periods=1).mean()},
         factor_refs={"signal": "factor:v2:" + "a" * 43},
         family=CrossSectionalGroup(2, 1), output_dir=args.output_dir / "reports",
