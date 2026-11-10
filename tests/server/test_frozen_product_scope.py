@@ -192,6 +192,53 @@ def test_embedded_product_scope_does_not_reopen_mutable_catalog(monkeypatch) -> 
     ] == ["Product/A"]
 
 
+def test_freeze_product_scope_consumes_react_inline_paths_from_test_inputs() -> None:
+    selection_ref = "inline:factor-evaluation-scope"
+    configuration = {
+        "payload": {
+            "shared": {
+                "product_selections": {
+                    selection_ref: {
+                        "id": selection_ref,
+                        "product_path_selection_id": selection_ref,
+                        "paths": ["Product/A"],
+                        "selected_paths": ["Product/A"],
+                        "source_type": "manual_selection",
+                        "source_key": selection_ref,
+                    },
+                },
+            },
+            "analyses": {
+                "factor_evaluation": {
+                    "product_path_selection_id": selection_ref,
+                    "execution": {"settings": {
+                        "product_path_selection_id": selection_ref,
+                    }},
+                },
+            },
+            "ui": {},
+        },
+    }
+
+    frozen = freeze_product_scope(
+        configuration,
+        owner="alice",
+        analyses=["factor_evaluation"],
+        known_product_refs=frozenset({"Product/A"}),
+    )
+
+    payload = frozen["payload"]
+    assert payload["shared"]["product_selections"][selection_ref]["paths"] == [
+        "Product/A",
+    ]
+    assert payload["analyses"]["factor_evaluation"]["execution"]["settings"][
+        "product_path_selection_id"
+    ] == selection_ref
+    # The root copy participates in freeze, then is compacted because the
+    # runner's canonical field remains under execution.settings.
+    assert "product_path_selection_id" not in payload["analyses"]["factor_evaluation"]
+
+
 def test_catalog_product_group_is_resolved_authoritatively_by_owner(monkeypatch) -> None:
     configuration = {
         "payload": {
