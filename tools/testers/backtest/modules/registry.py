@@ -12,11 +12,9 @@ package and are not exposed through the execution registry.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
 from typing import Any
 
 from tools.data.modules.registry import ModuleRegistry
-from tools.testers.field_spec import RuntimeRole
 
 from .base import ExecutableModule
 from .engine import EngineModule
@@ -29,7 +27,7 @@ from .volume_capacity import VolumeCapacityMode
 from .margin import MarginModule
 from .margin_budget import MarginBudgetModule
 from .order_execution import OrderExecutionModule
-from .custom_product import CustomProductModule, refresh_custom_product_field_definitions
+from .custom_product import CustomProductModule
 from .order_construct import OrderConstructModule
 from .cash_rescale import LedgerCashConstraintModule
 from .ledger_module import LedgerModule
@@ -91,113 +89,6 @@ _ALL_MODULE_CLASSES: tuple[type[ExecutableModule], ...] = (
     EquityCurveModule,
     RiskMetricsModule,
 )
-
-
-def _module_class_by_key() -> dict[str, type[ExecutableModule]]:
-    result: dict[str, type[ExecutableModule]] = {}
-    for cls in _ALL_MODULE_CLASSES:
-        if not cls.key:
-            raise ValueError(f"{cls.__name__} must define a non-empty `key`")
-        if cls.key in result:
-            raise ValueError(f"duplicate module key: {cls.key}")
-        result[cls.key] = cls
-    return result
-
-
-# ── Settings registration (standalone — import-safe) ──────────────
-
-def register_module_field_settings(
-    app: Any,
-    module_classes: Iterable[type[ExecutableModule]],
-    *,
-    setting_module_keys: Mapping[type[ExecutableModule], str] | None = None,
-    tab_keys: Mapping[type[ExecutableModule], str] | None = None,
-    scope_policy_overrides: Mapping[str, str] | None = None,
-    add_missing_modules: bool = True,
-) -> None:
-    """Register an application's settings from executable module fields.
-
-    `FieldDefinition` is the single field-schema source. Applications may
-    retain their own high-level SettingModules/tabs, but must not duplicate a
-    module field merely to change where it is mounted.
-    """
-    from tools.testers.settings.contracts import (
-        ScopePolicy,
-        SettingDefinition,
-        SettingModule,
-        SettingOption,
-        TabMountPoint,
-    )
-    setting_module_keys = setting_module_keys or {}
-    tab_keys = tab_keys or {}
-    scope_policy_overrides = scope_policy_overrides or {}
-    _SCOPE_MAP = {p.value: p for p in ScopePolicy}
-    for cls in sorted(module_classes, key=lambda c: getattr(c, "order", 0)):
-        setting_module_key = setting_module_keys.get(cls, cls.key)
-        if add_missing_modules and getattr(cls, "fields", None) and setting_module_key not in app.modules:
-            app.register_module(SettingModule(
-                key=setting_module_key, label=getattr(cls, "label", cls.key), layer="backtest",
-                order=getattr(cls, "order", 100),
-            ))
-        for field_name, fd in getattr(cls, "fields", {}).items():
-            if not fd.public:
-                continue
-            if field_name in app.settings:
-                continue
-            scope = _SCOPE_MAP.get(
-                scope_policy_overrides.get(field_name, fd.scope_policy),
-                ScopePolicy.OVERRIDABLE,
-            )
-            options = tuple(SettingOption(str(o[0]), str(o[1])) for o in fd.options)
-            tab_defaults = tuple(
-                TabMountPoint(value) for value in fd.tab_default_mount_points
-            )
-            app.register_setting(SettingDefinition(
-                key=field_name,
-                label=fd.label or field_name,
-                tab=tab_keys.get(cls, fd.tab or cls.key),
-                editor=fd.editor or "text",
-                default=fd.default,
-                module=setting_module_key,
-                scope_policy=scope,
-                options=options,
-                minimum=fd.minimum,
-                maximum=fd.maximum,
-                step=fd.step,
-                chip_template=fd.chip_template or None,
-                info_overlay=fd.info_overlay,
-                instance_class=fd.instance_class,
-                help_text=fd.help_text,
-                serialization=dict(fd.serialization or {}),
-                visible_if=dict(fd.visible_if or {}),
-                editable_if=dict(fd.editable_if or {}),
-                default_if={
-                    key: dict(values)
-                    for key, values in (fd.default_if or {}).items()
-                },
-                tab_label=fd.tab_label,
-                tab_order=fd.tab_order,
-                tab_layout_template=fd.tab_layout_template,
-                tab_default_mount_points=tab_defaults,
-                tab_summary_template=fd.tab_summary_template,
-                tab_summary_keys=fd.tab_summary_keys,
-                tab_content_adapter=fd.tab_content_adapter,
-                tab_content_options=dict(fd.tab_content_options or {}),
-                adapter_managed=fd.adapter_managed,
-                show_chip=fd.show_chip,
-                execution_policy=fd.execution_policy,
-                value_descriptor=fd.descriptor_for(field_name),
-                runtime_role=fd.field_spec(field_name, owner=cls.key).runtime,
-            ))
-
-
-def register_all_module_settings(app: Any) -> None:
-    """Register every executable module's public fields for group_test."""
-    from tools.testers.backtest.counterparty import apply_counterparty_profile_defaults
-
-    refresh_custom_product_field_definitions()
-    apply_counterparty_profile_defaults()
-    register_module_field_settings(app, _ALL_MODULE_CLASSES)
 
 
 # ── GroupTestModuleRegistry ───────────────────────────────────────

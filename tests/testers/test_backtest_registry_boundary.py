@@ -4,6 +4,11 @@ from tools.testers.backtest.modules import (
     GroupTestModuleRegistry,
     LongShortModuleRegistry,
 )
+from tools.testers.backtest.modules import registry as module_registry
+from tools.testers.backtest.settings.module_fields import (
+    register_all_module_settings,
+    register_module_field_settings,
+)
 
 
 def test_strategy_registries_only_expose_shared_module_and_strategy_apis():
@@ -37,3 +42,10 @@ def test_group_and_long_short_strategy_normalization_remains_available():
     assert long_short["strategy_id"] == "long-short:1"
     assert long_short["display_name"] == "Long / Short"
     assert long_short["strategy_kind"] == "long_short"
+
+
+def test_setting_projection_is_owned_by_the_settings_package():
+    assert callable(register_all_module_settings)
+    assert callable(register_module_field_settings)
+    assert not hasattr(module_registry, "register_all_module_settings")
+    assert not hasattr(module_registry, "register_module_field_settings")

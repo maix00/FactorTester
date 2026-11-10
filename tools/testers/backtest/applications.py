@@ -23,10 +23,10 @@ def group_test_settings() -> ApplicationSettings:
     """
     app = ApplicationSettings("group_test")
     from tools.testers.backtest.settings import register_group_test_settings
+    from tools.testers.backtest.settings.module_fields import register_all_module_settings
     register_group_test_settings(app)
     from tools.testers.settings.strategy_editor import register_strategy_editor_contract
     register_strategy_editor_contract(app)
-    from tools.testers.backtest.modules.registry import register_all_module_settings
     register_all_module_settings(app)
     register_run_fields(app, backtest=True)
     app.set_default_mounted_tabs(
