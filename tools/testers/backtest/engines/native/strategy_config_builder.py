@@ -48,7 +48,6 @@ _TERM_STRUCTURE_FLOWS = {
     "handle_rollover_notice",
 }
 _GROUP_STRATEGY_FLOWS = {"group_quantile_membership"}
-_THRESHOLD_STRATEGY_FLOWS = {"threshold_signal_target"}
 _LONG_SHORT_STRATEGY_FLOWS = {"compose_long_short_target"}
 _TERM_CARRY_STRATEGY_FLOWS = {"term_carry_target"}
 _STRATEGY_RUNTIME_FLOWS = {
@@ -138,11 +137,15 @@ def _resolve_active_flow_names(resolved_settings: Mapping[str, Any]) -> frozense
     if not (uses_dmtm or uses_margin_notice):
         excluded |= _LEDGER_LOOKUP_FLOWS
     strategy_kind = _strategy_intent_mode(resolved_settings)
+    if strategy_kind == "threshold":
+        raise ValueError(
+            "threshold strategies have migrated to the Nautilus bridge; "
+            "legacy Python backtest execution is retired"
+        )
     if strategy_kind == "custom":
         excluded |= _FACTOR_MODE_FLOWS | _LIVE_FACTOR_SUPPORT_FLOWS
         excluded |= (
             _GROUP_STRATEGY_FLOWS
-            | _THRESHOLD_STRATEGY_FLOWS
             | _LONG_SHORT_STRATEGY_FLOWS
             | _TERM_CARRY_STRATEGY_FLOWS
             | {"precompute_strategy_intents"}
@@ -155,25 +158,16 @@ def _resolve_active_flow_names(resolved_settings: Mapping[str, Any]) -> frozense
     elif strategy_kind == "long_short":
         excluded |= (
             _GROUP_STRATEGY_FLOWS
-            | _THRESHOLD_STRATEGY_FLOWS
             | _TERM_CARRY_STRATEGY_FLOWS
         )
     elif strategy_kind == "term_carry":
         excluded |= (
             _GROUP_STRATEGY_FLOWS
-            | _THRESHOLD_STRATEGY_FLOWS
             | _LONG_SHORT_STRATEGY_FLOWS
-        )
-    elif strategy_kind == "threshold":
-        excluded |= (
-            _GROUP_STRATEGY_FLOWS
-            | _LONG_SHORT_STRATEGY_FLOWS
-            | _TERM_CARRY_STRATEGY_FLOWS
         )
     else:
         excluded |= (
-            _THRESHOLD_STRATEGY_FLOWS
-            | _LONG_SHORT_STRATEGY_FLOWS
+            _LONG_SHORT_STRATEGY_FLOWS
             | _TERM_CARRY_STRATEGY_FLOWS
         )
     if strategy_kind != "custom":

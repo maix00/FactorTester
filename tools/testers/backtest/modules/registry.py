@@ -50,7 +50,6 @@ from .factor_signal import FactorSignalModule
 from .target import TargetStrategyModule
 from .strategy_hooks import StrategyRuntime
 from .group_membership import GroupMembershipModule
-from .threshold_signal import ThresholdSignalModule
 from .long_short import LongShortCompositionModule
 from .term_carry import TermCarryStrategyModule
 from .order_flow import OrderFlowModule
@@ -80,7 +79,6 @@ _ALL_MODULE_CLASSES: tuple[type[ExecutableModule], ...] = (
     FactorSignalModule,
     TargetStrategyModule,
     GroupMembershipModule,
-    ThresholdSignalModule,
     LongShortCompositionModule,
     TermCarryStrategyModule,
     FeeModule,
