@@ -549,3 +549,10 @@ TradeResearch 只按原文复制，不再维护 `tools.factors._types` 的 Facto
 持续与 Alpha/Nautilus 增量 Rust 执行分开。宿主 `TradeResearchFactorExpr.evaluate()` 仍是一个
 显式的历史计划接口，计划不支持的表达式会报错，不执行 Python 算子回退。对应测试覆盖了绕开
 递归入口的 Rust 计划输出，以及直接因子求值时 Bundle 来源列的真实解析。
+
+同日：阈值分位策略的真实 Nautilus 集成回放扩展到本机 T2403/TL2406 连续分钟样本的
+64 根窗口。独立测试 oracle 从 Rust 因子时间戳轨迹重算线性插值分位、包含式 cutoff 和
+entry/exit hysteresis，并逐笔核对单边目标对应的订单与成交方向；双边同时成立而净权重为零的
+订单方向不由该 membership oracle 推断。预计算与增量两种模式的因子轨迹和完整成交报告一致，
+聚焦测试通过。此证据补上了实际 Nautilus 撮合链路的窄范围策略语义核验，但不代替原历史
+T/TL Job 的冻结因子、成本与报告对照，也不代表整套旧回测实现已满足删除条件。
