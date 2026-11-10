@@ -12,7 +12,7 @@ from tools.testers.backtest.engines.native.order import (
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
 from tools.testers.backtest.engines.native.state import BacktestRunState
 from tools.strategies.actor import Strategy
-from tools.testers.backtest.modules.group.execution import schedule_order_execution
+from tools.testers.backtest.modules.order_lifecycle.dispatch import schedule_order_execution
 from tools.testers.backtest.modules.group_membership import GroupMembershipModule
 from tools.testers.backtest.modules.order_construct import OrderConstructModule
 from tools.testers.backtest.modules.order_execution import OrderExecutionModule
@@ -29,7 +29,7 @@ def test_scheduler_reclassifies_close_today_before_deferred_order_event():
     product = Product(name="P", point_value=1, currency="CNY")
     state = BacktestRunState(strategy_configs={
         strategy: StrategyConfig(strategy=strategy, field_values={
-            GroupMembershipModule.execution_timing: "next_bar",
+            OrderExecutionModule.execution_timing: "next_bar",
             OrderExecutionModule.execution_price_basis: "open",
         }),
     })

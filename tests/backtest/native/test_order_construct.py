@@ -12,7 +12,7 @@ from tools.testers.backtest.engines.native.position import ProductPosition
 from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
 from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.group_membership import GroupMembershipModule
-from tools.testers.backtest.modules.group_membership import _resolve_execution_schedule
+from tools.testers.backtest.modules.order_lifecycle.dispatch import resolve_execution_schedule as _resolve_execution_schedule
 from tools.testers.backtest.modules.ledger_module import LedgerModule
 from tools.testers.backtest.modules.market_data import MarketDataModule
 from tools.testers.backtest.modules.order_construct import OrderConstructModule, _basic_size_order, _construct_orders

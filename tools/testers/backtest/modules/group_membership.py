@@ -7,12 +7,9 @@ from typing import Any, ClassVar
 from tools.testers.backtest.engines.native.events import EventKind
 from tools.testers.backtest.engines.native.fields import FieldRef
 from tools.testers.backtest.engines.native.flow import Flow, Phase
-from tools.testers.backtest.modules.engine import EngineModule
 from tools.testers.backtest.modules.factor import FactorModule
 from tools.testers.backtest.modules.factor_signal import FactorSignalModule
 from tools.testers.backtest.modules.market_data import MarketDataModule
-from tools.testers.backtest.modules.order_construct import OrderConstructModule
-from tools.testers.backtest.modules.order_execution import OrderExecutionModule
 from tools.testers.backtest.modules.target import (
     TargetStrategyModule,
     _generate_strategy_intents,
@@ -21,11 +18,6 @@ from tools.testers.backtest.modules.target import (
 from tools.testers.backtest.modules.group.allocation import (
     allocate_weights as _allocate_weights,
     rolling_volatility_table as _rolling_volatility_table,
-)
-from tools.testers.backtest.modules.group.execution import (
-    resolve_execution_schedule as _resolve_execution_schedule,
-    resolve_execution_timestamp as _resolve_execution_timestamp,
-    schedule_order_execution as _schedule_order_execution,
 )
 from tools.testers.backtest.modules.group.policy import GroupMembershipIntentPolicy
 from tools.testers.backtest.modules.group.precompute.coordinator import (
@@ -55,9 +47,6 @@ class GroupMembershipModule(TargetStrategyModule):
     split_count: ClassVar[FieldRef[int]] = FieldRef("split_count")
     group_index: ClassVar[FieldRef[int]] = FieldRef("group_index")
     target_weights: ClassVar[FieldRef[Any]] = TargetStrategyModule.target_weights
-    execution_timing: ClassVar[FieldRef[str]] = FieldRef("execution_timing")
-    execution_delay_bars: ClassVar[FieldRef[int]] = FieldRef("execution_delay_bars")
-    dispatched_order_events: ClassVar[FieldRef[Any]] = FieldRef("dispatched_order_events")
     position_policy: ClassVar[FieldRef[str]] = FieldRef("position_policy")
     rebalance_trigger: ClassVar[FieldRef[str]] = FieldRef("rebalance_trigger")
     allocation_policy: ClassVar[FieldRef[str]] = FieldRef("allocation_policy")
@@ -92,26 +81,7 @@ class GroupMembershipModule(TargetStrategyModule):
             state, ctx, expected_kind="group",
         ),
     )
-    schedule_order_execution: ClassVar[Flow] = Flow(
-        "schedule_order_execution",
-        inputs=(
-            OrderConstructModule.orders, execution_timing, execution_delay_bars,
-            OrderExecutionModule.execution_price_basis,
-            EngineModule.engine_mode, EngineModule.bar_open_visibility_delay,
-            MarketDataModule.required_frequency, MarketDataModule.price_tables,
-        ),
-        outputs=(dispatched_order_events,),
-        phase=Phase.PER_EVENT,
-        event_kind=EventKind.SIGNAL,
-        order=40,
-        after=(OrderConstructModule.construct_orders,),
-        description="登记订单执行事件",
-        compute=lambda state, ctx: _schedule_order_execution(state, ctx),
-    )
-    flows: ClassVar[tuple[Flow, ...]] = (
-        group_quantile_membership,
-        schedule_order_execution,
-    )
+    flows: ClassVar[tuple[Flow, ...]] = (group_quantile_membership,)
 
 
 register_strategy_intent_policy("group", GroupMembershipIntentPolicy())

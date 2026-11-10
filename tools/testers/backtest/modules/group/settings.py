@@ -19,16 +19,6 @@ def group_policy_fields() -> dict[str, FieldDefinition]:
             editor="number", tab="group_strategy", chip_template="分组: {value}",
             tab_label="分组数量", tab_order=90, scope_policy="group_only", display_offset=1,
         ),
-        "execution_timing": FieldDefinition(
-            public=False, label="成交时机", default="next_bar", editor="select", tab="order",
-            options=(("next_bar", "下一 bar 开盘成交"),), chip_template="成交时机: {value}",
-            tab_label="订单执行", tab_order=120,
-        ),
-        "execution_delay_bars": FieldDefinition(
-            public=False, label="延迟", default=1, editor="number", tab="order",
-            visible_if={"execution_timing": ("next_bar",)}, chip_template="延迟: {value}bar",
-            tab_label="订单执行", tab_order=120,
-        ),
         "position_policy": FieldDefinition(
             public=True, label="持仓", default=STRATEGY_PARAMETER_DEFAULTS["position_policy"], editor="select",
             tab="position_policy", options=tuple(zip(
@@ -95,5 +85,4 @@ def group_policy_fields() -> dict[str, FieldDefinition]:
             public=True, label="筛选上限", default=0.0, editor="number", tab="group_strategy",
             visible_if={"screen_rule": ("lte", "between")}, tab_label="分组数量", tab_order=90,
         ),
-        "dispatched_order_events": FieldDefinition(public=False, display_value_kind="event_draft_table"),
     }

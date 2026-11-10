@@ -339,7 +339,7 @@ def test_order_matching_axis_does_not_duplicate_status_axis_callback():
 
 
 def test_internal_pending_conflict_cancel_emits_status_snapshot():
-    from tools.testers.backtest.modules.group.execution import apply_pending_conflict
+    from tools.testers.backtest.modules.order_lifecycle.dispatch import apply_pending_conflict
 
     strategy = Strategy(alias="pending-conflict")
     stale = Order(
@@ -373,7 +373,7 @@ def test_internal_pending_conflict_cancel_emits_status_snapshot():
 
 
 def test_blocked_order_status_is_emitted_once_by_execution_scheduler():
-    from tools.testers.backtest.modules.group.execution import schedule_order_execution
+    from tools.testers.backtest.modules.order_lifecycle.dispatch import schedule_order_execution
     from tools.testers.backtest.modules.group_membership import GroupMembershipModule
     from tools.testers.backtest.modules.order_construct import OrderConstructModule
 

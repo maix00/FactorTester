@@ -1,4 +1,4 @@
-"""Causal execution-time resolution for group-produced orders."""
+"""Causal execution-time resolution for constructed orders."""
 
 from __future__ import annotations
 
@@ -58,19 +58,17 @@ def resolve_execution_schedule(
     signal_timestamp_fn=signal_timestamps,
     schedule_context: ExecutionScheduleContext | None = None,
 ) -> tuple[pd.Timestamp, pd.Timestamp] | None:
-    from tools.testers.backtest.modules.group_membership import GroupMembershipModule
-
     if ctx.timestamp is None:
         raise ValueError("execution scheduling requires an event timestamp")
     current_ts = cast(pd.Timestamp, ctx.timestamp)
     if schedule_context is None:
         config = state.config_for(strategy)
-        timing = config.get(GroupMembershipModule.execution_timing, "next_bar")
+        timing = config.get(OrderExecutionModule.execution_timing, "next_bar")
         model = effective_matching_model(
             config, OrderExecutionModule.matching_model, VolumeCapacityMode.liquidity_mode,
         )
         basis = execution_basis(config, model)
-        delay = max(int(config.get(GroupMembershipModule.execution_delay_bars, 1) or 1), 1)
+        delay = max(int(config.get(OrderExecutionModule.execution_delay_bars, 1) or 1), 1)
         table = price_table(state, basis)
         bar_freq = resolved_bar_frequency_for_strategy(state, strategy)
         if bar_freq is None and table is not None:

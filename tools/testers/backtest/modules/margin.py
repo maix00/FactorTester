@@ -557,7 +557,7 @@ def _margin_limit_state(state: Any, ctx: Any, ledger: Any, required: float) -> t
 
 
 def _handle_margin_liquidation_notice(state: Any, ctx: Any) -> None:
-    from tools.testers.backtest.modules.group.execution_schedule import (
+    from tools.testers.backtest.modules.order_lifecycle.execution_schedule import (
         resolve_next_execution_opportunity,
     )
     from tools.testers.backtest.modules.ledger_module import LedgerModule

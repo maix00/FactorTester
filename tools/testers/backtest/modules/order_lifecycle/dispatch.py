@@ -1,4 +1,4 @@
-"""Dispatch atomic group Orders to their first matching opportunity."""
+"""Schedule constructed Orders at their first causally matching opportunity."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from tools.testers.backtest.modules.market_data import (
     resolved_bar_frequency_for_strategy,
 )
 
-from .execution_schedule import (
+from tools.testers.backtest.modules.order_lifecycle.execution_schedule import (
     ExecutionScheduleContext,
     execution_basis,
     resolve_execution_schedule as _resolve_execution_schedule,
@@ -51,8 +51,6 @@ def resolve_execution_timestamp(state, ctx, strategy):
 
 
 def schedule_order_execution(state, ctx) -> None:
-    from tools.testers.backtest.modules.group_membership import GroupMembershipModule
-
     pending = state.order_store.pending_orders
     conflict = strategy_book_store_for(state).policies.pending_order_conflict
     drafts: list[EventDraft] = []
@@ -68,7 +66,7 @@ def schedule_order_execution(state, ctx) -> None:
         )
         basis = execution_basis(config, model)
         delay = max(
-            int(config.get(GroupMembershipModule.execution_delay_bars, 1) or 1),
+            int(config.get(OrderExecutionModule.execution_delay_bars, 1) or 1),
             1,
         )
         # Keep context construction lazy.  BLOCKED/rejected/zero-quantity
@@ -97,7 +95,7 @@ def schedule_order_execution(state, ctx) -> None:
                 schedule_context = ExecutionScheduleContext(
                     config=config,
                     timing=str(
-                        config.get(GroupMembershipModule.execution_timing, "next_bar")
+                        config.get(OrderExecutionModule.execution_timing, "next_bar")
                         or "next_bar"
                     ),
                     model=model,
@@ -137,7 +135,7 @@ def schedule_order_execution(state, ctx) -> None:
                 EventKind.ORDER, execution_ts, strategy, attempt,
             ))
     if drafts:
-        ctx.set(GroupMembershipModule.dispatched_order_events, drafts)
+        ctx.set(OrderExecutionModule.dispatched_order_events, drafts)
 
 
 def _price_table_for_schedule(state, basis: str):

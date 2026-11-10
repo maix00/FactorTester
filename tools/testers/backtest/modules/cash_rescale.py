@@ -59,7 +59,7 @@ class LedgerCashConstraintModule(ExecutableModule):
         outputs=(OrderConstructModule.orders,),
         phase=Phase.PER_EVENT, event_kind=EventKind.SIGNAL,
         order=35,  # between construct_orders (30) and
-                    # GroupMembershipModule.schedule_order_execution (40) --
+                    # OrderExecutionModule.schedule_order_execution (40) --
                     # must haircut buy-side quantities BEFORE they're
                     # scheduled for execution, not after
         after=(OrderConstructModule.construct_orders,),

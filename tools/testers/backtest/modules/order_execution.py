@@ -1,9 +1,8 @@
-"""OrderExecutionModule — fixed next-bar-open order execution.
+"""OrderExecutionModule — order scheduling and fill price resolution.
 
-`GroupMembershipModule` decides which bar an order targets and stores the
-target price row on the order. This module turns that target row's open price
-into the order's effective base fill price. Slippage, fees and ledger updates
-then consume `order.effective_price`.
+Constructed orders are scheduled here independently of the strategy that
+produced them. This module also resolves their effective base fill price;
+slippage, fees and ledger updates then consume `order.effective_price`.
 """
 
 from __future__ import annotations
@@ -14,7 +13,10 @@ import pandas as pd
 
 from tools.testers.backtest.engines.native.events import EventKind
 from tools.testers.backtest.engines.native.flow import Flow, Phase
-from tools.testers.backtest.modules.engine import bar_price_visibility_timestamp
+from tools.testers.backtest.modules.engine import (
+    EngineModule,
+    bar_price_visibility_timestamp,
+)
 from tools.testers.backtest.modules.market_data import (
     MarketDataModule,
     market_data_store_for,
@@ -35,6 +37,9 @@ class OrderExecutionModule(ExecutableModule):
     order_type: ClassVar[FieldRef[str]] = FieldRef("order_type")
     matching_model: ClassVar[FieldRef[str]] = FieldRef("matching_model")
     execution_prices: ClassVar[FieldRef[Any]] = FieldRef("execution_prices")
+    execution_timing: ClassVar[FieldRef[str]] = FieldRef("execution_timing")
+    execution_delay_bars: ClassVar[FieldRef[int]] = FieldRef("execution_delay_bars")
+    dispatched_order_events: ClassVar[FieldRef[Any]] = FieldRef("dispatched_order_events")
 
     fields: ClassVar[dict[str, FieldDefinition]] = {
         "execution_price_basis": FieldDefinition(
@@ -64,7 +69,37 @@ class OrderExecutionModule(ExecutableModule):
             chip_template="撮合: {value}", tab_label="订单执行", tab_order=120,
         ),
         "execution_prices": FieldDefinition(public=False, display_value_kind="execution_price_table"),
+        "execution_timing": FieldDefinition(
+            public=False, label="成交时机", default="next_bar", editor="select", tab="order",
+            options=(("next_bar", "下一 bar 开盘成交"),), chip_template="成交时机: {value}",
+            tab_label="订单执行", tab_order=120,
+        ),
+        "execution_delay_bars": FieldDefinition(
+            public=False, label="延迟", default=1, editor="number", tab="order",
+            visible_if={"execution_timing": ("next_bar",)}, chip_template="延迟: {value}bar",
+            tab_label="订单执行", tab_order=120,
+        ),
+        "dispatched_order_events": FieldDefinition(
+            public=False, display_value_kind="event_draft_table",
+        ),
     }
+
+    schedule_order_execution: ClassVar[Flow] = Flow(
+        "schedule_order_execution",
+        inputs=(
+            FieldRef("orders", "OrderConstructModule"),
+            execution_timing, execution_delay_bars,
+            execution_price_basis, matching_model,
+            EngineModule.engine_mode, EngineModule.bar_open_visibility_delay,
+            MarketDataModule.required_frequency, MarketDataModule.price_tables,
+        ),
+        outputs=(dispatched_order_events,),
+        phase=Phase.PER_EVENT,
+        event_kind=EventKind.SIGNAL,
+        order=40,
+        description="登记订单执行事件",
+        compute=lambda state, ctx: _schedule_order_execution(state, ctx),
+    )
 
     resolve_execution_price: ClassVar[Flow] = Flow(
         "resolve_execution_price",
@@ -78,7 +113,18 @@ class OrderExecutionModule(ExecutableModule):
         compute=lambda state, ctx: _resolve_execution_price(state, ctx),
     )
 
-    flows: ClassVar[tuple[Flow, ...]] = (resolve_execution_price,)
+    flows: ClassVar[tuple[Flow, ...]] = (
+        schedule_order_execution,
+        resolve_execution_price,
+    )
+
+
+def _schedule_order_execution(state: Any, ctx: Any) -> None:
+    from tools.testers.backtest.modules.order_lifecycle.dispatch import (
+        schedule_order_execution,
+    )
+
+    schedule_order_execution(state, ctx)
 
 
 def _normalise_price_basis(value: object) -> str:
