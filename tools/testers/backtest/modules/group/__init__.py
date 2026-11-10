@@ -1,1 +1,0 @@
-"""Group strategy runtime components."""

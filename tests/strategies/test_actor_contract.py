@@ -27,7 +27,7 @@ def test_actor_contract_has_one_canonical_non_backtest_module() -> None:
     from importlib.util import find_spec
 
     assert Strategy.__module__ == "tools.strategies.actor"
-    assert find_spec("tools.testers.backtest.engines.native.strategy") is None
+    assert find_spec("tools.testers.backtest") is None
 
 
 def test_callback_discovery_includes_inherited_user_callbacks() -> None:

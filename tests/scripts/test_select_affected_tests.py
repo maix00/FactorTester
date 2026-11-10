@@ -526,10 +526,10 @@ def test_strategy_group_setting_registry_selects_its_contract_test():
     })
     assert mode == "SCOPED"
     assert set(targets) == {
-        "tests/backtest/test_setting_surfaces.py",
+        "tests/testers/settings/test_surfaces.py",
+        "tests/testers/settings/test_registry.py",
+        "tests/testers/settings/test_field_spec.py",
         "tests/server/test_configuration_editor_schema.py",
-        "tests/backtest/native/test_effective_runtime_settings.py",
-        "tests/backtest/test_setting_registry.py",
     }
 
 
@@ -574,7 +574,6 @@ def test_factor_incremental_changes_select_current_contract_tests():
         "tools/factors/host/expression.py",
         "tools/factors/evaluation/incremental.py",
         "tools/factors/evaluation/alpha_incremental.py",
-        "tools/testers/backtest/modules/factor_signal.py",
     })
     assert mode == "SCOPED"
     assert set(targets) == (
@@ -583,6 +582,23 @@ def test_factor_incremental_changes_select_current_contract_tests():
         | {
         "tests/factors/test_factor_expr_incremental.py",
         }
+    )
+
+
+def test_retired_backtest_paths_select_runtime_and_history_guards():
+    expected = [
+        "tests/server/test_backtest_retirement.py",
+        "tests/server/test_nautilus_job_executor.py",
+        "tests/server/test_research_job_lifecycle.py",
+    ]
+    assert selector.select({"tools/testers/backtest/modules/legacy.py"}) == (
+        "SCOPED", expected,
+    )
+    assert selector.select({"tests/backtest/native/test_ledger.py"}) == (
+        "SCOPED", ["tests/server/test_backtest_retirement.py"],
+    )
+    assert selector.select({"tests/strategies/test_actor_contract.py"}) == (
+        "SCOPED", ["tests/strategies/test_actor_contract.py"],
     )
 
 

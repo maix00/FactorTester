@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ZERO_SHA = "0" * 40
 TEST_MODULES = {
-    "analytics", "backtest", "calc", "catalog", "cli", "data", "factors",
+    "analytics", "calc", "catalog", "cli", "data", "factors",
     "group", "js", "migrations", "products", "release", "scripts", "server",
     "skills", "sources", "templates", "testers", "traderules",
 }
@@ -25,22 +25,22 @@ TEST_MODULES = {
 # justify a narrower selection.
 IMPACT = {
     "cli": ("cli", "release", "scripts", "server", "catalog"),
-    "factors": ("factors", "calc", "group", "backtest", "testers", "server",
+    "factors": ("factors", "calc", "group", "testers", "server",
                 "catalog", "data", "migrations", "release", "scripts"),
-    "testers": ("testers", "group", "backtest", "server", "release", "factors", "scripts"),
-    "data": ("data", "sources", "products", "factors", "testers", "backtest",
+    "testers": ("testers", "group", "server", "release", "factors", "scripts"),
+    "data": ("data", "sources", "products", "factors", "testers",
              "calc", "catalog", "scripts", "server"),
-    "products": ("products", "data", "sources", "testers", "backtest", "factors", "server"),
-    "sources": ("sources", "data", "products", "testers", "backtest"),
+    "products": ("products", "data", "sources", "testers", "factors", "server"),
+    "sources": ("sources", "data", "products", "testers"),
     "analytics": ("analytics", "testers", "group", "server"),
-    "traderules": ("traderules", "backtest", "testers"),
+    "traderules": ("traderules", "testers"),
     "migrations": ("migrations", "server", "release", "data"),
     "templates": ("templates", "server", "release"),
     "apple": ("release", "cli"),
     "skills": ("skills",),
     "js": ("js", "server", "release"),
 }
-LEAF_TEST_MODULES = {"calc", "catalog", "group", "backtest", "scripts", "release"}
+LEAF_TEST_MODULES = {"calc", "catalog", "group", "scripts", "release"}
 # Precise ownership mappings for modules that previously expanded to most of
 # the repository. Add the directly affected tests here when a domain changes.
 EXACT_PATH_TESTS = {
@@ -73,6 +73,12 @@ EXACT_PATH_TESTS = {
     "tests/server/test_nautilus_bridge_version.py": (
         "tests/server/test_nautilus_bridge_version.py",
     ),
+    "tests/strategies/test_actor_contract.py": (
+        "tests/strategies/test_actor_contract.py",
+    ),
+    "tests/testers/test_backtest_registry_boundary.py": (
+        "tests/server/test_backtest_retirement.py",
+    ),
     "tests/scripts/test_nautilus_extension_build.py": (
         "tests/scripts/test_nautilus_extension_build.py",
     ),
@@ -89,11 +95,6 @@ EXACT_PATH_TESTS = {
     ),
     "tools/factors/host/expression.py": (
         "tests/factors/test_factor_expr_incremental.py",
-    ),
-    "tools/testers/backtest/modules/factor_signal.py": (
-        "tests/factors/test_factor_incremental_compile.py",
-        "tests/factors/test_factor_incremental_rolling_window.py",
-        "tests/factors/test_factor_incremental_cross_sectional.py",
     ),
     "tests/factors/bench_groupby_scope_streaming.py": (
         "tests/factors/test_groupby_scope_streaming.py",
@@ -259,17 +260,18 @@ EXACT_PATH_TESTS = {
         "tests/server/test_research_run_sample_use.py",
     ),
     "tools/testers/settings/applications.py": (
-        "tests/backtest/test_setting_surfaces.py",
+        "tests/testers/settings/test_surfaces.py",
+        "tests/testers/settings/test_registry.py",
+        "tests/testers/settings/test_field_spec.py",
         "tests/server/test_configuration_editor_schema.py",
-        "tests/backtest/native/test_effective_runtime_settings.py",
     ),
     "tools/testers/settings/resolver.py": (
-        "tests/backtest/test_setting_registry.py",
-        "tests/backtest/native/test_effective_runtime_settings.py",
+        "tests/testers/settings/test_registry.py",
     ),
     "tools/testers/settings/__init__.py": (
-        "tests/backtest/test_setting_registry.py",
-        "tests/backtest/test_setting_surfaces.py",
+        "tests/testers/settings/test_registry.py",
+        "tests/testers/settings/test_surfaces.py",
+        "tests/testers/settings/test_field_spec.py",
         "tests/server/test_configuration_editor_schema.py",
     ),
     "server/manager/web_assets.py": (
@@ -786,6 +788,11 @@ _NAUTILUS_FACTOR_PLANNING_TESTS = (
     "tests/server/test_nautilus_strategy_runspec.py",
 )
 PREFIX_PATH_TESTS = {
+    "tools/testers/backtest/": (
+        "tests/server/test_backtest_retirement.py",
+        "tests/server/test_nautilus_job_executor.py",
+        "tests/server/test_research_job_lifecycle.py",
+    ),
     "server/services/nautilus_bridge/replay/factor_planning/": _NAUTILUS_FACTOR_PLANNING_TESTS,
     "vendor/py-alpha-lib/": ALPHA_RUNTIME_TESTS,
     "native/traderesearch_nautilus_runtime/": ALPHA_RUNTIME_TESTS,
@@ -886,6 +893,9 @@ def select(paths: set[str] | None) -> tuple[str, list[str]]:
         if parts[0] == "docs" or (path.endswith((".md", ".rst")) and parts[0] != "skills"):
             continue
         if parts[0] == "tests":
+            if len(parts) > 1 and parts[1] == "backtest":
+                modules.add("tests/server/test_backtest_retirement.py")
+                continue
             if len(parts) < 3 or parts[1] not in TEST_MODULES:
                 return "FULL", []
             if parts[1] == "js":
@@ -994,7 +1004,7 @@ EXACT_PATH_TESTS["tests/benchmarks/bench_nautilus_roll_adjustment_parity.py"] = 
 )
 
 # Keep the Alpha batch migration on its direct contracts. The generic factor
-# impact set includes the retired backtest suite and unrelated server modules,
+# impact set includes unrelated server modules,
 # which makes small migration commits needlessly expensive to verify.
 FACTOR_BATCH_DISPATCH_TESTS = (
     "tests/factors/test_factor_tester_batch_dispatch.py",
