@@ -1,9 +1,9 @@
-"""Bounded point-in-time route replay around a real T contract roll.
+"""Bounded point-in-time route replay around real T and TL contract rolls.
 
-This uses actual local T continuous and listed-contract MIN1 prices. LocalCNFutures
-does not provide a historical mapping publication clock, so the route is available
-from first-bar observation. The strategy, account and fees are diagnostic, not the
-original research Job's frozen configuration.
+The benchmark uses local continuous and listed-contract MIN1 prices. LocalCNFutures
+does not provide a historical mapping publication clock, so routes are available
+from first-bar observation. Strategy/account rules are diagnostic, not copied from
+the original research Jobs.
 """
 
 from __future__ import annotations
@@ -21,25 +21,32 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from sources.LocalCNFutures import nautilus_catalog as source_catalog
+from alpha.factor import ColumnRef as AlphaColumnRef
 from server.services.nautilus_bridge.catalog_staging import _ns
 from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.strategy_families import ThresholdState
-from alpha.factor import ColumnRef as AlphaColumnRef
+from sources.LocalCNFutures import nautilus_catalog as source_catalog
+from tests.server.strategy_replay_support import sizing_execution_plan
 from tools.data.types import DataColumn
 from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
 from traderesearch_data.nautilus import CatalogLoadRequest, CatalogStagingRequest
 
 
-START_UTC = "2024-02-20T07:10:00Z"
-END_UTC = "2024-02-21T01:38:00Z"
-SIGNAL_PATH = (
-    "Product/Futures/ContinuousSeries/_products/"
-    "T.CFE::primary_causal_back_adjusted"
+ROLL_CASES = (
+    {
+        "product": "T",
+        "start_utc": "2024-02-20T07:10:00Z",
+        "end_utc": "2024-02-21T01:38:00Z",
+        "routes": ("CFFEX|F|T|2403", "CFFEX|F|T|2406"),
+    },
+    {
+        "product": "TL",
+        "start_utc": "2024-02-19T07:10:00Z",
+        "end_utc": "2024-02-20T01:38:00Z",
+        "routes": ("CFFEX|F|TL|2403", "CFFEX|F|TL|2406"),
+    },
 )
-EXECUTION_PATH = "Product/Futures/CNFutures/_products/T.CFE"
-EXPECTED_ROUTES = ("CFFEX|F|T|2403", "CFFEX|F|T|2406")
 
 
 def _timestamp_ns(value: str) -> int:
@@ -54,14 +61,18 @@ def _timestamp_ns(value: str) -> int:
     )
 
 
-def _request(target_root: Path) -> CatalogLoadRequest:
-    bundle = parse_bundle_manifest(
+def _bundle():
+    return parse_bundle_manifest(
         json.loads((ROOT / "sources/Local/bundle.json").read_text(encoding="utf-8")),
     )
+
+
+def _request(target_root: Path, bundle, case: dict) -> CatalogLoadRequest:
     member = next(
         item for item in bundle.members
         if item.id == "LocalCNFuturesContractMIN1"
     )
+    product = case["product"]
     return CatalogLoadRequest(
         source_key=member.id,
         frequency="MIN1",
@@ -71,24 +82,33 @@ def _request(target_root: Path) -> CatalogLoadRequest:
         member_id=member.id,
         related_members=member.related_members,
         staging_requests=(
-            CatalogStagingRequest((SIGNAL_PATH,), role="signal"),
-            CatalogStagingRequest((EXECUTION_PATH,), role="execution"),
+            CatalogStagingRequest((
+                "Product/Futures/ContinuousSeries/_products/"
+                f"{product}.CFE::primary_causal_back_adjusted"
+            ,), role="signal"),
+            CatalogStagingRequest((
+                f"Product/Futures/CNFutures/_products/{product}.CFE"
+            ,), role="execution"),
         ),
-        start_utc=START_UTC,
-        end_utc=END_UTC,
-        start_ns=_ns(START_UTC),
-        end_ns=_ns(END_UTC),
+        start_utc=case["start_utc"],
+        end_utc=case["end_utc"],
+        start_ns=_ns(case["start_utc"]),
+        end_ns=_ns(case["end_utc"]),
         target_root=target_root,
         max_input_bars=256,
         signal_member_id=source_catalog.signal_member_id(),
     )
 
 
-def main() -> None:
+def _run_case(bundle, case: dict) -> dict:
+    temporary_root = None
     with tempfile.TemporaryDirectory(prefix="ft443-roll-", dir="/tmp") as raw:
         root = Path(raw)
+        temporary_root = root
         stage_started = time.perf_counter()
-        catalog_set = source_catalog.stage_catalogs(_request(root / "catalogs"))
+        catalog_set = source_catalog.stage_catalogs(
+            _request(root / "catalogs", bundle, case),
+        )
         staging_seconds = time.perf_counter() - stage_started
         inputs, execution_inputs, routes, typed = _catalog_set_inputs(catalog_set)
         signal_ref = typed.signal_refs[0]
@@ -100,16 +120,18 @@ def main() -> None:
             typed.execution_routes,
             key=lambda route: max(route.effective_at_ns, route.observed_at_ns),
         )
-        if tuple(route.contract_uid for route in route_rows) != EXPECTED_ROUTES:
+        expected_routes = tuple(case["routes"])
+        actual_routes = tuple(route.contract_uid for route in route_rows)
+        if actual_routes != expected_routes:
             raise RuntimeError(
-                "local roll window changed; expected T2403 -> T2406, got "
-                + repr(tuple(route.contract_uid for route in route_rows))
+                f"{case['product']} roll window changed: expected {expected_routes!r}, "
+                f"got {actual_routes!r}"
             )
         typed.route_at(signal_ref.product_ref, route_rows[0].observed_at_ns)
         selected_after_roll = typed.route_at(
             signal_ref.product_ref, route_rows[1].observed_at_ns,
         )
-        if selected_after_roll.contract_uid != EXPECTED_ROUTES[1]:
+        if selected_after_roll.contract_uid != expected_routes[1]:
             raise AssertionError("point-in-time route index did not advance at observation")
 
         expression = AlphaColumnRef(DataColumn.CLOSE).rolling(2).semantics(
@@ -133,6 +155,15 @@ def main() -> None:
             batch_minutes=4,
             execution_inputs=execution_inputs,
             execution_routes=routes,
+            execution_plan=sizing_execution_plan(
+                10_000_000,
+                ("Roll-Route",),
+                factor_mode="incremental",
+                data_source_ref="bundle:" + bundle.bundle_id,
+                source_version="sha256:" + bundle_content_fingerprint(bundle),
+                start_utc=case["start_utc"],
+                end_utc=case["end_utc"],
+            ),
         )
         replay_seconds = time.perf_counter() - replay_started
         with (root / "reports" / "fills.csv").open(
@@ -150,18 +181,43 @@ def main() -> None:
             }
             for row in fills
         ]
-        if result["execution_route_count"] != 2 or result["bars"] == 0:
+        if (
+            result["execution_route_count"] != 2
+            or result["bars"] == 0
+            or result["orders"] < 3
+            or len(fill_rows) < 3
+            or result["factor_actors"] != 1
+            or result["python_factor_bar_callbacks"] != 0
+            or result["factor_mode"] != "incremental"
+        ):
             raise AssertionError(
-                "native replay did not consume the two-route signal window: "
+                f"{case['product']} replay produced no complete roll execution: "
                 f"routes={result['execution_route_count']} orders={result['orders']} "
-                f"bars={result['bars']} factor_mode={result.get('factor_mode')}"
+                f"fills={len(fill_rows)} bars={result['bars']} "
+                f"factor_actors={result['factor_actors']} "
+                f"python_callbacks={result['python_factor_bar_callbacks']} "
+                f"factor_mode={result['factor_mode']}"
             )
-
-        print(json.dumps({
-            "acceptance_scope": (
-                "real local T continuous and physical contract prices; diagnostic strategy/account rules"
-            ),
-            "window_utc": [START_UTC, END_UTC],
+        old_contract = f"{case['product']}{expected_routes[0].rsplit('|', 1)[1]}.CFFEX"
+        new_contract = f"{case['product']}{expected_routes[1].rsplit('|', 1)[1]}.CFFEX"
+        old_close = next(
+            (index for index, fill in enumerate(fill_rows)
+             if fill["instrument_id"] == old_contract and fill["order_side"] == "SELL"),
+            None,
+        )
+        new_open = next(
+            (index for index, fill in enumerate(fill_rows)
+             if fill["instrument_id"] == new_contract and fill["order_side"] == "BUY"),
+            None,
+        )
+        if old_close is None or new_open is None or old_close >= new_open:
+            raise AssertionError(
+                f"{case['product']} replay must close {old_contract} before "
+                f"opening {new_contract} at the roll"
+            )
+        report = {
+            "product": case["product"],
+            "window_utc": [case["start_utc"], case["end_utc"]],
             "selected_signal_bars": receipt["selected_count"],
             "route_observations": [
                 {
@@ -175,13 +231,29 @@ def main() -> None:
             "physical_contracts": len(typed.refs),
             "replay_bars": result["bars"],
             "native_orders": result["orders"],
+            "factor_actors": result["factor_actors"],
+            "python_factor_bar_callbacks": result["python_factor_bar_callbacks"],
+            "factor_mode": result["factor_mode"],
             "fills": fill_rows,
             "staging_seconds": round(staging_seconds, 3),
             "replay_seconds_including_reports": round(replay_seconds, 3),
-            "process_peak_rss_bytes": int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss),
-            "cache_state": "OS page cache uncontrolled",
-            "temporary_artifacts_removed": True,
-        }, sort_keys=True))
+        }
+    report["temporary_artifacts_removed"] = not temporary_root.exists()
+    return report
+
+
+def main() -> None:
+    bundle = _bundle()
+    cases = [_run_case(bundle, case) for case in ROLL_CASES]
+    print(json.dumps({
+        "acceptance_scope": (
+            "real local T and TL continuous/physical prices; diagnostic strategy/account rules"
+        ),
+        "factor_mode": "incremental Rust",
+        "cache_state": "OS page cache uncontrolled",
+        "process_peak_rss_bytes": int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss),
+        "cases": cases,
+    }, sort_keys=True))
 
 
 if __name__ == "__main__":
