@@ -6,22 +6,18 @@ from typing import Any
 
 def _required_term_curve_columns(expressions) -> tuple[str, ...]:
     """Collect Alpha-owned term inputs before source-owned catalog staging."""
+    from alpha.factor import walk_expression
     from alpha.factor.operators.term_structure import TermStructureExpr as AlphaTermStructureExpr
 
     columns = set()
     seen = set()
-    pending = list(expressions)
-    while pending:
-        node = pending.pop()
-        if id(node) in seen:
-            continue
-        seen.add(id(node))
-        if isinstance(node, AlphaTermStructureExpr):
-            columns.add(str(node.column))
-        children = getattr(node, "_operands", ())
-        if not children:
-            children = getattr(node, "operands", ())
-        pending.extend(item for item in children if item is not None)
+    for expression in expressions:
+        for node in walk_expression(expression):
+            if id(node) in seen:
+                continue
+            seen.add(id(node))
+            if isinstance(node, AlphaTermStructureExpr):
+                columns.add(str(node.column))
     return tuple(sorted(columns))
 
 
@@ -37,28 +33,14 @@ def _adjustment_ratio_expressions(node) -> dict[str, Any]:
 
 def _walk_factor_nodes(expressions):
     """Walk Alpha-owned factor roots to freeze their typed source inputs."""
-    pending = list(expressions)
+    from alpha.factor import walk_expression
+
     seen: set[int] = set()
-    while pending:
-        node = pending.pop()
-        if id(node) in seen:
-            continue
-        seen.add(id(node))
-        yield node
-        children = getattr(node, "_operands", ())
-        if not children:
-            children = getattr(node, "operands", ())
-        if not children:
-            # Alpha compact nodes expose children through named fields.
-            children = tuple(
-                getattr(node, name)
-                for name in (
-                    "data", "left", "right", "condition", "when_true",
-                    "when_false", "child", "operand",
-                )
-                if getattr(node, name, None) is not None
-            )
-        pending.extend(item for item in children if item is not None)
+    for expression in expressions:
+        for node in walk_expression(expression):
+            if id(node) not in seen:
+                seen.add(id(node))
+                yield node
 
 
 def _required_adjustment_input_plans(

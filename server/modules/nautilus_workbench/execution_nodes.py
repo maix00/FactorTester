@@ -366,6 +366,8 @@ def _prepared_adjustment_input_sources(prepared):
         "SP": "SETTLEMENT_PRICE", "SETTLEMENT_PRICE": "SETTLEMENT_PRICE",
         "PSP": "PRE_SETTLEMENT_PRICE", "PRE_SETTLEMENT_PRICE": "PRE_SETTLEMENT_PRICE",
     }
+    from alpha.factor import expression_children
+
     seen_nodes = set()
     pending = list(expressions)
     while pending:
@@ -403,10 +405,7 @@ def _prepared_adjustment_input_sources(prepared):
                             "product_ref": product_ref,
                         }
                         native_columns[_canonical_json(descriptor)] = descriptor
-        children = getattr(node, "_operands", ())
-        if not children:
-            children = getattr(node, "operands", ())
-        pending.extend(item for item in children if item is not None)
+        pending.extend(expression_children(node))
     return data_columns, tuple(native_columns[key] for key in sorted(native_columns))
 
 

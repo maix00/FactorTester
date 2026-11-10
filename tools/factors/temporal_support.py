@@ -240,15 +240,9 @@ def _factor_expression(factor: Any) -> Any | None:
 
 
 def _operands(expr: Any) -> tuple[Any, ...]:
-    values = getattr(expr, "_operands", None)
-    if values is None:
-        values = getattr(expr, "operands", ())
-    if values is None:
-        return ()
-    try:
-        return tuple(values)
-    except TypeError:
-        return ()
+    from alpha.factor import expression_children
+
+    return expression_children(expr)
 
 
 def _window_seconds(value: Any, source_freq: Any | None) -> float | None:

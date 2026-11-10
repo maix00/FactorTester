@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from tools.data.types import DataFreq
-from alpha.factor import FactorExpr
+from alpha.factor import FactorExpr, expression_children
 from tools.factors.host.expression import EvaluateContext
 
 
@@ -134,8 +134,7 @@ def alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
             ))
         ):
             return False
-        children = getattr(node, "_operands", ())
-        return all(visit(child) for child in children)
+        return all(visit(child) for child in expression_children(node))
 
     return visit(expression)
 
