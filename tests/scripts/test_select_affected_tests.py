@@ -404,7 +404,7 @@ def test_nautilus_runspec_freezing_and_preview_select_focused_tests():
 
 def test_nautilus_factor_plan_selects_only_its_input_and_replay_tests():
     mode, targets = selector.select({
-        "server/services/nautilus_bridge/replay/factor_plan.py",
+        "server/services/nautilus_bridge/replay/factor_planning/__init__.py",
     })
     assert mode == "SCOPED"
     assert set(targets) == {
@@ -414,6 +414,11 @@ def test_nautilus_factor_plan_selects_only_its_input_and_replay_tests():
         "tests/server/test_nautilus_strategy_family_replay.py",
         "tests/server/test_nautilus_strategy_runspec.py",
     }
+    assert selector.select({
+        "server/services/nautilus_bridge/replay/factor_plan.py",
+        "server/services/nautilus_bridge/replay/factor_planning/compiler.py",
+        "server/services/nautilus_bridge/replay/run_spec.py",
+    }) == ("SCOPED", sorted(targets))
     assert all((selector.ROOT / path).is_file() for path in targets)
 
 

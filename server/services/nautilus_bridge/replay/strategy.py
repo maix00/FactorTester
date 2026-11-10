@@ -14,7 +14,7 @@ from server.services.nautilus_bridge.reports import export_backtest_reports
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup, ThresholdState
 from .budgets import MAX_PRECOMPUTED_FACTOR_BYTES, catalog_query_memory_budget
 from . import family_policy
-from . import factor_plan
+from . import factor_planning
 
 def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execution_plan=None,
     max_total_bars=None,session_calendar=None,batch_minutes=20,trace_path=None,
@@ -228,9 +228,9 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             ],
             scopes,
         )
-    spec,slots=factor_plan._compile_frozen_roots(
+    spec,slots=factor_planning._compile_frozen_roots(
         roots, products, session_calendar,
-        source_freq=factor_plan._source_frequency(opened),
+        source_freq=factor_planning._source_frequency(opened),
         factor_mode=factor_mode,
     )
     if signal_schedule is not None:
@@ -240,7 +240,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             for role, ref in output_refs.items()
             if role in {"signal", "ranking", "screen", "sizing"}
         ]
-        spec, slots = factor_plan._append_signal_schedule_outputs(
+        spec, slots = factor_planning._append_signal_schedule_outputs(
             spec, slots, scheduled_refs, signal_schedule, session_calendar,
         )
     if (term_curve_events or term_curve_catalogs) and not spec.get("term_columns"):
@@ -330,7 +330,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             ]
     else:
         by_strategy={identity:[opened[p][3] for p in scope] for identity,scope in scopes.items()}
-    signal_bar_types, bar_subscription_params_json, bar_input_streams_json, adjustment_instruments = factor_plan._native_signal_bar_inputs(
+    signal_bar_types, bar_subscription_params_json, bar_input_streams_json, adjustment_instruments = factor_planning._native_signal_bar_inputs(
         opened, spec, execution_opened, execution_routes,
         adjustment_ratio_overrides=adjustment_ratio_overrides,
     )

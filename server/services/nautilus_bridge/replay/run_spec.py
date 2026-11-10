@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from server.services.nautilus_bridge.backtest_runner import ReplayInput, SignalReplayInput
-from server.services.nautilus_bridge.replay import family_policy, factor_plan
+from server.services.nautilus_bridge.replay import family_policy, factor_planning
 from server.services.nautilus_bridge.replay.strategy import (
     run_strategy_families_replay,
 )
@@ -267,7 +267,7 @@ def run_strategy_family_run_spec(
             raise ValueError("threshold strategies require a signal factor role")
         consumers.append(dict(strategy_id=str(template.get('strategy_id') or f'FactorFamily-{i:03}'),
             family=family,factor_bindings=bindings,factor_refs=factor_refs,products=template.get('products') or None))
-    term_columns = factor_plan._required_term_curve_columns(
+    term_columns = factor_planning._required_term_curve_columns(
         expression
         for consumer in consumers
         for expression in consumer["factor_bindings"].values()
@@ -289,14 +289,14 @@ def run_strategy_family_run_spec(
         for path in request.get("paths", ())
     ))
     factor_expressions = family_policy._family_factor_expressions(consumers)
-    adjustment_input_plans = factor_plan._required_adjustment_input_plans(
+    adjustment_input_plans = factor_planning._required_adjustment_input_plans(
         factor_expressions, products=signal_products,
         factor_mode=execution_plan.factor_mode,
     )
-    adjustment_data_columns = factor_plan._required_adjustment_data_columns(
+    adjustment_data_columns = factor_planning._required_adjustment_data_columns(
         factor_expressions, adjustment_input_plans=adjustment_input_plans,
     )
-    adjustment_operators = factor_plan._required_adjustment_operators(factor_expressions)
+    adjustment_operators = factor_planning._required_adjustment_operators(factor_expressions)
     if not isinstance(catalogs, dict) or not catalogs:
         from server.services.nautilus_bridge.catalog_staging import stage_run_spec_catalogs
         from server.services.nautilus_bridge.warmup import (

@@ -778,7 +778,15 @@ for _path in ("tests/server/test_nautilus_strategy_family_replay.py",
               "tests/server/test_nautilus_strategy_runspec.py", "tests/server/test_strategy_plan_freeze.py"):
     EXACT_PATH_TESTS[_path] = (_path,)
 
+_NAUTILUS_FACTOR_PLANNING_TESTS = (
+    "tests/server/test_nautilus_bridge_adjustment_inputs.py",
+    "tests/server/test_nautilus_bridge_factor_stream.py",
+    "tests/server/test_nautilus_bridge_shared_inputs.py",
+    "tests/server/test_nautilus_strategy_family_replay.py",
+    "tests/server/test_nautilus_strategy_runspec.py",
+)
 PREFIX_PATH_TESTS = {
+    "server/services/nautilus_bridge/replay/factor_planning/": _NAUTILUS_FACTOR_PLANNING_TESTS,
     "vendor/py-alpha-lib/": ALPHA_RUNTIME_TESTS,
     "native/traderesearch_nautilus_runtime/": ALPHA_RUNTIME_TESTS,
     "native/nautilus_factor_bridge/": ALPHA_RUNTIME_TESTS,
@@ -946,13 +954,9 @@ EXACT_PATH_TESTS["tests/benchmarks/freeze_paper_duration.py"] = ("tests/factors/
 FACTOR_WARMUP_TESTS = ("tests/server/test_nautilus_factor_warmup.py", "tests/server/test_nautilus_bridge_config.py", "tests/server/test_nautilus_strategy_family_replay.py", "tests/server/test_nautilus_strategy_runspec.py", "vendor/py-alpha-lib/py-binding/python/tests/test_factor_warmup.py")
 EXACT_PATH_TESTS["server/services/nautilus_bridge/warmup.py"] = FACTOR_WARMUP_TESTS
 EXACT_PATH_TESTS["server/services/nautilus_bridge/replay/strategy.py"] = (*SHARED_STRATEGY_TESTS, *FACTOR_WARMUP_TESTS)
-EXACT_PATH_TESTS["server/services/nautilus_bridge/replay/factor_plan.py"] = (
-    "tests/server/test_nautilus_bridge_adjustment_inputs.py",
-    "tests/server/test_nautilus_bridge_factor_stream.py",
-    "tests/server/test_nautilus_bridge_shared_inputs.py",
-    "tests/server/test_nautilus_strategy_family_replay.py",
-    "tests/server/test_nautilus_strategy_runspec.py",
-)
+# Keep deleted-path selection focused during the move into the package.
+EXACT_PATH_TESTS["server/services/nautilus_bridge/replay/factor_plan.py"] = _NAUTILUS_FACTOR_PLANNING_TESTS
+EXACT_PATH_TESTS["server/services/nautilus_bridge/replay/run_spec.py"] = _NAUTILUS_FACTOR_PLANNING_TESTS
 EXACT_PATH_TESTS["server/services/nautilus_bridge/replay/family_policy.py"] = (
     "tests/server/test_nautilus_strategy_families.py",
     "tests/server/test_nautilus_strategy_family_replay.py",

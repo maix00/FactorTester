@@ -311,7 +311,7 @@ def _prepared_adjustment_input_sources(prepared):
             or ()
         )
     }))
-    from server.services.nautilus_bridge.replay.factor_plan import (
+    from server.services.nautilus_bridge.replay.factor_planning import (
         _required_adjustment_data_columns, _required_adjustment_input_plans,
     )
 
