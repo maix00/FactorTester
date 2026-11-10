@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from alpha.factor import walk_expression
 
 from .incremental import UnsupportedStreamingFactor
 from alpha.factor.operators.adjustment import ContinuousAdjustmentExpr
@@ -28,29 +29,19 @@ def _realtime_input_blockers(expressions: Mapping[str, Any]) -> tuple[str, ...]:
         DataColumn.ADJUSTMENT_MUL, DataColumn.ADJUSTMENT_ADD,
     }
     blockers = []
-    seen = set()
-
-    def visit(node):
-        identity = id(node)
-        if identity in seen:
-            return
-        seen.add(identity)
-        if isinstance(node, ContinuousAdjustmentExpr):
-            pass  # Alpha freezes the operator; Nautilus applies it on the native stream.
-        elif isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef):
-            if dict(node.column.adjustment).get("state") != "raw":
-                blockers.append(
-                    "precomputed or unspecified Bundle adjustment columns are backtest-only"
-                )
-        elif isinstance(node, ColumnRef) and node.column in adjusted_native:
-            blockers.append(
-                f"precomputed adjustment input {node.column.name} is backtest-only"
-            )
-        for operand in getattr(node, "_operands", ()):
-            visit(operand)
-
     for expression in expressions.values():
-        visit(expression)
+        for node in walk_expression(expression):
+            if isinstance(node, ContinuousAdjustmentExpr):
+                pass  # Alpha freezes the operator; Nautilus applies it on the native stream.
+            elif isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef):
+                if dict(node.column.adjustment).get("state") != "raw":
+                    blockers.append(
+                        "precomputed or unspecified Bundle adjustment columns are backtest-only"
+                    )
+            elif isinstance(node, ColumnRef) and node.column in adjusted_native:
+                blockers.append(
+                    f"precomputed adjustment input {node.column.name} is backtest-only"
+                )
     return tuple(dict.fromkeys(blockers))
 
 
@@ -69,12 +60,7 @@ def shared_factor_plan_spec(
         from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
         from tools.factors.host.refs import ConstExpr
 
-        seen = set()
-
-        def validate_supported_inputs(node):
-            if id(node) in seen:
-                return
-            seen.add(id(node))
+        for node in walk_expression(expression):
             if isinstance(node, ConstExpr) and isinstance(
                 node.value, (list, tuple, dict, np.ndarray, pd.Series, pd.DataFrame),
             ):
@@ -83,10 +69,6 @@ def shared_factor_plan_spec(
                 raise UnsupportedByAlphaPlan(
                     "cross-sectional correlation requires product-level live signal values"
                 )
-            for child in getattr(node, "_operands", ()):
-                validate_supported_inputs(child)
-
-        validate_supported_inputs(expression)
         from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
 
         # Alpha owns factor operators and plan serialization. This adapter
