@@ -50,19 +50,17 @@ ADR-128 的实施计划曾打算把订单行为（撤单、成交价、现金约
   `_construct_orders`）已经是通用的——两者只认 `TargetStrategyModule.target_weights`，不认
   `GroupMembershipModule` 这个具体类型；`LongShortCompositionModule` 已经是这套通用管线的
   第二个实例。"分组测试的 split_count/group_index 只是一种特殊的 strategy"这个前提已经成立，
-  不需要额外抽象。唯一还没通用化的点：`strategy_config_builder._resolve_active_flow_names`
-  用 `strategy_kind in {"group", "long_short"}` 硬编码二选一，`strategy_kind` 由
-  `GroupTestModuleRegistry`/`LongShortModuleRegistry.parse_strategy` 各自写死——这是以后接
-  第三种策略类型（例如未来的 `--strategy-book xxx.py` 自定义导入）时要打开的口子，现在只有
-  两种类型，不提前为假设中的需求泛化。
+  不需要额外抽象。ADR 编写时仍未通用化的点是
+  `strategy_config_builder._resolve_active_flow_names` 对 `group`/`long_short` 的分支。
 
-#### 策略 registry 与设置 manifest 解耦（2026-11-10）
+#### 旧 registry 退役与当前策略入口（2026-11-10）
 
-`GroupTestModuleRegistry` 与 `LongShortModuleRegistry` 直接使用共享的
-`tools.data.modules.registry.ModuleRegistry`；它们只负责可执行模块注册和策略配置归一化。
-旧 `BacktestModuleRegistry` 合并 `ApplicationSettings` 并输出前端 manifest 的职责已移除，
-设置 schema 继续由 `tools/testers/settings` 合同层维护。此次拆分保留策略解析与模块实例化，
-不改变运行时执行路径。
+旧 `GroupTestModuleRegistry`、`LongShortModuleRegistry` 策略解析器及
+`BacktestModuleRegistry` 前端 manifest facade 已移除。Nautilus Run/回测的策略身份与参数
+由 `server/services/strategy_family_catalog.py` 和冻结的策略合同定义，执行适配由
+`server/services/nautilus_bridge/` 承担；兼容执行器仍使用
+`tools/testers/backtest/modules/catalog.py` 中显式模块清单，直到其替换验收完成。
+新前端设置合同由 `tools/testers/settings` 维护。
 
 ### CounterParty（期货公司/经纪商条款——费用、保证金、流动性、撮合基准价）
 
