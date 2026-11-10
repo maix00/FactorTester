@@ -141,7 +141,10 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
 
                 result = evaluate_column_input(self, ctx)
             elif isinstance(self, ConstExpr):
-                result = self._evaluate(ctx)
+                # Constants are literal values, not an expression execution
+                # fallback. Keep the leaf value at the host boundary; all
+                # composed expressions must be accepted by Alpha's Rust plan.
+                result = self.value
             else:
                 blockers = unsupported_alpha_plan_nodes(self, ctx)
                 details = ", ".join(blockers) if blockers else "planner returned no output"

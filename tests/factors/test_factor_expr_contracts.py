@@ -734,6 +734,14 @@ def test_derived_expression_has_no_private_python_evaluator():
     assert not hasattr(expression, "_evaluate")
 
 
+def test_constant_leaf_does_not_use_python_expression_evaluator(monkeypatch):
+    def reject_python_evaluation(*_args, **_kwargs):
+        raise AssertionError("constant leaf must not enter Python expression evaluation")
+
+    monkeypatch.setattr(ConstExpr, "_evaluate", reject_python_evaluation, raising=False)
+    assert ConstExpr(7).evaluate(ctx=_source_context([], {})) == 7
+
+
 def test_cs_ordinal_rank_masks_ineligible_products_and_breaks_ties_by_product_key():
     products = ["B", "A", "C", "D"]
     values = {"B": [10.0], "A": [10.0], "C": [5.0], "D": [8.0]}

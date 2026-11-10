@@ -369,9 +369,6 @@ class ConstExpr(TradeResearchFactorExpr, AlphaConstExpr):
     def is_leaf_ref(self) -> bool:
         return True
 
-    def _evaluate(self, ctx: EvaluateContext) -> Any:
-        return self.value
-
     @property
     def op_name(self) -> str:
         return f"const({self.value})"
