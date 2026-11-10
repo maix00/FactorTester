@@ -1,8 +1,9 @@
 # ADR-041：策略意图策略与可复用选择工具
 
 - **日期**：2026-07-23
-- **状态**：已接受；运行时边界与公开入口分别由 ADR-018、ADR-032、ADR-141
-  约束
+- **状态**：历史决策；策略意图的生产执行已迁入 Alpha/Nautilus Rust runtime，旧
+  Python intent-precompute 适配器于 #443 移除。StrategyBook 相关文字只记录旧架构。
+  运行时边界与公开入口分别由 ADR-018、ADR-032、ADR-141 约束。
 - **相关**：ADR-023、ADR-024、ADR-029、ADR-032、ADR-035、ADR-141
 
 ## 背景
@@ -10,7 +11,8 @@
 `StrategyIntentPolicy` 曾分散在全局 `strategy_kind -> policy` 注册表、执行期
 的分组/阈值/多空流程，以及只能替换批量路径的
 `strategy_intent_precompute` 回调中。这会让实时和预计算实现漂移，也会把
-分组测试误认为回测引擎的前置条件。
+分组测试误认为回测引擎的前置条件。该 Python intent-precompute 回调现已移除；
+生产决策由 Alpha/Nautilus Rust family runtime 执行。
 
 Backtrader、Qlib、LEAN 和 Zipline 都把选择、目标配置、再平衡和订单执行
 分开：策略产生目标，订单层根据当前持仓交易差额。FactorTester 采用同一
@@ -28,14 +30,12 @@ Backtrader、Qlib、LEAN 和 Zipline 都把选择、目标配置、再平衡和�
 `StrategyIntentPolicy` 是由 StrategyBook 解析的每策略策略。全局策略类型
 注册表在迁移期只保存内置默认值，预计算专用覆盖不拥有策略语义。
 
-### 一个意图接口、两个执行适配器
+### Alpha/Nautilus Rust family runtime
 
-策略意图从上下文产生 `TradeIntent`，相同语义同时供：
-
-- 回放/逐步检查的事件适配器；
-- 只对声明可编译策略开放的向量化适配器。
-
-不支持的自定义 Python 逻辑回退到事件适配器，不能静默换成另一套算法。
+策略参数在 Python 边界校验并冻结，排序、筛选、分组、再平衡和目标分配由
+Alpha/Nautilus Rust family runtime 执行。因子值可按回测配置选择 Rust 预计算
+或增量执行；两种模式消费同一冻结策略规则，并以实际 T/TL catalog 回放对照。
+不支持的表达式或策略决策不能回退到 Python 计算路径。
 
 ### 可复用策略工具
 
@@ -95,7 +95,13 @@ Backtrader、Qlib、LEAN 和 Zipline 都把选择、目标配置、再平衡和�
 3. 在目标转换前冻结会计账本，并让旧路由回调最多调用一次；
 4. 将通用调度从成员模块移出，无法安全表示副作用的旧 hook 拒绝而不是猜测；
 5. 按资金池拆分现金储备、购买力和保证金资金；
-6. 只有持久化 RunSpec 带有新策略契约版本后才删除适配器。
+6. 原计划要求持久化 RunSpec 策略契约后再删除适配器；现由冻结 strategy binding
+   与 Nautilus family runtime 的执行计划取代，生产路径不保留 Python 决策适配器。
+
+2026-11 的 #443 实施记录：Nautilus bridge 已接入 Alpha 因子预计算与增量路径，
+并用隔离的 8-Bar T/TL 合约目录回放对比分组策略的轨迹和成交；这不是完整历史回测验收。旧 Python `precompute_strategy_intents`
+Flow、StrategyBook 专用预计算回调和分组目标预计算目录已删除。此记录不表示
+其余 `tools/testers/backtest` 模块已退役。
 
 迁移不得改变费用、保证金、流动性、DMTM、产品掩码或目标轨迹。
 

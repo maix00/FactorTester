@@ -71,7 +71,7 @@ def test_factor_mode_precomputed_activates_signal_precomputed_not_live():
     configs = build_strategy_configs({"A1": {"factor_mode": "precomputed", **_GROUP_FIELDS}})
     config = next(iter(configs.values()))
     assert config.uses_flow("signal_precomputed")
-    assert config.uses_flow("precompute_strategy_intents")
+    assert not config.uses_flow("precompute_strategy_intents")
     assert not config.uses_flow("signal_live")
     assert not config.uses_flow("schedule_bar_events")
 
@@ -80,7 +80,7 @@ def test_factor_mode_auto_defaults_to_signal_precomputed():
     configs = build_strategy_configs({"A1": {"factor_mode": "auto", **_GROUP_FIELDS}})
     config = next(iter(configs.values()))
     assert config.uses_flow("signal_precomputed")
-    assert config.uses_flow("precompute_strategy_intents")
+    assert not config.uses_flow("precompute_strategy_intents")
     assert not config.uses_flow("signal_live")
     assert not config.uses_flow("schedule_bar_events")
 

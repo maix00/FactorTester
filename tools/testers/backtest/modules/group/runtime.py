@@ -18,11 +18,8 @@ def group_quantile_membership(
     state, ctx, strategies: Sequence[object] | None = None,
 ) -> None:
     from tools.testers.backtest.modules.group_membership import GroupMembershipModule
-    from tools.testers.backtest.modules.group.precompute import apply_precomputed_target_intents
 
     active = strategies if strategies is not None else ctx.active_strategies
-    if apply_precomputed_target_intents(state, ctx, active):
-        return
     established = state.target_store.strategy_established_target_weights
     previous_membership = state.target_store.strategy_selection_cache
     ranked_cache: dict[frozenset, Sequence[tuple[Any, float]]] = {}

@@ -30,7 +30,6 @@ from tools.strategies.policies import (
     PendingOrderConflictPolicy,
     StrategyBookPolicies,
     StrategyIntentPolicy,
-    StrategyIntentPrecomputePolicy,
     TradeDecisionMergePolicy,
 )
 
@@ -768,19 +767,6 @@ def apply_pending_order_conflict_policy(
     default_pending_order_conflict_policy(state, strategy, order, signal_timestamp)
 
 
-def apply_strategy_intent_precompute_policy(
-    state: object,
-    ctx: object,
-    strategies: Sequence[object],
-    default_policy: StrategyIntentPolicy,
-) -> None:
-    policy = strategy_book_store_for(state).policies.strategy_intent_precompute
-    if policy is not None:
-        policy(state, ctx, strategies, default_policy)
-        return
-    default_policy.precompute_strategy_intents(state, ctx, strategies)
-
-
 def resolve_strategy_intent_policy(
     state: object,
     strategy: object,
@@ -811,7 +797,6 @@ def _policies_from_strategy_book(strategy_book: object, book: object) -> Strateg
     return StrategyBookPolicies(
         trade_decision_merge=getattr(book, "merge_trade_decisions", None),
         hierarchy_constraints=getattr(book, "apply_hierarchy_constraints", None),
-        strategy_intent_precompute=getattr(book, "precompute_strategy_intents", None),
         margin_budget=getattr(book, "apply_margin_budget", None),
     )
 

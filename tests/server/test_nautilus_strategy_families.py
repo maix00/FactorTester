@@ -75,6 +75,8 @@ def test_threshold_configuration_is_frozen_without_python_decision_path():
     assert asdict(state) == {
         "entry": 1, "exit": 0, "side_mode": "long_only",
         "quantity_rounding_policy": "floor_to_lot",
+        "threshold_mode": "absolute", "quantile_entry": 0.8,
+        "quantile_exit": 0.6,
     }
     assert not hasattr(state, "direction")
     with pytest.raises(ValueError): ThresholdState(1, 2)

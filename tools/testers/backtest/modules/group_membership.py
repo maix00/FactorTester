@@ -10,9 +10,9 @@ from tools.testers.backtest.engines.native.flow import Flow, Phase
 from tools.testers.backtest.modules.factor import FactorModule
 from tools.testers.backtest.modules.factor_signal import FactorSignalModule
 from tools.testers.backtest.modules.market_data import MarketDataModule
-from tools.testers.backtest.modules.target import (
-    TargetStrategyModule,
-    _generate_strategy_intents,
+from tools.testers.backtest.modules.target import TargetStrategyModule
+from tools.testers.backtest.modules.strategy_policy_dispatch import (
+    generate_strategy_intents as _generate_strategy_intents,
     register_strategy_intent_policy,
 )
 from tools.testers.backtest.modules.group.allocation import (
@@ -20,13 +20,6 @@ from tools.testers.backtest.modules.group.allocation import (
     rolling_volatility_table as _rolling_volatility_table,
 )
 from tools.testers.backtest.modules.group.policy import GroupMembershipIntentPolicy
-from tools.testers.backtest.modules.group.precompute.coordinator import (
-    precompute_group_target_intents as _precompute_group_membership_target_intents,
-)
-from tools.testers.backtest.modules.group.precompute.vectorized import (
-    can_vectorize as _can_vectorize_group_precompute,
-    precompute_vectorized as _precompute_group_membership_target_intents_vectorized,
-)
 from tools.testers.backtest.modules.group.runtime import (
     group_quantile_membership as _group_quantile_membership,
     record_target_trace as _record_target_trace,

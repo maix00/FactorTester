@@ -12,7 +12,6 @@ OrderSizingPolicy = Callable[[object, object, object, dict[Any, float]], dict[An
 PendingOrderConflictPolicy = Callable[[object, object, object, object], None]
 TradeDecisionMergePolicy = Callable[[object, object], object]
 HierarchyConstraintPolicy = Callable[[object, object], object]
-StrategyIntentPrecomputePolicy = Callable[[object, object, Sequence[object], object], None]
 MarginBudgetPolicy = Callable[[object], object]
 
 
@@ -27,15 +26,6 @@ class StrategyIntentPolicy:
     ) -> None:
         raise NotImplementedError
 
-    def precompute_strategy_intents(
-        self,
-        state: object,
-        ctx: object,
-        strategies: Sequence[object],
-    ) -> None:
-        raise NotImplementedError
-
-
 @dataclass
 class StrategyBookPolicies:
     """Resolve strategy policies and host cross-boundary override hooks."""
@@ -47,7 +37,6 @@ class StrategyBookPolicies:
     trade_decision_merge: TradeDecisionMergePolicy | None = None
     hierarchy_constraints: HierarchyConstraintPolicy | None = None
     strategy_intent_by_alias: Mapping[str, StrategyIntentPolicy] = field(default_factory=dict)
-    strategy_intent_precompute: StrategyIntentPrecomputePolicy | None = None
     margin_budget: MarginBudgetPolicy | None = None
 
     def strategy_intent_for(
