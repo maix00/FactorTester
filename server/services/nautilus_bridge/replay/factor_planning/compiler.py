@@ -30,6 +30,7 @@ def _compile_frozen_roots(
     factor_mode=None,
 ):
     from alpha.factor import FactorExpr
+    from alpha.factor.compiler import native_bar_field
     from alpha.factor.compiler.spec import to_plan_spec
 
     roots = list(expressions.values())
@@ -51,30 +52,13 @@ def _compile_frozen_roots(
         spec["column_refs"] = [None]
         spec["column_reuse_policies"] = [None]
         spec["column_streams"] = [-1]
-    aliases = {
-        "O": "OPEN", "OPEN_ADJUSTED": "OPEN", "OA": "OPEN",
-        "H": "HIGH", "HIGH_ADJUSTED": "HIGH", "HA": "HIGH",
-        "L": "LOW", "LOW_ADJUSTED": "LOW", "LA": "LOW",
-        "C": "CLOSE", "CLOSE_ADJUSTED": "CLOSE", "CA": "CLOSE",
-        "V": "VOLUME",
-    }
     supported = {"OPEN", "HIGH", "LOW", "CLOSE", "VOLUME"}
     native_fields = []
     for name, reference in zip(
         spec["columns"], spec.get("column_refs", [None] * len(spec["columns"])),
         strict=True,
     ):
-        value = name
-        if reference is not None:
-            token = str(
-                reference.get("native_column")
-                or reference.get("factor_name_token")
-                or reference.get("source_column")
-                or name
-            ).upper()
-            value = aliases.get(token, token)
-        else:
-            value = aliases.get(str(value).upper(), str(value).upper())
+        value = native_bar_field(name, reference)
         if value not in supported:
             raise ValueError(
                 f"factor input {name!r} has no Nautilus Bar field mapping; "
