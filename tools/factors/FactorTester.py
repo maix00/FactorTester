@@ -3,8 +3,8 @@
 # 因子测试器 -- 纯粹的任务调度薄封装。
 #
 # 实际状态（products/factors/results 缓存等）在 FactorTesterState
-# （factor_tester_state.py），实际任务逻辑在 factor_tester_tasks.py（IC/
-# 因子评估等）和 backtester.py（分组回测）。FactorTester 自己只剩三件事：
+# （factor_tester_state.py），因子评估任务在 factor_tester_tasks.py。
+# 回测由 Nautilus Job 执行，FactorTester 只负责：
 #   - __new__/身份（UniqueNameObject，供 runtime_state.register_page_object/
 #     get_page_object 做跨请求复用，不能动）
 #   - __init__ 建 self.state
@@ -141,11 +141,6 @@ class FactorTester(UniqueNameObject):
             )
 
     def dispatch(self, task_name: str, **kwargs: Any) -> Any:
-        if task_name == "backtest":
-            raise RuntimeError(
-                "FactorTester no longer owns backtest execution; submit a frozen "
-                "NautilusTrader RunSpec through the server Job interface"
-            )
         handler = self._TASK_HANDLERS[task_name]
         return handler(self.state, **kwargs)
 

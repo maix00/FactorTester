@@ -53,9 +53,9 @@ def test_dispatch_resolve_factor_unknown_alias_returns_none():
     assert tester.resolve_factor("nope") is None
 
 
-def test_backtest_dispatch_cannot_fall_back_to_factor_tester_executor():
+def test_factor_tester_has_no_backtest_dispatch():
     tester = _tester()
-    with pytest.raises(RuntimeError, match="no longer owns backtest execution"):
+    with pytest.raises(KeyError):
         tester.dispatch("backtest")
 
 
