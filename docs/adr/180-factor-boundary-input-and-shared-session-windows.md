@@ -523,8 +523,13 @@ TradeResearch 只按原文复制，不再维护 `tools.factors._types` 的 Facto
 这些声明不覆盖或缩减 Alpha 包完整的运行时类型面；Alpha DSL 名称、别名与工作区类型契约
 仍在同一仓库维护。`tools.factors.host` 只保留 TradeResearch 数据引用和执行上下文适配。
 
-删除旧回测实现的门槛仍未满足：运行时引用检查显示
-`server/modules/single_factor_test`、`tools/factors/tester_calc` 和测试设置仍使用
-`tools/testers/backtest`；配置注册表仍从旧模块收集策略字段。bridge 策略回放与本机完整 T/TL 策略矩阵已经走 Alpha Rust 和
-Nautilus，但不能据此声称旧因子研究入口和历史 Job 因子定义已迁移。还需把这些活跃入口
-迁入 Alpha/Nautilus、补等价回放后再删除相应实现；本轮不以拒绝配置或删路径代替迁移。
+删除旧回测实现的门槛仍未满足。2026-11-10 对仓库做了非测试 Python 源码的直接引用搜索：
+旧 `tools/testers/backtest` 包外显式生成该命名空间的唯一代码是因子工作区 SDK；本轮已停止
+生成 `StrategyBook` 与 `VolumeCapacityMode` 的旧 `.pyi`，并在刷新工作区时清理这些已退役声明。
+此搜索不覆盖用户已保存源码中的动态导入或历史 Job 的冻结依赖，不能单独证明整个旧包可删除。
+
+旧回测源码树及其测试仍保留，当前不再有服务器模块或测试设置注册表直接从该包收集新 Nautilus
+策略配置。Alpha Rust 与 Nautilus 已覆盖 bridge 策略回放、完整本机 T/TL 策略矩阵及阈值分位
+语义；这些证据仍不等于原历史 T/TL Job 的冻结因子、账户成本和报告复现。删除旧执行器前，
+仍需完成历史 Job 只读迁移核验，并逐项确认旧包剩余的业务语义已有 Nautilus 等价覆盖；不能以
+拒绝配置或只移除旧 SDK 声明代替完整迁移。
