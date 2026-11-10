@@ -61,7 +61,8 @@ def test_strategy_parameter_contract_does_not_import_legacy_settings_registry() 
                 "from tools.strategies.parameter_contract import registered_default_value; "
                 "assert registered_default_value('allocation_policy') == 'equal_notional'; "
                 "assert 'tools.testers.settings.applications' not in sys.modules; "
-                "assert 'tools.testers.backtest.modules.registry' not in sys.modules"
+                "assert not any(name == 'tools.testers.backtest' or "
+                "name.startswith('tools.testers.backtest.') for name in sys.modules)"
             ),
         ],
         cwd=REPOSITORY_ROOT,
