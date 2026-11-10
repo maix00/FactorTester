@@ -1,27 +1,7 @@
-// Platform LaTeX keeps Chinese labels in math mode; KaTeX then declares the
-// input incompatible and (throwOnError:false) prints the raw source.  The
-// shared sanitiser wraps CJK runs in \text{...} so the same input renders.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-
-// --- minimal DOM so core/shared-ui.js can load -----------------------------
-global.window = global;
-global.document = {
-  createElement: () => ({
-    append() {}, replaceChildren() {}, setAttribute() {}, addEventListener() {},
-    querySelector: () => null, querySelectorAll: () => [], classList: {add() {}, remove() {}},
-    dataset: {}, style: {},
-  }),
-  createElementNS: () => ({classList: {add() {}}, setAttribute() {}}),
-  querySelector: () => null,
-  querySelectorAll: () => [],
-};
-vm.runInThisContext(
-  fs.readFileSync('static/vendor/web-app/compat/core/shared-ui.js', 'utf8'),
-  {filename: 'shared-ui.js'},
-);
-const {latexSafe} = window.FTUI;
+const {latexSafe} = require(process.env.FT_LATEX_SAFE_MODULE);
 
 // --- vendored KaTeX -------------------------------------------------------
 const KATEX = 'apple/Resources/ThirdParty/KaTeX/katex.min.js';

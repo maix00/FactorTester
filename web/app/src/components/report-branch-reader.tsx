@@ -13,6 +13,7 @@ import { referenceForField, type ObjectKind } from "../object-reference.ts";
 import { downloadBlob } from "../download.ts";
 import { notify } from "../notifications/core.ts";
 import { Formula, loadFormulaRenderer, type FormulaRenderer } from "./formula.tsx";
+import { latexSafe } from "../latex-safe.ts";
 import { reportMarkdown } from "../report-markdown.ts";
 import { ObjectReference, ObjectReferenceContext } from "./object-reference.tsx";
 import { ResultView } from "./result-view.tsx";
@@ -65,7 +66,7 @@ function Markdown({ value, onOpen, resolveImage }: { value: string; onOpen: (ref
     if (!root.current) return;
     if(engine)for (const node of root.current.querySelectorAll<HTMLElement>("[data-tr-formula]")) {
       const formula = prepared.formulas.get(node.dataset.trFormula || "");
-      if (formula && !node.hasChildNodes()) node.innerHTML = engine.renderToString(formula.latex, formula.options);
+      if (formula && !node.hasChildNodes()) node.innerHTML = engine.renderToString(latexSafe(formula.latex), formula.options);
     }
     for(const node of root.current.querySelectorAll<HTMLImageElement>("[data-tr-report-image]")){
       const url=prepared.images.get(node.dataset.trReportImage || "");

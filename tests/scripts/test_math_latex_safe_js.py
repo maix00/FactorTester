@@ -1,4 +1,4 @@
-"""Platform LaTeX with CJK labels and unescaped placeholders must render.
+"""React formula paths sanitize CJK labels and unescaped placeholders.
 
 KaTeX treats Chinese in math mode as LaTeX-incompatible and, with
 throwOnError:false, prints the raw source; several published family templates
@@ -41,21 +41,36 @@ def test_math_latex_safe_js(tmp_path):
         json.dumps({"families": families}, ensure_ascii=False),
         encoding="utf-8",
     )
+    bundle = tmp_path / "latex_safe.cjs"
+    subprocess.run(
+        [
+            str(root / "web/app/node_modules/.bin/esbuild"),
+            str(root / "web/app/src/latex-safe.ts"),
+            "--bundle", "--platform=node", "--format=cjs", f"--outfile={bundle}",
+        ],
+        cwd=root, capture_output=True, text=True, check=True, timeout=30,
+    )
     result = subprocess.run(
         ["node", "tests/js/test_math_latex_safe.js"],
         cwd=root,
-        env={**os.environ, "FT_FAMILIES_FIXTURE": str(fixture)},
+        env={
+            **os.environ,
+            "FT_FAMILIES_FIXTURE": str(fixture),
+            "FT_LATEX_SAFE_MODULE": str(bundle),
+        },
         capture_output=True, text=True, timeout=60,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_every_math_render_goes_through_the_shared_helper():
+def test_react_math_renderers_use_the_shared_latex_sanitizer():
     root = Path(__file__).resolve().parents[2]
-    web = root / "static/vendor/web-app/compat"
-    raw = [
-        path for path in web.rglob("*.js")
-        if "katex.render(" in path.read_text(encoding="utf-8")
+    paths = [
+        root / "web/app/src/components/formula.tsx",
+        root / "web/app/src/report-markdown.ts",
+        root / "web/app/src/components/report-branch-reader.tsx",
     ]
-    # Only the shared helper may call KaTeX directly.
-    assert [path.name for path in raw] == ["shared-ui.js"], [str(p) for p in raw]
+    for path in paths:
+        source = path.read_text(encoding="utf-8")
+        assert "latex-safe.ts" in source
+        assert "latexSafe(" in source

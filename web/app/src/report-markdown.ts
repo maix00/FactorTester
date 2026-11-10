@@ -1,5 +1,6 @@
 import marked from "../../../static/vendor/marked/marked.min.js";
 import type { FormulaRenderer } from "./components/formula.tsx";
+import { latexSafe } from "./latex-safe.ts";
 import { reportReference } from "./report-references.ts";
 
 type MathToken = { type:string; raw:string; latex:string; display:boolean };
@@ -21,7 +22,7 @@ function closingDollar(value: string, start: number): number {
 function parser(engine: FormulaRenderer | null, link?: LinkRenderer, image?: ImageResolver): InstanceType<typeof marked.Marked> {
   const result = new marked.Marked();
   const render = (token: MathToken): string => engine
-    ? engine.renderToString(token.latex, {displayMode:token.display,throwOnError:false,trust:false,maxExpand:1000})
+    ? engine.renderToString(latexSafe(token.latex), {displayMode:token.display,throwOnError:false,trust:false,maxExpand:1000})
     : `<span>${escapeHTML(token.raw)}</span>`;
   result.use({renderer:{link(token:{href:string;text:string}) {
     if (reportReference(token.href)?.kind === "historical_reference") return `<span class="tr-report-reference-unavailable" aria-disabled="true">${escapeHTML(token.text)}</span>`;
