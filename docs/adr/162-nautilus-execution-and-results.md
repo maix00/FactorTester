@@ -616,6 +616,16 @@ Job 的完整策略/费率/资金复现，也不覆盖跨 Bundle 或跨节点比
 用于历史来源与冻结配置核对，不能作为直接数值等价或性能 A/B；保留的策略分析与净值产物
 也没有可用于重放比较的完整因子值/逐笔交易序列。公网登录和 7997 下载均使用端点绑定证书，
 验收后已撤销隔离凭据并删除本地副本。
+
+2026-11-10 再次通过当前 App-managed Manager CLI 读取上述两个公网 Job 与保留产物。
+两 Job 均为成功状态，输入因子源码 hash 相同；各自的 `strategy_analysis_source` 与
+`equity_curve_data` 均可读取，收益/净值时间戳各 2,702 行。策略分析记录 `target_trace_available`
+及基于 `fill_audit` 的换手摘要（T 66 个、TL 62 个观测），但没有可重放的完整因子值、
+逐笔委托/成交记录或完整目标持仓序列。因此净值曲线可作为后续精确冻结配置回放的数值对照，
+当前仍不足以做旧引擎逐单、逐账户等价证明。两 Job 的保证金目标/上限不同，不能互相作为
+同参数对照。此次读取还确认其产物清单只有产品范围快照、因子源码、策略分析和净值报告/数据；
+不会把摘要的 fill-audit 计数误写成已取得逐笔成交明细。第一次短期令牌在注销前过期；随后
+重新完成同一只读范围的设备授权，Manager CLI 注销成功，并将其目标地址恢复为本机内网 Manager。
 官方语义说明：
 [NautilusTrader Continuous Futures](https://nautilustrader.io/docs/latest/concepts/continuous_futures/)。
 
