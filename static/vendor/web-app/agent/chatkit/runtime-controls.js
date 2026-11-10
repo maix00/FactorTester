@@ -42,7 +42,6 @@
   }
 
   function create(profile, context, options = {}) {
-    const readOnly = Boolean(options.readOnly);
     const root = document.createElement(options.embedded ? "div" : "details");
     root.className = "profile-agent-runtime-controls";
     const summary = document.createElement("summary");
@@ -142,7 +141,7 @@
       if (efforts.some(item => item.id !== "none")) option(controls.thinking, "on", context.t("开启"));
       if (efforts.some(item => item.id === "none")) option(controls.thinking, "off", context.t("关闭"));
       controls.thinking.value = draft?.reasoning_effort === "none" ? "off" : draft?.reasoning_effort ? "on" : "";
-      controls.thinking.disabled = readOnly || !current || saving || Boolean(current?.active) || !efforts.length;
+      controls.thinking.disabled = !current || saving || Boolean(current?.active) || !efforts.length;
       controls.thinking.title = efforts.length ? "" : context.t("模型尚未声明可设置的思考能力");
       controls.effort.replaceChildren();
       controls.tier.replaceChildren();
@@ -160,8 +159,8 @@
       }
       addSelectedFallback(controls.effort, String(draft?.reasoning_effort || ""));
       addSelectedFallback(controls.tier, String(draft?.service_tier || ""));
-      controls.effort.disabled = readOnly || !current || saving || Boolean(current?.active) || draft?.reasoning_effort === "none";
-      controls.tier.disabled = readOnly || !current || saving || Boolean(current?.active);
+      controls.effort.disabled = !current || saving || Boolean(current?.active) || draft?.reasoning_effort === "none";
+      controls.tier.disabled = !current || saving || Boolean(current?.active);
     }
 
     function renderRuntimeStatus(conversation) {
@@ -201,9 +200,9 @@
         addSelectedFallback(controls.model, selected);
       }
       controls.model.value = selected;
-      controls.model.disabled = readOnly || !current || saving || Boolean(current?.active);
-      refresh.disabled = readOnly || saving;
-      apply.disabled = readOnly || !current || saving || Boolean(current?.active) || !selected;
+      controls.model.disabled = !current || saving || Boolean(current?.active);
+      refresh.disabled = saving;
+      apply.disabled = !current || saving || Boolean(current?.active) || !selected;
       renderDependentChoices();
       const measured = contextUsage(conversation);
       progress.value = measured.percent;
@@ -229,7 +228,6 @@
     }
 
     async function loadModels(refreshCatalog = false) {
-      if (readOnly) return null;
       if (catalogPromise) return catalogPromise;
       if (catalogLoaded && !refreshCatalog) return models;
       showNotice(context.t("正在读取模型目录…"));
@@ -256,7 +254,7 @@
     }
 
     async function applySettings() {
-      if (readOnly || saving || !current || current.active || !draft?.model_id) return;
+      if (saving || !current || current.active || !draft?.model_id) return;
       const conversationID = current.conversationID;
       saving = true;
       showNotice(context.t("正在刷新目录并验证会话模型设置…"));

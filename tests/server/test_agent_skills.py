@@ -674,29 +674,37 @@ def test_upload_short_body_is_rejected():
         handler._raw_body(100)
 
 
-def test_react_assistant_uses_only_the_explicit_compatibility_group():
-    manifest = json.loads(
-        (REPO_ROOT / "static/vendor/web-app/compat/module-manifest.json").read_text(
-            encoding="utf-8",
-        )
-    )
+def test_react_assistant_loads_only_the_active_agent_chat_bridge():
     assistant = (REPO_ROOT / "web/app/src/components/agent-assistant.tsx").read_text(
         encoding="utf-8",
     )
-    chat = (REPO_ROOT / "static/vendor/web-app/compat/profile/agent-chat.js").read_text(
+    chat = (REPO_ROOT / "static/vendor/web-app/agent/chatkit/mount.js").read_text(
         encoding="utf-8",
     )
-    adapter = (REPO_ROOT / "static/vendor/web-app/compat/profile/chatkit-adapter.js").read_text(
+    adapter = (REPO_ROOT / "static/vendor/web-app/agent/chatkit/adapter.js").read_text(
         encoding="utf-8",
     )
-    loader = (REPO_ROOT / "static/vendor/web-app/compat/core/module-loader.js").read_text(
+    runtime_controls = (
+        REPO_ROOT / "static/vendor/web-app/agent/chatkit/runtime-controls.js"
+    ).read_text(encoding="utf-8")
+    adapter = (REPO_ROOT / "static/vendor/web-app/agent/chatkit/adapter.js").read_text(
+        encoding="utf-8",
+    )
+    assets = (REPO_ROOT / "web/app/src/agent/chat-assets.ts").read_text(
         encoding="utf-8",
     )
 
-    assert set(manifest["groups"]) == {"core", "profile-agent-chat"}
-    assert manifest["group_bundles"] is False
-    assert 'loadGroups(["profile-agent-chat"])' in assistant
+    assert "loadAgentChatAssets()" in assistant
+    assert "await loadScript(asset)" in assets
+    assert "FTAgentChat.mount" in assistant
+    assert "function mount(context, profile, container" in chat
+    assert "function render(" not in chat
+    assert "readOnly" not in chat
+    assert "readOnly" not in adapter
+    assert "historyOnly" not in adapter
+    assert "/api/client/profile-directory/conversations" not in adapter
+    assert "readOnly" not in runtime_controls
     assert "/api/client/profile-skills?profile_id=" in chat
     assert "FTXpertTransport.create" in chat
     assert "/app-static/vendor/xpert-chatkit/xpert-chatkit.js" in adapter
-    assert 'return `/app-static/compat/${relative}${query}`' in loader
+    assert "compat/" not in assets

@@ -112,6 +112,28 @@ EXACT_PATH_TESTS = {
         "tests/factors/test_factor_expr_incremental.py",
     ),
     "scripts/test_js.sh": ("tests/js/test_playwright_runtime.js",),
+    # Retired, unreferenced browser contracts and fixtures map to their direct
+    # replacement checks rather than expanding to the whole test directory.
+    "tests/js/test_compat_module_loader.js": (
+        "tests/server/test_asset_bundles.py",
+        "tests/scripts/test_xpert_chatkit.py",
+    ),
+    "tests/js/test_help_launcher.js": (
+        "tests/scripts/test_select_affected_tests.py",
+    ),
+    "tests/js/test_page_state_registry.js": (
+        "tests/scripts/test_select_affected_tests.py",
+    ),
+    "tests/js/test_profile_agent_readonly.js": (
+        "tests/server/test_agent_skills.py",
+        "tests/scripts/test_xpert_chatkit.py",
+    ),
+    "tests/scripts/fixtures/module_loader_retry.js": (
+        "tests/scripts/test_select_affected_tests.py",
+    ),
+    "tests/scripts/fixtures/report_route_source_hint.js": (
+        "tests/scripts/test_select_affected_tests.py",
+    ),
     "server/services/nautilus_bridge/config.py": (
         "tests/server/test_nautilus_bridge_config.py",
         "tests/server/test_nautilus_native_configuration_contract.py",
@@ -798,9 +820,14 @@ PREFIX_PATH_TESTS = {
     "native/traderesearch_nautilus_runtime/": ALPHA_RUNTIME_TESTS,
     "native/nautilus_factor_bridge/": ALPHA_RUNTIME_TESTS,
     "web/app/": ("tests/release/test_configuration_editor_frontend.py",),
+    "static/vendor/web-app/agent/chatkit/": (
+        "tests/server/test_asset_bundles.py",
+        "tests/server/test_response_compression.py",
+        "tests/server/test_agent_skills.py",
+        "tests/scripts/test_xpert_chatkit.py",
+    ),
     "static/vendor/web-app/compat/": (
         "tests/server/test_asset_bundles.py",
-        "tests/js/test_compat_module_loader.js",
     ),
     "static/vendor/web-app/": (
         "tests/server/test_asset_bundles.py",

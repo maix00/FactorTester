@@ -62,16 +62,15 @@ createRoot(document.getElementById("root")!).render(<App />);
                   window.fixture = {running: false, starts: 0, stops: 0,
                                     disposed: 0, holdStart: false, release: null,
                                     workspaces:0, publishes:[], removes:[], releases:[], rpcs:[], contexts:[], expired:[], allowResearch:true};
-                  window.FTStaticLoader = {loadGroups: async () => {}};
-                  window.FTAgentChat = {render: async (context, _profile, options) => {
+                  window.FTAgentChat = {mount: async (context, _profile, container, options) => {
                     window.fixture.contexts.push(context);
                     const root = document.createElement('div');
                     const host = document.createElement('div');
                     host.className = 'profile-chatkit-host agent-fixture-chat';
                     host.textContent = 'fixture conversation';
-                    host.__ftBeforeTabSave = () => { window.fixture.disposed++; };
                     const identity=document.createElement('a');identity.textContent='Open identity';identity.href=options.profileHref;identity.onclick=event=>{event.preventDefault();options.onOpenProfile();};
-                    root.append(identity,host); options.mountHost.replaceChildren(root); return root;
+                    root.append(identity,host); container.replaceChildren(root);
+                    return {dispose() { window.fixture.disposed++; container.replaceChildren(); }};
                   }};
                   window.fetch = async (input, options = {}) => {
                     const url = String(input);

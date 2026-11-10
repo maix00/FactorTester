@@ -6,19 +6,16 @@ import { ReloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { request } from "../configuration/api.ts";
 import { useCompactLayout } from "../configuration/layout.ts";
-import { loadScript } from "../assets.ts";
+import { loadAgentChatAssets } from "../agent/chat-assets.ts";
 import { agentAssistantSetupStep, agentProfileLabel, isAgentAssistantPermissionDenied, isUnboundAgentRuntimeError, selfAgentProfile, type AgentProfile } from "../agent-assistant-model.ts";
 import { assistantResearchContexts, useAssistantResearchContext } from "../assistant-research-context.ts";
 import type { AssistanceStatus } from "../assistant-context-publisher.ts";
 import { AssistantWorkspaceSession } from "../assistant-workspace.ts";
 import { AgentModelSetupModal } from "./agent-model-setup-modal.tsx";
 
-type LegacyChatRoot = HTMLElement & { __ftBeforeTabSave?: () => void };
-type LegacyChatHost = HTMLElement & { __ftBeforeTabSave?: () => void };
-type LegacyWindow = Window & {
-  FTStaticLoader?: { loadGroups: (groups: string[]) => Promise<unknown> };
-  FTI18n?: { t?: (key: string, fallback?: string) => string };
-  FTAgentChat?: { render: (context: Record<string, unknown>, profile: AgentProfile, options: Record<string, unknown>) => Promise<LegacyChatRoot> };
+type AgentChatSession = { dispose: () => void };
+type AgentChatWindow = Window & {
+  FTAgentChat?: { mount: (context: Record<string, unknown>, profile: AgentProfile, container: HTMLElement, options: { profileHref: string; onOpenProfile: (profile: AgentProfile) => void }) => Promise<AgentChatSession> };
 };
 
 type AgentModelProvider = {
@@ -60,7 +57,7 @@ function AgentAssistantContent({ open, onOpenChange, presentation = "drawer" }: 
   const [assistanceStatus, setAssistanceStatus] = useState<AssistanceStatus>("idle");
   const researchContext = useAssistantResearchContext();
   const mountRef = useRef<HTMLDivElement>(null);
-  const rootRef = useRef<LegacyChatRoot | null>(null);
+  const chatRef = useRef<AgentChatSession | null>(null);
   const pendingRef = useRef<Promise<void> | null>(null);
   const workspaceRef = useRef<AssistantWorkspaceSession | null>(null);
   const openRef = useRef(open); openRef.current = open;
@@ -68,14 +65,12 @@ function AgentAssistantContent({ open, onOpenChange, presentation = "drawer" }: 
   profileRef.current = profile;
   const ownerRef = useRef(`react-agent-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`);
   const aliveRef = useRef(true);
-  const legacyRef = useRef(window as LegacyWindow);
+  const agentWindowRef = useRef(window as AgentChatWindow);
   const compact = useCompactLayout();
 
   const disposeChat = useCallback(() => {
-    const root = rootRef.current;
-    root?.querySelector<LegacyChatHost>(".profile-chatkit-host")?.__ftBeforeTabSave?.();
-    root?.remove();
-    rootRef.current = null;
+    chatRef.current?.dispose();
+    chatRef.current = null;
   }, []);
 
   const loadProviders = useCallback(async (preferredProviderID = ""): Promise<boolean> => {
@@ -193,17 +188,14 @@ function AgentAssistantContent({ open, onOpenChange, presentation = "drawer" }: 
       }
       if (!mountRef.current) throw new Error(t("assistant.mountUnavailable"));
 
-      if (!legacyRef.current.FTStaticLoader?.loadGroups) await loadScript("/app-static/compat/core/module-loader.js");
-      if (!legacyRef.current.FTStaticLoader?.loadGroups) throw new Error(t("assistant.loaderUnavailable"));
-      await legacyRef.current.FTStaticLoader.loadGroups(["profile-agent-chat"]);
-      if (!legacyRef.current.FTAgentChat?.render) throw new Error(t("assistant.chatUnavailable"));
+      if (!agentWindowRef.current.FTAgentChat?.mount) await loadAgentChatAssets();
+      if (!agentWindowRef.current.FTAgentChat?.mount) throw new Error(t("assistant.chatUnavailable"));
       const statusPayload = await request(`/api/client/profile-agent?profile_id=${encodeURIComponent(self.profile_id)}`);
-      let status = statusPayload.status || {};
+      const status = statusPayload.status || {};
       if (!status.running) {
-        const started = await request("/api/client/profile-agent/start", {
+        await request("/api/client/profile-agent/start", {
           method: "POST", body: JSON.stringify({ profile_id: self.profile_id }),
         });
-        status = started.status || status;
       }
       if (!aliveRef.current || !mountRef.current) return;
 
@@ -216,16 +208,12 @@ function AgentAssistantContent({ open, onOpenChange, presentation = "drawer" }: 
       const workspace = workspaceRef.current;
       workspace.set(openRef.current ? assistantResearchContexts.snapshot() : null);
 
-      const legacyT = (key: string): string => {
-        const translated = legacyRef.current.FTI18n?.t?.(key, key);
-        return translated && translated !== key ? translated : t(key, { defaultValue: key });
-      };
       const context: Record<string, unknown> = {
         api: (url:string, options?:RequestInit) => {
           if (url === "/api/client/profile-agent/rpc") workspace.set(openRef.current ? assistantResearchContexts.snapshot() : null);
           return workspace.request(url,options);
         },
-        t: legacyT,
+        t: (key: string) => t(key, { defaultValue: key }),
         locale: i18n.language === "zh" ? "zh-Hans" : i18n.language,
         language: i18n.language,
         lang: i18n.language,
@@ -233,20 +221,15 @@ function AgentAssistantContent({ open, onOpenChange, presentation = "drawer" }: 
         isRouteCurrent: () => aliveRef.current,
         navigate: (path: string) => { window.location.assign(path); },
       };
-      const chat = await legacyRef.current.FTAgentChat.render(context, self, {
+      const chat = await agentWindowRef.current.FTAgentChat.mount(context, self, mountRef.current, {
         profileHref: "/app",
         onOpenProfile: () => openObject?.({kind:"profile",ref:self.profile_id,profileKey:self.profile_key,label:agentProfileLabel(self)}),
-        conversationOnly: true,
-        lifecycleManaged: true,
-        runtimeStatus: status,
-        mountHost: mountRef.current,
       });
       if (!aliveRef.current) {
-        chat.querySelector<LegacyChatHost>(".profile-chatkit-host")?.__ftBeforeTabSave?.();
-        chat.remove();
+        chat.dispose();
         return;
       }
-      rootRef.current = chat;
+      chatRef.current = chat;
       setProfile(self);
     })().catch((cause: unknown) => {
       const message = cause instanceof Error ? cause.message : String(cause);
@@ -279,7 +262,7 @@ function AgentAssistantContent({ open, onOpenChange, presentation = "drawer" }: 
   }, [disposeChat]);
 
   useEffect(() => {
-    if (open && !rootRef.current) void loadAssistant();
+    if (open && !chatRef.current) void loadAssistant();
   }, [loadAssistant, open, retry]);
 
   useEffect(() => { workspaceRef.current?.set(open ? researchContext : null); }, [open,researchContext]);
@@ -323,7 +306,7 @@ function AgentAssistantContent({ open, onOpenChange, presentation = "drawer" }: 
       {setupError && providers.length ? <Alert type="error" showIcon message={setupError} /> : null}
     </div> : null}
     {error ? <div className="tr-agent-assistant-error"><Alert type="error" showIcon message={t("assistant.loadFailed")} description={error} action={<Button size="small" icon={<ReloadOutlined />} onClick={retryLoad}>{t("assistant.retry")}</Button>} /></div> : null}
-    {!rootRef.current && !error && !setupRequired ? <div className="tr-agent-assistant-loading" role="status"><Spin size="small" />{loading ? t("assistant.loading") : t("assistant.openHint")}</div> : null}
+    {!chatRef.current && !error && !setupRequired ? <div className="tr-agent-assistant-loading" role="status"><Spin size="small" />{loading ? t("assistant.loading") : t("assistant.openHint")}</div> : null}
     <div className="tr-agent-assistant-mount" aria-busy={loading || setupBusy} ref={mountRef} />
     <AgentModelSetupModal
       open={modelSetupOpen}

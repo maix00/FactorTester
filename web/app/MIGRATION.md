@@ -39,7 +39,7 @@ React 壳以 1440×900、390×844、中英文检查账户入口/关闭/返回和
 | A10 | 公共通知、去重、关闭、自动消除 | app/runtime.js（createNoticeQueue） | 原生 | 复用 React 通知队列 |
 | A11 | 公共表格、分页、下拉筛选、overlay | core/shared-ui.js | 原生 | 桌面与移动详情复用同一 Modal（含焦点边界），移动全屏保留历史返回；各领域仍需逐一替换调用点 |
 | A12 | 页面 Agent 结构文档/导出/校验/导入 | profile/page-assistance.js | 缺失 | 不把普通 JSON 编辑器算成已迁移 |
-| A13 | 智能体侧栏、会话、流、生命周期 | profile/page-agent-*.js, chatkit-*.js | 部分 | `/app` 桌面 DockView 与移动 Drawer 已接入；运行位置绑定、模型服务选择/新增/连通性测试/保存、Agent 认领在 React 内完成，并识别平台拒绝授权状态。对话、会话历史/切换和 ChatKit 仍嵌入 `profile-agent-chat`；桌面本机 Agent 启停链路未接通。 |
+| A13 | 智能体侧栏、会话、流、生命周期 | profile/page-agent-*.js, chatkit-*.js | 部分 | `/app` 桌面 DockView 与移动 Drawer 已接入；运行位置绑定、模型服务选择/新增/连通性测试/保存、Agent 认领在 React 内完成，并识别平台拒绝授权状态。React 现在拥有 ChatKit 的懒加载、挂载与释放；活动对话、会话历史/切换、流式响应、附件和模型设置仍由 Xpert ChatKit Web Component 与 Agent 专用 bridge 提供。旧独立 Profile 页面及只读历史渲染分支已退役；桌面本机 Agent 启停链路未接通。 |
 | A14 | 主页模块入口 | app/coordinator.js | 缺失 | 新版默认研究/测试，需核定替代路径 |
 | A15 | WebMCP 页面工具 | app/webmcp.js | 缺失 | 不能只迁移视觉控件 |
 

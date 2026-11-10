@@ -362,7 +362,6 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-agent-assistant-loading { display: flex; flex: 1; align-items: center; justify-content: center; gap: 10px; color: var(--muted); font-size: 13px; }
 .tr-agent-assistant-mount { flex: 1; min-height: 0; overflow: hidden; }
 .tr-agent-assistant-mount:empty { display: none; }
-.tr-agent-assistant-mount > .profile-agent-chat-conversation-only,
 .tr-agent-assistant-mount .profile-chatkit-host,
 .tr-agent-assistant-mount .profile-chatkit-stage,
 .tr-agent-assistant-mount xpertai-chatkit { width: 100%; height: 100%; min-height: 0; }

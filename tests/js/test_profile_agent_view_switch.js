@@ -46,8 +46,6 @@ global.document = {
   documentElement: {lang: "zh-Hans"},
   createElement: tagName => new Element(tagName),
 };
-global.FTUI = {empty: (title, detail) => ({title, detail})};
-
 const adapters = [];
 window.FTProfileChatKit = {
   load: async () => {},
@@ -74,10 +72,10 @@ window.FTProfileAgentRuntimeControls = {
 
 vm.runInThisContext(
   fs.readFileSync(
-    path.resolve(__dirname, "../../static/vendor/web-app/compat/profile/agent-chat.js"),
+    path.resolve(__dirname, "../../static/vendor/web-app/agent/chatkit/mount.js"),
     "utf8",
   ),
-  {filename: "agent-chat.js"},
+  {filename: "mount.js"},
 );
 
 assert.equal(window.FTAgentChat.conversationModel({
@@ -103,11 +101,12 @@ assert.equal(window.FTAgentChat.conversationModel({
         }};
     },
   };
-  const root = await window.FTAgentChat.render(context, {
+  const container = new Element("div");
+  const session = await window.FTAgentChat.mount(context, {
     profile_id: "profile-1",
     runtime: {runtime_kind: "server"},
-    active_claim: true,
-  });
+    active_claim: {claim_id: "claim-1", provider_model: "provider-default"},
+  }, container, {profileHref: "/app", onOpenProfile() {}});
   await flush();
   const identitySlot = new Element('div');
   hostOptions.mountControls('profile', identitySlot);
@@ -115,14 +114,18 @@ assert.equal(window.FTAgentChat.conversationModel({
   assert.equal(findAll(identitySlot, item => item.tagName === 'a').length, 1);
   assert.equal(findAll(identitySlot, item => item.tagName === 'select').length, 0,
     'dedicated sessions keep a fixed Profile');
-  const buttons = findAll(root, item => item.tagName === "button");
+  const buttons = findAll(container, item => item.tagName === "button");
   assert.equal(buttons.some(item => [
     "结果", "过程", "启动 Agent", "停止 Agent",
   ].includes(item.textContent)), false);
-  const initialChats = findAll(root, item => item.tagName === "xpertai-chatkit");
+  const initialChats = findAll(container, item => item.tagName === "xpertai-chatkit");
   assert.equal(initialChats.length, 1, "one timeline uses one ChatKit element");
   assert.equal(initialChats[0].options.api.apiUrl, "http://test.local/ft-profile-bridge/");
   assert.equal(initialChats[0].options.initialThread, "conversation-live");
+  assert.equal(initialChats[0].options.history.enabled, true,
+    "the active assistant keeps ChatKit conversation history");
+  assert.equal(initialChats[0].options.composer.attachments.enabled, true,
+    "the active assistant keeps attachment uploads");
   initialChats[0].dispatch("chatkit.ready");
   await flush();
   assert.equal(
@@ -138,22 +141,25 @@ assert.equal(window.FTAgentChat.conversationModel({
     "status polling does not repeatedly replace the ChatKit timeline and scroll anchor",
   );
   assert.equal(
-    findAll(root, item => item.className === "profile-agent-active-composer").length,
+    findAll(container, item => item.className === "profile-agent-active-composer").length,
     0,
     "active turns rely on ChatKit's native stop control without a second composer",
   );
   const lifecycleHost = findAll(
-    root, item => item.dataset?.ftKeepConnectedOnTabSave === "true",
+    container, item => item.dataset?.ftKeepConnectedOnTabSave === "true",
   )[0];
+  assert.ok(lifecycleHost, "the live ChatKit host stays connected for active turns");
   assert.equal(context.calls.filter(
     call => call.url === "/api/client/profile-agent/start",
-  ).length, 1, "entering the tab starts the Agent exactly once");
-  lifecycleHost.__ftBeforeTabSave();
+  ).length, 0, "the React parent owns Agent start and stop");
+  session.dispose();
   await flush();
   assert.equal(context.calls.filter(
     call => call.url === "/api/client/profile-agent/stop",
   ).length, 0, "leaving the UI never stops an active Agent turn");
-  console.log("PASS: Profile Agent uses one timeline and tab-scoped lifecycle");
+  assert.equal(container.children.length, 0, "unmount releases the ChatKit host");
+  assert.equal(adapters.length, 1);
+  console.log("PASS: React mounts one ChatKit timeline and owns its lifecycle");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

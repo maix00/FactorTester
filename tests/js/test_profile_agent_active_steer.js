@@ -7,9 +7,9 @@ global.window = {};
 global.document = {documentElement: {lang: 'zh-Hans'}};
 global.navigator = {language: 'zh-Hans'};
 
-for (const filename of ['chatkit-protocol.js', 'chatkit-stream.js']) {
+for (const filename of ['protocol.js', 'stream.js']) {
   vm.runInThisContext(fs.readFileSync(path.resolve(
-    __dirname, `../../static/vendor/web-app/compat/profile/${filename}`,
+    __dirname, `../../static/vendor/web-app/agent/chatkit/${filename}`,
   ), 'utf8'), {filename});
 }
 

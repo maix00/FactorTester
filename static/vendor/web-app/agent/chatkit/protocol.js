@@ -66,9 +66,7 @@
       id: state.conversationID,
       title: state.threadTitle || null,
       created_at: state.createdAt,
-      status: options.locked
-        ? {type: "locked", reason: "Agent is stopped; history remains readable"}
-        : {type: "active"},
+      status: {type: "active"},
       metadata: {
         profile_id: state.profileID,
         conversation_id: state.conversationID,

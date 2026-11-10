@@ -1,9 +1,8 @@
 """Manager responses are compressed so a slow uplink carries what it must.
 
 The factor library list alone is close to a megabyte of JSON and a cold visit
-pulls dozens of module files; both are read over a public uplink, so the
-compression decision is shared by the JSON routes, the proxy pass-through and
-static modules.
+pulls several app assets over a public uplink, so the compression decision is
+shared by JSON routes, proxy pass-through and static app assets.
 """
 
 from __future__ import annotations
@@ -113,19 +112,20 @@ def test_json_response_stays_plain_without_accept_encoding():
     assert json.loads(handler.wfile.getvalue().decode("utf-8")) == {"ok": True}
 
 
-def test_static_module_is_gzipped_and_keeps_its_cache_policy():
+def test_agent_chat_mount_asset_is_gzipped_and_keeps_its_cache_policy():
     from server.manager.web_assets import web_app_asset_versions
 
-    version = web_app_asset_versions()["compat/core/module-loader.js"]
+    relative = "vendor/web-app/agent/chatkit/mount.js"
+    version = web_app_asset_versions()[relative]
     handler = _StaticHandler("gzip")
     assert handler._get_entry_routes(urlparse(
-        f"/app-static/compat/core/module-loader.js?v={version}"
+        f"/app-static/{relative}?v={version}"
     ))
     assert handler.status == 200
     assert handler.header("Content-Encoding") == "gzip"
     assert handler.header("Cache-Control") == "public, max-age=31536000, immutable"
     body = gzip.decompress(handler.wfile.getvalue())
-    assert b"FTStaticLoader" in body
+    assert b"FTAgentChat" in body
 
 
 def test_react_shell_is_not_cached_and_has_the_app_entry():

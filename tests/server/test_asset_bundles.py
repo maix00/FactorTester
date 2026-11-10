@@ -75,15 +75,19 @@ def test_react_shell_and_artifact_frame_use_versioned_app_assets():
     )
 
 
-def test_only_react_and_explicit_compatibility_assets_are_readable():
+def test_only_react_and_explicit_agent_integration_assets_are_readable():
     for relative in (
         "vendor/web-app/loader.js",
         "vendor/web-app/desktop.js",
         "base.css",
-        "compat/core/module-loader.js",
-        "compat/core/shared-ui.js",
-        "compat/profile/agent-chat.js",
-        "compat/module-manifest.json",
+        "vendor/web-app/agent/chatkit/mount.js",
+        "vendor/web-app/agent/chatkit/runtime-controls.js",
+        "vendor/web-app/agent/chatkit/adapter.js",
+        "vendor/web-app/agent/chatkit/conversations.js",
+        "vendor/web-app/agent/chatkit/event-source.js",
+        "vendor/web-app/agent/chatkit/protocol.js",
+        "vendor/web-app/agent/chatkit/stream.js",
+        "vendor/web-app/agent/chatkit/transport.js",
         "vendor/chart-workbench/chart-workbench.js",
         "vendor/lightweight-charts/lightweight-charts.standalone.production.js",
         "vendor/xpert-chatkit/index.html",
@@ -97,6 +101,10 @@ def test_only_react_and_explicit_compatibility_assets_are_readable():
         "catalog/products.js",
         "workbench/test-settings.js",
         "settings/settings.js",
+        "compat/core/module-loader.js",
+        "compat/core/shared-ui.js",
+        "compat/profile/agent-chat.js",
+        "compat/module-manifest.json",
         "compat/core/price-chart.js",
         "compat-static/../../research.html",
         "compat-static/test-modules/factor-evaluation/results/model.js",
@@ -124,13 +132,6 @@ def test_only_react_and_explicit_compatibility_assets_are_readable():
             web_app_static_file(relative)
     versions = assets.web_app_asset_versions()
     assert not any(name.startswith("vendor/xpert-chatkit/") for name in versions)
-
-
-def test_legacy_chat_compatibility_loads_only_the_shared_ui_core():
-    manifest, _content_type = web_app_static_file("compat/module-manifest.json")
-    value = json.loads(manifest)
-    assert value["groups"]["core"] == ["core/shared-ui.js"]
-    assert value["group_dependencies"]["profile-agent-chat"] == ["core"]
 
 
 def test_app_static_route_compresses_exact_version_and_revalidates_other_requests():
@@ -200,8 +201,8 @@ def test_react_shell_and_service_worker_remain_available():
     assert content_type == "application/manifest+json"
 
 
-def test_react_compatibility_assets_use_only_the_app_static_path():
-    relative = "compat/core/module-loader.js"
+def test_agent_chat_bridge_assets_use_only_the_app_static_path():
+    relative = "vendor/web-app/agent/chatkit/mount.js"
     body, content_type = web_app_static_file(relative)
     version = assets.web_app_asset_versions()[relative]
 

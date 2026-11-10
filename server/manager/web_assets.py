@@ -16,7 +16,6 @@ from typing import Iterable
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_APP_ROOT = _REPO_ROOT / "static" / "vendor" / "web-app"
 _VENDOR_ROOT = _REPO_ROOT / "static" / "vendor"
-_COMPAT_ASSETS_ROOT = WEB_APP_ROOT / "compat"
 _KATEX_ROOT = _REPO_ROOT / "apple" / "Resources" / "ThirdParty" / "KaTeX"
 _APP_BASE_CSS = WEB_APP_ROOT / "base.css"
 
@@ -30,22 +29,19 @@ _APP_ROOT_ASSETS = frozenset({
     "configuration-editor-worker.js", "configuration-json-worker.js",
     "network-topology.en.svg", "network-topology.zh.svg",
 })
-_COMPAT_ASSETS = frozenset({
-    "compat/module-manifest.json",
-    "compat/core/module-loader.js",
-    "compat/core/shared-ui.js",
-    "compat/profile/agent-chat.js",
-    "compat/profile/agent-runtime-controls.js",
-    "compat/profile/chatkit-adapter.js",
-    "compat/profile/chatkit-conversations.js",
-    "compat/profile/chatkit-event-source.js",
-    "compat/profile/chatkit-protocol.js",
-    "compat/profile/chatkit-stream.js",
-    "compat/profile/xpert-transport.js",
+_AGENT_CHAT_ASSETS = frozenset({
+    "agent/chatkit/mount.js",
+    "agent/chatkit/runtime-controls.js",
+    "agent/chatkit/adapter.js",
+    "agent/chatkit/conversations.js",
+    "agent/chatkit/event-source.js",
+    "agent/chatkit/protocol.js",
+    "agent/chatkit/stream.js",
+    "agent/chatkit/transport.js",
 })
 _VERSIONED_APP_ASSETS = tuple(sorted(
     {"base.css", *(f"vendor/web-app/{name}" for name in _APP_ROOT_ASSETS)}
-    | {f"{name}" for name in _COMPAT_ASSETS}
+    | {f"vendor/web-app/{name}" for name in _AGENT_CHAT_ASSETS}
 ))
 
 
@@ -82,12 +78,9 @@ def _safe_asset_path(relative: str) -> tuple[str, Path]:
         raise ValueError("Web app asset path is invalid")
     if value == "base.css":
         name, path = value, _APP_BASE_CSS
-    elif value.startswith("vendor/web-app/") and value.removeprefix("vendor/web-app/") in _APP_ROOT_ASSETS:
+    elif value.startswith("vendor/web-app/") and value.removeprefix("vendor/web-app/") in (_APP_ROOT_ASSETS | _AGENT_CHAT_ASSETS):
         name = value.removeprefix("vendor/web-app/")
         path = WEB_APP_ROOT / name
-    elif value in _COMPAT_ASSETS:
-        name = value
-        path = _COMPAT_ASSETS_ROOT / value.removeprefix("compat/")
     elif value.startswith(("vendor/chart-workbench/", "vendor/lightweight-charts/", "vendor/xpert-chatkit/")):
         relative = value.removeprefix("vendor/")
         name = value
@@ -99,7 +92,7 @@ def _safe_asset_path(relative: str) -> tuple[str, Path]:
         raise ValueError("asset is outside the React Web application")
     resolved = path.resolve()
     roots = tuple(root.resolve() for root in (
-        WEB_APP_ROOT, _COMPAT_ASSETS_ROOT, _VENDOR_ROOT, _KATEX_ROOT,
+        WEB_APP_ROOT, _VENDOR_ROOT, _KATEX_ROOT,
     ))
     root = next((candidate for candidate in roots if candidate == resolved or candidate in resolved.parents), None)
     if root is None or not resolved.is_file() or name == "vendor/web-app/index.html":
@@ -108,7 +101,7 @@ def _safe_asset_path(relative: str) -> tuple[str, Path]:
 
 
 def web_app_static_file(relative: str) -> tuple[bytes, str]:
-    """Read one allow-listed React asset; legacy IIFE assets are never served."""
+    """Read one allow-listed React asset; retired page assets are never served."""
     _name, path = _safe_asset_path(relative)
     content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
     if path.suffix.lower() == ".webmanifest":

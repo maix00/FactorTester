@@ -7,10 +7,10 @@ global.window = {};
 global.document = {documentElement: {lang: "zh-Hans"}};
 global.navigator = {language: "zh-CN"};
 
-for (const file of ["chatkit-protocol.js"]) {
+for (const file of ["protocol.js"]) {
   vm.runInThisContext(
     fs.readFileSync(
-      path.resolve(__dirname, "../../static/vendor/web-app/compat/profile", file),
+      path.resolve(__dirname, "../../static/vendor/web-app/agent/chatkit", file),
       "utf8",
     ),
     {filename: file},
@@ -44,7 +44,6 @@ const state = {
 global.window.FTProfileChatKitConversations = {
   conversationIDFrom: params => String(params?.thread_id || "").trim(),
   profileStateFor: () => ({
-    historyOnly: false,
     conversations: new Map(),
     context: state.context,
   }),
@@ -52,17 +51,17 @@ global.window.FTProfileChatKitConversations = {
 };
 vm.runInThisContext(
   fs.readFileSync(
-    path.resolve(__dirname, "../../static/vendor/web-app/compat/profile/chatkit-stream.js"),
+    path.resolve(__dirname, "../../static/vendor/web-app/agent/chatkit/stream.js"),
     "utf8",
   ),
-  {filename: "chatkit-stream.js"},
+  {filename: "stream.js"},
 );
 vm.runInThisContext(
   fs.readFileSync(
-    path.resolve(__dirname, "../../static/vendor/web-app/compat/profile/chatkit-adapter.js"),
+    path.resolve(__dirname, "../../static/vendor/web-app/agent/chatkit/adapter.js"),
     "utf8",
   ),
-  {filename: "chatkit-adapter.js"},
+  {filename: "adapter.js"},
 );
 
 const adapter = window.FTProfileChatKit.create(

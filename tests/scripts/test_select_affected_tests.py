@@ -191,16 +191,16 @@ def test_rename_considers_both_paths():
 
 
 def test_js_only_change_has_no_python_target():
-    assert selector.select({"tests/js/test_compat_module_loader.js"}) == (
-        "SCOPED", ["tests/js/test_compat_module_loader.js"],
+    assert selector.select({"tests/js/test_profile_agent_view_switch.js"}) == (
+        "SCOPED", ["tests/js/test_profile_agent_view_switch.js"],
     )
 
 
 def test_mixed_python_and_js_change_selects_both_runners():
-    mode, targets = selector.select({"tools/cli/app.py", "tests/js/test_compat_module_loader.js"})
+    mode, targets = selector.select({"tools/cli/app.py", "tests/js/test_profile_agent_view_switch.js"})
     assert mode == "SCOPED"
     assert set(selector.CLI_NAMING_TESTS).issubset(targets)
-    assert "tests/js/test_compat_module_loader.js" in targets
+    assert "tests/js/test_profile_agent_view_switch.js" in targets
     assert all((selector.ROOT / path).exists() for path in targets)
 
 
@@ -235,28 +235,58 @@ def test_js_runner_change_checks_conda_playwright_module_resolution():
     )
 
 
-def test_retired_frontend_and_app_assets_select_retirement_contract_tests():
+def test_retired_legacy_contracts_and_fixtures_map_to_replacements():
+    expected = {
+        "tests/js/test_compat_module_loader.js": {
+            "tests/server/test_asset_bundles.py",
+            "tests/scripts/test_xpert_chatkit.py",
+        },
+        "tests/js/test_help_launcher.js": {
+            "tests/scripts/test_select_affected_tests.py",
+        },
+        "tests/js/test_page_state_registry.js": {
+            "tests/scripts/test_select_affected_tests.py",
+        },
+        "tests/js/test_profile_agent_readonly.js": {
+            "tests/server/test_agent_skills.py",
+            "tests/scripts/test_xpert_chatkit.py",
+        },
+        "tests/scripts/fixtures/module_loader_retry.js": {
+            "tests/scripts/test_select_affected_tests.py",
+        },
+        "tests/scripts/fixtures/report_route_source_hint.js": {
+            "tests/scripts/test_select_affected_tests.py",
+        },
+    }
+    for path, tests in expected.items():
+        mode, targets = selector.select({path})
+        assert mode == "SCOPED"
+        assert set(targets) == tests
+
+
+def test_react_and_agent_bridge_changes_select_migration_contract_tests():
     mode, targets = selector.select({
         "server/manager/web_assets.py",
         "server/manager/http/core_get_routes.py",
         "server/manager/http/request_security.py",
-        "static/vendor/web-app/compat/core/module-loader.js",
+        "static/vendor/web-app/agent/chatkit/mount.js",
     })
     assert mode == "SCOPED"
     assert set(targets) == {
         "tests/server/test_asset_bundles.py",
         "tests/server/test_response_compression.py",
         "tests/server/test_public_client_access_policy.py",
-        "tests/js/test_compat_module_loader.js",
+        "tests/server/test_agent_skills.py",
+        "tests/scripts/test_xpert_chatkit.py",
     }
 
 
-def test_compat_asset_removals_select_asset_delivery_contracts():
+def test_retired_compat_asset_removals_select_asset_delivery_contracts():
     assert selector.select({
-        "static/vendor/web-app/compat/core/icons.js",
+        "static/vendor/web-app/compat/core/module-loader.js",
     }) == (
         "SCOPED",
-        ["tests/js/test_compat_module_loader.js", "tests/server/test_asset_bundles.py"],
+        ["tests/server/test_asset_bundles.py"],
     )
 
 

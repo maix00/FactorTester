@@ -8,11 +8,11 @@ vm.runInThisContext(
   fs.readFileSync(
     path.resolve(
       __dirname,
-      "../../static/vendor/web-app/compat/profile/agent-runtime-controls.js",
+      "../../static/vendor/web-app/agent/chatkit/runtime-controls.js",
     ),
     "utf8",
   ),
-  {filename: "agent-runtime-controls.js"},
+  {filename: "runtime-controls.js"},
 );
 
 const runtime = window.FTProfileAgentRuntimeControls;

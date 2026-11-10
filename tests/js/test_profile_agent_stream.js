@@ -8,10 +8,10 @@ global.document = {documentElement: {lang: 'zh-Hans'}};
 global.navigator = {language: 'zh-Hans'};
 
 const protocolSource = fs.readFileSync(
-  path.resolve(__dirname, '../../static/vendor/web-app/compat/profile/chatkit-protocol.js'),
+  path.resolve(__dirname, '../../static/vendor/web-app/agent/chatkit/protocol.js'),
   'utf8',
 );
-vm.runInThisContext(protocolSource, {filename: 'chatkit-protocol.js'});
+vm.runInThisContext(protocolSource, {filename: 'protocol.js'});
 global.EventSource = class {
   constructor(url) {
     this.closed = false;
@@ -96,16 +96,16 @@ global.EventSource = class {
 };
 
 const source = fs.readFileSync(
-  path.resolve(__dirname, '../../static/vendor/web-app/compat/profile/chatkit-event-source.js'),
+  path.resolve(__dirname, '../../static/vendor/web-app/agent/chatkit/event-source.js'),
   'utf8',
 );
-vm.runInThisContext(source, {filename: 'chatkit-event-source.js'});
+vm.runInThisContext(source, {filename: 'event-source.js'});
 
 const streamSource = fs.readFileSync(
-  path.resolve(__dirname, '../../static/vendor/web-app/compat/profile/chatkit-stream.js'),
+  path.resolve(__dirname, '../../static/vendor/web-app/agent/chatkit/stream.js'),
   'utf8',
 );
-vm.runInThisContext(streamSource, {filename: 'chatkit-stream.js'});
+vm.runInThisContext(streamSource, {filename: 'stream.js'});
 
 const chunks = [];
 const requestedURLs = [];
