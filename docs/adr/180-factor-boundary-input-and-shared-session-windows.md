@@ -541,3 +541,11 @@ TradeResearch 只按原文复制，不再维护 `tools.factors._types` 的 Facto
 方法的任意对象不再作为因子接受。聚焦验证见 `tests/factors/test_factor_tester_batch_dispatch.py`、
 `test_precomputed_factor_artifact.py`、`test_factor_source_frequency.py`、
 `test_alpha_intermediate_queries.py` 和 `test_factor_type_analysis.py`。
+
+同日：`Factor.evaluate()` 现在直接消费 Alpha plan 写入本次运行缓存的根输出，不再经由宿主
+`FactorExpr.evaluate()` 递归读取；若 Alpha plan 没有产出根 DataFrame，则立即失败。只有原生
+`DataColumn` 进入本地产品面板预加载，Bundle `DataColumnRef` 由 Alpha 输入适配器调用传入的来源
+解析器，并将来源、执行模式和结果上下文带入计划编译。该历史批量入口拒绝 paper/live 模式，
+持续与 Alpha/Nautilus 增量 Rust 执行分开。宿主 `TradeResearchFactorExpr.evaluate()` 仍是一个
+显式的历史计划接口，计划不支持的表达式会报错，不执行 Python 算子回退。对应测试覆盖了绕开
+递归入口的 Rust 计划输出，以及直接因子求值时 Bundle 来源列的真实解析。
