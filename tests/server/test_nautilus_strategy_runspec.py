@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,6 +18,14 @@ CLOSE = adjust_column(
     CLOSE_RAW, ContinuousAdjustmentOperator(), direction="forward",
     ratio_numerator=CLOSE_RAW, ratio_denominator=CLOSE_RAW,
 )
+
+
+def test_factor_planning_uses_package_path_without_flat_compat_module():
+    assert callable(factor_planning._compile_frozen_roots)
+    assert callable(factor_planning._required_adjustment_input_plans)
+    assert importlib.util.find_spec(
+        "server.services.nautilus_bridge.replay.factor_plan"
+    ) is None
 
 
 def test_cross_sectional_screen_policy_is_frozen_in_native_rule():
