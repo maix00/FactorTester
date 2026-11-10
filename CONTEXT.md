@@ -125,7 +125,7 @@ Nautilus 行情适配器由具体数据源成员声明，并对该成员的物�
 1. **声明式（推荐）** — 子类重写 `factor_expr()` 静态方法，返回 `FactorExpr` 表达式树。参数从 `ParamRef` 节点自动收集。
 2. **命令式** — 直接传入 `expr=` 和 `extra_params=`。
 
-核心方法：`get_factor(**params)` → 已解析的 `Factor`；`test(products, time_range)` → IC + 分组回测。
+核心方法：`get_factor(**params)` → 已解析的 `Factor`。IC、因子序列与回测是独立 Research Job；FactorFamily 不提供旧的一键分组回测入口。
 
 ### 已解析因子 (Factor)
 
@@ -137,21 +137,19 @@ Nautilus 行情适配器由具体数据源成员声明，并对该成员的物�
 
 ### 表达式树 (FactorExpr)
 
-DSL 核心。三层结构：
-
-1. **叶子节点**（`ColumnRef`、`ConstExpr`、`ParamRef`）— 引用数据列或持有常量
-2. **算子节点**（`RollingOp`、`ShiftOp`、`CrossSectionalOp`）— 时序 & 横截面变换
-3. **复合表达式** — 算术（`+`、`-`、`*`、`/`）、比较（`>`、`<`）、逻辑（`&`、`|`）
-
-求值流程：DAG → 拓扑排序 → 从 `product.{freq}` 求值每个节点 → 缓存 → 返回 "品种 × 时间" DataFrame。
+规范图类型、算子别名与表达式身份由 Alpha 的 `alpha.factor` 管理，位于
+`vendor/py-alpha-lib/py-binding/python/alpha/factor/`。TradeResearch 的
+`tools/factors/host/` 只绑定本地 `DataColumn`、Bundle `DataColumnRef`、产品频率、窗口单位
+及展示信息；不另行实现因子数学。图由 Alpha 编译为 Rust 计划，再返回研究所需的
+"品种 × 时间" 结果。
 
 ### 因子执行后端 (Factor Execution Backend)
 
-FactorExpr 是唯一作者接口，执行方式属于编译器后端：
+Alpha FactorExpr 是唯一作者接口，执行方式属于编译器后端：
 
-- **Batch backend**：`evaluate(ctx)` 对完整时间区间做向量化研究计算。
-- **Incremental backend**：编译为有状态 kernel，随行情或完整横截面逐 bar 更新，
-  直接在回测框架生命周期内产生同一种 `FactorSignal`。
+- **Batch backend**：Alpha 计划对完整历史区间计算；TradeResearch 负责冻结输入并绑定数据源列。
+- **Incremental backend**：Alpha 的有状态 Rust kernel 随行情或完整横截面逐 Bar 更新，
+  Nautilus Actor 发布结果供策略消费。
 
 增量数值状态的唯一实现是 `alpha-algo::FactorPlanKernel`；Alpha 的表达式与算子
 按 `alpha.factor/expression/`、`alpha.factor/operators/`、`alpha.factor/compiler/`
@@ -264,12 +262,12 @@ start_server.py          ← 入口：Flask + Waitress + 热插拔重载
 │
 ├─ tools/                ← 核心引擎（无 Flask，无 HTTP）
 │  ├─ factors/
-│  │  ├─ FactorExpr.py       ← 表达式树 DSL（1-3 层）
 │  │  ├─ FactorFamily.py     ← 含参数因子模板
-│  │  ├─ Factors.py (Factor) ← 已解析因子 + 缓存
-│  │  ├─ FactorTester.py     ← IC/分组回测驱动
-│  │  ├─ Parameters.py       ← 因子专用参数类型
-│  │  └─ tests/              ← 单元测试（ic.py、group.py）
+│  │  ├─ Factors.py (Factor) ← 已解析因子 + 运行缓存
+│  │  ├─ host/               ← 数据源/产品边界适配，不拥有因子算子
+│  │  ├─ evaluation/         ← Alpha 计划输入绑定与结果适配
+│  │  ├─ FactorTester.py     ← 因子评估状态适配；回测走 Nautilus Job
+│  │  └─ Parameters.py       ← 因子专用参数类型
 │  ├─ data/
 │  │  ├─ DataColumn.py       ← 枚举：O/H/L/C/V/TO/OI/…（含 DataColumnMeta）
 │  │  ├─ DataFreq.py         ← 频率枚举（1m、5m、1h、1d、…）

@@ -8,7 +8,6 @@
 #
 # 功能：
 #   - get_factor() / get_factors() — 创建 Factor 实例
-#   - test()            — 一键运行 IC / 分组收益测试并持久化结果
 #   - 内置 Returns — 收益率因子族
 #
 # =============================================================================
@@ -52,7 +51,7 @@ class FactorFamily(UniqueNameObject, FactorExpr):
 
     核心流程：
       get_factor(**params) → Factor（已解析 = 无 ParamRef，可直接 evaluate）
-      test(products, time_range) → IC + 分组回测 + 结果持久化
+      表达式由 Alpha 执行；IC 与回测通过独立 Research Job 提交。
 
     关键属性：
         math_expr (LaTeX), desc (中文名), description (Markdown)
