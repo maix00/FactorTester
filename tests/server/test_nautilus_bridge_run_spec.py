@@ -346,6 +346,15 @@ def test_run_spec_projection_reports_legacy_fee_slippage_and_matching_gaps():
     } <= paths
 
 
+@pytest.mark.parametrize("value", ["exchange_base", "openctp_broker"])
+def test_run_spec_rejects_retired_counterparty_profile_presets(value):
+    status, note = _authoring_setting_disposition("counterparty_profile", value, {})
+
+    assert status == "unsupported"
+    assert "已退役" in note
+    assert "Venue 配置" in note
+
+
 @pytest.mark.parametrize("value", [
     "rebalance_to_target", "buy_and_hold",
     "incremental_buy_and_hold_fixed_leverage",

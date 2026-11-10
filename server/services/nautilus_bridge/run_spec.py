@@ -577,8 +577,8 @@ def _authoring_setting_disposition(
         return "unsupported", "账户币种必须与冻结的 base_currency 一致；跨币种资金尚未接通"
     if key == "counterparty_profile":
         if value in (None, ""):
-            return "not_applicable", "没有使用经纪商预设"
-        return "unsupported", "经纪商预设尚未冻结为历史费用、保证金和执行规则"
+            return "not_applicable", "没有使用已退役的经纪商预设"
+        return "unsupported", "经纪商预设入口已退役；费用与保证金规则必须显式冻结到 Venue 配置"
     if key == "bar_open_visibility_delay":
         if str(value or "").strip().lower() == "1us":
             return "mapped", "由 Nautilus 的下一 Bar 开盘撮合事件取代旧时间戳偏移"

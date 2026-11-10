@@ -364,7 +364,8 @@ FactorTester 历史零费模型中位 340.864 ms，分别约 273.3/273.3 MB 峰�
 
 | 字段键 | NautilusTrader / FactorTester 归属与提交门槛 |
 |---|---|
-| `engine`, `engine_mode`, `counterparty_profile` | 引擎选择收敛为 NautilusTrader；旧模式及经纪商预设先展开为显式费用、保证金、撮合及字段可见性规则。旧引擎值或未能完整解析的模式拒绝新 Job；历史 Job 仍可读。 |
+| `engine`, `engine_mode` | 引擎选择收敛为 NautilusTrader；旧引擎值或未能完整解析的模式拒绝新 Job；历史 Job 仍可读。 |
+| `counterparty_profile` | 经纪商预设字段、注册表和自动展开已退役。非空旧值按 `unsupported` 阻止新 Job，必须显式冻结 Venue 费用/保证金规则；历史 Job 仍可读。 |
 | `data_source_mode`, `data_source`, `freq_mode`, `freq_fixed`, `historical_field_policy` | FactorTester 解析数据源权限、历史字段与覆盖，冻结实际 catalog、`InstrumentId`、`BarType`，映射 `BacktestDataConfig`。源不存在、缺必需字段、严格历史规则缺失或自动选择无法唯一确定时拒绝。 |
 | `product_path_candidates`, `product_path_selection`, 策略内 `productMask`、分类/产品组 | FactorTester 冻结成员与连续主力到可交易合约映射；NautilusTrader 接收真实合约。缺规格、成员、换月表或合约映射时拒绝。 |
 | `start_date`, `end_date`, `time_precision`, `start_time`, `end_time`, `timezone`, `evaluation_split` | FactorTester 将交易日或精确时刻转成 UTC，映射 `BacktestRunConfig.start/end` 与数据查询边界；样本切分仍是研究合同。交易日收盘、时区或切分不明确时拒绝。 |
