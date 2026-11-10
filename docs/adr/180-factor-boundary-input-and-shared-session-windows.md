@@ -533,3 +533,11 @@ TradeResearch 只按原文复制，不再维护 `tools.factors._types` 的 Facto
 语义；这些证据仍不等于原历史 T/TL Job 的冻结因子、账户成本和报告复现。删除旧执行器前，
 仍需完成历史 Job 只读迁移核验，并逐项确认旧包剩余的业务语义已有 Nautilus 等价覆盖；不能以
 拒绝配置或只移除旧 SDK 声明代替完整迁移。
+
+2026-11-11：`FactorTester.calc_factor` 现在按 `resolve_source_frequency` 将所有 Alpha `Factor`
+（包括单根及未显式声明源频率的因子）分组并统一送入 `evaluation.evaluate_factors`。这移除了
+逐根直接调用及其 Python 线程调度参数；数值计算仍由 Alpha Rust plan 执行。冻结的
+`PrecomputedFactorArtifact` 作为独立只读输入直接装载，不进入表达式计划；仅有 `evaluate()`
+方法的任意对象不再作为因子接受。聚焦验证见 `tests/factors/test_factor_tester_batch_dispatch.py`、
+`test_precomputed_factor_artifact.py`、`test_factor_source_frequency.py`、
+`test_alpha_intermediate_queries.py` 和 `test_factor_type_analysis.py`。
