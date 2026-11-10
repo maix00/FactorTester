@@ -352,6 +352,8 @@ FactorTester 历史零费模型中位 340.864 ms，分别约 273.3/273.3 MB 峰�
 
 配置能力的权威流向为 **当次已验收 Nautilus fork 构建的 API/配置类型 → FactorTester 能力目录与 RunSpec 编译器 → 前端**。前端只能呈现当前服务返回的能力目录；不能自行维护第二份 Nautilus 参数列表，也不能凭旧字段名称推断等价语义。RunSpec 冻结解析后的参数值和实际执行构建身份（包括 fork commit/产物摘要），供该次运行重放；这不是要求所有客户端、Manager 与执行节点使用同一个上游版本。执行器必须消费这些冻结值；不能消费的参数应标明 `unsupported` 并阻止提交，服务进程负责的运维选项应标明 `service-owned`，不得伪装成用户可选配置。
 
+分组回测的旧 `ApplicationSettings` 页面声明和 executable-module 字段投影已退役：`tools/testers/backtest/applications.py` 与 `tools/testers/backtest/settings/` 不再是生产配置来源。当前客户端 RunSpec 字段由 `nautilus_configuration_registry` 提供；策略、因子和产品范围编辑走 Manager workspace 配置 API，并在提交时冻结到 RunSpec。下表保留旧字段到 Nautilus/TradeResearch 执行能力的迁移盘点用途，不再充当前端 schema。此项只移除旧配置 manifest，不代表旧执行器或历史 Job 读取路径已退役；它们仍须等 T/TL 与历史 Job 等价迁移完成后再删除。
+
 `BacktestEngine.add_venue` 是 Venue 配置能力面；执行语义另列能力映射。当前 RunSpec 的 `execution_timing=next_bar_open` 由 FactorTester Bar 回调适配为 Nautilus `TimeInForce.AT_THE_OPEN`，并有真实引擎合成成交测试；Nautilus `ExecutionEngineConfig.position_cost_basis` 与 `position_cost_basis_by_instrument` 承载全局 FIFO/LIFO/HIFO/加权平均及稀疏 Instrument 例外。DMTM 的默认、适用产品和例外仍冻结在 RunSpec，但官方结算事件注入与账户入账路径未接通，执行器会拒绝启用。能力目录、RunSpec 审查字段和前端都应显示各自状态，不能把“字段已冻结”当成“执行已支持”。契约测试对照固定 submodule 的 Python stub、RunSpec 映射及执行器构造调用；Rust 配置结构里存在、但 Python 执行入口未暴露的字段不自动算作可用能力。其余 Nautilus 配置类型仍须按同一流向逐项盘点。
 
 现有 `group_test` 表单不能只更换数据源。下表逐一覆盖
