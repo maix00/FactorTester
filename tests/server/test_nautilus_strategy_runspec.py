@@ -231,7 +231,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
     )
     captured = {}
     monkeypatch.setattr(
-        run_spec_replay, "run_strategy_family_replay",
+        run_spec_replay, "run_strategy_families_replay",
         lambda **kwargs: captured.update(kwargs) or {"ok": True},
     )
     job_spec = {
@@ -261,16 +261,17 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
         job_spec=job_spec, plan=plan, output_dir=tmp_path / "out",
     )
     assert result == {"ok": True}
-    assert sorted(captured["factor_bindings"]) == ["screen", "signal"]
-    assert captured["factor_refs"] == {
+    consumer = captured["strategies"][0]
+    assert sorted(consumer["factor_bindings"]) == ["screen", "signal"]
+    assert consumer["factor_refs"] == {
         "signal": "factor:v2:" + "a" * 43,
         "screen": "factor:v2:" + "c" * 43,
     }
-    assert captured["family"].split_count == 2
-    assert captured["family"].group_index == 1
-    assert captured["family"].screen_rule == "between"
-    assert captured["family"].screen_lower == -0.25
-    assert captured["family"].screen_upper == 0.75
+    assert consumer["family"].split_count == 2
+    assert consumer["family"].group_index == 1
+    assert consumer["family"].screen_rule == "between"
+    assert consumer["family"].screen_lower == -0.25
+    assert consumer["family"].screen_upper == 0.75
     assert captured["max_total_bars"] == 8
 
 
@@ -290,7 +291,7 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
     )
     captured = {}
     monkeypatch.setattr(
-        run_spec_replay, "run_strategy_family_replay",
+        run_spec_replay, "run_strategy_families_replay",
         lambda **kwargs: captured.update(kwargs) or {"ok": True},
     )
     refs = {
@@ -326,10 +327,11 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
     assert run_spec_replay.run_strategy_family_run_spec(
         job_spec=job_spec, plan=plan, output_dir=tmp_path / "threshold-out",
     ) == {"ok": True}
-    assert set(captured["factor_bindings"]) == {"signal", "entry", "exit"}
-    assert captured["family"].threshold_mode == "cross_section_quantile"
-    assert captured["family"].quantile_entry == 0.75
-    assert captured["family"].quantile_exit == 0.4
+    consumer = captured["strategies"][0]
+    assert set(consumer["factor_bindings"]) == {"signal", "entry", "exit"}
+    assert consumer["family"].threshold_mode == "cross_section_quantile"
+    assert consumer["family"].quantile_entry == 0.75
+    assert consumer["family"].quantile_exit == 0.4
 
 
 def test_threshold_run_spec_requires_primary_signal_role(monkeypatch, tmp_path):
@@ -385,7 +387,7 @@ def test_strategy_family_compiles_run_spec_execution_plan(monkeypatch, tmp_path)
     )
     captured = {}
     monkeypatch.setattr(
-        run_spec_replay, "run_strategy_family_replay",
+        run_spec_replay, "run_strategy_families_replay",
         lambda **kwargs: captured.update(kwargs) or {"ok": True},
     )
     settings = _minimal_frozen()
@@ -432,7 +434,7 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
             "T": {"catalog_dir": str(tmp_path), "contract_uid": "CFFEX|F|T|2403"}
         },
     )
-    monkeypatch.setattr(run_spec_replay, "run_strategy_family_replay", lambda **kwargs: kwargs)
+    monkeypatch.setattr(run_spec_replay, "run_strategy_families_replay", lambda **kwargs: kwargs)
     settings = _minimal_frozen(factor_warmup=warmup)
     job_spec = {"run_spec": {"configuration": {
         "shared": {"factors": []},
@@ -485,7 +487,7 @@ def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_p
             "T": {"catalog_dir": str(tmp_path), "contract_uid": "CFFEX|F|T|2403"}
         },
     )
-    monkeypatch.setattr(run_spec_replay, "run_strategy_family_replay", lambda **kwargs: kwargs)
+    monkeypatch.setattr(run_spec_replay, "run_strategy_families_replay", lambda **kwargs: kwargs)
     settings = _minimal_frozen(factor_warmup={"mode": "custom", "data_start_utc": "2024-01-02T01:30:00Z"})
     job_spec = {"run_spec": {"configuration": {
         "shared": {"factors": []},

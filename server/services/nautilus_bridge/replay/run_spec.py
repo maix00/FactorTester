@@ -11,7 +11,6 @@ from typing import Any
 from server.services.nautilus_bridge.backtest_runner import ReplayInput, SignalReplayInput
 from server.services.nautilus_bridge.replay import family_policy, factor_plan
 from server.services.nautilus_bridge.replay.strategy import (
-    run_strategy_family_replay,
     run_strategy_families_replay,
 )
 from tools.data.types.time_freq import DataFreq
@@ -466,8 +465,23 @@ def run_strategy_family_run_spec(
         raise ValueError("frozen adjustment columns require typed signal and source bindings")
     common["adjustment_ratio_overrides"] = adjustment_ratio_overrides
     common["adjustment_input_metrics"] = adjustment_input_metrics
-    if len(consumers)==1 and 'strategy_families' not in plan:
-        consumer=consumers[0]
-        return run_strategy_family_replay(**common,factor_bindings=consumer['factor_bindings'],
-            factor_refs=consumer['factor_refs'],family=consumer['family'])
-    return run_strategy_families_replay(**common,strategies=consumers)
+    result = run_strategy_families_replay(**common, strategies=consumers)
+    if len(consumers) == 1 and isinstance(
+        result.get("strategy_output_slots"), dict,
+    ):
+        consumer = consumers[0]
+        strategy_id = str(consumer["strategy_id"])
+        slots_by_strategy = result["strategy_output_slots"]
+        if strategy_id not in slots_by_strategy:
+            raise ValueError("native replay omitted the single strategy output slots")
+        slots = slots_by_strategy[strategy_id]
+        return {
+            **result,
+            "factor_roles": sorted(consumer["factor_bindings"]),
+            "publications": {
+                role: result["slices"] for role in consumer["factor_bindings"]
+            },
+            "factor_refs": dict(consumer["factor_refs"]),
+            "factor_output_slots": slots,
+        }
+    return result
