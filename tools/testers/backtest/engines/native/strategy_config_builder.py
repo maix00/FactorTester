@@ -28,11 +28,6 @@ from tools.testers.backtest.engines.native.ledger import Ledger, ledger_identity
 from tools.strategies.actor import Strategy
 from tools.testers.backtest.modules.catalog import BACKTEST_MODULE_CLASSES
 from tools.testers.backtest.modules.strategy_book import StrategyBookSimple, materialize_strategy_book_store
-from tools.testers.backtest.counterparty import (
-    CounterPartyProfile,
-    counterparty_profile,
-    resolve_counterparty_profiles_by_ledger,
-)
 
 if TYPE_CHECKING:
     from tools.testers.backtest.engines.native.state import BacktestRunState
@@ -419,9 +414,6 @@ def apply_strategy_configs(
     *,
     strategy_book: object | None = None,
     ledger_configs: Mapping[str, Mapping[str, Any] | LedgerConfig] | None = None,
-    counterparty: str | CounterPartyProfile | None = None,
-    counterparty_by_strategy: Mapping[str, str | CounterPartyProfile | None] | None = None,
-    counterparty_by_ledger: Mapping[str, str | CounterPartyProfile | None] | None = None,
     strategies_by_alias: Mapping[str, Strategy] | None = None,
 ) -> None:
     book = strategy_book or StrategyBookSimple()
@@ -438,9 +430,6 @@ def apply_strategy_configs(
         state=state,
         strategies_by_alias=strategy_objects,
         ledger_configs=ledger_configs,
-        counterparty=counterparty,
-        counterparty_by_strategy=counterparty_by_strategy,
-        counterparty_by_ledger=counterparty_by_ledger,
     )
     flow_settings = _flow_settings_with_ledger_configs(resolved, state, strategy_objects, state.ledger_configs)
     state.strategy_configs = build_strategy_configs(
@@ -485,9 +474,6 @@ def _resolve_ledger_configs(
     state: "BacktestRunState",
     strategies_by_alias: Mapping[str, Strategy],
     ledger_configs: Mapping[str, Mapping[str, Any] | LedgerConfig] | None,
-    counterparty: str | CounterPartyProfile | None,
-    counterparty_by_strategy: Mapping[str, str | CounterPartyProfile | None] | None,
-    counterparty_by_ledger: Mapping[str, str | CounterPartyProfile | None] | None,
 ) -> dict[Ledger, LedgerConfig]:
     from tools.testers.backtest.modules.strategy_book import strategy_book_store_for
 
@@ -497,16 +483,6 @@ def _resolve_ledger_configs(
         str(ledger_id): ledger_config_from_mapping(config)
         for ledger_id, config in (ledger_configs or {}).items()
     }
-    profiles = resolve_counterparty_profiles_by_ledger(
-        resolved_settings_by_alias,
-        ledger_ids_by_alias={
-            alias: tuple(sorted(ledger.name for ledger in store.ledgers_for_strategy(state, strategy)))
-            for alias, strategy in strategies_by_alias.items()
-        },
-        counterparty=counterparty,
-        counterparty_by_strategy=counterparty_by_strategy,
-        counterparty_by_ledger=counterparty_by_ledger,
-    )
     default_settings_by_ledger: dict[str, LedgerConfig] = {}
     explicit_settings_by_ledger: dict[str, LedgerConfig] = {}
     for alias, settings in resolved_settings_by_alias.items():
@@ -542,13 +518,11 @@ def _resolve_ledger_configs(
         ledger.name
         for strategy in strategies_by_alias.values()
         for ledger in store.ledgers_for_strategy(state, strategy)
-    } | set(explicit) | set(profiles)
+    } | set(explicit)
     result: dict[Ledger, LedgerConfig] = {}
     for ledger_id in ledger_ids:
-        profile_config = _ledger_config_from_counterparty_profile(profiles.get(str(ledger_id)))
         result[ledger_identity(ledger_id)] = merge_ledger_configs(
             default_settings_by_ledger.get(str(ledger_id), LedgerConfig()),
-            profile_config,
             explicit_settings_by_ledger.get(str(ledger_id), LedgerConfig()),
             explicit.get(str(ledger_id), LedgerConfig()),
         )
@@ -660,18 +634,6 @@ def _raise_on_conflicting_ledger_config(left: LedgerConfig, right: LedgerConfig,
         raise ValueError(
             f"ledger {ledger_id!r} receives conflicting {key}: {left_value!r} vs {right_value!r} from {source}"
         )
-
-
-def _ledger_config_from_counterparty_profile(profile_id: str | None) -> LedgerConfig:
-    if not profile_id:
-        return LedgerConfig()
-    profile = counterparty_profile(profile_id)
-    if profile is None:
-        raise ValueError(f"unknown counterparty profile: {profile_id!r}")
-    values: dict[str, Any] = {}
-    for ref, value in profile.field_defaults.items():
-        values[ref.name] = value
-    return ledger_config_from_mapping(values)
 
 
 def _flow_settings_with_ledger_configs(

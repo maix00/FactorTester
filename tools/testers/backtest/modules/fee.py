@@ -77,12 +77,6 @@ class FeeModule(ExecutableModule):
                 ("exchange", "交易所"), ("openctp", "OpenCTP经纪商"),
             ),
             editable_if={"engine_mode": ("custom",)},
-            default_if={
-                "counterparty_profile": {
-                    "exchange_base": "exchange",
-                    "openctp_broker": "openctp",
-                },
-            },
             chip_template="交易费来源: {value}",
             tab_label="费用", tab_order=100,
         ),
