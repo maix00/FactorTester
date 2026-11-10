@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable, Sequence
 
 import pandas as pd
+from alpha.factor import walk_expression
 
 from tools.data.types import DataFreq
 from tools.factors.evaluation.timeline import PanelTimeline, build_panel_timeline
@@ -81,17 +82,11 @@ class EvaluationBatchContext:
 def _walk_keys(expr: Any) -> Iterable[tuple]:
     """Yield each structural node once for one root expression."""
     seen: set[tuple] = set()
-
-    def visit(node: Any) -> Iterable[tuple]:
+    for node in walk_expression(expr):
         key = node._structural_key()
-        if key in seen:
-            return
-        seen.add(key)
-        yield key
-        for child in getattr(node, "_operands", ()):
-            yield from visit(child)
-
-    yield from visit(expr)
+        if key not in seen:
+            seen.add(key)
+            yield key
 
 
 def shared_cache_keys_for_factors(factors: Sequence[Any]) -> frozenset[tuple]:

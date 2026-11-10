@@ -6,22 +6,17 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from alpha.factor import walk_expression
 
 
 def _expression_nodes(expressions: Iterable[Any]):
     seen = set()
-
-    def visit(node):
-        key = node._structural_key()
-        if key in seen:
-            return
-        seen.add(key)
-        yield node
-        for child in getattr(node, "_operands", ()):
-            yield from visit(child)
-
     for expression in expressions:
-        yield from visit(expression)
+        for node in walk_expression(expression):
+            key = node._structural_key()
+            if key not in seen:
+                seen.add(key)
+                yield node
 
 
 def _source_frame(product: Any, frequency: Any, preloaded: dict) -> pd.DataFrame | None:

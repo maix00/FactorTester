@@ -10,6 +10,7 @@ from alpha.factor import (
     RollingOp as AlphaRollingOp,
     RollingPairOp as AlphaRollingPairOp,
     WhereOp as AlphaWhereOp,
+    walk_expression,
 )
 from alpha.factor.operators.term_structure import TermStructureExpr as AlphaTermStructureExpr
 from alpha.factor.compiler import RollingDynamicOp as AlphaRollingDynamicOp
@@ -35,17 +36,14 @@ from tools.factors.evaluation.alpha_host_lowering import (
 
 def _walk(expressions):
     seen = set()
-    def visit(expr):
-        key = expr._structural_key()
-        if key in seen:
-            return
-        seen.add(key)
-        yield expr
-        if not isinstance(expr, AlphaTermStructureExpr):
-            for operand in getattr(expr, '_operands', ()):
-                yield from visit(operand)
     for expression in expressions:
-        yield from visit(expression)
+        for expr in walk_expression(
+            expression, skip_children=lambda node: isinstance(node, AlphaTermStructureExpr),
+        ):
+            key = expr._structural_key()
+            if key not in seen:
+                seen.add(key)
+                yield expr
 
 
 def evaluate_alpha_batch_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> list[pd.DataFrame] | None:
@@ -166,23 +164,20 @@ def unsupported_alpha_plan_nodes(
     def plan_nodes(root):
         seen = set()
 
-        def visit(node):
-            key = node._structural_key()
-            if key in seen:
-                return
-            seen.add(key)
-            yield node
+        def stop_at_boundary(node):
             # Exact Bundle reuse is an input binding rule. Do not traverse into
             # adjustment ratio inputs as if the host were an operator runtime.
             if (isinstance(node, ContinuousAdjustmentExpr)
                     and not _matches_precomputed_adjustment(node, ctx)):
-                return
-            if isinstance(node, AlphaTermStructureExpr):
-                return
-            for operand in getattr(node, '_operands', ()):
-                yield from visit(operand)
+                return True
+            return isinstance(node, AlphaTermStructureExpr)
 
-        yield from visit(root)
+        for node in walk_expression(root, skip_children=stop_at_boundary):
+            key = node._structural_key()
+            if key in seen:
+                continue
+            seen.add(key)
+            yield node
 
     for node in plan_nodes(expression):
         if isinstance(node, ContinuousAdjustmentExpr):
