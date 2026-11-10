@@ -556,3 +556,12 @@ entry/exit hysteresis，并逐笔核对单边目标对应的订单与成交方�
 订单方向不由该 membership oracle 推断。预计算与增量两种模式的因子轨迹和完整成交报告一致，
 聚焦测试通过。此证据补上了实际 Nautilus 撮合链路的窄范围策略语义核验，但不代替原历史
 T/TL Job 的冻结因子、成本与报告对照，也不代表整套旧回测实现已满足删除条件。
+
+### 2026-11-11：退役状态更新
+
+ADR-162 的选择性退役决定已执行：旧 Python 回测源码树和测试树已从工作树删除；仍然活跃的
+设置 schema 测试迁至 `tests/testers/settings/`。旧 `FactorExpr` 数学回退不存在：组合表达式
+必须生成 Alpha Rust plan，不能规划的节点明确报错；常量物化、参数解析和 Bundle 数据列读取是
+输入边界，不执行 Python 因子算子。保存源码中的 `tools.factors.FactorExpr` / `tools.factors.expr`
+导入重写只用于兼容既有持久化源码，不代表保留第二套表达式实现。原历史 T/TL Job 的数值与
+账本逐项差分仍未验收，不能把本机诊断回放或 Job 摘要读取记作该验收。

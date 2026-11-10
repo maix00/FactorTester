@@ -1,7 +1,6 @@
 # ADR-162 — NautilusTrader 执行内核与 FactorTester 控制面
 
-状态：拟议；Issue #443 的隔离纵向切片按本决策实现。生产切换须在 T/TL
-语义验收后另行决定。
+状态：作为 Issue #443 的目标架构执行；生产切换和发布仍按独立验收与授权处理。
 
 ## 决策
 
@@ -678,6 +677,30 @@ RSS 为 2,076,262,400 字节；均低于本轮 3 GiB RSS 与 512 MiB 临时产�
 临时产物在结束时已删除。验收通过了真实行情、真实上市合约与 Nautilus 原生撮合，
 但策略信号、资金和费用是诊断配置，不是原 Manager T/TL Job 的冻结配置复现，
 也没有与旧自建回测引擎做逐 Bar/账本差分；因此这项通过不授权删除旧执行器。
+
+### 2026-11-11：选择性退役旧 Python 回测框架
+
+提交 `b191f9008` 从仓库移除了 `tools/testers/backtest/**` 与 `tests/backtest/**`。生产源码没有旧包的
+导入方；Manager 新 Job 只绑定 Nautilus 执行器。旧框架中的独立 Python 行情事件循环、
+模块注册表、策略钩子、订单/持仓/账本与结果存储实现不再作为产品能力保留，也不逐个
+搬进新目录。当前配置合同和 React 表单仍由 `tools.testers.settings` 提供；相关 schema、
+RunSpec、设置面板和字段合同测试移入 `tests/testers/settings/`，没有随旧执行器一起删除。
+FieldHistory 的有效历史规则现在由 Bundle 声明和 Nautilus `trading_fields` adapter 消费，
+因此删除了只给旧 `MarketData` 预载 DataFrame 的接口测试。
+
+甄别准则是“当前冻结配置、生产 API 或保存 Job 是否仍依赖”，而不是“旧目录里是否曾有
+测试”。当前 RunSpec 中已有的策略、费用、物理合约路由和报告语义继续由 Alpha Rust、
+Nautilus 和 TradeResearch bridge 测试；旧模块专属的实验选项、插件接口和测试样例不承诺
+兼容。Nautilus 自有撮合、账户与订单状态标准不由已退役的 Python 实现决定。没有被当前
+契约表达的旧行为不会靠 Python fallback 暗中保留。
+
+历史 Job 仍走通用存储读取：`GET /api/jobs/{id}` 读取冻结配置，`GET /api/jobs/{id}/result`
+直接返回持久化的 `result_summary`；旧 runner 路径不能重试、继续或批准。新增的合成 v4
+Job 回归验证成功结果读回与只读生命周期。它不证明原公网 T/TL Job 已经按冻结配置在
+Nautilus 重放：目前可用的历史产物缺少完整因子、逐笔订单/成交和目标持仓轨迹，之前的
+本机 T/TL 矩阵也是诊断配置。因此原 Job 的精确收益/账本差分仍标为未验收，不作为继续
+保留一个无人调用的旧执行器的理由；旧实现仍可从删除前的 Git commit 临时恢复用于专项
+取证。本次没有修改线上 Job 或业务数据；代码回退使用 `git revert` 恢复对应提交。
 
 
 ### 2026-11-07：逐项退役的算子与历史需求适配
