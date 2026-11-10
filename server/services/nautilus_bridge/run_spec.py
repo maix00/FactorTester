@@ -504,10 +504,9 @@ def _authoring_setting_disposition(
     if key == "factor_role_bindings" and not value:
         return "not_applicable", "没有配置角色化因子绑定"
     if key == "factor_role_bindings":
-        roles = set(map(str, value)) if isinstance(value, dict) else set()
-        if roles and roles <= {"signal", "ranking", "screen", "sizing"}:
-            return "mapped", "因子角色已冻结为 Alpha FactorExpr 输出并由 Rust family consumer 消费"
-        return "unsupported", "组策略因子角色只支持 signal、ranking、screen 与 sizing"
+        return "unsupported", (
+            "顶层 factor_role_bindings 已退役；请在策略模板的 strategy binding.factor_roles 中配置"
+        )
     if key == "data_source_mode":
         if value == "list" and len(settings.get("data_source") or []) == 1:
             return "mapped", "数据源已唯一解析为服务端登记的 Nautilus Bar 适配器"
@@ -687,65 +686,41 @@ def _authoring_setting_disposition(
         if key == "end_session_gap" and not schedule["end_session_skip"]:
             return "not_applicable", "仅在启用尾盘跳过时使用"
         return "mapped", "信号事件由 Alpha Rust FactorPlan 和冻结交易日历生成"
-    group_policy_defaults = {
+    strategy_parameter_defaults = {
+        "split_count": 5,
+        "group_index": 1,
+        "screen_rule": "disabled",
+        "screen_lower": 0,
+        "screen_upper": 0,
         "allocation_policy": "equal_notional",
         "position_policy": "rebalance_to_target",
         "rebalance_trigger": "on_factor_signal",
         "sizing_transform": "proportional",
         "volatility_lookback": 20,
         "volatility_warmup": "equal_notional",
+        "threshold_mode": "absolute",
+        "entry_threshold": 1,
+        "exit_threshold": 0,
+        "quantile_entry": 0.8,
+        "quantile_exit": 0.6,
+        "side_mode": "long_short",
+        "quantity_rounding_policy": "floor_to_lot",
     }
-    if key in group_policy_defaults:
-        if value is None or value == group_policy_defaults[key]:
+    if key in strategy_parameter_defaults:
+        default = strategy_parameter_defaults[key]
+        if value is None or (not isinstance(value, bool) and value == default):
             return "not_applicable", (
-                "策略政策由各 strategy binding 的 parameters 冻结；"
+                "策略参数由对应策略模板的 strategy binding.parameters 冻结；"
                 "RunSpec 顶层默认值不参与执行"
             )
         return "unsupported", (
-            "不能用 RunSpec 顶层值覆盖各策略政策；"
-            "请在对应 strategy binding 的 parameters 中配置"
+            "顶层策略参数入口已退役；请在对应策略模板的 strategy binding.parameters 中配置"
         )
-    if key == "split_count":
-        valid = _integer_at_least(value, 2)
-        return ("mapped", "分组边界由 Alpha Rust family rule 计算") if valid else (
-            "unsupported", "split_count 必须至少为 2",
-        )
-    if key == "group_index":
-        try:
-            group_index = Decimal(str(value))
-            split_count = Decimal(str(settings.get("split_count") or 0))
-            valid = 1 <= group_index <= split_count
-            valid = (
-                group_index.is_finite()
-                and split_count.is_finite()
-                and group_index == group_index.to_integral_value()
-                and split_count == split_count.to_integral_value()
-                and valid
-            )
-        except (InvalidOperation, TypeError, ValueError):
-            valid = False
-        return ("mapped", "产品排序与分组边界由 Alpha Rust family rule 计算") if valid else (
-            "unsupported", "group_index 必须位于 1 到 split_count 之间",
-        )
-    if key == "screen_rule":
-        if value in {"disabled", "gte", "lte", "between"}:
-            return "mapped", "screen 因子先在 Rust 中筛选有效产品，再参与分组排序"
-        return "unsupported", "未知的动态筛选规则"
-    if key in {"screen_lower", "screen_upper"}:
-        try:
-            valid = math.isfinite(float(value))
-        except (OverflowError, TypeError, ValueError):
-            valid = False
-        return ("mapped", "筛选边界在 Rust family rule 中冻结") if valid else (
-            "unsupported", "screen 边界必须是有限数值",
-        )
-    if key in {"strategy_intent_mode", "threshold_mode",
-               "entry_threshold", "exit_threshold", "quantile_entry",
-               "quantile_exit", "side_mode", "term_carry_near_rank",
+    if key in {"strategy_intent_mode", "term_carry_near_rank",
                "term_carry_far_rank", "term_carry_entry_threshold",
                "term_carry_exit_threshold", "term_carry_gross_weight",
                "category"}:
-        return "unsupported", "策略模板参数尚未冻结为本次 Nautilus Strategy 的可执行参数"
+        return "unsupported", "该旧策略字段没有活动的 strategy-template 参数映射"
     if key in {"margin_mode", "fixed_margin_ratio", "collateral_fraction",
                "margin_call_mode", "liquidation_target_buffer",
                "margin_custom_product_fields", "target_margin_utilization",
@@ -756,7 +731,7 @@ def _authoring_setting_disposition(
         return "unsupported", "换月需要数据源提供的冻结主力切换表和可交易合约映射"
     if key in {"historical_field_policy", "trading_rule_custom_product_fields"}:
         return "unsupported", "必须冻结有版本的交易所历史规则时间轴，不能按最新快照或旧配置推断"
-    if key in {"use_minor_units", "use_int_position", "quantity_rounding_policy"}:
+    if key in {"use_minor_units", "use_int_position"}:
         return "unsupported", "下单数量尚未按 Nautilus Instrument 的 size_increment 和 lot 规则冻结"
     if key in {"cash_reserve_ratio", "cash_reserve_major", "currency_conversion_fee_rate",
                "ledger_session_policy"}:

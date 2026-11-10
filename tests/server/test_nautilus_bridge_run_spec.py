@@ -414,10 +414,31 @@ def test_run_spec_maps_group_allocation_parameters_and_factor_roles():
     assert _authoring_setting_disposition("volatility_warmup", "error", {})[0] == "unsupported"
     assert _authoring_setting_disposition(
         "factor_role_bindings", {"signal": "a", "ranking": "b", "sizing": "c"}, {},
-    )[0] == "mapped"
+    )[0] == "unsupported"
     assert _authoring_setting_disposition(
         "factor_role_bindings", {"signal": "a", "entry": "b"}, {},
     )[0] == "unsupported"
+
+
+@pytest.mark.parametrize(("key", "value", "expected"), [
+    ("split_count", 5, "not_applicable"),
+    ("split_count", 4, "unsupported"),
+    ("screen_rule", "disabled", "not_applicable"),
+    ("screen_rule", "gte", "unsupported"),
+    ("threshold_mode", "absolute", "not_applicable"),
+    ("threshold_mode", "cross_section_quantile", "unsupported"),
+    ("entry_threshold", 1, "not_applicable"),
+    ("entry_threshold", 1.25, "unsupported"),
+    ("quantity_rounding_policy", "floor_to_lot", "not_applicable"),
+    ("quantity_rounding_policy", "nearest_lot", "unsupported"),
+])
+def test_strategy_parameters_are_owned_by_template_bindings_not_top_level_runspec(
+    key, value, expected,
+):
+    status, note = _authoring_setting_disposition(key, value, {})
+
+    assert status == expected
+    assert "strategy binding" in note
 
 
 def test_run_spec_blocks_unreviewed_authoring_fields():
