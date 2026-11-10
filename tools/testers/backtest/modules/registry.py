@@ -1,15 +1,13 @@
-"""ModuleRegistry — unified entry point for executable modules, setting schemas,
-and strategy parsing.
+"""Backtest module registration and strategy parsing.
 
 Inheritance chain:
-    tools.data.modules.registry.ModuleRegistry  ← domain-neutral base
-        BacktestModuleRegistry                   ← adds ApplicationSettings, full frontend manifest
-            GroupTestModuleRegistry              ← group-test modules + group strategy parsing
-            LongShortModuleRegistry              ← long-short modules + LS strategy parsing
+    tools.data.modules.registry.ModuleRegistry  ← shared module behavior
+        GroupTestModuleRegistry                  ← group strategy parsing
+        LongShortModuleRegistry                  ← long-short strategy parsing
 
-Every module self-registers (no hardcoding in orchestrators or server endpoints).
-The frontend receives the manifest from the registry — it knows nothing about
-individual module files.
+Executable modules self-register; these registries only compose modules and
+normalize strategy configuration. Settings schemas are owned by the settings
+package and are not exposed through the execution registry.
 """
 
 from __future__ import annotations
@@ -202,105 +200,16 @@ def register_all_module_settings(app: Any) -> None:
     register_module_field_settings(app, _ALL_MODULE_CLASSES)
 
 
-# ── BacktestModuleRegistry ────────────────────────────────────────
-
-# Import at runtime to avoid circular imports
-def _get_backtest_setting_registry():
-    from tools.testers.backtest.applications import legacy_backtest_setting_registry
-    return legacy_backtest_setting_registry
-
-
-class BacktestModuleRegistry(ModuleRegistry):
-    """Adds ApplicationSettings and produces a combined frontend manifest.
-
-    The manifest merges:
-      - Settings schema from ApplicationSettings (tabs, settings, chips, etc.)
-      - Executable module info from ModuleRegistry (base)
-
-    Strategy parsing is deferred to subclasses (GroupTest / LongShort).
-    """
-
-    _module_classes = _ALL_MODULE_CLASSES
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._registry = _get_backtest_setting_registry()
-
-    def get_app(self) -> Any:
-        """Return the ApplicationSettings for self.application."""
-        return self._registry.get(self.application)
-
-    # ── full manifest (frontend-facing) ─────────────────────────
-
-    def manifest(self) -> dict[str, Any]:
-        """Combined manifest: settings + executable modules."""
-        app = self.get_app()
-        settings_manifest = app.manifest()
-        settings_manifest["executable_modules"] = self.module_manifest()
-        settings_manifest["strategy_kind"] = self.application
-        return settings_manifest
-
-    def tab_manifest(self, tab_key: str) -> dict[str, Any]:
-        """Per-tab view of the manifest."""
-        app = self.get_app()
-        tab_manifest = app.tab_manifest(tab_key)
-        tab_manifest["executable_modules"] = self.module_manifest()
-        return tab_manifest
-
-    # ── helper: get all setting keys for a module ───────────────
-
-    def setting_keys_for_module(self, module_key: str) -> list[str]:
-        """Return all setting keys owned by a given module."""
-        app = self.get_app()
-        return [
-            key for key, s in app.settings.items()
-            if s.module == module_key
-        ]
-
-    def setting_values_for_strategy(
-        self,
-        strategy: dict[str, Any],
-    ) -> dict[str, dict[str, Any]]:
-        """Extract per-module settings from a strategy dict.
-
-        Returns {module_key: {setting_key: value, ...}, ...}
-        """
-        app = self.get_app()
-        result: dict[str, dict[str, Any]] = {}
-        for key, setting in app.settings.items():
-            if key in strategy:
-                result.setdefault(setting.module, {})[key] = strategy[key]
-        return result
-
-    # build_group_params (the _FactorGroupTestGroup-constructor-params
-    # override that used to live here) was deleted along with
-    # _FactorGroupTestGroup itself -- its only caller was the old
-    # per-group core_params construction in
-    # server/modules/single_factor_test/group.py, replaced by
-    # strategy_config_builder.build_strategy_configs reading FieldDefinition/
-    # FieldRef directly off each ExecutableModule.
-
-    # ── strategy parsing (subclasses override) ──────────────────
-
-    def parse_strategy(self, config: dict[str, Any]) -> dict[str, Any]:
-        """Parse a strategy config dict into a normalized strategy dict.
-
-        Subclasses override to add kind-specific parsing (group membership,
-        long/short legs, etc.).
-        """
-        raise NotImplementedError("subclass must implement parse_strategy")
-
-
 # ── GroupTestModuleRegistry ───────────────────────────────────────
 
 
-class GroupTestModuleRegistry(BacktestModuleRegistry):
+class GroupTestModuleRegistry(ModuleRegistry):
     """Registry for group-test (membership) strategies.
 
     Parses group configs with membership_index, group_id, display_name.
     """
 
-    application = "group_test"
+    _module_classes = _ALL_MODULE_CLASSES
 
 
     # ── Strategy parsing ───────────────────────────────────────
@@ -416,14 +325,14 @@ class GroupTestModuleRegistry(BacktestModuleRegistry):
 # ── LongShortModuleRegistry ───────────────────────────────────────
 
 
-class LongShortModuleRegistry(BacktestModuleRegistry):
+class LongShortModuleRegistry(ModuleRegistry):
     """Registry for long-short strategies.
 
     Parses LS configs with long_indices, short_indices, and computes
     resolved settings from the source group(s).
     """
 
-    application = "group_test"  # shares the same ApplicationSettings as group_test
+    _module_classes = _ALL_MODULE_CLASSES
 
     def parse_strategy(self, config: dict[str, Any]) -> dict[str, Any]:
         """Normalize a long-short strategy config.
