@@ -1037,6 +1037,73 @@ def test_real_threshold_family_binds_distinct_entry_and_exit_factor_outputs(tmp_
     assert result["orders"] >= 1
 
 
+def test_native_quantile_threshold_replay_matches_precomputed_and_incremental_t_tl(tmp_path):
+    """The migrated Rust policy must keep both factor modes aligned on T/TL."""
+    import csv
+
+    require_nautilus()
+    pytest.importorskip("pyarrow")
+    (tmp_path / "T").mkdir()
+    (tmp_path / "TL").mkdir()
+    inputs = {
+        "T": _real_catalog(tmp_path / "T", code="T", month="2403"),
+        "TL": _real_catalog(tmp_path / "TL", code="TL", month="2406"),
+    }
+    executions = {}
+    for mode in ("incremental", "precomputed"):
+        output_dir = tmp_path / f"threshold-quantile-{mode}"
+        trace_path = tmp_path / f"threshold-quantile-{mode}.jsonl"
+        result = run_strategy_family_replay(
+            inputs=inputs,
+            factor_bindings={
+                "signal": CLOSE_RAW,
+                "entry": CLOSE_RAW,
+                "exit": OPEN_RAW,
+            },
+            factor_refs={
+                "signal": "factor:v2:" + "a" * 43,
+                "entry": "factor:v2:" + "b" * 43,
+                "exit": "factor:v2:" + "c" * 43,
+            },
+            family=ThresholdState(
+                entry=0,
+                exit=0,
+                side_mode="long_short",
+                threshold_mode="cross_section_quantile",
+                quantile_entry=0.8,
+                quantile_exit=0.6,
+            ),
+            output_dir=output_dir,
+            max_bars=8,
+            batch_minutes=3,
+            factor_mode=mode,
+            trace_path=trace_path,
+            execution_plan=_sizing_execution_plan(
+                10_000_000, ("FactorFamily-000",), factor_mode=mode,
+            ),
+            inspect_outputs=True,
+        )
+
+        assert result["products"] == ["T", "TL"]
+        assert result["factor_actors"] == 1
+        assert result["python_factor_bar_callbacks"] == 0
+        assert result["orders"] >= 2
+        assert result["factor_mode"] == mode
+        assert result["factor_precompute_passes"] == (1 if mode == "precomputed" else 0)
+        assert (output_dir / "tearsheet.html").is_file()
+        with (output_dir / "fills.csv").open(newline="", encoding="utf-8") as stream:
+            fills = list(csv.DictReader(stream))
+        assert fills
+        assert {row["order_side"].upper() for row in fills} >= {"BUY", "SELL"}
+        executions[mode] = (
+            result["latest_outputs"],
+            trace_path.read_text(encoding="utf-8"),
+            _semantic_fills(output_dir / "fills.csv"),
+        )
+
+    assert executions["incremental"] == executions["precomputed"]
+
+
 def test_precomputed_and_incremental_modes_match_native_factor_and_trade_replay(tmp_path):
     """Precompute must finish the Rust factor series before the trading replay."""
     import csv
