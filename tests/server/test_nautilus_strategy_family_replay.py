@@ -20,7 +20,6 @@ from tests.server.strategy_replay_support import (
     run_strategy_family_replay,
     sizing_execution_plan as _sizing_execution_plan,
 )
-from server.services.nautilus_bridge.replay.family_policy import _family_rule
 from server.services.nautilus_bridge.replay.factor_planning import (
     _native_signal_bar_inputs,
 )
@@ -57,14 +56,9 @@ def _semantic_fills(path):
         ]
 
 
-def test_legacy_long_short_spread_mode_maps_to_native_threshold_rule():
-    family = ThresholdState(1, 0, side_mode="long_short_spread")
-
-    assert family.side_mode == "long_short"
-    assert _family_rule(family) == {
-        "kind": "threshold", "entry": 1, "exit": 0, "side_mode": "long_short",
-        "threshold_mode": "absolute", "quantile_entry": 0.8, "quantile_exit": 0.6,
-    }
+def test_retired_long_short_spread_policy_name_is_rejected():
+    with pytest.raises(ValueError, match="invalid side_mode"):
+        ThresholdState(1, 0, side_mode="long_short_spread")
 
 
 def test_group_screen_parameters_survive_formal_execution_plan_freezing():
