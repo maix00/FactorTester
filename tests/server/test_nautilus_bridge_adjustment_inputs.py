@@ -212,7 +212,7 @@ def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
 ):
     from traderesearch_data.nautilus import CatalogSet, SignalCatalogRef
 
-    from server.services.nautilus_bridge.replay import strategy as bridge
+    from server.services.nautilus_bridge.replay import run_spec as bridge
 
     numerator = _ref(bundle="BundleA", node="node-a", install="install-a")
     denominator = _ref(bundle="BundleB", node="node-b", install="install-b")

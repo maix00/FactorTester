@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
-from server.services.nautilus_bridge.replay.strategy import run_strategy_replay
+from server.services.nautilus_bridge.replay.strategy import run_strategy_family_replay
+from server.services.nautilus_bridge.strategy_families import ThresholdState
 from tools.factors.host.columns import CLOSE
 
 
@@ -11,11 +12,12 @@ def test_real_nautilus_strategy_run(tmp_path):
     import pytest
     pytest.importorskip("pyarrow")
     item = _real_catalog(tmp_path, count=8)
-    result = run_strategy_replay(
-        input=item, strategy_kind="threshold",
+    result = run_strategy_family_replay(
+        inputs={"T": item},
         factor_bindings={"signal": CLOSE},
         factor_refs={"signal": "factor:v2:" + "a" * 43},
-        product="T", output_dir=tmp_path / "factor-reports",
+        family=ThresholdState(entry=1, exit=0),
+        output_dir=tmp_path / "factor-reports",
         max_bars=8, batch_minutes=3,
     )
     assert result["bars"] == 8

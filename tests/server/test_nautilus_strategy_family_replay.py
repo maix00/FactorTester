@@ -1470,7 +1470,7 @@ def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
     import csv
     from types import SimpleNamespace
 
-    from server.services.nautilus_bridge.replay.strategy import run_strategy_family_run_spec
+    from server.services.nautilus_bridge.replay.run_spec import run_strategy_family_run_spec
     from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
     from tests.server.test_nautilus_bridge_config import _minimal_frozen
 

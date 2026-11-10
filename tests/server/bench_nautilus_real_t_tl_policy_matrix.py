@@ -32,10 +32,8 @@ from server.services.nautilus_bridge.config import (
     compile_frozen_execution_plan,
     freeze_instrument_execution_policy,
 )
-from server.services.nautilus_bridge.replay.strategy import (
-    _catalog_set_inputs,
-    run_strategy_families_replay,
-)
+from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
+from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 from server.services.nautilus_bridge.catalog_staging import build_run_spec_session_calendar
 from tools.factors.host.columns import CLOSE_RAW

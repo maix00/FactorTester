@@ -7,6 +7,7 @@ import pytest
 from alpha.factor import ColumnRef, ContinuousAdjustmentOperator, SignalAlign, adjust_column
 
 from server.services.nautilus_bridge.replay import strategy as strategy_replay
+from server.services.nautilus_bridge.replay import run_spec as run_spec_replay
 from server.services.nautilus_bridge.replay import factor_plan
 from server.services.nautilus_bridge.replay import family_policy
 from tools.data.types import DataColumn, DataFreq
@@ -230,7 +231,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
     )
     captured = {}
     monkeypatch.setattr(
-        strategy_replay, "run_strategy_family_replay",
+        run_spec_replay, "run_strategy_family_replay",
         lambda **kwargs: captured.update(kwargs) or {"ok": True},
     )
     job_spec = {
@@ -256,7 +257,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
         },
         "max_input_bars": 8,
     }
-    result = strategy_replay.run_strategy_family_run_spec(
+    result = run_spec_replay.run_strategy_family_run_spec(
         job_spec=job_spec, plan=plan, output_dir=tmp_path / "out",
     )
     assert result == {"ok": True}
@@ -289,7 +290,7 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
     )
     captured = {}
     monkeypatch.setattr(
-        strategy_replay, "run_strategy_family_replay",
+        run_spec_replay, "run_strategy_family_replay",
         lambda **kwargs: captured.update(kwargs) or {"ok": True},
     )
     refs = {
@@ -322,7 +323,7 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
         "max_input_bars": 8,
     }
 
-    assert strategy_replay.run_strategy_family_run_spec(
+    assert run_spec_replay.run_strategy_family_run_spec(
         job_spec=job_spec, plan=plan, output_dir=tmp_path / "threshold-out",
     ) == {"ok": True}
     assert set(captured["factor_bindings"]) == {"signal", "entry", "exit"}
@@ -366,7 +367,7 @@ def test_threshold_run_spec_requires_primary_signal_role(monkeypatch, tmp_path):
     }
 
     with pytest.raises(ValueError, match="require a signal factor role"):
-        strategy_replay.run_strategy_family_run_spec(
+        run_spec_replay.run_strategy_family_run_spec(
             job_spec=job_spec, plan=plan, output_dir=tmp_path / "threshold-no-signal",
         )
 
@@ -384,7 +385,7 @@ def test_strategy_family_compiles_run_spec_execution_plan(monkeypatch, tmp_path)
     )
     captured = {}
     monkeypatch.setattr(
-        strategy_replay, "run_strategy_family_replay",
+        run_spec_replay, "run_strategy_family_replay",
         lambda **kwargs: captured.update(kwargs) or {"ok": True},
     )
     settings = _minimal_frozen()
@@ -404,7 +405,7 @@ def test_strategy_family_compiles_run_spec_execution_plan(monkeypatch, tmp_path)
         "catalog_inputs": {"T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"}},
         "max_input_bars": 8,
     }
-    strategy_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
+    run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
     assert captured["execution_plan"] is not None
 
 
@@ -431,7 +432,7 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
             "T": {"catalog_dir": str(tmp_path), "contract_uid": "CFFEX|F|T|2403"}
         },
     )
-    monkeypatch.setattr(strategy_replay, "run_strategy_family_replay", lambda **kwargs: kwargs)
+    monkeypatch.setattr(run_spec_replay, "run_strategy_family_replay", lambda **kwargs: kwargs)
     settings = _minimal_frozen(factor_warmup=warmup)
     job_spec = {"run_spec": {"configuration": {
         "shared": {"factors": []},
@@ -450,10 +451,10 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
     }
     if expected_start is None:
         with pytest.raises(ValueError, match="custom warmup starts after the run window"):
-            strategy_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
+            run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
         assert calls == {}
         return
-    result = strategy_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
+    result = run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
     assert calls["start_utc"] == expected_start
     assert calls["end_utc"] == settings["end_utc"]
     assert calls["max_input_bars"] == result["max_total_bars"] == 1234
@@ -484,7 +485,7 @@ def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_p
             "T": {"catalog_dir": str(tmp_path), "contract_uid": "CFFEX|F|T|2403"}
         },
     )
-    monkeypatch.setattr(strategy_replay, "run_strategy_family_replay", lambda **kwargs: kwargs)
+    monkeypatch.setattr(run_spec_replay, "run_strategy_family_replay", lambda **kwargs: kwargs)
     settings = _minimal_frozen(factor_warmup={"mode": "custom", "data_start_utc": "2024-01-02T01:30:00Z"})
     job_spec = {"run_spec": {"configuration": {
         "shared": {"factors": []},
@@ -498,7 +499,7 @@ def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_p
         "catalog_staging": [{"paths": ["CFFEX|F|T|2403"]}],
         "session_calendar": object(),
     }
-    result = strategy_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
+    result = run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
     assert captured["start_utc"] == "2023-11-01T00:00:00Z"
     assert result["execution_plan"].start_utc == "2025-04-01T01:00:00+00:00"
 
@@ -533,14 +534,14 @@ def test_multiple_strategy_run_spec_resolves_same_frozen_factor_once(monkeypatch
         def __init__(self,**kwargs):pass
         def resolve(self,**kwargs):calls.append(kwargs);return SimpleNamespace(expr=CLOSE)
     monkeypatch.setattr('server.modules.shared.run_spec_resolution.factors.RunFactorResolver',Resolver)
-    monkeypatch.setattr(strategy_replay,'run_strategy_families_replay',lambda **kwargs:captured.update(kwargs) or {'ok':True})
+    monkeypatch.setattr(run_spec_replay,'run_strategy_families_replay',lambda **kwargs:captured.update(kwargs) or {'ok':True})
     ref='factor:v2:'+'a'*43
     plan={'strategy_families':[dict(strategy_id=f'Group-{i}',kind='cross_sectional_group',
         parameters={'split_count':2,'group_index':i},factor_roles={'signal':{'ref':ref}}) for i in (1,2)],
         'catalog_inputs':{'T':{'catalog_dir':str(tmp_path),'contract_uid':'CFFEX|F|T|2403'}},'max_input_bars':8}
     job_spec={'_owner':'alice','run_spec':{'configuration':{'shared':{'factors':[{'ref':ref}]},
         'analyses':{'backtest':{'execution':{'nautilus_contract':{'settings':_minimal_frozen()}}}}}}}
-    result=strategy_replay.run_strategy_family_run_spec(job_spec=job_spec,plan=plan,output_dir=tmp_path/'out')
+    result=run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec,plan=plan,output_dir=tmp_path/'out')
     assert result=={'ok':True} and len(calls)==1
     assert len(captured['strategies'])==2
     assert captured['strategies'][0]['factor_bindings']['signal'] is captured['strategies'][1]['factor_bindings']['signal']
@@ -555,7 +556,7 @@ def test_strategy_job_rejects_missing_execution_before_factor_resolution(monkeyp
     job_spec = {'run_spec': {'configuration': {'analyses': {'backtest': {'execution': {
         'nautilus_contract': {'settings': settings}}}}}}}
     with pytest.raises(ValueError, match='requires frozen Nautilus execution settings'):
-        strategy_replay.run_strategy_family_run_spec(job_spec=job_spec, plan={}, output_dir=tmp_path)
+        run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan={}, output_dir=tmp_path)
 
 
 def test_overlapping_netting_targets_fail_before_engine_construction(monkeypatch):
