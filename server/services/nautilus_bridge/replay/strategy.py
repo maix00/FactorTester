@@ -12,27 +12,9 @@ from server.services.nautilus_bridge.backtest_runner import (
 )
 from server.services.nautilus_bridge.reports import export_backtest_reports
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup, ThresholdState
+from .budgets import MAX_PRECOMPUTED_FACTOR_BYTES, catalog_query_memory_budget
 from . import family_policy
 from . import factor_plan
-
-MAX_PRECOMPUTED_FACTOR_BYTES = 256 * 1024 * 1024
-MIN_CATALOG_QUERY_MEMORY_BYTES = 128 * 1024 * 1024
-MAX_CATALOG_QUERY_MEMORY_BYTES = 256 * 1024 * 1024
-CATALOG_QUERY_MEMORY_BYTES_PER_SOURCE = 12 * 1024 * 1024
-
-
-def _catalog_query_memory_budget(source_count: int) -> int:
-    """Bound Nautilus/DataFusion's per-source query budget for a replay pass."""
-    if isinstance(source_count, bool) or not isinstance(source_count, int) or source_count < 1:
-        raise ValueError("catalog query memory budget requires at least one source")
-    return min(
-        MAX_CATALOG_QUERY_MEMORY_BYTES,
-        max(
-            MIN_CATALOG_QUERY_MEMORY_BYTES,
-            source_count * CATALOG_QUERY_MEMORY_BYTES_PER_SOURCE,
-        ),
-    )
-
 
 def run_strategy_family_replay(*,inputs,factor_bindings,factor_refs,family,output_dir,
     max_bars=8,max_total_bars=None,execution_plan=None,session_calendar=None,
@@ -413,63 +395,27 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         for instrument in adjustment_instruments:result.add_instrument(instrument)
         return result, result_venue
 
-    precomputed_series=None
-    precomputed_factor_rows=0
-    precomputed_factor_bytes=0
-    factor_precompute_passes=0
-    precompute_replay=None
-    if factor_mode == "precomputed":
-        pre_engine, _pre_venue = build_engine()
-        try:
-            # Nautilus needs the physical contract bars to synthesize a
-            # continuous Bar when an Alpha adjustment operator is active.
-            # With raw columns or an exact Bundle-precomputed column, the
-            # factor-only pass needs signal catalogs alone; execution catalogs
-            # are consumed by the later trading replay.
-            precompute_rows = (
-                replay_rows if spec.get("adjustment_operators")
-                else tuple(opened.values())
-            )
-            precompute_bar_cap = (
-                input_cap if spec.get("adjustment_operators")
-                else precompute_max_rows
-            )
-            precompute_memory_limit_bytes = (
-                _catalog_query_memory_budget(len(precompute_rows))
-                if query_memory_limit_bytes is None
-                else query_memory_limit_bytes
-            )
-            pre_runtime=native.attach_factor_precompute(
-                engine=pre_engine,
-                plan_json=json.dumps(spec),
-                products=list(map(str,products)),
-                bar_types=signal_bar_types,
-                calendar_json=json.dumps([(x.start_ns,x.end_ns) for x in session_calendar.sessions] if session_calendar else []),
-                max_rows=precompute_max_rows,
-                max_bytes=MAX_PRECOMPUTED_FACTOR_BYTES,
-                bar_subscription_params_json=bar_subscription_params_json,
-                bar_input_streams_json=bar_input_streams_json,
-            )
-            try:
-                precompute_replay=replay_catalog_batches(
-                    pre_engine,
-                    precompute_rows,
-                    max_input_bars=precompute_bar_cap,
-                    batch_minutes=batch_minutes,
-                    query_memory_limit_bytes=precompute_memory_limit_bytes,
-                    max_batch_bars=max_batch_bars,
-                    additional_catalogs=additional_catalogs,
-                )
-            except Exception:
-                pre_runtime.ensure_success()
-                raise
-            pre_runtime.ensure_success()
-            precomputed_series=pre_runtime.take_precomputed_series()
-            precomputed_factor_rows=precomputed_series.rows
-            precomputed_factor_bytes=precomputed_series.bytes
-            factor_precompute_passes=1
-        finally:
-            pre_engine.dispose()
+    from .factor_precompute import precompute_factor_series
+
+    precomputed = precompute_factor_series(
+        factor_mode=factor_mode,
+        build_engine=build_engine,
+        spec=spec,
+        products=products,
+        signal_bar_types=signal_bar_types,
+        session_calendar=session_calendar,
+        bar_subscription_params_json=bar_subscription_params_json,
+        bar_input_streams_json=bar_input_streams_json,
+        opened=opened,
+        replay_rows=replay_rows,
+        input_cap=input_cap,
+        max_rows=precompute_max_rows,
+        query_memory_limit_bytes=query_memory_limit_bytes,
+        batch_minutes=batch_minutes,
+        max_batch_bars=max_batch_bars,
+        additional_catalogs=additional_catalogs,
+    )
+    precomputed_series = precomputed.series
 
     engine,venue=build_engine()
     try:
@@ -482,7 +428,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             bar_input_streams_json=bar_input_streams_json)
         try:
             trading_memory_limit_bytes = (
-                _catalog_query_memory_budget(len(replay_rows))
+                catalog_query_memory_budget(len(replay_rows))
                 if query_memory_limit_bytes is None
                 else query_memory_limit_bytes
             )
@@ -508,13 +454,13 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         return dict(warmup=warmup,latest_outputs=latest,engine='nautilus_trader',products=sorted(map(str,products)),**replay,slices=runtime.slice_count,
             factor_plan_nodes=runtime.node_count,factor_actors=1,strategy_publications=runtime.consumer_counts,
             python_factor_bar_callbacks=0,rank_passes=runtime.rank_passes,
-            factor_mode=factor_mode,factor_precompute_passes=factor_precompute_passes,
-            trading_replay_passes=1,precomputed_factor_rows=precomputed_factor_rows,
-            precomputed_factor_bytes=precomputed_factor_bytes,
+            factor_mode=factor_mode,factor_precompute_passes=precomputed.passes,
+            trading_replay_passes=1,precomputed_factor_rows=precomputed.rows,
+            precomputed_factor_bytes=precomputed.bytes,
             precomputed_factor_byte_budget=(
                 MAX_PRECOMPUTED_FACTOR_BYTES if factor_mode == "precomputed" else 0
             ),
-            factor_precompute_replay=precompute_replay,
+            factor_precompute_replay=precomputed.replay,
             strategy_output_slots=public_strategy_slots,
             strategy_factor_refs=role_refs,strategy_runtime_ids=dict(runtime.consumer_strategy_ids),
             execution_route_count=len(native_routes),execution_route_provenance=tuple(route_provenance),

@@ -586,16 +586,23 @@ def test_precompute_and_trading_replay_share_explicit_catalog_memory_budget(
     pytest.importorskip("pyarrow")
     (tmp_path / "T").mkdir()
     catalog = _real_catalog(tmp_path / "T", code="T", month="2403")
-    from server.services.nautilus_bridge.replay import strategy as bridge
+    from server.services.nautilus_bridge.replay import factor_precompute, strategy as bridge
 
     observed = []
-    original = bridge.replay_catalog_batches
+    original_precompute = factor_precompute.replay_catalog_batches
+    original_trading = bridge.replay_catalog_batches
 
-    def record_budget(*args, **kwargs):
-        observed.append((kwargs["query_memory_limit_bytes"], kwargs["max_batch_bars"]))
-        return original(*args, **kwargs)
+    def record_budget(original):
+        def replay(*args, **kwargs):
+            observed.append((kwargs["query_memory_limit_bytes"], kwargs["max_batch_bars"]))
+            return original(*args, **kwargs)
 
-    monkeypatch.setattr(bridge, "replay_catalog_batches", record_budget)
+        return replay
+
+    monkeypatch.setattr(
+        factor_precompute, "replay_catalog_batches", record_budget(original_precompute),
+    )
+    monkeypatch.setattr(bridge, "replay_catalog_batches", record_budget(original_trading))
     run_strategy_family_replay(
         inputs={"T": catalog},
         factor_bindings={"signal": CLOSE_RAW},
@@ -624,14 +631,12 @@ def test_precompute_and_trading_replay_share_explicit_catalog_memory_budget(
 def test_catalog_query_memory_budget_scales_to_source_count_with_a_hard_cap(
     source_count, expected_bytes,
 ):
-    from server.services.nautilus_bridge.replay.strategy import (
-        _catalog_query_memory_budget,
-    )
+    from server.services.nautilus_bridge.replay.budgets import catalog_query_memory_budget
 
-    assert _catalog_query_memory_budget(source_count) == expected_bytes
+    assert catalog_query_memory_budget(source_count) == expected_bytes
     for invalid in (0, -1, True, 1.5):
         with pytest.raises(ValueError, match="at least one source"):
-            _catalog_query_memory_budget(invalid)
+            catalog_query_memory_budget(invalid)
 
 
 @pytest.mark.parametrize("position_policy", [
