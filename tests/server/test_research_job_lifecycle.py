@@ -973,7 +973,7 @@ def test_explicit_empty_outputs_do_not_restore_ic_defaults(client) -> None:
     assert explicit.get_json()["output_requests"] == []
 
 
-def test_performance_profile_cannot_bypass_legacy_backtest_gate(client) -> None:
+def test_removed_performance_profile_is_rejected_for_backtest(client) -> None:
     workspace = _create_workspace(client)
     _update(client, workspace, _payload(workspace))
     request_payload = {
@@ -989,18 +989,18 @@ def test_performance_profile_cannot_bypass_legacy_backtest_gate(client) -> None:
         },
     })
     assert profiled.status_code == 400
-    assert profiled.get_json()["code"] == "legacy_backtest_unavailable"
+    assert profiled.get_json()["code"] == "legacy_backtest_option_removed"
 
     response = client.post("/api/runs", json={
         **request_payload,
         "performance_profile": {"kind": "cumulative_flow", "min_total_ms": 25},
     })
     assert response.status_code == 400
-    assert response.get_json()["code"] == "legacy_backtest_unavailable"
+    assert response.get_json()["code"] == "legacy_backtest_option_removed"
     assert JobRepository().list(owner="alice") == []
 
 
-def test_margin_execution_profile_cannot_bypass_legacy_backtest_gate(client) -> None:
+def test_removed_margin_execution_profile_is_rejected_for_backtest(client) -> None:
     workspace = _create_workspace(client)
     _update(client, workspace, _payload(workspace))
     request_payload = {
@@ -1013,14 +1013,14 @@ def test_margin_execution_profile_cannot_bypass_legacy_backtest_gate(client) -> 
         "margin_execution_profile": {"kind": "cumulative"},
     })
     assert profiled.status_code == 400
-    assert profiled.get_json()["code"] == "legacy_backtest_unavailable"
+    assert profiled.get_json()["code"] == "legacy_backtest_option_removed"
 
     response = client.post("/api/runs", json={
         **request_payload,
         "margin_execution_profile": {"kind": "cumulative"},
     })
     assert response.status_code == 400
-    assert response.get_json()["code"] == "legacy_backtest_unavailable"
+    assert response.get_json()["code"] == "legacy_backtest_option_removed"
     assert JobRepository().list(owner="alice") == []
 
 
@@ -1936,6 +1936,8 @@ def test_run_rejects_unresolvable_product_selection_before_creating_job(client, 
 def test_historical_v4_backtest_job_is_readable_but_cannot_retry_or_continue(
     client,
 ) -> None:
+    from tests.server.test_server_admission import ISSUER
+
     repository = JobRepository()
     historic_spec = {"run_spec": {
         "run_spec_version": 4,
@@ -1944,9 +1946,30 @@ def test_historical_v4_backtest_job_is_readable_but_cannot_retry_or_continue(
             "settings": {},
         }}}},
     }}
+    succeeded = repository.create(JobRecord(
+        job_id="historic-v4-succeeded", run_id="historic-run",
+        owner="alice", workspace_id="historic-workspace", kind="backtest",
+        owner_issuer=ISSUER, owner_subject="subject",
+        status=JobStatus.SUBMITTED, job_spec=historic_spec,
+        runner_path="historical.runner:run",
+    ))
+    repository.transition(succeeded.job_id, "planning", expected="submitted")
+    repository.transition(succeeded.job_id, "queued", expected="planning")
+    repository.transition(succeeded.job_id, "running", expected="queued")
+    legacy_result = {"net_return": 0.125, "trade_count": 7, "format": "v4"}
+    repository.transition(
+        succeeded.job_id, "succeeded", expected="running",
+        result_summary=legacy_result,
+    )
+    result = client.get(f"/api/jobs/{succeeded.job_id}/result")
+    assert result.status_code == 200
+    assert result.get_json()["success"] is True
+    assert result.get_json()["result"] == legacy_result
+
     failed = repository.create(JobRecord(
         job_id="historic-v4-failed", run_id="historic-run",
         owner="alice", workspace_id="historic-workspace", kind="backtest",
+        owner_issuer=ISSUER, owner_subject="subject",
         status=JobStatus.SUBMITTED, job_spec=historic_spec,
         runner_path="historical.runner:run",
     ))
@@ -1959,11 +1982,14 @@ def test_historical_v4_backtest_job_is_readable_but_cannot_retry_or_continue(
     retry = client.post(f"/api/jobs/{failed.job_id}/retry")
     assert retry.status_code == 409
     assert retry.get_json()["code"] == "legacy_backtest_retry_unavailable"
-    assert len(repository.list(owner="alice")) == 1
+    assert {job.job_id for job in repository.list(owner="alice")} == {
+        succeeded.job_id, failed.job_id,
+    }
 
     paused = repository.create(JobRecord(
         job_id="historic-v4-paused", run_id="historic-run",
         owner="alice", workspace_id="historic-workspace", kind="backtest",
+        owner_issuer=ISSUER, owner_subject="subject",
         status=JobStatus.SUBMITTED, job_spec=historic_spec,
         runner_path="historical.runner:run", step_mode=True,
     ))
@@ -1980,6 +2006,7 @@ def test_historical_v4_backtest_job_is_readable_but_cannot_retry_or_continue(
     awaiting = repository.create(JobRecord(
         job_id="historic-v4-awaiting", run_id="historic-run",
         owner="alice", workspace_id="historic-workspace", kind="backtest",
+        owner_issuer=ISSUER, owner_subject="subject",
         status=JobStatus.SUBMITTED, job_spec=historic_spec,
         runner_path="historical.runner:run",
     ))
