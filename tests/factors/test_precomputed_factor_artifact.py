@@ -152,7 +152,7 @@ def test_factor_tester_calculates_factor_like_artifact_into_run_result(
     tester = FactorTester(products=list(products.values()), alias="external-test")
     token = _active_tester.set(tester)
     try:
-        tester.calc_factor(artifact, parallel=False)
+        tester.calc_factor(artifact)
     finally:
         _active_tester.reset(token)
 

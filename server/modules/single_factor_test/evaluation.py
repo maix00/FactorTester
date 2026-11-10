@@ -188,7 +188,7 @@ class FactorEvaluation:
         token = _active_tester.set(tester)
         try:
             tester.calc_factor(
-                factor, parallel=False,
+                factor,
                 warmup_window=warmup.evaluation_window(), intermediates="all",
             )
         finally:

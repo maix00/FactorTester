@@ -8,20 +8,12 @@ its own. Behavior is unchanged from the pre-refactor methods.
 
 from __future__ import annotations
 
-from importlib import import_module
+from collections import defaultdict
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Set
 
 import pandas as pd
-from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from tools.data.types import DataColumn
-
-def tqdm(iterable, *args: Any, **kwargs: Any):
-    try:
-        progress = getattr(import_module("tqdm"), "tqdm")
-    except ModuleNotFoundError:  # pragma: no cover - exercised in slim worker envs
-        return iterable
-    return progress(iterable, *args, **kwargs)
 
 if TYPE_CHECKING:
     from tools.data.types import DataTime
@@ -126,77 +118,52 @@ def sift_product_by_volumes(
 
 def calc_factor(
     state: "FactorTesterState", factors: "Factor|List[Factor]",
-    parallel: bool = True, max_workers: int = 4,
     warmup_window: pd.Timedelta | None = None, intermediates=(),
 ) -> None:
     from tools.factors.Factors import Factor
-    from tools.factors.runtime_context import _active_tester
+    from tools.factors.PrecomputedFactorArtifact import PrecomputedFactorArtifact
+    from tools.factors.evaluation import evaluate_factors
+    from tools.factors.evaluation.source_frequency import resolve_source_frequency
 
     if isinstance(factors, Factor):
         factors = [factors]
+    else:
+        factors = list(factors)
     state.factors = factors
 
-    # A declared common source frequency gives us a precise compatibility
-    # boundary for a shared preload/intermediate cache.  Factors that still
-    # rely on automatic source inference deliberately stay on the legacy path.
-    from collections import defaultdict
+    # Every expression factor uses the same Alpha batch boundary, including a
+    # one-root batch. Resolve the source frequency with Factor.evaluate's
+    # canonical policy before partitioning; this also prevents factors that
+    # rely on automatic frequency inference from falling into per-factor work.
     from tools.data.types import DataFreq
-    from tools.factors.evaluation import evaluate_factors
-
-    compatible: dict[str, list["Factor"]] = defaultdict(list)
-    remaining: list["Factor"] = []
+    compatible: dict[DataFreq, list["Factor"]] = defaultdict(list)
+    artifacts: list[PrecomputedFactorArtifact] = []
     for factor in factors:
-        raw_freq = (
-            getattr(factor, "_source_freq", None)
-            or getattr(getattr(factor, "family", None), "_source_freq", None)
-        )
-        if raw_freq is None:
-            remaining.append(factor)
-            continue
-        compatible[DataFreq(raw_freq).name].append(factor)
-
-    for batch in compatible.values():
-        if len(batch) > 1:
-            evaluate_factors(
-                batch, products=state.products, freq=batch[0]._source_freq
-                or batch[0].family._source_freq,
-                start_dt=state.start_dt, end_dt=state.end_dt,
-                warmup_window=warmup_window,
-                **({"intermediates":intermediates} if intermediates else {}),
-            )
+        if isinstance(factor, Factor):
+            freq = resolve_source_frequency(factor, state.products)
+            compatible[freq].append(factor)
+        elif isinstance(factor, PrecomputedFactorArtifact):
+            artifacts.append(factor)
         else:
-            remaining.extend(batch)
-    factors = remaining
-    if not factors:
-        return
-
-    if parallel and len(factors) > 1:
-        desc = f'Calculate {len(factors)} factors for {len(state.products)} products'
-        token = _active_tester.get()
-
-        def _calc_one(factor: "Factor") -> None:
-            _active_tester.set(token)
-            factor.evaluate(
-                state.products, start_dt=state.start_dt, end_dt=state.end_dt,
-                warmup_window=warmup_window,
-                **({"intermediates":intermediates} if intermediates else {}),
+            raise TypeError(
+                "calc_factor accepts Alpha Factor instances or frozen "
+                f"PrecomputedFactorArtifact values, got {type(factor).__name__}"
             )
 
-        with ThreadPoolExecutor(max_workers=min(max_workers, len(factors))) as pool:
-            futures = {pool.submit(_calc_one, f): f for f in factors}
-            for future in tqdm(as_completed(futures), total=len(futures), desc=desc):
-                exc = future.exception()
-                if exc is not None:
-                    for fut in futures:
-                        fut.cancel()
-                    raise RuntimeError(f"calc_factor: {futures[future].alias} 计算失败") from exc
-    else:
-        for factor in tqdm(factors, desc=f'Calculate factors for {len(state.products)} products'):
-            factor.evaluate(
-                state.products, start_dt=state.start_dt, end_dt=state.end_dt,
-                warmup_window=warmup_window,
-                **({"intermediates":intermediates} if intermediates else {}),
-            )
+    for freq, batch in compatible.items():
+        evaluate_factors(
+            batch, products=state.products, freq=freq,
+            start_dt=state.start_dt, end_dt=state.end_dt,
+            warmup_window=warmup_window,
+            **({"intermediates": intermediates} if intermediates else {}),
+        )
+
+    # Imported data is not an expression plan and intentionally bypasses the
+    # Alpha evaluator. Its type and frozen provenance are checked at import.
+    for artifact in artifacts:
+        artifact.evaluate(
+            state.products, start_dt=state.start_dt, end_dt=state.end_dt,
+        )
 
 
 def ic_stats(state: "FactorTesterState", ic_series: pd.Series) -> pd.Series:

@@ -121,7 +121,7 @@ def _load_and_calc_factor(
         ) or factor_from_alias(factor_alias, username=owner)
         token = _active_tester.set(tester)
         try:
-            tester.calc_factor(factor, parallel=False)
+            tester.calc_factor(factor)
         finally:
             _active_tester.reset(token)
         return factor
@@ -156,7 +156,7 @@ def _load_and_calc_factor(
 
     token = _active_tester.set(tester)
     try:
-        tester.calc_factor(factor, parallel=False)
+        tester.calc_factor(factor)
     finally:
         _active_tester.reset(token)
 

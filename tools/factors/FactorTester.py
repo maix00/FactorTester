@@ -163,12 +163,10 @@ class FactorTester(UniqueNameObject):
         _tasks.discard_result(self.state, factor, clear_factor=clear_factor)
 
     def calc_factor(
-        self, factors: Any, parallel: bool = True, max_workers: int = 4,
-        warmup_window: Any = None, intermediates=(),
+        self, factors: Any, warmup_window: Any = None, intermediates=(),
     ) -> None:
         _tasks.calc_factor(
-            self.state, factors, parallel=parallel, max_workers=max_workers,
-            warmup_window=warmup_window,
+            self.state, factors, warmup_window=warmup_window,
             **({"intermediates":intermediates} if intermediates else {}),
         )
 

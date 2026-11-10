@@ -640,8 +640,8 @@ class TestApiSimulation:
                 self.results = {}
                 self.calculated = []
 
-            def calc_factor(self, factor, parallel=False):
-                self.calculated.append((factor.alias, parallel))
+            def calc_factor(self, factor):
+                self.calculated.append(factor.alias)
 
         family = FakeFamily()
         monkeypatch.setattr(server_facade, "get_factor_family_instance", lambda *args, **kwargs: family)
@@ -658,7 +658,7 @@ class TestApiSimulation:
 
         assert factor.alias == "MmTrend|N:20d|$F:1d"
         assert family.constructed_with_page_uuid == "page-1"
-        assert tester.calculated == [("MmTrend|N:20d|$F:1d", False)]
+        assert tester.calculated == ["MmTrend|N:20d|$F:1d"]
 
     def test_run_simulates_frontend_request(self, monkeypatch):
         """模拟前端提交到后端对象并完成一次完整类型分析。"""
