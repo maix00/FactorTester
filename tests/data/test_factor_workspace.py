@@ -126,8 +126,7 @@ def test_factor_workspace_build_refreshes_and_prunes_stale_files(monkeypatch, tm
     assert (workspace_root / "tools" / "factors" / "__init__.pyi").exists()
     assert not (workspace_root / "tools" / "factors" / "_types.pyi").exists()
     assert not (workspace_root / "tools" / "factors" / "FactorExpr.pyi").exists()
-    assert (workspace_root / "tools" / "testers" / "backtest" / "modules" / "strategy_book.pyi").exists()
-    assert (workspace_root / "tools" / "testers" / "backtest" / "modules" / "volume_capacity.pyi").exists()
+    assert not (workspace_root / "tools" / "testers").exists()
     assert not (workspace_root / "tools" / "factors" / "FactorTester.pyi").exists()
     assert not (workspace_root / "tools" / "factors" / "tests").exists()
     assert result["git"]["git_enabled"] is True
@@ -156,6 +155,27 @@ def test_factor_workspace_build_refreshes_and_prunes_stale_files(monkeypatch, tm
     assert not (workspace_root / "tools" / "factors" / "FactorFamily.py").exists()
     manifest = json.loads((workspace_root / ".factor_workspace" / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["git_selected_branch"] == "upload"
+
+
+def test_factor_workspace_sdk_prunes_retired_backtest_stubs(tmp_path):
+    workspace_root = tmp_path / "factor-root"
+    retired = workspace_root / "tools" / "testers" / "backtest" / "modules"
+    retired.mkdir(parents=True)
+    (workspace_root / "tools" / "testers" / "__init__.pyi").write_text(
+        "# retired SDK surface\n", encoding="utf-8",
+    )
+    (retired / "strategy_book.pyi").write_text(
+        "class StrategyBook: ...\n", encoding="utf-8",
+    )
+    (retired / "volume_capacity.pyi").write_text(
+        "class VolumeCapacityMode: ...\n", encoding="utf-8",
+    )
+
+    assert factor_workspace_construct._sync_tools_sdk(str(workspace_root)) is True
+
+    assert not (workspace_root / "tools" / "testers" / "__init__.pyi").exists()
+    assert not (retired / "strategy_book.pyi").exists()
+    assert not (retired / "volume_capacity.pyi").exists()
 
 
 def test_factor_workspace_build_refuses_root_owned_by_another_profile(monkeypatch, tmp_path):
