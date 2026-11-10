@@ -7,7 +7,8 @@ import numpy as np
 import pandas as pd
 
 from tools.data.types import DataFreq
-from tools.factors.host.expression import EvaluateContext, FactorExpr
+from alpha.factor import FactorExpr
+from tools.factors.host.expression import EvaluateContext
 
 
 def alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):

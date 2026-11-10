@@ -8,7 +8,8 @@ import pandas as pd
 from alpha.factor import SignalAlign as AlphaSignalAlign
 from alpha.factor.annotations import copy_annotation
 
-from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from alpha.factor import FactorExpr
+from tools.factors.host.expression import TradeResearchFactorExpr
 
 
 class SignalAlign(TradeResearchFactorExpr, AlphaSignalAlign):

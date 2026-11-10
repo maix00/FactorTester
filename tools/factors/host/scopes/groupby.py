@@ -12,7 +12,8 @@ from alpha.factor.scope import (
     GroupByScopeOp as AlphaGroupByScopeOp,
 )
 
-from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from alpha.factor import FactorExpr
+from tools.factors.host.expression import TradeResearchFactorExpr
 from tools.factors.host.refs import _to_expr
 from tools.factors.host.scopes.lookback import LookbackScope
 from tools.factors.host.alpha_operator import HostOperatorAdapter

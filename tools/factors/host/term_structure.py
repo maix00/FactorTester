@@ -14,7 +14,8 @@ from alpha.factor import (
 )
 
 from tools.data.types import DataColumn, DataColumnRef
-from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from alpha.factor import FactorExpr
+from tools.factors.host.expression import TradeResearchFactorExpr
 from tools.factors.host.refs import _to_expr
 
 

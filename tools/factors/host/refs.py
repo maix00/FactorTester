@@ -30,7 +30,8 @@ from alpha.factor import (
 )
 from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
 
-from .expression import EvaluateContext, FactorExpr, TradeResearchFactorExpr
+from alpha.factor import FactorExpr
+from .expression import EvaluateContext, TradeResearchFactorExpr
 
 
 _REALTIME_EXECUTION_MODES = frozenset({"paper", "live"})

@@ -19,7 +19,8 @@ from alpha.factor import (
 )
 from alpha.factor.annotations import copy_annotation
 
-from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from alpha.factor import FactorExpr
+from tools.factors.host.expression import TradeResearchFactorExpr
 from tools.factors.host.refs import ConstExpr, _to_expr
 from tools.factors.host.rolling.op import HostRollingOp
 from tools.factors.host.rolling.windows import WindowBarsExpr

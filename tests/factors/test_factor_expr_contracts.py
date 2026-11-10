@@ -734,6 +734,13 @@ def test_derived_expression_has_no_private_python_evaluator():
     assert not hasattr(expression, "_evaluate")
 
 
+def test_host_adapters_do_not_publish_a_local_factor_expr_alias():
+    import tools.factors.host.expression as host_expression
+
+    assert FactorExpr is AlphaFactorExpr
+    assert not hasattr(host_expression, "FactorExpr")
+
+
 def test_constant_leaf_does_not_use_python_expression_evaluator(monkeypatch):
     def reject_python_evaluation(*_args, **_kwargs):
         raise AssertionError("constant leaf must not enter Python expression evaluation")

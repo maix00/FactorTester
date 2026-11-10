@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from tools.factors.host.expression import FactorExpr
+from alpha.factor import FactorExpr
 from tools.factors.host.refs import ConstExpr, _to_expr
 
 

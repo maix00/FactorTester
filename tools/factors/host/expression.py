@@ -66,7 +66,7 @@ def _lazy():
 class TradeResearchFactorExpr(AlphaFactorExpr):
     """TradeResearch host adapter over Alpha's canonical FactorExpr type."""
 
-    def _make_operator(self, op: str, *operands: Any) -> "FactorExpr":
+    def _make_operator(self, op: str, *operands: Any) -> "AlphaFactorExpr":
         """Bind Alpha's operator vocabulary to the host adapter node."""
         from tools.factors.host.composite import CompositeExprAdapter
 
@@ -165,7 +165,7 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
         return describe(self)
 
     @factor_workspace
-    def groupby_scope(self, scope: Any) -> "FactorExpr":
+    def groupby_scope(self, scope: Any) -> "AlphaFactorExpr":
         """Aggregate within a trading-day, session, or bar-count partition."""
         from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
 
@@ -174,7 +174,7 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
     @factor_workspace
     def rolling(
         self,
-        window: Union[int, str, pd.Timedelta, "FactorExpr", "Parameter"],
+        window: Union[int, str, pd.Timedelta, "AlphaFactorExpr", "Parameter"],
     ) -> "RollingBuilderAdapter":
         """Build a host-bound rolling expression with dynamic window support."""
         return _lazy()["RollingBuilderAdapter"](
@@ -190,7 +190,7 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
         lookback: Any = None,
         select: str = "nearest",
         default: Any = None,
-    ) -> "FactorExpr":
+    ) -> "AlphaFactorExpr":
         """Distance to a matching historical value, scoped to this run."""
         from tools.factors.host.bar_search import SCOPE_LENGTH, bar_distance
 
@@ -206,8 +206,8 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
     @factor_workspace
     def shift(
         self,
-        periods: Union[int, str, pd.Timedelta, "Parameter", "FactorExpr"] = 1,
-    ) -> "FactorExpr":
+        periods: Union[int, str, pd.Timedelta, "Parameter", "AlphaFactorExpr"] = 1,
+    ) -> "AlphaFactorExpr":
         """Return an Alpha shift node with the TradeResearch period adapter."""
         period_expr = _lazy()["_to_expr"](periods)
         expression = AlphaFactorExpr.shift(self, period_expr)
@@ -217,11 +217,11 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
     def delta(
         self,
         period: Union[int, str, pd.Timedelta, "Parameter"] = 1,
-    ) -> "FactorExpr":
+    ) -> "AlphaFactorExpr":
         return self - self.shift(period)
 
     @factor_workspace
-    def where(self, condition: Any, other: Any = np.nan) -> "FactorExpr":
+    def where(self, condition: Any, other: Any = np.nan) -> "AlphaFactorExpr":
         from tools.factors.host.conditional import where
 
         return where(condition, self, other)
@@ -257,22 +257,15 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
         return self._alpha_cross_section("cs_group_demean", category, mask=mask)
 
     @factor_workspace
-    def cs_residualize(self, *exposures: "FactorExpr", mask: Any = None):
+    def cs_residualize(self, *exposures: "AlphaFactorExpr", mask: Any = None):
         return self._alpha_cross_section(
             "cs_residualize", *exposures, mask=mask,
         )
 
     @factor_workspace
-    def cs_spearman(self, other: "FactorExpr"):
+    def cs_spearman(self, other: "AlphaFactorExpr"):
         return self._alpha_cross_section("cs_spearman", other)
 
     @factor_workspace
-    def cs_corr(self, other: "FactorExpr"):
+    def cs_corr(self, other: "AlphaFactorExpr"):
         return self._alpha_cross_section("cs_corr", other)
-
-
-# Expression identity, operator aliases and the public type belong to Alpha.
-# TradeResearch-specific evaluation and data-source adaptation stay on the
-# host subclass above until the remaining host runtime is moved behind its
-# evaluator boundary.
-FactorExpr = AlphaFactorExpr

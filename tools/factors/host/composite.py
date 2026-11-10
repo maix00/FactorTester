@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from alpha.factor import CompositeExpr as AlphaCompositeExpr
 
-from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from alpha.factor import FactorExpr
+from tools.factors.host.expression import TradeResearchFactorExpr
 from tools.factors.host.refs import _to_expr
 
 

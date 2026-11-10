@@ -6,7 +6,8 @@ from typing import Any, Dict, Sequence, Tuple
 import pandas as pd
 
 from tools.data.types import DataFreq
-from tools.factors.host.expression import FactorExpr, TradeResearchFactorExpr
+from alpha.factor import FactorExpr
+from tools.factors.host.expression import TradeResearchFactorExpr
 from tools.factors.host.refs import _to_expr
 from alpha.factor import WindowBarsExpr as AlphaWindowBarsExpr
 from alpha.factor.annotations import copy_annotation
