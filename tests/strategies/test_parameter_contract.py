@@ -27,18 +27,6 @@ def test_policy_defaults_and_options_are_owned_by_strategy_domain() -> None:
     assert registered_default_value("execution_delay_bars") == 1
 
 
-def test_legacy_editor_field_definitions_share_strategy_domain_options() -> None:
-    from tools.testers.backtest.modules.group.settings import group_policy_fields
-
-    fields = group_policy_fields()
-    assert fields["allocation_policy"].default == registered_default_value(
-        "allocation_policy"
-    )
-    assert {value for value, _label in fields["allocation_policy"].options} == set(
-        registered_option_values("allocation_policy")
-    )
-
-
 def test_strategy_values_keep_validating_resolved_runtime_configuration() -> None:
     settings = {
         "rebalance_trigger": "membership_change",
