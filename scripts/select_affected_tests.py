@@ -1012,6 +1012,15 @@ EXACT_PATH_TESTS["tools/factors/PrecomputedFactorArtifact.py"] = (
     "tests/factors/test_precomputed_factor_artifact.py",
     "tests/factors/test_factor_tester_batch_dispatch.py",
 )
+EXACT_PATH_TESTS["tools/factors/Factors.py"] = (
+    "tests/factors/test_factor_tester_batch_dispatch.py",
+    "tests/factors/test_factor_source_frequency.py",
+    "tests/factors/test_alpha_intermediate_queries.py",
+    "tests/factors/test_bundle_data_column_refs.py",
+    "tests/factors/test_factor_run_result.py",
+    "tests/factors/test_factor_expr_contracts.py",
+    "tests/server/test_factor_evaluation_frozen_input.py",
+)
 EXACT_PATH_TESTS["server/modules/single_factor_test/evaluation.py"] = (
     "tests/factors/test_factor_tester_batch_dispatch.py",
     "tests/factors/test_alpha_intermediate_queries.py",

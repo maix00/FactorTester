@@ -301,10 +301,14 @@ class Factor(UniqueNameObject, FactorExpr):
         else:
             # ── 预加载：收集需要的列，每个品种只读一次 ──
             from tools.data.views.ProductDataView import ProductDataView
+            from tools.data.types import DataColumn
 
             preloaded: dict = {}
             column_refs = self._expr.column_refs
-            columns = list(cr.column.name for cr in column_refs)
+            columns = list(
+                ref.column.name for ref in column_refs
+                if isinstance(ref.column, DataColumn)
+            )
             if columns:
                 for p in products:
                     dm: ProductDataView = getattr(p, freq.name)
@@ -347,6 +351,14 @@ class Factor(UniqueNameObject, FactorExpr):
         # ── 1. Rust 批量计划：一次生成信号值、源序列与请求的中间值 ──
         from alpha.factor.results import IntermediateIndex
         from tools.factors.host.expression import EvaluateContext
+        execution_mode = str(kwargs.get("execution_mode", "backtest"))
+        if execution_mode not in {"backtest", "paper", "live"}:
+            raise ValueError(f"unsupported factor execution mode: {execution_mode!r}")
+        if execution_mode in {"paper", "live"}:
+            raise RuntimeError(
+                f"historical factor batch evaluation cannot calculate "
+                f"{execution_mode} signals; use the incremental Rust factor runtime"
+            )
         index=IntermediateIndex(self._expr) if intermediate_requests else None
         selected=index.select(intermediate_requests) if index is not None else ()
         retained={key:index.nodes[key] for key in selected}
@@ -364,8 +376,10 @@ class Factor(UniqueNameObject, FactorExpr):
         if planned_nodes:
             from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
             plan_context=EvaluateContext(products=products,freq=freq,preloaded=preloaded,
-                cache=_intermediate_cache,start_dt=start_dt,end_dt=end_dt,
-                warmup_window=warmup_window,panel_timeline=panel_timeline)
+                source=kwargs.get("source"),cache=_intermediate_cache,
+                start_dt=start_dt,end_dt=end_dt,warmup_window=warmup_window,
+                run_result=r,panel_timeline=panel_timeline,
+                shared_cache_keys=shared_cache_keys,execution_mode=execution_mode)
             planned=evaluate_alpha_batch_plan(planned_nodes,plan_context)
             if planned is None:
                 raise RuntimeError("Alpha plan did not produce the requested factor outputs")
@@ -373,21 +387,11 @@ class Factor(UniqueNameObject, FactorExpr):
                 _intermediate_cache[node._structural_key()]=frame
         output_keys={node._structural_key() for node in output_nodes}
         shared_cache_keys=frozenset(set(shared_cache_keys or ())|output_keys|set(selected))
-        expression_context = EvaluateContext(
-            products=products,
-            freq=freq,
-            source=kwargs.get("source"),
-            cache=_intermediate_cache,
-            preloaded=preloaded,
-            start_dt=start_dt,
-            end_dt=end_dt,
-            warmup_window=warmup_window,
-            run_result=r if _tester is not None else None,
-            panel_timeline=panel_timeline,
-            shared_cache_keys=shared_cache_keys,
-            execution_mode=str(kwargs.get("execution_mode", "backtest")),
-        )
-        result = self._expr.evaluate(ctx=expression_context)
+        result = _intermediate_cache.get(self._expr._structural_key())
+        if not isinstance(result, pd.DataFrame):
+            raise RuntimeError(
+                "Alpha plan did not produce a DataFrame for the requested factor signal"
+            )
 
         # ── 2. 读取同一 Alpha plan 输出的未对齐源序列 ──
         raw_data: pd.DataFrame = _intermediate_cache.get(

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from tools.data.types import DataColumn, DataFreq, DataTime
+from tools.data.types import DataColumn, DataColumnRef, DataFreq, DataTime
 from tools.factors import FactorFamily
 from tools.factors.host.authoring import ColumnRef
 
@@ -56,6 +56,25 @@ class _OtherAutoFrequencyFamily(FactorFamily):
     @staticmethod
     def factor_expr():
         return ColumnRef(DataColumn.CLOSE) + 1
+
+
+def _bundle_column() -> DataColumnRef:
+    return DataColumnRef(
+        column_key="close_adjusted", factor_name_token="CA", value_type="float64",
+        authority="manager-a", bundle_id="Local", bundle_version="1",
+        bundle_fingerprint="sha256:" + "a" * 64, member_id="LocalFuturesMIN1",
+        installation_ref="install-a", node_id="node-a",
+        product_ref="Product/Futures/ContinuousSeries/T.CFE",
+        source_column="close_price_adjusted",
+    )
+
+
+class _BundleSignalFamily(FactorFamily):
+    source_freq = DataFreq.MIN1
+
+    @staticmethod
+    def factor_expr():
+        return ColumnRef(_bundle_column()).rolling(2).semantics(min_periods=1).mean()
 
 
 def test_factor_tester_sends_single_auto_frequency_root_through_alpha_batch(
@@ -133,6 +152,16 @@ def test_factor_tester_auto_frequency_path_executes_through_alpha_rust_plan(
     monkeypatch.setattr(
         alpha_batch_plan, "evaluate_alpha_batch_plan", record_plan,
     )
+
+    def reject_recursive_expression_evaluation(*_args, **_kwargs):
+        raise AssertionError(
+            "Factor runtime must consume the Alpha batch output directly"
+        )
+
+    from tools.factors.host.expression import TradeResearchFactorExpr
+    monkeypatch.setattr(
+        TradeResearchFactorExpr, "evaluate", reject_recursive_expression_evaluation,
+    )
     start = DataTime.from_dict(
         {"date": "2026-01-05", "time": "09:00", "tz": "Asia/Shanghai"},
         precision="exact",
@@ -155,3 +184,34 @@ def test_factor_tester_auto_frequency_path_executes_through_alpha_rust_plan(
     result = tester.results[factor]
     assert list(result.table.columns) == [product]
     assert result.table[product].tolist() == [0.0, 0.0, 0.0, 0.0]
+
+
+def test_direct_factor_evaluation_passes_bundle_source_into_alpha_plan():
+    product = _DataProduct()
+    factor = _BundleSignalFamily().get_factor(**{"$F": "1m"})
+    reference = _bundle_column()
+    calls = []
+
+    class Source:
+        def resolve_data_column_ref(self, requested, *, context):
+            calls.append((requested, tuple(context.products)))
+            return pd.DataFrame(
+                {product: [10.0, 20.0, 30.0, 40.0]},
+                index=product.MIN1.data.index,
+            )
+
+    start = DataTime.from_dict(
+        {"date": "2026-01-05", "time": "09:00", "tz": "Asia/Shanghai"},
+        precision="exact",
+    )
+    end = DataTime.from_dict(
+        {"date": "2026-01-05", "time": "09:04", "tz": "Asia/Shanghai"},
+        precision="exact",
+    )
+
+    result = factor.evaluate(
+        [product], start_dt=start, end_dt=end, source=Source(),
+    )
+
+    assert calls == [(reference, (product,))]
+    assert result[product].tolist() == [10.0, 15.0, 25.0, 35.0]
