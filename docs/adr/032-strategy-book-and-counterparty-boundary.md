@@ -56,6 +56,14 @@ ADR-128 的实施计划曾打算把订单行为（撤单、成交价、现金约
   第三种策略类型（例如未来的 `--strategy-book xxx.py` 自定义导入）时要打开的口子，现在只有
   两种类型，不提前为假设中的需求泛化。
 
+#### 策略 registry 与设置 manifest 解耦（2026-11-10）
+
+`GroupTestModuleRegistry` 与 `LongShortModuleRegistry` 直接使用共享的
+`tools.data.modules.registry.ModuleRegistry`；它们只负责可执行模块注册和策略配置归一化。
+旧 `BacktestModuleRegistry` 合并 `ApplicationSettings` 并输出前端 manifest 的职责已移除，
+设置 schema 继续由 `tools/testers/settings` 合同层维护。此次拆分保留策略解析与模块实例化，
+不改变运行时执行路径。
+
 ### CounterParty（期货公司/经纪商条款——费用、保证金、流动性、撮合基准价）
 
 **不是新的运行时对象**，`FeeModule`/`MarginModule`/`LiquidityModule`/`OrderExecutionModule`
