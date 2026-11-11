@@ -754,6 +754,12 @@ def test_retired_legacy_frontend_fixtures_select_frontend_retirement_guard():
     }) == ("SCOPED", ["tests/scripts/test_research_sharing_smoke_fixture.py"])
 
 
+def test_retired_legacy_frontend_contract_tests_select_retirement_guard():
+    assert selector.select(set(selector.RETIRED_LEGACY_FRONTEND_TEST_PATHS)) == (
+        "SCOPED", ["tests/server/test_legacy_frontend_retirement.py"],
+    )
+
+
 def test_real_t_tl_policy_benchmark_selects_its_window_contract_test():
     assert selector.select({
         "tests/server/bench_nautilus_real_t_tl_policy_matrix.py"

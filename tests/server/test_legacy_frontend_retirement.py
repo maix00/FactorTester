@@ -8,3 +8,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_shared_legacy_frontend_fixture_bag_is_retired() -> None:
     assert not (ROOT / "tests" / "scripts" / "fixtures").exists()
+
+
+def test_legacy_frontend_contract_tests_are_retired_with_their_modules() -> None:
+    from scripts.select_affected_tests import RETIRED_LEGACY_FRONTEND_TEST_PATHS
+
+    assert all(not (ROOT / path).exists() for path in RETIRED_LEGACY_FRONTEND_TEST_PATHS)
+
+
+def test_replacement_react_and_artifact_contracts_remain() -> None:
+    replacements = (
+        "web/app/src/object-reference.test.ts",
+        "web/app/src/frozen-run-spec-model.test.ts",
+        "web/app/src/artifacts.test.ts",
+        "tests/scripts/test_frozen_run_spec_browser.py",
+        "tests/scripts/test_worktree_manager_artifact_transfer_access.py",
+        "tests/scripts/test_dockview_overflow_browser.py",
+    )
+    assert all((ROOT / path).is_file() for path in replacements)

@@ -77,6 +77,14 @@ LEGACY_FRONTEND_FIXTURE_PATHS = tuple(
         "test_temporary_template_state.js",
     )
 )
+RETIRED_LEGACY_FRONTEND_TEST_PATHS = (
+    "tests/scripts/test_hover_tooltip_browser.py",
+    "tests/scripts/test_sidebar_row_alignment.py",
+    "tests/scripts/test_web_icon_symbols.py",
+    "tests/scripts/test_web_reference_page.py",
+    "tests/scripts/test_worktree_manager_artifact_client.py",
+    "tests/scripts/test_worktree_manager_task_input_runtime.py",
+)
 # Precise ownership mappings for modules that previously expanded to most of
 # the repository. Add the directly affected tests here when a domain changes.
 EXACT_PATH_TESTS = {
@@ -1250,6 +1258,8 @@ for _path in (
 ):
     EXACT_PATH_TESTS[_path] = ("tests/server/test_backtest_retirement.py",)
 for _path in LEGACY_FRONTEND_FIXTURE_PATHS:
+    EXACT_PATH_TESTS[_path] = ("tests/server/test_legacy_frontend_retirement.py",)
+for _path in RETIRED_LEGACY_FRONTEND_TEST_PATHS:
     EXACT_PATH_TESTS[_path] = ("tests/server/test_legacy_frontend_retirement.py",)
 for _path in (
     "tests/calc/test_3b_ic_returns.py",
