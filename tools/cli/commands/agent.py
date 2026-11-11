@@ -141,7 +141,7 @@ def _factor_research_plan(
         ],
         "notes": [
             "configuration revision is an optimistic-lock counter; each run freezes the payload.",
-            "jobs are queried, cancelled, retried, and continued by job_id.",
+            "jobs are queried, cancelled, and retried by job_id.",
             "CLI runs are durable and do not depend on a browser page lease.",
         ],
     }

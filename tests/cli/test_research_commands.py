@@ -255,14 +255,6 @@ class FakeClient:
         self.cleared_history_workspace_id = workspace_id
         return {"deleted_jobs": 4, "workspace_id": workspace_id}
 
-    def continue_job(self, job_id, *, action="continue", until=""):
-        self.continue_args = {
-            "job_id": job_id,
-            "action": action,
-            "until": until,
-        }
-        return {"job_id": job_id, "status": "running"}
-
     def stream_job_id(self, job_id, *, after=0):
         self.stream_args = {"job_id": job_id, "after": after}
         yield {
@@ -513,24 +505,11 @@ def test_job_ic_summary_renders_forward_half_life(tmp_path, monkeypatch) -> None
     assert row["forward_ic_half_life"]["duration"] == "MIN4"
 
 
-def test_job_continue_until_uses_continue_action(tmp_path, monkeypatch) -> None:
-    fake = FakeClient()
-    monkeypatch.setenv("FACTORTESTER_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr("tools.cli.commands.research.client_from_config", lambda: fake)
+def test_retired_job_continue_subcommand_is_not_registered() -> None:
+    result = CliRunner().invoke(cli, ["job", "continue", "job-step"])
 
-    result = CliRunner().invoke(cli, [
-        "job", "continue", "job-step", "--until", "2026-01-05T15:00:00",
-    ])
-
-    assert result.exit_code == 0, result.output
-    assert fake.continue_args == {
-        "job_id": "job-step",
-        "action": "continue",
-        "until": "2026-01-05T15:00:00",
-    }
-    assert result.output.strip() == (
-        "job_id=job-step status=running action=continue until=2026-01-05T15:00:00"
-    )
+    assert result.exit_code != 0
+    assert "No such command" in result.output
 
 
 def test_job_watch_renders_step_as_human_readable_tables(tmp_path, monkeypatch) -> None:

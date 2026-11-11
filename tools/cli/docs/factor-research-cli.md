@@ -5,7 +5,7 @@ The CLI is a remote HTTP client. Research execution has one lifecycle:
 1. Create or select a durable research `workspace`.
 2. Write the complete open-ended ResearchConfiguration into the workspace. Registry-defined shared and per-analysis settings are preserved without a field whitelist.
 3. Submit an immutable `run`; each requested analysis becomes a `job` under that run.
-4. Observe, cancel, retry, continue, and query results by `job_id`.
+4. Observe, cancel, retry, and query results by `job_id`.
 
 Inside a page-bound Profile Agent runtime, inspect and atomically fill the
 currently assisted page with one registered structured document:
@@ -91,7 +91,6 @@ traderesearch job download-all <job_id>
 traderesearch job generate <job_id> --output fee_detail --output margin_detail
 traderesearch job cancel <job_id>
 traderesearch job retry <job_id>
-traderesearch job continue <job_id> --end
 ```
 
 For IC jobs, forward horizons and diagnostic fields are configurable in the

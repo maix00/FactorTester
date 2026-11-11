@@ -1258,27 +1258,6 @@ def job_unpin() -> None:
     click.echo(_json(client_from_config().unpin_job()))
 
 
-@job.command("continue")
-@click.argument("job_id")
-@click.option("--until", default="", help="Replay until this timestamp, then pause.")
-@click.option("--end", "run_to_end", is_flag=True, help="Run the remaining backtest without pausing.")
-@click.option("--json", "as_json", is_flag=True, help="输出完整 job 响应。")
-@friendly_errors
-def job_continue(job_id: str, until: str, run_to_end: bool, as_json: bool) -> None:
-    if until and run_to_end:
-        raise click.ClickException("--until and --end are mutually exclusive")
-    action = "end" if run_to_end else "continue"
-    result = client_from_config().continue_job(job_id, action=action, until=until)
-    if as_json:
-        click.echo(_json(result))
-        return
-    click.echo(
-        f"job_id={result.get('job_id') or job_id} "
-        f"status={result.get('status') or '-'} action={action}"
-        + (f" until={until}" if until else "")
-    )
-
-
 @job.command("artifact")
 @click.argument("job_id")
 @click.argument("name")

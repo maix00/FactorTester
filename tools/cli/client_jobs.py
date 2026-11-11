@@ -86,20 +86,6 @@ class JobsClientMixin(ClientMixinBase):
     def unpin_job(self) -> dict[str, Any]:
         return self._expect_success(self.session.delete("/api/jobs/pin"))
 
-    def continue_job(
-        self,
-        job_id: str,
-        *,
-        action: str = "continue",
-        until: str = "",
-    ) -> dict[str, Any]:
-        payload = {"action": action}
-        if until:
-            payload["until"] = until
-        return self._expect_success(
-            self.session.post(f"/api/jobs/{job_id}/continue", payload)
-        )
-
     def job_artifact(
         self,
         job_id: str,
