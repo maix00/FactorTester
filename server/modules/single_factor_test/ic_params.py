@@ -14,7 +14,7 @@ from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
 from server.modules.single_factor_test.ic_rolling_params import (
     normalize_rolling_window_specs,
 )
-from server.modules.shared.factor_tester_runtime import require_run_window
+from server.modules.shared.factor_evaluation_runtime import require_run_window
 
 
 # Reserved request marker.  It is never sent to ``FactorNextPeriodReturns``;

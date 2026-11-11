@@ -38,7 +38,7 @@ from sources.LocalCNFutures.CNFutures import CNFutures
 from tools.data.types import DataColumn, DataTime
 from tools.factors.FactorFamily import FactorFamily
 from tools.factors.host.authoring import ColumnRef
-from tools.factors.FactorTester import FactorTester
+from tools.factors.evaluation.session import FactorEvaluationSession
 from tools.factors.tester_calc.NextReturns import NextReturns
 from tools.factors.tester_calc.single_factor_test.ic import run_ic_for_factor
 
@@ -161,7 +161,7 @@ def _iter_products(products: Iterable[str] | None = None) -> list[str]:
 def _backend_re(product: CNFutures, rf_minutes: int) -> pd.Series:
     start_dt = DataTime(ts=pd.Timestamp("2025-01-02 09:00:00", tz="Asia/Shanghai"))
     end_dt = DataTime(ts=pd.Timestamp("2025-05-31 15:00:00", tz="Asia/Shanghai"))
-    tester = FactorTester(products=[product], start_dt=start_dt, end_dt=end_dt)
+    tester = FactorEvaluationSession(products=[product], start_dt=start_dt, end_dt=end_dt)
     factor = _OpenAdjustedFactor().get_factor(**{'$F': '1min', '$Rev': '0'})
     factor.evaluate([product], start_dt=start_dt, end_dt=end_dt)
     next_returns = NextReturns().get_factor(

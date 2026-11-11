@@ -1,4 +1,4 @@
-"""Shared helpers for factor routes (page-uuid auth, page-factors lookup, tester resolution)."""
+"""Shared helpers for factor routes (page auth, factors and evaluation sessions)."""
 from __future__ import annotations
 
 from typing import Any
@@ -7,7 +7,7 @@ from flask import jsonify
 
 import server.services.page_runtime as page_runtime
 from server.services.session_runtime import current_user
-from server.modules.shared.factor_tester_runtime import create_factor_tester_for_product_path_selection
+from server.modules.shared.factor_evaluation_runtime import create_evaluation_session_for_product_path_selection
 from server.modules.single_factor_test.ic_params import run_window_datetimes
 
 
@@ -53,17 +53,17 @@ def request_product_path_selection_id(data: dict[str, Any]) -> str:
     return selection_id
 
 
-def get_or_create_selection_tester(data: dict[str, Any], *, page_uuid: str, caller: str):
+def get_or_create_evaluation_session(data: dict[str, Any], *, page_uuid: str, caller: str):
     selection_id = request_product_path_selection_id(data)
     try:
         return page_runtime.get_page_object(
-            page_runtime.FACTOR_TESTER, selection_id, caller=caller, page_uuid=page_uuid
+            page_runtime.FACTOR_EVALUATION_SESSION, selection_id, caller=caller, page_uuid=page_uuid
         )
     except AssertionError:
         raw_settings = data.get("settings")
         settings = raw_settings if isinstance(raw_settings, dict) else data
         start_dt, end_dt = run_window_datetimes(settings)
-        return create_factor_tester_for_product_path_selection(
+        return create_evaluation_session_for_product_path_selection(
             data,
             selection_id,
             page_uuid=page_uuid,

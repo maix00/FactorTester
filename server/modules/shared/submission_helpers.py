@@ -20,7 +20,7 @@ def resolve_products(
     """从多种来源解析产品并提取指定属性（与具体产品类别无关）.
 
     source 可以是:
-      - tester 对象 (有 selected_paths 或 products 属性)
+      - 求值会话 (有 selected_paths 或 products 属性)
       - 路径列表 (如 ['Futures/IF', '-Futures/IF/IF2506'])
       - 产品对象迭代器
 
@@ -35,7 +35,7 @@ def resolve_products(
 
 def _resolve_source(source) -> tuple[list[str], list]:
     """分发 source 类型, 返回 (paths, product_objects)."""
-    # tester 对象: 优先 selected_paths, 其次 products
+    # 求值会话: 优先 selected_paths, 其次 products
     paths = getattr(source, 'selected_paths', None)
     if paths:
         return resolve_selection_products(paths, tree)
@@ -48,7 +48,7 @@ def _resolve_source(source) -> tuple[list[str], list]:
     if isinstance(source, list) and source and isinstance(source[0], str):
         return resolve_selection_products(source, tree)
 
-    # tester 有 selected_paths/ products 但都是空的 → 兜底空列表
+    # 求值会话有 selected_paths/products 但都是空的 → 兜底空列表
     if paths is not None or products is not None:
         return [], []
 
@@ -109,40 +109,38 @@ def _openctp_product_desc(product_name: str) -> str:
     return ""
 
 
-# ── tester / submission 专用 ──────────────────────────────────────
+# ── submission 专用 ───────────────────────────────────────────────
 
 
-def tester_to_dict(t):
-    """Convert ProductPathSelection or legacy FactorTester to frontend payload."""
-    if hasattr(t, "to_submission_dict") and hasattr(t, "products"):
-        base = t.to_submission_dict()
-        _, products_list = resolve_products(t.products, 'name', 'desc')
+def submission_to_dict(session):
+    """Convert a ProductPathSelection or evaluation session to frontend data."""
+    if hasattr(session, "to_submission_dict") and hasattr(session, "products"):
+        base = session.to_submission_dict()
+        _, products_list = resolve_products(session.products, 'name', 'desc')
         base.update({
             'name': base.get('id', ''),
             'product_count': len(products_list),
             'products': products_list,
-            'factor_tester_name': '',
-            'factor_tester_serial': f"#{base.get('id', '')}",
+            'evaluation_session_serial': f"#{base.get('id', '')}",
         })
         return base
 
-    core_id = t.alias.split(':', 1)[-1] if ':' in t.alias else t.alias
+    core_id = session.alias.split(':', 1)[-1] if ':' in session.alias else session.alias
 
-    selected_paths = getattr(t, 'selected_paths', None) or []
-    _, products_list = resolve_products(t, 'name', 'desc')
+    selected_paths = getattr(session, 'selected_paths', None) or []
+    _, products_list = resolve_products(session, 'name', 'desc')
 
     return {
         'id':                   core_id,
-        'name':                 t.name,
+        'name':                 session.name,
         'product_count':        len(products_list),
         'selected_paths':       selected_paths,
         'products':             products_list,
-        'factor_tester_name':   t.name,
-        'factor_tester_serial': f"#{core_id}" if core_id.isdigit() else t.alias,
-        'label':                getattr(t, 'label', '') or '',
-        'product_group':        getattr(t, 'product_group', '') or '',
-        'source_type':          getattr(t, 'selection_source_type', '') or 'legacy_factor_tester',
-        'source_key':           getattr(t, 'selection_source_key', '') or '',
+        'evaluation_session_serial': f"#{core_id}" if core_id.isdigit() else session.alias,
+        'label':                getattr(session, 'label', '') or '',
+        'product_group':        getattr(session, 'product_group', '') or '',
+        'source_type':          getattr(session, 'selection_source_type', '') or 'factor_evaluation_session',
+        'source_key':           getattr(session, 'selection_source_key', '') or '',
     }
 
 
@@ -157,8 +155,8 @@ from tools.products.product_path_selection import set_product_resolver as _set_p
 _set_pps_resolver(resolve_products_from_paths)
 
 
-def valid_testers(page_uuid=None):
-    """Return active submissions, preferring product selections over legacy testers."""
+def valid_submissions(page_uuid=None):
+    """Return active product selections, with live evaluation sessions as fallback."""
     if not page_uuid:
         return []
     selections = runtime_state.iter_page_objects(runtime_state.PRODUCT_SELECTION, page_uuid=page_uuid)
@@ -168,14 +166,16 @@ def valid_testers(page_uuid=None):
             if getattr(selection, 'selected_paths', None)
             or getattr(selection, 'products', None)
         ]
-    testers = runtime_state.iter_page_objects(runtime_state.FACTOR_TESTER, page_uuid=page_uuid)
+    sessions = runtime_state.iter_page_objects(
+        runtime_state.FACTOR_EVALUATION_SESSION, page_uuid=page_uuid,
+    )
     return [
-        t for t in testers
-        if (getattr(t, 'selected_paths', None) and len(t.selected_paths) > 0)
-        or (t.products and len(t.products) > 0)
+        session for session in sessions
+        if (getattr(session, 'selected_paths', None) and len(session.selected_paths) > 0)
+        or (session.products and len(session.products) > 0)
     ]
 
 
 def submissions_payload(page_uuid=None):
     """Standard submissions list payload for frontend sync."""
-    return [tester_to_dict(t) for t in valid_testers(page_uuid)]
+    return [submission_to_dict(item) for item in valid_submissions(page_uuid)]

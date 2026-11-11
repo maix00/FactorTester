@@ -9,7 +9,7 @@ from typing import Any
 import pandas as pd
 
 from server.modules.factors.helpers import (
-    clip_series_by_tester_range,
+    clip_series_to_session_range,
     find_factor as _find_factor,
     match_product_column as _match_product_column,
     series_to_frontend,
@@ -20,9 +20,9 @@ from server.modules.single_factor_test.signal_schedule_diagnostics import (
 )
 from server.modules.shared.factor_data_coverage import require_factor_data_coverage, apply_factor_data_coverage
 from server.modules.shared.factor_warmup import resolve_factor_warmup_policy
-from server.modules.shared.factor_tester_runtime import (
-    create_factor_tester_for_run,
-    create_isolated_factor_tester_for_run,
+from server.modules.shared.factor_evaluation_runtime import (
+    create_evaluation_session_for_run,
+    create_isolated_evaluation_session_for_run,
     require_run_window,
 )
 from server.modules.shared.run_spec_resolution.products import selection_from_request
@@ -40,8 +40,8 @@ class FactorEvaluation:
     """Evaluate one factor on a product path selection.
 
     This runtime-only object sits beside the IC and group test modules. It owns
-    the direct factor-series evaluation flow and creates its FactorTester context
-    only for the run.
+    the direct factor-series evaluation flow and creates its page- or
+    worker-local factor-evaluation session only for the run.
     """
 
     selection: ProductPathSelection
@@ -126,8 +126,8 @@ class FactorEvaluation:
     def run(self) -> dict[str, Any]:
         started_at = time.time()
         start_dt, end_dt = self._run_window_datetimes()
-        tester = (
-            create_isolated_factor_tester_for_run(
+        session = (
+            create_isolated_evaluation_session_for_run(
                 self.selection,
                 run_id=self.run_id,
                 start_dt=start_dt,
@@ -135,7 +135,7 @@ class FactorEvaluation:
                 user=user_obj_for_name(self.owner),
             )
             if self.isolated
-            else create_factor_tester_for_run(
+            else create_evaluation_session_for_run(
                 self.selection,
                 page_uuid=self.page_uuid,
                 start_dt=start_dt,
@@ -172,7 +172,7 @@ class FactorEvaluation:
             self.settings, factor, default_mode="none",
         )
         coverage = require_factor_data_coverage(
-            tester.products,
+            session.products,
             factor,
             start_dt=start_dt,
             end_dt=end_dt,
@@ -181,20 +181,20 @@ class FactorEvaluation:
             allow_all_warmup_fallback=warmup.mode == "auto",
         )
 
-        runtime_rows = apply_factor_data_coverage(tester, coverage)
+        runtime_rows = apply_factor_data_coverage(session, coverage)
 
-        from tools.factors.runtime_context import _active_tester
+        from tools.factors.runtime_context import _active_evaluation_session
 
-        token = _active_tester.set(tester)
+        token = _active_evaluation_session.set(session)
         try:
-            tester.calc_factor(
+            session.calc_factor(
                 factor,
                 warmup_window=warmup.evaluation_window(), intermediates="all",
             )
         finally:
-            _active_tester.reset(token)
+            _active_evaluation_session.reset(token)
 
-        result = tester.results.get(factor)
+        result = session.results.get(factor)
         raw_table = (
             result.func_table
             if result is not None and not result.func_table.empty
@@ -209,7 +209,7 @@ class FactorEvaluation:
         if table.empty:
             raise ValueError("因子 evaluate 未返回可显示序列")
 
-        selected_products = sorted(tester.products, key=lambda item: getattr(item, "name", str(item)))
+        selected_products = sorted(session.products, key=lambda item: getattr(item, "name", str(item)))
         series_items = []
         for product in selected_products:
             name = str(getattr(product, "name", product))
@@ -221,19 +221,19 @@ class FactorEvaluation:
             series = table[col].dropna()
             if series.empty:
                 continue
-            series = clip_series_by_tester_range(series, tester)
+            series = clip_series_to_session_range(series, session)
             series = self._clip_series_by_run_window(series, start_dt, end_dt)
             dates_out, values = series_to_frontend(
                 series,
                 factor.freq is not None and factor.freq.is_day_multiple(),
             )
-            returns_payload = self._returns_payload(result, product, factor, tester)
+            returns_payload = self._returns_payload(result, product, factor, session)
             schedule_payload = self._signal_schedule_payload(
                 raw_table,
                 scheduled_table,
                 product,
                 factor,
-                tester,
+                session,
                 start_dt,
                 end_dt,
             )
@@ -262,7 +262,7 @@ class FactorEvaluation:
                 layer = frame[layer_col].dropna()
                 if layer.empty:
                     continue
-                layer = clip_series_by_tester_range(layer, tester)
+                layer = clip_series_to_session_range(layer, session)
                 layer = self._clip_series_by_run_window(layer, start_dt, end_dt)
                 if layer.empty:
                     continue
@@ -344,7 +344,7 @@ class FactorEvaluation:
 
         The HTTP projection (``product_market_data.price_series``) resolves
         products from the Manager catalog, which is empty inside a Job worker, so
-        the run reads the bars through the product view the tester already uses.
+        the run reads the bars through the product view the session already uses.
         A failure is recorded in the payload instead of being dropped.
         """
         settings = self.settings or {}
@@ -532,7 +532,7 @@ class FactorEvaluation:
         return series.loc[mask.to_numpy()]
 
     @staticmethod
-    def _returns_payload(result: Any, product: Any, factor: Any, tester: Any) -> dict[str, Any] | None:
+    def _returns_payload(result: Any, product: Any, factor: Any, session: Any) -> dict[str, Any] | None:
         if result is None or getattr(result, "returns", pd.DataFrame()).empty:
             return None
         returns_df = result.returns
@@ -544,7 +544,7 @@ class FactorEvaluation:
         ret_series = returns_df[ret_col].dropna()
         if ret_series.empty:
             return None
-        ret_series = clip_series_by_tester_range(ret_series, tester)
+        ret_series = clip_series_to_session_range(ret_series, session)
         ret_dates_out, ret_values = series_to_frontend(
             ret_series,
             factor.freq is not None and factor.freq.is_day_multiple(),
@@ -560,7 +560,7 @@ class FactorEvaluation:
         scheduled_table: pd.DataFrame,
         product: Any,
         factor: Any,
-        tester: Any,
+        session: Any,
         start_dt: DataTime | None,
         end_dt: DataTime | None,
     ) -> dict[str, Any] | None:
@@ -576,8 +576,8 @@ class FactorEvaluation:
         scheduled = scheduled_table[scheduled_col].dropna()
         if raw.empty or scheduled.empty:
             return None
-        raw = clip_series_by_tester_range(raw, tester)
-        scheduled = clip_series_by_tester_range(scheduled, tester)
+        raw = clip_series_to_session_range(raw, session)
+        scheduled = clip_series_to_session_range(scheduled, session)
         raw = cls._clip_series_by_run_window(raw, start_dt, end_dt)
         scheduled = cls._clip_series_by_run_window(scheduled, start_dt, end_dt)
         return summarize_signal_schedule(
@@ -688,8 +688,8 @@ def factor_series_for_run_spec(data: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
-def factor_series_from_tester(
-    tester: Any, factors: list[Any], *, start_dt: DataTime | None = None,
+def factor_series_from_session(
+    session: Any, factors: list[Any], *, start_dt: DataTime | None = None,
     end_dt: DataTime | None = None,
     factor_refs: dict[str, str] | None = None,
 ) -> dict[str, Any]:
@@ -697,7 +697,7 @@ def factor_series_from_tester(
     descriptors: list[dict[str, str]] = []
     items: list[dict[str, Any]] = []
     for factor in dict.fromkeys(factors):
-        result = tester.results.get(factor)
+        result = session.results.get(factor)
         table = getattr(result, "func_table", pd.DataFrame())
         if not isinstance(table, pd.DataFrame) or table.empty:
             table = getattr(result, "table", pd.DataFrame())
@@ -711,12 +711,12 @@ def factor_series_from_tester(
             "freq": str(getattr(getattr(factor, "freq", None), "name", "")),
         }
         descriptors.append(descriptor)
-        for product in sorted(tester.products, key=lambda value: getattr(value, "name", str(value))):
+        for product in sorted(session.products, key=lambda value: getattr(value, "name", str(value))):
             column = _match_product_column(table, product)
             if column is None:
                 continue
             series = FactorEvaluation._clip_series_by_run_window(
-                clip_series_by_tester_range(table[column].dropna(), tester),
+                clip_series_to_session_range(table[column].dropna(), session),
                 start_dt, end_dt,
             )
             if series.empty:
@@ -733,7 +733,7 @@ def factor_series_from_tester(
                 "factor_ref": descriptor["ref"],
                 "factor_alias": descriptor["alias"], "factor": descriptor,
             }
-            returns = FactorEvaluation._returns_payload(result, product, factor, tester)
+            returns = FactorEvaluation._returns_payload(result, product, factor, session)
             if returns is not None:
                 item["returns"] = returns
             for attr, key in (
@@ -746,7 +746,7 @@ def factor_series_from_tester(
                 if rank_column is None:
                     continue
                 ranked = FactorEvaluation._clip_series_by_run_window(
-                    clip_series_by_tester_range(panel[rank_column].dropna(), tester),
+                    clip_series_to_session_range(panel[rank_column].dropna(), session),
                     start_dt, end_dt,
                 )
                 rank_dates, rank_values = series_to_frontend(
@@ -755,14 +755,14 @@ def factor_series_from_tester(
                 )
                 item[key] = {"dates": rank_dates, "values": rank_values}
             items.append(item)
-    # IC/backtest serialize tables the tester already computed, so the market
+    # IC/backtest serialize tables the session already computed, so the market
     # bars have to be loaded here too or an auto-mounted section shows factor
     # layers with no K线/成交量/持仓量 at all.
     markets = [
         entry for entry in (
             FactorEvaluation._market_entry(product, True, start_dt, end_dt)
             for product in sorted(
-                tester.products, key=lambda value: getattr(value, "name", str(value)),
+                session.products, key=lambda value: getattr(value, "name", str(value)),
             )
         )
         if entry

@@ -369,7 +369,7 @@ def _rate_vector(
 
 
 def _quick_portfolio_statistics(
-    tester: Any, factor: Any, products: list[Any], config: dict[str, Any],
+    session: Any, factor: Any, products: list[Any], config: dict[str, Any],
     *, factor_panel: pd.DataFrame | None = None,
     forward_panel: pd.DataFrame | None = None,
     eligibility: pd.DataFrame | None = None,
@@ -383,7 +383,7 @@ def _quick_portfolio_statistics(
     try:
         result = None
         if factor_panel is None or forward_panel is None or eligibility is None:
-            result = tester._get_result(factor)
+            result = session._get_result(factor)
         factor_panel = factor_panel if factor_panel is not None else getattr(result, "func_table", None)
         forward_panel = forward_panel if forward_panel is not None else getattr(result, "returns", None)
         eligibility = eligibility if eligibility is not None else getattr(result, "data_present_mask", None)
@@ -456,7 +456,7 @@ def _quantile_statistics_for_factor(
     compute: Any,
     column: str,
     factor: Any,
-    tester: Any,
+    session: Any,
     products: list[Any],
     config: dict[str, Any],
     primary_horizon: str | None,
@@ -467,7 +467,7 @@ def _quantile_statistics_for_factor(
     by_horizon = by_factor.get(column) or {}
     primary = (by_horizon.get(str(primary_horizon or ""), {}) or {}).get(primary_lag)
     if not isinstance(primary, dict):
-        primary = _quick_portfolio_statistics(tester, factor, products, config)
+        primary = _quick_portfolio_statistics(session, factor, products, config)
     if not isinstance(primary, dict):
         primary = {"schema_version": QUANTILE_PORTFOLIO_SCHEMA, "status": "source_unavailable"}
     output = dict(primary)
@@ -492,7 +492,7 @@ def _quantile_statistics_for_factor(
 
 
 def build_ic_response(
-    tester: Any,
+    session: Any,
     display_columns: List[str],
     all_products: list,
     compute: Any,
@@ -771,7 +771,7 @@ def build_ic_response(
                     ),
                 },
             'quantile_portfolio_statistics': _quantile_statistics_for_factor(
-                compute, col, factor, tester, all_products,
+                compute, col, factor, session, all_products,
                 quantile_portfolio_config, primary_horizons.get(col), primary_ic_lag,
             ),
             },
@@ -854,16 +854,16 @@ def build_ic_response(
             factor_data['ic_statistics']['rolling_stability'] = rolling_ic
         response['factors'].append(factor_data)
 
-    existing = {factor.alias for factor in tester.factors}
+    existing = {factor.alias for factor in session.factors}
     for factor in compute.factor_by_column.values():
         if factor.alias not in existing:
-            tester.factors.append(factor)
+            session.factors.append(factor)
             existing.add(factor.alias)
         else:
-            for index, existing_factor in enumerate(tester.factors):
+            for index, existing_factor in enumerate(session.factors):
                 if existing_factor.alias == factor.alias:
-                    if existing_factor is not factor and hasattr(tester, 'discard_result'):
-                        tester.discard_result(existing_factor)
-                    tester.factors[index] = factor
+                    if existing_factor is not factor and hasattr(session, 'discard_result'):
+                        session.discard_result(existing_factor)
+                    session.factors[index] = factor
                     break
     return response

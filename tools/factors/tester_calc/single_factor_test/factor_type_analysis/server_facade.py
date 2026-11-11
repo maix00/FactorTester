@@ -3,7 +3,7 @@ server_facade — Server 端的因子类型分析实现。
 
 负责：
   1. 接收前端请求（因子选择 + 产品选择 + 时间范围）
-  2. 创建 FactorTester 并计算目标因子 + 参照因子的序列
+  2. 创建隔离求值会话并计算目标因子 + 参照因子的序列
   3. 委派给 FactorTypeAnalyzer 做相关性分析
   4. 返回结构化的分析结果
 """
@@ -18,20 +18,20 @@ import numpy as np
 import pandas as pd
 
 from server.modules.factors.helpers import (
-    clip_series_by_tester_range,
+    clip_series_to_session_range,
     find_factor as _find_factor,
     match_product_column as _match_product_column,
 )
-from server.modules.shared.factor_tester_runtime import create_factor_tester_for_run
-from server.modules.shared.factor_tester_runtime import create_isolated_factor_tester_for_run
-from server.modules.shared.factor_tester_runtime import require_run_window
+from server.modules.shared.factor_evaluation_runtime import create_evaluation_session_for_run
+from server.modules.shared.factor_evaluation_runtime import create_isolated_evaluation_session_for_run
+from server.modules.shared.factor_evaluation_runtime import require_run_window
 from server.modules.shared.factor_data_coverage import require_factor_data_coverage
 from server.modules.shared.run_spec_resolution.products import selection_from_request
 from tools.products.product_path_selection import ProductPathSelection
 from server.services.factor_registry import factor_from_alias, get_factor_family_instance, get_page_factor, page_factors
 from server.services.session_runtime import current_user_obj, user_obj_for_name
 from tools.data.types import DataTime, finest_index
-from tools.factors.runtime_context import _active_tester
+from tools.factors.runtime_context import _active_evaluation_session
 from tools.factors.tester_calc.single_factor_test.factor_type_analysis import (
     FactorTypeAnalyzer,
     default_registry,
@@ -42,18 +42,18 @@ from tools.factors.tester_calc.single_factor_test.factor_type_analysis.correlati
 )
 
 
-def _product_series_from_tester(
-    tester,
+def _product_series_from_session(
+    session,
     factor_or_alias: Any,
 ) -> dict[str, pd.Series]:
     """
-    从 FactorTester 中提取某因子在所有产品上的序列。
+    从求值会话中提取某因子在所有产品上的序列。
 
     Returns:
         {product_name: pd.Series}
     """
-    factors = getattr(tester, "_factors", [])
-    result = tester.results.get(factor_or_alias)
+    factors = getattr(session, "_factors", [])
+    result = session.results.get(factor_or_alias)
     factor = factor_or_alias if result is not None else None
     factor_alias = str(getattr(factor_or_alias, "alias", factor_or_alias))
     if factor is None:
@@ -61,17 +61,17 @@ def _product_series_from_tester(
     if factor is None:
         factor = next((f for f in factors if str(getattr(f, "alias", "")) == factor_alias), None)
     if factor is None:
-        # Last resort for older FactorTester result stores keyed by factor objects
+        # Resolve a freshly hydrated factor by its stable alias within this session.
         # that are not present in _factors.
-        for f in getattr(tester, "_factors", []):
-            result = tester.results.get(f)
+        for f in getattr(session, "_factors", []):
+            result = session.results.get(f)
             if result is not None:
                 factor = f
                 break
     if factor is None:
         return {}
 
-    result = result or tester.results.get(factor)
+    result = result or session.results.get(factor)
     if result is None:
         return {}
 
@@ -84,7 +84,7 @@ def _product_series_from_tester(
         return {}
 
     series_by_product: dict[str, pd.Series] = {}
-    for product in tester.products:
+    for product in session.products:
         name = str(getattr(product, "name", product))
         col = _match_product_column(table, product)
         if col is None:
@@ -92,14 +92,14 @@ def _product_series_from_tester(
         series = table[col].dropna()
         if series.empty:
             continue
-        series = clip_series_by_tester_range(series, tester)
+        series = clip_series_to_session_range(series, session)
         series_by_product[name] = series
 
     return series_by_product
 
 
 def _load_and_calc_factor(
-    tester,
+    session,
     factor_family_alias: str,
     factor_alias: str,
     page_uuid: str,
@@ -110,7 +110,7 @@ def _load_and_calc_factor(
     external_factor_artifacts: list[dict[str, Any]] | None = None,
 ) -> Any:
     """
-    加载因子族 → 获取因子定义 → 在 tester 上计算因子。
+    加载因子族 → 获取因子定义 → 在 session 上计算因子。
     返回计算后的 factor 对象。
     """
     if isolated:
@@ -119,11 +119,11 @@ def _load_and_calc_factor(
         factor = factor_by_alias(
             external_factor_artifacts, factor_alias,
         ) or factor_from_alias(factor_alias, username=owner)
-        token = _active_tester.set(tester)
+        token = _active_evaluation_session.set(session)
         try:
-            tester.calc_factor(factor)
+            session.calc_factor(factor)
         finally:
-            _active_tester.reset(token)
+            _active_evaluation_session.reset(token)
         return factor
 
     factor_family = get_factor_family_instance(factor_family_alias, page_uuid=page_uuid)
@@ -154,11 +154,11 @@ def _load_and_calc_factor(
     if factor is None:
         raise LookupError(f"因子 {factor_alias} 未找到，请先在配置中提交")
 
-    token = _active_tester.set(tester)
+    token = _active_evaluation_session.set(session)
     try:
-        tester.calc_factor(factor)
+        session.calc_factor(factor)
     finally:
-        _active_tester.reset(token)
+        _active_evaluation_session.reset(token)
 
     return factor
 
@@ -283,9 +283,9 @@ class FactorTypeAnalysisRun:
         started_at = time.time()
         start_dt, end_dt = _run_window_datetimes(self.settings)
 
-        # 1) 创建 FactorTester
-        tester = (
-            create_isolated_factor_tester_for_run(
+        # 1) 创建隔离求值会话
+        session = (
+            create_isolated_evaluation_session_for_run(
                 self.selection,
                 run_id=self.run_id,
                 start_dt=start_dt,
@@ -293,7 +293,7 @@ class FactorTypeAnalysisRun:
                 user=user_obj_for_name(self.owner),
             )
             if self.isolated
-            else create_factor_tester_for_run(
+            else create_evaluation_session_for_run(
                 self.selection,
                 page_uuid=self.page_uuid,
                 start_dt=start_dt,
@@ -304,7 +304,7 @@ class FactorTypeAnalysisRun:
 
         # 2) 计算目标因子
         target_factor = _load_and_calc_factor(
-            tester,
+            session,
             self.factor_family_alias,
             self.factor_alias,
             self.page_uuid,
@@ -313,7 +313,7 @@ class FactorTypeAnalysisRun:
             external_factor_artifacts=self.external_factor_artifacts,
         )
         require_factor_data_coverage(
-            tester.products,
+            session.products,
             target_factor,
             start_dt=start_dt,
             end_dt=end_dt,
@@ -321,7 +321,7 @@ class FactorTypeAnalysisRun:
         )
 
         # 3) 提取目标因子在各产品上的序列
-        target_series = _product_series_from_tester(tester, target_factor)
+        target_series = _product_series_from_session(session, target_factor)
         if not target_series:
             raise LookupError("目标因子没有可用的序列数据")
 
@@ -343,7 +343,7 @@ class FactorTypeAnalysisRun:
                 continue
             try:
                 ref_factor = _load_and_calc_factor(
-                    tester,
+                    session,
                     ref_def.factor_family_alias or self.factor_family_alias,
                     ref_def.factor_alias,
                     self.page_uuid,
@@ -351,7 +351,7 @@ class FactorTypeAnalysisRun:
                     owner=self.owner,
                     isolated=self.isolated,
                 )
-                ref_series = _product_series_from_tester(tester, ref_factor)
+                ref_series = _product_series_from_session(session, ref_factor)
                 if ref_series:
                     # 取与目标因子代表性产品相同的产品
                     rep_product = max(

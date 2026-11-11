@@ -9,7 +9,7 @@ from typing import Any
 
 # These names match NautilusTrader's Strategy callback surface. Keeping the
 # inspection list local avoids importing (or coupling the strategy library to)
-# FactorTester's retired backtest actor implementation during authoring reads.
+# the retired Python backtest actor implementation during authoring reads.
 STRATEGY_CALLBACKS = frozenset({
     "on_start", "on_stop", "on_resume", "on_reset", "on_dispose",
     "on_degrade", "on_fault", "on_time_event", "on_data", "on_signal",

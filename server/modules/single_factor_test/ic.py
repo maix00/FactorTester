@@ -8,8 +8,8 @@ from typing import Any, Dict, Iterable, List, Tuple
 import numpy as np
 import pandas as pd
 
-from server.modules.shared.factor_tester_runtime import (
-    create_isolated_factor_tester_for_run,
+from server.modules.shared.factor_evaluation_runtime import (
+    create_isolated_evaluation_session_for_run,
 )
 from server.modules.shared.run_spec_resolution.products import selection_from_request
 from server.modules.shared.factor_data_coverage import require_factor_data_coverage, apply_factor_data_coverage
@@ -44,7 +44,7 @@ from tools.data.types import DataFreq
 from tools.data.types.time_index import DataIndex
 from tools.factors import Factor
 from tools.factors.FactorFamily import FactorFamily
-from tools.factors.runtime_context import _active_tester
+from tools.factors.runtime_context import _active_evaluation_session
 from tools.factors.formula_identity import (
     is_factor_reference,
     require_frozen_factor,
@@ -330,7 +330,7 @@ def _merge_ic_result(
     compute: _ICComputeResult,
     key: tuple,
     result: Tuple,
-    tester: Any,
+    session: Any,
     primary_ic_lag: int,
     primary_horizons: Dict[str, str],
     *,
@@ -381,7 +381,7 @@ def _merge_ic_result(
             )
 
             quick = _quick_portfolio_statistics(
-                tester,
+                session,
                 factor,
                 all_products,
                 quantile_portfolio_config,
@@ -415,7 +415,7 @@ def _merge_ic_result(
         if isinstance(temporal_support, dict) and horizon_name == primary_horizon:
             compute.temporal_support_by_column_lag.setdefault(display_alias, {})[lag_i] = dict(temporal_support)
         if horizon_name == primary_horizon and lag_i == primary_ic_lag:
-            r = tester._get_result(factor)
+            r = session._get_result(factor)
             r.ic_series = ic_series.copy()
             r.ic_stats = stats.copy()
             if not re_table.empty:
@@ -444,7 +444,7 @@ def _merge_ic_result(
 # ═══════════════════════════════════════════════════════════════
 
 def _compute_ic_groups(
-    tester: Any,
+    session: Any,
     param_items: List[Tuple[tuple, List[Factor]]],
     param_payloads: Dict[tuple, Dict[str, Any]],
     primary_ic_lag: int,
@@ -492,7 +492,7 @@ def _compute_ic_groups(
         for root in roots:
             pending_roots.pop(id(root), None)
             try:
-                discard_ic_factor(tester, root)
+                discard_ic_factor(session, root)
             except Exception as exc:
                 if cleanup_failure is None:
                     cleanup_failure = exc
@@ -509,7 +509,7 @@ def _compute_ic_groups(
 
                 if not factor_list:
                     raise ValueError("IC factor has no source factor for frequency resolution")
-                source_freq = resolve_source_frequency(factor_list[0], tester.products)
+                source_freq = resolve_source_frequency(factor_list[0], session.products)
             temporal_support = _temporal_support_for_payload(
                 param_payloads[key], factor_list,
             )
@@ -555,13 +555,13 @@ def _compute_ic_groups(
             )
             evaluate_kwargs: Dict[str, Any] = {
                 "freq": partition[0][3],
-                "start_dt": tester.start_dt,
+                "start_dt": session.start_dt,
                 # The signal/output end is not the raw-data end.  Forward
                 # labels need the next trading session after the requested
                 # endpoint; ``collect_ic_result`` clips the result back to
-                # tester.end_dt after evaluation.
+                # session.end_dt after evaluation.
                 "end_dt": ic_evaluation_end_dt(
-                    tester,
+                    session,
                     _maximum_label_support(partition),
                 ),
             }
@@ -575,7 +575,7 @@ def _compute_ic_groups(
             # lifetime of this one superset panel.
             prepared = prepare_evaluation_batch(
                 [item[2] for item in partition],
-                products=tester.products,
+                products=session.products,
                 **evaluate_kwargs,
             )
             try:
@@ -588,18 +588,18 @@ def _compute_ic_groups(
                     roots = [item[2] for item in chunk]
                     try:
                         evaluate_factors(
-                            roots, products=tester.products, prepared=prepared,
+                            roots, products=session.products, prepared=prepared,
                             intermediates=("FE","RE"),
                             **evaluate_kwargs,
                         )
                         for key, factor_list, ic_factor, _source_freq, temporal_support in chunk:
-                            result = collect_ic_result(tester, ic_factor, factor_list)
+                            result = collect_ic_result(session, ic_factor, factor_list)
                             if temporal_support is not None:
                                 expected_sign, expected_sign_source = expected_sign_for_factor(factor_list[0]) if factor_list else (None, None)
                                 result = (
                                     result[0], result[1],
                                     annotate_ic_temporal_support(
-                                        tester,
+                                        session,
                                         ic_factor,
                                         factor_list,
                                         result[2],
@@ -614,7 +614,7 @@ def _compute_ic_groups(
                             if emitter is not None:
                                 emitter.emit_progress(group_done, total_groups, 'group_done')
                             _merge_ic_result(
-                                state, key, result, tester, primary_ic_lag, primary_horizons,
+                                state, key, result, session, primary_ic_lag, primary_horizons,
                                 all_products=all_products,
                                 quantile_portfolio_config=quantile_portfolio_config,
                             )
@@ -661,7 +661,7 @@ _build_ic_response = build_ic_response
 
 def _prepare_ic_compute(
     data: dict,
-    tester: Any,
+    session: Any,
     factor_family: Any,
 ) -> Tuple[
     List[str],              # display columns
@@ -696,7 +696,7 @@ def _prepare_ic_compute(
     if not matched_factors:
         raise ValueError('没有找到匹配的因子，请检查收益率频率设置中的因子是否属于当前因子家族')
 
-    all_products = tester.products.copy()
+    all_products = session.products.copy()
 
     ic_param_map: Dict[tuple, List[Factor]] = {}
     param_payloads: Dict[tuple, Dict[str, Any]] = {}
@@ -774,7 +774,7 @@ def _prepare_ic_compute(
 
 def _run_ic_compute_to_sink(
     data: dict[str, Any],
-    tester: Any,
+    session: Any,
     factor_family: FactorFamily,
     sink: Any,
     prepared: tuple | None = None,
@@ -787,12 +787,12 @@ def _run_ic_compute_to_sink(
             raise _ICCancelled("IC test job cancelled before start")
 
         if prepared is None:
-            prepared = _prepare_ic_compute(data, tester, factor_family)
+            prepared = _prepare_ic_compute(data, session, factor_family)
         (display_columns, paths_hash, all_products, ic_param_map, param_payloads,
          ic_decay_lags, rolling_window, ic_lags, primary_ic_lag,
          forward_horizons, primary_horizons) = prepared
 
-        _token = _active_tester.set(tester)
+        _token = _active_evaluation_session.set(session)
 
         param_items = list(ic_param_map.items())
 
@@ -804,7 +804,7 @@ def _run_ic_compute_to_sink(
                 data, param_items[0][1][0], default_mode="auto",
             ).evaluation_window()
         compute = _compute_ic_groups(
-            tester, param_items, param_payloads, primary_ic_lag, primary_horizons,
+            session, param_items, param_payloads, primary_ic_lag, primary_horizons,
             emitter=sink,
             cancel_event=cancel_event,
             all_products=all_products,
@@ -819,7 +819,7 @@ def _run_ic_compute_to_sink(
         if cancel_event is not None and cancel_event.is_set():
             raise _ICCancelled("IC test job cancelled")
         response = _build_ic_response(
-            tester, display_columns, all_products, compute,
+            session, display_columns, all_products, compute,
             paths_hash, ic_lags, primary_ic_lag, ic_decay_lags, rolling_window,
             forward_horizons, primary_horizons,
             _factor_execution_refs(data),
@@ -854,7 +854,7 @@ def _run_ic_compute_to_sink(
         response["runtime_info_rows"] = data.get("runtime_info_rows", [])
         if "factor_series" in set(data.get("output_requests") or ()):
             from server.modules.single_factor_test.evaluation import (
-                factor_series_from_tester,
+                factor_series_from_session,
             )
             from tools.factors.formula_identity import require_frozen_factor
             factor_refs = {}
@@ -864,9 +864,9 @@ def _run_ic_compute_to_sink(
                 except (TypeError, ValueError):
                     continue
                 factor_refs[str(frozen.get("alias") or "")] = str(frozen["ref"])
-            response["factor_series"] = factor_series_from_tester(
-                tester, list(compute.factor_by_column.values()),
-                start_dt=tester.start_dt, end_dt=tester.end_dt,
+            response["factor_series"] = factor_series_from_session(
+                session, list(compute.factor_by_column.values()),
+                start_dt=session.start_dt, end_dt=session.end_dt,
                 factor_refs=factor_refs,
             )
         sink.emit_result(response)
@@ -885,7 +885,7 @@ def _run_ic_compute_to_sink(
         )
     finally:
         if _token is not None:
-            _active_tester.reset(_token)
+            _active_evaluation_session.reset(_token)
 
 
 def execute_ic_run_spec(data: dict[str, Any], *, sink: Any, cancel_event: Any) -> None:
@@ -898,7 +898,7 @@ def execute_ic_run_spec(data: dict[str, Any], *, sink: Any, cancel_event: Any) -
     start_dt, end_dt = run_window_datetimes(data)
     if start_dt is None or end_dt is None:
         raise ValueError("IC RunSpec requires start_date and end_date")
-    tester = create_isolated_factor_tester_for_run(
+    session = create_isolated_evaluation_session_for_run(
         selection,
         run_id=run_id,
         start_dt=start_dt,
@@ -931,7 +931,7 @@ def execute_ic_run_spec(data: dict[str, Any], *, sink: Any, cancel_event: Any) -
             data, factor, default_mode="auto",
         )
         coverage = require_factor_data_coverage(
-            tester.products,
+            session.products,
             factor,
             start_dt=start_dt,
             end_dt=end_dt,
@@ -940,7 +940,7 @@ def execute_ic_run_spec(data: dict[str, Any], *, sink: Any, cancel_event: Any) -
             allow_all_warmup_fallback=warmup.mode == "auto",
         )
         if coverage:
-            runtime_rows.extend(apply_factor_data_coverage(tester, coverage))
+            runtime_rows.extend(apply_factor_data_coverage(session, coverage))
     data = {**data, "runtime_info_rows": runtime_rows}
 
     class _ResolvedFactorCollection:
@@ -955,5 +955,5 @@ def execute_ic_run_spec(data: dict[str, Any], *, sink: Any, cancel_event: Any) -
 
     factor_collection = _ResolvedFactorCollection(resolved)
     _run_ic_compute_to_sink(
-        data, tester, factor_collection, sink, cancel_event=cancel_event,
+        data, session, factor_collection, sink, cancel_event=cancel_event,
     )

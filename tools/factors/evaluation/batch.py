@@ -1,7 +1,7 @@
 """Evaluate compatible Factor roots with one preload and one shared DAG cache.
 
 The cache belongs to a single batch only.  It is deliberately not attached to
-Factor or FactorTester state, so a value can never leak across products,
+Factor or evaluation-session state, so a value can never leak across products,
 windows, source frequencies, or independent research runs.
 """
 from __future__ import annotations

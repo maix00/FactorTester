@@ -689,7 +689,7 @@ class TestApiSimulation:
         dates = pd.date_range("2024-01-01", periods=80, freq="D")
         trend = pd.Series(np.linspace(0, 1, len(dates)), index=dates)
 
-        def fake_create_factor_tester_for_run(*args, **kwargs):
+        def fake_create_evaluation_session_for_run(*args, **kwargs):
             return FakeTester()
 
         def fake_current_user_obj():
@@ -738,7 +738,7 @@ class TestApiSimulation:
             asset_classes=("equity",),
         ))
 
-        monkeypatch.setattr(server_facade, "create_factor_tester_for_run", fake_create_factor_tester_for_run)
+        monkeypatch.setattr(server_facade, "create_evaluation_session_for_run", fake_create_evaluation_session_for_run)
         monkeypatch.setattr(server_facade, "current_user_obj", fake_current_user_obj)
         monkeypatch.setattr(server_facade, "_load_and_calc_factor", fake_load_and_calc_factor)
         monkeypatch.setattr(

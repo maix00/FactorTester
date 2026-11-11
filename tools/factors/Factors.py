@@ -42,7 +42,7 @@ from tools.factors.FactorRunResult import FactorRunResult
 
 if TYPE_CHECKING:
     from tools.factors.FactorFamily import FactorFamily
-    from tools.factors.FactorTester import FactorTester
+    from tools.factors.evaluation.session import FactorEvaluationSession
 
 @factor_workspace
 class Factor(UniqueNameObject, FactorExpr):
@@ -285,10 +285,10 @@ class Factor(UniqueNameObject, FactorExpr):
             )
         self._source_freq = freq
 
-        # ── 运行窗口：调用方必须显式提供 start_dt，不能再从 tester/参数隐式回退 ──
+        # ── 运行窗口：调用方必须显式提供 start_dt，不能再从 session/参数隐式回退 ──
         if start_dt is None:
             raise ValueError(f"{self}: factor.evaluate() requires explicit start_dt")
-        _tester = Factor._get_active_tester()
+        _session = Factor._get_active_evaluation_session()
 
         if evaluation_context is not None:
             evaluation_context.assert_compatible(
@@ -325,10 +325,10 @@ class Factor(UniqueNameObject, FactorExpr):
             shared_cache_keys = None
 
         # ── 获取/创建 FactorRunResult；选择缓存目标 ──
-        # 有 tester → 局部 dict（每次 evaluate() 调用独立，不跨 tester 污染）
-        # 无 tester → 使用本次求值缓存；仅保留显式请求的中间输出
-        if _tester is not None:
-            r = _tester._get_result(self)
+        # 有 session → 局部 dict（每次 evaluate() 调用独立，不跨 session 污染）
+        # 无 session → 使用本次求值缓存；仅保留显式请求的中间输出
+        if _session is not None:
+            r = _session._get_result(self)
             _intermediate_cache = (
                 evaluation_context.shared_cache if evaluation_context is not None else {}
             )
@@ -404,14 +404,14 @@ class Factor(UniqueNameObject, FactorExpr):
         if result.empty:
             raise ValueError(f"{self}: 计算结果为空，无法计算因子值")
 
-        # ── 4. 全部数据写入 FactorRunResult（per-tester 隔离）──
-        if _tester is not None:
-            r = _tester._get_result(self)
+        # ── 4. 全部数据写入 FactorRunResult（per-session 隔离）──
+        if _session is not None:
+            r = _session._get_result(self)
             r.source_table = raw_data
             r.table = result
             r.panel_timeline = panel_timeline
         else:
-            # 无 tester（如 CrossSectionIC 独立 evaluate）：写入 Factor 本地缓存
+            # 无 session（如 CrossSectionIC 独立 evaluate）：写入 Factor 本地缓存
             self._source_data = raw_data
             self._data = result
 
@@ -436,20 +436,20 @@ class Factor(UniqueNameObject, FactorExpr):
             results.replace(cache or {})
         self._intermediate_alias_index={} if index is None else index.aliases
         # Release the old compatibility dictionary; only explicit alpha output
-        # references remain, scoped to the active run when a tester exists.
+        # references remain, scoped to the active run when a session exists.
         self._intermediate_factor_data.clear()
-        tester=self._get_active_tester()
-        if tester is not None:
-            tester._get_result(self).intermediate_results=results
+        session=self._get_active_evaluation_session()
+        if session is not None:
+            session._get_result(self).intermediate_results=results
         else:
             self._intermediate_results=results
 
     @factor_workspace
     def get_intermediate(self,key):
         """Look up an explicitly collected output; never compute on demand."""
-        tester=self._get_active_tester()
-        result=(tester.results.get(self) if tester is not None else None)
-        values=getattr(result,'intermediate_results',None) if tester is not None else getattr(self,'_intermediate_results',None)
+        session=self._get_active_evaluation_session()
+        result=(session.results.get(self) if session is not None else None)
+        values=getattr(result,'intermediate_results',None) if session is not None else getattr(self,'_intermediate_results',None)
         return None if values is None else values.get(key)
 
     @property
@@ -474,9 +474,9 @@ class Factor(UniqueNameObject, FactorExpr):
     @property
     @factor_workspace
     def source_table(self) -> pd.DataFrame:
-        tester = self._get_active_tester()
-        if tester is not None:
-            r = tester.results.get(self) if hasattr(tester, 'results') else None
+        session = self._get_active_evaluation_session()
+        if session is not None:
+            r = session.results.get(self)
             if r is not None and hasattr(r, 'source_table') and not r.source_table.empty:
                 return r.source_table
         if self._source_data is not None:
@@ -486,9 +486,9 @@ class Factor(UniqueNameObject, FactorExpr):
     @property
     @factor_workspace
     def table(self) -> pd.DataFrame:
-        tester = self._get_active_tester()
-        if tester is not None:
-            r = tester.results.get(self) if hasattr(tester, 'results') else None
+        session = self._get_active_evaluation_session()
+        if session is not None:
+            r = session.results.get(self)
             if r is not None and not r.table.empty:
                 return r.table
         if self._data is not None:
@@ -515,9 +515,9 @@ class Factor(UniqueNameObject, FactorExpr):
         return self._expr
 
     @staticmethod
-    def _get_active_tester() -> 'Optional[FactorTester]':
+    def _get_active_evaluation_session() -> 'Optional[FactorEvaluationSession]':
         try:
-            from tools.factors.runtime_context import _active_tester
-            return _active_tester.get()
+            from tools.factors.runtime_context import _active_evaluation_session
+            return _active_evaluation_session.get()
         except ImportError:
             return None

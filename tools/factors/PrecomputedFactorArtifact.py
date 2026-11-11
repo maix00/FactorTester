@@ -166,7 +166,7 @@ class PrecomputedFactorArtifact:
         return self.backtest_factor_cache_key()
 
     def __iter__(self):
-        """Let legacy FactorTester treat this factor-like object as one item."""
+        """Let a factor-evaluation session accept this imported data object."""
         yield self
 
     def __len__(self) -> int:
@@ -179,11 +179,11 @@ class PrecomputedFactorArtifact:
             end = _normalized_bound(end_dt)
             table = table.loc[(table.index >= start) & (table.index <= end)]
         evaluated = table.copy()
-        from tools.factors.runtime_context import _active_tester
+        from tools.factors.runtime_context import _active_evaluation_session
 
-        tester = _active_tester.get()
-        if tester is not None:
-            result = tester._get_result(self)
+        session = _active_evaluation_session.get()
+        if session is not None:
+            result = session._get_result(self)
             imported = self.to_run_result(table=evaluated)
             result.source_table = imported.source_table
             result.table = imported.table

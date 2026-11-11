@@ -36,7 +36,7 @@ from tools.data.types import DataFreq
 from tools.factors.host.authoring import ColumnRef
 from tools.factors.host.expression import EvaluateContext
 from tools.factors.FactorFamily import FactorFamily
-from tools.factors.FactorTester import FactorTester
+from tools.factors.evaluation.session import FactorEvaluationSession
 from tools.factors.host.refs import ConstExpr
 from tools.factors.host.rolling.op import HostRollingOp
 from tools.factors.host.rolling.windows import _resolve_windows
@@ -281,7 +281,7 @@ def _factor_window(times: list) -> tuple[DataTime, DataTime]:
 
 def _backend_rolling_mean(product: CNFutures, window_val, times: list) -> pd.Series:
     start_dt, end_dt = _factor_window(times)
-    tester = FactorTester(products=[product], start_dt=start_dt, end_dt=end_dt)
+    tester = FactorEvaluationSession(products=[product], start_dt=start_dt, end_dt=end_dt)
     factor = _OpenAdjustedFactor().get_factor(**{'$F': '1min', '$Rev': '0'})
     factor.evaluate([product], start_dt=start_dt, end_dt=end_dt)
 

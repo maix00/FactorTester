@@ -1,11 +1,11 @@
 """
 FactorRunResult — 单个 Factor 在一次计算中的完整结果。
 
-替代 FactorTester 中按 Factor 拆散的 8 个 dict：
+替代 FactorEvaluationSession 中按 Factor 拆散的 8 个 dict：
   factor_source_tables, factor_tables, factor_returns,
   factor_ic_series, factor_ic_stats, factor_reports（最后一个从未被使用，已废弃）。
 
-所有 per-factor 状态聚合到一个 slots 类，按测试类别分区，通过 FactorTester.results: Dict[Factor, FactorRunResult] 访问。
+所有 per-factor 状态聚合到一个 slots 类，按测试类别分区，通过 FactorEvaluationSession.results: Dict[Factor, FactorRunResult] 访问。
 
 与 Factor 三层 expr 的对应关系：
   Factor._expr       = neg(SignalAlign(source_expr, ...)) → table         (对齐+可能有$Rev)

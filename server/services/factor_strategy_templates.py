@@ -1,7 +1,7 @@
 """Versioned public factor-strategy templates for NautilusTrader Runs.
 
 Templates are executable contracts, not user-authored source files. Their
-definitions live in FactorTester while their events, orders, and positions are
+definitions live in TradeResearch while their events, orders, and positions are
 owned by NautilusTrader.
 """
 

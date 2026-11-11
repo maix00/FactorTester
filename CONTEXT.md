@@ -214,7 +214,7 @@ LocalCNFutures 已完成迁移；运行时只读 provider-scoped canonical path�
 - `Factor._source_data`：表达式求值的原始结果（高频，未对齐）
 - `Factor._data`：信号对齐后的结果
 - `alpha.factor.IntermediateResults`：显式选择的中间输出引用；按节点身份查询，按运行隔离
-- `FactorTester.results`：仅持有当前可交互的 `FactorRunResult`；IC scratch 因子及被同 alias 新结果替换的旧因子必须及时释放
+- `FactorEvaluationSession.results`：仅持有当前可交互的 `FactorRunResult`；IC scratch 因子及被同 alias 新结果替换的旧因子必须及时释放
 
 ### 中间因子 (Intermediate Factor)
 
@@ -265,8 +265,7 @@ start_server.py          ← 入口：Flask + Waitress + 热插拔重载
 │  │  ├─ FactorFamily.py     ← 含参数因子模板
 │  │  ├─ Factors.py (Factor) ← 已解析因子 + 运行缓存
 │  │  ├─ host/               ← 数据源/产品边界适配，不拥有因子算子
-│  │  ├─ evaluation/         ← Alpha 计划输入绑定与结果适配
-│  │  ├─ FactorTester.py     ← 因子评估状态适配；回测走 Nautilus Job
+│  │  ├─ evaluation/         ← Alpha 计划输入绑定、求值会话与结果适配
 │  │  └─ Parameters.py       ← 因子专用参数类型
 │  ├─ data/
 │  │  ├─ DataColumn.py       ← 枚举：O/H/L/C/V/TO/OI/…（含 DataColumnMeta）
@@ -316,7 +315,7 @@ start_server.py          ← 入口：Flask + Waitress + 热插拔重载
 
 IC / 分组测试结果的保留边界见 ADR-008：保留最新图表与分组详情所需结果，不保留内部 scratch 或重跑后被替换的大表；页面暂时未显示不等于可删除提交。
 
-单因子页面中的产品提交运行时状态以 `page_uuid` 隔离；提交增删改排与列表同步不得跨页返回或修改 `FactorTester`。完整决策见 ADR-009。
+单因子页面中的产品提交运行时状态以 `page_uuid` 隔离；提交增删改排与列表同步不得跨页返回或修改 `FactorEvaluationSession`。完整决策见 ADR-009。
 
 ### 命名约定
 

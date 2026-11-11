@@ -10,12 +10,11 @@ Shared submission routes:
   POST /rename_submission
 """
 from flask import request, jsonify
-from typing import Any
 from server.services.product_tree import (
     find_node_by_path, get_minimal_paths,
 )
 import server.services.page_runtime as runtime_state
-from server.services.page_runtime import factor_testers_lock
+from server.services.page_runtime import page_objects_lock
 from . import shared_bp
 from .submission_helpers import resolve_products_from_paths, submissions_payload
 from .submission_ids import make_submission_id
@@ -37,10 +36,6 @@ def _require_page_uuid(data: dict | None = None):
     return page_uuid, None
 
 
-def _matches_page(tester: Any, page_uuid: str | None) -> bool:
-    return page_uuid is None or getattr(tester, '_page_uuid', None) == page_uuid
-
-
 def _find_submission(id_time: str, page_uuid: str | None):
     if not page_uuid:
         return None
@@ -50,7 +45,7 @@ def _find_submission(id_time: str, page_uuid: str | None):
     if selection is not None:
         return selection
     return runtime_state.find_page_object(
-        runtime_state.FACTOR_TESTER, id_time, page_uuid=page_uuid, allow_suffix=True
+        runtime_state.FACTOR_EVALUATION_SESSION, id_time, page_uuid=page_uuid, allow_suffix=True
     )
 
 
@@ -100,7 +95,7 @@ def _trailing_year_volume_stats(product):
 @shared_bp.route('/api/list_submissions')
 @route_guard
 def list_submissions():
-    """返回当前全部有效的 FactorTester 列表（前端同步用）。"""
+    """返回当前有效的产品选择/求值会话列表（前端同步用）。"""
     page_uuid, err = _require_page_uuid()
     if err is not None:
         return err
@@ -210,8 +205,7 @@ def submit_selected_products():
         'count_paths':         len(selection.selected_paths),
         'selected_products':   [str(p) for p in selected_products],
         'selected_paths':      selection.selected_paths,
-        'factor_tester_name':   '',
-        'factor_tester_serial': f"#{id_time}",
+        'evaluation_session_serial': f"#{id_time}",
         'count_desc':          f"{len(selected_products)} 个产品",
         'submissions':         submissions_payload(page_uuid),
     })
@@ -224,7 +218,7 @@ def reorder_submissions():
     page_uuid, err = _require_page_uuid(data)
     if err is not None:
         return err
-    # Product-path selections are scoped to a concrete tester configuration, not
+    # Product-path selections are scoped to a concrete session configuration, not
     # to the page.  Ordering belongs to the user's product-group template store.
     return api_ok({'submissions': submissions_payload(page_uuid)})
 
@@ -242,7 +236,7 @@ def update_submission_paths():
     new_name = (data.get('new_name') or '').strip()
     selected_paths, selected_products = resolve_products_from_paths(selected_paths)
     assert selected_paths, "未选择任何产品路径"
-    with factor_testers_lock:
+    with page_objects_lock:
         submission = _find_submission(id_time, page_uuid)
         assert submission is not None, "Submission not found"
         if isinstance(submission, ProductPathSelection):
@@ -275,7 +269,7 @@ def rename_submission():
     assert id_time is not None, "Missing id_time"
     new_name = (data.get('new_name') or '').strip()
     assert new_name, "新名称不能为空"
-    with factor_testers_lock:
+    with page_objects_lock:
         submission = _find_submission(id_time, page_uuid)
         assert submission is not None, "Submission not found"
         submission.label = new_name
@@ -295,18 +289,22 @@ def delete_submission():
     assert submission is not None, "Submission not found"
     if isinstance(submission, ProductPathSelection):
         runtime_state.remove_page_object(runtime_state.PRODUCT_SELECTION, submission)
-        tester = runtime_state.find_page_object(runtime_state.FACTOR_TESTER, id_time, page_uuid=page_uuid)
-        if tester is not None:
-            runtime_state.remove_page_object(runtime_state.FACTOR_TESTER, tester, delete=True)
+        session = runtime_state.find_page_object(
+            runtime_state.FACTOR_EVALUATION_SESSION, id_time, page_uuid=page_uuid,
+        )
+        if session is not None:
+            runtime_state.remove_page_object(
+                runtime_state.FACTOR_EVALUATION_SESSION, session, delete=True,
+            )
     else:
-        runtime_state.remove_page_object(runtime_state.FACTOR_TESTER, submission, delete=True)
+        runtime_state.remove_page_object(runtime_state.FACTOR_EVALUATION_SESSION, submission, delete=True)
     return api_ok({'submissions': submissions_payload(page_uuid)})
 
 
 @shared_bp.route('/clear_all_submissions', methods=['POST'])
 @route_guard
 def clear_all_submissions():
-    """清除当前页面（page_uuid）关联的 tester。
+    """清除当前页面（page_uuid）关联的产品选择与求值会话。
 
     page_uuid 由页面在打开时提前生成并传回后端；这里仅清理该页。
     """
@@ -329,7 +327,7 @@ def delete_path_of_submission():
     assert id_time is not None, "Missing id_time"
     new_paths = data.get('new_paths')
     selected_paths, selected_products = resolve_products_from_paths(new_paths)
-    with factor_testers_lock:
+    with page_objects_lock:
         submission = _find_submission(id_time, page_uuid)
         assert submission is not None, "Submission not found"
         if isinstance(submission, ProductPathSelection):

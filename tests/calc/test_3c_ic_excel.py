@@ -35,7 +35,7 @@ from sources.LocalCNFutures.CNFutures import CNFutures
 from tools.data.types import DataColumn, DataTime
 from tools.factors.host.authoring import ColumnRef
 from tools.factors.FactorFamily import FactorFamily
-from tools.factors.FactorTester import FactorTester
+from tools.factors.evaluation.session import FactorEvaluationSession
 from tools.factors.tester_calc.NextReturns import NextReturns
 from tools.factors.tester_calc.single_factor_test.ic import run_ic_for_factor
 
@@ -170,7 +170,7 @@ def _resolve_series(table: pd.DataFrame, product) -> pd.Series:
 
 
 def _build_backend_tables(products: list[CNFutures], start: pd.Timestamp, end: pd.Timestamp, rf_minutes: int):
-    tester = FactorTester(
+    tester = FactorEvaluationSession(
         products=products,
         start_dt=DataTime(ts=start.tz_localize("Asia/Shanghai") if start.tzinfo is None else start),
         end_dt=DataTime(ts=end.tz_localize("Asia/Shanghai") if end.tzinfo is None else end),

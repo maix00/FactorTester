@@ -158,11 +158,14 @@ def require_factor_data_coverage(
 __all__ = ["FactorDataCoverageError", "require_factor_data_coverage"]
 
 
-def apply_factor_data_coverage(tester: Any, coverage: dict[str, Any]) -> list[dict[str, Any]]:
+def apply_factor_data_coverage(session: Any, coverage: dict[str, Any]) -> list[dict[str, Any]]:
     """Remove ineligible products only from this run; retain an auditable summary."""
     skipped = coverage.get("skipped_products", [])
     excluded = {item["product"] for item in skipped}
-    tester.products = type(tester.products)(p for p in tester.products if str(getattr(p, "name", p)) not in excluded)
+    session.products = type(session.products)(
+        product for product in session.products
+        if str(getattr(product, "name", product)) not in excluded
+    )
     reasons = {
         "insufficient_warmup": "预热数据不足",
         "no_data_in_formal_window": "测试时间范围内无数据",

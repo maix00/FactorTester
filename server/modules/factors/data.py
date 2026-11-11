@@ -16,15 +16,15 @@ import traceback
 from flask import request, jsonify
 
 from . import factors_bp
-from ._common import request_page_uuid, get_page_factors_for_family, get_or_create_selection_tester
+from ._common import request_page_uuid, get_page_factors_for_family, get_or_create_evaluation_session
 from .helpers import (
-    clip_series_by_tester_range,
+    clip_series_to_session_range,
     column_names as _column_names,
-    find_tester_product,
+    find_session_product,
     find_factor as _find_factor,
     match_product_column as _match_product_column,
     resolve_fe_table as _resolve_fe_table,
-    resolve_product_from_tester,
+    resolve_product_from_session,
     series_to_frontend,
 )
 from server.modules.shared.price_data_helpers import to_epoch_ms
@@ -114,7 +114,7 @@ def get_factor_series():
     factor_alias        = data.get('factor_alias')
     product_name        = data.get('product')
     try:
-        tester = get_or_create_selection_tester(
+        session = get_or_create_evaluation_session(
             data, caller='get_factor_series', page_uuid=page_uuid
         )
         factor_family = get_factor_family_instance(factor_family_alias, page_uuid=page_uuid)
@@ -122,17 +122,17 @@ def get_factor_series():
         target_factor = _find_factor(factors, factor_name, factor_alias)
         if not target_factor:
             return jsonify({'error': '未找到因子'}), 404
-        tester_factor = next((f for f in tester.factors if f.alias == target_factor.alias), target_factor)
-        product = resolve_product_from_tester(tester, product_name)
+        session_factor = next((f for f in session.factors if f.alias == target_factor.alias), target_factor)
+        product = resolve_product_from_session(session, product_name)
 
         # 优先从 FactorRunResult.func_table 获取 FE intermediate（含 $Rev，无 SignalAlign）
-        r = tester.results.get(tester_factor) if hasattr(tester, 'results') else None
+        r = session.results.get(session_factor) if hasattr(session, 'results') else None
 
         # DIAG: if not found, try matching by alias
-        if r is None and hasattr(tester, 'results'):
-            for k in tester.results:
+        if r is None and hasattr(session, 'results'):
+            for k in session.results:
                 if getattr(k, 'alias', None) == target_factor.alias:
-                    r = tester.results[k]
+                    r = session.results[k]
                     break
 
         fe_table = r.func_table if r is not None and not r.func_table.empty else pd.DataFrame()
@@ -146,7 +146,7 @@ def get_factor_series():
             factor_table = r.table if r is not None and not r.table.empty else pd.DataFrame()
             if factor_table.empty:
                 factor_table = next(
-                    (v.table for k, v in tester.results.items()
+                    (v.table for k, v in session.results.items()
                      if isinstance(v.table, pd.DataFrame) and not v.table.empty
                      and getattr(k, 'alias', None) == target_factor.alias),
                     pd.DataFrame(),
@@ -157,8 +157,8 @@ def get_factor_series():
             else:
                 # 最后回退：用显式时间窗口调 factor.evaluate(...) 生成数据
                 try:
-                    tester_factor.evaluate(tester.products, start_dt=tester.start_dt, end_dt=tester.end_dt)
-                    r2 = tester.results.get(tester_factor) if hasattr(tester, 'results') else None
+                    session_factor.evaluate(session.products, start_dt=session.start_dt, end_dt=session.end_dt)
+                    r2 = session.results.get(session_factor) if hasattr(session, 'results') else None
                     fallback_table = r2.table if r2 is not None and not r2.table.empty else pd.DataFrame()
                     fb2_col = _match_product_column(fallback_table, product)
                     if fb2_col is not None and not fallback_table.empty:
@@ -176,8 +176,8 @@ def get_factor_series():
         if series.empty:
             return jsonify({'error': '该产品在当前时间范围内无因子数据'}), 404
 
-        series = clip_series_by_tester_range(series, tester)
-        _daily = tester_factor.freq is not None and tester_factor.freq.is_day_multiple()
+        series = clip_series_to_session_range(series, session)
+        _daily = session_factor.freq is not None and session_factor.freq.is_day_multiple()
         dates_out, values = series_to_frontend(series, _daily)
         return jsonify({'dates': dates_out, 'values': values})
     except Exception as e:
@@ -195,7 +195,7 @@ def get_return_series():
     factor_name         = data.get('factor_name')
     factor_alias        = data.get('factor_alias')
     try:
-        tester = get_or_create_selection_tester(
+        session = get_or_create_evaluation_session(
             data, caller='get_return_series', page_uuid=page_uuid
         )
         factor_family = get_factor_family_instance(factor_family_alias, page_uuid=page_uuid)
@@ -203,20 +203,20 @@ def get_return_series():
         factor = _find_factor(factors, factor_name, factor_alias)
         if not factor:
             return jsonify({'error': '未找到因子'}), 404
-        tester_factor = next((f for f in tester.factors if f.alias == factor.alias), factor)
-        product = resolve_product_from_tester(tester, product_name)
+        session_factor = next((f for f in session.factors if f.alias == factor.alias), factor)
+        product = resolve_product_from_session(session, product_name)
 
         # 优先从 FactorRunResult.returns 获取 IC 测试阶段的 RE intermediate 数据
-        r = tester.results.get(tester_factor) if hasattr(tester, 'results') else None
-        if r is None and hasattr(tester, 'results'):
-            for k in tester.results:
+        r = session.results.get(session_factor) if hasattr(session, 'results') else None
+        if r is None and hasattr(session, 'results'):
+            for k in session.results:
                 if getattr(k, 'alias', None) == factor.alias:
-                    r = tester.results[k]
+                    r = session.results[k]
                     break
         returns_table = r.returns if r is not None and not r.returns.empty else pd.DataFrame()
         if returns_table.empty:
             returns_table = next(
-                (v.returns for k, v in tester.results.items()
+                (v.returns for k, v in session.results.items()
                  if isinstance(v.returns, pd.DataFrame) and not v.returns.empty
                  and getattr(k, 'alias', None) == factor.alias),
                 pd.DataFrame(),
@@ -233,8 +233,8 @@ def get_return_series():
         if series.empty:
             return jsonify({'error': '该产品在当前时间范围内无收益率数据'}), 404
 
-        series = clip_series_by_tester_range(series, tester)
-        _daily = tester_factor.freq is not None and tester_factor.freq.is_day_multiple()
+        series = clip_series_to_session_range(series, session)
+        _daily = session_factor.freq is not None and session_factor.freq.is_day_multiple()
         dates_out, values = series_to_frontend(series, _daily)
         return jsonify({'dates': dates_out, 'values': values})
     except Exception as e:
@@ -256,7 +256,7 @@ def get_price_series():
     factor_name         = data.get('factor_name')
     factor_alias        = data.get('factor_alias')
     try:
-        tester = get_or_create_selection_tester(
+        session = get_or_create_evaluation_session(
             data, caller='get_price_series', page_uuid=page_uuid
         )
         factor_family = get_factor_family_instance(factor_family_alias, page_uuid=page_uuid)
@@ -335,7 +335,7 @@ def get_price_series():
 
         series_list = []
         for name in product_names:
-            p = find_tester_product(tester, name)
+            p = find_session_product(session, name)
             if p is None:
                 continue
             s = _build_series_for_product(p)
@@ -382,7 +382,7 @@ def get_factor_distribution():
     product_name        = data.get('product')    # 当前选中产品名，用于高亮
     try:
         ts = pd.Timestamp(float(timestamp_ms) / 1000.0, unit='s', tz='Asia/Shanghai')
-        tester = get_or_create_selection_tester(
+        session = get_or_create_evaluation_session(
             data, caller='get_factor_distribution', page_uuid=page_uuid
         )
         factor_family = get_factor_family_instance(factor_family_alias, page_uuid=page_uuid)
@@ -391,13 +391,13 @@ def get_factor_distribution():
         if not target_factor:
             return jsonify({'error': '未找到因子'}), 404
 
-        tester_factor = next((f for f in tester.factors if f.alias == target_factor.alias), target_factor)
-        table = _resolve_fe_table(tester_factor, tester)
+        session_factor = next((f for f in session.factors if f.alias == target_factor.alias), target_factor)
+        table = _resolve_fe_table(session_factor, session)
         if not isinstance(table, pd.DataFrame) or table.empty:
             # fallback: 尝试用显式时间窗口调 factor.evaluate(...)
             try:
-                tester_factor.evaluate(tester.products, start_dt=tester.start_dt, end_dt=tester.end_dt)
-                r = tester.results.get(tester_factor) if hasattr(tester, 'results') else None
+                session_factor.evaluate(session.products, start_dt=session.start_dt, end_dt=session.end_dt)
+                r = session.results.get(session_factor) if hasattr(session, 'results') else None
                 if r is not None and not r.table.empty:
                     table = r.table
             except Exception:

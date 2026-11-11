@@ -8,7 +8,7 @@ import pandas as pd
 
 from tools.factors import Factor
 from tools.factors.tester_calc import CrossSectionIC
-from tools.factors.FactorTester import _align_ts
+from tools.factors.evaluation.time_alignment import align_timestamp_to_reference
 from tools.data.types import DataFreq
 from tools.data.types import finest_index
 from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
@@ -23,7 +23,7 @@ from tools.factors.temporal_support import temporal_support_for_ic
 # may cross a weekend or an exchange holiday (for example the Chinese New
 # Year break), so adding only exactly one calendar day is not sufficient to
 # reach the next trading session.  The resulting IC series is still clipped
-# back to ``tester.end_dt`` by ``collect_ic_result``.
+# back to ``session.end_dt`` by ``collect_ic_result``.
 IC_FORWARD_LABEL_CALENDAR_BUFFER = pd.Timedelta(days=14)
 
 
@@ -47,7 +47,7 @@ def ic_stats(
 
 
 def run_ic_for_factor(
-    tester: Any,
+    session: Any,
     params: Dict[str, Any],
     factor_list: List[Factor],
 ) -> Tuple[List[Factor], pd.Series, pd.Series, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -56,10 +56,10 @@ def run_ic_for_factor(
     temporal_support = _temporal_support_for_ic_params(params, factor_list)
     expected_sign, expected_sign_source = expected_sign_for_factor(factor_list[0]) if factor_list else (None, None)
     try:
-        evaluation_end_dt = ic_evaluation_end_dt(tester, temporal_support)
+        evaluation_end_dt = ic_evaluation_end_dt(session, temporal_support)
         evaluate_kwargs: Dict[str, Any] = {
             "freq": source_freq,
-            "start_dt": tester.start_dt,
+            "start_dt": session.start_dt,
             "end_dt": evaluation_end_dt,
         }
         warmup_seconds = (
@@ -71,9 +71,9 @@ def run_ic_for_factor(
         # lightweight callers.  Positive support is always passed through.
         if warmup_seconds is not None and warmup_seconds > 0:
             evaluate_kwargs["warmup_window"] = pd.Timedelta(seconds=warmup_seconds)
-        ic_factor.evaluate(tester.products, intermediates=("FE","RE"), **evaluate_kwargs)
+        ic_factor.evaluate(session.products, intermediates=("FE","RE"), **evaluate_kwargs)
         return collect_ic_result(
-            tester,
+            session,
             ic_factor,
             factor_list,
             temporal_support=temporal_support,
@@ -81,19 +81,19 @@ def run_ic_for_factor(
             expected_sign_source=expected_sign_source,
         )
     finally:
-        discard_ic_factor(tester, ic_factor)
+        discard_ic_factor(session, ic_factor)
 
 
-def ic_evaluation_end_dt(tester: Any, temporal_support: Any | None = None) -> Any:
+def ic_evaluation_end_dt(session: Any, temporal_support: Any | None = None) -> Any:
     """Return the raw-data end boundary needed to form forward IC labels.
 
-    ``tester.end_dt`` is the user's signal/output boundary.  A forward-return
+    ``session.end_dt`` is the user's signal/output boundary.  A forward-return
     expression also needs observations after that boundary, otherwise every
     signal near the end of the requested sample is silently dropped.  Keep the
     extension local to IC evaluation; result collection continues to clip the
     IC series to the requested signal window.
     """
-    end_dt = getattr(tester, "end_dt", None)
+    end_dt = getattr(session, "end_dt", None)
     if end_dt is None or not getattr(end_dt, "is_set", False):
         return end_dt
     label_seconds = getattr(temporal_support, "label_horizon_seconds", None)
@@ -148,7 +148,7 @@ def _temporal_support_for_ic_params(
 
 
 def annotate_ic_temporal_support(
-    tester: Any,
+    session: Any,
     ic_factor: Factor,
     factor_list: List[Factor],
     stats: pd.Series,
@@ -182,7 +182,7 @@ def annotate_ic_temporal_support(
             continue
         seen.add(id(factor))
         try:
-            result = tester._get_result(factor)
+            result = session._get_result(factor)
         except (KeyError, TypeError, AttributeError):
             continue
         if hasattr(result, "temporal_support"):
@@ -193,7 +193,7 @@ def annotate_ic_temporal_support(
 
 
 def collect_ic_result(
-    tester: Any, ic_factor: Factor, factor_list: List[Factor],
+    session: Any, ic_factor: Factor, factor_list: List[Factor],
     *, temporal_support: Any | None = None,
     expected_sign: int | None = None,
     expected_sign_source: str | None = None,
@@ -203,16 +203,16 @@ def collect_ic_result(
     if not isinstance(ic_series, pd.Series):
         ic_series = cast(pd.Series, pd.Series(ic_series))
 
-    if tester.start_date is not None and len(ic_series) > 0:
+    if session.start_date is not None and len(ic_series) > 0:
         idx_ts = finest_index(ic_series.index)
-        ref_ts = idx_ts[0] if len(idx_ts) > 0 else pd.Timestamp(tester.start_date)
-        ic_series = cast(pd.Series, ic_series[idx_ts >= _align_ts(pd.Timestamp(tester.start_date), ref_ts)])
-    if tester.end_date is not None and len(ic_series) > 0:
+        ref_ts = idx_ts[0] if len(idx_ts) > 0 else pd.Timestamp(session.start_date)
+        ic_series = cast(pd.Series, ic_series[idx_ts >= align_timestamp_to_reference(pd.Timestamp(session.start_date), ref_ts)])
+    if session.end_date is not None and len(ic_series) > 0:
         idx_ts = finest_index(ic_series.index)
-        ref_ts = idx_ts[0] if len(idx_ts) > 0 else pd.Timestamp(tester.end_date)
-        ic_series = cast(pd.Series, ic_series[idx_ts <= _align_ts(pd.Timestamp(tester.end_date), ref_ts)])
+        ref_ts = idx_ts[0] if len(idx_ts) > 0 else pd.Timestamp(session.end_date)
+        ic_series = cast(pd.Series, ic_series[idx_ts <= align_timestamp_to_reference(pd.Timestamp(session.end_date), ref_ts)])
 
-    store=getattr(tester.results.get(ic_factor),'intermediate_results',None) if hasattr(tester,'results') else None
+    store=getattr(session.results.get(ic_factor),'intermediate_results',None) if hasattr(session,'results') else None
     lookup=store.get if store is not None else ic_factor.get_intermediate
     re_table = lookup("RE")
     fe_table = lookup("FE")
@@ -227,7 +227,7 @@ def collect_ic_result(
         for key in ("factor_cs_rank", "return_cs_rank")
     }
     stats = annotate_ic_temporal_support(
-        tester,
+        session,
         ic_factor,
         factor_list,
         stats,
@@ -242,7 +242,7 @@ def collect_ic_result(
 
     re_table = re_table.copy() if re_table is not None else pd.DataFrame()
     fe_table = fe_table.copy() if fe_table is not None else pd.DataFrame()
-    ic_run_result = tester._get_result(ic_factor)
+    ic_run_result = session._get_result(ic_factor)
     data_present_mask = ic_run_result.data_present_mask.copy(deep=False)
 
     # Own exactly one copy before the evaluated root is cleared.  The merge
@@ -256,8 +256,8 @@ def collect_ic_result(
     )
 
 
-def discard_ic_factor(tester: Any, ic_factor: Factor) -> None:
-    if hasattr(tester, "discard_result"):
-        tester.discard_result(ic_factor)
+def discard_ic_factor(session: Any, ic_factor: Factor) -> None:
+    if hasattr(session, "discard_result"):
+        session.discard_result(ic_factor)
     else:
         ic_factor.clear()

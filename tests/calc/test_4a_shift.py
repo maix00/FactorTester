@@ -42,7 +42,7 @@ from tools.factors.host.shift import ShiftOp
 from tools.factors.host.authoring import ColumnRef
 from tools.factors.host.expression import EvaluateContext
 from tools.factors.FactorFamily import FactorFamily
-from tools.factors.FactorTester import FactorTester
+from tools.factors.evaluation.session import FactorEvaluationSession
 from tools.factors.host.rolling.windows import _resolve_windows
 from tools.factors.host.refs import ConstExpr
 
@@ -347,7 +347,7 @@ def _factor_window(times: list) -> tuple[DataTime, DataTime]:
 def _backend_shift(product: CNFutures, shift_val, times: list) -> pd.Series:
     """用后端 ShiftOp 计算 shift，返回 index=signal_time 的 Series。"""
     start_dt, end_dt = _factor_window(times)
-    tester = FactorTester(products=[product], start_dt=start_dt, end_dt=end_dt)
+    tester = FactorEvaluationSession(products=[product], start_dt=start_dt, end_dt=end_dt)
     factor = _OpenAdjustedFactor().get_factor(**{'$F': '1min', '$Rev': '0'})
     factor.evaluate([product], start_dt=start_dt, end_dt=end_dt)
 

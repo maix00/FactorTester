@@ -112,22 +112,22 @@ def test_auto_warmup_falls_back_when_every_usable_product_is_short() -> None:
     first = _product("2024-01-02 09:00", "2025-01-03 15:00")
     second = _product("2024-01-02 09:00", "2025-01-03 15:00")
     second.name = "LH.DCE"
-    tester = SimpleNamespace(products=[first, second])
+    session = SimpleNamespace(products=[first, second])
 
     coverage = require_factor_data_coverage(
-        tester.products,
+        session.products,
         _factor(),
         start_dt=_time("2024-01-02 00:00"),
         end_dt=_time("2025-01-03 15:00"),
         warmup_window=pd.Timedelta("20D31min"),
         allow_all_warmup_fallback=True,
     )
-    rows = apply_factor_data_coverage(tester, coverage)
+    rows = apply_factor_data_coverage(session, coverage)
 
     assert coverage["eligible_product_count"] == 2
     assert coverage["skipped_products"] == []
     assert len(coverage["warmup_fallbacks"]) == 2
-    assert tester.products == [first, second]
+    assert session.products == [first, second]
     assert {row["code"] for row in rows} == {"factor_data_warmup_fallback"}
     assert all("起始段可能产生 NaN" in row["detail"] for row in rows)
 
@@ -171,13 +171,13 @@ def test_warmup_excludes_only_short_product_and_records_summary():
     short = _product("2024-12-26", "2025-02-03")
     short.name = "PS.GFE"
     covered = _product("2024-01-01", "2025-02-03")
-    tester = SimpleNamespace(products=[short, covered])
+    session = SimpleNamespace(products=[short, covered])
     coverage = require_factor_data_coverage(
-        tester.products, _factor(), start_dt=_time("2025-01-03"),
+        session.products, _factor(), start_dt=_time("2025-01-03"),
         end_dt=_time("2025-02-03"), warmup_window=pd.Timedelta("20D31min"),
     )
-    rows = apply_factor_data_coverage(tester, coverage)
-    assert tester.products == [covered]
+    rows = apply_factor_data_coverage(session, coverage)
+    assert session.products == [covered]
     assert coverage["eligible_product_count"] == 1
     assert rows[0]["status"] == "已移除"
     assert "PS.GFE" in rows[0]["detail"]

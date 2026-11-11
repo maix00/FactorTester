@@ -1046,6 +1046,13 @@ for _path in (
     EXACT_PATH_TESTS[_path] = FACTOR_EVALUATION_TESTS
 EXACT_PATH_TESTS["tools/factors/factor_tester_tasks.py"] = FACTOR_EVALUATION_TESTS
 EXACT_PATH_TESTS["tools/factors/factor_tester_state.py"] = FACTOR_EVALUATION_TESTS
+EXACT_PATH_TESTS["tools/factors/evaluation/session.py"] = FACTOR_EVALUATION_TESTS
+EXACT_PATH_TESTS["tools/factors/evaluation/time_alignment.py"] = (
+    "tests/factors/test_time_alignment.py",
+)
+EXACT_PATH_TESTS["tests/factors/test_factor_tester_state.py"] = (
+    "tests/factors/test_factor_evaluation_session.py",
+)
 EXACT_PATH_TESTS["tests/factors/test_factor_tester_dispatch.py"] = (
     "tests/factors/test_factor_evaluation_session.py",
 )
@@ -1055,6 +1062,37 @@ EXACT_PATH_TESTS["tests/factors/test_factor_tester_batch_dispatch.py"] = (
 EXACT_PATH_TESTS["server/modules/single_factor_test/ic.py"] = (
     "tests/factors/test_ic_batch_evaluation.py",
     "tests/factors/test_factor_evaluation_session.py",
+)
+EXACT_PATH_TESTS["server/modules/shared/factor_evaluation_runtime.py"] = (
+    "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["server/modules/shared/factor_tester_runtime.py"] = (
+    "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["server/services/page_runtime.py"] = (
+    "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["server/services/page_state_debug.py"] = (
+    "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["server/modules/shared/submissions.py"] = (
+    "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["server/modules/shared/submission_helpers.py"] = (
+    "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["server/modules/factors/_common.py"] = (
+    "tests/server/test_factor_series_market_series.py",
+    "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["server/modules/factors/data.py"] = (
+    "tests/server/test_factor_data_latex.py",
+    "tests/server/test_factor_series_market_series.py",
+    "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["tools/factors/runtime_context.py"] = (
+    "tests/factors/test_runtime_context_boundary.py",
+    "tests/factors/test_factor_family_alias.py",
 )
 EXACT_PATH_TESTS["tools/factors/PrecomputedFactorArtifact.py"] = (
     "tests/factors/test_precomputed_factor_artifact.py",
@@ -1069,11 +1107,48 @@ EXACT_PATH_TESTS["tools/factors/Factors.py"] = (
     "tests/factors/test_factor_expr_contracts.py",
     "tests/server/test_factor_evaluation_frozen_input.py",
 )
+EXACT_PATH_TESTS["server/modules/single_factor_test/research_jobs.py"] = (
+    "tests/server/test_research_job_lifecycle.py",
+)
 EXACT_PATH_TESTS["server/modules/single_factor_test/evaluation.py"] = (
     "tests/factors/test_factor_evaluation_batch.py",
     "tests/factors/test_alpha_intermediate_queries.py",
     "tests/server/test_factor_series_nested_layers.py",
     "tests/server/test_factor_evaluation_frozen_input.py",
+    "tests/server/test_factor_evaluation_runtime.py",
+    "tests/factors/test_data_present_mask.py",
+)
+EXACT_PATH_TESTS["server/modules/single_factor_test/ic.py"] = (
+    "tests/factors/test_ic_batch_evaluation.py",
+    "tests/factors/test_factor_evaluation_session.py",
+    "tests/server/test_ic_multi_family_execution.py",
+)
+EXACT_PATH_TESTS["server/modules/single_factor_test/ic_response.py"] = (
+    "tests/server/test_ic_multi_family_execution.py",
+    "tests/server/report_outputs/test_strategy_analysis.py",
+)
+EXACT_PATH_TESTS["server/modules/single_factor_test/ic_params.py"] = (
+    "tests/testers/settings/test_registry.py",
+    "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["server/modules/factors/helpers.py"] = (
+    "tests/server/test_factor_series_market_series.py",
+    "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["server/modules/shared/factor_data_coverage.py"] = (
+    "tests/server/test_factor_data_coverage.py",
+    "tests/factors/test_factor_type_analysis.py",
+    "tests/server/test_ic_multi_family_execution.py",
+)
+EXACT_PATH_TESTS["server/modules/templates/summary.py"] = (
+    "tests/templates/test_legacy_group_setting_migration.py",
+)
+EXACT_PATH_TESTS["tools/factors/tester_calc/single_factor_test/ic.py"] = (
+    "tests/factors/test_ic_batch_evaluation.py",
+    "tests/factors/test_factor_evaluation_session.py",
+)
+EXACT_PATH_TESTS["tools/factors/tester_calc/__init__.py"] = (
+    "tests/factors/test_factor_evaluation_session.py",
 )
 EXACT_PATH_TESTS[
     "tools/factors/tester_calc/single_factor_test/factor_type_analysis/server_facade.py"
@@ -1083,6 +1158,31 @@ EXACT_PATH_TESTS[
 EXACT_PATH_TESTS["tools/factors/backtest_progress.py"] = (
     "tests/factors/test_factor_evaluation_session.py",
 )
+EXACT_PATH_TESTS["tools/factors/FactorRunResult.py"] = (
+    "tests/factors/test_factor_run_result.py",
+    "tests/factors/test_factor_evaluation_session.py",
+)
+EXACT_PATH_TESTS["tools/factors/evaluation/batch.py"] = (
+    "tests/factors/test_factor_evaluation_batch.py",
+    "tests/factors/test_precomputed_factor_artifact.py",
+)
+EXACT_PATH_TESTS["tools/factors/evaluation/timeline.py"] = (
+    "tests/factors/test_panel_timeline.py",
+    "tests/factors/test_shared_timeline.py",
+)
+EXACT_PATH_TESTS["tools/factors/Factors.py"] = (
+    "tests/factors/test_factor_evaluation_batch.py",
+    "tests/factors/test_factor_evaluation_session.py",
+    "tests/factors/test_factor_run_result.py",
+    "tests/factors/test_runtime_context_boundary.py",
+)
+for _path in (
+    "tests/calc/test_3b_ic_returns.py",
+    "tests/calc/test_3c_ic_excel.py",
+    "tests/calc/test_4a_shift.py",
+    "tests/calc/test_4b_rolling_mean.py",
+):
+    EXACT_PATH_TESTS[_path] = ("tests/factors/test_factor_evaluation_session.py",)
 
 if __name__ == "__main__":
     raise SystemExit(main())

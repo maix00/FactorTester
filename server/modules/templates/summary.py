@@ -71,6 +71,8 @@ def build_snapshot_summary(snapshot: dict) -> dict[str, Any]:
             label = (
                 submission.get('product_group')
                 or submission.get('label')
+                or submission.get('evaluation_session_serial')
+                # Read old saved snapshots without emitting the retired field.
                 or submission.get('factor_tester_serial')
                 or submission.get('id')
                 or f"#{index + 1}"

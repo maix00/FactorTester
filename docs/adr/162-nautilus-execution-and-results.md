@@ -779,3 +779,11 @@ RunSpec→冻结计划→Alpha Rust 执行→Nautilus 撮合的真实 T/TL 当�
 解析、渲染和值空间拆分进入 Alpha `factor/identity/aliases/`；宿主旧保存源码导入改写
 仍是持久化兼容边界，不执行旧数学算子。旧回测 Runner、旧策略/账本实现已移除，历史
 Job 配置与结果继续由通用只读读取路径提供。
+
+2026-11-11 移除了 `tools/factors/FactorTester.py`、独立 state wrapper 与通用 task
+dispatch。仍被因子序列、IC 和诊断图表使用的页/worker 级结果缓存以
+`tools/factors/evaluation/session.py::FactorEvaluationSession` 表示；它负责绑定数据范围、
+产品选择与 `FactorRunResult` 生命周期，不是回测执行器或订单/账本框架。实际回测仍只走
+Alpha/Nautilus Job。新页面序列化使用 `evaluation_session_serial`；模板摘要读取旧的
+`factor_tester_serial` 仅为已保存快照兼容，不再生成旧字段。没有调用方的通用分发、筛选、
+同步标记和辅助查询已删除；现存图表/IC 数据读取继续由会话提供，不另造一套缓存协议。

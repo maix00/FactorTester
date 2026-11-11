@@ -1,4 +1,4 @@
-"""FactorTester source-metadata adapter to alpha.factor's canonical timeline."""
+"""TradeResearch source-metadata adapter to alpha.factor's canonical timeline."""
 from __future__ import annotations
 import pandas as pd
 from alpha.factor.timeline import (

@@ -114,6 +114,9 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
     assert selector.select({"tests/factors/test_factor_tester_dispatch.py"}) == (
         "SCOPED", ["tests/factors/test_factor_evaluation_session.py"],
     )
+    assert selector.select({"tests/factors/test_factor_tester_state.py"}) == (
+        "SCOPED", ["tests/factors/test_factor_evaluation_session.py"],
+    )
     assert selector.select({"tests/factors/test_factor_tester_batch_dispatch.py"}) == (
         "SCOPED", ["tests/factors/test_factor_evaluation_batch.py"],
     )
@@ -121,7 +124,61 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
         "SCOPED", [
             "tests/factors/test_factor_evaluation_session.py",
             "tests/factors/test_ic_batch_evaluation.py",
+            "tests/server/test_ic_multi_family_execution.py",
         ],
+    )
+    assert selector.select({"tools/factors/evaluation/time_alignment.py"}) == (
+        "SCOPED", ["tests/factors/test_time_alignment.py"],
+    )
+    assert selector.select({"server/modules/shared/factor_tester_runtime.py"}) == (
+        "SCOPED", ["tests/server/test_factor_evaluation_runtime.py"],
+    )
+    assert selector.select({"server/modules/factors/helpers.py"}) == (
+        "SCOPED", [
+            "tests/server/test_factor_evaluation_runtime.py",
+            "tests/server/test_factor_series_market_series.py",
+        ],
+    )
+    assert selector.select({"server/modules/shared/factor_data_coverage.py"}) == (
+        "SCOPED", [
+            "tests/factors/test_factor_type_analysis.py",
+            "tests/server/test_factor_data_coverage.py",
+            "tests/server/test_ic_multi_family_execution.py",
+        ],
+    )
+    assert selector.select({"server/modules/single_factor_test/evaluation.py"}) == (
+        "SCOPED", [
+            "tests/factors/test_alpha_intermediate_queries.py",
+            "tests/factors/test_data_present_mask.py",
+            "tests/factors/test_factor_evaluation_batch.py",
+            "tests/server/test_factor_evaluation_frozen_input.py",
+            "tests/server/test_factor_evaluation_runtime.py",
+            "tests/server/test_factor_series_nested_layers.py",
+        ],
+    )
+    assert selector.select({"server/modules/single_factor_test/ic_params.py"}) == (
+        "SCOPED", [
+            "tests/server/test_factor_evaluation_runtime.py",
+            "tests/testers/settings/test_registry.py",
+        ],
+    )
+    assert selector.select({"tools/factors/tester_calc/__init__.py"}) == (
+        "SCOPED", ["tests/factors/test_factor_evaluation_session.py"],
+    )
+    assert selector.select({"tools/factors/FactorRunResult.py"}) == (
+        "SCOPED", [
+            "tests/factors/test_factor_evaluation_session.py",
+            "tests/factors/test_factor_run_result.py",
+        ],
+    )
+    assert selector.select({"tools/factors/evaluation/batch.py"}) == (
+        "SCOPED", [
+            "tests/factors/test_factor_evaluation_batch.py",
+            "tests/factors/test_precomputed_factor_artifact.py",
+        ],
+    )
+    assert selector.select({"tests/calc/test_4a_shift.py"}) == (
+        "SCOPED", ["tests/factors/test_factor_evaluation_session.py"],
     )
     assert selector.select({"tools/factors/PrecomputedFactorArtifact.py"}) == (
         "SCOPED", [
@@ -130,15 +187,12 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
         ],
     )
     assert selector.select({"tools/factors/Factors.py"}) == (
-        "SCOPED", sorted((
+        "SCOPED", [
             "tests/factors/test_factor_evaluation_batch.py",
-            "tests/factors/test_factor_source_frequency.py",
-            "tests/factors/test_alpha_intermediate_queries.py",
-            "tests/factors/test_bundle_data_column_refs.py",
+            "tests/factors/test_factor_evaluation_session.py",
             "tests/factors/test_factor_run_result.py",
-            "tests/factors/test_factor_expr_contracts.py",
-            "tests/server/test_factor_evaluation_frozen_input.py",
-        )),
+            "tests/factors/test_runtime_context_boundary.py",
+        ],
     )
     assert selector.select({"tools/factors/backtest_progress.py"}) == (
         "SCOPED", ["tests/factors/test_factor_evaluation_session.py"],
@@ -150,9 +204,11 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
     assert mode == "SCOPED"
     assert set(targets) == {
         "tests/factors/test_factor_evaluation_batch.py",
+        "tests/factors/test_data_present_mask.py",
         "tests/factors/test_alpha_intermediate_queries.py",
         "tests/factors/test_factor_type_analysis.py",
         "tests/server/test_factor_series_nested_layers.py",
+        "tests/server/test_factor_evaluation_runtime.py",
         "tests/server/test_factor_evaluation_frozen_input.py",
     }
     assert all((selector.ROOT / target).is_file() for target in targets)
@@ -602,14 +658,19 @@ def test_factor_batch_and_parameter_resolution_select_direct_consumers():
         "tools/factors/factor_param_resolution.py",
     })
     assert mode == "SCOPED"
-    assert set(targets) == set(selector.LATEX_QUERY_TESTS) | {
-        "tests/factors/test_ic_batch_evaluation.py",
-        "tests/factors/test_ic_batch_release.py",
-        "tests/server/test_factor_evaluation_frozen_input.py",
+    assert set(targets) == set(selector.FACTOR_PLAN_TESTS) | {
+        "tests/factors/test_factor_evaluation_batch.py",
+        "tests/factors/test_precomputed_factor_artifact.py",
         "tests/server/test_factor_param_resolver.py",
         "tests/server/test_factor_param_dependency_ref_resolution.py",
         "tests/server/test_factor_param_resolution_caching.py",
     }
+
+
+def test_research_job_route_run_window_uses_the_shared_evaluation_contract():
+    assert selector.select({"server/modules/single_factor_test/research_jobs.py"}) == (
+        "SCOPED", ["tests/server/test_research_job_lifecycle.py"],
+    )
 
 
 def test_factor_incremental_changes_select_current_contract_tests():
@@ -730,6 +791,9 @@ def test_latex_and_intermediate_migration_selects_shared_public_contracts():
     assert mode=='SCOPED'
     assert set(targets)==set(selector.LATEX_QUERY_TESTS) | {
         "tests/factors/test_factor_evaluation_batch.py",
+        "tests/factors/test_factor_evaluation_session.py",
+        "tests/factors/test_data_present_mask.py",
+        "tests/server/test_factor_evaluation_runtime.py",
     }
     assert 'vendor/py-alpha-lib/py-binding/python/tests/test_factor_presentation.py' in targets
 

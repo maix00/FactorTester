@@ -89,3 +89,27 @@ def test_template_summary_reads_the_current_nautilus_setting_manifest():
         module.startswith("tools.testers.backtest")
         for module in sys.modules
     )
+
+
+def test_snapshot_summary_reads_new_and_historical_submission_labels():
+    from server.modules.templates.summary import build_snapshot_summary
+
+    current = build_snapshot_summary({
+        "execution": {"settings": {
+            "product_path_selection": {
+                "id": "current",
+                "evaluation_session_serial": "#current",
+            },
+        }},
+    })
+    historical = build_snapshot_summary({
+        "execution": {"settings": {
+            "product_path_selection": {
+                "id": "historical",
+                "factor_tester_serial": "#historical",
+            },
+        }},
+    })
+
+    assert current["products"][0].startswith("#current ·")
+    assert historical["products"][0].startswith("#historical ·")

@@ -140,21 +140,22 @@ def test_frozen_descriptor_rejects_post_submission_change(
         external_factor_artifacts.load_frozen_artifacts([frozen])
 
 
-def test_factor_tester_calculates_factor_like_artifact_into_run_result(
+def test_evaluation_session_imports_factor_artifact_into_run_result(
     tmp_path: Path,
 ) -> None:
-    from tools.factors.FactorTester import FactorTester, _active_tester
+    from tools.factors.evaluation.session import FactorEvaluationSession
+    from tools.factors.runtime_context import _active_evaluation_session
 
     manifest, products = _write_artifact(tmp_path)
     artifact = PrecomputedFactorArtifact.load(
         manifest, product_resolver=products,
     )
-    tester = FactorTester(products=list(products.values()), alias="external-test")
-    token = _active_tester.set(tester)
+    tester = FactorEvaluationSession(products=list(products.values()), alias="external-test")
+    token = _active_evaluation_session.set(tester)
     try:
         tester.calc_factor(artifact)
     finally:
-        _active_tester.reset(token)
+        _active_evaluation_session.reset(token)
 
     result = tester.results[artifact]
     pd.testing.assert_frame_equal(result.table, artifact.signals)

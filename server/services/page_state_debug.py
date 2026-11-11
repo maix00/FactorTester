@@ -71,7 +71,7 @@ def build_page_debug_payload(page_uuid: str) -> dict[str, Any]:
     page_uuid = str(page_uuid).strip()
     page_state = page_runtime.get_page_state(page_uuid)
     page_kind = str(getattr(page_state, 'page_kind', '') or '')
-    with page_runtime.factor_testers_lock:
+    with page_runtime.page_objects_lock:
         found = page_uuid in page_runtime.page_states
     return {
         'page_uuid': page_uuid,

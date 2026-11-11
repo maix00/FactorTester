@@ -80,7 +80,7 @@ class _BundleSignalFamily(FactorFamily):
 def test_evaluation_session_sends_single_auto_frequency_root_through_alpha_batch(
     monkeypatch,
 ):
-    from tools.factors.FactorTester import FactorTester
+    from tools.factors.evaluation.session import FactorEvaluationSession
 
     product = _Product()
     factor = _AutoFrequencyFamily().get_factor(**{"$F": "1m"})
@@ -91,7 +91,7 @@ def test_evaluation_session_sends_single_auto_frequency_root_through_alpha_batch
         calls.append((list(factors), kwargs))
 
     monkeypatch.setattr("tools.factors.evaluation.evaluate_factors", evaluate)
-    tester = FactorTester(products=[product], alias="batch-dispatch")
+    tester = FactorEvaluationSession(products=[product], alias="batch-dispatch")
 
     tester.calc_factor(factor)
 
@@ -104,7 +104,7 @@ def test_evaluation_session_sends_single_auto_frequency_root_through_alpha_batch
 def test_evaluation_session_batches_roots_with_the_same_inferred_frequency(
     monkeypatch,
 ):
-    from tools.factors.FactorTester import FactorTester
+    from tools.factors.evaluation.session import FactorEvaluationSession
 
     product = _Product()
     first = _AutoFrequencyFamily().get_factor(**{"$F": "1m"})
@@ -114,7 +114,7 @@ def test_evaluation_session_batches_roots_with_the_same_inferred_frequency(
         "tools.factors.evaluation.evaluate_factors",
         lambda factors, **kwargs: calls.append((list(factors), kwargs)),
     )
-    tester = FactorTester(products=[product], alias="same-frequency-batch")
+    tester = FactorEvaluationSession(products=[product], alias="same-frequency-batch")
 
     tester.calc_factor([first, second])
 
@@ -124,9 +124,9 @@ def test_evaluation_session_batches_roots_with_the_same_inferred_frequency(
 
 
 def test_evaluation_session_rejects_arbitrary_factor_like_objects():
-    from tools.factors.FactorTester import FactorTester
+    from tools.factors.evaluation.session import FactorEvaluationSession
 
-    tester = FactorTester(products=[_Product()], alias="unsupported-like-object")
+    tester = FactorEvaluationSession(products=[_Product()], alias="unsupported-like-object")
     fake = SimpleNamespace(evaluate=lambda *_args, **_kwargs: None)
 
     with pytest.raises(TypeError, match="PrecomputedFactorArtifact"):
@@ -136,7 +136,8 @@ def test_evaluation_session_rejects_arbitrary_factor_like_objects():
 def test_evaluation_session_auto_frequency_path_executes_through_alpha_rust_plan(
     monkeypatch,
 ):
-    from tools.factors.FactorTester import FactorTester, _active_tester
+    from tools.factors.evaluation.session import FactorEvaluationSession
+    from tools.factors.runtime_context import _active_evaluation_session
 
     product = _DataProduct()
     factor = _ZeroSignalFamily().get_factor(**{"$F": "1m", "$Rev": "0"})
@@ -170,15 +171,15 @@ def test_evaluation_session_auto_frequency_path_executes_through_alpha_rust_plan
         {"date": "2026-01-05", "time": "09:04", "tz": "Asia/Shanghai"},
         precision="exact",
     )
-    tester = FactorTester(
+    tester = FactorEvaluationSession(
         products=[product], start_dt=start, end_dt=end,
         alias="alpha-batch-dispatch",
     )
-    token = _active_tester.set(tester)
+    token = _active_evaluation_session.set(tester)
     try:
         tester.calc_factor(factor)
     finally:
-        _active_tester.reset(token)
+        _active_evaluation_session.reset(token)
 
     assert calls == [2]
     result = tester.results[factor]

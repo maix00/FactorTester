@@ -42,31 +42,31 @@ def find_factor(factors, factor_name: str | None, factor_alias: str | None):
     return None
 
 
-def resolve_fe_table(tester_factor, tester=None) -> pd.DataFrame | None:
+def resolve_fe_table(session_factor, session=None) -> pd.DataFrame | None:
     """Read FE table from FactorRunResult.func_table (IC test intermediate).
     
     func_table = _func_expr.evaluate() result: includes $Rev (if applicable), no SignalAlign.
     """
-    if tester is not None and hasattr(tester, 'results'):
-        r = tester.results.get(tester_factor)
+    if session is not None:
+        r = session.results.get(session_factor)
         if r is not None and not r.func_table.empty:
             return r.func_table
     return None
 
 
-def resolve_product_from_tester(tester, product_name: str):
-    product = next((p for p in tester.products if p.name == product_name), None)
+def resolve_product_from_session(session, product_name: str):
+    product = next((p for p in session.products if p.name == product_name), None)
     if not product:
         product = SimpleNamespace(name=product_name, alias=product_name)
     return product
 
 
-def find_tester_product(tester, product_name: str):
-    """Find real product object from tester; return None if not found."""
-    return next((p for p in tester.products if getattr(p, 'name', None) == product_name), None)
+def find_session_product(session, product_name: str):
+    """Find a real product object in the session; return None if not found."""
+    return next((p for p in session.products if getattr(p, 'name', None) == product_name), None)
 
 
-def clip_series_by_tester_range(series, tester):
+def clip_series_to_session_range(series, session):
     def _get_idx(s):
         return finest_index(s.index) if isinstance(s.index, pd.MultiIndex) else s.index
 
@@ -76,11 +76,11 @@ def clip_series_by_tester_range(series, tester):
             ts.replace(tzinfo=None) if not tz and ts.tzinfo else ts)
 
     idx = _get_idx(series)
-    if tester.start_date is not None:
-        series = series[idx >= _loc(pd.Timestamp(tester.start_date), idx)]
+    if session.start_date is not None:
+        series = series[idx >= _loc(pd.Timestamp(session.start_date), idx)]
         idx = _get_idx(series)
-    if tester.end_date is not None:
-        series = series[idx <= _loc(pd.Timestamp(tester.end_date), idx)]
+    if session.end_date is not None:
+        series = series[idx <= _loc(pd.Timestamp(session.end_date), idx)]
     return series
 
 

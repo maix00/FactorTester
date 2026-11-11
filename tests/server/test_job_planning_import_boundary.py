@@ -15,7 +15,7 @@ def test_job_run_planner_does_not_import_legacy_single_factor_module() -> None:
                 "import sys; "
                 "from server.jobs.planning import research_execution; "
                 "assert 'server.modules.single_factor_test.planning' not in sys.modules; "
-                "assert 'server.modules.shared.factor_tester_runtime' not in sys.modules"
+                "assert 'server.modules.shared.factor_evaluation_runtime' not in sys.modules"
             ),
         ],
         cwd=repository_root,

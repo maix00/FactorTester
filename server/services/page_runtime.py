@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Callable, Optional
+from typing import Any, Callable, Optional
 from dataclasses import dataclass
 import os
 import threading
@@ -10,20 +10,15 @@ import time
 import uuid
 from types import SimpleNamespace
 
-if TYPE_CHECKING:
-    from tools.factors import FactorTester
-
-
 # 统一的页级对象注册表：page_objects[page_uuid][kind.name] -> list[obj]（保序）。
-# 取代原先各类型各自维护的 page_factor_testers / page_product_selections 字典——
-# 所有"页内活对象"（FactorTester / 产品路径选择 / 分类 …）走同一套生命周期管理。
+# 所有页内求值会话、产品路径选择与分类对象共用同一套生命周期管理。
 page_objects: dict[str, dict[str, list]] = {}
 page_owners: dict[str, str | None] = {}
 page_states: dict[str, dict[str, Any]] = {}
 page_leases: dict[str, dict[str, Any]] = {}
 # Submission mutations may call scoped lookup helpers while holding the state
 # lock. An RLock preserves the atomic mutation without deadlocking that lookup.
-factor_testers_lock = threading.RLock()
+page_objects_lock = threading.RLock()
 
 MAX_PAGE_UUIDS = 500
 PAGE_LEASE_GRACE_SECONDS = max(0.5, float(os.environ.get("GTHT_PAGE_LEASE_GRACE_SECONDS", "10.0")))
@@ -34,14 +29,6 @@ _page_lease_timers: dict[str, threading.Timer] = {}
 
 def create_page_uuid() -> str:
     return uuid.uuid4().hex
-
-
-def _tester_page_uuid(tester: Any) -> Optional[str]:
-    page_uuid = getattr(tester, '_page_uuid', None)
-    if page_uuid is None:
-        return None
-    page_uuid = str(page_uuid).strip()
-    return page_uuid or None
 
 
 def alias_matches_submission_id(alias: str, submission_id: str | int | None, allow_suffix: bool = True) -> bool:
@@ -66,8 +53,8 @@ def _selection_id(selection: Any) -> str:
     )
 
 
-def _factor_tester_id(tester: Any) -> str:
-    return str(getattr(tester, "alias", "") or "")
+def _factor_evaluation_session_id(session: Any) -> str:
+    return str(getattr(session, "alias", "") or "")
 
 
 def _category_id(category: Any) -> str:
@@ -92,8 +79,8 @@ class PageObjectKind:
 
 
 # 已注册的 kind。新增一类页内活对象 = 在此加一个 PageObjectKind，无需另写一套增删查改。
-FACTOR_TESTER = PageObjectKind(
-    "factor_tester", _factor_tester_id,
+FACTOR_EVALUATION_SESSION = PageObjectKind(
+    "factor_evaluation_session", _factor_evaluation_session_id,
     page_uuid_attr="_page_uuid", allow_suffix=True, deletes_on_remove=True,
 )
 PRODUCT_SELECTION = PageObjectKind(
@@ -104,7 +91,9 @@ CATEGORY = PageObjectKind(
     "category", _category_id,
     page_uuid_attr="page_uuid", allow_suffix=False, deletes_on_remove=False,
 )
-_ALL_KINDS: tuple[PageObjectKind, ...] = (FACTOR_TESTER, PRODUCT_SELECTION, CATEGORY)
+_ALL_KINDS: tuple[PageObjectKind, ...] = (
+    FACTOR_EVALUATION_SESSION, PRODUCT_SELECTION, CATEGORY,
+)
 
 
 def _require_page_uuid(page_uuid: Any, action: str) -> str:
@@ -123,7 +112,7 @@ def register_page_object(kind: PageObjectKind, obj: Any, *, page_uuid: Optional[
     except Exception:
         pass
     oid = kind.id_of(obj)
-    with factor_testers_lock:
+    with page_objects_lock:
         items = page_objects.setdefault(page_uuid, {}).setdefault(kind.name, [])
         items[:] = [it for it in items if kind.id_of(it) != oid]
         items.append(obj)
@@ -131,7 +120,7 @@ def register_page_object(kind: PageObjectKind, obj: Any, *, page_uuid: Optional[
 
 def iter_page_objects(kind: PageObjectKind, *, page_uuid: str) -> list:
     page_uuid = _require_page_uuid(page_uuid, f"遍历 {kind.name}")
-    with factor_testers_lock:
+    with page_objects_lock:
         return list(page_objects.get(page_uuid, {}).get(kind.name, []))
 
 
@@ -144,7 +133,7 @@ def find_page_object(
 ) -> Any:
     page_uuid = _require_page_uuid(page_uuid, f"查找 {kind.name}")
     qid = str(query_id or "")
-    with factor_testers_lock:
+    with page_objects_lock:
         for obj in page_objects.get(page_uuid, {}).get(kind.name, []):
             if kind.matches(obj, qid, allow_suffix):
                 return obj
@@ -161,7 +150,7 @@ def get_page_object(
 ) -> Any:
     obj = find_page_object(kind, query_id, page_uuid=page_uuid, allow_suffix=allow_suffix)
     if obj is None:
-        with factor_testers_lock:
+        with page_objects_lock:
             available = [kind.id_of(o) for o in page_objects.get(str(page_uuid), {}).get(kind.name, [])]
         prefix = f"{caller}: " if caller is not None else ""
         raise AssertionError(
@@ -172,7 +161,7 @@ def get_page_object(
 
 def replace_page_objects(kind: PageObjectKind, *, page_uuid: str, ordered: list) -> None:
     page_uuid = _require_page_uuid(page_uuid, f"重排 {kind.name}")
-    with factor_testers_lock:
+    with page_objects_lock:
         page_objects.setdefault(page_uuid, {})[kind.name] = list(ordered)
 
 
@@ -182,7 +171,7 @@ def remove_page_object(kind: PageObjectKind, obj: Any, *, delete: Optional[bool]
     page_uuid = str(getattr(obj, kind.page_uuid_attr, "") or "").strip()
     if page_uuid:
         oid = kind.id_of(obj)
-        with factor_testers_lock:
+        with page_objects_lock:
             store = page_objects.get(page_uuid)
             items = store.get(kind.name) if store else None
             if items:
@@ -202,7 +191,7 @@ def clear_page_objects(kind: PageObjectKind, *, page_uuid: str, delete: Optional
     page_uuid = _require_page_uuid(page_uuid, f"清理 {kind.name}")
     if delete is None:
         delete = kind.deletes_on_remove
-    with factor_testers_lock:
+    with page_objects_lock:
         store = page_objects.get(page_uuid, {})
         removed = list(store.pop(kind.name, []))
         if not store:
@@ -218,12 +207,12 @@ def clear_page_objects(kind: PageObjectKind, *, page_uuid: str, delete: Optional
 def clear_page(page_uuid: str, *, delete: bool = True) -> None:
     """清空某页的所有页内活对象（取代旧的 clear_page_submissions）。
 
-    delete 控制是否对"有删除语义"的 kind（如 FactorTester）调用 obj.delete()。
+    delete 控制是否对拥有可释放状态的 kind（如因子求值会话）调用 obj.delete()。
     """
     page_uuid = str(page_uuid).strip()
     if not page_uuid:
         return
-    with factor_testers_lock:
+    with page_objects_lock:
         store = page_objects.pop(page_uuid, {})
     if delete:
         for kind in _ALL_KINDS:
@@ -261,7 +250,7 @@ def register_page(page_uuid: str, owner: str | None = None, **state: Any) -> Non
     page_uuid = str(page_uuid).strip()
     if not page_uuid:
         return
-    with factor_testers_lock:
+    with page_objects_lock:
         page_owners[page_uuid] = owner
         page_state = page_states.setdefault(page_uuid, {})
         if state:
@@ -284,7 +273,7 @@ def heartbeat_page(page_uuid: str, owner: str | None = None) -> None:
     if not page_uuid:
         return
     now = time.time()
-    with factor_testers_lock:
+    with page_objects_lock:
         if owner is not None:
             page_owners[page_uuid] = owner
         page_leases[page_uuid] = {
@@ -310,7 +299,7 @@ def mark_page_detaching(page_uuid: str, *, grace_seconds: float | None = None) -
     grace = PAGE_LEASE_GRACE_SECONDS if grace_seconds is None else max(0.0, float(grace_seconds))
     now = time.time()
     expires_at = now + grace
-    with factor_testers_lock:
+    with page_objects_lock:
         lease = page_leases.setdefault(page_uuid, {"owner": page_owners.get(page_uuid)})
         lease.update({
             "status": "detaching",
@@ -334,7 +323,7 @@ def _finalize_unregistered_page(page_uuid: str) -> None:
     _unreg_page(page_uuid)
     with page_time_store_lock:
         page_time_store.pop(page_uuid, None)
-    with factor_testers_lock:
+    with page_objects_lock:
         page_owners.pop(page_uuid, None)
         page_states.pop(page_uuid, None)
         page_leases.pop(page_uuid, None)
@@ -345,7 +334,7 @@ def _finalize_unregistered_page(page_uuid: str) -> None:
 
 def expire_detached_pages(now: float | None = None) -> int:
     now = time.time() if now is None else now
-    with factor_testers_lock:
+    with page_objects_lock:
         expired = [
             page_uuid for page_uuid, lease in page_leases.items()
             if lease.get("status") == "detaching"
@@ -361,7 +350,7 @@ def update_page_state(page_uuid: str, **kwargs: Any) -> None:
     page_uuid = str(page_uuid).strip()
     if not page_uuid:
         return
-    with factor_testers_lock:
+    with page_objects_lock:
         state = page_states.setdefault(page_uuid, {})
         state.update(kwargs)
 
@@ -370,7 +359,7 @@ def get_page_state(page_uuid: str) -> Any:
     page_uuid = str(page_uuid).strip()
     if not page_uuid:
         return None
-    with factor_testers_lock:
+    with page_objects_lock:
         state = dict(page_states.get(page_uuid, {}))
     if not state:
         return None
@@ -381,14 +370,14 @@ def get_page_owner(page_uuid: str) -> str | None:
     page_uuid = str(page_uuid).strip()
     if not page_uuid:
         return None
-    with factor_testers_lock:
+    with page_objects_lock:
         return page_owners.get(page_uuid)
 
 
 def cleanup_user_pages(user: Any) -> None:
     if user is None:
         return
-    with factor_testers_lock:
+    with page_objects_lock:
         user_name = getattr(user, 'name', None)
         page_uuids = {
             page_uuid
