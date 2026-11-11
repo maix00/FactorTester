@@ -1258,9 +1258,12 @@ for _path in (
 ):
     EXACT_PATH_TESTS[_path] = ("tests/server/test_backtest_retirement.py",)
 for _path in LEGACY_FRONTEND_FIXTURE_PATHS:
-    EXACT_PATH_TESTS[_path] = ("tests/server/test_legacy_frontend_retirement.py",)
+    EXACT_PATH_TESTS[_path] = ("tests/scripts/test_legacy_frontend_retirement.py",)
 for _path in RETIRED_LEGACY_FRONTEND_TEST_PATHS:
-    EXACT_PATH_TESTS[_path] = ("tests/server/test_legacy_frontend_retirement.py",)
+    EXACT_PATH_TESTS[_path] = ("tests/scripts/test_legacy_frontend_retirement.py",)
+EXACT_PATH_TESTS["tests/server/test_legacy_frontend_retirement.py"] = (
+    "tests/scripts/test_legacy_frontend_retirement.py",
+)
 for _path in (
     "tests/calc/test_3b_ic_returns.py",
     "tests/calc/test_3c_ic_excel.py",

@@ -745,7 +745,7 @@ def test_retired_backtest_frontend_fixtures_select_retirement_guard():
 
 def test_retired_legacy_frontend_fixtures_select_frontend_retirement_guard():
     assert selector.select(set(selector.LEGACY_FRONTEND_FIXTURE_PATHS)) == (
-        "SCOPED", ["tests/server/test_legacy_frontend_retirement.py"],
+        "SCOPED", ["tests/scripts/test_legacy_frontend_retirement.py"],
     )
     assert selector.select({
         "tests/scripts/research_sharing_keycloak_smoke.py",
@@ -756,7 +756,10 @@ def test_retired_legacy_frontend_fixtures_select_frontend_retirement_guard():
 
 def test_retired_legacy_frontend_contract_tests_select_retirement_guard():
     assert selector.select(set(selector.RETIRED_LEGACY_FRONTEND_TEST_PATHS)) == (
-        "SCOPED", ["tests/server/test_legacy_frontend_retirement.py"],
+        "SCOPED", ["tests/scripts/test_legacy_frontend_retirement.py"],
+    )
+    assert selector.select({"tests/server/test_legacy_frontend_retirement.py"}) == (
+        "SCOPED", ["tests/scripts/test_legacy_frontend_retirement.py"],
     )
 
 
