@@ -15,10 +15,15 @@ from __future__ import annotations
 import argparse
 from dataclasses import replace
 import hashlib
+from importlib.metadata import PackageNotFoundError, version
 import json
+import math
+import os
+import platform
 from pathlib import Path
 import resource
 import shutil
+import statistics
 import sys
 import tempfile
 import time
@@ -417,6 +422,36 @@ def _peak_rss_bytes() -> int:
     return int(value * (1024 if sys.platform.startswith("linux") else 1))
 
 
+def _latency_summary(samples: list[float]) -> dict[str, float | int]:
+    ordered = sorted(float(value) for value in samples)
+    if not ordered:
+        return {"samples": 0, "p50_seconds": 0.0, "p95_seconds": 0.0, "max_seconds": 0.0}
+    p95 = ordered[math.ceil(0.95 * len(ordered)) - 1]
+    return {
+        "samples": len(ordered),
+        "p50_seconds": round(statistics.median(ordered), 3),
+        "p95_seconds": round(p95, 3),
+        "max_seconds": round(ordered[-1], 3),
+    }
+
+
+def _runtime_info() -> dict[str, object]:
+    def package_version(name: str) -> str | None:
+        try:
+            return version(name)
+        except PackageNotFoundError:
+            return None
+
+    return {
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "cpu_count": os.cpu_count(),
+        "nautilus_trader": package_version("nautilus-trader"),
+        "py_alpha_lib": package_version("py-alpha-lib"),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit-cases", type=int, default=61)
@@ -705,6 +740,7 @@ def main() -> None:
         output = {
             "acceptance_scope": "requested LocalCNFutures T/TL causal MIN1 window; real listed contracts; diagnostic account/fees/factor; native Rust strategy and Nautilus matching",
             "window_utc": [args.start_utc, args.end_utc],
+            "runtime": _runtime_info(),
             "continuous_products": [
                 {"series_ref": ref.series_ref, "bars": json.loads(
                     (Path(ref.catalog_dir) / "factor_tester_signal_catalog_receipt.json")
@@ -733,6 +769,13 @@ def main() -> None:
                 and execution_ids.isdisjoint(signal_ids),
             "staging_seconds": round(stage_seconds, 3),
             "replay_seconds_total": round(total_replay_seconds, 3),
+            "replay_case_latency_seconds": {
+                mode: _latency_summary([
+                    case["execution_modes"][mode]["elapsed_seconds"]
+                    for case in case_summaries
+                ])
+                for mode in ("incremental", "precomputed")
+            },
             "staged_catalog_bytes": staged_bytes,
             "temporary_artifact_bytes_peak": peak_artifact_bytes,
             "process_peak_rss_bytes": _peak_rss_bytes(),

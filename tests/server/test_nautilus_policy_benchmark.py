@@ -19,3 +19,14 @@ def test_real_policy_benchmark_uses_one_frozen_window_for_catalog_and_run_spec(t
     assert (benchmark._ns(plan.start_utc), benchmark._ns(plan.end_utc)) == (
         benchmark._ns(start), benchmark._ns(end),
     )
+
+
+def test_latency_summary_reports_median_nearest_rank_p95_and_sample_count():
+    summary = benchmark._latency_summary([1.0, 4.0, 2.0, 3.0])
+
+    assert summary == {
+        "samples": 4,
+        "p50_seconds": 2.5,
+        "p95_seconds": 4.0,
+        "max_seconds": 4.0,
+    }
