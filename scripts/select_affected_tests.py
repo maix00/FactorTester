@@ -387,8 +387,12 @@ EXACT_PATH_TESTS = {
     "server/services/nautilus_bridge/factor_execution.py": (
         "tests/server/test_nautilus_bridge_factor_stream.py",
         "tests/server/test_nautilus_strategy_backtest.py",
-        "tests/factors/test_alpha_factor_public_api.py",
+        "tests/factors/test_factor_rust_bridge.py",
         "tests/factors/test_alpha_batch_plan.py",
+        "vendor/py-alpha-lib/py-binding/python/tests/factor/test_expression_runtime.py",
+        "vendor/py-alpha-lib/py-binding/python/tests/factor/test_scope_runtime.py",
+        "vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_runtime.py",
+        "vendor/py-alpha-lib/py-binding/python/tests/factor/test_identity_and_spec.py",
     ),
     "server/services/nautilus_bridge/shared_inputs.py": (
         "tests/server/test_nautilus_bridge_shared_inputs.py",
@@ -582,8 +586,12 @@ FACTOR_PLAN_TESTS = (
     "tests/factors/test_bar_counts.py",
     "tests/factors/test_runtime_boundaries.py",
     "tests/factors/test_alpha_batch_plan.py",
-    "tests/factors/test_alpha_factor_public_api.py",
+    "tests/factors/test_factor_rust_bridge.py",
     "tests/factors/test_groupby_scope_streaming.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/factor/test_expression_runtime.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/factor/test_scope_runtime.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_runtime.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/factor/test_identity_and_spec.py",
     "vendor/py-alpha-lib/py-binding/python/tests/test_factor_semantics.py",
     "tests/server/test_factor_calendar_window.py",
     "tests/server/test_nautilus_bridge_factor_stream.py",
@@ -855,7 +863,7 @@ EXACT_PATH_TESTS["tests/benchmarks/verify_native_celery_job.py"] = (
 
 EXACT_PATH_TESTS["tests/benchmarks/bench_public_batch_signal_term.py"] = (
     "vendor/py-alpha-lib/py-binding/python/tests/test_batch_signal_term.py",
-    "tests/factors/test_alpha_factor_public_api.py",
+    "tests/factors/test_factor_rust_bridge.py",
 )
 for _path in ("tests/server/test_nautilus_strategy_family_replay.py",
               "tests/server/test_nautilus_strategy_runspec.py", "tests/server/test_strategy_plan_freeze.py"):
