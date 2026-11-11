@@ -316,8 +316,6 @@ def mark_page_detaching(page_uuid: str, *, grace_seconds: float | None = None) -
 
 
 def _finalize_unregistered_page(page_uuid: str) -> None:
-    from server.services.backtest_runs import cancel_page
-    cancel_page(page_uuid)
     clear_page(page_uuid, delete=True)
     from server.services.factor_registry import unregister_page as _unreg_page
     _unreg_page(page_uuid)

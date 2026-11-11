@@ -1176,6 +1176,10 @@ EXACT_PATH_TESTS["tools/factors/Factors.py"] = (
     "tests/factors/test_factor_run_result.py",
     "tests/factors/test_runtime_context_boundary.py",
 )
+EXACT_PATH_TESTS["server/services/backtest_runs.py"] = (
+    "tests/server/test_backtest_retirement.py",
+    "tests/server/test_factor_evaluation_runtime.py",
+)
 for _path in (
     "tests/calc/test_3b_ic_returns.py",
     "tests/calc/test_3c_ic_excel.py",

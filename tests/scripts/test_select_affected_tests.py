@@ -526,6 +526,16 @@ def test_nautilus_execution_bridge_selects_only_its_focused_tests():
     assert all((selector.ROOT / path).is_file() for path in targets)
 
 
+def test_retired_page_backtest_registry_selects_retirement_and_cleanup_tests():
+    mode, targets = selector.select({"server/services/backtest_runs.py"})
+
+    assert mode == "SCOPED"
+    assert targets == [
+        "tests/server/test_backtest_retirement.py",
+        "tests/server/test_factor_evaluation_runtime.py",
+    ]
+
+
 def test_nautilus_runspec_freezing_and_preview_select_focused_tests():
     mode, targets = selector.select({
         "server/modules/shared/run_spec_resolution/freezing.py",
