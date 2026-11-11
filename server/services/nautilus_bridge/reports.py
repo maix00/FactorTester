@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import os
@@ -15,6 +16,62 @@ _REPORT_METHODS = {
     "fills.csv": "generate_fills_report",
     "positions.csv": "generate_positions_report",
 }
+_EXECUTION_ORDER_FIELDS = (
+    "client_order_id", "trader_id", "strategy_id", "instrument_id", "side",
+    "type", "quantity", "status", "time_in_force", "is_reduce_only",
+    "is_quote_quantity", "filled_qty", "ts_init", "ts_last", "position_id",
+)
+_EXECUTION_FILL_FIELDS = (
+    "client_order_id", "trader_id", "strategy_id", "instrument_id",
+    "order_side", "order_type", "last_qty", "last_px", "position_id",
+    "ts_event", "ts_init", "commission",
+)
+
+
+class _BoundedTextWriter:
+    """UTF-8 text sink that refuses a report before it exceeds its byte cap."""
+
+    def __init__(self, path: Path, max_bytes: int):
+        self._file = path.open("wb")
+        self._path = path
+        self._max_bytes = max_bytes
+        self._written = 0
+
+    @property
+    def encoding(self) -> str:
+        return "utf-8"
+
+    @property
+    def closed(self) -> bool:
+        return self._file.closed
+
+    def writable(self) -> bool:
+        return not self.closed
+
+    def write(self, value: str) -> int:
+        if not isinstance(value, str):
+            raise TypeError("report writer accepts text only")
+        encoded = value.encode("utf-8")
+        if self._written + len(encoded) > self._max_bytes:
+            raise ValueError(
+                f"Nautilus execution report {self._path.name} exceeds "
+                f"{self._max_bytes} bytes"
+            )
+        self._file.write(encoded)
+        self._written += len(encoded)
+        return len(value)
+
+    def flush(self) -> None:
+        self._file.flush()
+
+    def close(self) -> None:
+        self._file.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback) -> None:
+        self.close()
 
 
 def _record(path: Path) -> dict[str, object]:
@@ -92,6 +149,83 @@ def export_backtest_reports(
             raise ValueError("Nautilus receipt exceeds the per-artifact limit")
         # A single directory rename keeps the receipt and its checksummed
         # files visible together to Job readers.
+        os.replace(staging, destination)
+        return receipt
+
+
+def export_execution_reports(
+    engine: Any,
+    destination: Path,
+    *,
+    max_artifact_bytes: int = 64 * 1024 * 1024,
+) -> dict[str, object]:
+    """Write bounded, compact Nautilus order/fill ledgers for acceptance runs.
+
+    Policy and engine acceptance needs the exact native orders and fills, not
+    full-history position/account projections or a chart-heavy tearsheet. The
+    native model objects are serialized one at a time; this avoids materializing
+    full-history pandas DataFrames. The staging directory is renamed only after
+    every bounded artifact and its receipt are complete.
+    """
+    if max_artifact_bytes <= 0:
+        raise ValueError("max_artifact_bytes must be positive")
+    destination = Path(destination)
+    if destination.exists():
+        raise FileExistsError("Nautilus report destination already exists")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix=".nautilus-execution-", dir=destination.parent) as raw:
+        staging = Path(raw)
+        orders = engine.cache.orders()
+        # Cache ordering is an implementation detail. Keep one chronological
+        # view for both ledgers so streaming consumers can merge orders/fills
+        # without retaining a second in-memory index.
+        # Python's sort is stable, preserving the cache's event order for
+        # orders submitted at the same timestamp.
+        orders.sort(key=lambda order: int(order.ts_init))
+        with _BoundedTextWriter(
+            staging / "orders.csv", max_artifact_bytes,
+        ) as output:
+            writer = csv.DictWriter(output, fieldnames=_EXECUTION_ORDER_FIELDS)
+            writer.writeheader()
+            for order in orders:
+                record = order.to_dict()
+                writer.writerow({key: record.get(key) for key in _EXECUTION_ORDER_FIELDS})
+                del record
+
+        with _BoundedTextWriter(
+            staging / "fills.csv", max_artifact_bytes,
+        ) as output:
+            writer = csv.DictWriter(output, fieldnames=_EXECUTION_FILL_FIELDS)
+            writer.writeheader()
+            for order in orders:
+                for event in order.events():
+                    record = event.to_dict()
+                    if record.get("type") != "OrderFilled":
+                        del record
+                        continue
+                    writer.writerow({key: record.get(key) for key in _EXECUTION_FILL_FIELDS})
+                    del record
+        del orders
+
+        files = [staging / "orders.csv", staging / "fills.csv"]
+        if any(not path.is_file() for path in files):
+            raise RuntimeError("NautilusTrader did not produce both execution reports")
+        if any(path.stat().st_size > max_artifact_bytes for path in files):
+            raise ValueError("Nautilus execution report exceeds the per-artifact limit")
+        receipt: dict[str, object] = {
+            "engine": "nautilus_trader",
+            "engine_version": metadata.version("nautilus_trader"),
+            "format": "execution-ledger-v1",
+            "artifacts": [_record(path) for path in files],
+        }
+        receipt_path = staging / "nautilus_receipt.json"
+        receipt_path.write_text(
+            json.dumps(receipt, ensure_ascii=False, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        if receipt_path.stat().st_size > max_artifact_bytes:
+            raise ValueError("Nautilus execution receipt exceeds the per-artifact limit")
         os.replace(staging, destination)
         return receipt
 

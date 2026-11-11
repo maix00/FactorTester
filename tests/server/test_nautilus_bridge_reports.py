@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import sys
@@ -20,8 +21,12 @@ class _Report:
     def __init__(self, body: str):
         self.body = body
 
-    def to_csv(self, path: Path) -> None:
-        Path(path).write_text(self.body, encoding="utf-8")
+    def to_csv(self, path: Path, **kwargs) -> None:
+        writer = getattr(path, "write", None)
+        if writer is not None:
+            writer(self.body)
+        else:
+            Path(path).write_text(self.body, encoding="utf-8")
 
 
 class _Engine:
@@ -37,6 +42,50 @@ class _Engine:
     def generate_account_report(self, *, venue):
         assert venue == "CFFEX"
         return _Report("time,free,margins\n1,100,50\n")
+
+
+class _ExecutionFill:
+    def __init__(self, order_id):
+        self.order_id = order_id
+
+    def to_dict(self):
+        return {
+            "type": "OrderFilled", "client_order_id": self.order_id,
+            "trader_id": "TR-1", "strategy_id": "strategy-1",
+            "instrument_id": "T2406.CFFEX", "order_side": "BUY",
+            "order_type": "MARKET", "last_qty": "1", "last_px": "100",
+            "position_id": "position-1", "ts_event": 30, "ts_init": 30,
+            "commission": "0 CNY",
+        }
+
+
+class _ExecutionOrder:
+    def __init__(self, order_id, ts_init):
+        self.client_order_id = order_id
+        self.ts_init = ts_init
+
+    def to_dict(self):
+        return {
+            "client_order_id": self.client_order_id, "trader_id": "TR-1",
+            "strategy_id": "strategy-1", "instrument_id": "T2406.CFFEX",
+            "side": "BUY", "type": "MARKET", "quantity": "1",
+            "status": "FILLED", "time_in_force": "AT_THE_OPEN",
+            "is_reduce_only": False, "is_quote_quantity": False,
+            "filled_qty": "1", "ts_init": self.ts_init, "ts_last": 30,
+            "position_id": "position-1",
+        }
+
+    def events(self):
+        return [_ExecutionFill(self.client_order_id)]
+
+
+class _ExecutionEngine:
+    class _Cache:
+        def orders(self):
+            # Deliberately reversed: exporter output is a chronological ledger.
+            return [_ExecutionOrder("order-2", 20), _ExecutionOrder("order-1", 10)]
+
+    cache = _Cache()
 
 
 def _stub_visualization(monkeypatch, *, html: str = "<html>native</html>"):
@@ -78,6 +127,46 @@ def test_failed_export_does_not_expose_partial_results(tmp_path, monkeypatch):
         reports.export_backtest_reports(_Engine(), output, venue="CFFEX", max_artifact_bytes=20)
 
     assert not output.exists()
+
+
+def test_execution_only_reports_omit_full_history_views_and_keep_native_ledgers(
+    tmp_path, monkeypatch,
+):
+    _stub_visualization(monkeypatch)
+    output = tmp_path / "acceptance" / "execution"
+
+    receipt = reports.export_execution_reports(_ExecutionEngine(), output)
+
+    assert receipt["engine_version"] == NAUTILUS_VERSION
+    assert receipt["format"] == "execution-ledger-v1"
+    assert {item["name"] for item in receipt["artifacts"]} == {
+        "orders.csv", "fills.csv",
+    }
+    with (output / "orders.csv").open(newline="", encoding="utf-8") as stream:
+        order_rows = list(csv.DictReader(stream))
+    with (output / "fills.csv").open(newline="", encoding="utf-8") as stream:
+        fill_rows = list(csv.DictReader(stream))
+    assert [row["client_order_id"] for row in order_rows] == ["order-1", "order-2"]
+    assert order_rows[0]["side"] == "BUY"
+    assert [row["client_order_id"] for row in fill_rows] == ["order-1", "order-2"]
+    assert fill_rows[0]["order_side"] == "BUY"
+    assert not (output / "positions.csv").exists()
+    assert not (output / "account.csv").exists()
+    assert not (output / "tearsheet.html").exists()
+    assert json.loads((output / "nautilus_receipt.json").read_text()) == receipt
+
+
+def test_execution_only_export_remains_bounded_and_atomic(tmp_path, monkeypatch):
+    _stub_visualization(monkeypatch)
+    output = tmp_path / "execution"
+
+    with pytest.raises(ValueError, match=r"execution report (orders|fills)\.csv exceeds"):
+        reports.export_execution_reports(
+            _ExecutionEngine(), output, max_artifact_bytes=5,
+        )
+
+    assert not output.exists()
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_account_scope_and_existing_destination_are_rejected(tmp_path, monkeypatch):
