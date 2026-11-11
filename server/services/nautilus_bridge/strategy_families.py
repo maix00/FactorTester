@@ -89,6 +89,11 @@ class ThresholdState:
             for value in (self.quantile_entry, self.quantile_exit)
         ):
             raise ValueError("threshold quantiles must be finite values in [0, 1]")
+        if (
+            self.threshold_mode == "cross_section_quantile"
+            and self.quantile_exit > self.quantile_entry
+        ):
+            raise ValueError("exit quantile must not exceed entry quantile")
         if self.side_mode not in STRATEGY_PARAMETER_OPTIONS["side_mode"]:
             raise ValueError("invalid side_mode")
         if self.quantity_rounding_policy not in STRATEGY_PARAMETER_OPTIONS["quantity_rounding_policy"]:

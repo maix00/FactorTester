@@ -80,3 +80,17 @@ def test_threshold_configuration_is_frozen_without_python_decision_path():
     }
     assert not hasattr(state, "direction")
     with pytest.raises(ValueError): ThresholdState(1, 2)
+
+
+def test_threshold_quantile_hysteresis_is_checked_at_the_strategy_boundary():
+    valid = ThresholdState(
+        0, 0, threshold_mode="cross_section_quantile",
+        quantile_entry=0.8, quantile_exit=0.6,
+    )
+    assert valid.quantile_entry == 0.8
+    assert valid.quantile_exit == 0.6
+    with pytest.raises(ValueError, match="exit quantile"):
+        ThresholdState(
+            0, 0, threshold_mode="cross_section_quantile",
+            quantile_entry=0.4, quantile_exit=0.7,
+        )
