@@ -727,25 +727,6 @@ def _can_read_report(actor: str, document: dict, report_ref: str) -> bool | None
     return _keycloak_resource_decision(document, "read")
 
 
-@sft_bp.get("/api/auth/oidc/start")
-def oidc_start():
-    """Retire the old Flask-session OIDC path in favor of Manager sessions."""
-    return jsonify({"success": False, "code": "manager_oidc_required",
-                    "error": "Start Keycloak login at /auth/oidc/start."}), 410
-
-
-@sft_bp.get("/api/auth/oidc/logout")
-def oidc_logout():
-    return jsonify({"success": False, "code": "manager_oidc_required",
-                    "error": "Sign out at /auth/logout."}), 410
-
-
-@sft_bp.get("/api/auth/oidc/callback")
-def oidc_callback():
-    return jsonify({"success": False, "code": "manager_oidc_required",
-                    "error": "Complete Keycloak login at /auth/oidc/callback."}), 410
-
-
 @sft_bp.post("/api/objects")
 def put_versioned_object():
     actor = require_user()
