@@ -588,9 +588,12 @@ FACTOR_PLAN_TESTS = (
     "tests/factors/test_factor_rust_bridge.py",
     "tests/factors/test_groupby_scope_streaming.py",
     "vendor/py-alpha-lib/py-binding/python/tests/factor/test_expression_runtime.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_batch.py",
     "vendor/py-alpha-lib/py-binding/python/tests/factor/test_scope_runtime.py",
     "vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_runtime.py",
     "vendor/py-alpha-lib/py-binding/python/tests/factor/test_identity_and_spec.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/factor/test_term_structure_batch.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/factor/test_factor_plan_multi_output.py",
     "vendor/py-alpha-lib/py-binding/python/tests/test_factor_semantics.py",
     "tests/server/test_factor_calendar_window.py",
     "tests/server/test_nautilus_bridge_factor_stream.py",
@@ -691,7 +694,6 @@ LATEX_QUERY_TESTS = (*FACTOR_PLAN_TESTS,
     "tests/server/test_factor_evaluation_frozen_input.py",
     "tests/server/test_nautilus_strategy_family_replay.py")
 ALPHA_RUNTIME_TESTS = (*ALPHA_RUNTIME_TESTS, *LATEX_QUERY_TESTS,
-    "vendor/py-alpha-lib/py-binding/python/tests/test_batch_signal_term.py",
     "vendor/py-alpha-lib/py-binding/python/tests/test_batch_category_distance.py")
 for _path in (
     "tools/factors/FactorFamily.py", "tools/factors/Factors.py",
@@ -832,7 +834,7 @@ SIGNAL_ALIGNMENT_TESTS = (
     "tests/factors/test_source_imports.py",
     "tests/benchmarks/test_paper_factor_values.py",
     "vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_runtime.py",
-    "vendor/py-alpha-lib/py-binding/python/tests/test_batch_signal_term.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_batch.py",
     "vendor/py-alpha-lib/py-binding/python/tests/test_factor_signal_gap.py",
 )
 EXACT_PATH_TESTS["tools/factors/evaluation/signal_alignment.py"] = SIGNAL_ALIGNMENT_TESTS
@@ -872,7 +874,8 @@ EXACT_PATH_TESTS["tests/benchmarks/verify_native_celery_job.py"] = (
 )
 
 EXACT_PATH_TESTS["tests/benchmarks/bench_public_batch_signal_term.py"] = (
-    "vendor/py-alpha-lib/py-binding/python/tests/test_batch_signal_term.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_batch.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/factor/test_term_structure_batch.py",
     "tests/factors/test_factor_rust_bridge.py",
 )
 for _path in ("tests/server/test_nautilus_strategy_family_replay.py",
