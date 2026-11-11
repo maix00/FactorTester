@@ -62,7 +62,12 @@ MAX_REPLAY_BARS = 2_000_000
 MAX_ARTIFACT_BYTES = 512 * 1024 * 1024
 
 
-def _request(target_root: Path) -> CatalogLoadRequest:
+def _request(
+    target_root: Path,
+    *,
+    start_utc: str = START_UTC,
+    end_utc: str = END_UTC,
+) -> CatalogLoadRequest:
     manifest = json.loads((ROOT / "sources/Local/bundle.json").read_text(encoding="utf-8"))
     bundle = parse_bundle_manifest(manifest)
     member = next(item for item in bundle.members if item.id == "LocalCNFuturesContractMIN1")
@@ -78,10 +83,10 @@ def _request(target_root: Path) -> CatalogLoadRequest:
             CatalogStagingRequest(SIGNAL_PATHS, role="signal"),
             CatalogStagingRequest(PRODUCT_PATHS, role="execution"),
         ),
-        start_utc=START_UTC,
-        end_utc=END_UTC,
-        start_ns=_ns(START_UTC),
-        end_ns=_ns(END_UTC),
+        start_utc=start_utc,
+        end_utc=end_utc,
+        start_ns=_ns(start_utc),
+        end_ns=_ns(end_utc),
         target_root=target_root,
         max_input_bars=MAX_STAGE_BARS,
         signal_member_id=source_catalog.signal_member_id(),
@@ -278,7 +283,13 @@ def _instrument_products(catalogs, routes) -> dict[str, str]:
     return result
 
 
-def _execution_plan(strategy_ids: tuple[str, ...], mode: str):
+def _execution_plan(
+    strategy_ids: tuple[str, ...],
+    mode: str,
+    *,
+    start_utc: str = START_UTC,
+    end_utc: str = END_UTC,
+):
     # Size positions so the source instrument's own Nautilus max_quantity=50
     # remains the active native risk rule, rather than manufacturing rejects.
     capital = "10000000"
@@ -295,8 +306,8 @@ def _execution_plan(strategy_ids: tuple[str, ...], mode: str):
         "instrument_execution_policy": freeze_instrument_execution_policy(
             preset="basic",
         ).manifest(),
-        "start_utc": START_UTC,
-        "end_utc": END_UTC,
+        "start_utc": start_utc,
+        "end_utc": end_utc,
         "bar_end_timestamps": True,
         "execution_price_basis": "open",
         "execution_timing": "next_bar_open",
@@ -410,16 +421,27 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit-cases", type=int, default=61)
     parser.add_argument("--case-offset", type=int, default=0)
+    parser.add_argument("--start-utc", default=START_UTC)
+    parser.add_argument("--end-utc", default=END_UTC)
     args = parser.parse_args()
     if not 1 <= args.limit_cases <= 61:
         parser.error("--limit-cases must be in 1..61")
     if not 0 <= args.case_offset < 61:
         parser.error("--case-offset must be in 0..60")
+    try:
+        start_ns = _ns(args.start_utc)
+        end_ns = _ns(args.end_utc)
+    except (TypeError, ValueError, OverflowError) as exc:
+        parser.error(f"invalid UTC replay window: {exc}")
+    if start_ns >= end_ns:
+        parser.error("--start-utc must precede --end-utc")
     output: dict[str, object] = {}
     with tempfile.TemporaryDirectory(prefix="nautilus-443-tt-policy-", dir="/tmp") as raw:
         root = Path(raw)
         started = time.perf_counter()
-        catalogs = source_catalog.stage_catalogs(_request(root / "catalogs"))
+        catalogs = source_catalog.stage_catalogs(_request(
+            root / "catalogs", start_utc=args.start_utc, end_utc=args.end_utc,
+        ))
         stage_seconds = time.perf_counter() - started
         inputs, execution_inputs, routes, typed = _catalog_set_inputs(catalogs)
         products = tuple(sorted(inputs))
@@ -478,7 +500,10 @@ def main() -> None:
                     output_dir=report_dir,
                     max_bars=MAX_REPLAY_BARS,
                     max_total_bars=MAX_REPLAY_BARS,
-                    execution_plan=_execution_plan((strategy["strategy_id"],), mode),
+                    execution_plan=_execution_plan(
+                        (strategy["strategy_id"],), mode,
+                        start_utc=args.start_utc, end_utc=args.end_utc,
+                    ),
                     session_calendar=calendar,
                     batch_minutes=2_048,
                     inspect_outputs=True,
@@ -678,8 +703,8 @@ def main() -> None:
                 or not execution_ids <= physical_ids):
             raise AssertionError("fills did not target only the frozen physical contracts")
         output = {
-            "acceptance_scope": "full available LocalCNFutures T/TL causal MIN1 history; real listed contracts; diagnostic account/fees/factor; native Rust strategy and Nautilus matching",
-            "window_utc": [START_UTC, END_UTC],
+            "acceptance_scope": "requested LocalCNFutures T/TL causal MIN1 window; real listed contracts; diagnostic account/fees/factor; native Rust strategy and Nautilus matching",
+            "window_utc": [args.start_utc, args.end_utc],
             "continuous_products": [
                 {"series_ref": ref.series_ref, "bars": json.loads(
                     (Path(ref.catalog_dir) / "factor_tester_signal_catalog_receipt.json")

@@ -725,6 +725,12 @@ def test_retired_backtest_paths_select_runtime_and_history_guards():
     )
 
 
+def test_real_t_tl_policy_benchmark_selects_its_window_contract_test():
+    assert selector.select({
+        "tests/server/bench_nautilus_real_t_tl_policy_matrix.py"
+    }) == ("SCOPED", ["tests/server/test_nautilus_policy_benchmark.py"])
+
+
 def test_nautilus_fee_benchmark_edit_selects_fee_contract_tests():
     assert selector.select({"tests/benchmarks/bench_nautilus_historical_fees.py"}) == (
         "SCOPED", ["tests/server/test_nautilus_bridge_historical_fees.py"],
