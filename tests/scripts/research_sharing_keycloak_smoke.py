@@ -475,7 +475,7 @@ if __name__ == "__main__":
             [
                 str(APP / "node_modules/.bin/esbuild"),
                 str(
-                    ROOT / "tests/scripts/fixtures/research_sharing_keycloak_smoke.tsx"
+                    ROOT / "tests/scripts/research_sharing_keycloak_smoke.tsx"
                 ),
                 "--bundle",
                 "--format=iife",

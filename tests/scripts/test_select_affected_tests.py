@@ -743,6 +743,17 @@ def test_retired_backtest_frontend_fixtures_select_retirement_guard():
     )
 
 
+def test_retired_legacy_frontend_fixtures_select_frontend_retirement_guard():
+    assert selector.select(set(selector.LEGACY_FRONTEND_FIXTURE_PATHS)) == (
+        "SCOPED", ["tests/server/test_legacy_frontend_retirement.py"],
+    )
+    assert selector.select({
+        "tests/scripts/research_sharing_keycloak_smoke.py",
+        "tests/scripts/research_sharing_keycloak_smoke.tsx",
+        "tests/scripts/fixtures/research_sharing_keycloak_smoke.tsx",
+    }) == ("SCOPED", ["tests/scripts/test_research_sharing_smoke_fixture.py"])
+
+
 def test_real_t_tl_policy_benchmark_selects_its_window_contract_test():
     assert selector.select({
         "tests/server/bench_nautilus_real_t_tl_policy_matrix.py"

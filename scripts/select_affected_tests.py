@@ -41,9 +41,54 @@ IMPACT = {
     "js": ("js", "server", "release"),
 }
 LEAF_TEST_MODULES = {"calc", "catalog", "group", "scripts", "release"}
+LEGACY_FRONTEND_FIXTURE_PATHS = tuple(
+    f"tests/scripts/fixtures/{name}"
+    for name in (
+        "configuration_group_surface.js",
+        "factor_family_picker.js",
+        "help_popover.js",
+        "ic_configuration_group_form.js",
+        "ic_configuration_group_model.js",
+        "ic_result_charts.js",
+        "ic_result_model.js",
+        "ic_result_view.js",
+        "job_custom_analysis_tabs.js",
+        "job_detail_tabs.js",
+        "job_input_detail.js",
+        "multi_select_filter.js",
+        "product_categories_async.js",
+        "product_detail_fields_first_paint.js",
+        "product_detail_groups_lazy.js",
+        "product_group_detail_first_paint.js",
+        "report_entry_first_paint.js",
+        "report_entry_real_source_first_paint.js",
+        "strategy_editor_scope.js",
+        "strategy_list.js",
+        "template_actions_ic_group.js",
+        "test_input_state.js",
+        "test_mount_adapter_contract.js",
+        "test_run_fields.js",
+        "test_run_input_panel.js",
+        "test_setting_chips.js",
+        "test_setting_chips_integration.js",
+        "test_setting_control_contract.js",
+        "test_settings_mounts.js",
+        "test_source_upload.js",
+        "test_temporary_template_state.js",
+    )
+)
 # Precise ownership mappings for modules that previously expanded to most of
 # the repository. Add the directly affected tests here when a domain changes.
 EXACT_PATH_TESTS = {
+    "tests/scripts/research_sharing_keycloak_smoke.py": (
+        "tests/scripts/test_research_sharing_smoke_fixture.py",
+    ),
+    "tests/scripts/research_sharing_keycloak_smoke.tsx": (
+        "tests/scripts/test_research_sharing_smoke_fixture.py",
+    ),
+    "tests/scripts/fixtures/research_sharing_keycloak_smoke.tsx": (
+        "tests/scripts/test_research_sharing_smoke_fixture.py",
+    ),
     "tools/testers/settings/json_schema.py": ("tests/server/test_configuration_editor_schema.py",),
     "server/manager/services/test_authoring.py": (
         "tests/server/test_configuration_editor_schema.py",
@@ -1201,6 +1246,8 @@ for _path in (
     "tests/scripts/fixtures/backtest_results/strategy_selection.js",
 ):
     EXACT_PATH_TESTS[_path] = ("tests/server/test_backtest_retirement.py",)
+for _path in LEGACY_FRONTEND_FIXTURE_PATHS:
+    EXACT_PATH_TESTS[_path] = ("tests/server/test_legacy_frontend_retirement.py",)
 for _path in (
     "tests/calc/test_3b_ic_returns.py",
     "tests/calc/test_3c_ic_excel.py",
