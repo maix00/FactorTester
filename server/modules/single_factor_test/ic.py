@@ -792,8 +792,6 @@ def _run_ic_compute_to_sink(
          ic_decay_lags, rolling_window, ic_lags, primary_ic_lag,
          forward_horizons, primary_horizons) = prepared
 
-        tester.sync_signal_index = None
-        tester.sync_signal_index_replaced = None
         _token = _active_tester.set(tester)
 
         param_items = list(ic_param_map.items())

@@ -77,7 +77,7 @@ class _BundleSignalFamily(FactorFamily):
         return ColumnRef(_bundle_column()).rolling(2).semantics(min_periods=1).mean()
 
 
-def test_factor_tester_sends_single_auto_frequency_root_through_alpha_batch(
+def test_evaluation_session_sends_single_auto_frequency_root_through_alpha_batch(
     monkeypatch,
 ):
     from tools.factors.FactorTester import FactorTester
@@ -101,7 +101,7 @@ def test_factor_tester_sends_single_auto_frequency_root_through_alpha_batch(
     assert calls[0][1]["products"] == {product}
 
 
-def test_factor_tester_batches_roots_with_the_same_inferred_frequency(
+def test_evaluation_session_batches_roots_with_the_same_inferred_frequency(
     monkeypatch,
 ):
     from tools.factors.FactorTester import FactorTester
@@ -123,7 +123,7 @@ def test_factor_tester_batches_roots_with_the_same_inferred_frequency(
     assert calls[0][1]["freq"] is DataFreq.MIN1
 
 
-def test_factor_tester_rejects_arbitrary_legacy_factor_like_objects():
+def test_evaluation_session_rejects_arbitrary_factor_like_objects():
     from tools.factors.FactorTester import FactorTester
 
     tester = FactorTester(products=[_Product()], alias="unsupported-like-object")
@@ -133,7 +133,7 @@ def test_factor_tester_rejects_arbitrary_legacy_factor_like_objects():
         tester.calc_factor([fake])
 
 
-def test_factor_tester_auto_frequency_path_executes_through_alpha_rust_plan(
+def test_evaluation_session_auto_frequency_path_executes_through_alpha_rust_plan(
     monkeypatch,
 ):
     from tools.factors.FactorTester import FactorTester, _active_tester

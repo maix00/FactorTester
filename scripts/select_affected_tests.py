@@ -630,7 +630,7 @@ ALPHA_RUNTIME_TESTS = (*ALPHA_RUNTIME_TESTS, *LATEX_QUERY_TESTS,
 for _path in (
     "tools/factors/FactorFamily.py", "tools/factors/Factors.py",
     "tools/factors/FactorRunResult.py", "tools/factors/FactorTester.py",
-    "tools/factors/factor_tester_tasks.py", "tools/factors/evaluation/batch.py",
+    "tools/factors/evaluation/batch.py",
     "tools/factors/tester_calc/single_factor_test/ic.py",
     "server/modules/single_factor_test/ic.py", "server/modules/single_factor_test/evaluation.py",
     "tools/factors/host/presentation.py", "tools/factors/host/expression.py",
@@ -1033,24 +1033,35 @@ EXACT_PATH_TESTS["tests/benchmarks/bench_nautilus_roll_adjustment_parity.py"] = 
 # Keep the Alpha batch migration on its direct contracts. The generic factor
 # impact set includes unrelated server modules,
 # which makes small migration commits needlessly expensive to verify.
-FACTOR_BATCH_DISPATCH_TESTS = (
-    "tests/factors/test_factor_tester_batch_dispatch.py",
+FACTOR_EVALUATION_TESTS = (
+    "tests/factors/test_factor_evaluation_batch.py",
     "tests/factors/test_precomputed_factor_artifact.py",
     "tests/factors/test_factor_source_frequency.py",
     "tests/factors/test_alpha_intermediate_queries.py",
-    "tests/factors/test_factor_tester_dispatch.py",
+    "tests/factors/test_factor_evaluation_session.py",
 )
 for _path in (
     "tools/factors/FactorTester.py",
-    "tools/factors/factor_tester_tasks.py",
 ):
-    EXACT_PATH_TESTS[_path] = FACTOR_BATCH_DISPATCH_TESTS
+    EXACT_PATH_TESTS[_path] = FACTOR_EVALUATION_TESTS
+EXACT_PATH_TESTS["tools/factors/factor_tester_tasks.py"] = FACTOR_EVALUATION_TESTS
+EXACT_PATH_TESTS["tools/factors/factor_tester_state.py"] = FACTOR_EVALUATION_TESTS
+EXACT_PATH_TESTS["tests/factors/test_factor_tester_dispatch.py"] = (
+    "tests/factors/test_factor_evaluation_session.py",
+)
+EXACT_PATH_TESTS["tests/factors/test_factor_tester_batch_dispatch.py"] = (
+    "tests/factors/test_factor_evaluation_batch.py",
+)
+EXACT_PATH_TESTS["server/modules/single_factor_test/ic.py"] = (
+    "tests/factors/test_ic_batch_evaluation.py",
+    "tests/factors/test_factor_evaluation_session.py",
+)
 EXACT_PATH_TESTS["tools/factors/PrecomputedFactorArtifact.py"] = (
     "tests/factors/test_precomputed_factor_artifact.py",
-    "tests/factors/test_factor_tester_batch_dispatch.py",
+    "tests/factors/test_factor_evaluation_batch.py",
 )
 EXACT_PATH_TESTS["tools/factors/Factors.py"] = (
-    "tests/factors/test_factor_tester_batch_dispatch.py",
+    "tests/factors/test_factor_evaluation_batch.py",
     "tests/factors/test_factor_source_frequency.py",
     "tests/factors/test_alpha_intermediate_queries.py",
     "tests/factors/test_bundle_data_column_refs.py",
@@ -1059,7 +1070,7 @@ EXACT_PATH_TESTS["tools/factors/Factors.py"] = (
     "tests/server/test_factor_evaluation_frozen_input.py",
 )
 EXACT_PATH_TESTS["server/modules/single_factor_test/evaluation.py"] = (
-    "tests/factors/test_factor_tester_batch_dispatch.py",
+    "tests/factors/test_factor_evaluation_batch.py",
     "tests/factors/test_alpha_intermediate_queries.py",
     "tests/server/test_factor_series_nested_layers.py",
     "tests/server/test_factor_evaluation_frozen_input.py",
@@ -1070,7 +1081,7 @@ EXACT_PATH_TESTS[
 # The deleted registry has no runtime consumers; retain a narrow guard so it
 # cannot quietly return as an unused branch of the old framework.
 EXACT_PATH_TESTS["tools/factors/backtest_progress.py"] = (
-    "tests/factors/test_factor_tester_dispatch.py",
+    "tests/factors/test_factor_evaluation_session.py",
 )
 
 if __name__ == "__main__":

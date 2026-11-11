@@ -1,18 +1,10 @@
-"""FactorTesterState -- the actual per-session state a FactorTester page
-object carries (products/factors/results cache, time range, group-calendar
-settings, product-selection metadata). Pulled out of FactorTester itself so
-FactorTester can become a thin task-dispatch wrapper (see
-tools/factors/factor_tester_tasks.py) -- this class has no behavior of its
-own, just the data.
-"""
+"""State owned by a page- or run-scoped factor-evaluation session."""
 
 from __future__ import annotations
 
 import logging
 import threading
 from typing import TYPE_CHECKING, Any, Optional
-
-from tools.data.types import DataFreq
 
 if TYPE_CHECKING:
     from server.identity.principal import Principal
@@ -29,33 +21,25 @@ class FactorTesterState:
         alias: Optional[str] = None,
         start_dt: Optional["DataTime"] = None,
         end_dt: Optional["DataTime"] = None,
-        group_calendar_freq: Optional[Any] = None,
         user: Optional["Principal"] = None,
     ) -> None:
         self.alias = alias
         self.user = user
-        self.logger = logging.getLogger("factortester.factor_tester")
-
         self.products: set["Product"] = set(products)
-        self.all_products: set["Product"] = set(products)
-        self.group_calendar_freq = DataFreq(group_calendar_freq or DataFreq.MIN1)
         self.selected_paths: list = []
-        self.sift_product_by_empty_data_bool = False
         self.factors: list["Factor"] = []
-        self.sync_signal_index = None
-        self.sync_signal_index_replaced = None
-        self._sync_lock = threading.Lock()
         self.results: dict["Factor", "FactorRunResult"] = {}
         self._results_lock = threading.RLock()
-        self.last_group_factor: Optional["Factor"] = None
 
         self.start_dt: Optional["DataTime"] = None
         self.end_dt: Optional["DataTime"] = None
         self.start_date: Any = None
         self.end_date: Any = None
         if start_dt is not None and end_dt is not None:
-            from tools.factors.factor_tester_tasks import update_time_range
-            update_time_range(self, start_dt, end_dt)
+            self.start_dt = start_dt
+            self.end_dt = end_dt
+            self.start_date = start_dt.ts
+            self.end_date = end_dt.ts
 
         # Product-path-selection metadata, set post-construction by
         # factor_tester_runtime.create_factor_tester_for_run -- not used by
@@ -69,7 +53,7 @@ class FactorTesterState:
         self.product_selection = None
         self._page_uuid = None
 
-        self.logger.info(
+        logging.getLogger("traderesearch.factor_evaluation").info(
             "factor_tester_initialized",
             extra={"tester_alias": self.alias, "product_count": len(self.products)},
         )
