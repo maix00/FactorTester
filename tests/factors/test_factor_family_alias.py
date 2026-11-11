@@ -39,6 +39,38 @@ class _ConstantFactorParamFamily(FactorFamily):
         return ColumnRef(DataColumn.CLOSE) > threshold
 
 
+def test_factor_family_rejects_legacy_func_params_implementation() -> None:
+    class LegacyFunctionFamily(FactorFamily):
+        params = []
+
+        @staticmethod
+        def func(_data):
+            return _data
+
+    with pytest.raises(ValueError, match=r"legacy func\(\)/params factors are unsupported"):
+        LegacyFunctionFamily()
+
+
+def test_factor_family_rejects_missing_or_invalid_alpha_expression() -> None:
+    class MissingExpressionFamily(FactorFamily):
+        pass
+
+    class InvalidExpressionFamily(FactorFamily):
+        @staticmethod
+        def factor_expr():
+            return object()
+
+    class LegacyExpressionAttributeFamily(FactorFamily):
+        expression = ColumnRef(DataColumn.CLOSE)
+
+    with pytest.raises(ValueError, match="must define an Alpha FactorExpr"):
+        MissingExpressionFamily()
+    with pytest.raises(TypeError, match="factor expression must be an Alpha FactorExpr"):
+        InvalidExpressionFamily()
+    with pytest.raises(ValueError, match="must define an Alpha FactorExpr"):
+        LegacyExpressionAttributeFamily()
+
+
 def test_factor_family_parses_alias_and_creates_one_off_factor() -> None:
     family = _AliasFamily()
     alias = f"{family.alias}|AliasWindow:2m|$F:1m|$Rev"

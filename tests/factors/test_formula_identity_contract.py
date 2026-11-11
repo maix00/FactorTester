@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from tools.data.types import UniqueNameObject
+from tools.data.types import DataColumn, UniqueNameObject
 from tools.data.types.object_choices import frozen_object_choice
 from tools.data.types.object_identity import unique_frozen_identities
-from tools.factors.host.authoring import ConstExpr
+from tools.factors.host.authoring import ColumnRef, ConstExpr
 from tools.factors.factor_set import FactorSet
 from tools.factors.factor_set_identity import freeze_factor_set_identity
 from tools.factors.FactorFamily import FactorFamily
@@ -107,7 +107,11 @@ def test_factor_family_uses_its_formula_ref_as_unique_name() -> None:
         family_formula_fingerprint="a" * 64,
     )
 
-    family = FactorFamily(alias="Momentum", frozen_identity=frozen)
+    family = FactorFamily(
+        alias="Momentum",
+        expr=ColumnRef(DataColumn.CLOSE),
+        frozen_identity=frozen,
+    )
 
     assert family.name == frozen["ref"]
     assert family.alias == frozen["alias"]

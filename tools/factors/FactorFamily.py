@@ -133,12 +133,25 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         )
         
         if not hasattr(instance, '_initialized'):
-            _expr = expr if expr is not None else getattr(cls, 'expression', None)
+            _expr = expr
             # 声明式因子：expression 类属性未设置时，尝试调用 factor_expr() 静态方法
             _from_factor_expr = False
             if _expr is None and hasattr(cls, 'factor_expr'):
                 _expr = getattr(cls, 'factor_expr')()
                 _from_factor_expr = True
+            if _expr is None:
+                if hasattr(cls, 'factor_expr'):
+                    # 有 factor_expr 但返回了 None — 这不应该发生
+                    raise ValueError(f"{cls.__name__}.factor_expr() 返回了 None")
+                raise ValueError(
+                    f"{cls.__name__} must define an Alpha FactorExpr via "
+                    "factor_expr() or expr=; legacy func()/params factors are unsupported"
+                )
+            if not isinstance(_expr, FactorExpr):
+                raise TypeError(
+                    f"{cls.__name__} factor expression must be an Alpha FactorExpr, "
+                    f"got {type(_expr).__module__}.{type(_expr).__name__}"
+                )
 
             # 声明式因子自动剥离 factor_expr() 最外层自然 neg，并将 $Rev 默认值设为 1
             # 处理两种情况：
@@ -174,12 +187,6 @@ class FactorFamily(UniqueNameObject, FactorExpr):
             _math = math_expr if math_expr is not None else getattr(cls, 'math_expr', None)
             _extra = extra_params if extra_params is not None else getattr(cls, 'extra_params', None)
             _signal_freq = signal_freq if signal_freq is not None else getattr(cls, 'signal_freq', '1d')
-
-            if _expr is None:
-                if hasattr(cls, 'factor_expr'):
-                    # 有 factor_expr 但返回了 None — 这不应该发生
-                    raise ValueError(f"{cls.__name__}.factor_expr() 返回了 None")
-                # 否则：旧式因子，手动实现 func()/params，不需要 expr，允许继续
 
             # 声明式因子：从表达式树自动收集参数（避免子类重复声明 params 列表）
             if _from_factor_expr:
@@ -430,25 +437,22 @@ class FactorFamily(UniqueNameObject, FactorExpr):
             }
 
             # 解析表达式树：将 ParamRef 替换为实际值 → func_expr（纯因子逻辑，不含对齐）
-            if self._expr is not None:
-                func_expr = self.resolve(self._expr, param_values=param_values, caller=self)
-                if not func_expr._is_intermediate:
-                    func_expr = func_expr.as_intermediate()
-                bp = getattr(self, 'basepoint', 'last')
-                dbp = getattr(self, 'daily_basepoint', None)
-                ess = getattr(self, 'end_session_skip', False)
-                esg = getattr(self, 'end_session_gap', pd.Timedelta('3hours'))
-                resolved_expr = SignalAlign(
-                    operand=func_expr,
-                    signal_freq=signal_freq if signal_freq is not None else '1d',
-                    basepoint=bp, daily_basepoint=dbp,
-                    end_session_skip=ess, end_session_gap=esg,
-                )
-                if is_reversed:
-                    resolved_expr = CompositeExprAdapter('neg', resolved_expr)
-                    func_expr = CompositeExprAdapter('neg', func_expr)
-            else:
-                continue
+            func_expr = self.resolve(self._expr, param_values=param_values, caller=self)
+            if not func_expr._is_intermediate:
+                func_expr = func_expr.as_intermediate()
+            bp = getattr(self, 'basepoint', 'last')
+            dbp = getattr(self, 'daily_basepoint', None)
+            ess = getattr(self, 'end_session_skip', False)
+            esg = getattr(self, 'end_session_gap', pd.Timedelta('3hours'))
+            resolved_expr = SignalAlign(
+                operand=func_expr,
+                signal_freq=signal_freq if signal_freq is not None else '1d',
+                basepoint=bp, daily_basepoint=dbp,
+                end_session_skip=ess, end_session_gap=esg,
+            )
+            if is_reversed:
+                resolved_expr = CompositeExprAdapter('neg', resolved_expr)
+                func_expr = CompositeExprAdapter('neg', func_expr)
 
             factor = Factor(
                 expr=resolved_expr,
