@@ -123,7 +123,7 @@ def build_backtest_engine(
         )
 
     from nautilus_trader.backtest import BacktestEngine
-    from nautilus_trader.config import BacktestEngineConfig, DataEngineConfig
+    from nautilus_trader.config import BacktestEngineConfig, DataEngineConfig, LoggerConfig
     from nautilus_trader.execution import (
         BestPriceFillModel,
         CappedOptionFeeModel,
@@ -180,6 +180,7 @@ def build_backtest_engine(
         trader_id=TraderId.from_str(trader_id),
         exec_engine=execution_config,
         bypass_logging=bool(bypass_logging),
+        logging=LoggerConfig(bypass_logging=bool(bypass_logging)),
         # Keep internally aggregated continuous Bars aligned to actual source
         # events across trading-session gaps.
         data_engine=DataEngineConfig(time_bars_build_with_no_updates=False),

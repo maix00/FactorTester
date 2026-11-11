@@ -99,6 +99,7 @@ def _install_nautilus_fakes(monkeypatch):
     config = ModuleType("nautilus_trader.config")
     config.BacktestEngineConfig = lambda **kwargs: kwargs
     config.DataEngineConfig = lambda **kwargs: kwargs
+    config.LoggerConfig = lambda **kwargs: SimpleNamespace(**kwargs)
     execution = ModuleType("nautilus_trader.execution")
     execution.ExecutionEngineConfig = lambda **kwargs: kwargs
     execution_names = (
@@ -189,6 +190,7 @@ def test_factory_bypasses_noisy_native_logs_only_when_requested(monkeypatch):
     )
 
     assert engine.config["bypass_logging"] is True
+    assert engine.config["logging"].bypass_logging is True
 
 
 def test_factory_registers_duplicate_instrument_only_once(monkeypatch):

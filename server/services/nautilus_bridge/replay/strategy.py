@@ -32,7 +32,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     from nautilus_trader import _libnautilus as native
     attach_factor_family = native.attach_factor_family
     from nautilus_trader.backtest import BacktestEngine
-    from nautilus_trader.config import BacktestEngineConfig, DataEngineConfig
+    from nautilus_trader.config import BacktestEngineConfig, DataEngineConfig, LoggerConfig
     from nautilus_trader.execution import MakerTakerFeeModel
     from nautilus_trader.model import AccountType,Currency,Money,OmsType,TraderId,Venue
     if not strategies:raise ValueError('at least one native strategy is required')
@@ -365,6 +365,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             # not invent bars during gaps in its source catalog.
             data_engine=DataEngineConfig(time_bars_build_with_no_updates=False),
             bypass_logging=bypass_engine_logging,
+            logging=LoggerConfig(bypass_logging=bypass_engine_logging),
         ))
         result_venue=Venue('CFFEX')
         result.add_venue(venue=result_venue,oms_type=OmsType.HEDGING if len(strategies)>1 else OmsType.NETTING,
