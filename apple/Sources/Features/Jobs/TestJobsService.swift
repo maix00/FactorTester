@@ -616,7 +616,6 @@ final class TestJobsService {
             ("run_spec_hash", "run_spec_hash（RunSpec 哈希）", value["run_spec_hash"] as? String ?? ""),
             ("job_spec_hash", "job_spec_hash（JobSpec 哈希）", value["job_spec_hash"] as? String ?? ""),
             ("execution_mode", "execution_mode（执行模式）", stringValue(value["execution_mode"])),
-            ("step_mode", "step_mode（Step 模式）", stringValue(value["step_mode"])),
             ("error", "error（错误）", errorValue(value["error"]))
         ]
         var rows = known.map {

@@ -10,12 +10,8 @@ def build_run_request(
     *,
     analyses: tuple[str, ...],
     retain_full: bool,
-    step_mode: bool,
     configuration_snapshot_id: str,
     configuration_snapshot_revision: int | None,
-    flow_profile: bool,
-    flow_profile_min_ms: float,
-    margin_execution_profile: bool,
     profile_factor_worktree: Path | None,
     factor_set_refs: tuple[str, ...],
     strategy_spec_paths: tuple[Path, ...],
@@ -40,20 +36,12 @@ def build_run_request(
     request: dict[str, Any] = {
         "analyses": list(analyses),
         "retention_mode": "full" if retain_full else "summary",
-        "step_mode": step_mode,
     }
     if configuration_snapshot_id:
         request.update({
             "configuration_snapshot_id": configuration_snapshot_id,
             "configuration_snapshot_revision": configuration_snapshot_revision,
         })
-    if flow_profile:
-        request["performance_profile"] = {
-            "kind": "cumulative_flow",
-            "min_total_ms": flow_profile_min_ms,
-        }
-    if margin_execution_profile:
-        request["margin_execution_profile"] = {"kind": "cumulative"}
     if profile_factor_worktree is not None:
         request["transient_factor_sources"] = load_factor_sources(
             profile_factor_worktree

@@ -542,29 +542,6 @@ def _requested_run_service_port() -> int | None:
     type=click.IntRange(min=1),
 )
 @click.option(
-    "--step",
-    "step_mode",
-    is_flag=True,
-    help="预览逐 flow backtest 模式。",
-)
-@click.option(
-    "--flow-profile",
-    is_flag=True,
-    help="启用可插拔的累计 Flow 计时；不改变 RunSpec 身份。",
-)
-@click.option(
-    "--flow-profile-min-ms",
-    type=click.FloatRange(min=0),
-    default=1000.0,
-    show_default=True,
-    help="仅报告累计耗时达到该阈值的 Flow。",
-)
-@click.option(
-    "--margin-execution-profile",
-    is_flag=True,
-    help="启用可插拔的保证金检查计数与阶段计时。",
-)
-@click.option(
     "--profile-factor-worktree",
     type=click.Path(exists=True, file_okay=False, path_type=Path),
     help=(
@@ -603,10 +580,6 @@ def run_preview(
     output_requests: tuple[str, ...],
     configuration_snapshot_id: str,
     configuration_snapshot_revision: int | None,
-    step_mode: bool,
-    flow_profile: bool,
-    flow_profile_min_ms: float,
-    margin_execution_profile: bool,
     profile_factor_worktree: Path | None,
     factor_set_refs: tuple[str, ...],
     release_profile: Path | None,
@@ -619,12 +592,8 @@ def run_preview(
     preview_kwargs = build_run_request(
         analyses=analyses,
         retain_full=retain_full,
-        step_mode=step_mode,
         configuration_snapshot_id=configuration_snapshot_id,
         configuration_snapshot_revision=configuration_snapshot_revision,
-        flow_profile=flow_profile,
-        flow_profile_min_ms=flow_profile_min_ms,
-        margin_execution_profile=margin_execution_profile,
         profile_factor_worktree=profile_factor_worktree,
         factor_set_refs=factor_set_refs,
         strategy_spec_paths=strategy_spec_paths,
@@ -656,24 +625,6 @@ def run_preview(
 @click.option(
     "--configuration-snapshot-revision",
     type=click.IntRange(min=1),
-)
-@click.option("--step", "step_mode", is_flag=True, help="逐 flow 暂停，仅支持单个 backtest。")
-@click.option(
-    "--flow-profile",
-    is_flag=True,
-    help="启用可插拔的累计 Flow 计时；不改变 RunSpec 身份。",
-)
-@click.option(
-    "--flow-profile-min-ms",
-    type=click.FloatRange(min=0),
-    default=1000.0,
-    show_default=True,
-    help="仅报告累计耗时达到该阈值的 Flow。",
-)
-@click.option(
-    "--margin-execution-profile",
-    is_flag=True,
-    help="启用可插拔的保证金检查计数与阶段计时。",
 )
 @click.option(
     "--profile-factor-worktree",
@@ -746,10 +697,6 @@ def run_submit(
     output_requests: tuple[str, ...],
     configuration_snapshot_id: str,
     configuration_snapshot_revision: int | None,
-    step_mode: bool,
-    flow_profile: bool,
-    flow_profile_min_ms: float,
-    margin_execution_profile: bool,
     sample_use_file: Path | None,
     report_profile_id: str,
     report_workspace_id: str,
@@ -814,12 +761,8 @@ def run_submit(
     submit_kwargs = build_run_request(
         analyses=analyses,
         retain_full=retain_full,
-        step_mode=step_mode,
         configuration_snapshot_id=configuration_snapshot_id,
         configuration_snapshot_revision=configuration_snapshot_revision,
-        flow_profile=flow_profile,
-        flow_profile_min_ms=flow_profile_min_ms,
-        margin_execution_profile=margin_execution_profile,
         profile_factor_worktree=profile_factor_worktree,
         factor_set_refs=factor_set_refs,
         strategy_spec_paths=strategy_spec_paths,
@@ -1198,44 +1141,9 @@ def job_cancel(job_id: str) -> None:
 
 @job.command("retry")
 @click.argument("job_id")
-@click.option(
-    "--flow-profile",
-    is_flag=True,
-    help="在新 JobAttempt 中启用累计 Flow 计时。",
-)
-@click.option(
-    "--flow-profile-min-ms",
-    type=click.FloatRange(min=0),
-    default=1000.0,
-    show_default=True,
-)
-@click.option(
-    "--margin-execution-profile",
-    is_flag=True,
-    help="在新 JobAttempt 中启用保证金检查计数与阶段计时。",
-)
 @friendly_errors
-def job_retry(
-    job_id: str,
-    flow_profile: bool,
-    flow_profile_min_ms: float,
-    margin_execution_profile: bool,
-) -> None:
-    performance_profile = (
-        {
-            "kind": "cumulative_flow",
-            "min_total_ms": flow_profile_min_ms,
-        }
-        if flow_profile
-        else None
-    )
-    click.echo(_json(client_from_config().retry_job(
-        job_id,
-        performance_profile=performance_profile,
-        margin_execution_profile=(
-            {"kind": "cumulative"} if margin_execution_profile else None
-        ),
-    )))
+def job_retry(job_id: str) -> None:
+    click.echo(_json(client_from_config().retry_job(job_id)))
 
 
 @job.command("approve")

@@ -19,13 +19,7 @@ const manifest = {run_fields: [
     value_descriptor: {editor: "service_port"},
   },
   {key: "retention_mode", default: "summary", request_location: "body", placement: "run_options", value_descriptor: {editor: "select"}},
-  {key: "step_mode", default: false, request_location: "body", placement: "run_options", value_descriptor: {editor: "boolean"}},
   {key: "output_requests", default: [], request_location: "body", placement: "outputs", value_descriptor: {editor: "artifact_output_picker"}},
-  {
-    key: "performance_profile", default: false, request_location: "body",
-    placement: "advanced_run_options", value_descriptor: {editor: "boolean"},
-    enabled_payload: {kind: "cumulative_flow", min_total_ms: 1000},
-  },
 ]};
 
 const state = {
@@ -35,26 +29,21 @@ const state = {
 };
 assert.deepEqual(state.runValues, {
   task_name: "", acting_profile_ref: "", service_port: "",
-  retention_mode: "summary", step_mode: false,
-  performance_profile: false,
+  retention_mode: "summary",
 });
 assert.deepEqual(FTTestRunFields.requestBody(state), {
   task_name: "",
   acting_profile_ref: "",
   retention_mode: "summary",
-  step_mode: false,
   output_requests: ["ic_series", "ic_statistics"],
 });
 
 state.runValues.retention_mode = "full";
-state.runValues.performance_profile = true;
 assert.deepEqual(FTTestRunFields.requestBody(state), {
   task_name: "",
   acting_profile_ref: "",
   retention_mode: "full",
-  step_mode: false,
   output_requests: ["ic_series", "ic_statistics"],
-  performance_profile: {kind: "cumulative_flow", min_total_ms: 1000},
 });
 assert.equal(
   FTTestRunFields.field(manifest, "service_port").freeze_target,
@@ -62,6 +51,6 @@ assert.equal(
 );
 assert.deepEqual(
   FTTestRunFields.forPlacement(manifest, "run_options").map(item => item.key),
-  ["retention_mode", "step_mode"],
+  ["retention_mode"],
 );
 console.log("ok");

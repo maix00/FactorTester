@@ -15,9 +15,6 @@ class RunsClientMixin(ClientMixinBase):
         *,
         analyses: list[str],
         retention_mode: str = "summary",
-        step_mode: bool = False,
-        performance_profile: dict[str, Any] | None = None,
-        margin_execution_profile: dict[str, Any] | None = None,
         output_requests: list[str] | None = None,
         sample_use: dict[str, Any] | None = None,
         report_binding: dict[str, Any] | None = None,
@@ -35,9 +32,6 @@ class RunsClientMixin(ClientMixinBase):
             configuration_revision,
             analyses=analyses,
             retention_mode=retention_mode,
-            step_mode=step_mode,
-            performance_profile=performance_profile,
-            margin_execution_profile=margin_execution_profile,
             output_requests=output_requests,
             transient_factor_sources=transient_factor_sources,
             strategy_specs=strategy_specs,
@@ -65,9 +59,6 @@ class RunsClientMixin(ClientMixinBase):
         *,
         analyses: list[str],
         retention_mode: str,
-        step_mode: bool,
-        performance_profile: dict[str, Any] | None,
-        margin_execution_profile: dict[str, Any] | None,
         output_requests: list[str] | None,
         transient_factor_sources: list[dict[str, Any]] | None,
         strategy_specs: list[dict[str, Any]] | None,
@@ -81,14 +72,9 @@ class RunsClientMixin(ClientMixinBase):
             "workspace_id": workspace_id,
             "analyses": analyses,
             "retention_mode": retention_mode,
-            "step_mode": bool(step_mode),
         }
         if output_requests:
             payload["output_requests"] = list(output_requests)
-        if performance_profile is not None:
-            payload["performance_profile"] = dict(performance_profile)
-        if margin_execution_profile is not None:
-            payload["margin_execution_profile"] = dict(margin_execution_profile)
         if configuration_snapshot_id:
             payload["configuration_snapshot_id"] = configuration_snapshot_id
             payload["configuration_snapshot_revision"] = (
@@ -117,9 +103,6 @@ class RunsClientMixin(ClientMixinBase):
         *,
         analyses: list[str],
         retention_mode: str = "summary",
-        step_mode: bool = False,
-        performance_profile: dict[str, Any] | None = None,
-        margin_execution_profile: dict[str, Any] | None = None,
         output_requests: list[str] | None = None,
         transient_factor_sources: list[dict[str, Any]] | None = None,
         strategy_specs: list[dict[str, Any]] | None = None,
@@ -136,9 +119,6 @@ class RunsClientMixin(ClientMixinBase):
             configuration_revision,
             analyses=analyses,
             retention_mode=retention_mode,
-            step_mode=step_mode,
-            performance_profile=performance_profile,
-            margin_execution_profile=margin_execution_profile,
             output_requests=output_requests,
             transient_factor_sources=transient_factor_sources,
             strategy_specs=strategy_specs,

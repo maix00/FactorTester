@@ -100,7 +100,6 @@ def fake_server() -> Iterator[str]:
             "configuration_revision": 1,
             "analyses": ["ic"],
             "retention_mode": "summary",
-            "step_mode": False,
             "run_input_dependencies": [{
                 "path": "run-configs/options.json",
                 "content": "{}\n",
@@ -117,7 +116,6 @@ def fake_server() -> Iterator[str]:
             configuration_fingerprint="b" * 64,
             analyses=["ic"],
             retention_mode="summary",
-            step_mode=False,
         )
 
     @app.post("/api/external-factor-artifacts/validate")

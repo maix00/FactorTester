@@ -11422,23 +11422,6 @@
         }
       }
     },
-    "step_mode（Step 模式）" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "step_mode (Step mode)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "step_mode（Step 模式）"
-          }
-        }
-      }
-    },
     "submitted_at（提交时间，兼容字段）" : {
       "extractionState" : "manual",
       "localizations" : {

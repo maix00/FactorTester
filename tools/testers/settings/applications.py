@@ -38,7 +38,7 @@ MARKET_DATA_SELECTION_KEYS = ("data_source", "frequency")
 
 
 def register_run_fields(
-    app: ApplicationSettings, *, backtest: bool, output_picker: bool = True,
+    app: ApplicationSettings, *, output_picker: bool = True,
 ) -> None:
     """Register per-run controls separately from reusable configuration fields."""
     app.register_manifest_extension(
@@ -117,32 +117,12 @@ def register_run_fields(
         ),
         help_text="摘要模式按已选生成物保留必要结果；完整模式保留可供后续诊断的运行明细",
     ))
-    if backtest:
-        app.register_run_field(RunFieldDefinition(
-            "step_mode", "逐步运行", "boolean", False, "body",
-            "run_spec.step_mode", "run_options", order=30,
-            help_text="逐个 flow 暂停并输出审计字段；仅支持单个回测分析",
-        ))
     if output_picker:
         app.register_run_field(RunFieldDefinition(
             "output_requests", "结果与生成物", "artifact_output_picker", [], "body",
             "run_spec.output_requests", "outputs", template_policy="include", order=40,
             help_text="提交前选择的输出会冻结进 RunSpec，也可在任务完成后继续生成",
         ))
-    if not backtest:
-        return
-    app.register_run_field(RunFieldDefinition(
-        "performance_profile", "累计性能剖析", "boolean", False, "body",
-        "job.job_spec.performance_profile", "advanced_run_options", order=50,
-        help_text="按 flow 累计耗时并在运行结束时输出热点；默认关闭",
-        enabled_payload={"kind": "cumulative_flow", "min_total_ms": 1000.0},
-    ))
-    app.register_run_field(RunFieldDefinition(
-        "margin_execution_profile", "保证金执行剖析", "boolean", False, "body",
-        "job.job_spec.margin_execution_profile", "advanced_run_options", order=60,
-        help_text="累计保证金预算检查、订单与组合投影耗时；默认关闭",
-        enabled_payload={"kind": "cumulative", "min_total_ms": 0.0},
-    ))
 
 
 def register_factor_execution_base(
@@ -434,7 +414,7 @@ def nautilus_configuration_settings() -> ApplicationSettings:
         chip_template="合约规则: {value}",
         value_descriptor=ValueDescriptor("object", editor="nautilus_instrument_policy"),
     ))
-    register_run_fields(app, backtest=False)
+    register_run_fields(app)
     app.set_default_mounted_tabs(
         TabMountPoint.LOCAL_SETTINGS,
         ("time", "factor", "data_source", "frequency", "execution"),
@@ -448,7 +428,7 @@ def ic_test_settings() -> ApplicationSettings:
     register_ic_test_settings(app)
     from tools.testers.settings.strategy_editor import register_strategy_editor_contract
     register_strategy_editor_contract(app)
-    register_run_fields(app, backtest=False)
+    register_run_fields(app)
     # Match the backtest configuration page: scope tabs are mounted only
     # after the user explicitly enables them from the left-side settings
     # manager.  The IC group editor owns its own factor/product pickers.
@@ -464,7 +444,7 @@ def factor_evaluation_settings() -> ApplicationSettings:
     app = ApplicationSettings("factor_evaluation")
     from tools.testers.factor_evaluation.settings import register_factor_evaluation_settings
     register_factor_evaluation_settings(app)
-    register_run_fields(app, backtest=False)
+    register_run_fields(app)
     app.set_default_mounted_tabs(
         TabMountPoint.LOCAL_SETTINGS,
         ("product_path_selection", "time", "factor"),
@@ -478,7 +458,7 @@ def factor_type_analysis_settings() -> ApplicationSettings:
     app = ApplicationSettings("factor_type_analysis")
     from tools.testers.factor_type_analysis.settings import register_factor_type_analysis_settings
     register_factor_type_analysis_settings(app)
-    register_run_fields(app, backtest=False, output_picker=False)
+    register_run_fields(app, output_picker=False)
     app.set_default_mounted_tabs(
         TabMountPoint.LOCAL_SETTINGS,
         ("product_path_selection", "time", "factor", "method"),

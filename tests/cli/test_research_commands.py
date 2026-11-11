@@ -40,10 +40,8 @@ class FakeClient:
         *,
         analyses,
         retention_mode,
-        step_mode,
         sample_use=None,
         report_binding=None,
-        performance_profile=None,
         configuration_snapshot_id="",
         configuration_snapshot_revision=None,
         service_port=None,
@@ -56,14 +54,12 @@ class FakeClient:
         self.submission = {
             "analyses": analyses,
             "retention_mode": retention_mode,
-            "step_mode": step_mode,
             "sample_use": sample_use,
             "report_binding": report_binding,
             "service_port": service_port,
         }
         self.sample_use = sample_use
         self.report_binding = report_binding
-        self.performance_profile = performance_profile
         self.snapshot_selection = (
             configuration_snapshot_id,
             configuration_snapshot_revision,
@@ -372,27 +368,18 @@ def test_multi_factor_configuration_and_run_use_one_contract(tmp_path, monkeypat
     assert load_state().configuration_revision == 2
 
 
-def test_run_submit_can_enable_cumulative_flow_profile(tmp_path, monkeypatch) -> None:
-    fake = FakeClient()
-    monkeypatch.setenv("FACTORTESTER_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr(
-        "tools.cli.commands.research.client_from_config", lambda: fake,
-    )
-    state = load_state()
-    state.workspace_id = "workspace-1"
-    state.configuration_revision = 2
-    save_state(state)
+def test_run_commands_do_not_expose_retired_backtest_debug_controls() -> None:
+    for action in ("preview", "submit"):
+        result = CliRunner().invoke(cli, ["run", action, "--help"])
 
-    result = CliRunner().invoke(cli, [
-        "run", "submit", "--analysis", "backtest",
-        "--flow-profile", "--flow-profile-min-ms", "25",
-    ])
+        assert result.exit_code == 0, result.output
+        for option in ("--step", "--flow-profile", "--margin-execution-profile"):
+            assert option not in result.output
 
-    assert result.exit_code == 0, result.output
-    assert fake.performance_profile == {
-        "kind": "cumulative_flow",
-        "min_total_ms": 25.0,
-    }
+    retry = CliRunner().invoke(cli, ["job", "retry", "--help"])
+    assert retry.exit_code == 0, retry.output
+    assert "--flow-profile" not in retry.output
+    assert "--margin-execution-profile" not in retry.output
 
 
 def test_workspace_ic_horizons_writes_physical_horizons_and_entry_delay(tmp_path, monkeypatch) -> None:
