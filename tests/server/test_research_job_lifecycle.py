@@ -1933,7 +1933,7 @@ def test_run_rejects_unresolvable_product_selection_before_creating_job(client, 
     assert JobRepository().list(owner="alice", workspace_id=workspace["workspace_id"]) == []
 
 
-def test_historical_v4_backtest_job_is_readable_but_cannot_retry_or_continue(
+def test_historical_v4_backtest_job_is_readable_but_cannot_retry(
     client,
 ) -> None:
     from tests.server.test_server_admission import ISSUER
@@ -1985,23 +1985,6 @@ def test_historical_v4_backtest_job_is_readable_but_cannot_retry_or_continue(
     assert {job.job_id for job in repository.list(owner="alice")} == {
         succeeded.job_id, failed.job_id,
     }
-
-    paused = repository.create(JobRecord(
-        job_id="historic-v4-paused", run_id="historic-run",
-        owner="alice", workspace_id="historic-workspace", kind="backtest",
-        owner_issuer=ISSUER, owner_subject="subject",
-        status=JobStatus.SUBMITTED, job_spec=historic_spec,
-        runner_path="historical.runner:run", step_mode=True,
-    ))
-    repository.transition(paused.job_id, "queued", expected="submitted")
-    repository.transition(paused.job_id, "running", expected="queued")
-    repository.transition(paused.job_id, "paused", expected="running")
-    continued = client.post(
-        f"/api/jobs/{paused.job_id}/continue", json={"action": "continue"},
-    )
-    assert continued.status_code == 409
-    assert continued.get_json()["code"] == "legacy_backtest_continue_unavailable"
-    assert repository.require(paused.job_id, owner="alice").status is JobStatus.PAUSED
 
     awaiting = repository.create(JobRecord(
         job_id="historic-v4-awaiting", run_id="historic-run",

@@ -567,22 +567,3 @@ def retry_test_job(job_id: str):
         **job.summary(),
         **job_urls(job.job_id),
     }), 202
-
-
-@sft_bp.post("/api/jobs/<job_id>/continue")
-def continue_test_job(job_id: str):
-    """Step continuation belonged to the retired in-process worker pool."""
-    job, error = require_job(job_id)
-    if error:
-        return error
-    if job.kind == "backtest":
-        return jsonify({
-            "success": False,
-            "error": "historical backtest Jobs are read-only and cannot continue",
-            "code": "legacy_backtest_continue_unavailable",
-        }), 409
-    return jsonify({
-        "success": False,
-        "error": "step continuation is not supported by Celery workers",
-        "code": "step_continuation_retired",
-    }), 409
