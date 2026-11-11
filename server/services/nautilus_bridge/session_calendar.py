@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from dataclasses import dataclass
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +61,9 @@ class TradingSessionSummary:
 class TradingCalendarWindow:
     """Resolve trading-session lookbacks against frozen source summaries."""
 
-    def __init__(self, sessions: tuple[TradingSession, ...]) -> None:
+    def __init__(
+        self, sessions: tuple[TradingSession, ...], *, timezone: str | None = None,
+    ) -> None:
         if not sessions:
             raise ValueError("at least one trading session is required")
         ordered = tuple(sorted(sessions, key=lambda item: item.start_ns))
@@ -68,6 +71,12 @@ class TradingCalendarWindow:
             if current.start_ns < previous.end_ns:
                 raise ValueError("trading sessions must not overlap")
         self.sessions = ordered
+        self.timezone = str(timezone).strip() if timezone else None
+        if self.timezone:
+            try:
+                ZoneInfo(self.timezone)
+            except ZoneInfoNotFoundError as error:
+                raise ValueError("trading calendar timezone is invalid") from error
         self._starts = tuple(item.start_ns for item in ordered)
         cumulative = [0]
         for session in ordered:

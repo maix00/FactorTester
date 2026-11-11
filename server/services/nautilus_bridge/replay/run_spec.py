@@ -366,6 +366,10 @@ def run_strategy_family_run_spec(
             )
             plan["session_calendar"] = build_run_spec_session_calendar(
                 catalogs=catalogs,
+                timezone=(
+                    (contract.get("source_adapter") or {}).get("timezone")
+                    or settings.get("timezone")
+                ),
             )
         except (OSError, ValueError) as error:
             # A fixed-window factor can still run.  A session-window factor

@@ -27,7 +27,9 @@ def _ns(value: str) -> int:
     return int(parsed.timestamp() * 1_000_000_000)
 
 
-def build_run_spec_session_calendar(*, catalogs: Any) -> Any:
+def build_run_spec_session_calendar(
+    *, catalogs: Any, timezone: str | None = None,
+) -> Any:
     """Reuse day summaries frozen by catalog staging; never reread source Bars."""
     from server.services.nautilus_bridge.session_calendar import (
         TradingCalendarWindow, TradingSessionSummary,
@@ -80,7 +82,7 @@ def build_run_spec_session_calendar(*, catalogs: Any) -> Any:
                 "shared FactorActor requires identical signal source clocks; "
                 "asynchronous product calendars are not supported"
             )
-        return TradingCalendarWindow(summary.sessions())
+        return TradingCalendarWindow(summary.sessions(), timezone=timezone)
 
     for value in catalogs.values():
         folder = Path(value["catalog_dir"]).resolve(strict=True)
@@ -101,7 +103,7 @@ def build_run_spec_session_calendar(*, catalogs: Any) -> Any:
             total += count
         if total != int(receipt["selected_count"]):
             raise ValueError("calendar summary count differs from frozen input")
-    return TradingCalendarWindow(summary.sessions())
+    return TradingCalendarWindow(summary.sessions(), timezone=timezone)
 
 
 @dataclass(frozen=True, slots=True)

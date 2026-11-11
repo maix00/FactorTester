@@ -145,6 +145,7 @@ def freeze_execution_contract(
                 "feed_kind": "bar",
                 "bar_time_semantics": source_adapter.bar_time_semantics,
                 "clock_policy": source_adapter.clock_policy,
+                "timezone": source_adapter.timezone,
                 "supported_book_types": list(source_adapter.supported_book_types),
             }
             supported_book_types = set(source_adapter.supported_book_types)

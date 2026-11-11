@@ -17,6 +17,41 @@ from tools.factors.host.authoring import (
 )
 
 
+def test_bridge_freezes_daily_signal_anchors_for_rust_stream():
+    from datetime import date
+
+    from alpha.factor import ColumnRef as AlphaColumnRef, SignalAlign as AlphaSignalAlign
+    from server.services.nautilus_bridge.replay.factor_planning.compiler import (
+        _compile_frozen_roots,
+    )
+    from server.services.nautilus_bridge.session_calendar import (
+        TradingCalendarWindow, TradingSession,
+    )
+    from tools.data.types.time_freq import DataFreq
+
+    timezone = "Asia/Shanghai"
+    start = int(np.datetime64("2026-01-05T01:00:00", "ns").astype(np.int64))
+    end = int(np.datetime64("2026-01-05T07:00:00", "ns").astype(np.int64))
+    calendar = TradingCalendarWindow(
+        (TradingSession(date(2026, 1, 5), start, end, 300),),
+        timezone=timezone,
+    )
+    expression = AlphaSignalAlign(
+        AlphaColumnRef("CLOSE"), "1d", daily_basepoint="10:00:00",
+    )
+
+    spec, outputs = _compile_frozen_roots(
+        {"signal": expression}, ("A",), calendar,
+        source_freq=DataFreq.MIN1,
+    )
+
+    node = spec["nodes"][spec["outputs"][0]]
+    expected = int(np.datetime64("2026-01-05T02:00:00", "ns").astype(np.int64))
+    assert node["sessions"] == [[start, end, expected]]
+    assert "observed_period" not in node
+    assert outputs == {"signal": 0}
+
+
 def _inputs(tmp_path):
     inputs={}
     for code,month in (("T","2403"),("TL","2406")):

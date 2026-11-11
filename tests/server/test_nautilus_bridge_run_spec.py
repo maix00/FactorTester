@@ -166,6 +166,7 @@ def test_run_spec_freezes_physical_contract_day1_source_adapter():
         "frequency": "DAY1", "feed_kind": "bar",
         "bar_time_semantics": "trading_day_label",
         "clock_policy": "frozen_exchange_session_close_for_trading_day_label",
+        "timezone": "Asia/Shanghai",
         "supported_book_types": ["L1_MBP"],
     }
     plan = compile_frozen_execution_plan(

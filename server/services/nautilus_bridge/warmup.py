@@ -127,6 +127,7 @@ def derive_catalog_history_requirement(expressions, *, source_freq, products, fa
 
         plan = to_plan_spec(
             [expression], products=products, factor_mode=factor_mode,
+            warmup_only=True,
         )
         if plan is None:
             raise ValueError(

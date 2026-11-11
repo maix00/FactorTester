@@ -38,7 +38,7 @@ def _compile_frozen_roots(
         raise ValueError("Nautilus backtests require Alpha-owned FactorExpr roots")
     spec = to_plan_spec(
         roots, products=products, factor_mode=factor_mode,
-        source_freq=source_freq,
+        source_freq=source_freq, session_calendar=calendar,
     )
     if spec is None:
         raise ValueError("Alpha cannot serialize the frozen factor roots to a Rust plan")
