@@ -102,6 +102,17 @@ def test_factor_plan_changes_select_concrete_consumers_without_full_suite():
     assert selector.select({"tools/cli/app.py", "mystery/new.py"}) == ("FULL", [])
 
 
+def test_retired_python_signal_alignment_selects_rust_replacement_contracts():
+    paths = {
+        "tools/factors/evaluation/signal_alignment.py",
+        "tests/benchmarks/test_paper_factor_values.py",
+    }
+    mode, targets = selector.select(paths)
+
+    assert mode == "SCOPED"
+    assert set(targets) == set(selector.SIGNAL_ALIGNMENT_TESTS)
+
+
 def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
     for path in (
         "tools/factors/FactorTester.py",

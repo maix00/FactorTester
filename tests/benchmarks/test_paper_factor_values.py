@@ -1,7 +1,14 @@
 """The independent paper oracle must use the selected outer window."""
+import json
+
 import numpy as np
+from alpha import FactorPlanState
 
 from tests.benchmarks.verify_paper_factor_values import oracle
+from tools.data.types import DataColumn, DataFreq
+from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+from tools.factors.host.authoring import SignalAlign
+from tools.factors.host.refs import ColumnRef
 
 
 def test_outer_window_changes_the_historical_signal():
@@ -29,6 +36,7 @@ def test_threshold_comparison_cannot_hide_missing_suffix_values():
 
 def test_threshold_comparison_requires_actual_comparable_observations():
     import pytest
+
     from tests.benchmarks.verify_paper_factor_values import threshold_comparison
     assert threshold_comparison([np.nan], [np.nan])['max_abs_error'] is None
     with pytest.raises(ValueError, match='equal nonempty'):
@@ -56,7 +64,7 @@ def test_observed_sampling_does_not_treat_a_market_break_as_bars():
 
 def test_observed_clock_selection_matches_signal_align_without_gap_reset():
     import pandas as pd
-    from tools.factors.evaluation.signal_alignment import signal_align
+
     from tests.benchmarks.verify_paper_factor_values import sample_signal
 
     index = pd.DatetimeIndex(
@@ -65,15 +73,27 @@ def test_observed_clock_selection_matches_signal_align_without_gap_reset():
         name='MIN1',
     )
     values = np.arange(len(index), dtype=float)
-    legacy = signal_align(pd.DataFrame({'T': values}, index=index), '30m', basepoint='last', end_session_skip=False)
-    np.testing.assert_array_equal(legacy['T'].to_numpy(), values[[29, 59]])
+    expression = SignalAlign(ColumnRef(DataColumn.CLOSE), '30m')
+    spec = alpha_plan_spec(
+        expression, source_freq=DataFreq.MIN1, products=('T',),
+    )
+    assert spec is not None
+    signal = spec['nodes'][spec['outputs'][0]]
+    assert signal['observed_period'] == 30
+    state = FactorPlanState(
+        json.dumps({key: value for key, value in spec.items() if key != 'key_tuples'}),
+        1,
+    )
+    runtime = np.asarray([
+        state.update_at(timestamp.value, np.asarray([value], dtype=np.float64))[0]
+        for timestamp, value in zip(index, values, strict=True)
+    ])
     sampled = sample_signal(index.as_unit('ns').asi8, values, 'observed_bars')
-    np.testing.assert_array_equal(sampled[[29, 59]], legacy['T'].to_numpy())
+    np.testing.assert_equal(runtime, sampled)
 
 
 def test_gap_reset_changes_observed_signal_phase():
     import pandas as pd
-    from tools.factors.evaluation.signal_alignment import signal_align
 
     index = pd.DatetimeIndex(
         list(pd.date_range('2025-01-02 09:01', periods=20, freq='min'))
@@ -81,11 +101,28 @@ def test_gap_reset_changes_observed_signal_phase():
         name='MIN1',
     )
     values = np.arange(len(index), dtype=float)
-    frame = pd.DataFrame({'T': values}, index=index)
-    without_reset = signal_align(frame, '30m', end_session_skip=False)
-    with_reset = signal_align(frame, '30m', end_session_skip=True)
-    np.testing.assert_array_equal(without_reset['T'].to_numpy(), values[[29, 59]])
-    np.testing.assert_array_equal(with_reset['T'].to_numpy(), values[[49]])
+    expression = SignalAlign(
+        ColumnRef(DataColumn.CLOSE), '30m',
+        end_session_skip=True, end_session_gap='3h',
+    )
+    spec = alpha_plan_spec(
+        expression, source_freq=DataFreq.MIN1, products=('T',),
+    )
+    assert spec is not None
+    signal = spec['nodes'][spec['outputs'][0]]
+    assert signal['observed_period'] == 30
+    assert signal['gap_ns'] == pd.Timedelta('3h').value
+    state = FactorPlanState(
+        json.dumps({key: value for key, value in spec.items() if key != 'key_tuples'}),
+        1,
+    )
+    runtime = np.asarray([
+        state.update_at(timestamp.value, np.asarray([value], dtype=np.float64))[0]
+        for timestamp, value in zip(index, values, strict=True)
+    ])
+    expected = np.full(len(index), np.nan)
+    expected[49:] = values[49]
+    np.testing.assert_equal(runtime, expected)
 
 
 def test_intermediate_diagnostics_do_not_change_the_oracle_output():

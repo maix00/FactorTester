@@ -139,6 +139,7 @@ def test_expression_runtime_and_trade_research_refs_live_in_host_layer() -> None
 
 def test_rolling_implementation_lives_in_alpha_host_binding_layer() -> None:
     from alpha.factor import RollingOp
+
     from tools.factors.host.rolling.op import HostRollingOp
 
     assert _find_spec("tools.factors.expr") is None
@@ -159,6 +160,7 @@ def test_bar_search_implementation_lives_outside_expr_package() -> None:
 
 def test_group_scope_builder_is_owned_by_alpha_and_host_adapter_is_separate() -> None:
     from alpha.factor.scope import GroupByScopeExpr as AlphaGroupByScopeExpr
+
     from tools.factors.host.scopes.groupby import (
         GroupByScopeExprAdapter,
         GroupByScopeOp,
@@ -176,16 +178,14 @@ def test_panel_timeline_adapter_lives_in_the_evaluation_layer() -> None:
 
 
 def test_signal_alignment_operator_lives_in_adapter_layer() -> None:
-    import importlib
+    from alpha.factor import SignalAlign as AlphaSignalAlign
 
     from tools.factors.host.signal_align import SignalAlign
-    from tools.factors.evaluation.signal_alignment import signal_align
 
     assert SignalAlign.__module__ == "tools.factors.host.signal_align"
+    assert issubclass(SignalAlign, AlphaSignalAlign)
     assert _find_spec("tools.factors.expr") is None
-    assert importlib.util.find_spec("tools.factors.evaluation.signal_alignment") is not None
-    assert not hasattr(importlib.import_module("tools.factors.evaluation.signal_alignment"), "SignalAlign")
-    assert callable(signal_align)
+    assert importlib.util.find_spec("tools.factors.evaluation.signal_alignment") is None
 
 
 def _find_spec(module_name: str):

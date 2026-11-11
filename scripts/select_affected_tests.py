@@ -12,7 +12,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 ZERO_SHA = "0" * 40
 TEST_MODULES = {
@@ -827,6 +826,17 @@ for _path in ("apple/Sources/Networking/ManagerSessionTokenStore.swift",
               "tests/fixtures/manager_session_token_isolation.swift"):
     EXACT_PATH_TESTS[_path] = ("tests/release/test_manager_session_token_isolation.py",)
 EXACT_PATH_TESTS["tools/factors/evaluation/alpha_plan_spec.py"] = (*FACTOR_PLAN_TESTS,"tests/server/test_nautilus_strategy_runspec.py")
+SIGNAL_ALIGNMENT_TESTS = (
+    "tests/factors/test_signal_alignment.py",
+    "tests/factors/test_observed_signal_alignment.py",
+    "tests/factors/test_source_imports.py",
+    "tests/benchmarks/test_paper_factor_values.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_runtime.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/test_batch_signal_term.py",
+    "vendor/py-alpha-lib/py-binding/python/tests/test_factor_signal_gap.py",
+)
+EXACT_PATH_TESTS["tools/factors/evaluation/signal_alignment.py"] = SIGNAL_ALIGNMENT_TESTS
+EXACT_PATH_TESTS["tests/benchmarks/test_paper_factor_values.py"] = SIGNAL_ALIGNMENT_TESTS
 EXACT_PATH_TESTS[".gitmodules"] = ("tests/scripts/test_nautilus_extension_build.py",)
 EXACT_PATH_TESTS["scripts/test_alpha_nautilus_adapter.py"] = ("tests/scripts/test_nautilus_extension_build.py",)
 EXACT_PATH_TESTS["tests/factors/test_bar_counts.py"] = ("tests/factors/test_bar_counts.py",)
