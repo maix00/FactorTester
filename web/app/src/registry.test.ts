@@ -28,14 +28,14 @@ test("admin-only pages are hidden until the matching Keycloak capability is pres
   assert.ok(pagesForAdminCapabilities("mobile", ["identity:manage"]).some((page) => page.id === "admin"));
 });
 
-test("every registered page has a title, icon and route", () => {
+test("registered pages have presentation metadata without legacy URL routes", () => {
   for (const page of BUILTIN_PAGES) {
     assert.ok(page.title.length > 0);
     assert.ok(page.icon);
     assert.ok(page.icon.length > 0);
-    assert.match(page.route, /^\//);
+    assert.equal("route" in page, false);
   }
   assert.ok(pagesForScope("mobile").some((page) => page.id === "settings"));
   assert.ok(!pagesForScope("desktop").some((page) => page.id === "account"));
-  assert.equal(getPage("technical-docs")?.route, "/docs");
+  assert.equal(getPage("technical-docs")?.title, "技术文档");
 });
