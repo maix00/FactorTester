@@ -2,16 +2,17 @@
 
 Stages real LocalCNFutures causal continuous-series MIN1 Bars and their
 source-routed listed contracts. Runs native position, allocation,
-rebalance-trigger and screening policies, comparing event-incremental and
-bridge-precomputed execution. Account, fee and strategy signal are diagnostic;
-this is not a reproduction of historical T/TL Job returns.
+rebalance-trigger, screening and threshold-quantile policies, comparing
+event-incremental and bridge-precomputed execution. An independent oracle
+checks threshold targets against physical-contract orders and fills. Account,
+fee and strategy signal are diagnostic; this is not a reproduction of
+historical T/TL Job returns.
 
 Artifacts are isolated under /tmp and removed on exit.
 """
 from __future__ import annotations
 
 import argparse
-import csv
 from dataclasses import replace
 import hashlib
 import json
@@ -34,11 +35,17 @@ from server.services.nautilus_bridge.config import (
 )
 from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
-from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
+from server.services.nautilus_bridge.strategy_families import (
+    CrossSectionalGroup, ThresholdState,
+)
 from server.services.nautilus_bridge.catalog_staging import build_run_spec_session_calendar
 from tools.factors.host.columns import CLOSE_RAW
 from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
 from traderesearch_data.nautilus import CatalogLoadRequest, CatalogStagingRequest
+from tests.server.strategy_policy_oracles import (
+    assert_threshold_orders_follow_oracle,
+    threshold_quantile_target_oracle,
+)
 
 START_UTC = "2024-01-01T00:00:00Z"
 END_UTC = "2026-05-28T00:00:00Z"
@@ -207,6 +214,70 @@ def _strategies(products: tuple[str, ...], screen_prices: dict[str, float]) -> l
     return result
 
 
+def _threshold_strategy(products: tuple[str, ...]) -> dict:
+    """Add the native threshold policy to the same real-history acceptance."""
+    from tools.factors.host.columns import OPEN_RAW
+
+    close = CLOSE_RAW
+    open_ = OPEN_RAW
+    entry = close / close.shift(1) - 1
+    exit_ = open_ / open_.shift(1) - 1
+    return {
+        "strategy_id": "threshold-cross-section-quantile-long-short",
+        "products": products,
+        "factor_bindings": {"signal": entry, "entry": entry, "exit": exit_},
+        "factor_refs": {
+            "signal": "factor:v2:" + "d" * 43,
+            "entry": "factor:v2:" + "e" * 43,
+            "exit": "factor:v2:" + "f" * 43,
+        },
+        "family": ThresholdState(
+            entry=0.0,
+            exit=0.0,
+            side_mode="long_short",
+            threshold_mode="cross_section_quantile",
+            quantile_entry=0.8,
+            quantile_exit=0.6,
+        ),
+    }
+
+
+def _instrument_products(catalogs, routes) -> dict[str, str]:
+    """Map exact physical execution instruments back to frozen signal refs."""
+    products_by_contract: dict[str, set[str]] = {}
+    for route in routes:
+        identity = route["identity"]
+        contract_uid = str(identity["execution_contract_uid"])
+        products_by_contract.setdefault(contract_uid, set()).add(
+            str(route["product_ref"]),
+        )
+    result: dict[str, str] = {}
+    for ref in catalogs.refs:
+        products = products_by_contract.get(str(ref.contract_uid), set())
+        if not products:
+            continue
+        if len(products) != 1:
+            raise AssertionError(
+                f"physical contract maps to multiple signal products: {ref.contract_uid}"
+            )
+        receipt = json.loads(
+            (Path(ref.catalog_dir) / "factor_tester_catalog_receipt.json")
+            .read_text(encoding="utf-8"),
+        )
+        instrument_id = str(receipt.get("instrument_id") or "")
+        if not instrument_id:
+            raise AssertionError(
+                f"physical contract has no Nautilus instrument identity: {ref.contract_uid}"
+            )
+        product = next(iter(products))
+        previous = result.setdefault(instrument_id, product)
+        if previous != product:
+            raise AssertionError(
+                f"Nautilus instrument maps to multiple signal products: {instrument_id}"
+            )
+    return result
+
+
 def _execution_plan(strategy_ids: tuple[str, ...], mode: str):
     # Size positions so the source instrument's own Nautilus max_quantity=50
     # remains the active native risk rule, rather than manufacturing rejects.
@@ -252,20 +323,69 @@ def _execution_plan(strategy_ids: tuple[str, ...], mode: str):
     )
 
 
-def _file_rows(path: Path) -> list[dict[str, str]]:
-    if not path.is_file():
-        return []
-    with path.open(newline="", encoding="utf-8") as stream:
-        return list(csv.DictReader(stream))
+_VOLATILE_LEDGER_FIELDS = {
+    "event_id", "init_id", "order_id", "client_order_id", "venue_order_id",
+}
 
 
-def _semantic_rows(rows: list[dict[str, str]]) -> list[tuple[tuple[str, str], ...]]:
-    volatile = {
-        "event_id", "init_id", "order_id", "client_order_id", "venue_order_id",
-    }
-    return sorted(
-        tuple(sorted((key, value) for key, value in row.items() if key not in volatile))
-        for row in rows
+def _semantic_digest_row(digest, row, *, order_sequence=None) -> None:
+    semantic_row = [
+        (key, value) for key, value in row.items()
+        if key not in _VOLATILE_LEDGER_FIELDS
+    ]
+    if order_sequence is not None:
+        semantic_row.append(("order_sequence", str(order_sequence)))
+    digest.update(json.dumps(
+        semantic_row, ensure_ascii=False, separators=(",", ":"),
+    ).encode("utf-8"))
+    digest.update(b"\n")
+
+
+def _summarize_ledgers(order_path: Path, fill_path: Path) -> tuple[dict, dict]:
+    """Hash matching semantic rows in order without retaining full histories."""
+    import csv
+
+    order_digest = hashlib.sha256()
+    fill_digest = hashlib.sha256()
+    order_count = 0
+    fill_count = 0
+    denied_orders = 0
+    instrument_ids: set[str] = set()
+    with order_path.open(newline="", encoding="utf-8") as order_stream, \
+            fill_path.open(newline="", encoding="utf-8") as fill_stream:
+        orders = csv.DictReader(order_stream)
+        fills = csv.DictReader(fill_stream)
+        next_fill = next(fills, None)
+        for order_count, order in enumerate(orders, start=1):
+            if order.get("status", "").upper() == "DENIED":
+                denied_orders += 1
+            _semantic_digest_row(order_digest, order)
+            order_id = order["client_order_id"]
+            while next_fill is not None and next_fill["client_order_id"] == order_id:
+                fill_count += 1
+                instrument_id = next_fill.get("instrument_id")
+                if instrument_id:
+                    instrument_ids.add(instrument_id)
+                _semantic_digest_row(
+                    fill_digest, next_fill, order_sequence=order_count - 1,
+                )
+                next_fill = next(fills, None)
+        if next_fill is not None:
+            raise AssertionError(
+                "fill ledger contains an order reference absent from or out of order "
+                "with the order ledger"
+            )
+    return (
+        {
+            "rows": order_count,
+            "semantic_sha256": order_digest.hexdigest(),
+            "denied_orders": denied_orders,
+        },
+        {
+            "rows": fill_count,
+            "semantic_sha256": fill_digest.hexdigest(),
+            "execution_instrument_ids": sorted(instrument_ids),
+        },
     )
 
 
@@ -288,13 +408,13 @@ def _peak_rss_bytes() -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--limit-cases", type=int, default=60)
+    parser.add_argument("--limit-cases", type=int, default=61)
     parser.add_argument("--case-offset", type=int, default=0)
     args = parser.parse_args()
-    if not 1 <= args.limit_cases <= 60:
-        parser.error("--limit-cases must be in 1..60")
-    if not 0 <= args.case_offset < 60:
-        parser.error("--case-offset must be in 0..59")
+    if not 1 <= args.limit_cases <= 61:
+        parser.error("--limit-cases must be in 1..61")
+    if not 0 <= args.case_offset < 61:
+        parser.error("--case-offset must be in 0..60")
     output: dict[str, object] = {}
     with tempfile.TemporaryDirectory(prefix="nautilus-443-tt-policy-", dir="/tmp") as raw:
         root = Path(raw)
@@ -305,6 +425,7 @@ def main() -> None:
         products = tuple(sorted(inputs))
         if len(products) != 2 or len(typed.signal_refs) != 2:
             raise AssertionError(f"expected T and TL signals, got {products!r}")
+        instrument_products = _instrument_products(typed, routes)
         for ref in typed.signal_refs:
             receipt = json.loads(
                 (Path(ref.catalog_dir) / "factor_tester_signal_catalog_receipt.json")
@@ -325,6 +446,7 @@ def main() -> None:
             for item in policy_definitions
             for group_index in (1, 2)
         ]
+        strategy_cases.append(_threshold_strategy(products))
         strategy_cases = strategy_cases[
             args.case_offset:args.case_offset + args.limit_cases
         ]
@@ -344,6 +466,7 @@ def main() -> None:
         peak_artifact_bytes = staged_bytes
         for index, strategy in enumerate(strategy_cases):
             per_mode = {}
+            threshold_oracle = None
             for mode in ("incremental", "precomputed"):
                 stem = f"case-{index:02d}-{mode}"
                 report_dir = root / f"reports-{stem}"
@@ -364,36 +487,64 @@ def main() -> None:
                     factor_mode=mode,
                     trace_path=trace_path,
                     query_memory_limit_bytes=256 * 1024 * 1024,
+                    report_format="execution",
+                    bypass_engine_logging=True,
                 )
                 elapsed = time.perf_counter() - replay_started
                 total_replay_seconds += elapsed
-                orders = _file_rows(report_dir / "orders.csv")
-                fills = _file_rows(report_dir / "fills.csv")
-                allows_empty_group = strategy["family"].screen_rule != "disabled"
-                if (not allows_empty_group) and (not orders or not fills):
+                orders, fills = _summarize_ledgers(
+                    report_dir / "orders.csv", report_dir / "fills.csv",
+                )
+                order_count = int(orders["rows"])
+                fill_count = int(fills["rows"])
+                family = strategy["family"]
+                is_group = isinstance(family, CrossSectionalGroup)
+                allows_empty_group = is_group and family.screen_rule != "disabled"
+                if not allows_empty_group and (not order_count or not fill_count):
                     raise AssertionError(
                         f"{strategy['strategy_id']} {mode} produced no actual orders or fills"
                     )
-                if bool(orders) != bool(fills):
+                if bool(order_count) != bool(fill_count):
                     raise AssertionError(
                         f"{strategy['strategy_id']} {mode} orders and fills disagree on an empty result"
                     )
-                expected_group = strategy["family"].group_index
-                fill_ids = {str(row.get("instrument_id", "")) for row in fills}
-                has_expected_group_fill = (
-                    strategy["family"].screen_rule != "disabled"
-                    or any(
+                fill_ids = set(fills["execution_instrument_ids"])
+                if is_group:
+                    expected_group = family.group_index
+                    has_expected_group_fill = (
+                        family.screen_rule != "disabled"
+                        or any(
                         instrument_id.startswith("TL") if expected_group == 2
                         else instrument_id.startswith("T")
                         and not instrument_id.startswith("TL")
                         for instrument_id in fill_ids
+                        )
                     )
-                )
-                if not has_expected_group_fill:
-                    raise AssertionError(
-                        f"{strategy['strategy_id']} {mode} did not fill its selected T/TL group"
+                    if not has_expected_group_fill:
+                        raise AssertionError(
+                            f"{strategy['strategy_id']} {mode} did not fill its selected T/TL group"
+                        )
+                threshold_oracle_matches = False
+                if isinstance(family, ThresholdState):
+                    if threshold_oracle is None:
+                        slots = result["strategy_output_slots"][strategy["strategy_id"]]
+                        threshold_oracle = threshold_quantile_target_oracle(
+                            trace_path,
+                            slots=slots,
+                            products=products,
+                            q_entry=family.quantile_entry,
+                            q_exit=family.quantile_exit,
+                        )
+                    expected_timestamps, expected_targets = threshold_oracle
+                    assert_threshold_orders_follow_oracle(
+                        report_dir,
+                        timestamps=expected_timestamps,
+                        targets=expected_targets,
+                        products=products,
+                        instrument_products=instrument_products,
                     )
-                if any(str(row.get("status", "")).upper() == "DENIED" for row in orders):
+                    threshold_oracle_matches = True
+                if orders["denied_orders"]:
                     raise AssertionError(
                         f"{strategy['strategy_id']} {mode} produced risk-denied orders"
                     )
@@ -413,8 +564,8 @@ def main() -> None:
                     raise AssertionError("policy consumer received no daily publications")
                 mode_summary = {
                     "bars": result["bars"],
-                    "orders": len(orders),
-                    "fills": len(fills),
+                    "orders": order_count,
+                    "fills": fill_count,
                     "route_count": result["execution_route_count"],
                     "strategy_publications": strategy_publications[0],
                     "factor_plan_nodes": result["factor_plan_nodes"],
@@ -422,11 +573,10 @@ def main() -> None:
                     "precomputed_factor_rows": result["precomputed_factor_rows"],
                     "precomputed_factor_bytes": result["precomputed_factor_bytes"],
                     "factor_trace_sha256": _sha256_file(trace_path),
-                    "orders_semantics": _semantic_rows(orders),
-                    "fills_semantics": _semantic_rows(fills),
-                    "execution_instrument_ids": sorted({
-                        row.get("instrument_id", "") for row in fills
-                    }),
+                    "orders_semantics": orders["semantic_sha256"],
+                    "fills_semantics": fills["semantic_sha256"],
+                    "execution_instrument_ids": fills["execution_instrument_ids"],
+                    "threshold_order_oracle_matches": threshold_oracle_matches,
                     "elapsed_seconds": round(elapsed, 3),
                     "report_bytes": _dir_bytes(report_dir),
                 }
@@ -440,8 +590,8 @@ def main() -> None:
                 aggregate = modes[mode]
                 aggregate["runs"] += 1
                 aggregate["bars"] += result["bars"]
-                aggregate["orders"] += len(orders)
-                aggregate["fills"] += len(fills)
+                aggregate["orders"] += order_count
+                aggregate["fills"] += fill_count
                 aggregate["factor_precompute_passes"] += result["factor_precompute_passes"]
                 aggregate["precomputed_factor_rows_max"] = max(
                     aggregate["precomputed_factor_rows_max"],
@@ -460,24 +610,40 @@ def main() -> None:
                     raise AssertionError(
                         f"{strategy['strategy_id']} {field} differ across execution modes"
                     )
-            case_summaries.append({
+            family = strategy["family"]
+            case_summary = {
                 "strategy_id": strategy["strategy_id"],
-                "position_policy": strategy["family"].position_policy,
-                "rebalance_trigger": strategy["family"].rebalance_trigger,
-                "allocation_policy": strategy["family"].allocation_policy,
-                "screen_rule": strategy["family"].screen_rule,
-                "screen_lower": strategy["family"].screen_lower,
-                "screen_upper": strategy["family"].screen_upper,
-                "group_index": strategy["family"].group_index,
-                "sizing_transform": strategy["family"].sizing_transform,
-                "volatility_warmup": strategy["family"].volatility_warmup,
+                "family_kind": "cross_sectional_group" if isinstance(
+                    family, CrossSectionalGroup,
+                ) else "threshold",
                 "factor_trace_order_fill_parity": True,
                 "execution_modes": {
                     mode: {key: value for key, value in summary.items()
                            if key not in {"orders_semantics", "fills_semantics"}}
                     for mode, summary in per_mode.items()
                 },
-            })
+            }
+            if isinstance(family, CrossSectionalGroup):
+                case_summary.update({
+                    "position_policy": family.position_policy,
+                    "rebalance_trigger": family.rebalance_trigger,
+                    "allocation_policy": family.allocation_policy,
+                    "screen_rule": family.screen_rule,
+                    "screen_lower": family.screen_lower,
+                    "screen_upper": family.screen_upper,
+                    "group_index": family.group_index,
+                    "sizing_transform": family.sizing_transform,
+                    "volatility_warmup": family.volatility_warmup,
+                })
+            else:
+                case_summary.update({
+                    "side_mode": family.side_mode,
+                    "threshold_mode": family.threshold_mode,
+                    "quantile_entry": family.quantile_entry,
+                    "quantile_exit": family.quantile_exit,
+                    "screen_rule": "disabled",
+                })
+            case_summaries.append(case_summary)
         screened_orders: dict[tuple[str, str], int] = {}
         for case in case_summaries:
             if case["screen_rule"] == "disabled":
@@ -488,7 +654,7 @@ def main() -> None:
                 for summary in case["execution_modes"].values()
             )
         if (
-            args.case_offset == 0 and args.limit_cases == 60
+            args.case_offset == 0 and args.limit_cases == 61
             and (len(screened_orders) != 9
                  or any(count <= 0 for count in screened_orders.values()))
         ):
