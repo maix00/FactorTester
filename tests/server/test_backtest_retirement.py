@@ -19,3 +19,19 @@ def test_python_backtest_framework_and_unwired_projector_are_retired() -> None:
         ROOT / "server" / "modules" / "single_factor_test"
         / "backtest_research_artifacts.py"
     ).exists()
+
+
+def test_unreferenced_legacy_backtest_frontend_fixtures_are_retired() -> None:
+    retired_fixtures = (
+        "tests/scripts/fixtures/backtest_group_form.js",
+        "tests/scripts/fixtures/backtest_group_model.js",
+        "tests/scripts/fixtures/backtest_group_overrides.js",
+        "tests/scripts/fixtures/backtest_group_surfaces.js",
+        "tests/scripts/fixtures/backtest_results/analysis_api.js",
+        "tests/scripts/fixtures/backtest_results/group_detail_parts.js",
+        "tests/scripts/fixtures/backtest_results/result_model.js",
+        "tests/scripts/fixtures/backtest_results/result_view.js",
+        "tests/scripts/fixtures/backtest_results/strategy_selection.js",
+    )
+
+    assert all(not (ROOT / path).exists() for path in retired_fixtures)

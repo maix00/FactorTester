@@ -725,6 +725,24 @@ def test_retired_backtest_paths_select_runtime_and_history_guards():
     )
 
 
+def test_retired_backtest_frontend_fixtures_select_retirement_guard():
+    paths = {
+        "tests/scripts/fixtures/backtest_group_form.js",
+        "tests/scripts/fixtures/backtest_group_model.js",
+        "tests/scripts/fixtures/backtest_group_overrides.js",
+        "tests/scripts/fixtures/backtest_group_surfaces.js",
+        "tests/scripts/fixtures/backtest_results/analysis_api.js",
+        "tests/scripts/fixtures/backtest_results/group_detail_parts.js",
+        "tests/scripts/fixtures/backtest_results/result_model.js",
+        "tests/scripts/fixtures/backtest_results/result_view.js",
+        "tests/scripts/fixtures/backtest_results/strategy_selection.js",
+    }
+
+    assert selector.select(paths) == (
+        "SCOPED", ["tests/server/test_backtest_retirement.py"],
+    )
+
+
 def test_real_t_tl_policy_benchmark_selects_its_window_contract_test():
     assert selector.select({
         "tests/server/bench_nautilus_real_t_tl_policy_matrix.py"

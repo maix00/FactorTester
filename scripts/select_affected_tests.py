@@ -1190,6 +1190,18 @@ EXACT_PATH_TESTS["tests/server/test_backtest_research_artifacts.py"] = (
     "tests/server/test_backtest_retirement.py",
 )
 for _path in (
+    "tests/scripts/fixtures/backtest_group_form.js",
+    "tests/scripts/fixtures/backtest_group_model.js",
+    "tests/scripts/fixtures/backtest_group_overrides.js",
+    "tests/scripts/fixtures/backtest_group_surfaces.js",
+    "tests/scripts/fixtures/backtest_results/analysis_api.js",
+    "tests/scripts/fixtures/backtest_results/group_detail_parts.js",
+    "tests/scripts/fixtures/backtest_results/result_model.js",
+    "tests/scripts/fixtures/backtest_results/result_view.js",
+    "tests/scripts/fixtures/backtest_results/strategy_selection.js",
+):
+    EXACT_PATH_TESTS[_path] = ("tests/server/test_backtest_retirement.py",)
+for _path in (
     "tests/calc/test_3b_ic_returns.py",
     "tests/calc/test_3c_ic_excel.py",
     "tests/calc/test_4a_shift.py",
