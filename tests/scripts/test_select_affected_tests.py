@@ -536,6 +536,15 @@ def test_retired_page_backtest_registry_selects_retirement_and_cleanup_tests():
     ]
 
 
+def test_unwired_backtest_artifact_projector_selects_retirement_test():
+    assert selector.select({
+        "server/modules/single_factor_test/backtest_research_artifacts.py"
+    }) == ("SCOPED", ["tests/server/test_backtest_retirement.py"])
+    assert selector.select({
+        "tests/server/test_backtest_research_artifacts.py"
+    }) == ("SCOPED", ["tests/server/test_backtest_retirement.py"])
+
+
 def test_nautilus_runspec_freezing_and_preview_select_focused_tests():
     mode, targets = selector.select({
         "server/modules/shared/run_spec_resolution/freezing.py",

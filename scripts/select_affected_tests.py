@@ -1180,6 +1180,12 @@ EXACT_PATH_TESTS["server/services/backtest_runs.py"] = (
     "tests/server/test_backtest_retirement.py",
     "tests/server/test_factor_evaluation_runtime.py",
 )
+EXACT_PATH_TESTS[
+    "server/modules/single_factor_test/backtest_research_artifacts.py"
+] = ("tests/server/test_backtest_retirement.py",)
+EXACT_PATH_TESTS["tests/server/test_backtest_research_artifacts.py"] = (
+    "tests/server/test_backtest_retirement.py",
+)
 for _path in (
     "tests/calc/test_3b_ic_returns.py",
     "tests/calc/test_3c_ic_excel.py",
