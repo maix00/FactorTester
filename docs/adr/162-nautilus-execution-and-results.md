@@ -387,8 +387,10 @@ FactorTester 历史零费模型中位 340.864 ms，分别约 273.3/273.3 MB 峰�
 `trading_rule_custom_product_fields` 也必须校验。策略 Hook、附加源码和运行时输入
 须冻结；旧 Python 策略入口不能未经迁移就作为 NautilusTrader 策略运行。
 Run 选项中的 `task_name`、`acting_profile_ref`、`retention_mode`、
-`output_requests` 仍由 Manager 管；`step_mode`、`performance_profile`、
-`margin_execution_profile` 须实现事件级审计/剖析或在新引擎提交时明确拒绝。
+`output_requests` 仍由 Manager 管。旧 Python 执行器的 `step_mode`、
+`performance_profile`、`margin_execution_profile` 没有 Nautilus 执行端消费者，
+因此从设置表单、CLI、Run/重试请求和新 Job 投影中移除；残留请求显式拒绝。
+历史 Job 的 step 标记列只作为存储兼容数据保留，不再参与调度、运行身份或公开摘要。
 Swift 的 `execution_target`/本地代码包在本机缺少可用运行时、所需能力或数据权限时，
 只拒绝该本机执行请求；不能仅因客户端与 Manager 或远程执行节点的 Nautilus 版本号
 不同而破坏既定拓扑或拒绝连接。Manager/任务计划应按服务协议、能力与节点执行包约束

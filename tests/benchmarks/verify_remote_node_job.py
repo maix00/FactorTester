@@ -180,8 +180,8 @@ def main():
         prepared=dict(owner='alice',workspace_id=run_spec['workspace_id'],analyses=['backtest'],
             configuration=dict(configuration_id=run_spec['configuration_id'],revision=1,fingerprint=fingerprint,payload=configuration),
             frozen_configuration=dict(configuration_id=run_spec['configuration_id'],revision=1,fingerprint=fingerprint,payload=configuration),run_spec=run_spec,task_name='federated native acceptance',
-            acting_profile_ref='',acting_profile_name='',retention_mode='full',step_mode=False,
-            performance_profile=None,margin_execution_profile=None,output_requests=default_output_requests(['backtest']),
+            acting_profile_ref='',acting_profile_name='',retention_mode='full',
+            output_requests=default_output_requests(['backtest']),
             strategy_specs=specs)
         from server.services.federated_factor_sources import portable_source_path
         portable = {}

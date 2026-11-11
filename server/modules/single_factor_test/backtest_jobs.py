@@ -294,6 +294,17 @@ def retry_test_job(job_id: str):
     old, error = require_job(job_id)
     if error:
         return error
+    data = request.get_json(silent=True) or {}
+    retired_options = {
+        "step_mode", "performance_profile", "margin_execution_profile",
+    }.intersection(data)
+    if retired_options:
+        return jsonify({
+            "success": False,
+            "error": "旧 Python 回测调试选项已移除；请使用 Nautilus 原生执行配置",
+            "code": "legacy_backtest_option_removed",
+            "fields": sorted(retired_options),
+        }), 400
     if old.kind == "backtest":
         plan_kind = str((old.execution_plan or {}).get("kind") or "")
         if plan_kind not in {"nautilus_catalog_replay", "nautilus_strategy_family"}:
@@ -310,7 +321,6 @@ def retry_test_job(job_id: str):
     strategy_scope_id = str(
         old.job_spec.get("transient_strategy_source_scope_id") or ""
     )
-    data = request.get_json(silent=True) or {}
     job_spec = deepcopy(old.job_spec)
     run_spec = job_spec.get("run_spec") if isinstance(job_spec, dict) else {}
     factor_policy = (
@@ -409,44 +419,6 @@ def retry_test_job(job_id: str):
                 "error": "retained result quota exceeded; Job cannot be retried",
                 "code": "storage_quota_exceeded",
             }), 507
-    if "performance_profile" in data:
-        if old.kind != "backtest":
-            return jsonify({
-                "success": False,
-                "error": "performance_profile is only available for backtest jobs",
-            }), 400
-        try:
-            from tools.testers.profile_options import (
-                normalize_performance_profile,
-            )
-            performance_profile = normalize_performance_profile(
-                data.get("performance_profile")
-            )
-        except ValueError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 400
-        if performance_profile is None:
-            job_spec.pop("performance_profile", None)
-        else:
-            job_spec["performance_profile"] = performance_profile
-    if "margin_execution_profile" in data:
-        if old.kind != "backtest":
-            return jsonify({
-                "success": False,
-                "error": "margin_execution_profile is only available for backtest jobs",
-            }), 400
-        try:
-            from tools.testers.profile_options import (
-                normalize_margin_execution_profile,
-            )
-            margin_execution_profile = normalize_margin_execution_profile(
-                data.get("margin_execution_profile")
-            )
-        except ValueError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 400
-        if margin_execution_profile is None:
-            job_spec.pop("margin_execution_profile", None)
-        else:
-            job_spec["margin_execution_profile"] = margin_execution_profile
     retry_factor_scope_id = ""
     retry_strategy_scope_id = ""
     job: JobRecord | None = None
@@ -487,7 +459,6 @@ def retry_test_job(job_id: str):
             status=JobStatus.SUBMITTED,
             retry_of=old.job_id,
             attempt=old.attempt + 1,
-            step_mode=old.step_mode,
             retention_mode=old.retention_mode,
             deployment_id=_deployment_id(),
             service_port=detect_port(request.environ),

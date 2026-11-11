@@ -169,9 +169,8 @@ def _prepare_local_research_run_request(
     if retention_mode not in {"summary", "full"}:
         raise _RunRequestError("unsupported retention_mode")
     retired_options = {
-        key for key in ("step_mode", "performance_profile", "margin_execution_profile")
-        if data.get(key) not in (None, False, {})
-    }
+        "step_mode", "performance_profile", "margin_execution_profile",
+    }.intersection(data)
     if retired_options:
         raise _RunRequestError(
             "旧 Python 回测调试选项已移除；请使用 Nautilus 原生执行配置",
@@ -930,7 +929,6 @@ def _submit_kind(
         status=JobStatus.SUBMITTED,
         retry_of=str(payload.pop("_retry_of", "") or ""),
         attempt=max(1, int(payload.pop("_attempt", 1) or 1)),
-        step_mode=bool(payload.get("step_mode")),
         retention_mode=str(
             payload.get("result_retention_mode")
             or payload.get("retention_mode")
@@ -1240,11 +1238,8 @@ def submit_research_run():
     frozen_configuration = prepared["frozen_configuration"]
     analyses = prepared["analyses"]
     retention_mode = prepared["retention_mode"]
-    # These JobRecord columns remain readable for historical Jobs, but retired
-    # Python execution controls are not part of new prepared RunSpecs.
-    step_mode = bool(prepared.get("step_mode", False))
-    performance_profile = prepared.get("performance_profile")
-    margin_execution_profile = prepared.get("margin_execution_profile")
+    # Historical JobRecord metadata remains readable, but retired Python
+    # execution controls are rejected before any new Run or Job is created.
     run_spec = prepared["run_spec"]
     transient_sources = prepared.get("transient_sources") or []
     portable_sources = prepared.get("portable_factor_sources") or []
@@ -1328,7 +1323,6 @@ def submit_research_run():
                     output_requests,
                     requested=retention_mode,
                 ),
-                "step_mode": step_mode,
                 "output_requests": output_requests,
                 "run_spec": run_spec,
                 **({"execution_binding": prepared["execution_binding"]} if prepared.get("execution_binding") else {}),
@@ -1350,14 +1344,6 @@ def submit_research_run():
                     transient_strategy_scope.get("scope_id") or ""
                 ),
             }
-            if kind == "backtest" and performance_profile is not None:
-                payload["performance_profile"] = deepcopy(
-                    performance_profile
-                )
-            if kind == "backtest" and margin_execution_profile is not None:
-                payload["margin_execution_profile"] = deepcopy(
-                    margin_execution_profile
-                )
             job = _submit_kind(
                 kind,
                 payload,
@@ -1457,13 +1443,6 @@ def preview_research_run():
         ),
         "analyses": prepared["analyses"],
         "retention_mode": prepared["retention_mode"],
-        "step_mode": bool(prepared.get("step_mode", False)),
-        "performance_profile": deepcopy(
-            prepared.get("performance_profile")
-        ),
-        "margin_execution_profile": deepcopy(
-            prepared.get("margin_execution_profile")
-        ),
         "output_requests": list(prepared["output_requests"]),
         "strategy_specs": deepcopy(prepared.get("strategy_specs") or []),
         "strategy_plan": deepcopy(prepared.get("strategy_plan") or []),

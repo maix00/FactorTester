@@ -149,7 +149,6 @@ class JobRecord:
             "status": self.status.value,
             "retry_of": self.retry_of,
             "attempt": self.attempt,
-            "step_mode": self.step_mode,
             "retention_mode": self.retention_mode,
             "port": self.service_port,
             "output_requests": list(self.job_spec.get("output_requests") or ()),

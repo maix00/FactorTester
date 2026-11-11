@@ -109,7 +109,6 @@ def test_super_admin_can_read_a_bounded_global_job_summary(tmp_path, monkeypatch
             "run_id": "run-job-a",
             "started_at": None,
             "status": "submitted",
-            "step_mode": False,
             "supplemental_active_count": 0,
             "supplemental_count": 0,
             "supplemental_failed_count": 0,

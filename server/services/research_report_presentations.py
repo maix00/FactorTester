@@ -119,7 +119,7 @@ def strict_process_batch_candidate_key(
 
     Equal dates are deliberately insufficient. A batch may only share one
     execution process when the analysis, engine-facing configuration,
-    retention/step policy, sample identity, and factor revisions match.
+    retention policy, sample identity, and factor revisions match.
     The current scheduler does not consume this key; JobAttempt identities
     remain separate even if a future worker co-processes compatible attempts.
     """
@@ -128,7 +128,6 @@ def strict_process_batch_candidate_key(
     payload = {
         "analysis_kinds": sorted(run_spec.get("analyses") or []),
         "retention_mode": run_spec.get("retention_mode"),
-        "step_mode": bool(run_spec.get("step_mode")),
         "sample_identity_hash": str(
             (sample_identity or {}).get("sample_hash") or ""
         ),

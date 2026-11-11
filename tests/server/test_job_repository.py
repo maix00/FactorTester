@@ -847,11 +847,26 @@ def test_job_detail_exposes_run_identity_without_a_trial_plan(tmp_path) -> None:
     }
 
 
-def test_repository_allows_one_step_job_and_one_replaceable_pin_per_user(tmp_path) -> None:
-    repository = JobRepository(tmp_path / "jobs.sqlite")
+def test_legacy_step_metadata_does_not_gate_jobs_or_pins(tmp_path) -> None:
+    path = tmp_path / "jobs.sqlite"
+    repository = JobRepository(path)
+    repository.ensure_schema()
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            """
+            CREATE UNIQUE INDEX idx_research_jobs_one_active_step
+                ON research_jobs(owner)
+                WHERE step_mode=1 AND status IN (
+                    'submitted', 'planning', 'awaiting_confirmation',
+                    'queued', 'running', 'paused'
+                )
+            """
+        )
+    repository = JobRepository(path)
+    repository.ensure_schema()
+
     repository.create(_record("step-1", step_mode=True))
-    with pytest.raises(ValueError, match="step job already active"):
-        repository.create(_record("step-2", step_mode=True))
+    repository.create(_record("step-2", step_mode=True))
 
     for job_id in ("normal-1", "normal-2"):
         repository.create(_record(job_id))

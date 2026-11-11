@@ -129,21 +129,6 @@ class JobRepository(
                 raise PermissionError("Job creation requires a verified Keycloak owner")
         job_spec_raw = orjson.dumps(record.job_spec, option=orjson.OPT_SORT_KEYS)
         with self._connection() as conn:
-            if record.step_mode:
-                existing = conn.execute(
-                    """
-                    SELECT job_id FROM research_jobs
-                    WHERE owner=? AND step_mode=1
-                      AND status IN ('submitted', 'planning', 'awaiting_confirmation',
-                                     'queued', 'running', 'paused')
-                    LIMIT 1
-                    """,
-                    (record.owner,),
-                ).fetchone()
-                if existing is not None:
-                    raise ValueError(
-                        f"step job already active: {existing['job_id']}"
-                    )
             try:
                 conn.execute(
                     """
@@ -201,8 +186,6 @@ class JobRepository(
                     if queued_row is not None:
                         self._enqueue_dispatch(conn, queued_row)
             except sqlite3.IntegrityError as exc:
-                if record.step_mode and "research_jobs.owner" in str(exc):
-                    raise ValueError("step job already active") from exc
                 raise
         return self.require(record.job_id, owner=record.owner)
 

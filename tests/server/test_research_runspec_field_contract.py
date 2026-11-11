@@ -178,7 +178,7 @@ def test_ic_runspec_contains_exactly_its_registered_run_controls(client) -> None
 
     assert response.status_code == 202, response.get_data(as_text=True)
     run_spec = response.get_json()["run"]["run_spec"]
-    controls = {"retention_mode", "step_mode", "output_requests"}
+    controls = {"retention_mode", "output_requests"}
     assert {key for key in run_spec if key in controls} == _run_control_keys("ic_test")
     assert "step_mode" not in run_spec
 
@@ -197,7 +197,7 @@ def test_backtest_runspec_contains_exactly_its_registered_run_controls(client) -
         request_payload, owner="alice",
     )
     run_spec = prepared["run_spec"]
-    controls = {"retention_mode", "step_mode", "output_requests"}
+    controls = {"retention_mode", "output_requests"}
     assert {key for key in run_spec if key in controls} == _run_control_keys("group_test")
     assert "step_mode" not in run_spec
     assert "continuous_adjustment_policy" not in run_spec

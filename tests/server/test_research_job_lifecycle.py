@@ -95,6 +95,12 @@ def test_grouped_ic_http_run_lifecycle_preserves_typed_provenance_and_hash(
     monkeypatch.setattr(ic, "selection_from_request", lambda *a, **k: called.append(1))
     repository = JobRepository()
     repository.transition(job.job_id, "failed", expected="submitted", error={"code": "test"})
+    rejected_retry = client.post(
+        f"/api/jobs/{job.job_id}/retry",
+        json={"performance_profile": {"kind": "cumulative_flow"}},
+    )
+    assert rejected_retry.status_code == 400
+    assert rejected_retry.get_json()["code"] == "legacy_backtest_option_removed"
     retry = client.post(f"/api/jobs/{job.job_id}/retry")
     assert retry.status_code == 202, retry.get_data(as_text=True)
     retried = repository.require(retry.get_json()["job_id"], owner="alice")
@@ -637,7 +643,6 @@ def test_run_preview_matches_submission_without_persisting(client, monkeypatch) 
         "configuration_revision": workspace["configuration"]["revision"],
         "analyses": ["ic"],
         "retention_mode": "summary",
-        "step_mode": False,
         "start_date": "2024-01-01",
         "end_date": "2024-12-31",
     }
@@ -1021,6 +1026,24 @@ def test_removed_margin_execution_profile_is_rejected_for_backtest(client) -> No
     })
     assert response.status_code == 400
     assert response.get_json()["code"] == "legacy_backtest_option_removed"
+    assert JobRepository().list(owner="alice") == []
+
+
+@pytest.mark.parametrize("value", [False, True])
+def test_removed_step_mode_is_rejected_even_when_disabled(client, value) -> None:
+    workspace = _create_workspace(client)
+    _update(client, workspace, _payload(workspace))
+    request_payload = {
+        "workspace_id": workspace["workspace_id"],
+        "configuration_revision": workspace["configuration"]["revision"],
+        "analyses": ["ic"],
+        "step_mode": value,
+    }
+
+    for path in ("/api/runs/preview", "/api/runs"):
+        response = client.post(path, json=request_payload)
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "legacy_backtest_option_removed"
     assert JobRepository().list(owner="alice") == []
 
 
@@ -1444,7 +1467,6 @@ def test_configuration_snapshot_preview_and_submit_freeze_same_runspec(
         "configuration_snapshot_revision": snapshot["snapshot_revision"],
         "analyses": ["ic"],
         "retention_mode": "summary",
-        "step_mode": False,
     }
 
     preview = client.post("/api/runs/preview", json=request_payload)
