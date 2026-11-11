@@ -98,9 +98,11 @@ createRoot(document.getElementById('root')).render(<Harness/>);
                     page.get_by_role('button',name='category-edit',exact=True).click()
                     page.get_by_label('Entry name 1',exact=True).fill('Renamed')
                     assert page.get_by_label('Entry name 2',exact=True).is_disabled()
+                    page.locator('.tr-category-entry').nth(1).locator('details summary').click()
                     assert page.get_by_label('Product paths 2',exact=True).is_disabled()
                     page.get_by_role('button',name='Add entry',exact=True).click()
                     page.get_by_label('Entry name 3',exact=True).fill('Third')
+                    page.locator('.tr-category-entry').nth(2).locator('details summary').click()
                     page.get_by_label('Product paths 3',exact=True).fill('Product/C/')
                     page.get_by_role('button',name='Save',exact=True).click()
                     page.wait_for_function('window.saved.length===6')
@@ -109,6 +111,7 @@ createRoot(document.getElementById('root')).render(<Harness/>);
                     assert category['items'][1]['label_generated'] is True
                     page.get_by_role('button',name='composite-edit',exact=True).click()
                     assert page.get_by_label('Category name',exact=True).is_disabled()
+                    page.locator('.tr-category-entry').nth(0).locator('details summary').click()
                     assert page.get_by_label('Product paths 1',exact=True).is_disabled()
                     page.get_by_label('Entry name 1',exact=True).fill('Composite label')
                     assert page.get_by_role('button',name='Add entry',exact=True).count()==0
