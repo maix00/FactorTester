@@ -23,6 +23,7 @@ def build_backtest_engine(
     *,
     fee_models_by_venue: Mapping[str, Any] | None = None,
     trader_id: str = "FT-BACKTEST",
+    bypass_logging: bool = False,
 ) -> Any:
     """Construct one native BacktestEngine with all frozen venues/instruments.
 
@@ -178,6 +179,7 @@ def build_backtest_engine(
     engine = BacktestEngine(config=BacktestEngineConfig(
         trader_id=TraderId.from_str(trader_id),
         exec_engine=execution_config,
+        bypass_logging=bool(bypass_logging),
         # Keep internally aggregated continuous Bars aligned to actual source
         # events across trading-session gaps.
         data_engine=DataEngineConfig(time_bars_build_with_no_updates=False),

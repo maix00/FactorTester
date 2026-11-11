@@ -1566,6 +1566,7 @@ def test_real_actor_preserves_source_sampling_phase_for_suffix(tmp_path):
                      'factor_refs': {'signal': 'factor:v2:' + 'a' * 43},
                      'family': ThresholdState(entry=1, exit=0)}], output_dir=tmp_path / 'reports',
         max_bars=6, batch_minutes=3, inspect_outputs=True,
+        bypass_engine_logging=True,
     )
     assert result['factor_actors'] == 1
     assert result['python_factor_bar_callbacks'] == 0

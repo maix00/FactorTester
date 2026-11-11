@@ -177,6 +177,20 @@ def test_factory_builds_one_engine_and_one_account_per_venue(monkeypatch):
     assert engine.instruments == [treasury, metal]
 
 
+def test_factory_bypasses_noisy_native_logs_only_when_requested(monkeypatch):
+    _FakeEngine.instances.clear()
+    _install_nautilus_fakes(monkeypatch)
+    instrument = _FuturesContract("T2506.CFFEX")
+
+    engine = build_backtest_engine(
+        _plan(), {"strategy:a": (instrument,), "strategy:b": (
+            _FuturesContract("AU2506.SHFE"),
+        )}, bypass_logging=True,
+    )
+
+    assert engine.config["bypass_logging"] is True
+
+
 def test_factory_registers_duplicate_instrument_only_once(monkeypatch):
     _install_nautilus_fakes(monkeypatch)
     instrument = _FuturesContract("T2506.CFFEX")

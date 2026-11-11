@@ -528,14 +528,16 @@ def test_strategy_family_engine_uses_frozen_venue(monkeypatch):
     calls = {}
     monkeypatch.setattr(
         "server.services.nautilus_bridge.engine_factory.build_backtest_engine",
-        lambda plan, instruments, trader_id: calls.update(
+        lambda plan, instruments, trader_id, bypass_logging=False: calls.update(
             plan=plan, instruments=instruments, trader_id=trader_id,
+            bypass_logging=bypass_logging,
         ) or "engine",
     )
     engine, venue = family_policy._build_strategy_family_engine(plan, ["i"])
     assert engine == "engine"
     assert str(venue) == "CFFEX"
     assert calls["instruments"] == {"s1": ["i"]}
+    assert calls["bypass_logging"] is False
 
 
 def test_multiple_strategy_run_spec_resolves_same_frozen_factor_once(monkeypatch,tmp_path):

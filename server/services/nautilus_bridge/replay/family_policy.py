@@ -80,7 +80,9 @@ def _family_factor_expressions(consumers):
     return tuple(expressions)
 
 
-def _build_strategy_family_engine(execution_plan, instruments, *, by_strategy=None):
+def _build_strategy_family_engine(
+    execution_plan, instruments, *, by_strategy=None, bypass_logging=False,
+):
     from nautilus_trader.model import Venue
     from server.services.nautilus_bridge.engine_factory import build_backtest_engine
     if by_strategy is None:
@@ -96,7 +98,10 @@ def _build_strategy_family_engine(execution_plan, instruments, *, by_strategy=No
                 ids={str(x.id) for x in rows if str(x.id.venue).upper()==str(venue["name"]).upper()}
                 if seen & ids:raise ValueError("overlapping per-strategy targets require Nautilus HEDGING OMS")
                 seen.update(ids)
-    engine=build_backtest_engine(execution_plan,by_strategy,trader_id="TR-STRATEGY-001")
+    engine=build_backtest_engine(
+        execution_plan, by_strategy, trader_id="TR-STRATEGY-001",
+        bypass_logging=bypass_logging,
+    )
     return engine,Venue.from_str(sorted(str(x['name']).upper() for x in execution_plan.venues)[0])
 
 

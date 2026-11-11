@@ -10,7 +10,9 @@ from server.services.nautilus_bridge.backtest_runner import (
     _load_input, preflight_catalogs,
     replay_catalog_batches,
 )
-from server.services.nautilus_bridge.reports import export_backtest_reports
+from server.services.nautilus_bridge.reports import (
+    export_backtest_reports, export_execution_reports,
+)
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup, ThresholdState
 from .budgets import MAX_PRECOMPUTED_FACTOR_BYTES, catalog_query_memory_budget
 from . import family_policy
@@ -22,8 +24,11 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     signal_schedule=None,
     term_curve_events=(),term_curve_catalogs=(),adjustment_ratio_overrides=None,
     adjustment_input_metrics=None,query_memory_limit_bytes=None,
-    max_batch_bars=250_000):
+    max_batch_bars=250_000,report_format="full",bypass_engine_logging=False):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
+    report_format = str(report_format).strip().lower()
+    if report_format not in {"full", "execution"}:
+        raise ValueError("report_format must be 'full' or 'execution'")
     from nautilus_trader import _libnautilus as native
     attach_factor_family = native.attach_factor_family
     from nautilus_trader.backtest import BacktestEngine
@@ -338,6 +343,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         if execution_plan is not None:
             result, result_venue = family_policy._build_strategy_family_engine(
                 execution_plan, instruments, by_strategy=by_strategy,
+                bypass_logging=bypass_engine_logging,
             )
             execution_ids = {
                 str(instrument.id)
@@ -358,6 +364,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             # Historical replay is event-driven: a roll-adjusted stream must
             # not invent bars during gaps in its source catalog.
             data_engine=DataEngineConfig(time_bars_build_with_no_updates=False),
+            bypass_logging=bypass_engine_logging,
         ))
         result_venue=Venue('CFFEX')
         result.add_venue(venue=result_venue,oms_type=OmsType.HEDGING if len(strategies)>1 else OmsType.NETTING,
@@ -415,7 +422,13 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         except Exception:
             runtime.raise_if_failed();raise
         runtime.ensure_success()
-        reports=export_backtest_reports(engine,Path(output_dir),venue=venue,performance_window=warmup)
+        if report_format == "full":
+            reports = export_backtest_reports(
+                engine, Path(output_dir), venue=venue,
+                performance_window=warmup,
+            )
+        else:
+            reports = export_execution_reports(engine, Path(output_dir))
         public_strategy_slots = {
             identity: {
                 role: slot for role, slot in outputs.items()
