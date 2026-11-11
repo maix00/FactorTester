@@ -168,11 +168,6 @@ class HostRollingOp(TradeResearchFactorExpr, AlphaRollingOp):
     # ── 展示方法 ──
 
     @property
-    def operand(self) -> FactorExpr:
-        """数据操作数（向后兼容，一元时使用）。"""
-        return self.operands[self._data_start]
-
-    @property
     def op_name(self) -> str:
         p = self.window
         label = str(p.value) if isinstance(p, ConstExpr) else str(p)

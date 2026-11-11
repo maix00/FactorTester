@@ -37,7 +37,8 @@ def test_unary_rolling_ops_are_alpha_nodes_in_the_rust_bridge(name: str):
     assert isinstance(expected, RollingOp)
     assert isinstance(actual, HostRollingOp)
     assert actual.op == f"rolling_{expected.op.partition(':')[0]}"
-    assert actual.operand is column
+    assert not hasattr(actual, "operand")
+    assert actual.operands[1] is column
 
 
 @pytest.mark.parametrize("name", ["corr", "cov"])
@@ -77,7 +78,7 @@ def test_resolving_rolling_expression_preserves_factor_boundaries():
     assert isinstance(resolved, HostRollingOp)
     assert resolved.trunc_start._structural_key() == opening._structural_key()
     assert resolved.trunc_end._structural_key() == high._structural_key()
-    assert resolved.operand._structural_key() == close._structural_key()
+    assert resolved.operands[1]._structural_key() == close._structural_key()
 
 
 def test_alpha_operator_inventory_rejects_invalid_quantile():
@@ -86,7 +87,8 @@ def test_alpha_operator_inventory_rejects_invalid_quantile():
 
 
 def test_rolling_alias_methods_are_inherited_from_alpha():
-    from tools.factors.host.expression import FactorExpr
+    from alpha.factor import FactorExpr
 
+    assert FactorExpr.__module__.startswith("alpha.factor")
     assert "rolling_mean" not in FactorExpr.__dict__
     assert ColumnRef.rolling_mean.__module__ == "alpha.factor.operators.rolling_aliases"

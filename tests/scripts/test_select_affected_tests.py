@@ -760,6 +760,12 @@ def test_real_t_tl_policy_benchmark_selects_its_window_contract_test():
     }) == ("SCOPED", ["tests/server/test_nautilus_policy_benchmark.py"])
 
 
+def test_host_rolling_adapter_selects_its_contract_tests():
+    assert selector.select({"tools/factors/host/rolling/op.py"}) == (
+        "SCOPED", ["tests/factors/test_rolling_builder_adapter.py"],
+    )
+
+
 def test_nautilus_fee_benchmark_edit_selects_fee_contract_tests():
     assert selector.select({"tests/benchmarks/bench_nautilus_historical_fees.py"}) == (
         "SCOPED", ["tests/server/test_nautilus_bridge_historical_fees.py"],

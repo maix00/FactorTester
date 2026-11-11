@@ -141,6 +141,9 @@ EXACT_PATH_TESTS = {
     "tools/factors/host/expression.py": (
         "tests/factors/test_factor_expr_incremental.py",
     ),
+    "tools/factors/host/rolling/op.py": (
+        "tests/factors/test_rolling_builder_adapter.py",
+    ),
     "tests/factors/bench_groupby_scope_streaming.py": (
         "tests/factors/test_groupby_scope_streaming.py",
     ),
