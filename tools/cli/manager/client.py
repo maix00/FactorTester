@@ -311,7 +311,7 @@ class ManagerClient:
         )
 
     def job_action(self, job_id: str, action: str) -> dict[str, Any]:
-        if action not in {"cancel", "retry", "continue", "approve"}:
+        if action not in {"cancel", "retry", "approve"}:
             raise ValueError("unsupported Job action")
         return self._request(
             "POST",

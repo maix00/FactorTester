@@ -37,7 +37,7 @@ TradeResearch App 和随包 CLI 由同一 Sparkle App 更新器发布。运行 `
 
 组合流程前读取对应命令的 --help；自动化使用 --json 并检查退出码。
 
-- jobs list|ports|show|cancel|retry|continue|approve：查看或按授权改变 Job。
+- jobs list|ports|show|cancel|retry|approve：查看或按授权改变 Job。
 - artifacts list|download|delete：查看、传输或按授权删除 Job 生成物。
 - storage usage、transfers metrics：查看存储和有界传输指标。
 - devices list|summary|revoke：查看或按授权撤销设备。

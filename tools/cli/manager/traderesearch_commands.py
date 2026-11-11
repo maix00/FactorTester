@@ -115,7 +115,6 @@ def _job_action(name: str, help_text: str):
 
 _job_action("cancel", "Cancel one submitted or running Job.")
 _job_action("retry", "Retry one failed Job.")
-_job_action("continue", "Continue one paused Job.")
 _job_action("approve", "Approve one pending Job.")
 
 

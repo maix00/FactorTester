@@ -15,7 +15,7 @@ Use `--help` at each boundary and `--json` for automation:
   it;
 - `server health|network|federation|database` — inspect TradeResearch runtime,
   federation, and redacted control-database status;
-- `jobs list|ports|show|cancel|retry|continue|approve` — inspect or explicitly
+- `jobs list|ports|show|cancel|retry|approve` — inspect or explicitly
   act on TradeResearch Jobs;
 - `artifacts list|download|delete` — inspect, transfer, or explicitly delete
   retained Job artifacts;

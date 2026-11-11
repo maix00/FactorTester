@@ -124,3 +124,13 @@ def test_per_job_delete_still_uses_the_job_pattern(monkeypatch):
         urlparse("/api/jobs/job-1/artifacts"), method="DELETE",
     ) is True
     assert calls == [{"path": "/api/jobs/job-1/artifacts", "principal": "alice", "method": "DELETE"}]
+
+
+def test_retired_continue_write_is_not_forwarded(monkeypatch):
+    calls = []
+    handler = _handler(calls, session={"username": "alice"})
+
+    assert handler._proxy_service_write(
+        urlparse("/api/jobs/job-1/continue"), method="POST",
+    ) is False
+    assert calls == []

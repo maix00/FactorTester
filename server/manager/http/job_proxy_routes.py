@@ -31,7 +31,7 @@ _SERVICE_WRITE_PATTERNS = {
         r"/api/research-agent-executions",
         r"/api/runs/capability-preview",
         r"/api/runs(?:/preview)?",
-        r"/api/jobs/[A-Za-z0-9._-]{1,128}/(?:approve|cancel|continue|retry)",
+        r"/api/jobs/[A-Za-z0-9._-]{1,128}/(?:approve|cancel|retry)",
     ),
 }
 # Retention control scoped to the caller rather than a single job.  These

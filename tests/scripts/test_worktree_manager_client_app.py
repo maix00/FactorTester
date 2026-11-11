@@ -946,7 +946,6 @@ def test_job_custom_analysis_routes_use_parent_storage_server(
     (
         ("/api/jobs/job-one/approve", b"{}"),
         ("/api/jobs/job-one/cancel", b"{}"),
-        ("/api/jobs/job-one/continue", b'{"action":"continue"}'),
         ("/api/jobs/job-one/retry", b"{}"),
     ),
 )

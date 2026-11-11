@@ -206,6 +206,24 @@ def test_manager_help_exposes_operations_without_host_admin_commands() -> None:
     assert "restart-fleet" not in result.output
 
 
+def test_manager_jobs_help_excludes_retired_continue_action() -> None:
+    result = CliRunner().invoke(manager_cli, ["jobs", "--help"])
+
+    assert result.exit_code == 0, result.output
+    assert "continue" not in result.output
+
+
+def test_manager_client_rejects_retired_continue_action() -> None:
+    client = ManagerClient(ManagerConfig("http://127.0.0.1:7998"))
+
+    try:
+        client.job_action("job-1", "continue")
+    except ValueError as exc:
+        assert "unsupported Job action" in str(exc)
+    else:
+        raise AssertionError("retired continue action was accepted")
+
+
 def test_old_manager_contract_failure_is_actionable(monkeypatch) -> None:
     client = ManagerClient(ManagerConfig("http://127.0.0.1:7998"))
 
