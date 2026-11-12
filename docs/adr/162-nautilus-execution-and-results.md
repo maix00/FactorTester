@@ -284,10 +284,11 @@ plan 与 stateful incremental plan 已共享这套采样语义，TradeResearch a
 验收覆盖了 start/end 锚点 × first/last × include/exclude current × drop/emit：
 Alpha Rust batch 映射与增量状态逐项对照，逐前缀及未来值扰动检查因果性；
 TradeResearch host adapter 另有同一 16 组组合的 batch/live Rust integration
-测试。日内时钟有 TradeResearch 实时增量与 Alpha Rust runtime 测试；日频时钟
-有 Alpha batch 因果性和冻结日历 plan-spec 测试；observed-bar gap cadence 有
-Alpha Rust batch/incremental 对照测试。其他因子节点仍须逐项通过 Alpha
-batch/incremental 能力检查；
+测试。日频有限 session 的 `daily_basepoint`/`scope_anchor` × first/last ×
+include/exclude current × drop/emit 也有 16 组 Alpha Rust batch/stateful 对照、
+逐前缀和未来值扰动测试。日内时钟有 TradeResearch 实时增量与 Alpha Rust
+runtime 测试；observed-bar gap cadence 有 Alpha Rust batch/incremental 对照测试。
+其他因子节点仍须逐项通过 Alpha batch/incremental 能力检查；
 不支持时必须明确失败，不能静默改用 Python 数学或预计算信号。分钟/日度边界、
 夜盘、缺失 K 线、样本内外切分和同时间戳撮合仍按真实回放验收，不能由本节
 合成信号测试替代。
