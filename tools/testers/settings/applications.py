@@ -15,7 +15,7 @@ from .contracts import (
     SurfaceFlow,
     TabMountPoint,
 )
-from .registry import ApplicationSettings, BacktestSettingRegistry
+from .registry import ApplicationSettings, ApplicationSettingsRegistry
 from tools.testers.field_spec import ValueDescriptor
 
 RUN_WINDOW_KEYS = (
@@ -467,10 +467,10 @@ def factor_type_analysis_settings() -> ApplicationSettings:
     return app
 
 
-backtest_setting_registry = BacktestSettingRegistry()
-backtest_setting_registry.register(ic_test_settings())
-backtest_setting_registry.register(factor_evaluation_settings())
-backtest_setting_registry.register(factor_type_analysis_settings())
+analysis_settings_registry = ApplicationSettingsRegistry()
+analysis_settings_registry.register(ic_test_settings())
+analysis_settings_registry.register(factor_evaluation_settings())
+analysis_settings_registry.register(factor_type_analysis_settings())
 
-nautilus_configuration_registry = BacktestSettingRegistry()
+nautilus_configuration_registry = ApplicationSettingsRegistry()
 nautilus_configuration_registry.register(nautilus_configuration_settings())

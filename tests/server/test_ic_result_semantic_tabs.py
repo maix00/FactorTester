@@ -6,7 +6,8 @@ import json
 
 from server.jobs.report_outputs import build_report_artifacts, output_declarations
 from tools.testers.settings.applications import (
-    backtest_setting_registry, nautilus_configuration_registry,
+    analysis_settings_registry,
+    nautilus_configuration_registry,
 )
 
 
@@ -38,7 +39,7 @@ def _result_with_cached_ic_categories() -> dict:
 
 def test_ic_and_nautilus_group_settings_have_separate_tabs_and_shared_run_contract() -> None:
     """IC keeps analysis pickers; backtests use the Nautilus settings surface."""
-    ic = backtest_setting_registry.get("ic_test")
+    ic = analysis_settings_registry.get("ic_test")
     backtest = nautilus_configuration_registry.get("group_test")
     ic_manifest = ic.manifest()
     backtest_manifest = backtest.manifest()
@@ -87,7 +88,7 @@ def test_ic_and_nautilus_group_settings_have_separate_tabs_and_shared_run_contra
 
 
 def test_ic_projection_manifest_is_backend_owned_and_ordered() -> None:
-    manifest = backtest_setting_registry.get("ic_test").manifest()
+    manifest = analysis_settings_registry.get("ic_test").manifest()
     projections = manifest["result_projections"]
     assert [item["key"] for item in projections] == [
         item.key for item in _ic_result_projections()

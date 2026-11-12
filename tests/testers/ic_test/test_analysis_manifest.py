@@ -12,7 +12,7 @@ from tools.testers.ic_test.analysis_graph import ic_analysis_graph_definition
 from tools.testers.ic_test.analysis_graph.runtime.adapters import (
     builtin_runtime_adapters,
 )
-from tools.testers.settings import backtest_setting_registry
+from tools.testers.settings import analysis_settings_registry
 
 
 def test_ic_manifest_declares_core_axes_and_typed_analysis_contracts() -> None:
@@ -153,7 +153,7 @@ def test_ic_manifest_declares_core_axes_and_typed_analysis_contracts() -> None:
 
 
 def test_ic_application_manifest_exposes_graph_without_web_field_knowledge() -> None:
-    manifest = backtest_setting_registry.get("ic_test").manifest()
+    manifest = analysis_settings_registry.get("ic_test").manifest()
 
     assert manifest["analysis_graph"] == ic_analysis_graph_definition().to_dict()
     group = manifest["analysis_graph"]["authoring_contract"][

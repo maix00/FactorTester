@@ -135,7 +135,7 @@ def test_output_capabilities_and_aliases_are_declared() -> None:
 
 def test_every_test_page_output_picker_has_compatible_candidates() -> None:
     from tools.testers.settings.applications import (
-        backtest_setting_registry,
+        analysis_settings_registry,
         nautilus_configuration_registry,
     )
 
@@ -150,7 +150,7 @@ def test_every_test_page_output_picker_has_compatible_candidates() -> None:
         registry = (
             nautilus_configuration_registry
             if application == "group_test"
-            else backtest_setting_registry
+            else analysis_settings_registry
         )
         manifest = registry.get(application).manifest()
         has_picker = any(

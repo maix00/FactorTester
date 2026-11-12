@@ -152,14 +152,15 @@ def _update(client, workspace) -> None:
 
 
 def _run_control_keys(application_name: str) -> set[str]:
-    from tools.testers.settings import backtest_setting_registry
+    from tools.testers.settings import analysis_settings_registry
     from tools.testers.settings.applications import nautilus_configuration_registry
 
     registry = (
         nautilus_configuration_registry
         if application_name == "group_test"
-        else backtest_setting_registry
+        else analysis_settings_registry
     )
+
     return {
         field["freeze_target"].removeprefix("run_spec.").split(".", 1)[0]
         for field in registry.get(application_name).manifest()["run_fields"]

@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from tests.testers.settings.application_registry import (
-    nautilus_configuration_application,
+    group_test_application,
     setting_application,
 )
 
@@ -45,7 +45,7 @@ def test_condition_dependencies_are_registered_before_reaching_clients(
 
 
 def test_backtest_configuration_exposes_run_spec_and_nautilus_fields_only() -> None:
-    application = nautilus_configuration_application()
+    application = group_test_application()
     manifest = application.manifest()
 
     assert application.application == "group_test"

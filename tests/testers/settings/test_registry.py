@@ -6,9 +6,9 @@ from flask import Flask
 
 from server.manager.http.page_assistance_routes import validate_document
 from server.modules.single_factor_test import sft_bp
-from tools.testers.settings import backtest_setting_registry, resolve_group_settings
+from tools.testers.settings import analysis_settings_registry
 from tests.testers.settings.application_registry import (
-    nautilus_configuration_application,
+    group_test_application,
     setting_application,
 )
 
@@ -22,8 +22,8 @@ def test_retired_single_factor_html_entry_is_not_registered() -> None:
     assert response.status_code == 404
 
 
-def test_backtest_settings_are_owned_by_the_run_spec_registry() -> None:
-    application = nautilus_configuration_application()
+def test_group_run_configuration_fields_are_owned_by_the_run_spec() -> None:
+    application = group_test_application()
     assert application.application == "group_test"
     assert application.settings["factor_mode"].default == "precomputed"
     assert application.settings["warmup_mode"].default == "auto"
@@ -33,7 +33,7 @@ def test_backtest_settings_are_owned_by_the_run_spec_registry() -> None:
 
 
 def test_ic_configuration_group_contract_teaches_canonical_creation() -> None:
-    contract = backtest_setting_registry.get("ic_test").manifest()[
+    contract = analysis_settings_registry.get("ic_test").manifest()[
         "configuration_item_contract"
     ]
 
@@ -67,11 +67,11 @@ def test_ic_configuration_group_contract_teaches_canonical_creation() -> None:
 def test_run_fields_are_backend_registered_outside_reusable_templates() -> None:
     ic_fields = {
         item["key"]: item
-        for item in backtest_setting_registry.get("ic_test").manifest()["run_fields"]
+        for item in analysis_settings_registry.get("ic_test").manifest()["run_fields"]
     }
     backtest_fields = {
         item["key"]: item
-        for item in nautilus_configuration_application().manifest()["run_fields"]
+        for item in group_test_application().manifest()["run_fields"]
     }
 
     assert list(ic_fields) == [
@@ -89,7 +89,7 @@ def test_run_fields_are_backend_registered_outside_reusable_templates() -> None:
         assert fields["acting_profile_ref"]["default"] == ""
         assert fields["acting_profile_ref"]["value_descriptor"]["editor"] == "profile"
         assert fields["acting_profile_ref"]["placement"] == "run_identity"
-    assert backtest_setting_registry.get("ic_test").manifest()["run_settings"] == {
+    assert analysis_settings_registry.get("ic_test").manifest()["run_settings"] == {
         "key": "run_context",
         "label": "任务提交",
         "description": "本次任务的名称、提交身份、结果保留和生成物选择",
@@ -133,7 +133,7 @@ def test_run_fields_are_backend_registered_outside_reusable_templates() -> None:
     }
     swift_fields = {
         item["key"]: item
-        for item in backtest_setting_registry.get("ic_test").manifest(client="swift")["run_fields"]
+        for item in analysis_settings_registry.get("ic_test").manifest(client="swift")["run_fields"]
     }
     assert swift_fields["execution_target"]["value_descriptor"]["editor"] == "select"
     assert swift_fields["execution_target"]["client_targets"] == ["swift"]
@@ -188,10 +188,10 @@ def test_time_range_is_always_mounted_by_default(
 def test_every_mountable_tab_audits_every_registered_field() -> None:
     """Do not let a lazy tab or adapter-managed field bypass the contract."""
     for client in ("web", "swift"):
-        errors = backtest_setting_registry.audit_mounts(client=client)
+        errors = analysis_settings_registry.audit_mounts(client=client)
         assert errors == [], "\n".join(errors)
 
-    single = backtest_setting_registry.get("factor_evaluation").manifest()
+    single = analysis_settings_registry.get("factor_evaluation").manifest()
     tabs = {
         tab["key"]: tab
         for tab in single["tab_lists"]["local-settings"]
@@ -203,7 +203,7 @@ def test_every_mountable_tab_audits_every_registered_field() -> None:
 
 
 def test_ic_setting_manifest_is_registered_and_lazy_loaded() -> None:
-    application = backtest_setting_registry.get("ic_test")
+    application = analysis_settings_registry.get("ic_test")
 
     index = application.manifest()
     time_tab = application.tab_manifest("time")
@@ -407,7 +407,7 @@ def test_ic_prepare_uses_registered_settings_for_both_methods() -> None:
 def test_ic_registered_decay_default_reaches_execution_as_a_lag_list() -> None:
     from server.modules.single_factor_test.ic import _parse_ic_params
 
-    defaults = backtest_setting_registry.get("ic_test").manifest()["defaults"]
+    defaults = analysis_settings_registry.get("ic_test").manifest()["defaults"]
     parsed = _parse_ic_params({
         "product_path_selection_id": "manual",
         "factors": [{"alias": "F1"}],
@@ -525,7 +525,7 @@ def test_forward_ic_half_life_uses_first_half_amplitude_crossing() -> None:
 
 
 def test_factor_type_analysis_reuses_product_path_selection_setting() -> None:
-    application = backtest_setting_registry.get("factor_type_analysis")
+    application = analysis_settings_registry.get("factor_type_analysis")
 
     index = application.manifest()
     product_tab = application.tab_manifest("product_path_selection")
@@ -554,7 +554,7 @@ def test_factor_type_analysis_reuses_product_path_selection_setting() -> None:
 
 
 def test_factor_evaluation_reuses_product_path_selection_setting() -> None:
-    application = backtest_setting_registry.get("factor_evaluation")
+    application = analysis_settings_registry.get("factor_evaluation")
 
     index = application.manifest()
     product_tab = application.tab_manifest("product_path_selection")
@@ -580,66 +580,8 @@ def test_factor_evaluation_reuses_product_path_selection_setting() -> None:
     }
 
 
-def test_group_settings_override_local_values_for_each_combination() -> None:
-    application = nautilus_configuration_application()
-
-    resolved = resolve_group_settings(
-        application,
-        local_values={
-            "factor_mode": "incremental",
-            "initial_capital_major": 1_000_000.0,
-        },
-        group_values={
-            "run-1": {},
-            "run-2": {},
-        },
-        group_ids=("run-1", "run-2"),
-    )
-
-    assert resolved["run-1"]["factor_mode"] == "incremental"
-    assert resolved["run-2"]["factor_mode"] == "incremental"
-    assert resolved["run-1"]["initial_capital_major"] == 1_000_000.0
-
-
-def test_numeric_setting_strings_are_normalized() -> None:
-    application = nautilus_configuration_application()
-
-    resolved = resolve_group_settings(
-        application,
-        local_values={"initial_capital_major": "123456.5"},
-        group_values={"group-1": {}},
-        group_ids=("group-1",),
-    )
-
-    assert resolved["group-1"]["initial_capital_major"] == 123456.5
-    assert "_setting_fallbacks" not in resolved["group-1"]
-
-
-def test_invalid_explicit_numeric_setting_is_rejected() -> None:
-    application = nautilus_configuration_application()
-
-    with pytest.raises(
-        ValueError,
-        match="setting initial_capital_major requires a number",
-    ):
-        resolve_group_settings(
-            application,
-            local_values={"initial_capital_major": ""},
-            group_values={"group-1": {}},
-            group_ids=("group-1",),
-        )
-
-
-# money_unit_policy's per-engine override behavior (qlib keeps default,
-# rqalpha forces engine_native) was specific to that old field's
-# engine_defaults/disabled_values mechanism. MinorUnitModule.
-# use_minor_units (its replacement) is a plain per-strategy boolean scoped
-# to the native engine only -- other engines' money-precision handling
-# isn't modeled here, so there's no equivalent cross-engine fallback to test.
-
-
 def test_execution_price_basis_is_declared_by_the_run_spec() -> None:
-    setting = nautilus_configuration_application().settings["execution_price_basis"]
+    setting = group_test_application().settings["execution_price_basis"]
     assert setting.default == "open"
     assert [(option.value, option.label) for option in setting.options] == [
         ("open", "下一 Bar 开盘价"),
@@ -647,7 +589,7 @@ def test_execution_price_basis_is_declared_by_the_run_spec() -> None:
 
 
 def test_setting_summary_preserves_defaults_but_defers_tab_control_metadata() -> None:
-    application = nautilus_configuration_application()
+    application = group_test_application()
     summary = application.summary()
     full = application.manifest()
 

@@ -20,7 +20,7 @@ def test_public_catalog_contains_guides_and_implementation_maps() -> None:
 
 
 def test_registered_field_catalog_is_a_flat_projection_of_application_manifests() -> None:
-    from tools.testers.settings.registry import BacktestSettingRegistry
+    from tools.testers.settings.registry import ApplicationSettingsRegistry
 
     class FakeApplication:
         application = "demo"
@@ -58,7 +58,7 @@ def test_registered_field_catalog_is_a_flat_projection_of_application_manifests(
                 "run_fields": [],
             }
 
-    registry = BacktestSettingRegistry()
+    registry = ApplicationSettingsRegistry()
     registry._applications["demo"] = FakeApplication()  # type: ignore[attr-defined]
     rows = registry.field_catalog()
 
@@ -97,23 +97,14 @@ def test_registered_field_catalog_is_a_flat_projection_of_application_manifests(
     }]
 
 
-def test_technical_docs_catalog_uses_nautilus_group_test_schema(monkeypatch) -> None:
-    from tools.testers.settings.applications import backtest_setting_registry
-
-    # Even if an older test has already materialized this application, make
-    # sure the docs projection does not retrieve it from the legacy factory.
-    monkeypatch.delitem(
-        backtest_setting_registry._applications, "group_test", raising=False,
+def test_technical_docs_catalog_includes_both_application_registries() -> None:
+    from tools.testers.settings.applications import (
+        analysis_settings_registry,
+        nautilus_configuration_registry,
     )
 
-    def retired_group_test_factory():
-        raise AssertionError("technical docs must not materialize legacy group_test")
-
-    monkeypatch.setitem(
-        backtest_setting_registry._factories,
-        "group_test",
-        retired_group_test_factory,
-    )
+    assert "group_test" not in analysis_settings_registry._applications
+    assert "group_test" in nautilus_configuration_registry._applications
 
     rows = TechnicalDocsLibrary(ROOT / "product_docs").test_field_catalog()
     applications = {str(row["application"]) for row in rows}

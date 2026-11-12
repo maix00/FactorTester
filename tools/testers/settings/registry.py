@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import Any, Callable
+from typing import Any
 
 from tools.testers.configuration_schema import RESEARCH_CONFIGURATION_SCHEMA_VERSION
 
@@ -374,53 +374,20 @@ class ApplicationSettings:
         return audit_application_mounts(self, client=client)
 
 
-class BacktestSettingRegistry:
+class ApplicationSettingsRegistry:
     def __init__(self) -> None:
         self._applications: dict[str, ApplicationSettings] = {}
-        self._factories: dict[str, Callable[[], ApplicationSettings]] = {}
 
     def register(self, application: ApplicationSettings) -> None:
-        if (application.application in self._applications
-                or application.application in self._factories):
-            raise ValueError(f"duplicate backtest application: {application.application}")
+        if application.application in self._applications:
+            raise ValueError(f"duplicate tester application: {application.application}")
         self._applications[application.application] = application
-
-    def register_lazy(
-        self, application: str, factory: Callable[[], ApplicationSettings],
-    ) -> None:
-        """Defer a legacy application until a caller actually selects it.
-
-        Importing the settings package must not import the retired backtest
-        executor. A lazy application is materialized by ``get`` or by any
-        catalog projection, and the factory is invoked at most once.
-        """
-        if application in self._applications or application in self._factories:
-            raise ValueError(f"duplicate backtest application: {application}")
-        self._factories[application] = factory
-
-    def _materialize(self, application: str) -> ApplicationSettings:
-        registered = self._applications.get(application)
-        if registered is not None:
-            return registered
-        factory = self._factories.pop(application, None)
-        if factory is None:
-            raise KeyError(f"unknown backtest application: {application}")
-        built = factory()
-        if not isinstance(built, ApplicationSettings) or built.application != application:
-            raise ValueError(f"lazy backtest application did not match: {application}")
-        self._applications[application] = built
-        return built
-
-    def _materialized_values(self) -> list[ApplicationSettings]:
-        for name in tuple(self._factories):
-            self._materialize(name)
-        return list(self._applications.values())
 
     def get(self, application: str) -> ApplicationSettings:
         try:
-            return self._materialize(application)
+            return self._applications[application]
         except KeyError as exc:
-            raise KeyError(f"unknown backtest application: {application}") from exc
+            raise KeyError(f"unknown tester application: {application}") from exc
 
     def shared_global_default_keys(self, applications: tuple[str, ...]) -> list[str]:
         counts: dict[str, int] = {}
@@ -448,7 +415,7 @@ class BacktestSettingRegistry:
             raise ValueError(f"unknown tester manifest client: {client}")
 
         if applications is None:
-            selected = self._materialized_values()
+            selected = list(self._applications.values())
         else:
             if len(set(applications)) != len(applications):
                 raise ValueError("field catalog applications must be unique")
@@ -548,6 +515,6 @@ class BacktestSettingRegistry:
         """Return field/tab contract violations for every application."""
         return [
             error
-            for application in self._materialized_values()
+            for application in self._applications.values()
             for error in application.audit_mounts(client=client)
         ]

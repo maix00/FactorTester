@@ -136,9 +136,9 @@ def test_run_field_keeps_submission_lifecycle_separate() -> None:
 
 
 def test_run_spec_settings_use_the_canonical_setting_role() -> None:
-    from tests.testers.settings.application_registry import nautilus_configuration_application
+    from tests.testers.settings.application_registry import group_test_application
 
-    field = nautilus_configuration_application().settings["factor_mode"].field_spec()
+    field = group_test_application().settings["factor_mode"].field_spec()
     contract = field.to_dict()
 
     assert contract["roles"] == ["setting"]
