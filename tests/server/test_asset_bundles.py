@@ -175,7 +175,12 @@ def test_legacy_static_module_route_is_retired():
 
 
 def test_legacy_page_paths_redirect_to_the_single_react_shell():
-    for path in ("/", "/research", "/jobs", "/products", "/profiles", "/settings"):
+    for path in (
+        "/", "/research", "/researches", "/jobs", "/products",
+        "/profiles", "/settings", "/ic-test", "/factor-series",
+        "/backtest", "/test-templates", "/ic-test/legacy-session",
+        "/backtest/legacy-run", "/test-templates/legacy-template",
+    ):
         handler = _Handler("")
         assert CoreGetRoutesMixin._get_session_and_shell_routes(handler, urlparse(path))
         assert handler.status == 302
