@@ -1,4 +1,4 @@
-"""Routes supporting custom-factor source validation and visual editor metadata."""
+"""Routes supporting custom-factor source validation and factor metadata."""
 
 import hashlib
 import logging
@@ -11,7 +11,6 @@ _LOGGER = logging.getLogger(__name__)
 from server.modules.custom_factors import factor_library_internal_bp
 from server.modules.custom_factors.presentation.expression_facts import fixed_column_refs
 from server.modules.custom_factors.presentation.operator_catalog import operator_groups
-from server.modules.custom_factors.presentation.visual_graph import factor_expr_to_visual_graph
 from server.modules.shared.factor_param_utils import (
     factor_param_value_storage,
     frozen_factor_dependencies,
@@ -260,10 +259,8 @@ def api_validate_expr():
         try:
             factor_family = get_factor_family_instance(factor_name)
             tree_repr = ''
-            visual_graph = None
             if factor_family.expr is not None:
                 tree_repr = factor_family.expr.tree_repr()
-                visual_graph = factor_expr_to_visual_graph(factor_family.expr)
             instance = instantiate_factor_metadata(
                 factor_family, data.get('params'), username=username,
             )
@@ -272,7 +269,6 @@ def api_validate_expr():
                 'valid': True,
                 'error': None,
                 'tree_repr': tree_repr,
-                'visual_graph': visual_graph,
                 'column_refs': fixed_column_refs(factor_family.expr),
                 'factor_name': factor_family.__class__.__name__,
                 'params': [serialize_param_meta(param) for param in factor_family.params],
@@ -345,10 +341,8 @@ def api_validate_expr():
 
             factor_family = factor_cls()
             tree_repr = ''
-            visual_graph = None
             if factor_family.expr is not None:
                 tree_repr = factor_family.expr.tree_repr()
-                visual_graph = factor_expr_to_visual_graph(factor_family.expr)
             instance = instantiate_factor_metadata(
                 factor_family, data.get('params'), username=username,
             )
@@ -363,7 +357,6 @@ def api_validate_expr():
                 'valid': True,
                 'error': None,
                 'tree_repr': tree_repr,
-                'visual_graph': visual_graph,
                 'column_refs': fixed_column_refs(factor_family.expr),
                 'factor_name': factor_cls.__name__,
                 'params': [serialize_param_meta(param) for param in factor_family.params],

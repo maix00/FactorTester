@@ -774,6 +774,8 @@ def test_validate_transient_factor_returns_instantiated_alias_and_formula() -> N
     assert payload["factor_alias"].startswith("UploadedMomentum|P:CA|N:5d")
     assert payload["normalized_params"]["N"] == "5d"
     assert r"\frac" in payload["math_expr"]
+    assert "tree_repr" in payload
+    assert "visual_graph" not in payload
 
 
 def test_validate_transient_factor_uses_defaults_when_params_are_omitted() -> None:
