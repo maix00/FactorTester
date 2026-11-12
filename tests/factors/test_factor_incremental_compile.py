@@ -84,6 +84,53 @@ def test_incremental_nested_signal_align_holds_last_formed_value():
     )
 
 
+def test_incremental_clock_anchored_signal_uses_calendar_and_stays_causal():
+    from datetime import date
+    from types import SimpleNamespace
+
+    from alpha.factor import TradingSession
+
+    timezone = "Asia/Shanghai"
+    start = pd.Timestamp("2026-01-05 09:30", tz=timezone).tz_convert("UTC")
+    end = pd.Timestamp("2026-01-05 09:36", tz=timezone).tz_convert("UTC")
+    calendar = SimpleNamespace(
+        sessions=(TradingSession(start.value, end.value, date(2026, 1, 5)),),
+        timezone=timezone,
+    )
+    times = pd.date_range("2026-01-05 09:31", periods=6, freq="min", tz=timezone)
+    raw = ColumnRef(DataColumn.CLOSE)
+    expression = SignalAlign(
+        raw, "2min", scope_anchor="09:32:00", include_current=False,
+    ) + raw
+
+    def replay(values: list[float], execution_mode: str) -> np.ndarray:
+        executor = expression.compile_incremental(
+            factor_alias="clock_signal",
+            products=("P1",),
+            source_freq=DataFreq.MIN1,
+            session_calendar=calendar,
+            execution_mode=execution_mode,
+        )
+        observed = []
+        for timestamp, value in zip(times, values, strict=True):
+            executor.on_bar(timestamp, {"P1": {"CLOSE": value}})
+            observed.append(executor.on_signal(timestamp)["P1"])
+        return np.asarray(observed, dtype=float)
+
+    values = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
+    backtest = replay(values, "backtest")
+    live = replay(values, "live")
+
+    np.testing.assert_equal(live, backtest)
+    assert np.isfinite(live).any()
+    for cutoff in range(1, len(times)):
+        changed_future = replay(
+            [*values[:cutoff], *[300.0 + i for i in range(len(times) - cutoff)]],
+            "live",
+        )
+        np.testing.assert_equal(live[:cutoff], changed_future[:cutoff])
+
+
 def test_incremental_nested_signal_align_resets_cadence_at_session_gap():
     expr = SignalAlign(
         CLOSE,
