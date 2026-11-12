@@ -794,3 +794,12 @@ dispatch。仍被因子序列、IC 和诊断图表使用的页/worker 级结果�
 Alpha/Nautilus Job。新页面序列化使用 `evaluation_session_serial`；模板摘要读取旧的
 `factor_tester_serial` 仅为已保存快照兼容，不再生成旧字段。没有调用方的通用分发、筛选、
 同步标记和辅助查询已删除；现存图表/IC 数据读取继续由会话提供，不另造一套缓存协议。
+
+### 2026-11-12：移除旧设置解析路径
+
+设置清单直接由 `ApplicationSettings` 和 `ApplicationSettingsRegistry` 生成。旧
+`BacktestSettingRegistry`、只服务旧执行器的 `resolve_group_settings` 及其引擎默认值已删除；
+没有生产调用方的惰性应用工厂也已移除。IC/因子分析与 group_test 的 Nautilus 执行配置
+仍使用两个通用注册表实例，因为 Nautilus 专用编辑器具有独立的字段能力审计合同，不能错误地
+并入通用设置审计。已保存模板里的旧设置键只在 `backend_settings_migration` 中作为读取输入
+映射，不再进入运行设置解析或客户端 schema。
