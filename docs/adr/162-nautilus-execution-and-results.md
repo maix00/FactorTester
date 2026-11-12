@@ -357,6 +357,8 @@ FactorTester 历史零费模型中位 340.864 ms，分别约 273.3/273.3 MB 峰�
 
 配置能力的权威流向为 **当次已验收 Nautilus fork 构建的 API/配置类型 → FactorTester 能力目录与 RunSpec 编译器 → 前端**。前端只能呈现当前服务返回的能力目录；不能自行维护第二份 Nautilus 参数列表，也不能凭旧字段名称推断等价语义。RunSpec 冻结解析后的参数值和实际执行构建身份（包括 fork commit/产物摘要），供该次运行重放；这不是要求所有客户端、Manager 与执行节点使用同一个上游版本。执行器必须消费这些冻结值；不能消费的参数应标明 `unsupported` 并阻止提交，服务进程负责的运维选项应标明 `service-owned`，不得伪装成用户可选配置。
 
+ExecutionPlan v2 的部署选择指向 Manager、执行节点和 Bundle；它不让客户端指定引擎实现。当前服务器把其中的回测统一编译为 Nautilus 外层执行合同 v4，并将 bridge 适配投影合同版本（当前 v3）写入 RunSpec。bridge 合同版本由单一常量驱动，入库和 Job 规划必须接受同一版本；旧的无 ExecutionPlan 回测配置仍按历史只读边界处理。
+
 分组回测的旧 `ApplicationSettings` 页面声明和 executable-module 字段投影已退役：`tools/testers/backtest/applications.py` 与 `tools/testers/backtest/settings/` 不再是生产配置来源，旧 Python 回测框架也已从生产执行路径移除。当前客户端 RunSpec 字段由 `nautilus_configuration_registry` 提供；策略、因子和产品范围编辑走 Manager workspace 配置 API，并在提交时冻结。下表保留旧字段到 Nautilus/TradeResearch 执行能力的盘点用途，不再充当前端 schema。历史 Job 的配置与已保存结果继续走只读读取路径；这不要求保留或重建旧执行器。
 
 策略政策现在只由版本化策略模板及各自 binding 冻结。旧顶层 `factor_role_bindings` 和策略参数别名不再是另一种 authoring API：默认值标记为不参与执行，非默认值指向对应模板的 binding。当前活动模板覆盖横截面分组与阈值策略。旧 Term Carry 策略设置没有活动模板或执行消费者，因而不作为本次必须迁移的产品能力；历史配置/Job 仍按只读合同处理，通用期限结构数据和因子算子继续保留。

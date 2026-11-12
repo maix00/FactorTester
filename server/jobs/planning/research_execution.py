@@ -66,8 +66,14 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
     ):
         raise ValueError("backtest planning accepts only NautilusTrader contract v4")
     contract = execution.get("nautilus_contract")
-    if not isinstance(contract, dict) or contract.get("contract_version") != 2:
-        raise ValueError("NautilusTrader RunSpec has no frozen execution contract v2")
+    from server.services.nautilus_bridge.version import (
+        NAUTILUS_EXECUTION_CONTRACT_VERSION,
+    )
+    if (
+        not isinstance(contract, dict)
+        or contract.get("contract_version") != NAUTILUS_EXECUTION_CONTRACT_VERSION
+    ):
+        raise ValueError("NautilusTrader RunSpec has no current frozen execution contract")
     blockers = contract.get("blockers")
     if not isinstance(blockers, list) or blockers:
         first = blockers[0] if isinstance(blockers, list) and blockers else {}

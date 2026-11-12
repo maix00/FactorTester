@@ -123,11 +123,17 @@ def create_run(
         ):
             raise ValueError("NautilusTrader RunSpec requires frozen product_scope_refs")
         nautilus_contract = execution.get("nautilus_contract")
+        from server.services.nautilus_bridge.version import (
+            NAUTILUS_EXECUTION_CONTRACT_VERSION,
+        )
         if (
             not isinstance(nautilus_contract, dict)
-            or nautilus_contract.get("contract_version") != 2
+            or nautilus_contract.get("contract_version")
+            != NAUTILUS_EXECUTION_CONTRACT_VERSION
         ):
-            raise ValueError("NautilusTrader RunSpec requires frozen nautilus_contract v2")
+            raise ValueError(
+                "NautilusTrader RunSpec requires the current frozen execution contract"
+            )
         blockers = nautilus_contract.get("blockers")
         if not isinstance(blockers, list) or blockers:
             first = blockers[0] if isinstance(blockers, list) and blockers else {}

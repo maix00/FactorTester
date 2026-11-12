@@ -41,7 +41,7 @@ def _run_spec():
                         "contract_version": 4,
                         "settings": {},
                         "nautilus_contract": {
-                            "contract_version": 2,
+                            "contract_version": 3,
                             "blockers": [],
                             "source_adapter": adapter,
                             "settings": {

@@ -23,7 +23,10 @@ from server.services.nautilus_bridge.source_registry import (
     UnsupportedNautilusSource,
     from_server_sources,
 )
-from server.services.nautilus_bridge.version import NAUTILUS_VERSION
+from server.services.nautilus_bridge.version import (
+    NAUTILUS_EXECUTION_CONTRACT_VERSION,
+    NAUTILUS_VERSION,
+)
 
 
 def freeze_execution_contract(
@@ -38,7 +41,7 @@ def freeze_execution_contract(
     executable contract by the runner.
     """
     contract: dict[str, Any] = {
-        "contract_version": 3,
+        "contract_version": NAUTILUS_EXECUTION_CONTRACT_VERSION,
         "native_configuration_version": NAUTILUS_VERSION,
         "settings": {
             "product_scope_refs": list(product_scope_refs),
