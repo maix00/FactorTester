@@ -68,6 +68,13 @@ These helpers are not a second page shell or a supported route surface. New Web
 work belongs in `web/app`; removing a compatibility helper requires first
 replacing its React consumers.
 
+2026-11-12 implementation update: the old factor page endpoints for listing
+page factors, adding a factor by parameters, and reading factor/return/price/
+distribution series have no React or server consumers and now return 404. Their
+Flask package was removed. Factor-library formula preview remains active under
+`server/modules/custom_factors`, and the series-formatting helpers still used by
+direct factor evaluation now live beside that evaluation flow.
+
 
 ## ADR hygiene
 

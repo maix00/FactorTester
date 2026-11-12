@@ -803,3 +803,8 @@ Alpha/Nautilus Job。新页面序列化使用 `evaluation_session_serial`；模�
 仍使用两个通用注册表实例，因为 Nautilus 专用编辑器具有独立的字段能力审计合同，不能错误地
 并入通用设置审计。已保存模板里的旧设置键只在 `backend_settings_migration` 中作为读取输入
 映射，不再进入运行设置解析或客户端 schema。
+
+同日，因子类型分析的 RunSpec/会话编排从 `tools/factors/tester_calc` 移到
+`server/modules/single_factor_test/factor_type_analysis.py`；`FactorTypeAnalyzer`、参照因子
+目录和相关性计算仍归计算模块所有。这样 `tools` 不再反向导入服务层，旧因子页面专用的
+`server/modules/factors` 路由包也已退役。
