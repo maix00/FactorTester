@@ -507,14 +507,14 @@ DataFusion SortPreservingMergeExec 分配失败。bridge 默认预算现在按�
 reindex 映射。历史 batch 可以表达前移序列供标签使用，Alpha 增量计划拒绝负 shift，避免
 前视值进入策略信号。回归覆盖不同产品窗口、union 空行、batch 前移及实时增量拒绝前移。
 回归覆盖常见 rolling、窗口、跨品种、信号对齐、分组、曲线、调整输入和搜索语义。
-宿主适配器不定义 Alpha 运算语义。应用级 `tools.factors.adapters.alpha.authoring` 仅绑定
+宿主适配器不定义 Alpha 运算语义。应用级 `tools.factors.authoring` 仅绑定
 TradeResearch 的列身份、参数和批量执行上下文；`where`、`expr_max`、`expr_min` 的
 通用图节点与 Rust 计划 lowering 由 Alpha 管理。离线因子工作区的 `.pyi` 只镜像
 FactorExpr 的作者类型契约，不复制运行实现，也不要求作者工作区安装 Alpha 运行包。
 
 2026-11-10：新增 Alpha `factor/operators/pointwise.py` 通用别名，并让 Alpha BatchPlan
 将 max/min/pow lowering 到 Rust 二元算子。移除 `tools/factors/expr/__init__.py` 旧聚合入口；
-TradeResearch SDK 改从 `tools.factors` 和 `tools.factors.adapters.alpha.authoring` 生成，旧冻结源码由
+TradeResearch SDK 改从 `tools.factors` 和 `tools.factors.authoring` 生成，旧冻结源码由
 `tools.factors.source_imports` 按类拆分导入。回归覆盖 Alpha 原生表达式执行、TradeResearch
 数据列别名、冻结源码迁移和真实 Pyright 工作区检查。
 
@@ -578,3 +578,8 @@ stub 和测试选择器均使用新路径，旧 `tools.factors.host` 包不再�
 `tools.factors.host.*` 和 `tools.factors.adapters.<module>` 导入改写到规范适配器路径；新路径
 保持原样。该兼容只处理导入文本，不注册旧模块或旧表达式实现。聚焦导入、别名、工作区 SDK
 和选择器测试覆盖了新路径及历史源码改写。
+
+2026-11-12：公共因子源码门面从 `tools/factors/adapters/alpha/authoring.py` 移到
+`tools/factors/authoring.py`，避免把作者 API 聚合文件和具体数据/上下文适配实现混放。
+旧的已保存源码导入在装载时改写到新门面；SDK 只生成新路径的类型声明。表达式语义与别名
+仍由 Alpha 所有，TradeResearch 适配器仅为本地数据身份和执行上下文提供桥接。
