@@ -29,7 +29,7 @@ def test_normalize_mixed_legacy_expression_imports_by_owner() -> None:
 
     assert normalize_factor_source_imports(source) == (
         "from alpha.factor import FactorExpr\n"
-        "from tools.factors.adapters.alpha.authoring import (\n"
+        "from tools.factors.authoring import (\n"
         "    ColumnRef,\n"
         "    where,\n"
         ")\n"
@@ -139,6 +139,22 @@ def test_normalize_current_alpha_adapter_import_is_idempotent() -> None:
     assert normalize_factor_source_imports(source) == source
 
 
+def test_normalize_previous_authoring_facade_to_public_authoring_module() -> None:
+    source = "from tools.factors.adapters.alpha.authoring import ColumnRef, where\n"
+
+    assert normalize_factor_source_imports(source) == (
+        "from tools.factors.authoring import ColumnRef, where\n"
+    )
+
+
+def test_normalize_legacy_flat_authoring_facade_to_public_authoring_module() -> None:
+    source = "from tools.factors.adapters.authoring import ColumnRef\n"
+
+    assert normalize_factor_source_imports(source) == (
+        "from tools.factors.authoring import ColumnRef\n"
+    )
+
+
 def test_normalize_aliased_adapter_module_import() -> None:
     source = "import tools.factors.adapters.signal_align as signal_align\n"
 
@@ -162,6 +178,11 @@ def test_expression_runtime_and_trade_research_refs_live_in_adapter_layer() -> N
     assert importlib.util.find_spec("tools.factors.adapters.alpha.expression") is not None
     assert importlib.util.find_spec("tools.factors.adapters.alpha.refs") is not None
     assert _find_spec("tools.factors.host") is None
+
+
+def test_public_authoring_facade_sits_above_adapter_implementations() -> None:
+    assert importlib.util.find_spec("tools.factors.authoring") is not None
+    assert _find_spec("tools.factors.adapters.alpha.authoring") is None
 
 
 def test_rolling_implementation_lives_in_alpha_adapter_layer() -> None:

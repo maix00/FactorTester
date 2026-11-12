@@ -7,7 +7,7 @@ import pytest
 from tools.data.types import DataColumn, UniqueNameObject
 from tools.data.types.object_choices import frozen_object_choice
 from tools.data.types.object_identity import unique_frozen_identities
-from tools.factors.adapters.alpha.authoring import ColumnRef, ConstExpr
+from tools.factors.authoring import ColumnRef, ConstExpr
 from tools.factors.factor_set import FactorSet
 from tools.factors.factor_set_identity import freeze_factor_set_identity
 from tools.factors.FactorFamily import FactorFamily

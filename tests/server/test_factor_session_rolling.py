@@ -35,7 +35,7 @@ def test_session_sum_expands_and_evicts_in_o1_state():
 
 def test_resolved_duration_quantile_preserves_q_and_day_scope():
     import numpy as np
-    from tools.factors.adapters.alpha.authoring import scope_trading_day
+    from tools.factors.authoring import scope_trading_day
     calendar=TradingCalendarWindow((TradingSession('2025-02-03',0,100,2),
         TradingSession('2025-02-04',1000,1100,3),TradingSession('2025-02-05',2000,2100,1)))
     expressions=[CLOSE.rolling(pd.Timedelta(days=2)).quantile(.8),

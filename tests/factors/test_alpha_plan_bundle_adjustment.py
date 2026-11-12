@@ -5,7 +5,7 @@ import pytest
 from tools.data.types import DataColumn, DataFreq
 from tools.data.types import DataColumnRef
 from tools.factors.adapters.alpha.columns import CLOSE_RAW
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     ColumnRef,
     adjust_column,
 )

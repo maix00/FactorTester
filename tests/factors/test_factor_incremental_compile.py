@@ -10,7 +10,7 @@ from alpha.factor import (
     CURRENT,
 )
 from tools.factors.adapters.alpha.columns import CLOSE
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     ColumnRef,
     ConstExpr,
     SignalAlign,

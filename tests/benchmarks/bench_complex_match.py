@@ -8,7 +8,7 @@ from alpha.factor import (
     CANDIDATE,
     CURRENT,
 )
-from tools.factors.adapters.alpha.authoring import scope_bars
+from tools.factors.authoring import scope_bars
 from tools.data.types import DataFreq
 from tests.factors.test_bar_search import _FrameExpr
 

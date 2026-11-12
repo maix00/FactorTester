@@ -109,8 +109,8 @@ def test_factor_workspace_build_refreshes_and_prunes_stale_files(monkeypatch, tm
     assert ".factor_workspace/" in (workspace_root / ".gitignore").read_text(encoding="utf-8")
     parameters_pkg_stub = (workspace_root / "tools" / "parameters" / "__init__.pyi").read_text(encoding="utf-8")
     factors_pkg_stub = (workspace_root / "tools" / "factors" / "__init__.pyi").read_text(encoding="utf-8")
-    host_authoring_stub = (
-        workspace_root / "tools" / "factors" / "adapters" / "alpha" / "authoring.pyi"
+    authoring_stub = (
+        workspace_root / "tools" / "factors" / "authoring.pyi"
     ).read_text(encoding="utf-8")
     assert "WindowParam" in parameters_pkg_stub
     assert "FactorTester" not in factors_pkg_stub
@@ -118,11 +118,15 @@ def test_factor_workspace_build_refreshes_and_prunes_stale_files(monkeypatch, tm
     assert "visual_groups" not in factors_pkg_stub
     assert "WindowParam" in parameters_pkg_stub
     assert "FactorExpr" in factors_pkg_stub
-    assert "EvaluateContext" not in host_authoring_stub
+    assert "EvaluateContext" not in authoring_stub
     assert "from tools.factors.expr import" not in factors_pkg_stub
     assert "from alpha.factor import (" in factors_pkg_stub
     assert "FactorExpr as FactorExpr" in factors_pkg_stub
-    assert "as_intermediate" not in host_authoring_stub
+    assert "as_intermediate" not in authoring_stub
+    assert not (
+        workspace_root
+        / "tools" / "factors" / "adapters" / "alpha" / "authoring.pyi"
+    ).exists()
     assert not (workspace_root / "tools" / "factors" / "expr").exists()
     assert (workspace_root / "tools" / "__init__.pyi").exists()
     assert (workspace_root / "tools" / "factors" / "__init__.pyi").exists()

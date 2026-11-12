@@ -1,4 +1,9 @@
-"""Stable TradeResearch bindings exposed to factor source code."""
+"""TradeResearch's public authoring surface over Alpha's factor DSL.
+
+Alpha owns expression nodes, operator semantics, and factor aliases. This module
+only binds the local data identities and execution-context adapters that
+TradeResearch factor sources need.
+"""
 from __future__ import annotations
 
 from tools.data.types import DataColumn, DataFreq

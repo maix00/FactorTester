@@ -8,7 +8,7 @@ from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapt
 from tools.factors.tester_calc.CrossSectionIC import CrossSectionIC
 from tools.factors.tester_calc.CrossSectionPearsonIC import CrossSectionPearsonIC
 from tools.factors.tester_calc.NextReturns import NextReturns
-from tools.factors.adapters.alpha.authoring import ColumnRef
+from tools.factors.authoring import ColumnRef
 
 
 def _walk(node: Any):

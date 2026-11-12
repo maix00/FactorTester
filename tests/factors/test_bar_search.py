@@ -23,7 +23,7 @@ from alpha.factor import (
     CURRENT,
 )
 from tools.factors.adapters.alpha.expression import EvaluateContext
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     SignalAlign,
     bar_since,
     scope_bars,

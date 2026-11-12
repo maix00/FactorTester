@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.adapters.alpha.authoring import ColumnRef
+from tools.factors.authoring import ColumnRef
 from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.adapters.alpha.scopes.lookback import scope_bars
 from tools.factors.evaluation.timeline import build_panel_timeline

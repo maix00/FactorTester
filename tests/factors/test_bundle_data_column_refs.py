@@ -8,7 +8,7 @@ import pytest
 
 from tools.data.types import DataColumn, DataColumnRef, DataFreq
 from alpha.factor import ContinuousAdjustmentExpr
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     ColumnRef,
     ParamRef,
     adjust_column,

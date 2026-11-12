@@ -34,7 +34,7 @@ from server.services.nautilus_bridge.strategy_families import (
 )
 from tools.data.types import DataColumn, DataColumnRef
 from tools.factors.adapters.alpha.columns import CLOSE_RAW
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     ColumnRef,
     adjust_column,
 )

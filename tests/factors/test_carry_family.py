@@ -4,7 +4,7 @@ from alpha.factor import TERM_DEPTH_OPS, TERM_PAIR_OPS, TERM_RANK_OPS
 from alpha.factor.operators.term_structure import TermStructureExpr
 from server.services.factor_registry import get_factor_family_instance
 from tools.data.types import DataColumn
-from tools.factors.adapters.alpha.authoring import ParamRef
+from tools.factors.authoring import ParamRef
 
 
 def test_public_carry_family_has_term_structure_signal_semantics():

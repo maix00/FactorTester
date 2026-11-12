@@ -7,7 +7,7 @@ if FACTOR_WORKSPACE:
         ContinuousAdjustmentExpr,
         FactorExpr,
     )
-    from tools.factors.adapters.alpha.authoring import (
+    from tools.factors.authoring import (
         CLOSE,
         CLOSE_RAW,
         ColumnRef,

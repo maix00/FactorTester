@@ -5,7 +5,7 @@ import pytest
 from tools.data.types import DataColumn, DataColumnRef, DataFreq
 from alpha.factor import ContinuousAdjustmentExpr, ContinuousAdjustmentOperator
 from tools.factors import FactorFamily
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     ColumnRef,
     ConstExpr,
     ParamRef,

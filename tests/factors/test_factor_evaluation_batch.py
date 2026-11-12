@@ -7,7 +7,7 @@ import pytest
 
 from tools.data.types import DataColumn, DataColumnRef, DataFreq, DataTime
 from tools.factors import FactorFamily
-from tools.factors.adapters.alpha.authoring import ColumnRef
+from tools.factors.authoring import ColumnRef
 
 
 class _AutoFrequencyFamily(FactorFamily):

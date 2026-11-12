@@ -6,7 +6,7 @@ from alpha.factor import ROLLING_AGGREGATIONS, RollingOp, RollingPairOp
 from tools.data.types import DataColumn
 from tools.factors.adapters.alpha.rolling.op import HostRollingOp
 from tools.factors.adapters.alpha.rolling.builder import RollingBuilderAdapter
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     ColumnRef,
     ConstExpr,
 )

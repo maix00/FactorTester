@@ -5,7 +5,7 @@ import pandas as pd
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.evaluation.timeline import PanelTimeline
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     ColumnRef,
     SignalAlign,
 )

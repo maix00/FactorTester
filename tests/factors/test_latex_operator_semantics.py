@@ -5,7 +5,7 @@ from tools.factors.adapters.alpha.columns import (
     CLOSE,
     HIGH,
 )
-from tools.factors.adapters.alpha.authoring import window_bars
+from tools.factors.authoring import window_bars
 from tools.factors.Parameters import FactorFreqParam
 from tools.factors.adapters.alpha.refs import ConstExpr
 

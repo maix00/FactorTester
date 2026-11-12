@@ -11,7 +11,7 @@ from tests.server.strategy_replay_support import run_strategy_family_replay
 from server.services.nautilus_bridge.replay.factor_planning import _frozen_shared_plan
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 from tools.factors.adapters.alpha.columns import CLOSE
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     ConstExpr,
     SignalAlign,
 )

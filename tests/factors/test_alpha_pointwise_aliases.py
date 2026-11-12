@@ -15,7 +15,7 @@ from alpha.factor import (
 )
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.adapters.alpha.expression import EvaluateContext as TradeResearchEvaluateContext
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     ColumnRef as TradeResearchColumnRef,
     expr_max as trade_research_expr_max,
     expr_min as trade_research_expr_min,

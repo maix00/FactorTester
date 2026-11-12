@@ -81,7 +81,7 @@ def replay(root,out,complex_match=False):
             CURRENT,
             CANDIDATE,
         )
-        from tools.factors.adapters.alpha.authoring import (
+        from tools.factors.authoring import (
             scope_bars,
             SignalAlign,
         )

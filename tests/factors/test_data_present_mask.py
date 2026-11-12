@@ -6,7 +6,7 @@ import pandas as pd
 
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
-from tools.factors.adapters.alpha.authoring import ColumnRef
+from tools.factors.authoring import ColumnRef
 from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.evaluation.column_inputs import evaluate_column_input
 from tools.factors.FactorRunResult import FactorRunResult

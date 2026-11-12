@@ -6,7 +6,7 @@ import pytest
 
 from tools.data.types import DataFreq, DataColumn
 from tools.factors import FactorFamily
-from tools.factors.adapters.alpha.authoring import ColumnRef
+from tools.factors.authoring import ColumnRef
 from tools.factors.evaluation.batch import PreparedEvaluationBatch, evaluate_factors
 from tools.factors.evaluation.timeline import build_panel_timeline
 
@@ -90,7 +90,7 @@ def test_batch_does_not_swallow_alpha_plan_execution_errors(monkeypatch):
 
 def test_nested_compat_signal_annotations_do_not_reinvoke_node_constructor():
     from alpha.factor.annotations import scoped_annotations
-    from tools.factors.adapters.alpha.authoring import SignalAlign
+    from tools.factors.authoring import SignalAlign
     inner=SignalAlign(ColumnRef(DataColumn.CLOSE).rolling(2).mean().as_intermediate('mean'),'3m')
     expression=inner+inner
     annotated=scoped_annotations(expression,'nested')

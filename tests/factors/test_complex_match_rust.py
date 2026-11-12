@@ -9,7 +9,7 @@ from alpha.factor import (
     CURRENT,
     CANDIDATE,
 )
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     scope_bars,
     scope_trading_day,
     SignalAlign,

@@ -9,7 +9,7 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.adapters.alpha.columns import CLOSE
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     ColumnRef,
     SignalAlign,
     term_carry_annualized,

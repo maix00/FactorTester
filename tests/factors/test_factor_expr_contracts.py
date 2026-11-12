@@ -27,7 +27,7 @@ from tools.factors.adapters.alpha.expression import (
     TradeResearchFactorExpr,
     semantic_structural_key,
 )
-from tools.factors.adapters.alpha.authoring import (
+from tools.factors.authoring import (
     ColumnRef,
     ConstExpr,
     ParamRef,
