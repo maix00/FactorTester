@@ -139,7 +139,7 @@ Nautilus 行情适配器由具体数据源成员声明，并对该成员的物�
 
 规范图类型、算子别名与表达式身份由 Alpha 的 `alpha.factor` 管理，位于
 `vendor/py-alpha-lib/py-binding/python/alpha/factor/`。TradeResearch 的
-`tools/factors/host/` 只绑定本地 `DataColumn`、Bundle `DataColumnRef`、产品频率、窗口单位
+`tools/factors/adapters/alpha/` 只绑定本地 `DataColumn`、Bundle `DataColumnRef`、产品频率、窗口单位
 及展示信息；不另行实现因子数学。图由 Alpha 编译为 Rust 计划，再返回研究所需的
 "品种 × 时间" 结果。
 
@@ -154,7 +154,7 @@ Alpha FactorExpr 是唯一作者接口，执行方式属于编译器后端：
 增量数值状态的唯一实现是 `alpha-algo::FactorPlanKernel`；Alpha 的表达式与算子
 按 `alpha.factor/expression/`、`alpha.factor/operators/`、`alpha.factor/compiler/`
 分层，TradeResearch 的动态窗口和数据源字段绑定位于
-`tools/factors/evaluation/alpha_incremental.py` 与 `tools/factors/host/`。实际内置家族回测中，
+`tools/factors/evaluation/alpha_incremental.py` 与 `tools/factors/adapters/alpha/`。实际内置家族回测中，
 Nautilus Rust Catalog/DataEngine 将 Bar 分发给共享 FactorActor，原生策略借用
 发布结果，不经过 Python 因子回调。`native/traderesearch_nautilus_runtime/` 将
 alpha 的 `adapters/nautilus`（包含阈值/分组公共策略）与 Nautilus 组合为
@@ -273,7 +273,7 @@ start_server.py          ← 入口：Flask + Waitress + 热插拔重载
 │  ├─ factors/
 │  │  ├─ FactorFamily.py     ← 含参数因子模板
 │  │  ├─ Factors.py (Factor) ← 已解析因子 + 运行缓存
-│  │  ├─ host/               ← 数据源/产品边界适配，不拥有因子算子
+│  │  ├─ adapters/alpha/     ← TradeResearch 数据边界到 Alpha FactorExpr 的适配
 │  │  ├─ evaluation/         ← Alpha 计划输入绑定、求值会话与结果适配
 │  │  └─ Parameters.py       ← 因子专用参数类型
 │  ├─ data/

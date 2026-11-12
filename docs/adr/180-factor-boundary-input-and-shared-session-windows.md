@@ -497,9 +497,9 @@ DataFusion SortPreservingMergeExec 分配失败。bridge 默认预算现在按�
 不是公网 Linux/Celery 工作负载测量。
 
 `FactorExpr`、表达式节点与运算别名由 Alpha 持有。TradeResearch 数据列、参数及
-执行上下文适配位于 `tools.factors.host`；运行时与生成 SDK 均不再提供
+执行上下文适配位于 `tools.factors.adapters.alpha`；运行时与生成 SDK 均不再提供
 `tools.factors.expr` 包。保存源码在装载边界按符号所有权拆分旧导入，迁移到
-`alpha.factor`、`tools.data.types` 和 `tools.factors.host`，不要求旧包继续存在。
+`alpha.factor`、`tools.data.types` 和 `tools.factors.adapters.alpha`，不要求旧包继续存在。
 派生因子必须编译成 Alpha Rust plan；无法编译时报告阻塞节点，
 不调用 Python 数学回退。列读取、常量物化及参数绑定保留为输入/绑定边界。
 异步产品的非整日时长窗口按各自 `DataMeta` 换算为 bar 数，在 `PanelPlan` 中按唯一窗口
@@ -507,21 +507,21 @@ DataFusion SortPreservingMergeExec 分配失败。bridge 默认预算现在按�
 reindex 映射。历史 batch 可以表达前移序列供标签使用，Alpha 增量计划拒绝负 shift，避免
 前视值进入策略信号。回归覆盖不同产品窗口、union 空行、batch 前移及实时增量拒绝前移。
 回归覆盖常见 rolling、窗口、跨品种、信号对齐、分组、曲线、调整输入和搜索语义。
-宿主适配器不定义 Alpha 运算语义。应用级 `tools.factors.host.authoring` 仅绑定
+宿主适配器不定义 Alpha 运算语义。应用级 `tools.factors.adapters.alpha.authoring` 仅绑定
 TradeResearch 的列身份、参数和批量执行上下文；`where`、`expr_max`、`expr_min` 的
 通用图节点与 Rust 计划 lowering 由 Alpha 管理。离线因子工作区的 `.pyi` 只镜像
 FactorExpr 的作者类型契约，不复制运行实现，也不要求作者工作区安装 Alpha 运行包。
 
 2026-11-10：新增 Alpha `factor/operators/pointwise.py` 通用别名，并让 Alpha BatchPlan
 将 max/min/pow lowering 到 Rust 二元算子。移除 `tools/factors/expr/__init__.py` 旧聚合入口；
-TradeResearch SDK 改从 `tools.factors` 和 `tools.factors.host.authoring` 生成，旧冻结源码由
+TradeResearch SDK 改从 `tools.factors` 和 `tools.factors.adapters.alpha.authoring` 生成，旧冻结源码由
 `tools.factors.source_imports` 按类拆分导入。回归覆盖 Alpha 原生表达式执行、TradeResearch
 数据列别名、冻结源码迁移和真实 Pyright 工作区检查。
 
 离线作者工作区使用的 Alpha 类型声明由 `py-alpha-lib/py-binding/stubs/alpha/` 持有，
 TradeResearch 只按原文复制，不再维护 `tools.factors._types` 的 FactorExpr 影子声明。
 这些声明不覆盖或缩减 Alpha 包完整的运行时类型面；Alpha DSL 名称、别名与工作区类型契约
-仍在同一仓库维护。`tools.factors.host` 只保留 TradeResearch 数据引用和执行上下文适配。
+仍在同一仓库维护。`tools.factors.adapters.alpha` 只保留 TradeResearch 数据引用和执行上下文适配。
 
 删除旧回测实现的门槛仍未满足。2026-11-10 对仓库做了非测试 Python 源码的直接引用搜索：
 旧 `tools/testers/backtest` 包外显式生成该命名空间的唯一代码是因子工作区 SDK；本轮已停止
@@ -565,3 +565,16 @@ ADR-162 的选择性退役决定已执行：旧 Python 回测源码树和测试�
 输入边界，不执行 Python 因子算子。保存源码中的 `tools.factors.FactorExpr` / `tools.factors.expr`
 导入重写只用于兼容既有持久化源码，不代表保留第二套表达式实现。原历史 T/TL Job 的数值与
 账本逐项差分仍未验收，不能把本机诊断回放或 Job 摘要读取记作该验收。
+
+### 2026-11-12：Alpha 适配器目录边界
+
+TradeResearch 的表达式绑定代码原来位于 `tools/factors/host/`，实际职责是把本地
+`DataColumn`、参数、频率和执行上下文接到 Alpha 的表达式 API。现迁入
+`tools/factors/adapters/alpha/`，与 vendor 中的表达式节点、别名和 Rust 计划实现分层；
+TradeResearch 目录只保留源/产品边界适配，不回收因子数学或别名所有权。运行代码、离线 SDK
+stub 和测试选择器均使用新路径，旧 `tools.factors.host` 包不再提供。
+
+保存的研究源码仍可能引用旧模块名。`tools.factors.source_imports` 在源码装载边界将既有
+`tools.factors.host.*` 和 `tools.factors.adapters.<module>` 导入改写到规范适配器路径；新路径
+保持原样。该兼容只处理导入文本，不注册旧模块或旧表达式实现。聚焦导入、别名、工作区 SDK
+和选择器测试覆盖了新路径及历史源码改写。
