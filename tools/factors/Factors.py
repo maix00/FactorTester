@@ -107,11 +107,15 @@ class Factor(UniqueNameObject, FactorExpr):
         factor_alias: str = "factor",
         products: Sequence[Product],
         source_freq: DataFreq | str | None = None,
+        session_calendar: Any = None,
+        execution_mode: str = "backtest",
     ) -> Any:
         return self._source_expr.compile_incremental(
             factor_alias=factor_alias,
             products=products,
             source_freq=source_freq or self._source_freq,
+            session_calendar=session_calendar,
+            execution_mode=execution_mode,
         )
 
     def clear(self):

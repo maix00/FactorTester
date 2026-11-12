@@ -131,6 +131,79 @@ def test_incremental_clock_anchored_signal_uses_calendar_and_stays_causal():
         np.testing.assert_equal(live[:cutoff], changed_future[:cutoff])
 
 
+def test_factor_incremental_forwards_calendar_and_realtime_mode():
+    from datetime import date
+    from types import SimpleNamespace
+
+    from alpha.factor import TradingSession
+    from tools.factors.Factors import Factor
+    from tools.data.types import DataColumnRef
+    from tools.factors.evaluation.alpha_incremental import UnsupportedByAlphaPlan
+
+    timezone = "Asia/Shanghai"
+    start = pd.Timestamp("2026-01-05 09:30", tz=timezone).tz_convert("UTC")
+    end = pd.Timestamp("2026-01-05 09:36", tz=timezone).tz_convert("UTC")
+    calendar = SimpleNamespace(
+        sessions=(TradingSession(start.value, end.value, date(2026, 1, 5)),),
+        timezone=timezone,
+    )
+    raw = ColumnRef(DataColumn.CLOSE)
+    expression = SignalAlign(
+        raw, "2min", scope_anchor="09:32:00", include_current=False,
+    ) + raw
+    factor = Factor(expression, alias="calendar_clock_factor")
+    executor = factor.compile_incremental(
+        factor_alias="clock_signal",
+        products=("P1",),
+        source_freq=DataFreq.MIN1,
+        session_calendar=calendar,
+        execution_mode="live",
+    )
+    direct = expression.compile_incremental(
+        factor_alias="clock_signal",
+        products=("P1",),
+        source_freq=DataFreq.MIN1,
+        session_calendar=calendar,
+        execution_mode="live",
+    )
+    times = pd.date_range("2026-01-05 09:31", periods=6, freq="min", tz=timezone)
+    for timestamp, value in zip(times, [10, 20, 30, 40, 50, 60], strict=True):
+        fields = {"P1": {"CLOSE": value}}
+        executor.on_bar(timestamp, fields)
+        direct.on_bar(timestamp, fields)
+        np.testing.assert_equal(
+            executor.on_signal(timestamp)["P1"],
+            direct.on_signal(timestamp)["P1"],
+        )
+
+    adjusted_ref = DataColumnRef(
+        column_key="close_adjusted",
+        factor_name_token="CA",
+        value_type="float64",
+        authority="manager-a",
+        bundle_id="Local",
+        bundle_version="1",
+        bundle_fingerprint="sha256:" + "a" * 64,
+        member_id="LocalMIN1",
+        installation_ref="install-a",
+        node_id="node-a",
+        product_ref="Product/Futures/T",
+        source_column="close_adjusted",
+        adjustment={"state": "adjusted"},
+    )
+    adjusted_factor = Factor(
+        SignalAlign(ColumnRef(adjusted_ref), "2min"),
+        alias="adjusted_calendar_clock_factor",
+    )
+    with pytest.raises(UnsupportedByAlphaPlan, match="backtest-only"):
+        adjusted_factor.compile_incremental(
+            factor_alias="adjusted_clock_signal",
+            products=("P1",),
+            source_freq=DataFreq.MIN1,
+            execution_mode="live",
+        )
+
+
 def test_incremental_nested_signal_align_resets_cadence_at_session_gap():
     expr = SignalAlign(
         CLOSE,
