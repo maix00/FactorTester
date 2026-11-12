@@ -191,8 +191,8 @@ def test_backtest_runspec_contains_exactly_its_registered_run_controls(client) -
         "configuration_revision": workspace["configuration"]["revision"],
         "analyses": ["backtest"],
     }
-    # Freeze-only compilation remains inspectable without starting a retired
-    # v4 backtest Job or writing a ResearchRun.
+    # Unwrapped historical configurations remain read-only. The current
+    # ExecutionPlan path is covered separately below.
     prepared = research_jobs._prepare_local_research_run_request(
         request_payload, owner="alice",
     )
@@ -214,6 +214,118 @@ def test_backtest_runspec_contains_exactly_its_registered_run_controls(client) -
     response = client.post("/api/runs", json=request_payload)
     assert response.status_code == 400
     assert response.get_json()["code"] == "legacy_backtest_unavailable"
+
+
+def test_execution_plan_freezes_and_submits_current_nautilus_contract(client, monkeypatch) -> None:
+    from server.services.execution_plans import encode
+
+    workspace = _create_workspace(client)
+    _update(client, workspace)
+    configuration = workspace["configuration"]["payload"]
+    configuration["analyses"]["backtest"]["venues"] = [{
+        "name": "CFFEX",
+        "account_type": "MARGIN",
+        "oms_type": "NETTING",
+        "starting_balance": "1000000",
+        "currency": "CNY",
+    }]
+    configuration["analyses"]["backtest"]["strategy_venue_bindings"] = [{
+        "strategy_id": "A1",
+        "venue_ids": ["CFFEX"],
+    }]
+    configuration["analyses"]["backtest"]["execution"]["settings"].update({
+        "data_source_mode": "list",
+        "data_source": ["Local"],
+        "freq_mode": "fixed",
+        "freq_fixed": "MIN1",
+        "start_time": "09:00",
+        "end_time": "15:00",
+        "time_precision": "exact",
+        "timezone": "Asia/Shanghai",
+        "order_type": "market",
+        "matching_model": "auto",
+        "liquidity_mode": "infinite",
+        "fee_mode": "zero",
+        "slippage_mode": "none",
+        "initial_capital_major": "1000000",
+        "base_currency": "CNY",
+        "account_currency": "CNY",
+    })
+    from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
+    configuration["analyses"]["backtest"]["execution"]["settings"][
+        "instrument_execution_policy"
+    ] = freeze_instrument_execution_policy(preset="basic").manifest()
+    payload = encode({
+        "plan_version": 2,
+        "run_spec": {
+            "analyses": ["backtest"],
+            "retention_mode": "full",
+            "configuration": configuration,
+        },
+        "execution": {
+            "mode": "manual",
+            "manager_id": "local-manager",
+            "bundles": [],
+        },
+    })
+    saved = client.put(
+        f"/api/test-authoring/workspaces/{workspace['workspace_id']}/configuration",
+        json={
+            "expected_revision": workspace["configuration"]["revision"],
+            "payload": payload,
+        },
+    )
+    assert saved.status_code == 200, saved.get_data(as_text=True)
+    workspace["configuration"] = saved.get_json()["configuration"]
+
+    prepared = research_jobs._prepare_local_research_run_request({
+        "workspace_id": workspace["workspace_id"],
+        "configuration_revision": workspace["configuration"]["revision"],
+        "analyses": ["backtest"],
+    }, owner="alice")
+
+    run_spec = prepared["run_spec"]
+    execution = run_spec["configuration"]["analyses"]["backtest"]["execution"]
+    from server.services.nautilus_bridge.version import (
+        NAUTILUS_EXECUTION_CONTRACT_VERSION,
+    )
+    assert run_spec["run_spec_version"] == 10
+    assert execution["backend"] == "nautilus_trader"
+    assert execution["contract_version"] == 4
+    assert execution["nautilus_contract"]["contract_version"] == (
+        NAUTILUS_EXECUTION_CONTRACT_VERSION
+    )
+    assert execution["nautilus_contract"]["blockers"] == []
+
+    monkeypatch.setattr(
+        "server.modules.nautilus_workbench.execution_nodes.bind_prepared_execution",
+        lambda _prepared, _selection: {"route_id": "local-route"},
+    )
+    monkeypatch.setattr(
+        research_jobs,
+        "_execution_plans_or_error",
+        lambda _prepared, owner: ([{
+            "kind": "backtest",
+            "resolved": {"data_requirements": []},
+        }], None),
+    )
+    submitted = client.post("/api/runs", json={
+        "workspace_id": workspace["workspace_id"],
+        "configuration_revision": workspace["configuration"]["revision"],
+        "analyses": ["backtest"],
+    })
+    assert submitted.status_code == 202, submitted.get_data(as_text=True)
+    result = submitted.get_json()
+    assert result["run"]["run_spec_version"] == 10
+    assert result["jobs"][0]["kind"] == "backtest"
+    from server.jobs.repository import JobRepository
+    job = JobRepository().list(
+        owner="alice", run_id=result["run_id"], limit=5,
+    )[0]
+    assert job.job_spec["run_spec"]["configuration"]["analyses"][
+        "backtest"]["execution"]["nautilus_contract"]["contract_version"] == (
+            NAUTILUS_EXECUTION_CONTRACT_VERSION
+        )
 
 
 def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_exceptions():

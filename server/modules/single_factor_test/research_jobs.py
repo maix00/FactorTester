@@ -382,6 +382,25 @@ def _prepare_local_research_run_request(
         ) from exc
     if "backtest" in analyses:
         try:
+            # ExecutionPlan v2 selects the installed execution node and its
+            # data Bundles. Backtest execution is server-owned and currently
+            # maps to the Nautilus runner; freeze that backend into the inner
+            # RunSpec before compiling its adapter contract. Historical/raw
+            # configurations without an ExecutionPlan remain read-only.
+            if document_metadata:
+                frozen_payload = frozen_configuration.get("payload") or {}
+                frozen_analyses = frozen_payload.get("analyses") or {}
+                frozen_backtest = frozen_analyses.get("backtest")
+                frozen_execution = (
+                    frozen_backtest.get("execution")
+                    if isinstance(frozen_backtest, dict) else None
+                )
+                if not isinstance(frozen_execution, dict):
+                    raise ValueError(
+                        "ExecutionPlan backtest requires an execution settings object"
+                    )
+                frozen_execution["backend"] = "nautilus_trader"
+                frozen_execution["contract_version"] = 4
             from server.modules.shared.run_spec_resolution.freezing import (
                 freeze_nautilus_execution_policy,
             )
