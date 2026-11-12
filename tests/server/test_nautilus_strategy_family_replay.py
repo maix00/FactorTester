@@ -1442,6 +1442,56 @@ def test_precomputed_bridge_replays_alpha_session_scope_factor_in_rust(tmp_path)
     assert precomputed[0]["precomputed_factor_rows"] == 8
 
 
+def test_precomputed_bridge_replays_alpha_daily_signal_align_in_rust(tmp_path):
+    """Daily SignalAlign close events agree in both native factor modes."""
+    from alpha.factor import TradingSession, scope_trading_day
+
+    require_nautilus()
+    (tmp_path / "daily-signal-source").mkdir()
+    source = _real_catalog(tmp_path / "daily-signal-source", count=8)
+    receipt = json.loads(
+        (source.catalog_dir / "factor_tester_catalog_receipt.json").read_text(
+            encoding="utf-8",
+        ),
+    )
+    sessions = tuple(
+        TradingSession(
+            int(item["start_ns"]), int(item["end_ns"]), item["trading_day"],
+        )
+        for item in receipt["session_summaries"]
+    )
+    expression = SignalAlign(
+        CLOSE_RAW, "1D", scope=scope_trading_day(sessions),
+        basepoint="last", include_current=True, partial="emit",
+    )
+    outcomes = {}
+    for mode in ("incremental", "precomputed"):
+        trace = tmp_path / f"daily-signal-{mode}.jsonl"
+        result = run_strategy_family_replay(
+            inputs={"T": source}, factor_bindings={"signal": expression},
+            factor_refs={"signal": "factor:v2:" + "d" * 43},
+            family=ThresholdState(entry=0.0, exit=0.0, side_mode="long_only"),
+            output_dir=tmp_path / f"daily-signal-{mode}-reports",
+            max_bars=8, batch_minutes=3, factor_mode=mode, trace_path=trace,
+        )
+        rows = [
+            json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines()
+        ]
+        outcomes[mode] = (result, rows)
+        assert result["factor_actors"] == 1
+        assert result["python_factor_bar_callbacks"] == 0
+        assert result["factor_precompute_passes"] == (1 if mode == "precomputed" else 0)
+
+    incremental, precomputed = outcomes["incremental"], outcomes["precomputed"]
+    assert incremental[1] == precomputed[1]
+    # This catalog contains one short observed session; its daily close is the
+    # last available bar, so no daily value can be published earlier.
+    assert [row["freshness"][0] for row in incremental[1]] == [0, 0, 0, 0, 0, 0, 0, 1]
+    assert all(row["values"][0] is None for row in incremental[1][:-1])
+    assert incremental[1][-1]["values"][0] == pytest.approx(102.895)
+    assert precomputed[0]["precomputed_factor_rows"] == 8
+
+
 def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
     tmp_path, monkeypatch,
 ):
