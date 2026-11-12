@@ -6,6 +6,7 @@ from .adjustments import (
     _required_adjustment_operators,
     _required_term_curve_columns,
 )
+from .adjustment_inputs import build_adjustment_ratio_overrides
 from .compiler import (
     _append_signal_schedule_outputs,
     _compile_frozen_roots,
@@ -20,6 +21,7 @@ from .signal_inputs import (
 __all__ = [
     "MAX_CONTINUOUS_FUTURE_PARAMS_BYTES",
     "_append_signal_schedule_outputs",
+    "build_adjustment_ratio_overrides",
     "_compile_frozen_roots",
     "_frozen_shared_plan",
     "_native_signal_bar_inputs",

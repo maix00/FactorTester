@@ -432,6 +432,7 @@ def test_nautilus_adjustment_and_node_routes_select_contract_tests():
         "server/modules/nautilus_workbench/execution_nodes.py",
         "server/services/nautilus_bridge/__init__.py",
         "server/services/nautilus_bridge/adjustment_inputs.py",
+        "server/services/nautilus_bridge/replay/factor_planning/adjustment_inputs.py",
         "server/services/nautilus_bridge/catalog_plan.py",
         "server/services/nautilus_bridge/factor_execution.py",
         "server/services/nautilus_bridge/shared_inputs.py",

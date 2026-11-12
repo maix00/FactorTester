@@ -450,12 +450,10 @@ def run_strategy_family_run_spec(
         "source_reader_calls": 0, "rust_plan_evaluations": 0,
     }
     if adjustment_operators and signal_refs:
-        from ..adjustment_inputs import build_adjustment_ratio_overrides
-
         binding = plan.get("execution_binding") or {}
         if not isinstance(binding, dict):
             raise ValueError("strategy Job has no frozen adjustment source binding")
-        adjustment_ratio_overrides, adjustment_input_metrics = build_adjustment_ratio_overrides(
+        adjustment_ratio_overrides, adjustment_input_metrics = factor_planning.build_adjustment_ratio_overrides(
             signal_refs=signal_refs,
             operators=adjustment_operators,
             plans=adjustment_input_plans,

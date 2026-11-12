@@ -10,7 +10,7 @@ from alpha.factor import (
     ColumnRef as AlphaColumnRef, ContinuousAdjustmentOperator, adjust_column,
 )
 
-from server.services.nautilus_bridge.adjustment_inputs import (
+from server.services.nautilus_bridge.replay.factor_planning import (
     build_adjustment_ratio_overrides,
 )
 from server.services.nautilus_bridge.replay.factor_planning import (

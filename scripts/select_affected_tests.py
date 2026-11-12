@@ -379,6 +379,12 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_bridge_extension_surface.py",
         "tests/server/test_nautilus_bridge_config.py",
     ),
+    "server/services/nautilus_bridge/replay/factor_planning/adjustment_inputs.py": (
+        "tests/server/test_nautilus_bridge_adjustment_inputs.py",
+        "tests/server/test_execution_adjustment_inputs.py",
+    ),
+    # Git exposes both ends of a rename to the commit hook. Keep the retired
+    # path mapped to the same focused tests so a package move stays scoped.
     "server/services/nautilus_bridge/adjustment_inputs.py": (
         "tests/server/test_nautilus_bridge_adjustment_inputs.py",
         "tests/server/test_execution_adjustment_inputs.py",

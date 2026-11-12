@@ -32,6 +32,13 @@ def test_retired_factor_visual_graph_serializer_has_no_import_path() -> None:
     ) is None
 
 
+def test_replay_adjustment_inputs_have_no_flat_legacy_import_path() -> None:
+    assert find_spec("server.services.nautilus_bridge.adjustment_inputs") is None
+    assert find_spec(
+        "server.services.nautilus_bridge.replay.factor_planning.adjustment_inputs"
+    ) is not None
+
+
 def test_unreferenced_legacy_backtest_frontend_fixtures_are_retired() -> None:
     retired_fixtures = (
         "tests/scripts/fixtures/backtest_group_form.js",
