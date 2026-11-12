@@ -1598,19 +1598,40 @@ def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
     ref='factor:v2:'+'a'*43
     strategies=[dict(strategy_id=f'Group-{i}',factor_bindings={'signal':mean},factor_refs={'signal':ref},
                      family=CrossSectionalGroup(2,i)) for i in (1,2)]
-    execution_plan=_sizing_execution_plan(10_000_000, ('Group-1','Group-2'))
-    result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=tmp_path/'reports',max_bars=32,batch_minutes=8,execution_plan=execution_plan)
-    assert result['factor_actors']==1 and result['factor_plan_nodes']==2
-    assert result['strategy_publications']==[32,32]
-    assert result['rank_passes']==32  # not once per strategy
-    assert result['python_factor_bar_callbacks']==0
-    assert result['bars']==64 and result['orders']>=2
-    fills=pd.read_csv(tmp_path/'reports'/'fills.csv')
-    assert set(fills['strategy_id']) == {'Group-1', 'Group-2'}
-    assert set(zip(fills['strategy_id'], fills['instrument_id'])) == {
-        ('Group-1', 'T2403.CFFEX'), ('Group-2', 'TL2406.CFFEX'),
-    }
-    assert result['strategy_output_slots']=={'Group-1':{'signal':0},'Group-2':{'signal':0}}
+    outcomes={}
+    for mode in ('incremental','precomputed'):
+        report_dir=tmp_path/f'{mode}-reports'
+        trace_path=tmp_path/f'{mode}-factors.jsonl'
+        execution_plan=_sizing_execution_plan(
+            10_000_000, ('Group-1','Group-2'), factor_mode=mode,
+        )
+        result=run_strategy_families_replay(
+            inputs=inputs,strategies=strategies,output_dir=report_dir,
+            max_bars=32,batch_minutes=8,execution_plan=execution_plan,
+            factor_mode=mode,trace_path=trace_path,
+        )
+        assert result['factor_actors']==1 and result['factor_plan_nodes']==2
+        assert result['strategy_publications']==[32,32]
+        assert result['rank_passes']==32  # one cross-section per event, not strategy
+        assert result['python_factor_bar_callbacks']==0
+        assert result['bars']==64 and result['orders']>=2
+        assert result['factor_precompute_passes']==(1 if mode=='precomputed' else 0)
+        assert result['strategy_output_slots']=={
+            'Group-1':{'signal':0},'Group-2':{'signal':0},
+        }
+        fills=pd.read_csv(report_dir/'fills.csv').drop(columns=['event_id'])
+        assert set(fills['strategy_id']) == {'Group-1', 'Group-2'}
+        assert set(zip(fills['strategy_id'], fills['instrument_id'])) == {
+            ('Group-1', 'T2403.CFFEX'), ('Group-2', 'TL2406.CFFEX'),
+        }
+        outcomes[mode]=(result,trace_path.read_text(encoding='utf-8'),fills)
+
+    incremental,precomputed=outcomes['incremental'],outcomes['precomputed']
+    assert incremental[1]==precomputed[1]
+    pd.testing.assert_frame_equal(
+        incremental[2].reset_index(drop=True),
+        precomputed[2].reset_index(drop=True),
+    )
 
 
 def test_real_consumers_cannot_trade_outside_their_frozen_product_scope(tmp_path):
