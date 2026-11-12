@@ -21,6 +21,11 @@ def test_python_backtest_framework_and_unwired_projector_are_retired() -> None:
     ).exists()
 
 
+def test_nautilus_catalog_replay_has_no_legacy_runner_import_path() -> None:
+    assert find_spec("server.services.nautilus_bridge.backtest_runner") is None
+    assert find_spec("server.services.nautilus_bridge.replay.catalog_replay") is not None
+
+
 def test_unreferenced_legacy_backtest_frontend_fixtures_are_retired() -> None:
     retired_fixtures = (
         "tests/scripts/fixtures/backtest_group_form.js",
