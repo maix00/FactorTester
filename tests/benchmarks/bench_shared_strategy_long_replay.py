@@ -50,7 +50,7 @@ def stage(base_manifest,root,rows):
 
 def stage_real(root, rows, contract_month=None):
     """Unaltered local T/TL minute prices and clocks; isolated metadata probe."""
-    from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
+    from tests.server.test_nautilus_catalog_replay import _real_catalog
     root.mkdir(exist_ok=False, parents=True)
     products=[]
     for code, month in (("T", "2403"), ("TL", "2406")):

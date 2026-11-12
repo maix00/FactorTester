@@ -64,7 +64,7 @@ def test_real_nautilus_catalog_replay_runs_through_dispatch_worker(tmp_path, mon
     pytest = __import__("pytest")
     pytest.importorskip("pyarrow")
     from tests.nautilus_runtime import require_nautilus
-    from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
+    from tests.server.test_nautilus_catalog_replay import _real_catalog
 
     require_nautilus()
     catalog = _real_catalog(tmp_path, count=8)

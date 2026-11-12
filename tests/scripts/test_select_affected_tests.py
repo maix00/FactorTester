@@ -511,7 +511,7 @@ def test_nautilus_execution_bridge_selects_only_its_focused_tests():
         "tests/server/test_nautilus_bridge_data_contract.py",
         "tests/server/test_nautilus_bridge_historical_rule_events.py",
         "tests/server/test_nautilus_bridge_catalog.py",
-        "tests/server/test_nautilus_bridge_backtest_runner.py",
+        "tests/server/test_nautilus_catalog_replay.py",
         "tests/server/test_nautilus_catalog_staging.py",
         "tests/server/test_catalog_streaming_limits.py",
         "tests/server/test_nautilus_bridge_reports.py",
@@ -816,7 +816,6 @@ def test_nautilus_extension_build_inputs_select_bounded_contract_tests():
         )
     assert selector.select({"tests/nautilus_runtime.py"}) == (
         "SCOPED", [
-            "tests/server/test_nautilus_bridge_backtest_runner.py",
             "tests/server/test_nautilus_bridge_bar_timing.py",
             "tests/server/test_nautilus_bridge_catalog.py",
             "tests/server/test_nautilus_bridge_data_contract.py",
@@ -825,6 +824,7 @@ def test_nautilus_extension_build_inputs_select_bounded_contract_tests():
             "tests/server/test_nautilus_bridge_historical_rule_events.py",
             "tests/server/test_nautilus_bridge_integration.py",
             "tests/server/test_nautilus_bridge_rule_transition.py",
+            "tests/server/test_nautilus_catalog_replay.py",
         ],
     )
 

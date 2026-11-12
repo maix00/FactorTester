@@ -135,7 +135,7 @@ EXACT_PATH_TESTS = {
         "tests/scripts/test_nautilus_extension_build.py",
     ),
     "tests/nautilus_runtime.py": (
-        "tests/server/test_nautilus_bridge_backtest_runner.py",
+        "tests/server/test_nautilus_catalog_replay.py",
         "tests/server/test_nautilus_bridge_bar_timing.py",
         "tests/server/test_nautilus_bridge_catalog.py",
         "tests/server/test_nautilus_bridge_data_contract.py",
@@ -231,7 +231,7 @@ EXACT_PATH_TESTS = {
     ),
     "server/services/nautilus_bridge/replay/catalog_replay.py": (
         "tests/server/test_catalog_streaming_limits.py",
-        "tests/server/test_nautilus_bridge_backtest_runner.py",
+        "tests/server/test_nautilus_catalog_replay.py",
         "tests/server/test_nautilus_bridge_reports.py",
         "tests/server/test_nautilus_strategy_backtest.py",
         "tests/server/test_nautilus_strategy_family_replay.py",
@@ -265,7 +265,7 @@ EXACT_PATH_TESTS = {
     ),
     "server/services/nautilus_bridge/reports.py": (
         "tests/server/test_nautilus_bridge_reports.py",
-        "tests/server/test_nautilus_bridge_backtest_runner.py",
+        "tests/server/test_nautilus_catalog_replay.py",
     ),
     "server/services/nautilus_bridge/job_executor.py": (
         "tests/server/test_nautilus_job_executor.py",

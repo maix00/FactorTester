@@ -19,7 +19,7 @@ import sys
 import numpy as np
 from alpha.factor import ColumnRef, ConstExpr, SignalAlign, WhereOp, to_plan_spec
 from server.services.nautilus_bridge.replay.catalog_replay import _load_input, ReplayInput
-from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
+from tests.server.test_nautilus_catalog_replay import _real_catalog
 
 
 def expected_rows(bars):

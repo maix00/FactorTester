@@ -15,7 +15,7 @@ from alpha.factor import (
 )
 
 from tests.nautilus_runtime import require_nautilus
-from tests.server.test_nautilus_bridge_backtest_runner import ROOT, _real_catalog
+from tests.server.test_nautilus_catalog_replay import ROOT, _real_catalog
 from tests.server.strategy_replay_support import (
     run_strategy_family_replay,
     sizing_execution_plan as _sizing_execution_plan,
@@ -483,8 +483,8 @@ def test_real_group_strategy_runs_across_two_products(tmp_path):
         "T": _real_catalog(tmp_path / "T", code="T", month="2403"),
         "TL": _real_catalog(tmp_path / "TL", code="TL", month="2406"),
     }
-    from server.services.nautilus_bridge.replay import catalog_replay as backtest_runner
-    assert not hasattr(backtest_runner, "iter_catalog_bar_batches")
+    from server.services.nautilus_bridge.replay import catalog_replay
+    assert not hasattr(catalog_replay, "iter_catalog_bar_batches")
     import csv
     outcomes = {}
     for factor_mode in ("incremental", "precomputed"):

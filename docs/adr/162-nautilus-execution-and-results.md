@@ -267,7 +267,7 @@ FillModel，因此滑点可沿用 Nautilus 模型。这个路径对 OHLC Bar 的
 需要真实价差、开盘竞价、完整 Bar 参与率或排队精度时，必须接入对应报价/深度或
 另行扩展容量规则。Bar 按小批次送入，不另存 Quote 面板，也不在前一根 `on_bar`
 中读取下一根 Bar。集成验证见 `tests/server/test_nautilus_bridge_bar_timing.py`、
-`tests/server/test_nautilus_bridge_backtest_runner.py` 和 Nautilus 子模块的
+`tests/server/test_nautilus_catalog_replay.py` 和 Nautilus 子模块的
 `crates/execution/tests/integration/matching_engine.rs`；它们不证明中国期货开盘
 竞价或真实盘口容量，也不代表通用 Job worker 已接通。
 
@@ -607,7 +607,7 @@ staging/RunSpec/集成测试 50 项通过，其中多 Bundle 预算与冲突覆�
 
 | 旧测试语义 | 上游语义覆盖 | 根仓库等价覆盖或当前缺口 |
 |---|---|---|
-| Bar/市场事件排序、策略生命周期、撮合和订单终态 | `vendor/nautilus_trader/python/tests/unit/backtest/test_backtest_engine_surface.py`、`vendor/nautilus_trader/crates/execution/tests/integration/matching_engine.rs` | `tests/server/test_nautilus_bridge_backtest_runner.py`、`tests/server/test_nautilus_bridge_bar_timing.py` |
+| Bar/市场事件排序、策略生命周期、撮合和订单终态 | `vendor/nautilus_trader/python/tests/unit/backtest/test_backtest_engine_surface.py`、`vendor/nautilus_trader/crates/execution/tests/integration/matching_engine.rs` | `tests/server/test_nautilus_catalog_replay.py`、`tests/server/test_nautilus_bridge_bar_timing.py` |
 | 手续费、历史交易规则、持仓 offset、日结和保证金 | `vendor/nautilus_trader/crates/backtest/tests/integration/fee_model.rs`、`vendor/nautilus_trader/python/tests/unit/portfolio/test_portfolio.py` | `tests/server/test_nautilus_bridge_historical_fees.py`、`tests/server/test_nautilus_bridge_historical_rule_events.py`、`tests/server/test_nautilus_bridge_position_offsets.py`、`tests/server/test_nautilus_bridge_dmtm.py` |
 | 到期关闭与连续信号的物理合约换月 | `vendor/nautilus_trader/crates/execution/tests/integration/matching_engine.rs` 中的 expiry cases | `tests/server/test_nautilus_bridge_roll_route.py`：用真实 BacktestEngine 验证 `CONTRACT_EXPIRED` 关闭与换月先平旧仓、再开新仓；本地来源如何把最后交易日转成关闭时点仍需独立验收 |
 | Alpha 因子图、批量/增量 Rust 算子、warmup | `vendor/py-alpha-lib/py-binding/python/tests/test_batch_signal_term.py`、`test_factor_warmup.py`、`vendor/py-alpha-lib/alpha-algo/src/algo/factor_plan.rs` | `tests/server/test_nautilus_strategy_family_replay.py`、`tests/server/test_nautilus_factor_warmup.py` 及 `tests/factors/` 的 Alpha API 对照测试 |

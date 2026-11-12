@@ -61,7 +61,7 @@ def test_actual_shared_replay_matches_catalog_engine(tmp_path, monkeypatch):
     import json
     from nautilus_trader import _libnautilus as native
     assert callable(getattr(native,'replay_shared_inputs',None)), 'rebuild composed Nautilus extension'
-    from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
+    from tests.server.test_nautilus_catalog_replay import _real_catalog
     from tests.server.test_nautilus_bridge_factor_stream import _engine
     from server.services.nautilus_bridge.replay.catalog_replay import _load_input, replay_catalog_batches
     from server.services.nautilus_bridge.replay.factor_planning import _frozen_shared_plan
@@ -110,7 +110,7 @@ def test_actual_nautilus_replay_consumes_data_io_socket_handles(tmp_path, monkey
     from server.data_io.service import DataIOService
     from server.services.nautilus_bridge.replay.catalog_replay import _load_input, replay_catalog_batches
     from server.services.nautilus_bridge.replay.factor_planning import _frozen_shared_plan
-    from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
+    from tests.server.test_nautilus_catalog_replay import _real_catalog
     from tests.server.test_nautilus_bridge_factor_stream import _engine
     from tools.factors.adapters.alpha.columns import CLOSE
 

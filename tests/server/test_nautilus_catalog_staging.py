@@ -5,7 +5,7 @@ from server.services.nautilus_bridge.catalog_staging import _ns
 def test_staged_calendar_reuses_frozen_day_summary_without_source_access(tmp_path, monkeypatch):
     from datetime import date
     from tests.nautilus_runtime import require_nautilus
-    from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
+    from tests.server.test_nautilus_catalog_replay import _real_catalog
     from server.services.nautilus_bridge.catalog_staging import build_run_spec_session_calendar
     require_nautilus()
     item = _real_catalog(tmp_path, count=8)
