@@ -405,9 +405,17 @@ EXACT_PATH_TESTS = {
         "vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_runtime.py",
         "vendor/py-alpha-lib/py-binding/python/tests/factor/test_identity_and_spec.py",
     ),
+    "server/services/nautilus_bridge/replay/shared_inputs.py": (
+        "tests/server/test_nautilus_bridge_shared_inputs.py",
+        "tests/server/test_nautilus_bridge_factor_stream.py",
+        "tests/server/test_data_io_socket.py",
+        "tests/factors/test_alpha_plan_bundle_adjustment.py",
+        "tests/factors/test_bundle_data_column_refs.py",
+    ),
     "server/services/nautilus_bridge/shared_inputs.py": (
         "tests/server/test_nautilus_bridge_shared_inputs.py",
         "tests/server/test_nautilus_bridge_factor_stream.py",
+        "tests/server/test_data_io_socket.py",
         "tests/factors/test_alpha_plan_bundle_adjustment.py",
         "tests/factors/test_bundle_data_column_refs.py",
     ),

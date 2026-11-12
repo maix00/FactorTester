@@ -6,7 +6,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from traderesearch_data.shared_cache import CacheScope, SharedColumnarCache
-from server.services.nautilus_bridge import shared_inputs
+from server.services.nautilus_bridge.replay import shared_inputs
 
 
 @pytest.fixture(autouse=True)

@@ -96,7 +96,7 @@ def test_invalid_request_is_rejected_and_socket_never_falls_back(data_io, tmp_pa
         list(client.iter_parquet_handles(source_root / "missing.parquet", columns=[]))
 
     monkeypatch.setenv("TR_DATA_IO_SOCKET_PATH", f"/tmp/trdio-missing-{uuid.uuid4().hex}.sock")
-    from server.services.nautilus_bridge.shared_inputs import _iter_handles
+    from server.services.nautilus_bridge.replay.shared_inputs import _iter_handles
     with pytest.raises(FileNotFoundError):
         list(_iter_handles(source_root / "missing.parquet"))
 

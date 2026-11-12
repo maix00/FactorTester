@@ -225,7 +225,7 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
         ))
     chunk_size = min(batch_minutes * len(rows), max_batch_bars, 1_000_000)
     if input_transport == "shared":
-        from ..shared_inputs import replay_shared_catalogs
+        from .shared_inputs import replay_shared_catalogs
         total, batches, largest, source_counts = replay_shared_catalogs(engine, rows,
             chunk_size=chunk_size, max_chunk_events=max_batch_bars,
             max_input_events=expected + settlement_count + additional_count,
