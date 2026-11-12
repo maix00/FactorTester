@@ -287,13 +287,14 @@ def test_execution_plan_freezes_and_submits_current_nautilus_contract(client, mo
     run_spec = prepared["run_spec"]
     execution = run_spec["configuration"]["analyses"]["backtest"]["execution"]
     from server.services.nautilus_bridge.version import (
-        NAUTILUS_EXECUTION_CONTRACT_VERSION,
+        NAUTILUS_BACKTEST_CONTRACT_VERSION,
+        NAUTILUS_BRIDGE_CONTRACT_VERSION,
     )
     assert run_spec["run_spec_version"] == 10
     assert execution["backend"] == "nautilus_trader"
-    assert execution["contract_version"] == 4
+    assert execution["contract_version"] == NAUTILUS_BACKTEST_CONTRACT_VERSION
     assert execution["nautilus_contract"]["contract_version"] == (
-        NAUTILUS_EXECUTION_CONTRACT_VERSION
+        NAUTILUS_BRIDGE_CONTRACT_VERSION
     )
     assert execution["nautilus_contract"]["blockers"] == []
 
@@ -324,13 +325,16 @@ def test_execution_plan_freezes_and_submits_current_nautilus_contract(client, mo
     )[0]
     assert job.job_spec["run_spec"]["configuration"]["analyses"][
         "backtest"]["execution"]["nautilus_contract"]["contract_version"] == (
-            NAUTILUS_EXECUTION_CONTRACT_VERSION
+            NAUTILUS_BRIDGE_CONTRACT_VERSION
         )
 
 
 def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_exceptions():
     from server.modules.shared.run_spec_resolution.freezing import (
         freeze_nautilus_execution_policy,
+    )
+    from server.services.nautilus_bridge.version import (
+        NAUTILUS_BACKTEST_CONTRACT_VERSION,
     )
 
     configuration = {"payload": {
@@ -339,7 +343,8 @@ def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_ex
             "selection-b": {"selected_paths": ["metals"]},
         }},
         "analyses": {"backtest": {
-            "execution": {"backend": "nautilus_trader", "contract_version": 4,
+            "execution": {"backend": "nautilus_trader",
+                "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION,
                 "settings": {
                     "engine_mode": "custom",
                     "accounting_mode": "Custom",

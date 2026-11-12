@@ -95,6 +95,10 @@ def create_run(
     if run_spec_version == RUN_SPEC_VERSION and "backtest" in analyses:
         raise ValueError("legacy backtest RunSpec v4 is read-only")
     if run_spec_version == NAUTILUS_RUN_SPEC_VERSION:
+        from server.services.nautilus_bridge.version import (
+            NAUTILUS_BACKTEST_CONTRACT_VERSION,
+            NAUTILUS_BRIDGE_CONTRACT_VERSION,
+        )
         configured_analyses = configuration.get("analyses")
         backtest = (
             configured_analyses.get("backtest")
@@ -104,7 +108,7 @@ def create_run(
         if (
             "backtest" not in analyses
             or not isinstance(execution, dict)
-            or execution.get("contract_version") != 4
+            or execution.get("contract_version") != NAUTILUS_BACKTEST_CONTRACT_VERSION
         ):
             raise ValueError("NautilusTrader RunSpec requires backtest contract version 4")
         from server.services.nautilus_bridge.config import (
@@ -123,13 +127,10 @@ def create_run(
         ):
             raise ValueError("NautilusTrader RunSpec requires frozen product_scope_refs")
         nautilus_contract = execution.get("nautilus_contract")
-        from server.services.nautilus_bridge.version import (
-            NAUTILUS_EXECUTION_CONTRACT_VERSION,
-        )
         if (
             not isinstance(nautilus_contract, dict)
             or nautilus_contract.get("contract_version")
-            != NAUTILUS_EXECUTION_CONTRACT_VERSION
+            != NAUTILUS_BRIDGE_CONTRACT_VERSION
         ):
             raise ValueError(
                 "NautilusTrader RunSpec requires the current frozen execution contract"

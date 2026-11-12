@@ -11,6 +11,9 @@ from server.services import research_runs
 from server.services.research_run_identity import (
     NAUTILUS_RUN_SPEC_VERSION, RUN_SPEC_VERSION, hash_run_spec,
 )
+from server.services.nautilus_bridge.version import (
+    NAUTILUS_BACKTEST_CONTRACT_VERSION,
+)
 from tools.data.sqlite.db import connect_sqlite
 from tests.server.trial_plan_fixtures import run_spec
 
@@ -441,7 +444,7 @@ def test_run_spec_persistence_preserves_semantic_field_order(
         "analyses": ["backtest"],
         "configuration": {"shared": {}, "analyses": {"backtest": {
             "execution": {
-                "backend": "nautilus_trader", "contract_version": 4,
+                "backend": "nautilus_trader", "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION,
                 "settings": {
                     "product_scope_refs": ["product-group:treasuries"],
                     "instrument_execution_policy": policy,
@@ -520,7 +523,7 @@ def test_nautilus_run_spec_requires_complete_frozen_execution_contract(tmp_path,
     value["analyses"] = ["backtest"]
     contract, venue_plan, policy = _valid_nautilus_contract()
     value["configuration"]["analyses"] = {"backtest": {"execution": {
-        "backend": "nautilus_trader", "contract_version": 4,
+        "backend": "nautilus_trader", "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION,
         "settings": {
             "product_scope_refs": ["product-group:treasuries"],
             "instrument_execution_policy": policy,

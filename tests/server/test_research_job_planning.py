@@ -9,6 +9,10 @@ from server.jobs.planning.research_execution import (
     verify_execution_plan,
 )
 from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION
+from server.services.nautilus_bridge.version import (
+    NAUTILUS_BACKTEST_CONTRACT_VERSION,
+    NAUTILUS_BRIDGE_CONTRACT_VERSION,
+)
 
 
 def _run_spec():
@@ -38,10 +42,10 @@ def _run_spec():
                     }],
                     "execution": {
                         "backend": "nautilus_trader",
-                        "contract_version": 4,
+                        "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION,
                         "settings": {},
                         "nautilus_contract": {
-                            "contract_version": 3,
+                            "contract_version": NAUTILUS_BRIDGE_CONTRACT_VERSION,
                             "blockers": [],
                             "source_adapter": adapter,
                             "settings": {

@@ -399,8 +399,11 @@ def _prepare_local_research_run_request(
                     raise ValueError(
                         "ExecutionPlan backtest requires an execution settings object"
                     )
+                from server.services.nautilus_bridge.version import (
+                    NAUTILUS_BACKTEST_CONTRACT_VERSION,
+                )
                 frozen_execution["backend"] = "nautilus_trader"
-                frozen_execution["contract_version"] = 4
+                frozen_execution["contract_version"] = NAUTILUS_BACKTEST_CONTRACT_VERSION
             from server.modules.shared.run_spec_resolution.freezing import (
                 freeze_nautilus_execution_policy,
             )
@@ -743,9 +746,12 @@ def _reject_unavailable_nautilus_run(prepared: dict) -> None:
     execution = backtest.get("execution") if isinstance(backtest, dict) else None
     backend = execution.get("backend") if isinstance(execution, dict) else None
     if backend == "nautilus_trader":
-        if execution.get("contract_version") != 4:
+        from server.services.nautilus_bridge.version import (
+            NAUTILUS_BACKTEST_CONTRACT_VERSION,
+        )
+        if execution.get("contract_version") != NAUTILUS_BACKTEST_CONTRACT_VERSION:
             raise _RunRequestError(
-                "NautilusTrader backtest requires execution contract version 4",
+                "NautilusTrader backtest requires the current execution contract",
                 details={"code": "unsupported_execution_contract_version"},
             )
         from server.services.nautilus_bridge.capabilities import (

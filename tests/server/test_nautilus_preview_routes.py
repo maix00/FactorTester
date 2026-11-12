@@ -17,6 +17,7 @@ from server.services.research_run_identity import (
     run_spec_version_for_configuration,
 )
 from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
+from server.services.nautilus_bridge.version import NAUTILUS_BACKTEST_CONTRACT_VERSION
 
 
 def _client():
@@ -36,7 +37,7 @@ def test_preview_requires_login_and_reflects_runner_readiness(monkeypatch):
     body = {
         "analysis_kind": "backtest",
         "configuration": {"analyses": {"backtest": {"execution": {
-            "backend": "nautilus_trader", "contract_version": 4, "settings": {
+            "backend": "nautilus_trader", "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION, "settings": {
             "data_source_ref": "T/MIN1",
             "product_scope_refs": ["product-group:treasuries"],
             "instrument_execution_policy": freeze_instrument_execution_policy(
@@ -79,7 +80,7 @@ def test_preview_does_not_add_unconditional_runner_blocker(monkeypatch):
     response = client.post("/api/nautilus/config/preview", json={
         "analysis_kind": "backtest",
         "configuration": {"analyses": {"backtest": {"execution": {
-            "backend": "nautilus_trader", "contract_version": 4,
+            "backend": "nautilus_trader", "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION,
             "settings": {"data_source_ref": "T/MIN1"},
         }}}},
     })
@@ -94,7 +95,7 @@ def test_frozen_nautilus_backend_is_admitted_only_when_runner_is_ready(monkeypat
 
     prepared = {"analyses": ["backtest"], "frozen_configuration": {"payload": {"analyses": {
         "backtest": {"execution": {
-            "backend": "nautilus_trader", "contract_version": 4, "settings": {},
+            "backend": "nautilus_trader", "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION, "settings": {},
         }},
     }}}}
     monkeypatch.setattr(
@@ -118,7 +119,7 @@ def test_frozen_nautilus_backend_is_admitted_only_when_runner_is_ready(monkeypat
 
 def test_run_spec_version_follows_selected_backtest_backend():
     configuration = {"analyses": {"backtest": {"execution": {
-        "backend": "nautilus_trader", "contract_version": 4,
+        "backend": "nautilus_trader", "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION,
         "settings": {},
     }}}}
     assert run_spec_version_for_configuration(

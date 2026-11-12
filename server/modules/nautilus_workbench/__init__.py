@@ -49,9 +49,15 @@ def preview_configuration():
     if not isinstance(settings, dict):
         return jsonify({"error": "backtest execution.settings is required"}), 400
 
-    if execution.get("backend") != "nautilus_trader" or execution.get("contract_version") != 4:
+    from server.services.nautilus_bridge.version import (
+        NAUTILUS_BACKTEST_CONTRACT_VERSION,
+    )
+    if (
+        execution.get("backend") != "nautilus_trader"
+        or execution.get("contract_version") != NAUTILUS_BACKTEST_CONTRACT_VERSION
+    ):
         return jsonify({
-            "error": "NautilusTrader backtest requires execution contract version 4",
+            "error": "NautilusTrader backtest requires the current execution contract",
             "code": "unsupported_execution_contract_version",
         }), 400
 

@@ -15,7 +15,7 @@ from server.services.nautilus_bridge.run_spec import (
     freeze_execution_contract,
 )
 from server.services.nautilus_bridge.native_configuration import native_configuration_schema
-from server.services.nautilus_bridge.version import NAUTILUS_EXECUTION_CONTRACT_VERSION
+from server.services.nautilus_bridge.version import NAUTILUS_BRIDGE_CONTRACT_VERSION
 from server.services.nautilus_bridge.venues import (
     UnsupportedVenuePlan,
     freeze_native_venues,
@@ -70,7 +70,7 @@ def _execution_settings(contract: dict) -> dict:
 
 def test_run_spec_freezes_one_native_account_per_venue_and_one_engine():
     contract = _compile()
-    assert contract["contract_version"] == NAUTILUS_EXECUTION_CONTRACT_VERSION
+    assert contract["contract_version"] == NAUTILUS_BRIDGE_CONTRACT_VERSION
     assert contract["blockers"] == []
     settings = _execution_settings(contract)
     assert settings["factor_mode"] == "precomputed"
