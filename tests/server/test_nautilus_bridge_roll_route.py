@@ -12,7 +12,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from server.services.nautilus_bridge.backtest_runner import (
+from server.services.nautilus_bridge.replay.catalog_replay import (
     ReplayInput,
     SignalReplayInput,
 )

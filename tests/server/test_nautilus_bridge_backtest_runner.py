@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from server.services.nautilus_bridge.backtest_runner import (
+from server.services.nautilus_bridge.replay.catalog_replay import (
     ReplayInput,
     run_small_catalog_replay,
 )
@@ -129,7 +129,7 @@ def test_frozen_ref_without_resolved_expression_is_not_misrepresented(tmp_path):
 
 def test_native_catalog_batch_binding_matches_frozen_range_and_can_close_early(tmp_path):
     require_nautilus()
-    from server.services.nautilus_bridge.backtest_runner import _load_input
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
     _, catalog, receipt, _ = _load_input(_real_catalog(tmp_path))
     args = dict(identifiers=[receipt["bar_type"]], start=receipt["first_available_ns"],
                 end=receipt["last_available_ns"])

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from server.services.nautilus_bridge.backtest_runner import (
+from server.services.nautilus_bridge.replay.catalog_replay import (
     MINUTE_NS, replay_catalog_batches,
 )
 
@@ -76,7 +76,7 @@ def test_partial_native_shutdown_does_not_publish_a_complete_receipt():
 def test_native_two_product_timestamp_group_and_hard_cap(tmp_path, cap):
     from tests.nautilus_runtime import require_nautilus
     from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
-    from server.services.nautilus_bridge.backtest_runner import _load_input
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
     require_nautilus()
     from nautilus_trader.backtest import BacktestEngine
     from nautilus_trader.config import BacktestEngineConfig

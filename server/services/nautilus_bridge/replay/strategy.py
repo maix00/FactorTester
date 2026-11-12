@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from server.services.nautilus_bridge.backtest_runner import (
+from server.services.nautilus_bridge.replay.catalog_replay import (
     _load_input, preflight_catalogs,
     replay_catalog_batches,
 )

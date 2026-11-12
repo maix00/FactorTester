@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import json
 from typing import Any, Callable, Mapping, Sequence
 
-from server.services.nautilus_bridge.backtest_runner import replay_catalog_batches
+from server.services.nautilus_bridge.replay.catalog_replay import replay_catalog_batches
 from .budgets import MAX_PRECOMPUTED_FACTOR_BYTES, catalog_query_memory_budget
 
 

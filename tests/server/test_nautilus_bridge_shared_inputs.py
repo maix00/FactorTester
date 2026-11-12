@@ -46,7 +46,7 @@ def test_catalog_handle_source_rejects_escape_and_missing_type(tmp_path):
 
 def test_source_counters_follow_native_config_order_with_two_settlements():
     from types import SimpleNamespace
-    from server.services.nautilus_bridge.backtest_runner import replay_catalog_batches
+    from server.services.nautilus_bridge.replay.catalog_replay import replay_catalog_batches
     rows = [(Path('/unused'),None,{'bar_type':f'{code}2403.CFFEX-1-MINUTE-LAST-EXTERNAL',
         'selected_count':8,'first_available_ns':1,'last_available_ns':8,
         'settlement_records':[{'event_ns':8}]},SimpleNamespace(id=f'{code}2403.CFFEX'))
@@ -63,7 +63,7 @@ def test_actual_shared_replay_matches_catalog_engine(tmp_path, monkeypatch):
     assert callable(getattr(native,'replay_shared_inputs',None)), 'rebuild composed Nautilus extension'
     from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
     from tests.server.test_nautilus_bridge_factor_stream import _engine
-    from server.services.nautilus_bridge.backtest_runner import _load_input, replay_catalog_batches
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input, replay_catalog_batches
     from server.services.nautilus_bridge.replay.factor_planning import _frozen_shared_plan
     from tools.factors.adapters.alpha.columns import CLOSE
     cache = SharedColumnarCache(tmp_path/'cache', CacheScope('server','test','platform','local'))
@@ -108,7 +108,7 @@ def test_actual_nautilus_replay_consumes_data_io_socket_handles(tmp_path, monkey
     from uuid import uuid4
     from nautilus_trader import _libnautilus as native
     from server.data_io.service import DataIOService
-    from server.services.nautilus_bridge.backtest_runner import _load_input, replay_catalog_batches
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input, replay_catalog_batches
     from server.services.nautilus_bridge.replay.factor_planning import _frozen_shared_plan
     from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
     from tests.server.test_nautilus_bridge_factor_stream import _engine

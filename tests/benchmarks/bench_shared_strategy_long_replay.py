@@ -14,7 +14,7 @@ import resource
 import sys
 import time
 import numpy as np
-from server.services.nautilus_bridge.backtest_runner import ReplayInput,_load_input
+from server.services.nautilus_bridge.replay.catalog_replay import ReplayInput,_load_input
 
 
 def stage(base_manifest,root,rows):

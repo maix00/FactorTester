@@ -229,7 +229,7 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_strategy_family_replay.py",
         "tests/server/test_catalog_streaming_limits.py",
     ),
-    "server/services/nautilus_bridge/backtest_runner.py": (
+    "server/services/nautilus_bridge/replay/catalog_replay.py": (
         "tests/server/test_catalog_streaming_limits.py",
         "tests/server/test_nautilus_bridge_backtest_runner.py",
         "tests/server/test_nautilus_bridge_reports.py",

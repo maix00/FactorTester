@@ -6,7 +6,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from server.services.nautilus_bridge.backtest_runner import (
+from server.services.nautilus_bridge.replay.catalog_replay import (
     ReplayInput, run_small_catalog_replay,
 )
 from server.services.nautilus_bridge.catalog import stage_contract_daily_catalog

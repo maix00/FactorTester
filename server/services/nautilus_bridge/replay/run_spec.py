@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from server.services.nautilus_bridge.backtest_runner import ReplayInput, SignalReplayInput
+from server.services.nautilus_bridge.replay.catalog_replay import ReplayInput, SignalReplayInput
 from server.services.nautilus_bridge.replay import family_policy, factor_planning
 from server.services.nautilus_bridge.replay.strategy import (
     run_strategy_families_replay,

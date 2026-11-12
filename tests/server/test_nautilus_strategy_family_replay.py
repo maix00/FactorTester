@@ -483,7 +483,7 @@ def test_real_group_strategy_runs_across_two_products(tmp_path):
         "T": _real_catalog(tmp_path / "T", code="T", month="2403"),
         "TL": _real_catalog(tmp_path / "TL", code="TL", month="2406"),
     }
-    from server.services.nautilus_bridge import backtest_runner
+    from server.services.nautilus_bridge.replay import catalog_replay as backtest_runner
     assert not hasattr(backtest_runner, "iter_catalog_bar_batches")
     import csv
     outcomes = {}
@@ -799,7 +799,7 @@ def test_real_t_group_target_weight_uses_instrument_lot_rounding(tmp_path):
     }
 
     import pandas as pd
-    from server.services.nautilus_bridge.backtest_runner import _load_input
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
     _folder, catalog, receipt, _instrument = _load_input(inputs["T"])
     bars = catalog.query_bars(identifiers=[receipt["bar_type"]])
     first_close = Decimal(str(bars[0].close))
@@ -937,7 +937,7 @@ def test_real_group_ranking_role_uses_its_own_alpha_output_in_both_modes(tmp_pat
 def test_real_threshold_family_consumes_signal_and_creates_orders(tmp_path):
     require_nautilus()
     import pandas as pd
-    from server.services.nautilus_bridge.backtest_runner import _load_input
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
 
     source = _real_catalog(tmp_path, count=8)
     _folder, catalog, receipt, instrument = _load_input(source)
@@ -1138,7 +1138,7 @@ def test_frozen_daily_signal_schedule_has_exact_event_freshness_in_both_modes(tm
     from types import SimpleNamespace
 
     require_nautilus()
-    from server.services.nautilus_bridge.backtest_runner import _load_input
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
     from server.services.nautilus_bridge.config import FrozenSignalSchedule
 
     (tmp_path / "daily-schedule").mkdir()
@@ -1253,7 +1253,7 @@ def test_term_curve_custom_data_matches_precomputed_and_incremental_native_repla
     import csv
 
     require_nautilus()
-    from server.services.nautilus_bridge.backtest_runner import _load_input
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
     from server.services.nautilus_bridge.term_curve_data import (
         make_term_curve_snapshot, write_term_curve_catalog,
     )
@@ -1585,7 +1585,7 @@ def test_real_actor_preserves_source_sampling_phase_for_suffix(tmp_path):
     """A suffix must not shift observed-bar signals when the actor is rebuilt."""
     from decimal import Decimal
     from itertools import islice
-    from server.services.nautilus_bridge.backtest_runner import ReplayInput
+    from server.services.nautilus_bridge.replay.catalog_replay import ReplayInput
     from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
     from server.services.nautilus_bridge.market_data import FuturesContractSpec, iter_minute_bars
     from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay

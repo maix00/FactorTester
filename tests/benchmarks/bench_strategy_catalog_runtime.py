@@ -13,7 +13,7 @@ import resource
 import sys
 import time
 
-from server.services.nautilus_bridge.backtest_runner import (
+from server.services.nautilus_bridge.replay.catalog_replay import (
     ReplayInput,
 )
 from tests.server.strategy_replay_support import run_strategy_family_replay
