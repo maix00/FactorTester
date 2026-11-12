@@ -131,6 +131,71 @@ def test_incremental_clock_anchored_signal_uses_calendar_and_stays_causal():
         np.testing.assert_equal(live[:cutoff], changed_future[:cutoff])
 
 
+@pytest.mark.parametrize("scope_anchor", ["start", "end"])
+@pytest.mark.parametrize("basepoint", ["first", "last"])
+@pytest.mark.parametrize("include_current", [True, False])
+@pytest.mark.parametrize("partial", ["drop", "emit"])
+def test_trade_research_signal_align_options_stay_causal_in_rust_modes(
+    scope_anchor, basepoint, include_current, partial,
+):
+    from alpha.factor import TradingSession, scope_session as alpha_scope_session
+
+    times = pd.date_range("2026-01-05 09:30", periods=6, freq="min")
+    values = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
+    session = TradingSession(times[0].value, times[-1].value)
+    expression = SignalAlign(
+        ColumnRef(DataColumn.CLOSE),
+        "2min",
+        scope=alpha_scope_session((session,)),
+        scope_anchor=scope_anchor,
+        basepoint=basepoint,
+        include_current=include_current,
+        partial=partial,
+    )
+
+    def batch(sample_values):
+        return expression.evaluate(ctx=EvaluateContext(
+            products=("P1",),
+            freq=DataFreq.MIN1,
+            preloaded={
+                "P1": pd.DataFrame(
+                    {DataColumn.CLOSE.name: sample_values},
+                    index=times[:len(sample_values)],
+                ),
+            },
+        ))
+
+    complete = batch(values)
+    executor = expression.compile_incremental(
+        factor_alias="signal_align_options",
+        products=("P1",),
+        source_freq=DataFreq.MIN1,
+        execution_mode="live",
+    )
+    stream = []
+    for timestamp, value in zip(times, values, strict=True):
+        executor.on_bar(timestamp, {"P1": {DataColumn.CLOSE.name: value}})
+        stream.append(executor.on_signal(timestamp)["P1"])
+
+    batch_asof = complete["P1"].reindex(times, method="ffill").to_numpy()
+    np.testing.assert_equal(np.asarray(stream), batch_asof)
+
+    for prefix_size in range(1, len(times) + 1):
+        cutoff = times[prefix_size - 1]
+        prefix = batch(values[:prefix_size])
+        expected_prefix = complete.loc[complete.index <= cutoff]
+        pd.testing.assert_frame_equal(prefix, expected_prefix)
+
+        changed_future = [
+            *values[:prefix_size],
+            *[1_000_000.0 + i for i in range(len(times) - prefix_size)],
+        ]
+        perturbed = batch(changed_future)
+        pd.testing.assert_frame_equal(
+            perturbed.loc[perturbed.index <= cutoff], expected_prefix,
+        )
+
+
 def test_factor_incremental_forwards_calendar_and_realtime_mode():
     from datetime import date
     from types import SimpleNamespace
