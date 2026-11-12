@@ -271,12 +271,26 @@ FillModel，因此滑点可沿用 Nautilus 模型。这个路径对 OHLC Bar 的
 `crates/execution/tests/integration/matching_engine.rs`；它们不证明中国期货开盘
 竞价或真实盘口容量，也不代表通用 Job worker 已接通。
 
-现有 `FactorExpr.compile_incremental` 是接入起点，但其 `SignalAlign` 编译器
-目前拒绝日度跨频节点，也不能把所有表达式都视为可逐事件执行。每个冻结
-因子须在提交 Job 前完成能力检查；不支持的节点给出明确错误及缺口，不能
-静默改用预计算信号。新增交易日收盘节点和 NT 事件适配器须通过分钟/日度
-边界、夜盘、缺失 K 线、样本内外切分及同时间戳撮合测试后才能用于原研报
-复现。
+ADR 初始实现曾拒绝日度 `SignalAlign`。截至 2026-11-12，Alpha Rust batch
+plan 与 stateful incremental plan 已共享这套采样语义，TradeResearch adapter
+只绑定数据列和日历输入。有限 session 可用 `scope_anchor=start/end` 固定网格；
+日频可以用冻结交易日收盘或明确的日内时钟。`basepoint=first/last` 选择目标
+区间内最早/最新的因果可用值，`include_current=false` 排除时间戳恰好等于
+目标的 Bar，`partial=emit` 只在有限 scope 的结束事件产生未完成尾段；无权威
+收盘事件的无 scope 流会将其按 `drop` 处理。观测 Bar cadence 的 gap reset
+只在配置的缺口实际到达后生效。上述组合不得从有限输入边界推断未来收盘，
+也不得采样目标时刻之后的行情。
+
+验收覆盖了 start/end 锚点 × first/last × include/exclude current × drop/emit：
+Alpha Rust batch 映射与增量状态逐项对照，逐前缀及未来值扰动检查因果性；
+TradeResearch host adapter 另有同一 16 组组合的 batch/live Rust integration
+测试。日内时钟有 TradeResearch 实时增量与 Alpha Rust runtime 测试；日频时钟
+有 Alpha batch 因果性和冻结日历 plan-spec 测试；observed-bar gap cadence 有
+Alpha Rust batch/incremental 对照测试。其他因子节点仍须逐项通过 Alpha
+batch/incremental 能力检查；
+不支持时必须明确失败，不能静默改用 Python 数学或预计算信号。分钟/日度边界、
+夜盘、缺失 K 线、样本内外切分和同时间戳撮合仍按真实回放验收，不能由本节
+合成信号测试替代。
 
 现有 T/TL 的 Python 结果仅是待解释基线。迁移验收逐层比较原始行情、
 嵌套因子、跨频映射、信号、订单、成交、费用、保证金和收益；
