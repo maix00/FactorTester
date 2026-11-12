@@ -540,6 +540,7 @@ def test_nautilus_execution_bridge_selects_only_its_focused_tests():
         "tests/server/test_job_runner_import_boundary.py",
         "tests/server/test_research_job_planning.py",
         "tests/server/test_job_planning_import_boundary.py",
+        "tests/server/test_backtest_retirement.py",
     }
     assert all((selector.ROOT / path).is_file() for path in targets)
 
@@ -582,6 +583,22 @@ def test_research_job_route_support_moves_select_retirement_guard():
 
     assert mode == "SCOPED"
     assert targets == ["tests/server/test_backtest_retirement.py"]
+
+
+def test_research_job_write_routes_move_select_lifecycle_and_retirement():
+    mode, targets = selector.select({
+        "server/modules/single_factor_test/backtest_jobs.py",
+        "server/modules/single_factor_test/job_api/write_routes.py",
+    })
+
+    assert mode == "SCOPED"
+    assert set(targets) == {
+        "tests/server/test_backtest_retirement.py",
+        "tests/server/test_research_job_lifecycle.py",
+    }
+
+
+def test_research_backtest_artifact_test_selection_remains_retirement_scoped():
     assert selector.select({
         "tests/server/test_backtest_research_artifacts.py"
     }) == ("SCOPED", ["tests/server/test_backtest_retirement.py"])

@@ -44,13 +44,33 @@ def test_shared_catalog_inputs_have_no_flat_legacy_import_path() -> None:
     assert find_spec("server.services.nautilus_bridge.replay.shared_inputs") is not None
 
 
-def test_research_job_support_has_no_backtest_named_import_path() -> None:
-    assert find_spec(
-        "server.modules.single_factor_test.backtest_job_support"
-    ) is None
-    assert find_spec(
-        "server.modules.single_factor_test.job_api.support"
-    ) is not None
+def test_research_job_routes_have_no_backtest_named_import_paths() -> None:
+    for legacy_path in (
+        "server.modules.single_factor_test.backtest_job_support",
+        "server.modules.single_factor_test.backtest_job_reads",
+        "server.modules.single_factor_test.backtest_jobs",
+    ):
+        assert find_spec(legacy_path) is None
+    for job_api_path in (
+        "server.modules.single_factor_test.job_api.support",
+        "server.modules.single_factor_test.job_api.read_routes",
+        "server.modules.single_factor_test.job_api.write_routes",
+    ):
+        assert find_spec(job_api_path) is not None
+
+    from flask import Flask
+
+    from server.modules.single_factor_test import sft_bp
+
+    app = Flask(__name__)
+    app.register_blueprint(sft_bp)
+    registered_paths = {rule.rule for rule in app.url_map.iter_rules()}
+    assert {
+        "/api/jobs",
+        "/api/jobs/<job_id>",
+        "/api/jobs/<job_id>/cancel",
+        "/api/jobs/<job_id>/stream",
+    } <= registered_paths
 
 
 def test_unreferenced_legacy_backtest_frontend_fixtures_are_retired() -> None:

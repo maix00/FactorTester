@@ -24,10 +24,10 @@ def test_node_job_cancel_uses_shared_job_repository(monkeypatch):
     monkeypatch.setattr(
         "server.jobs.repository.sqlite.JobRepository", FakeRepository,
     )
-    # Cancellation must not import the retired backtest mutation or read path.
+    # Cancellation must not import the read-only Job HTTP projection.
     monkeypatch.setitem(
         sys.modules,
-        "server.modules.single_factor_test.backtest_job_reads",
+        "server.modules.single_factor_test.job_api.read_routes",
         None,
     )
 

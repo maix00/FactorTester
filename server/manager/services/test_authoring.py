@@ -269,7 +269,7 @@ class TestAuthoringService:
         if suffix not in {"", "/result", "/artifacts"}:
             raise ValueError("unsupported node Job operation")
         from flask import Flask, session
-        from server.modules.single_factor_test.backtest_job_reads import (
+        from server.modules.single_factor_test.job_api.read_routes import (
             get_test_job, get_test_job_result, list_test_job_artifacts,
         )
         actions = {"": get_test_job, "/result": get_test_job_result,

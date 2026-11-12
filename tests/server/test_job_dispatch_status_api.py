@@ -49,8 +49,6 @@ def test_dispatch_status_api_reports_outbox_and_workers(tmp_path, monkeypatch):
 
 
 def test_job_stream_emits_persisted_progress_before_daemon_reset(tmp_path, monkeypatch):
-    from server.modules.single_factor_test import backtest_job_reads
-
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("FACTORTESTER_SERVICE_PORT", "8000")
     app = Flask(__name__)

@@ -14,7 +14,7 @@ from server.jobs.artifacts import cleanup_staging_files
 from server.jobs.repository import JobRepository
 from server.jobs.states import JobStatus
 from server.modules.single_factor_test import sft_bp
-from server.modules.single_factor_test.backtest_job_reads import _public_job_spec
+from server.modules.single_factor_test.job_api.read_routes import _public_job_spec
 
 
 def _create_job(

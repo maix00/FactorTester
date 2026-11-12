@@ -318,6 +318,11 @@ EXACT_PATH_TESTS = {
         "tests/server/test_job_dispatch_planning.py",
     ),
     "server/modules/single_factor_test/backtest_jobs.py": (
+        "tests/server/test_backtest_retirement.py",
+        "tests/server/test_research_job_lifecycle.py",
+    ),
+    "server/modules/single_factor_test/job_api/write_routes.py": (
+        "tests/server/test_backtest_retirement.py",
         "tests/server/test_research_job_lifecycle.py",
     ),
     "server/modules/single_factor_test/job_api/support.py": (

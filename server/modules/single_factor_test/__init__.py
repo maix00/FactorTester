@@ -30,12 +30,11 @@ def allow_same_host_job_reads(response):
 
 from . import (  # noqa: F401
     agent_flow_routes,
-    backtest_job_reads,
-    backtest_jobs,
     category_routes,
     configuration_snapshot_routes,
     direct_trial_routes,
     ic,
+    job_api,
     job_port_routes,
     research_jobs,
     run_input_routes,

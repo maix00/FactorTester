@@ -151,7 +151,7 @@ def test_public_job_detail_is_not_limited_by_anonymous_owner(tmp_path, monkeypat
 def test_owner_job_list_reports_total_pages(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "owner-pages.sqlite")
     monkeypatch.setattr(
-        "server.modules.single_factor_test.backtest_job_reads.detect_port",
+        "server.modules.single_factor_test.job_api.read_routes.detect_port",
         lambda _environ: 8141,
     )
     repository = JobRepository()
