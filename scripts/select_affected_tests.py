@@ -1191,9 +1191,22 @@ EXACT_PATH_TESTS["server/modules/factors/_common.py"] = (
     "tests/server/test_factor_evaluation_runtime.py",
 )
 EXACT_PATH_TESTS["server/modules/factors/data.py"] = (
-    "tests/server/test_factor_data_latex.py",
+    "tests/server/test_alpha_formula_preview.py",
     "tests/server/test_factor_series_market_series.py",
     "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["server/modules/factors/candidates.py"] = (
+    "tests/server/test_alpha_formula_preview.py",
+)
+EXACT_PATH_TESTS["server/modules/factors/formula.py"] = (
+    "tests/server/test_alpha_formula_preview.py",
+)
+EXACT_PATH_TESTS["server/modules/factors/helpers.py"] = (
+    "tests/server/test_factor_series_market_series.py",
+    "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["server/modules/factors/__init__.py"] = (
+    "tests/server/test_alpha_formula_preview.py",
 )
 EXACT_PATH_TESTS["tools/factors/runtime_context.py"] = (
     "tests/factors/test_runtime_context_boundary.py",
@@ -1236,9 +1249,12 @@ EXACT_PATH_TESTS["server/modules/single_factor_test/ic_params.py"] = (
     "tests/testers/settings/test_registry.py",
     "tests/server/test_factor_evaluation_runtime.py",
 )
-EXACT_PATH_TESTS["server/modules/factors/helpers.py"] = (
+EXACT_PATH_TESTS["server/modules/single_factor_test/evaluation_support.py"] = (
     "tests/server/test_factor_series_market_series.py",
     "tests/server/test_factor_evaluation_runtime.py",
+)
+EXACT_PATH_TESTS["server/modules/single_factor_test/factor_type_analysis.py"] = (
+    "tests/factors/test_factor_type_analysis.py",
 )
 EXACT_PATH_TESTS["server/modules/shared/factor_data_coverage.py"] = (
     "tests/server/test_factor_data_coverage.py",
@@ -1255,9 +1271,6 @@ EXACT_PATH_TESTS["tools/factors/tester_calc/single_factor_test/ic.py"] = (
 EXACT_PATH_TESTS["tools/factors/tester_calc/__init__.py"] = (
     "tests/factors/test_factor_evaluation_session.py",
 )
-EXACT_PATH_TESTS[
-    "tools/factors/tester_calc/single_factor_test/factor_type_analysis/server_facade.py"
-] = ("tests/factors/test_factor_type_analysis.py",)
 # The deleted registry has no runtime consumers; retain a narrow guard so it
 # cannot quietly return as an unused branch of the old framework.
 EXACT_PATH_TESTS["tools/factors/backtest_progress.py"] = (

@@ -51,11 +51,12 @@ def create_app():
     from server.auth import auth_bp
     from server.modules.templates import templates_bp
     from server.modules.shared import register_routes as register_shared_routes
-    from server.modules.factors import factors_bp
-    from server.modules.factors import register_routes as register_factor_routes
     from server.modules.single_factor_test import sft_bp
     from server.modules.products.cn_futures import cn_futures_bp
-    from server.modules.custom_factors import factor_library_internal_bp
+    from server.modules.custom_factors import (
+        factor_library_internal_bp,
+        factor_library_public_bp,
+    )
     from server.modules.nautilus_workbench import nautilus_workbench_bp
     from server.modules.custom_factors import register_routes as register_custom_factor_routes
     from server.admin import admin_bp
@@ -63,16 +64,15 @@ def create_app():
 
     register_shared_routes()
     from server.modules.shared import shared_bp
-    register_factor_routes()
     register_custom_factor_routes()
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(templates_bp)
     app.register_blueprint(shared_bp)
-    app.register_blueprint(factors_bp)
     app.register_blueprint(sft_bp)
     app.register_blueprint(cn_futures_bp)
     app.register_blueprint(factor_library_internal_bp)
+    app.register_blueprint(factor_library_public_bp)
     app.register_blueprint(nautilus_workbench_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(server_operations_bp)

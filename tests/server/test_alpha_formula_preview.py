@@ -1,8 +1,10 @@
 import pytest
 from flask import Flask
-from server.modules.custom_factors import factor_library_internal_bp
-from server.modules.factors import factors_bp
-from server.modules.factors import formula  # register the real endpoint
+from server.modules.custom_factors import (
+    factor_library_internal_bp,
+    factor_library_public_bp,
+)
+from server.modules.custom_factors import formula_preview  # register the real endpoint
 from alpha.factor.presentation.serialized_formula import preview_expression
 
 
@@ -12,7 +14,9 @@ def principal(monkeypatch):
 
 
 def client():
-    app=Flask(__name__);app.register_blueprint(factors_bp);app.register_blueprint(factor_library_internal_bp)
+    app=Flask(__name__)
+    app.register_blueprint(factor_library_public_bp)
+    app.register_blueprint(factor_library_internal_bp)
     return app.test_client()
 
 
@@ -44,6 +48,20 @@ def test_internal_preview_uses_same_authenticated_handler(monkeypatch):
     assert c.post('/api/internal/factor-library/formula-preview',json=payload).status_code==200
     monkeypatch.setattr("server.services.http_auth.current_user",lambda:None)
     assert c.post('/api/internal/factor-library/formula-preview',json=payload).status_code==401
+
+
+def test_retired_factor_page_api_routes_are_not_registered():
+    c = client()
+    for path, method in (
+        ('/api/factor_list', 'get'),
+        ('/add_factor_by_params', 'post'),
+        ('/get_factor_series', 'post'),
+        ('/get_return_series', 'post'),
+        ('/get_price_series', 'post'),
+        ('/get_factor_distribution', 'post'),
+    ):
+        response = getattr(c, method)(path, json={})
+        assert response.status_code == 404, path
 
 
 def test_manager_forwards_preview_json_without_synchronization(monkeypatch):

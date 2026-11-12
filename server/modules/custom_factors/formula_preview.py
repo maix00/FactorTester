@@ -1,18 +1,19 @@
-"""Authenticated, source-free alpha formula previews for editors."""
+"""Authenticated, source-free Alpha formula previews for the factor editor."""
+
 import json
 
 from alpha.factor.presentation.serialized_formula import (
-    RESOLVED_MATH_EXPR_VERSION, preview_expression,
+    RESOLVED_MATH_EXPR_VERSION,
+    preview_expression,
 )
 from flask import request
 
-from server.modules.custom_factors import factor_library_internal_bp
 from server.services.api_response import api_fail, api_ok
 from server.services.http_auth import login_required
-from . import factors_bp
+from . import factor_library_internal_bp, factor_library_public_bp
 
 
-@factors_bp.post('/api/factor-library/families/formula-preview')
+@factor_library_public_bp.post('/api/factor-library/families/formula-preview')
 @factor_library_internal_bp.post('/formula-preview')
 @login_required
 def formula_preview():

@@ -13,7 +13,6 @@ from .correlation import (
     categorize_correlation_strength,
     best_category_match,
 )
-from .server_facade import FactorTypeAnalysisRun
 
 __all__ = [
     "FactorTypeAnalyzer",
@@ -26,5 +25,4 @@ __all__ = [
     "product_category_profiles",
     "categorize_correlation_strength",
     "best_category_match",
-    "FactorTypeAnalysisRun",
 ]

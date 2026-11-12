@@ -1,9 +1,9 @@
-"""Helper utilities for shared factor data routes."""
+"""Series formatting and lookup helpers for direct factor evaluation."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import cast
+
 import numpy as np
 import pandas as pd
 
@@ -11,7 +11,7 @@ from tools.data.types import finest_index
 
 
 def match_product_column(table: pd.DataFrame | None, product) -> object | None:
-    """Match product column in DataFrame where columns may be Product objects or names."""
+    """Match a product column where columns may be Product objects or names."""
     if not isinstance(table, pd.DataFrame) or table.empty:
         return None
     if product in table.columns:
@@ -26,54 +26,28 @@ def match_product_column(table: pd.DataFrame | None, product) -> object | None:
     return None
 
 
-def column_names(table: pd.DataFrame | None) -> list[str]:
-    if not isinstance(table, pd.DataFrame) or table.empty:
-        return []
-    return [str(getattr(c, 'name', c)) for c in table.columns]
-
-
 def find_factor(factors, factor_name: str | None, factor_alias: str | None):
     if factor_alias not in (None, ''):
-        by_alias = next((f for f in factors if f.alias == factor_alias), None)
+        by_alias = next((factor for factor in factors if factor.alias == factor_alias), None)
         if by_alias is not None:
             return by_alias
     if factor_name not in (None, ''):
-        return next((f for f in factors if f.name == factor_name or f.alias == factor_name), None)
+        return next(
+            (factor for factor in factors if factor.name == factor_name or factor.alias == factor_name),
+            None,
+        )
     return None
-
-
-def resolve_fe_table(session_factor, session=None) -> pd.DataFrame | None:
-    """Read FE table from FactorRunResult.func_table (IC test intermediate).
-    
-    func_table = _func_expr.evaluate() result: includes $Rev (if applicable), no SignalAlign.
-    """
-    if session is not None:
-        r = session.results.get(session_factor)
-        if r is not None and not r.func_table.empty:
-            return r.func_table
-    return None
-
-
-def resolve_product_from_session(session, product_name: str):
-    product = next((p for p in session.products if p.name == product_name), None)
-    if not product:
-        product = SimpleNamespace(name=product_name, alias=product_name)
-    return product
-
-
-def find_session_product(session, product_name: str):
-    """Find a real product object in the session; return None if not found."""
-    return next((p for p in session.products if getattr(p, 'name', None) == product_name), None)
 
 
 def clip_series_to_session_range(series, session):
-    def _get_idx(s):
-        return finest_index(s.index) if isinstance(s.index, pd.MultiIndex) else s.index
+    def _get_idx(value):
+        return finest_index(value.index) if isinstance(value.index, pd.MultiIndex) else value.index
 
     def _loc(ts, idx):
         tz = getattr(idx, 'tz', None)
         return ts.tz_localize(tz) if tz and ts.tzinfo is None else (
-            ts.replace(tzinfo=None) if not tz and ts.tzinfo else ts)
+            ts.replace(tzinfo=None) if not tz and ts.tzinfo else ts
+        )
 
     idx = _get_idx(series)
     if session.start_date is not None:
@@ -91,6 +65,8 @@ def series_to_frontend(series, is_daily: bool):
     else:
         raw = cast(np.ndarray, idx.view(np.int64))
         dates_out = cast('list[int]', (raw // 10**6).tolist())
-    values = [None if (isinstance(v, float) and (pd.isna(v) or np.isinf(v))) else v
-              for v in series.values.tolist()]
+    values = [
+        None if isinstance(value, float) and (pd.isna(value) or np.isinf(value)) else value
+        for value in series.values.tolist()
+    ]
     return dates_out, values

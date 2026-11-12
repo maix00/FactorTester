@@ -8,7 +8,7 @@ from typing import Any
 
 import pandas as pd
 
-from server.modules.factors.helpers import (
+from server.modules.single_factor_test.evaluation_support import (
     clip_series_to_session_range,
     find_factor as _find_factor,
     match_product_column as _match_product_column,

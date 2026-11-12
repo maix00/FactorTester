@@ -54,7 +54,7 @@ def _run_analysis(payload: dict[str, Any], sink: Any, cancel_event: Any, *, kind
 
             result = FactorEvaluation.from_run_spec(payload).run()
         else:
-            from tools.factors.tester_calc.single_factor_test.factor_type_analysis.server_facade import (
+            from server.modules.single_factor_test.factor_type_analysis import (
                 FactorTypeAnalysisRun,
             )
 
