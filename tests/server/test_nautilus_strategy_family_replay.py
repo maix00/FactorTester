@@ -1560,17 +1560,27 @@ def test_real_actor_preserves_source_sampling_phase_for_suffix(tmp_path):
         batch_bars=3, max_bars=6,
     )
     assert receipt.source_ordinal_start == 1
-    result = run_strategy_families_replay(
-        inputs={'T': ReplayInput(catalog, receipt.contract_uid)},
-        strategies=[{'strategy_id': 'phase', 'factor_bindings': {'signal': SignalAlign(CLOSE, '3m')},
-                     'factor_refs': {'signal': 'factor:v2:' + 'a' * 43},
-                     'family': ThresholdState(entry=1, exit=0)}], output_dir=tmp_path / 'reports',
-        max_bars=6, batch_minutes=3, inspect_outputs=True,
-        bypass_engine_logging=True,
-    )
-    assert result['factor_actors'] == 1
-    assert result['python_factor_bar_callbacks'] == 0
-    assert result['latest_outputs']['phase']['signal'][2][0] == pytest.approx(float(bars[5].close))
+    outcomes = {}
+    for mode in ('incremental', 'precomputed'):
+        trace = tmp_path / f'{mode}.jsonl'
+        result = run_strategy_families_replay(
+            inputs={'T': ReplayInput(catalog, receipt.contract_uid)},
+            strategies=[{'strategy_id': 'phase', 'factor_bindings': {'signal': SignalAlign(CLOSE, '3m')},
+                         'factor_refs': {'signal': 'factor:v2:' + 'a' * 43},
+                         'family': ThresholdState(entry=1, exit=0)}],
+            output_dir=tmp_path / f'{mode}-reports', max_bars=6, batch_minutes=3,
+            inspect_outputs=True, bypass_engine_logging=True, factor_mode=mode,
+            trace_path=trace,
+        )
+        outcomes[mode] = (result, trace.read_text(encoding='utf-8'))
+        assert result['factor_actors'] == 1
+        assert result['python_factor_bar_callbacks'] == 0
+        assert result['factor_precompute_passes'] == (1 if mode == 'precomputed' else 0)
+        assert result['latest_outputs']['phase']['signal'][2][0] == pytest.approx(
+            float(bars[5].close),
+        )
+
+    assert outcomes['incremental'][1] == outcomes['precomputed'][1]
 
 
 def test_unsupported_python_family_cannot_register_a_callback(tmp_path):

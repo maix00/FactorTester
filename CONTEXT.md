@@ -171,7 +171,16 @@ Risk Module 或 Analyzer。`NextReturns` 是事后评价 label，不得进入因
 
 ### 信号对齐 (SignalAlign)
 
-原始因子值在数据源频率（如 1 分钟）下计算，然后对齐到信号频率（如日频）。`SignalAlign` 在可配置的 `basepoint`（last / first tick）采样，并可跳过盘间间隔（`end_session_skip`）。
+原始因子值在数据源频率（如 1 分钟）下计算，然后对齐到信号频率（如日频）。
+`scope_anchor` 决定信号网格的相位：盘中可从作用域起点、终点或冻结的本地时钟生成；
+日频默认锚定冻结交易日收盘，也可用 `daily_basepoint` 指定日内时钟。
+`basepoint=last/first` 分别选择目标前最后一个或当前区间第一个已观测值；
+`include_current=false` 排除时间戳恰好等于目标的值。`partial=emit` 只对已关闭的有限作用域
+生效，不能把有限输入批次的末尾当成收盘。`end_session_skip` 仅在确实观察到配置的间隔后
+重置基于观测 Bar 的采样节奏。
+
+数值采样由 Alpha 的 Rust 矩阵 Plan 与 Rust 增量 Plan 执行；两者都只使用目标时刻及以前
+可用的源值。TradeResearch 可在回测中选预计算或逐事件增量模式，不能落回 Python 算子计算。
 
 ### 策略意图 Policy (Strategy Intent Policy)
 
