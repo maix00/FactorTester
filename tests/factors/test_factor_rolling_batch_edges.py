@@ -5,12 +5,12 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.host.authoring import (
+from tools.factors.adapters.alpha.authoring import (
     ColumnRef,
     ConstExpr,
 )
-from tools.factors.host.expression import EvaluateContext
-from tools.factors.host.rolling.op import HostRollingOp
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.rolling.op import HostRollingOp
 from alpha.factor.semantics import NanPolicy
 
 

@@ -1,13 +1,13 @@
 """Rendering must preserve operator grouping without changing expression identity."""
 import pytest
-from tools.factors.host.columns import (
+from tools.factors.adapters.alpha.columns import (
     OPEN,
     CLOSE,
     HIGH,
 )
-from tools.factors.host.authoring import window_bars
+from tools.factors.adapters.alpha.authoring import window_bars
 from tools.factors.Parameters import FactorFreqParam
-from tools.factors.host.refs import ConstExpr
+from tools.factors.adapters.alpha.refs import ConstExpr
 
 
 def test_shift_subtracts_the_entire_composite_window():
@@ -75,8 +75,8 @@ def test_rendering_is_pure_for_identity_and_parameters():
 
 def test_groupby_scope_uses_the_same_symbol_with_a_superscript():
     """与 rolling 同字面 R：rolling 用下标承载窗口，groupby_scope 用上标承载作用域。"""
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.scopes.lookback import scope_bars, scope_session, scope_trading_day
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.scopes.lookback import scope_bars, scope_session, scope_trading_day
 
     data = CLOSE
 

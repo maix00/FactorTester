@@ -13,10 +13,10 @@ from alpha.factor.scope import (
 )
 
 from alpha.factor import FactorExpr
-from tools.factors.host.expression import TradeResearchFactorExpr
-from tools.factors.host.refs import _to_expr
-from tools.factors.host.scopes.lookback import LookbackScope
-from tools.factors.host.alpha_operator import HostOperatorAdapter
+from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
+from tools.factors.adapters.alpha.refs import _to_expr
+from tools.factors.adapters.alpha.scopes.lookback import LookbackScope
+from tools.factors.adapters.alpha.alpha_operator import HostOperatorAdapter
 
 
 class GroupByScopeExprAdapter(TradeResearchFactorExpr):

@@ -9,7 +9,7 @@ from alpha.factor import SignalAlign as AlphaSignalAlign
 from alpha.factor.annotations import copy_annotation
 
 from alpha.factor import FactorExpr
-from tools.factors.host.expression import TradeResearchFactorExpr
+from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
 
 
 class SignalAlign(TradeResearchFactorExpr, AlphaSignalAlign):

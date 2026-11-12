@@ -4,8 +4,8 @@ import pytest
 
 from tools.data.types import DataColumn
 from tools.factors import FactorFamily
-from tools.factors.host.composite import CompositeExprAdapter
-from tools.factors.host.authoring import ColumnRef
+from tools.factors.adapters.alpha.composite import CompositeExprAdapter
+from tools.factors.adapters.alpha.authoring import ColumnRef
 
 
 def test_neg_intermediate_structural_key_differs_from_plain():

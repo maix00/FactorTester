@@ -20,26 +20,26 @@ from alpha.factor import (
 )
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
-from tools.factors.host.composite import CompositeExprAdapter
-from tools.factors.host.conditional import WhereOp as HostWhereOp
-from tools.factors.host.shift import ShiftOp as HostShiftOp
-from tools.factors.host.expression import (
+from tools.factors.adapters.alpha.composite import CompositeExprAdapter
+from tools.factors.adapters.alpha.conditional import WhereOp as HostWhereOp
+from tools.factors.adapters.alpha.shift import ShiftOp as HostShiftOp
+from tools.factors.adapters.alpha.expression import (
     TradeResearchFactorExpr,
     semantic_structural_key,
 )
-from tools.factors.host.authoring import (
+from tools.factors.adapters.alpha.authoring import (
     ColumnRef,
     ConstExpr,
     ParamRef,
     SignalAlign,
     where,
 )
-from tools.factors.host.expression import EvaluateContext
+from tools.factors.adapters.alpha.expression import EvaluateContext
 from alpha.factor import (
     FactorExpr,
 )
-from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
-from tools.factors.host.rolling.op import HostRollingOp
+from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
+from tools.factors.adapters.alpha.rolling.op import HostRollingOp
 from tools.parameters import FactorParam, WindowParam
 
 
@@ -241,8 +241,8 @@ def test_bridge_serializer_delegates_alpha_owned_graphs_to_vendor(monkeypatch):
 
 def test_trade_research_bar_search_nodes_are_alpha_owned():
     from alpha.factor import CANDIDATE, CURRENT
-    from tools.factors.host.bar_search import bar_distance, bar_since
-    from tools.factors.host.scopes.lookback import scope_bars
+    from tools.factors.adapters.alpha.bar_search import bar_distance, bar_since
+    from tools.factors.adapters.alpha.scopes.lookback import scope_bars
 
     close = ColumnRef(DataColumn.CLOSE)
     since = bar_since(close > 0, scope=scope_bars(3))
@@ -263,8 +263,8 @@ def test_trade_research_bar_search_nodes_are_alpha_owned():
 def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback():
     from alpha.factor import CANDIDATE, CURRENT
     from alpha.factor.compiler.spec import to_plan_spec
-    from tools.factors.host.bar_search import bar_distance, bar_since
-    from tools.factors.host.scopes.lookback import (
+    from tools.factors.adapters.alpha.bar_search import bar_distance, bar_since
+    from tools.factors.adapters.alpha.scopes.lookback import (
         scope_bars, scope_session, scope_trading_day,
     )
     from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
@@ -419,7 +419,7 @@ def test_product_specific_rolling_uses_per_product_full_window_warmup():
 
 
 def test_trade_research_signal_align_is_alpha_owned_and_compiles_gap_in_rust():
-    from tools.factors.host.signal_align import SignalAlign
+    from tools.factors.adapters.alpha.signal_align import SignalAlign
     from tools.factors.evaluation.alpha_incremental import (
         shared_factor_plan_spec,
     )
@@ -735,7 +735,7 @@ def test_derived_expression_has_no_private_python_evaluator():
 
 
 def test_host_adapters_do_not_publish_a_local_factor_expr_alias():
-    import tools.factors.host.expression as host_expression
+    import tools.factors.adapters.alpha.expression as host_expression
 
     assert FactorExpr is AlphaFactorExpr
     assert not hasattr(host_expression, "FactorExpr")

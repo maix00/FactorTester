@@ -33,13 +33,13 @@ from tools.data.types import DataTime
 from tools.data.types import finest_index
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
-from tools.factors.host.authoring import ColumnRef
-from tools.factors.host.expression import EvaluateContext
+from tools.factors.adapters.alpha.authoring import ColumnRef
+from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.FactorFamily import FactorFamily
 from tools.factors.evaluation.session import FactorEvaluationSession
-from tools.factors.host.refs import ConstExpr
-from tools.factors.host.rolling.op import HostRollingOp
-from tools.factors.host.rolling.windows import _resolve_windows
+from tools.factors.adapters.alpha.refs import ConstExpr
+from tools.factors.adapters.alpha.rolling.op import HostRollingOp
+from tools.factors.adapters.alpha.rolling.windows import _resolve_windows
 
 from tests.calc import (
     HEADER_FILL,

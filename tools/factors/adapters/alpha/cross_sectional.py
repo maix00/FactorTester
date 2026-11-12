@@ -3,7 +3,7 @@
 from alpha.factor.operators.cross_sectional import CrossSectionalExpr as AlphaCrossSectionalExpr
 
 from alpha.factor import FactorExpr
-from tools.factors.host.expression import TradeResearchFactorExpr
+from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
 
 
 class CrossSectionalExprAdapter(TradeResearchFactorExpr, AlphaCrossSectionalExpr):

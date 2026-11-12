@@ -3,8 +3,8 @@
 from alpha.factor import ShiftOp as AlphaShiftOp
 
 from alpha.factor import FactorExpr
-from tools.factors.host.expression import TradeResearchFactorExpr
-from tools.factors.host.refs import ConstExpr, _to_expr
+from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
+from tools.factors.adapters.alpha.refs import ConstExpr, _to_expr
 from alpha.factor.presentation.latex.time_series import (
     _is_zero_shift_period,
     _strip_latex_time_subscript,

@@ -114,7 +114,7 @@ def alpha_batch_inputs(ctx: Any, expressions: Iterable[Any]):
     """Return preloaded panels, timeline, and Alpha term-curve snapshots."""
     from alpha.factor.operators.term_structure import TermStructureExpr, term_plan_fields
     from tools.data.types import DataColumnRef
-    from tools.factors.host.refs import ColumnRef
+    from tools.factors.adapters.alpha.refs import ColumnRef
     from tools.factors.evaluation.column_inputs import evaluate_column_input
 
     preloaded = dict(ctx.preloaded or {})

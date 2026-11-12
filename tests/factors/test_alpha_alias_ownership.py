@@ -1,19 +1,19 @@
 from __future__ import annotations
 
-from tools.factors.host.alpha_operator import HostOperatorAdapter
-from tools.factors.host.bar_search import BarDistanceOp, BarSinceOp, ScopeLengthDefault
-from tools.factors.host.composite import CompositeExprAdapter
-from tools.factors.host.conditional import WhereOp
-from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
-from tools.factors.host.expression import TradeResearchFactorExpr
-from tools.factors.host.refs import CategoryBoolRef, ColumnRef, ConstExpr, ParamRef
-from tools.factors.host.rolling.builder import RollingBuilderAdapter
-from tools.factors.host.rolling.op import HostRollingOp
-from tools.factors.host.rolling.windows import WindowBarsExpr
-from tools.factors.host.scopes.groupby import GroupByScopeOp
-from tools.factors.host.shift import ShiftOp
-from tools.factors.host.signal_align import SignalAlign
-from tools.factors.host.term_structure import TermStructureExprAdapter
+from tools.factors.adapters.alpha.alpha_operator import HostOperatorAdapter
+from tools.factors.adapters.alpha.bar_search import BarDistanceOp, BarSinceOp, ScopeLengthDefault
+from tools.factors.adapters.alpha.composite import CompositeExprAdapter
+from tools.factors.adapters.alpha.conditional import WhereOp
+from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
+from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
+from tools.factors.adapters.alpha.refs import CategoryBoolRef, ColumnRef, ConstExpr, ParamRef
+from tools.factors.adapters.alpha.rolling.builder import RollingBuilderAdapter
+from tools.factors.adapters.alpha.rolling.op import HostRollingOp
+from tools.factors.adapters.alpha.rolling.windows import WindowBarsExpr
+from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeOp
+from tools.factors.adapters.alpha.shift import ShiftOp
+from tools.factors.adapters.alpha.signal_align import SignalAlign
+from tools.factors.adapters.alpha.term_structure import TermStructureExprAdapter
 
 
 def test_host_factor_adapters_inherit_alpha_alias_implementations():

@@ -15,8 +15,8 @@ from tools.decorators import factor_workspace
 
 if TYPE_CHECKING:
     from tools.data.providers import DataProviderProductTS as DataSource
-    from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
-    from tools.factors.host.rolling.builder import RollingBuilderAdapter
+    from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
+    from tools.factors.adapters.alpha.rolling.builder import RollingBuilderAdapter
     from tools.factors.evaluation.timeline import PanelTimeline
     from tools.parameters.Parameter import Parameter
     from tools.products.Product import Product
@@ -47,9 +47,9 @@ def _lazy():
     global _LAZY
     if _LAZY is None:
         from .refs import _to_expr, ConstExpr, ColumnRef, ParamRef
-        from tools.factors.host.rolling.builder import RollingBuilderAdapter
-        from tools.factors.host.shift import ShiftOp
-        from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
+        from tools.factors.adapters.alpha.rolling.builder import RollingBuilderAdapter
+        from tools.factors.adapters.alpha.shift import ShiftOp
+        from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
         _LAZY = {
             "_to_expr": _to_expr,
             "ConstExpr": ConstExpr,
@@ -68,7 +68,7 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
 
     def _make_operator(self, op: str, *operands: Any) -> "AlphaFactorExpr":
         """Bind Alpha's operator vocabulary to the host adapter node."""
-        from tools.factors.host.composite import CompositeExprAdapter
+        from tools.factors.adapters.alpha.composite import CompositeExprAdapter
 
         return CompositeExprAdapter(
             op, *(_lazy()["_to_expr"](operand) for operand in operands),
@@ -167,7 +167,7 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
     @factor_workspace
     def groupby_scope(self, scope: Any) -> "AlphaFactorExpr":
         """Aggregate within a trading-day, session, or bar-count partition."""
-        from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
+        from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
 
         return GroupByScopeExprAdapter(scope, self)
 
@@ -192,7 +192,7 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
         default: Any = None,
     ) -> "AlphaFactorExpr":
         """Distance to a matching historical value, scoped to this run."""
-        from tools.factors.host.bar_search import SCOPE_LENGTH, bar_distance
+        from tools.factors.adapters.alpha.bar_search import SCOPE_LENGTH, bar_distance
 
         return bar_distance(
             self,
@@ -222,7 +222,7 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
 
     @factor_workspace
     def where(self, condition: Any, other: Any = np.nan) -> "AlphaFactorExpr":
-        from tools.factors.host.conditional import where
+        from tools.factors.adapters.alpha.conditional import where
 
         return where(condition, self, other)
 

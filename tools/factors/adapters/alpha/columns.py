@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.host.refs import ColumnRef, ConstExpr
+from tools.factors.adapters.alpha.refs import ColumnRef, ConstExpr
 
 
 OPEN = ColumnRef(DataColumn.OPEN_ADJUSTED)

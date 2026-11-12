@@ -33,8 +33,8 @@ from server.services.nautilus_bridge.strategy_families import (
     ThresholdState,
 )
 from tools.data.types import DataColumn, DataColumnRef
-from tools.factors.host.columns import CLOSE_RAW
-from tools.factors.host.authoring import (
+from tools.factors.adapters.alpha.columns import CLOSE_RAW
+from tools.factors.adapters.alpha.authoring import (
     ColumnRef,
     adjust_column,
 )

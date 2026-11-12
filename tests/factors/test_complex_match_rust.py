@@ -9,16 +9,16 @@ from alpha.factor import (
     CURRENT,
     CANDIDATE,
 )
-from tools.factors.host.authoring import (
+from tools.factors.adapters.alpha.authoring import (
     scope_bars,
     scope_trading_day,
     SignalAlign,
 )
-from tools.factors.host.expression import EvaluateContext
+from tools.factors.adapters.alpha.expression import EvaluateContext
 from alpha.factor import where
 from tools.factors.evaluation.timeline import PanelTimeline
 from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
-from tools.factors.host.columns import CLOSE_RAW
+from tools.factors.adapters.alpha.columns import CLOSE_RAW
 
 
 def ctx(index,days=None,values=None):
@@ -67,7 +67,7 @@ def test_night_belongs_to_frozen_trading_day_and_lookback_stays_inside_scope():
 
 @pytest.mark.parametrize("missing_bar", [(),(2,),(3,),(2,3,7)])
 def test_where_with_nested_signal_matches_every_prefix_and_incremental_core(missing_bar):
-    from tools.factors.host.refs import ColumnRef
+    from tools.factors.adapters.alpha.refs import ColumnRef
     from tools.data.types import DataColumn
     index=pd.date_range('2026-01-01 09:01',periods=12,freq='min',name='MIN1')
     prices=np.array([1,2,5,3,8,7,9,2,4,12,1,15.],dtype=float)
@@ -97,7 +97,7 @@ def test_where_with_nested_signal_matches_every_prefix_and_incremental_core(miss
 
 
 def test_since_partition_resets_and_lookback_does_not_cross_barrier():
-    from tools.factors.host.bar_search import bar_since
+    from tools.factors.adapters.alpha.bar_search import bar_since
     index=pd.date_range('2026-01-01 09:01',periods=6,freq='min',name='MIN1')
     values=np.array([1.,0.,0.,0.,1.,0.])
     condition=CLOSE_RAW>0

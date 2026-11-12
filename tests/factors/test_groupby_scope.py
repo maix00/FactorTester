@@ -13,10 +13,10 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.host.expression import EvaluateContext
-from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-from tools.factors.host.refs import ColumnRef, ConstExpr
-from tools.factors.host.scopes.lookback import scope_bars, scope_trading_day
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+from tools.factors.adapters.alpha.refs import ColumnRef, ConstExpr
+from tools.factors.adapters.alpha.scopes.lookback import scope_bars, scope_trading_day
 from tools.factors.evaluation.timeline import PanelTimeline
 
 BARS_PER_DAY = 255

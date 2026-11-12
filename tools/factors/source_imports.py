@@ -2,7 +2,7 @@
 
 Alpha owns FactorExpr, pointwise/operator aliases and expression identity.
 TradeResearch keeps data-column references and runtime adapters under
-``tools.factors.host``. Historical facade imports are split by ownership while
+``tools.factors.adapters.alpha``. Historical facade imports are split by ownership while
 loading saved source; no ``tools.factors.expr`` runtime package is required.
 """
 
@@ -13,10 +13,10 @@ import ast
 
 _LEGACY_EXPRESSION_MODULE = "tools.factors.FactorExpr"
 _LEGACY_EXPRESSION_MODULES = {
-    "core": "tools.factors.host.expression",
-    "leaf": "tools.factors.host.refs",
-    "presentation": "tools.factors.host.presentation",
-    "conditional": "tools.factors.host.conditional",
+    "core": "tools.factors.adapters.alpha.expression",
+    "leaf": "tools.factors.adapters.alpha.refs",
+    "presentation": "tools.factors.adapters.alpha.presentation",
+    "conditional": "tools.factors.adapters.alpha.conditional",
 }
 _LEGACY_EXPRESSION_IMPORTS = {
     "FactorExpr": "alpha.factor",
@@ -25,76 +25,103 @@ _LEGACY_EXPRESSION_IMPORTS = {
     "CURRENT": "alpha.factor",
     "MatchValueRef": "alpha.factor",
     "CategoryBoolRef": "alpha.factor",
-    "expr_max": "tools.factors.host.authoring",
-    "expr_min": "tools.factors.host.authoring",
-    "where": "tools.factors.host.authoring",
+    "expr_max": "tools.factors.adapters.alpha.authoring",
+    "expr_min": "tools.factors.adapters.alpha.authoring",
+    "where": "tools.factors.adapters.alpha.authoring",
     "DataColumn": "tools.data.types",
     "DataFreq": "tools.data.types",
-    "EvaluateContext": "tools.factors.host.expression",
-    "ColumnRef": "tools.factors.host.authoring",
-    "ConstExpr": "tools.factors.host.authoring",
-    "ParamRef": "tools.factors.host.authoring",
-    "adjust_column": "tools.factors.host.authoring",
-    "bar_distance": "tools.factors.host.authoring",
-    "bar_since": "tools.factors.host.authoring",
-    "scope_bars": "tools.factors.host.authoring",
-    "scope_session": "tools.factors.host.authoring",
-    "scope_trading_day": "tools.factors.host.authoring",
-    "BarCountScope": "tools.factors.host.scopes.lookback",
-    "LookbackScope": "tools.factors.host.scopes.lookback",
-    "SessionScope": "tools.factors.host.scopes.lookback",
-    "TradingDayScope": "tools.factors.host.scopes.lookback",
-    "RollingBuilderAdapter": "tools.factors.host.rolling.builder",
-    "WindowBarsExpr": "tools.factors.host.rolling.windows",
-    "_resolve_windows": "tools.factors.host.rolling.windows",
-    "window_bars": "tools.factors.host.authoring",
-    "interval_bars": "tools.factors.host.authoring",
-    "SignalAlign": "tools.factors.host.authoring",
-    "term_carry_annualized": "tools.factors.host.authoring",
-    "term_contango": "tools.factors.host.authoring",
-    "term_curvature": "tools.factors.host.authoring",
-    "term_log_ratio": "tools.factors.host.authoring",
-    "term_rank_value": "tools.factors.host.authoring",
-    "term_ratio": "tools.factors.host.authoring",
-    "term_slope": "tools.factors.host.authoring",
-    "term_slope_segment": "tools.factors.host.authoring",
-    "term_spread": "tools.factors.host.authoring",
-    "OPEN": "tools.factors.host.columns",
-    "HIGH": "tools.factors.host.columns",
-    "LOW": "tools.factors.host.columns",
-    "CLOSE": "tools.factors.host.columns",
-    "VOLUME": "tools.factors.host.columns",
-    "TURNOVER": "tools.factors.host.columns",
-    "OPEN_INTEREST": "tools.factors.host.columns",
-    "VWAP": "tools.factors.host.columns",
-    "SETTLE": "tools.factors.host.columns",
-    "OPEN_RAW": "tools.factors.host.columns",
-    "HIGH_RAW": "tools.factors.host.columns",
-    "LOW_RAW": "tools.factors.host.columns",
-    "CLOSE_RAW": "tools.factors.host.columns",
-    "SMALL_VAL": "tools.factors.host.columns",
-    "_to_expr": "tools.factors.host.refs",
+    "EvaluateContext": "tools.factors.adapters.alpha.expression",
+    "ColumnRef": "tools.factors.adapters.alpha.authoring",
+    "ConstExpr": "tools.factors.adapters.alpha.authoring",
+    "ParamRef": "tools.factors.adapters.alpha.authoring",
+    "adjust_column": "tools.factors.adapters.alpha.authoring",
+    "bar_distance": "tools.factors.adapters.alpha.authoring",
+    "bar_since": "tools.factors.adapters.alpha.authoring",
+    "scope_bars": "tools.factors.adapters.alpha.authoring",
+    "scope_session": "tools.factors.adapters.alpha.authoring",
+    "scope_trading_day": "tools.factors.adapters.alpha.authoring",
+    "BarCountScope": "tools.factors.adapters.alpha.scopes.lookback",
+    "LookbackScope": "tools.factors.adapters.alpha.scopes.lookback",
+    "SessionScope": "tools.factors.adapters.alpha.scopes.lookback",
+    "TradingDayScope": "tools.factors.adapters.alpha.scopes.lookback",
+    "RollingBuilderAdapter": "tools.factors.adapters.alpha.rolling.builder",
+    "WindowBarsExpr": "tools.factors.adapters.alpha.rolling.windows",
+    "_resolve_windows": "tools.factors.adapters.alpha.rolling.windows",
+    "window_bars": "tools.factors.adapters.alpha.authoring",
+    "interval_bars": "tools.factors.adapters.alpha.authoring",
+    "SignalAlign": "tools.factors.adapters.alpha.authoring",
+    "term_carry_annualized": "tools.factors.adapters.alpha.authoring",
+    "term_contango": "tools.factors.adapters.alpha.authoring",
+    "term_curvature": "tools.factors.adapters.alpha.authoring",
+    "term_log_ratio": "tools.factors.adapters.alpha.authoring",
+    "term_rank_value": "tools.factors.adapters.alpha.authoring",
+    "term_ratio": "tools.factors.adapters.alpha.authoring",
+    "term_slope": "tools.factors.adapters.alpha.authoring",
+    "term_slope_segment": "tools.factors.adapters.alpha.authoring",
+    "term_spread": "tools.factors.adapters.alpha.authoring",
+    "OPEN": "tools.factors.adapters.alpha.columns",
+    "HIGH": "tools.factors.adapters.alpha.columns",
+    "LOW": "tools.factors.adapters.alpha.columns",
+    "CLOSE": "tools.factors.adapters.alpha.columns",
+    "VOLUME": "tools.factors.adapters.alpha.columns",
+    "TURNOVER": "tools.factors.adapters.alpha.columns",
+    "OPEN_INTEREST": "tools.factors.adapters.alpha.columns",
+    "VWAP": "tools.factors.adapters.alpha.columns",
+    "SETTLE": "tools.factors.adapters.alpha.columns",
+    "OPEN_RAW": "tools.factors.adapters.alpha.columns",
+    "HIGH_RAW": "tools.factors.adapters.alpha.columns",
+    "LOW_RAW": "tools.factors.adapters.alpha.columns",
+    "CLOSE_RAW": "tools.factors.adapters.alpha.columns",
+    "SMALL_VAL": "tools.factors.adapters.alpha.columns",
+    "_to_expr": "tools.factors.adapters.alpha.refs",
 }
-_LEGACY_ADAPTER_PREFIX = "tools.factors.adapters"
+_ALPHA_ADAPTER_PREFIX = "tools.factors.adapters.alpha"
+_LEGACY_ADAPTER_PREFIXES = (
+    "tools.factors.host",
+    "tools.factors.adapters",
+)
+_ADAPTER_MODULES = {
+    "adjustment": "tools.factors.adapters.alpha.adjustment",
+    "alpha_operator": "tools.factors.adapters.alpha.alpha_operator",
+    "bar_search": "tools.factors.adapters.alpha.bar_search",
+    "composite": "tools.factors.adapters.alpha.composite",
+    "conditional": "tools.factors.adapters.alpha.conditional",
+    "cross_sectional": "tools.factors.adapters.alpha.cross_sectional",
+    "groupby_scope": "tools.factors.adapters.alpha.scopes.groupby",
+    "host_rolling_op": "tools.factors.adapters.alpha.rolling.op",
+    "lookback_scope": "tools.factors.adapters.alpha.scopes.lookback",
+    "rolling_builder": "tools.factors.adapters.alpha.rolling.builder",
+    "rolling_windows": "tools.factors.adapters.alpha.rolling.windows",
+    "shift": "tools.factors.adapters.alpha.shift",
+    "signal_align": "tools.factors.adapters.alpha.signal_align",
+    "term_structure": "tools.factors.adapters.alpha.term_structure",
+}
 _HOST_MODULES = {
-    "adjustment": "tools.factors.host.adjustment",
-    "alpha_operator": "tools.factors.host.alpha_operator",
-    "bar_search": "tools.factors.host.bar_search",
-    "composite": "tools.factors.host.composite",
-    "conditional": "tools.factors.host.conditional",
-    "cross_sectional": "tools.factors.host.cross_sectional",
-    "groupby_scope": "tools.factors.host.scopes.groupby",
-    "host_rolling_op": "tools.factors.host.rolling.op",
-    "lookback_scope": "tools.factors.host.scopes.lookback",
-    "rolling_builder": "tools.factors.host.rolling.builder",
-    "rolling_windows": "tools.factors.host.rolling.windows",
-    "shift": "tools.factors.host.shift",
-    "signal_align": "tools.factors.host.signal_align",
-    "term_structure": "tools.factors.host.term_structure",
+    "adjustment": "tools.factors.adapters.alpha.adjustment",
+    "alpha_operator": "tools.factors.adapters.alpha.alpha_operator",
+    "authoring": "tools.factors.adapters.alpha.authoring",
+    "bar_search": "tools.factors.adapters.alpha.bar_search",
+    "columns": "tools.factors.adapters.alpha.columns",
+    "composite": "tools.factors.adapters.alpha.composite",
+    "conditional": "tools.factors.adapters.alpha.conditional",
+    "cross_sectional": "tools.factors.adapters.alpha.cross_sectional",
+    "expression": "tools.factors.adapters.alpha.expression",
+    "presentation": "tools.factors.adapters.alpha.presentation",
+    "refs": "tools.factors.adapters.alpha.refs",
+    "rolling.builder": "tools.factors.adapters.alpha.rolling.builder",
+    "rolling.op": "tools.factors.adapters.alpha.rolling.op",
+    "rolling.windows": "tools.factors.adapters.alpha.rolling.windows",
+    "scopes.groupby": "tools.factors.adapters.alpha.scopes.groupby",
+    "scopes.lookback": "tools.factors.adapters.alpha.scopes.lookback",
+    "shift": "tools.factors.adapters.alpha.shift",
+    "signal_align": "tools.factors.adapters.alpha.signal_align",
+    "term_structure": "tools.factors.adapters.alpha.term_structure",
 }
 
 
 def _legacy_module_target(module: str) -> str | None:
+    if module == _ALPHA_ADAPTER_PREFIX or module.startswith(_ALPHA_ADAPTER_PREFIX + "."):
+        return None
     if module == "tools.factors.expr":
         return None
     if module.startswith("tools.factors.expr."):
@@ -103,16 +130,23 @@ def _legacy_module_target(module: str) -> str | None:
         if target is None:
             raise ValueError(f"unsupported retired factor expression module: {module}")
         return target
-    if module == _LEGACY_ADAPTER_PREFIX:
-        raise ValueError(
-            "imports from tools.factors.adapters need an explicit submodule"
-        )
-    if module.startswith(_LEGACY_ADAPTER_PREFIX + "."):
-        suffix = module.removeprefix(_LEGACY_ADAPTER_PREFIX + ".")
-        target = _HOST_MODULES.get(suffix)
-        if target is None:
-            raise ValueError(f"unsupported legacy factor adapter module: {module}")
-        return target
+    for prefix in _LEGACY_ADAPTER_PREFIXES:
+        if module == prefix:
+            raise ValueError(
+                f"imports from {prefix} need an explicit adapter submodule"
+            )
+        if module.startswith(prefix + "."):
+            suffix = module.removeprefix(prefix + ".")
+            if prefix == "tools.factors.adapters" and suffix.startswith("alpha."):
+                return None
+            target = (
+                _HOST_MODULES.get(suffix)
+                if prefix == "tools.factors.host"
+                else _ADAPTER_MODULES.get(suffix)
+            )
+            if target is None:
+                raise ValueError(f"unsupported legacy factor adapter module: {module}")
+            return target
     return None
 
 
@@ -132,7 +166,8 @@ def normalize_factor_source_imports(source_code: str) -> str:
                     if imported.name == "*":
                         raise ValueError(
                             f"wildcard import from {node.module} cannot be migrated; "
-                            "import explicit names from alpha.factor or tools.factors.host"
+                            "import explicit names from alpha.factor or "
+                            "tools.factors.adapters.alpha"
                         )
                     target = _LEGACY_EXPRESSION_IMPORTS.get(imported.name)
                     if target is None:
@@ -177,7 +212,8 @@ def normalize_factor_source_imports(source_code: str) -> str:
             if alias.name in {"tools.factors.expr", "tools.factors.FactorExpr"}:
                 raise ValueError(
                     f"bare import of {alias.name} cannot be migrated; "
-                    "import explicit names from alpha.factor or tools.factors.host"
+                    "import explicit names from alpha.factor or "
+                    "tools.factors.adapters.alpha"
                 )
             target = _legacy_module_target(alias.name)
             if target is None:

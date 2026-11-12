@@ -8,7 +8,7 @@ import pandas as pd
 
 from tools.data.types import DataFreq
 from alpha.factor import FactorExpr, expression_children
-from tools.factors.host.expression import EvaluateContext
+from tools.factors.adapters.alpha.expression import EvaluateContext
 
 
 def alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):
@@ -41,9 +41,9 @@ def alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
     """Check Alpha's batch support after the host window has been lowered."""
     from alpha.factor.compiler.inspect import plan_blockers
     from alpha.factor.operators.adjustment import ContinuousAdjustmentExpr
-    from tools.factors.host.scopes.groupby import GroupByScopeOp as HostGroupByScopeOp
-    from tools.factors.host.rolling.op import HostRollingOp
-    from tools.factors.host.refs import ConstExpr as HostConstExpr
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeOp as HostGroupByScopeOp
+    from tools.factors.adapters.alpha.rolling.op import HostRollingOp
+    from tools.factors.adapters.alpha.refs import ConstExpr as HostConstExpr
 
     if plan_blockers(expression, execution="batch"):
         return False
@@ -117,12 +117,12 @@ def lower_alpha_host_expression(
     from alpha.factor.compiler import IntervalBarsOp as AlphaIntervalBarsOp
     from alpha.factor.semantics import WindowSemantics
     from alpha.factor.operators.adjustment import ContinuousAdjustmentExpr
-    from tools.factors.host.scopes.groupby import GroupByScopeOp as HostGroupByScopeOp
-    from tools.factors.host.rolling.op import HostRollingOp
-    from tools.factors.host.rolling.windows import (
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeOp as HostGroupByScopeOp
+    from tools.factors.adapters.alpha.rolling.op import HostRollingOp
+    from tools.factors.adapters.alpha.rolling.windows import (
         IntervalBarsExpr, WindowBarsExpr, _resolve_windows,
     )
-    from tools.factors.host.shift import ShiftOp as HostShiftOp
+    from tools.factors.adapters.alpha.shift import ShiftOp as HostShiftOp
     from alpha.factor.scope import (
         BarCountScope as AlphaBarCountScope,
         GroupByScopeExpr as AlphaGroupByScopeExpr,
@@ -132,10 +132,10 @@ def lower_alpha_host_expression(
         EventBoundaryScope as AlphaEventBoundaryScope,
         TradingDayScope as AlphaTradingDayScope,
     )
-    from tools.factors.host.scopes.lookback import (
+    from tools.factors.adapters.alpha.scopes.lookback import (
         BarCountScope, SessionScope as HostSessionScope, TradingDayScope,
     )
-    from tools.factors.host.refs import ConstExpr
+    from tools.factors.adapters.alpha.refs import ConstExpr
 
     memo: dict[int, AlphaFactorExpr | None] = {}
 

@@ -1,6 +1,6 @@
 import pandas as pd
 from tools.factors.warmup import auto_warmup_window
-from tools.factors.host.authoring import ColumnRef
+from tools.factors.adapters.alpha.authoring import ColumnRef
 from tools.data.types import DataColumn
 
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 
 from tools.data.types import DataColumn
-from tools.factors.host.authoring import ColumnRef
+from tools.factors.adapters.alpha.authoring import ColumnRef
 from tools.factors.FactorRunResult import FactorRunResult
 
 

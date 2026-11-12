@@ -126,7 +126,7 @@ class Category(FinRangeParam):
 
     def __getitem__(self, catname: str):
         """Return the selected category as a boolean FactorExpr leaf."""
-        from tools.factors.host.refs import CategoryBoolRef
+        from tools.factors.adapters.alpha.refs import CategoryBoolRef
 
         return CategoryBoolRef(self, catname)
     

@@ -15,8 +15,8 @@ from alpha.factor import (
 
 from tools.data.types import DataColumn, DataColumnRef
 from alpha.factor import FactorExpr
-from tools.factors.host.expression import TradeResearchFactorExpr
-from tools.factors.host.refs import _to_expr
+from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
+from tools.factors.adapters.alpha.refs import _to_expr
 
 
 _ADJUSTED_TO_RAW = {

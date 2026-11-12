@@ -41,8 +41,8 @@ class _DayEvents:
 import pytest
 
 from tools.data.types import DataFreq
-from tools.factors.host.expression import EvaluateContext
-from tools.factors.host.scopes.lookback import (
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.scopes.lookback import (
     scope_bars,
     scope_session,
     scope_trading_day,
@@ -127,8 +127,8 @@ def test_compiled_plan_routes_groupby_scope_to_the_scope_kernel():
     所以这里断言编译产物本身，并喂几根 bar 看它真的按当日累计。
     """
     from tools.data.types import DataColumn, DataFreq
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.refs import ColumnRef
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.refs import ColumnRef
     from tools.factors.evaluation.incremental import (
         compile_incremental_factor,
     )
@@ -158,8 +158,8 @@ def test_compiled_plan_routes_groupby_scope_to_the_scope_kernel():
 def test_compiled_plan_resets_at_the_day_boundary():
     """跨日必须重置：第二天的第一根只等于自己的值，而不是两天的累计。"""
     from tools.data.types import DataColumn, DataFreq
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.refs import ColumnRef
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.refs import ColumnRef
     from tools.factors.evaluation.incremental import compile_incremental_factor
 
     column = DataColumn.CLOSE
@@ -223,9 +223,9 @@ def test_rolling_slides_while_scope_resets_within_partition():
     import pandas as pd
 
     from tools.data.types import DataColumn, DataFreq
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.refs import ColumnRef, _to_expr
-    from tools.factors.host.scopes.lookback import scope_bars
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.refs import ColumnRef, _to_expr
+    from tools.factors.adapters.alpha.scopes.lookback import scope_bars
     from tools.factors.evaluation.incremental import compile_incremental_factor
 
     column = DataColumn.CLOSE

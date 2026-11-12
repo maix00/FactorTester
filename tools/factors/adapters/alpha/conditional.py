@@ -6,8 +6,8 @@ from typing import Any
 from alpha.factor import WhereOp as AlphaWhereOp
 
 from alpha.factor import FactorExpr
-from tools.factors.host.expression import TradeResearchFactorExpr
-from tools.factors.host.refs import _to_expr
+from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
+from tools.factors.adapters.alpha.refs import _to_expr
 
 
 class WhereOp(TradeResearchFactorExpr, AlphaWhereOp):

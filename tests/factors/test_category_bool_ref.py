@@ -5,7 +5,7 @@ import pytest
 
 from tools.data.types import DataFreq, UniqueNameObject
 from alpha.factor import CategoryBoolRef
-from tools.factors.host.expression import EvaluateContext
+from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.products.categories.Category import Category
 

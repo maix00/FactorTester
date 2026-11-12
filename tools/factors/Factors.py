@@ -35,8 +35,8 @@ from tools.decorators import factor_workspace
 from tools.data.types import DataFreq, UniqueNameObject
 from tools.products.Product import Product
 from alpha.factor import CompositeExpr as AlphaCompositeExpr, FactorExpr
-from tools.factors.host.composite import CompositeExprAdapter
-from tools.factors.host.signal_align import SignalAlign
+from tools.factors.adapters.alpha.composite import CompositeExprAdapter
+from tools.factors.adapters.alpha.signal_align import SignalAlign
 from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.factors.FactorRunResult import FactorRunResult
 
@@ -350,7 +350,7 @@ class Factor(UniqueNameObject, FactorExpr):
 
         # ── 1. Rust 批量计划：一次生成信号值、源序列与请求的中间值 ──
         from alpha.factor.results import IntermediateIndex
-        from tools.factors.host.expression import EvaluateContext
+        from tools.factors.adapters.alpha.expression import EvaluateContext
         execution_mode = str(kwargs.get("execution_mode", "backtest"))
         if execution_mode not in {"backtest", "paper", "live"}:
             raise ValueError(f"unsupported factor execution mode: {execution_mode!r}")
@@ -363,7 +363,7 @@ class Factor(UniqueNameObject, FactorExpr):
         selected=index.select(intermediate_requests) if index is not None else ()
         retained={key:index.nodes[key] for key in selected}
         output_nodes=[self._expr,self._func_expr,*retained.values()]
-        from tools.factors.host.refs import ConstExpr
+        from tools.factors.adapters.alpha.refs import ConstExpr
         planned_nodes=[]
         planned_keys=set()
         for node in output_nodes:

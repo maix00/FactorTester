@@ -16,7 +16,7 @@ from server.services.run_input_inspection import instantiate_factor_metadata
 from tools.data.types import DataColumnRef
 from tools.factors.formula_identity import freeze_factor_identity
 from tools.factors import FactorFamily
-from tools.factors.host.authoring import (
+from tools.factors.adapters.alpha.authoring import (
     ConstExpr,
     ColumnRef,
     adjust_column,

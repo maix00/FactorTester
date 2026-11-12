@@ -7,9 +7,9 @@ import pandas as pd
 from alpha import FactorPlanState
 from tools.data.types import DataColumn, DataFreq, finest_index
 from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
-from tools.factors.host.expression import EvaluateContext
-from tools.factors.host.authoring import SignalAlign
-from tools.factors.host.refs import ColumnRef
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.authoring import SignalAlign
+from tools.factors.adapters.alpha.refs import ColumnRef
 
 
 def test_batch_and_incremental_use_same_bar_ordinal_across_missing_bars():

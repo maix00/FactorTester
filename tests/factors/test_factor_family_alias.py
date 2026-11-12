@@ -4,7 +4,7 @@ import pytest
 
 from tools.data.types import DataColumn
 from tools.factors import FactorFamily
-from tools.factors.host.authoring import (
+from tools.factors.adapters.alpha.authoring import (
     ColumnRef,
     ConstExpr,
 )

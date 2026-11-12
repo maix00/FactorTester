@@ -10,8 +10,8 @@ from alpha.factor import RollingOp as AlphaRollingOp
 from alpha.factor.semantics import WindowSemantics
 
 from alpha.factor import FactorExpr
-from tools.factors.host.expression import TradeResearchFactorExpr
-from tools.factors.host.refs import ConstExpr
+from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
+from tools.factors.adapters.alpha.refs import ConstExpr
 
 # ═════════════════════════════════════════════════════════════════════════════
 # HostRollingOp — Alpha rolling node host-context adapter

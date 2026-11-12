@@ -37,7 +37,7 @@ def coerce_factor_param_expr(value: Any) -> Any:
     """
     from alpha.factor import FactorExpr
     from tools.data.types import normalize_data_column
-    from tools.factors.host.refs import (
+    from tools.factors.adapters.alpha.refs import (
         ColumnRef,
         ConstExpr,
         ParamRef,

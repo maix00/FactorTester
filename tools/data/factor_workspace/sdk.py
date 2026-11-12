@@ -78,7 +78,7 @@ AUTHOR_SDK_MODULES = (
         + "    ContinuousAdjustmentExpr as ContinuousAdjustmentExpr,\n"
         + "    FactorExpr as FactorExpr,\n"
         + ")\n"
-        + "from tools.factors.host.authoring import (\n"
+        + "from tools.factors.adapters.alpha.authoring import (\n"
         + "    CLOSE as CLOSE, CLOSE_RAW as CLOSE_RAW, ColumnRef as ColumnRef,\n"
         + "    ConstExpr as ConstExpr, DataColumn as DataColumn, DataFreq as DataFreq,\n"
         + "    HIGH as HIGH, HIGH_RAW as HIGH_RAW, LOW as LOW, LOW_RAW as LOW_RAW,\n"
@@ -128,7 +128,7 @@ AUTHOR_SDK_MODULES = (
         ),
     ),
     AuthorSdkModule(
-        "tools/factors/host/authoring.pyi",
+        "tools/factors/adapters/alpha/authoring.pyi",
         content=_HEADER
         + "from alpha.factor import FactorExpr\n"
         + "from tools.data.types import DataColumn, DataFreq\n\n"

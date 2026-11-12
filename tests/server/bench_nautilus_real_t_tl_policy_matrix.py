@@ -44,7 +44,7 @@ from server.services.nautilus_bridge.strategy_families import (
     CrossSectionalGroup, ThresholdState,
 )
 from server.services.nautilus_bridge.catalog_staging import build_run_spec_session_calendar
-from tools.factors.host.columns import CLOSE_RAW
+from tools.factors.adapters.alpha.columns import CLOSE_RAW
 from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
 from traderesearch_data.nautilus import CatalogLoadRequest, CatalogStagingRequest
 from tests.server.strategy_policy_oracles import (
@@ -226,7 +226,7 @@ def _strategies(products: tuple[str, ...], screen_prices: dict[str, float]) -> l
 
 def _threshold_strategy(products: tuple[str, ...]) -> dict:
     """Add the native threshold policy to the same real-history acceptance."""
-    from tools.factors.host.columns import OPEN_RAW
+    from tools.factors.adapters.alpha.columns import OPEN_RAW
 
     close = CLOSE_RAW
     open_ = OPEN_RAW

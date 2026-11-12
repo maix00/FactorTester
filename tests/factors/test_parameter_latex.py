@@ -2,8 +2,8 @@
 import re
 
 from tools.factors.Parameters import FactorFreqParam
-from tools.factors.host.refs import ColumnRef, ParamRef
-from tools.factors.host.signal_align import SignalAlign
+from tools.factors.adapters.alpha.refs import ColumnRef, ParamRef
+from tools.factors.adapters.alpha.signal_align import SignalAlign
 from tools.data.types import DataColumn
 
 
@@ -16,7 +16,7 @@ def test_frequency_parameter_in_shift_is_escaped_everywhere():
 
 
 def test_term_structure_column_parameter_uses_same_literal_label():
-    from tools.factors.host.authoring import term_spread
+    from tools.factors.adapters.alpha.authoring import term_spread
     expr = term_spread(column=FactorFreqParam)
     assert r'\textcolor{red}{\$F}' in expr.to_latex()
 

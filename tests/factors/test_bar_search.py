@@ -22,8 +22,8 @@ from alpha.factor import (
     CANDIDATE,
     CURRENT,
 )
-from tools.factors.host.expression import EvaluateContext
-from tools.factors.host.authoring import (
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.authoring import (
     SignalAlign,
     bar_since,
     scope_bars,
@@ -31,7 +31,7 @@ from tools.factors.host.authoring import (
     scope_trading_day,
 )
 from tools.factors.evaluation.timeline import PanelTimeline
-from tools.factors.host.columns import (
+from tools.factors.adapters.alpha.columns import (
     CLOSE_RAW,
     VOLUME,
 )

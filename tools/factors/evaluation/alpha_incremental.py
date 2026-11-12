@@ -21,7 +21,7 @@ class UnsupportedByAlphaPlan(UnsupportedStreamingFactor):
 
 def _realtime_input_blockers(expressions: Mapping[str, Any]) -> tuple[str, ...]:
     from tools.data.types import DataColumn, DataColumnRef
-    from tools.factors.host.refs import ColumnRef
+    from tools.factors.adapters.alpha.refs import ColumnRef
 
     adjusted_native = {
         DataColumn.OPEN_ADJUSTED, DataColumn.HIGH_ADJUSTED,
@@ -57,8 +57,8 @@ def shared_factor_plan_spec(
         # Native adjusted columns resolve to Alpha's adjustment operator here;
         # no host operator plan is needed for SignalAlign or its child.
         expression = expression.resolve()
-        from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
-        from tools.factors.host.refs import ConstExpr
+        from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
+        from tools.factors.adapters.alpha.refs import ConstExpr
 
         for node in walk_expression(expression):
             if isinstance(node, ConstExpr) and isinstance(

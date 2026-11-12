@@ -25,7 +25,7 @@ from server.services.nautilus_bridge.catalog_staging import _ns
 from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.strategy_families import ThresholdState
-from tools.factors.host.columns import CLOSE
+from tools.factors.adapters.alpha.columns import CLOSE
 from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
 from traderesearch_data.nautilus import (
     CatalogLoadRequest,

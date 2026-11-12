@@ -109,7 +109,9 @@ def test_factor_workspace_build_refreshes_and_prunes_stale_files(monkeypatch, tm
     assert ".factor_workspace/" in (workspace_root / ".gitignore").read_text(encoding="utf-8")
     parameters_pkg_stub = (workspace_root / "tools" / "parameters" / "__init__.pyi").read_text(encoding="utf-8")
     factors_pkg_stub = (workspace_root / "tools" / "factors" / "__init__.pyi").read_text(encoding="utf-8")
-    host_authoring_stub = (workspace_root / "tools" / "factors" / "host" / "authoring.pyi").read_text(encoding="utf-8")
+    host_authoring_stub = (
+        workspace_root / "tools" / "factors" / "adapters" / "alpha" / "authoring.pyi"
+    ).read_text(encoding="utf-8")
     assert "WindowParam" in parameters_pkg_stub
     assert "FactorTester" not in factors_pkg_stub
     assert "EvaluateContext" not in factors_pkg_stub
@@ -512,7 +514,7 @@ def test_new_workspace_can_commit_without_global_git_identity(
 def test_factor_workspace_exports_only_singletons():
     source_paths = [
         Path("tools/factors/Parameters.py"),
-        Path("tools/factors/host/columns.py"),
+        Path("tools/factors/adapters/alpha/columns.py"),
     ]
     for path in source_paths:
         tree = ast.parse(path.read_text(encoding="utf-8"))

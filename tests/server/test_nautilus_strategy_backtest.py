@@ -4,7 +4,7 @@ from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
 from tests.server.strategy_replay_support import run_strategy_family_replay
 from server.services.nautilus_bridge.strategy_families import ThresholdState
-from tools.factors.host.columns import CLOSE
+from tools.factors.adapters.alpha.columns import CLOSE
 
 
 def test_real_nautilus_strategy_run(tmp_path):

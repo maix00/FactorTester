@@ -5,7 +5,7 @@ from __future__ import annotations
 from alpha.factor import OperatorExpr as AlphaOperatorExpr
 
 from alpha.factor import FactorExpr
-from tools.factors.host.expression import TradeResearchFactorExpr
+from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
 
 
 class HostOperatorAdapter(TradeResearchFactorExpr, AlphaOperatorExpr):

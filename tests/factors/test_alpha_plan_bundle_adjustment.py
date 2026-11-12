@@ -4,8 +4,8 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.data.types import DataColumnRef
-from tools.factors.host.columns import CLOSE_RAW
-from tools.factors.host.authoring import (
+from tools.factors.adapters.alpha.columns import CLOSE_RAW
+from tools.factors.adapters.alpha.authoring import (
     ColumnRef,
     adjust_column,
 )
@@ -207,7 +207,7 @@ def test_exact_opt_in_adjusted_bundle_column_executes_in_alpha_rust_batch(monkey
 
     from tools.factors.evaluation.timeline import PanelTimeline
     from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
-    from tools.factors.host.expression import EvaluateContext
+    from tools.factors.adapters.alpha.expression import EvaluateContext
 
     _expression, policy = _adjusted_close_expression()
     bundle_policy = {key: value for key, value in policy.items()

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from alpha.factor import FactorExpr
-from tools.factors.host.refs import ConstExpr, _to_expr
+from tools.factors.adapters.alpha.refs import ConstExpr, _to_expr
 
 
 class LookbackScope:
@@ -52,7 +52,7 @@ class BarCountScope(LookbackScope):
             scope_products = products if ctx is None else ctx.products
             if frequency is None:
                 raise ValueError("duration bar-search scope requires a source frequency")
-            from tools.factors.host.rolling.windows import _resolve_windows
+            from tools.factors.adapters.alpha.rolling.windows import _resolve_windows
             common, count, _ = _resolve_windows(value, frequency, scope_products)
             if not common:
                 raise ValueError(

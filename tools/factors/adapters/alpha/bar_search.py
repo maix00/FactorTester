@@ -14,9 +14,9 @@ from alpha.factor import (
 )
 
 from alpha.factor import FactorExpr
-from tools.factors.host.expression import TradeResearchFactorExpr
-from tools.factors.host.refs import ConstExpr, _to_expr
-from tools.factors.host.scopes.lookback import (
+from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
+from tools.factors.adapters.alpha.refs import ConstExpr, _to_expr
+from tools.factors.adapters.alpha.scopes.lookback import (
     BarCountScope,
     LookbackScope,
     SessionScope,

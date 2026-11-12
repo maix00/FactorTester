@@ -94,7 +94,7 @@ class FactorRunResult:
         if self._factor is None:
             return False
         from alpha.factor import CompositeExpr as AlphaCompositeExpr
-        from tools.factors.host.composite import CompositeExprAdapter
+        from tools.factors.adapters.alpha.composite import CompositeExprAdapter
         node = self._factor._func_expr
         return isinstance(node, (CompositeExprAdapter, AlphaCompositeExpr)) and node.op == 'neg'
 

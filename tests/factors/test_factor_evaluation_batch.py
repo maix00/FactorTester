@@ -7,7 +7,7 @@ import pytest
 
 from tools.data.types import DataColumn, DataColumnRef, DataFreq, DataTime
 from tools.factors import FactorFamily
-from tools.factors.host.authoring import ColumnRef
+from tools.factors.adapters.alpha.authoring import ColumnRef
 
 
 class _AutoFrequencyFamily(FactorFamily):
@@ -159,7 +159,7 @@ def test_evaluation_session_auto_frequency_path_executes_through_alpha_rust_plan
             "Factor runtime must consume the Alpha batch output directly"
         )
 
-    from tools.factors.host.expression import TradeResearchFactorExpr
+    from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
     monkeypatch.setattr(
         TradeResearchFactorExpr, "evaluate", reject_recursive_expression_evaluation,
     )

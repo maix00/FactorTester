@@ -20,10 +20,10 @@ def test_partial_warmup_requires_an_explicit_minimum(monkeypatch):
     import pandas as pd
 
     from tools.data.types import DataColumn, DataFreq
-    from tools.factors.host.expression import EvaluateContext
-    from tools.factors.host.refs import ConstExpr
-    from tools.factors.host.refs import ColumnRef
-    from tools.factors.host.rolling.builder import RollingBuilderAdapter
+    from tools.factors.adapters.alpha.expression import EvaluateContext
+    from tools.factors.adapters.alpha.refs import ConstExpr
+    from tools.factors.adapters.alpha.refs import ColumnRef
+    from tools.factors.adapters.alpha.rolling.builder import RollingBuilderAdapter
 
     def reject_legacy_builder(*args, **kwargs):
         pytest.fail("rolling semantics used the legacy matrix planner")
@@ -61,7 +61,7 @@ def test_invalid_min_periods_rejected():
 
 def test_rolling_operator_carries_semantics_in_its_structural_key():
     from tools.data.types import DataColumn
-    from tools.factors.host.refs import ColumnRef
+    from tools.factors.adapters.alpha.refs import ColumnRef
     from alpha.factor.semantics import NanPolicy
 
     base = ColumnRef(DataColumn.CLOSE).rolling(20).mean()
@@ -80,9 +80,9 @@ def test_rolling_operator_carries_semantics_in_its_structural_key():
 
 def test_groupby_scope_operator_carries_partition_semantics():
     from tools.data.types import DataColumn
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.refs import ColumnRef
-    from tools.factors.host.scopes.lookback import scope_bars
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.refs import ColumnRef
+    from tools.factors.adapters.alpha.scopes.lookback import scope_bars
 
     base = GroupByScopeExprAdapter(scope_bars(5), ColumnRef(DataColumn.CLOSE)).mean()
     partial = (
@@ -99,9 +99,9 @@ def test_groupby_scope_operator_carries_partition_semantics():
 
 def test_bar_search_operator_carries_nan_policy():
     from tools.data.types import DataColumn
-    from tools.factors.host.bar_search import bar_since
-    from tools.factors.host.refs import ColumnRef
-    from tools.factors.host.scopes.lookback import scope_trading_day
+    from tools.factors.adapters.alpha.bar_search import bar_since
+    from tools.factors.adapters.alpha.refs import ColumnRef
+    from tools.factors.adapters.alpha.scopes.lookback import scope_trading_day
     from alpha.factor.semantics import NanPolicy
 
     condition = ColumnRef(DataColumn.CLOSE) > 0
@@ -116,7 +116,7 @@ def test_bar_search_operator_carries_nan_policy():
 
 def test_semantics_change_the_factor_formula_fingerprint():
     from tools.data.types import DataColumn
-    from tools.factors.host.refs import ColumnRef
+    from tools.factors.adapters.alpha.refs import ColumnRef
     from alpha.factor.semantics import NanPolicy
 
     base = ColumnRef(DataColumn.CLOSE).rolling(20).mean()
@@ -128,7 +128,7 @@ def test_semantics_change_the_factor_formula_fingerprint():
 
 def test_min_periods_can_be_parameterized():
     from tools.data.types import DataColumn
-    from tools.factors.host.refs import ColumnRef, ConstExpr
+    from tools.factors.adapters.alpha.refs import ColumnRef, ConstExpr
     from alpha.factor.semantics import NanPolicy
     from tools.parameters import TypeParam
 

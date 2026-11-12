@@ -709,7 +709,7 @@ def test_research_job_route_run_window_uses_the_shared_evaluation_contract():
 
 def test_factor_incremental_changes_select_current_contract_tests():
     mode, targets = selector.select({
-        "tools/factors/host/expression.py",
+        "tools/factors/adapters/alpha/expression.py",
         "tools/factors/evaluation/incremental.py",
         "tools/factors/evaluation/alpha_incremental.py",
     })
@@ -721,6 +721,11 @@ def test_factor_incremental_changes_select_current_contract_tests():
         "tests/factors/test_factor_expr_incremental.py",
         }
     )
+    mode, targets = selector.select({"tools/factors/host/expression.py"})
+    assert mode == "SCOPED"
+    assert set(targets) == set(selector.LATEX_QUERY_TESTS) | {
+        "tests/factors/test_factor_expr_incremental.py",
+    }
 
 
 def test_retired_backtest_paths_select_runtime_and_history_guards():
@@ -784,7 +789,10 @@ def test_real_t_tl_policy_benchmark_selects_its_window_contract_test():
     }) == ("SCOPED", ["tests/server/test_nautilus_policy_benchmark.py"])
 
 
-def test_host_rolling_adapter_selects_its_contract_tests():
+def test_alpha_rolling_adapter_selects_its_contract_tests():
+    assert selector.select({"tools/factors/adapters/alpha/rolling/op.py"}) == (
+        "SCOPED", ["tests/factors/test_rolling_builder_adapter.py"],
+    )
     assert selector.select({"tools/factors/host/rolling/op.py"}) == (
         "SCOPED", ["tests/factors/test_rolling_builder_adapter.py"],
     )
@@ -870,7 +878,7 @@ def test_native_catalog_runtime_changes_keep_python_hook_scoped():
 
 
 def test_latex_and_intermediate_migration_selects_shared_public_contracts():
-    mode,targets=selector.select({'tools/factors/host/presentation.py',
+    mode,targets=selector.select({'tools/factors/adapters/alpha/presentation.py',
         'tools/factors/FactorRunResult.py','server/modules/single_factor_test/evaluation.py'})
     assert mode=='SCOPED'
     assert set(targets)==set(selector.LATEX_QUERY_TESTS) | {

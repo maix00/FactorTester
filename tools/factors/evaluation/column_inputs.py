@@ -11,7 +11,7 @@ from tools.data.types import DataColumnRef
 
 def evaluate_column_input(column_ref: Any, ctx: Any) -> pd.DataFrame:
     """Load one host-owned column input and align it to the run products."""
-    from tools.factors.host.refs import (
+    from tools.factors.adapters.alpha.refs import (
         _NATIVE_ADJUSTED_RAW_COLUMNS, _validate_column_execution_mode,
     )
 

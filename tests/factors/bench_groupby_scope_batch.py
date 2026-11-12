@@ -19,10 +19,10 @@ import pandas as pd
 
 sys.path.insert(0, ".")
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.host.expression import EvaluateContext
-from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-from tools.factors.host.scopes.lookback import scope_bars, scope_trading_day
-from tools.factors.host.refs import ColumnRef
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+from tools.factors.adapters.alpha.scopes.lookback import scope_bars, scope_trading_day
+from tools.factors.adapters.alpha.refs import ColumnRef
 from tools.factors.evaluation.timeline import PanelTimeline
 
 DAYS = 318

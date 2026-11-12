@@ -6,12 +6,12 @@ import pytest
 
 from tools.data.types import DataFreq
 from tools.data.types import DataColumn
-from tools.factors.host.authoring import ConstExpr
+from tools.factors.adapters.alpha.authoring import ConstExpr
 from tools.factors.evaluation.timeline import build_panel_timeline
-from tools.factors.host.expression import EvaluateContext
-from tools.factors.host.shift import ShiftOp
-from tools.factors.host.rolling.builder import RollingBuilderAdapter
-from tools.factors.host.refs import ColumnRef
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.shift import ShiftOp
+from tools.factors.adapters.alpha.rolling.builder import RollingBuilderAdapter
+from tools.factors.adapters.alpha.refs import ColumnRef
 
 
 class _Product:

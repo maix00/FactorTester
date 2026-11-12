@@ -3,11 +3,11 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.host.expression import (
+from tools.factors.adapters.alpha.expression import (
     EvaluateContext,
     TradeResearchFactorExpr as FactorExpr,
 )
-from tools.factors.host.refs import ColumnRef
+from tools.factors.adapters.alpha.refs import ColumnRef
 from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
 
 
@@ -303,7 +303,7 @@ def test_batch_and_incremental_plans_share_node_identity():
     close = ColumnRef(DataColumn.CLOSE)
     first = close.rolling(20).mean()
     second = first.rolling(10).std()
-    from tools.factors.host.expression import semantic_structural_key
+    from tools.factors.adapters.alpha.expression import semantic_structural_key
 
     batch_keys = {
         semantic_structural_key(key)
@@ -343,8 +343,8 @@ def test_plan_supports_unary_and_shift_nodes(monkeypatch):
 
 
 def test_plan_supports_bar_count_scope(monkeypatch):
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.scopes.lookback import scope_bars
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.scopes.lookback import scope_bars
 
     values = np.arange(20, dtype=float)
     close = ColumnRef(DataColumn.CLOSE)
@@ -366,8 +366,8 @@ def test_plan_supports_bar_count_scope(monkeypatch):
 
 
 def test_calendar_group_scope_routes_through_alpha_rust(monkeypatch):
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.scopes.lookback import scope_trading_day
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.scopes.lookback import scope_trading_day
     from tools.factors.evaluation.timeline import PanelTimeline
 
     product = "A"
@@ -407,8 +407,8 @@ def test_calendar_group_scope_routes_through_alpha_rust(monkeypatch):
 
 
 def test_fixed_group_quantile_routes_through_alpha_rust(monkeypatch):
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.scopes.lookback import scope_bars
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.scopes.lookback import scope_bars
 
     values = np.arange(1.0, 9.0)
     expression = GroupByScopeExprAdapter(
@@ -430,8 +430,8 @@ def test_fixed_group_quantile_routes_through_alpha_rust(monkeypatch):
 
 
 def test_nested_fixed_group_scope_stays_on_alpha_rust(monkeypatch):
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.scopes.lookback import scope_bars
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.scopes.lookback import scope_bars
 
     values = np.arange(1.0, 9.0)
     close = ColumnRef(DataColumn.CLOSE)
@@ -453,8 +453,8 @@ def test_nested_fixed_group_scope_stays_on_alpha_rust(monkeypatch):
 
 
 def test_fixed_group_scope_bridge_serializes_through_alpha():
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.scopes.lookback import scope_bars
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.scopes.lookback import scope_bars
     from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
 
     expression = GroupByScopeExprAdapter(
@@ -472,8 +472,8 @@ def test_fixed_group_scope_bridge_serializes_through_alpha():
 
 
 def test_fixed_group_quantile_bridge_serializes_through_alpha():
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.scopes.lookback import scope_bars
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.scopes.lookback import scope_bars
     from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
 
     expression = GroupByScopeExprAdapter(
@@ -492,8 +492,8 @@ def test_fixed_group_quantile_bridge_serializes_through_alpha():
 
 
 def test_trading_day_group_bridge_serializes_alpha_boundary_event():
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.scopes.lookback import scope_trading_day
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.scopes.lookback import scope_trading_day
     from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
 
     expression = GroupByScopeExprAdapter(
@@ -512,7 +512,7 @@ def test_trading_day_group_bridge_serializes_alpha_boundary_event():
 
 
 def test_unsupported_nodes_are_explicit_blockers():
-    from tools.factors.host.refs import ParamRef
+    from tools.factors.adapters.alpha.refs import ParamRef
     from tools.factors.evaluation.alpha_batch_plan import unsupported_alpha_plan_nodes
     from tools.parameters import TypeParam
 
@@ -550,7 +550,7 @@ def test_public_evaluate_requires_an_explicit_context():
 
 
 def test_public_evaluate_compiles_supported_factor_math_to_rust():
-    from tools.factors.host.rolling.op import HostRollingOp
+    from tools.factors.adapters.alpha.rolling.op import HostRollingOp
 
     assert not hasattr(HostRollingOp, "_evaluate")
     expression = ColumnRef(DataColumn.CLOSE).rolling(3).mean()
@@ -588,8 +588,8 @@ def test_all_rolling_operators_enter_the_plan_without_a_whitelist():
 
 
 def test_bar_since_uses_alpha_plan_without_legacy_builder(monkeypatch):
-    from tools.factors.host.bar_search import bar_since
-    from tools.factors.host.scopes.lookback import scope_bars
+    from tools.factors.adapters.alpha.bar_search import bar_since
+    from tools.factors.adapters.alpha.scopes.lookback import scope_bars
 
     values = np.arange(30, dtype=float)
     close = ColumnRef(DataColumn.CLOSE)
@@ -625,8 +625,8 @@ def test_existing_tools_factor_can_emit_bridge_plan_json():
 
 def test_bridge_plan_preserves_both_inputs_of_rolling_pair_operators():
     from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
-    from tools.factors.host.refs import ConstExpr
-    from tools.factors.host.rolling.op import HostRollingOp
+    from tools.factors.adapters.alpha.refs import ConstExpr
+    from tools.factors.adapters.alpha.rolling.op import HostRollingOp
 
     close = ColumnRef(DataColumn.CLOSE)
     opening = ColumnRef(DataColumn.OPEN)
@@ -744,8 +744,8 @@ def test_compat_plan_emits_per_product_dynamic_windows():
 
 def test_batch_250d_compiles_to_rust_session_rolling(monkeypatch):
     from tools.factors import window_bars
-    from tools.factors.host.expression import EvaluateContext
-    from tools.factors.host.refs import ColumnRef
+    from tools.factors.adapters.alpha.expression import EvaluateContext
+    from tools.factors.adapters.alpha.refs import ColumnRef
     from tools.factors.evaluation.timeline import build_panel_timeline
 
     index = pd.date_range('2026-01-05', periods=4, freq='min')
@@ -902,8 +902,8 @@ def test_interval_bars_compiles_to_bar_count_and_drives_truncation():
 def test_calendar_groupby_scope_uses_alpha_boundary_reset():
     from types import SimpleNamespace
     from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
-    from tools.factors.host.scopes.groupby import GroupByScopeExprAdapter
-    from tools.factors.host.scopes.lookback import scope_trading_day
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.scopes.lookback import scope_trading_day
 
     calendar = SimpleNamespace(sessions=(
         SimpleNamespace(start_ns=0, end_ns=10, bar_count=3),

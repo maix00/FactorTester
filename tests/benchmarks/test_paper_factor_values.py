@@ -7,8 +7,8 @@ from alpha import FactorPlanState
 from tests.benchmarks.verify_paper_factor_values import oracle
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
-from tools.factors.host.authoring import SignalAlign
-from tools.factors.host.refs import ColumnRef
+from tools.factors.adapters.alpha.authoring import SignalAlign
+from tools.factors.adapters.alpha.refs import ColumnRef
 
 
 def test_outer_window_changes_the_historical_signal():

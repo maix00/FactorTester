@@ -9,8 +9,8 @@ from alpha.factor import (
     CANDIDATE,
     CURRENT,
 )
-from tools.factors.host.columns import CLOSE
-from tools.factors.host.authoring import (
+from tools.factors.adapters.alpha.columns import CLOSE
+from tools.factors.adapters.alpha.authoring import (
     ColumnRef,
     ConstExpr,
     SignalAlign,
@@ -28,9 +28,9 @@ from tools.factors.host.authoring import (
     term_slope_segment,
     term_spread,
 )
-from tools.factors.host.expression import EvaluateContext
-from tools.factors.host.cross_sectional import CrossSectionalExprAdapter
-from tools.factors.host.rolling.op import HostRollingOp
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
+from tools.factors.adapters.alpha.rolling.op import HostRollingOp
 from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.parameters import WindowParam
 from tools.products.AdjustableTermStructure import (
