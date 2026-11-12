@@ -25,7 +25,7 @@ from server.jobs.report_outputs import (
 from server.jobs.repository import JobRepository
 from server.jobs.states import TERMINAL_STATUSES, JobStatus
 from server.modules.single_factor_test import sft_bp
-from server.modules.single_factor_test.backtest_job_support import (
+from server.modules.single_factor_test.job_api.support import (
     job_evidence,
     job_owner_for_gateway,
     job_research_binding,

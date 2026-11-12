@@ -44,6 +44,15 @@ def test_shared_catalog_inputs_have_no_flat_legacy_import_path() -> None:
     assert find_spec("server.services.nautilus_bridge.replay.shared_inputs") is not None
 
 
+def test_research_job_support_has_no_backtest_named_import_path() -> None:
+    assert find_spec(
+        "server.modules.single_factor_test.backtest_job_support"
+    ) is None
+    assert find_spec(
+        "server.modules.single_factor_test.job_api.support"
+    ) is not None
+
+
 def test_unreferenced_legacy_backtest_frontend_fixtures_are_retired() -> None:
     retired_fixtures = (
         "tests/scripts/fixtures/backtest_group_form.js",

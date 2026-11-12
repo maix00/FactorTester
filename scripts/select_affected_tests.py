@@ -320,6 +320,24 @@ EXACT_PATH_TESTS = {
     "server/modules/single_factor_test/backtest_jobs.py": (
         "tests/server/test_research_job_lifecycle.py",
     ),
+    "server/modules/single_factor_test/job_api/support.py": (
+        "tests/server/test_backtest_retirement.py",
+    ),
+    "server/modules/single_factor_test/job_api/__init__.py": (
+        "tests/server/test_backtest_retirement.py",
+    ),
+    "server/modules/single_factor_test/backtest_job_support.py": (
+        "tests/server/test_backtest_retirement.py",
+    ),
+    "server/modules/single_factor_test/backtest_job_reads.py": (
+        "tests/server/test_backtest_retirement.py",
+    ),
+    "server/modules/single_factor_test/job_api/read_routes.py": (
+        "tests/server/test_backtest_retirement.py",
+    ),
+    "server/modules/single_factor_test/supplemental_routes.py": (
+        "tests/server/test_backtest_retirement.py",
+    ),
     "server/modules/single_factor_test/group.py": (
         "tests/server/test_nautilus_strategy_family_replay.py",
         "tests/server/test_nautilus_strategy_runspec.py",

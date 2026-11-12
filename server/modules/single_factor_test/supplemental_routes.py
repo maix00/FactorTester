@@ -11,7 +11,7 @@ from server.jobs.artifacts import artifact_root
 from server.jobs.states import JobStatus
 from server.jobs.supplemental import SupplementalRequest, request_supplemental
 from server.modules.single_factor_test import sft_bp
-from server.modules.single_factor_test.backtest_job_support import repository
+from server.modules.single_factor_test.job_api.support import repository
 from server.modules.single_factor_test.research_jobs import (
     _deployment_id,
 )

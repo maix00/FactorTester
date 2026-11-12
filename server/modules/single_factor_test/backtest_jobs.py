@@ -27,7 +27,7 @@ from server.jobs.models import JobRecord
 from server.jobs.ports import detect_port
 from server.jobs.states import JobStatus, TERMINAL_STATUSES
 from server.modules.single_factor_test import sft_bp
-from server.modules.single_factor_test.backtest_job_support import (
+from server.modules.single_factor_test.job_api.support import (
     job_urls,
     repository,
     require_job,

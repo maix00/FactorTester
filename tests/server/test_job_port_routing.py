@@ -119,7 +119,7 @@ def test_public_job_list_ignores_cursor(tmp_path, monkeypatch) -> None:
 def test_public_job_detail_is_not_limited_by_anonymous_owner(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "public-detail.sqlite")
     monkeypatch.setattr(
-        "server.modules.single_factor_test.backtest_job_support.detect_port",
+        "server.modules.single_factor_test.job_api.support.detect_port",
         lambda _environ: 8141,
     )
     repository = JobRepository()

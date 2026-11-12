@@ -558,6 +558,30 @@ def test_unwired_backtest_artifact_projector_selects_retirement_test():
     assert selector.select({
         "server/modules/single_factor_test/backtest_research_artifacts.py"
     }) == ("SCOPED", ["tests/server/test_backtest_retirement.py"])
+
+
+def test_research_job_support_rename_selects_job_api_tests():
+    mode, targets = selector.select({
+        "server/modules/single_factor_test/backtest_job_support.py",
+        "server/modules/single_factor_test/job_api/support.py",
+        "server/modules/single_factor_test/job_api/__init__.py",
+    })
+
+    assert mode == "SCOPED"
+    assert set(targets) == {
+        "tests/server/test_backtest_retirement.py",
+    }
+
+
+def test_research_job_route_support_moves_select_retirement_guard():
+    mode, targets = selector.select({
+        "server/modules/single_factor_test/backtest_job_reads.py",
+        "server/modules/single_factor_test/job_api/read_routes.py",
+        "server/modules/single_factor_test/supplemental_routes.py",
+    })
+
+    assert mode == "SCOPED"
+    assert targets == ["tests/server/test_backtest_retirement.py"]
     assert selector.select({
         "tests/server/test_backtest_research_artifacts.py"
     }) == ("SCOPED", ["tests/server/test_backtest_retirement.py"])
