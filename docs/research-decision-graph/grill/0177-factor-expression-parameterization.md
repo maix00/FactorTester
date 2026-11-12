@@ -121,10 +121,10 @@ parameter metadata already shows which inputs are `FactorParam`. Comparing the
 two facts is sufficient input for Agent semantic reasoning.
 
 The command continues to omit source unless `--source-code` is explicitly
-requested and omits the full visual graph unless `--debug-graph` is explicitly
-requested. Existing source-access policy applies unchanged. The Research Agent
-is told to run this existing command when factor-expression semantics are under
-inspection.
+requested. It reports the Alpha expression tree and source-bound column refs;
+the retired visual-graph debug payload is not part of the CLI contract.
+Existing source-access policy applies unchanged. The Research Agent is told to
+run this existing command when factor-expression semantics are under inspection.
 
 **Acceptance evidence.**
 
@@ -135,7 +135,7 @@ inspection.
   confuse `ParamRef` with `ColumnRef`;
 - no additional source parse, database read, endpoint, command, or persisted
   object is introduced;
-- default JSON still omits source and the full debug graph;
+- default JSON still omits source;
 - the Harness tells the Agent to use the existing `describe --json` command
   only when factor-expression semantics are relevant.
 
