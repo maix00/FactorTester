@@ -84,23 +84,29 @@ def test_incremental_nested_signal_align_holds_last_formed_value():
     )
 
 
-def test_incremental_clock_anchored_signal_uses_calendar_and_stays_causal():
+@pytest.mark.parametrize("basepoint", ["first", "last"])
+@pytest.mark.parametrize("include_current", [True, False])
+@pytest.mark.parametrize("partial", ["drop", "emit"])
+def test_clock_anchored_signal_batch_and_live_modes_stay_causal(
+    basepoint, include_current, partial,
+):
     from datetime import date
     from types import SimpleNamespace
 
     from alpha.factor import TradingSession
 
     timezone = "Asia/Shanghai"
-    start = pd.Timestamp("2026-01-05 09:30", tz=timezone).tz_convert("UTC")
-    end = pd.Timestamp("2026-01-05 09:36", tz=timezone).tz_convert("UTC")
+    times = pd.date_range("2026-01-05 09:30", periods=6, freq="min", tz=timezone)
+    start = times[0].tz_convert("UTC")
+    end = times[-1].tz_convert("UTC")
     calendar = SimpleNamespace(
         sessions=(TradingSession(start.value, end.value, date(2026, 1, 5)),),
         timezone=timezone,
     )
-    times = pd.date_range("2026-01-05 09:31", periods=6, freq="min", tz=timezone)
     raw = ColumnRef(DataColumn.CLOSE)
     expression = SignalAlign(
-        raw, "2min", scope_anchor="09:32:00", include_current=False,
+        raw, "2min", scope_anchor="09:32:00", basepoint=basepoint,
+        include_current=include_current, partial=partial,
     ) + raw
 
     def replay(values: list[float], execution_mode: str) -> np.ndarray:
@@ -117,18 +123,51 @@ def test_incremental_clock_anchored_signal_uses_calendar_and_stays_causal():
             observed.append(executor.on_signal(timestamp)["P1"])
         return np.asarray(observed, dtype=float)
 
+    def batch(values: list[float]) -> pd.DataFrame:
+        return expression.evaluate(ctx=EvaluateContext(
+            products=("P1",),
+            freq=DataFreq.MIN1,
+            preloaded={
+                "P1": pd.DataFrame(
+                    {DataColumn.CLOSE.name: values},
+                    index=times[:len(values)],
+                ),
+            },
+        ))
+
     values = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
-    backtest = replay(values, "backtest")
     live = replay(values, "live")
+    backtest = replay(values, "backtest")
+    complete = batch(values)
 
     np.testing.assert_equal(live, backtest)
-    assert np.isfinite(live).any()
-    for cutoff in range(1, len(times)):
-        changed_future = replay(
-            [*values[:cutoff], *[300.0 + i for i in range(len(times) - cutoff)]],
-            "live",
-        )
-        np.testing.assert_equal(live[:cutoff], changed_future[:cutoff])
+    np.testing.assert_equal(
+        live,
+        complete["P1"].reindex(times, method="ffill").to_numpy(),
+    )
+    if basepoint == "first" and not include_current:
+        # Each first sample in this fixture is stamped exactly on its target;
+        # strict sampling excludes it, so the expected result is NaN.
+        assert np.isnan(live).all()
+    else:
+        assert np.isfinite(live).any()
+    for prefix_size in range(1, len(times) + 1):
+        cutoff = times[prefix_size - 1]
+        prefix = batch(values[:prefix_size])
+        expected_prefix = complete.loc[complete.index <= cutoff]
+        pd.testing.assert_frame_equal(prefix, expected_prefix)
+
+        if prefix_size < len(times):
+            changed_future = [
+                *values[:prefix_size],
+                *[300.0 + i for i in range(len(times) - prefix_size)],
+            ]
+            perturbed = batch(changed_future)
+            pd.testing.assert_frame_equal(
+                perturbed.loc[perturbed.index <= cutoff], expected_prefix,
+            )
+            changed_live = replay(changed_future, "live")
+            np.testing.assert_equal(live[:prefix_size], changed_live[:prefix_size])
 
 
 @pytest.mark.parametrize("scope_anchor", ["start", "end"])
