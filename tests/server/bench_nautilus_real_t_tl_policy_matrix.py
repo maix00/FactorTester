@@ -13,27 +13,29 @@ Artifacts are isolated under /tmp and removed on exit.
 from __future__ import annotations
 
 import argparse
-from dataclasses import replace
 import hashlib
-from importlib.metadata import PackageNotFoundError, version
 import json
 import math
 import os
 import platform
-from pathlib import Path
 import resource
 import shutil
 import statistics
 import sys
 import tempfile
 import time
+from dataclasses import replace
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from sources.LocalCNFutures import nautilus_catalog as source_catalog
-from server.services.nautilus_bridge.catalog_staging import _ns
+from server.services.nautilus_bridge.catalog_staging import (
+    _ns,
+    build_run_spec_session_calendar,
+)
 from server.services.nautilus_bridge.config import (
     compile_frozen_execution_plan,
     freeze_instrument_execution_policy,
@@ -41,16 +43,17 @@ from server.services.nautilus_bridge.config import (
 from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.strategy_families import (
-    CrossSectionalGroup, ThresholdState,
+    CrossSectionalGroup,
+    ThresholdState,
 )
-from server.services.nautilus_bridge.catalog_staging import build_run_spec_session_calendar
-from tools.factors.adapters.alpha.columns import CLOSE_RAW
-from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
-from traderesearch_data.nautilus import CatalogLoadRequest, CatalogStagingRequest
+from sources.LocalCNFutures import nautilus_catalog as source_catalog
 from tests.server.strategy_policy_oracles import (
     assert_threshold_orders_follow_oracle,
     threshold_quantile_target_oracle,
 )
+from tools.factors.adapters.alpha.columns import CLOSE_RAW
+from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
+from traderesearch_data.nautilus import CatalogLoadRequest, CatalogStagingRequest
 
 START_UTC = "2024-01-01T00:00:00Z"
 END_UTC = "2026-05-28T00:00:00Z"
@@ -456,6 +459,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit-cases", type=int, default=61)
     parser.add_argument("--case-offset", type=int, default=0)
+    parser.add_argument(
+        "--factor-mode",
+        choices=("incremental", "precomputed"),
+        help="run one mode to measure its per-process resource high-water; default runs both and checks parity",
+    )
     parser.add_argument("--start-utc", default=START_UTC)
     parser.add_argument("--end-utc", default=END_UTC)
     args = parser.parse_args()
@@ -513,18 +521,23 @@ def main() -> None:
         staged_bytes = _dir_bytes(root / "catalogs")
         if staged_bytes > MAX_ARTIFACT_BYTES:
             raise RuntimeError(f"staged replay catalogs exceed {MAX_ARTIFACT_BYTES} bytes")
+        modes_to_run = (
+            (args.factor_mode,)
+            if args.factor_mode is not None
+            else ("incremental", "precomputed")
+        )
         modes = {mode: {
             "runs": 0, "bars": 0, "orders": 0, "fills": 0,
             "factor_precompute_passes": 0, "precomputed_factor_rows_max": 0,
             "precomputed_factor_bytes_max": 0, "elapsed_seconds": 0.0,
-        } for mode in ("incremental", "precomputed")}
+        } for mode in modes_to_run}
         case_summaries = []
         total_replay_seconds = 0.0
         peak_artifact_bytes = staged_bytes
         for index, strategy in enumerate(strategy_cases):
             per_mode = {}
             threshold_oracle = None
-            for mode in ("incremental", "precomputed"):
+            for mode in modes_to_run:
                 stem = f"case-{index:02d}-{mode}"
                 report_dir = root / f"reports-{stem}"
                 trace_path = root / f"{stem}-factors.jsonl"
@@ -665,18 +678,20 @@ def main() -> None:
                 del orders, fills
                 shutil.rmtree(report_dir)
                 trace_path.unlink()
-            for field in ("factor_trace_sha256", "orders_semantics", "fills_semantics"):
-                if per_mode["incremental"][field] != per_mode["precomputed"][field]:
-                    raise AssertionError(
-                        f"{strategy['strategy_id']} {field} differ across execution modes"
-                    )
+            has_mode_parity = set(per_mode) == {"incremental", "precomputed"}
+            if has_mode_parity:
+                for field in ("factor_trace_sha256", "orders_semantics", "fills_semantics"):
+                    if per_mode["incremental"][field] != per_mode["precomputed"][field]:
+                        raise AssertionError(
+                            f"{strategy['strategy_id']} {field} differ across execution modes"
+                        )
             family = strategy["family"]
             case_summary = {
                 "strategy_id": strategy["strategy_id"],
                 "family_kind": "cross_sectional_group" if isinstance(
                     family, CrossSectionalGroup,
                 ) else "threshold",
-                "factor_trace_order_fill_parity": True,
+                "factor_trace_order_fill_parity": True if has_mode_parity else None,
                 "execution_modes": {
                     mode: {key: value for key, value in summary.items()
                            if key not in {"orders_semantics", "fills_semantics"}}
@@ -755,6 +770,7 @@ def main() -> None:
             "screening_policy_cases_with_orders": len(screened_orders),
             "case_offset": args.case_offset,
             "cases_executed": len(strategy_cases),
+            "factor_mode_selection": args.factor_mode or "both",
             "factor_modes": {
                 mode: {
                     **summary,
@@ -762,8 +778,9 @@ def main() -> None:
                 }
                 for mode, summary in modes.items()
             },
-            "factor_trace_order_fill_parity": all(
-                case["factor_trace_order_fill_parity"] for case in case_summaries
+            "factor_trace_order_fill_parity": (
+                all(case["factor_trace_order_fill_parity"] for case in case_summaries)
+                if args.factor_mode is None else None
             ),
             "execution_ids_are_physical": execution_ids <= physical_ids
                 and execution_ids.isdisjoint(signal_ids),
@@ -774,7 +791,7 @@ def main() -> None:
                     case["execution_modes"][mode]["elapsed_seconds"]
                     for case in case_summaries
                 ])
-                for mode in ("incremental", "precomputed")
+                for mode in modes_to_run
             },
             "staged_catalog_bytes": staged_bytes,
             "temporary_artifact_bytes_peak": peak_artifact_bytes,
