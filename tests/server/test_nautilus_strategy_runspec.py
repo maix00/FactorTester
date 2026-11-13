@@ -1,16 +1,19 @@
 from __future__ import annotations
 
 import importlib.util
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from alpha.factor import ColumnRef, ContinuousAdjustmentOperator, SignalAlign, adjust_column
+from alpha.factor import (
+    ColumnRef,
+    ContinuousAdjustmentOperator,
+    SignalAlign,
+    adjust_column,
+)
 
-from server.services.nautilus_bridge.replay import strategy as strategy_replay
+from server.services.nautilus_bridge.replay import factor_planning, family_policy
 from server.services.nautilus_bridge.replay import run_spec as run_spec_replay
-from server.services.nautilus_bridge.replay import factor_planning
-from server.services.nautilus_bridge.replay import family_policy
+from server.services.nautilus_bridge.replay import strategy as strategy_replay
 from tools.data.types import DataColumn, DataFreq
 
 CLOSE_RAW = ColumnRef(DataColumn.CLOSE)
@@ -153,7 +156,8 @@ def test_nautilus_alpha_plan_freezes_signal_cadence_from_actual_source_frequency
 def test_signal_schedule_is_frozen_and_parsed_for_alpha_calendar_events():
     from server.services.nautilus_bridge.config import parse_frozen_signal_schedule
     from server.services.nautilus_bridge.run_spec import (
-        _authoring_setting_disposition, _freeze_signal_schedule,
+        _authoring_setting_disposition,
+        _freeze_signal_schedule,
     )
 
     raw = {"signal_freq": "1d", "basepoint": "last", "end_session_skip": False}
@@ -169,14 +173,146 @@ def test_signal_schedule_is_frozen_and_parsed_for_alpha_calendar_events():
     assert _authoring_setting_disposition(
         "end_session_gap", "3h", raw, source_adapter_available=True,
     )[0] == "not_applicable"
+
+    daily = _freeze_signal_schedule({
+        "signal_freq": "1d", "daily_basepoint": "15:00:00",
+    })
+    assert daily == {
+        "frequency": "1d", "basepoint": "last",
+        "daily_basepoint": "15:00:00", "end_session_skip": False,
+        "scope_anchor": "end",
+    }
+    assert parse_frozen_signal_schedule(daily).manifest() == daily
+
+    intraday = _freeze_signal_schedule({
+        "signal_freq": "30m", "end_session_skip": True,
+        "end_session_gap": "3h",
+    })
+    assert intraday == {
+        "frequency": "30m", "basepoint": "last",
+        "daily_basepoint": None, "end_session_skip": True,
+        "scope_anchor": "start", "end_session_gap_ns": 10_800_000_000_000,
+    }
+    assert parse_frozen_signal_schedule(intraday).manifest() == intraday
+    assert _authoring_setting_disposition(
+        "end_session_skip", True,
+        {"signal_freq": "30m", "end_session_skip": True,
+         "end_session_gap": "3h"}, source_adapter_available=True,
+    )[0] == "mapped"
+
+    daily_skip = _freeze_signal_schedule({
+        "signal_freq": "1d", "end_session_skip": True,
+        "end_session_gap": "3h",
+    })
+    assert daily_skip["end_session_skip"] is False
+    assert _authoring_setting_disposition(
+        "end_session_skip", True,
+        {"signal_freq": "1d", "end_session_skip": True,
+         "end_session_gap": "3h"}, source_adapter_available=True,
+    )[0] == "not_applicable"
+
     with pytest.raises(ValueError, match="daily_basepoint"):
-        _freeze_signal_schedule({"signal_freq": "1d", "daily_basepoint": "15:00:00"})
-    with pytest.raises(ValueError, match="end_session_skip"):
-        _freeze_signal_schedule({"signal_freq": "30m", "end_session_skip": True})
+        _freeze_signal_schedule({"signal_freq": "30m", "daily_basepoint": "15:00:00"})
+    with pytest.raises(ValueError, match="daily_basepoint"):
+        _freeze_signal_schedule({"signal_freq": "1d", "daily_basepoint": "not-a-clock"})
+    with pytest.raises(ValueError, match="end_session_gap"):
+        _freeze_signal_schedule({
+            "signal_freq": "30m", "end_session_skip": True,
+            "end_session_gap": "0s",
+        })
+
+
+@pytest.mark.parametrize("schedule_kind", ["daily_clock", "session_gap"])
+def test_run_spec_signal_schedule_uses_alpha_rust_signal_node(schedule_kind):
+    import json
+    from datetime import date
+
+    import numpy as np
+    import pandas as pd
+    from alpha import FactorPlanState
+
+    from server.services.nautilus_bridge.config import FrozenSignalSchedule
+    from server.services.nautilus_bridge.session_calendar import (
+        TradingCalendarWindow,
+        TradingSession,
+    )
+
+    timezone = "Asia/Shanghai"
+    session_start = pd.Timestamp("2026-01-05 09:30", tz=timezone).tz_convert("UTC")
+    session_end = pd.Timestamp("2026-01-05 15:00", tz=timezone).tz_convert("UTC")
+    session = TradingSession(
+        date(2026, 1, 5), session_start.value, session_end.value, 6,
+    )
+    calendar = TradingCalendarWindow((session,), timezone=timezone)
+    spec = {
+        "columns": ["CLOSE"],
+        "nodes": [{"kind": "column", "index": 0}],
+        "keys": ["source"],
+        "outputs": [0],
+    }
+    slots = {"factor:v2:" + "a" * 43: 0}
+
+    if schedule_kind == "daily_clock":
+        schedule = FrozenSignalSchedule(
+            "1d", "last", "end", daily_basepoint="09:32:00",
+        )
+        source_freq = DataFreq.MIN1
+        timestamps = [
+            pd.Timestamp(f"2026-01-05 09:{minute:02d}", tz=timezone)
+            .tz_convert("UTC").value
+            for minute in (30, 31, 32, 33, 34)
+        ]
+        values = [1.0, 2.0, 3.0, 99.0, 100.0]
+        expected = [np.nan, np.nan, 3.0, 3.0, 3.0]
+    else:
+        schedule = FrozenSignalSchedule(
+            "2m", "last", "start", end_session_skip=True,
+            end_session_gap_ns=3 * 60 * 60 * 1_000_000_000,
+        )
+        source_freq = DataFreq.MIN1
+        timestamps = [
+            pd.Timestamp(value, tz=timezone).tz_convert("UTC").value
+            for value in (
+                "2026-01-05 09:30", "2026-01-05 09:31", "2026-01-05 09:32",
+                "2026-01-05 13:00", "2026-01-05 13:01", "2026-01-05 13:02",
+            )
+        ]
+        values = [1.0, 2.0, 3.0, 100.0, 101.0, 102.0]
+        expected = [np.nan, 2.0, 2.0, 2.0, 101.0, 101.0]
+
+    factor_ref = next(iter(slots))
+    spec, slots = factor_planning._append_signal_schedule_outputs(
+        spec, slots, [factor_ref], schedule, calendar, source_freq=source_freq,
+    )
+    output_slot = slots[factor_ref]
+    output_node = spec["outputs"][output_slot]
+    node = spec["nodes"][output_node]
+    assert node["kind"] == "signal"
+    assert node["child"] == 0
+    if schedule_kind == "daily_clock":
+        assert node["sessions"][0][2] == pd.Timestamp(
+            "2026-01-05 09:32", tz=timezone,
+        ).tz_convert("UTC").value
+    else:
+        assert node["observed_period"] == 2
+        assert node["gap_ns"] == schedule.end_session_gap_ns
+
+    rust_spec = {
+        "columns": spec["columns"],
+        "nodes": spec["nodes"],
+        "outputs": [spec["outputs"][output_slot]],
+    }
+    state = FactorPlanState(json.dumps(rust_spec), 1)
+    actual = [
+        state.update_at(timestamp, np.array([value], dtype=np.float64))[0]
+        for timestamp, value in zip(timestamps, values, strict=True)
+    ]
+    np.testing.assert_equal(np.asarray(actual).reshape(-1), expected)
 
 
 def test_strategy_replay_uses_frozen_catalog_frequency_before_compilation(monkeypatch, tmp_path):
     from nautilus_trader import _libnautilus
+
     from server.services.nautilus_bridge.strategy_families import ThresholdState
 
     monkeypatch.setattr(_libnautilus, "attach_factor_family", lambda **kwargs: None, raising=False)
@@ -207,6 +343,7 @@ def test_strategy_replay_uses_frozen_catalog_frequency_before_compilation(monkey
 
 def test_frozen_node_bar_budget_is_total_across_products(monkeypatch, tmp_path):
     from nautilus_trader import _libnautilus
+
     from server.services.nautilus_bridge.strategy_families import ThresholdState
 
     monkeypatch.setattr(_libnautilus, "attach_factor_family", lambda **kwargs: None, raising=False)
@@ -516,9 +653,6 @@ def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_p
 
 
 def test_strategy_family_engine_uses_frozen_venue(monkeypatch):
-    from types import SimpleNamespace
-    from server.services.nautilus_bridge.replay import strategy as strategy_replay
-
     plan = SimpleNamespace(
         venues=[{"name": "CFFEX"}, {"name": "SHFE"}],
         strategy_venue_bindings=[
