@@ -218,6 +218,105 @@ def test_trade_research_signal_align_options_stay_causal_in_rust_modes(
                 ),
             )
 
+
+@pytest.mark.parametrize("scope_anchor", ["start", "end"])
+@pytest.mark.parametrize("basepoint", ["first", "last"])
+@pytest.mark.parametrize("include_current", [True, False])
+@pytest.mark.parametrize("partial", ["drop", "emit"])
+def test_observed_gap_signal_options_stay_causal_in_rust_modes(
+    scope_anchor, basepoint, include_current, partial,
+):
+    from alpha.factor import TradingSession
+    from alpha.factor import scope_session as alpha_scope_session
+
+    times = pd.to_datetime([
+        "2026-01-05 09:00", "2026-01-05 09:01", "2026-01-05 09:02",
+        "2026-01-05 12:00", "2026-01-05 12:01", "2026-01-05 12:02",
+        "2026-01-05 12:03", "2026-01-05 12:04", "2026-01-05 12:05",
+    ])
+    values = [10.0 * index for index in range(1, len(times) + 1)]
+    session = TradingSession(times[0].value, times[-1].value)
+    expression = SignalAlign(
+        ColumnRef(DataColumn.CLOSE),
+        "2min",
+        scope=alpha_scope_session((session,)),
+        scope_anchor=scope_anchor,
+        basepoint=basepoint,
+        include_current=include_current,
+        partial=partial,
+        end_session_skip=True,
+        end_session_gap=pd.Timedelta("2h50m"),
+    )
+
+    from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
+
+    spec, _ = shared_factor_plan_spec(
+        {"signal": expression}, ("P1",), source_freq=DataFreq.MIN1,
+    )
+    signal_node = spec["nodes"][spec["outputs"][0]]
+    assert signal_node["kind"] == "signal"
+    assert signal_node["observed_period"] == 2
+    assert signal_node["gap_ns"] == pd.Timedelta("2h50m").value
+
+    def batch(sample_values):
+        return expression.evaluate(ctx=EvaluateContext(
+            products=("P1",),
+            freq=DataFreq.MIN1,
+            preloaded={
+                "P1": pd.DataFrame(
+                    {DataColumn.CLOSE.name: sample_values},
+                    index=times[:len(sample_values)],
+                ),
+            },
+        ))
+
+    def replay(samples, execution_mode):
+        executor = expression.compile_incremental(
+            factor_alias="observed_gap_signal_options",
+            products=("P1",),
+            source_freq=DataFreq.MIN1,
+            execution_mode=execution_mode,
+        )
+        output = []
+        for timestamp, value in zip(times, samples, strict=True):
+            executor.on_bar(timestamp, {"P1": {DataColumn.CLOSE.name: value}})
+            output.append(executor.on_signal(timestamp)["P1"])
+        return np.asarray(output)
+
+    complete = batch(values)
+    batch_asof = complete["P1"].reindex(times, method="ffill").to_numpy()
+    streams = {}
+    for execution_mode in ("backtest", "live"):
+        stream = replay(values, execution_mode)
+        streams[execution_mode] = stream
+        np.testing.assert_equal(stream, batch_asof)
+
+    np.testing.assert_equal(streams["backtest"], streams["live"])
+
+    for prefix_size in range(1, len(times)):
+        cutoff = times[prefix_size - 1]
+        expected = complete.loc[complete.index <= cutoff]
+        pd.testing.assert_frame_equal(
+            batch(values[:prefix_size]), expected,
+        )
+        changed_future = [
+            *values[:prefix_size],
+            *[1_000_000.0 + index for index in range(len(times) - prefix_size)],
+        ]
+        perturbed = batch(changed_future)
+        pd.testing.assert_frame_equal(
+            perturbed.loc[perturbed.index <= cutoff], expected,
+        )
+        for execution_mode, stream in streams.items():
+            changed_stream = replay(changed_future, execution_mode)
+            np.testing.assert_equal(
+                stream[:prefix_size], changed_stream[:prefix_size],
+                err_msg=(
+                    f"future bars changed {execution_mode} output at prefix "
+                    f"{prefix_size}"
+                ),
+            )
+
 def test_incremental_nested_signal_align_resets_cadence_at_session_gap():
     expr = SignalAlign(
         CLOSE,
