@@ -17,6 +17,13 @@ test("shared resources translate nav and jobs keys", async () => {
   assert.equal(i18n.t("dataSources.bundle"), "Bundle");
   assert.equal(i18n.t("adminFunctions.manageUsers"), "Manage users and permissions in Keycloak");
   assert.equal(i18n.t("configuration.strategyFields.signal"), "Signal factor");
+  assert.equal(i18n.t("configuration.strategyFields.entry"), "Entry factor");
+  assert.equal(i18n.t("configuration.strategyFields.exit"), "Exit factor");
+  assert.equal(i18n.t("configuration.strategyFields.threshold_mode"), "Threshold mode");
+  assert.equal(i18n.t("configuration.strategyFields.quantile_entry"), "Entry quantile");
+  assert.equal(i18n.t("configuration.strategyFields.quantile_exit"), "Exit quantile");
+  assert.equal(i18n.t("configuration.values.absolute"), "Absolute thresholds");
+  assert.equal(i18n.t("configuration.values.cross_section_quantile"), "Cross-sectional quantile");
   assert.equal(i18n.t("configuration.strategyFields.allocation_policy"), "Target allocation");
   assert.equal(i18n.t("configuration.values.inverse_volatility"), "Inverse volatility");
   assert.equal(i18n.t("configuration.strategyFields.quantity_rounding_policy"), "Order quantity rounding");
@@ -33,6 +40,13 @@ test("shared resources translate nav and jobs keys", async () => {
   assert.equal(i18n.t("executionTopology.createFirst").includes("Bundle"), false);
   assert.equal(i18n.t("adminFunctions.manageOrganizations"), "在 Keycloak 中管理机构");
   assert.equal(i18n.t("configuration.strategyFields.signal"), "信号因子");
+  assert.equal(i18n.t("configuration.strategyFields.entry"), "入场因子");
+  assert.equal(i18n.t("configuration.strategyFields.exit"), "退出因子");
+  assert.equal(i18n.t("configuration.strategyFields.threshold_mode"), "阈值模式");
+  assert.equal(i18n.t("configuration.strategyFields.quantile_entry"), "入场分位");
+  assert.equal(i18n.t("configuration.strategyFields.quantile_exit"), "退出分位");
+  assert.equal(i18n.t("configuration.values.absolute"), "绝对阈值");
+  assert.equal(i18n.t("configuration.values.cross_section_quantile"), "横截面分位");
   assert.equal(i18n.t("configuration.strategyFields.allocation_policy"), "目标分配");
   assert.equal(i18n.t("configuration.values.inverse_volatility"), "逆波动率");
   assert.equal(i18n.t("configuration.strategyFields.quantity_rounding_policy"), "下单数量取整");
