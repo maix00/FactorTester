@@ -865,3 +865,12 @@ p50/p95 为 2.385/3.076 秒，预计算为 3.031/3.614 秒；最慢案例分别�
 受支持的回测路径。脚本和对应的 `environments/{backtrader,qlib,zipline}.yml` 清单已移除。
 `tests/server/test_backtest_retirement.py` 覆盖这些入口不再存在。此清理只移除未使用的
 环境引导代码，不改变 Nautilus 执行路径，也不代表原历史 T/TL Job 的逐层差分验收已经完成。
+
+### 2026-11-13：SignalAlign 双增量模式因果矩阵
+
+`tests/factors/test_factor_incremental_signal.py` 的 TradeResearch 编译入口测试覆盖
+`scope_anchor`（start/end）、`basepoint`（first/last）、`include_current` 和 `partial`
+的 16 种组合。每种组合将 Alpha Rust batch 结果与 `backtest`、`live` 两种 Alpha Rust
+增量执行逐行比较，并对每个历史前缀替换全部未来 Bars，验证两种增量模式和 batch 都不改变
+此前输出。此次聚焦运行该文件 31 项测试通过；这是参数语义与因果性的合成契约验证，不是
+真实 T/TL 行情性能基准或历史 Job 结果复现。
