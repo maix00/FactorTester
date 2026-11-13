@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, replace
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -32,7 +32,7 @@ SERIES = PRODUCT + "::primary_raw"
 SOURCE_PRODUCT = "Product/Futures/CNFutures/_products/T.CFE"
 OLD = "CFFEX|F|T|2403"
 NEW = "CFFEX|F|T|2406"
-ROLL_NS = int(datetime(2024, 1, 4, 7, tzinfo=timezone.utc).timestamp() * 1e9)
+ROLL_NS = int(datetime(2024, 1, 4, 7, tzinfo=UTC).timestamp() * 1e9)
 
 
 def test_adjustment_history_uses_alpha_plan_warmup_for_daily_inputs():

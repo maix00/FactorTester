@@ -107,7 +107,7 @@ def _load_panel(reader, reference, *, contract_uids, start, end, remaining_rows)
         max_rows=remaining_rows,
     )
     if not isinstance(response, dict):
-        raise ValueError("adjustment input reader returned a malformed panel")
+        raise TypeError("adjustment input reader returned a malformed panel")
     response_bytes = len(_canonical(response).encode("utf-8"))
     if (response_bytes > _MAX_PANEL_BYTES
             or _canonical(response.get("column_ref")) != _canonical(reference)
@@ -149,7 +149,7 @@ def _evaluate_plan(definition, contract_uid, asof, panels, native_refs, signal_r
 
     plan = definition.get("plan")
     if not isinstance(plan, dict):
-        raise ValueError("composite ratio input is missing its Alpha Rust plan")
+        raise TypeError("composite ratio input is missing its Alpha Rust plan")
     columns = list(plan.get("columns") or ())
     references = list(plan.get("column_refs") or (None,) * len(columns))
     if len(references) != len(columns):
@@ -216,7 +216,7 @@ def _native_selector_column(role: str, operator: dict) -> str | None:
     suffix = selector[len(prefix):].upper()
     if suffix.startswith("BUNDLE:"):
         return None
-    if suffix.startswith("FACTOR-PARAM:") or suffix.startswith("FACTOR_PARAM_"):
+    if suffix.startswith(("FACTOR-PARAM:", "FACTOR_PARAM_")):
         return None
     return suffix
 
@@ -239,7 +239,7 @@ def build_adjustment_ratio_overrides(
             "input_gather_seconds": 0.0,
         }
     if not callable(reader):
-        raise ValueError("factor adjustment inputs require the authenticated Manager reader")
+        raise TypeError("factor adjustment inputs require the authenticated Manager reader")
 
     direct_refs = {}
     normalized_operators = []
