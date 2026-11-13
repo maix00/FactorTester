@@ -1443,10 +1443,11 @@ def test_precomputed_bridge_replays_alpha_session_scope_factor_in_rust(tmp_path)
 
 
 @pytest.mark.parametrize("basepoint", ["first", "last"])
+@pytest.mark.parametrize("scope_anchor", ["start", "end"])
 @pytest.mark.parametrize("include_current", [True, False])
 @pytest.mark.parametrize("partial", ["drop", "emit"])
 def test_precomputed_bridge_replays_alpha_daily_signal_align_in_rust(
-    tmp_path, basepoint, include_current, partial,
+    tmp_path, basepoint, scope_anchor, include_current, partial,
 ):
     """Daily SignalAlign close events agree in both native factor modes."""
     from alpha.factor import TradingSession, scope_trading_day
@@ -1468,7 +1469,8 @@ def test_precomputed_bridge_replays_alpha_daily_signal_align_in_rust(
     )
     expression = SignalAlign(
         CLOSE_RAW, "1D", scope=scope_trading_day(sessions),
-        basepoint=basepoint, include_current=include_current, partial=partial,
+        basepoint=basepoint, scope_anchor=scope_anchor,
+        include_current=include_current, partial=partial,
     )
     _folder, catalog, input_receipt, _instrument = _load_input(source)
     source_bars = catalog.query_bars(identifiers=[input_receipt["bar_type"]])
