@@ -163,15 +163,25 @@ class FrozenSignalSchedule:
     frequency: str
     basepoint: Literal["last", "first"]
     scope_anchor: Literal["start", "end"]
+    daily_basepoint: str | None = None
+    end_session_skip: bool = False
+    end_session_gap_ns: int | None = None
 
     def manifest(self) -> dict[str, object]:
-        return {
+        result: dict[str, object] = {
             "frequency": self.frequency,
             "basepoint": self.basepoint,
-            "daily_basepoint": None,
-            "end_session_skip": False,
+            "daily_basepoint": self.daily_basepoint,
+            "end_session_skip": self.end_session_skip,
             "scope_anchor": self.scope_anchor,
         }
+        if self.end_session_skip:
+            if self.end_session_gap_ns is None or self.end_session_gap_ns <= 0:
+                raise UnsupportedExecutionConfig(
+                    "signal_schedule.end_session_gap", "must be a positive duration",
+                )
+            result["end_session_gap_ns"] = self.end_session_gap_ns
+        return result
 
 
 def parse_frozen_signal_schedule(value: object) -> FrozenSignalSchedule | None:
@@ -195,7 +205,7 @@ def parse_frozen_signal_schedule(value: object) -> FrozenSignalSchedule | None:
         raise UnsupportedExecutionConfig(
             "signal_schedule.frequency", "must be a positive fixed duration",
         ) from error
-    if interval <= pd.Timedelta(0):
+    if pd.isna(interval) or interval <= pd.Timedelta(0):
         raise UnsupportedExecutionConfig(
             "signal_schedule.frequency", "must be a positive fixed duration",
         )
@@ -207,11 +217,69 @@ def parse_frozen_signal_schedule(value: object) -> FrozenSignalSchedule | None:
         raise UnsupportedExecutionConfig(
             "signal_schedule.scope_anchor", "must be 'start' or 'end'",
         )
-    if value.get("daily_basepoint") not in (None, "") or value.get("end_session_skip") not in (None, False):
+    daily_basepoint_value = value.get("daily_basepoint")
+    daily_basepoint = (
+        str(daily_basepoint_value).strip()
+        if daily_basepoint_value not in (None, "") else None
+    )
+    day_ns = int(pd.Timedelta(days=1).value)
+    daily = int(interval.value) % day_ns == 0
+    if daily_basepoint is not None:
+        if not daily:
+            raise UnsupportedExecutionConfig(
+                "signal_schedule.daily_basepoint",
+                "requires a whole-trading-day signal frequency",
+            )
+        try:
+            clock = pd.Timestamp(f"2000-01-03 {daily_basepoint}")
+        except (TypeError, ValueError, OverflowError) as error:
+            raise UnsupportedExecutionConfig(
+                "signal_schedule.daily_basepoint", "must be a local time of day",
+            ) from error
+        if clock.tzinfo is not None or clock.date().isoformat() != "2000-01-03":
+            raise UnsupportedExecutionConfig(
+                "signal_schedule.daily_basepoint", "must be a local time of day",
+            )
+    end_session_skip = value.get("end_session_skip", False)
+    if not isinstance(end_session_skip, bool):
         raise UnsupportedExecutionConfig(
-            "signal_schedule", "daily_basepoint and end_session_skip are not supported",
+            "signal_schedule.end_session_skip", "must be a boolean",
         )
-    return FrozenSignalSchedule(frequency, basepoint, anchor)  # type: ignore[arg-type]
+    if daily and end_session_skip:
+        raise UnsupportedExecutionConfig(
+            "signal_schedule.end_session_skip",
+            "does not apply to a daily trading-session schedule",
+        )
+    end_session_gap_ns = None
+    if end_session_skip:
+        raw_gap_ns = value.get("end_session_gap_ns")
+        if raw_gap_ns is not None:
+            if isinstance(raw_gap_ns, bool) or not isinstance(raw_gap_ns, int):
+                raise UnsupportedExecutionConfig(
+                    "signal_schedule.end_session_gap", "must be a positive duration",
+                )
+            end_session_gap_ns = raw_gap_ns
+        else:
+            raw_gap = value.get("end_session_gap")
+            try:
+                gap = pd.Timedelta(raw_gap)
+            except (TypeError, ValueError, OverflowError) as error:
+                raise UnsupportedExecutionConfig(
+                    "signal_schedule.end_session_gap", "must be a positive duration",
+                ) from error
+            if pd.isna(gap):
+                raise UnsupportedExecutionConfig(
+                    "signal_schedule.end_session_gap", "must be a positive duration",
+                )
+            end_session_gap_ns = int(gap.value)
+        if end_session_gap_ns <= 0:
+            raise UnsupportedExecutionConfig(
+                "signal_schedule.end_session_gap", "must be a positive duration",
+            )
+    return FrozenSignalSchedule(
+        frequency, basepoint, anchor, daily_basepoint,
+        end_session_skip, end_session_gap_ns,
+    )  # type: ignore[arg-type]
 
 
 def freeze_instrument_execution_policy(

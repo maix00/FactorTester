@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from server.services.nautilus_bridge.config import (
     UnsupportedExecutionConfig,
+    parse_frozen_signal_schedule,
 )
 from server.services.nautilus_bridge.source_registry import (
     AdapterContract,
@@ -88,16 +89,30 @@ def freeze_execution_contract(
     else:
         if signal_schedule is not None:
             target["signal_schedule"] = signal_schedule
+            daily_schedule = (
+                signal_schedule["daily_basepoint"] is not None
+                or _is_daily_signal_frequency(signal_schedule["frequency"])
+            )
             for key in (
                 "signal_freq", "basepoint", "daily_basepoint",
                 "calendar_frequency", "end_session_skip", "end_session_gap",
             ):
                 if key in settings:
+                    not_applicable = (
+                        key == "end_session_gap"
+                        and not signal_schedule["end_session_skip"]
+                    ) or (
+                        key in {"end_session_skip", "end_session_gap"}
+                        and daily_schedule
+                    )
                     fields.append({
                         "path": key,
-                        "status": "not_applicable" if key == "end_session_gap"
-                        and not signal_schedule["end_session_skip"] else "mapped",
-                        "note": "信号事件与预计算/增量 FactorExpr 共用冻结交易日历",
+                        "status": "not_applicable" if not_applicable else "mapped",
+                        "note": (
+                            "日频信号每个冻结交易日独立取样，尾盘 gap 重置不适用"
+                            if not_applicable and daily_schedule
+                            else "信号事件与预计算/增量 FactorExpr 共用冻结交易日历"
+                        ),
                     })
 
     from .warmup import freeze_warmup_settings,warmup_configuration_schema
@@ -692,6 +707,12 @@ def _authoring_setting_disposition(
             return "unsupported", str(error)
         if schedule is None:
             return "not_applicable", "没有冻结独立的策略信号事件节奏"
+        daily_schedule = (
+            schedule["daily_basepoint"] is not None
+            or _is_daily_signal_frequency(schedule["frequency"])
+        )
+        if key in {"end_session_skip", "end_session_gap"} and daily_schedule:
+            return "not_applicable", "日频信号每个冻结交易日独立取样，不使用尾盘 gap 重置"
         if key == "end_session_gap" and not schedule["end_session_skip"]:
             return "not_applicable", "仅在启用尾盘跳过时使用"
         return "mapped", "信号事件由 Alpha Rust FactorPlan 和冻结交易日历生成"
@@ -827,9 +848,8 @@ def _freeze_signal_schedule(settings: dict[str, Any]) -> dict[str, Any] | None:
     """Freeze the legacy strategy clock into an explicit native schedule.
 
     Alpha's Rust Signal node owns the runtime event clock. The bridge only
-    compiles the already-frozen calendar slots; it never samples Bars in
-    Python. End-session gap filtering is deliberately blocked until its
-    legacy semantics are represented by a calendar event contract.
+    binds the authoring fields to the same Alpha signal-plan compiler used by
+    FactorExpr nodes; it never samples Bars in Python.
     """
     raw = settings.get("signal_schedule")
     if raw is not None:
@@ -839,6 +859,8 @@ def _freeze_signal_schedule(settings: dict[str, Any]) -> dict[str, Any] | None:
         basepoint = raw.get("basepoint", "last")
         daily_basepoint = raw.get("daily_basepoint")
         end_session_skip = raw.get("end_session_skip", False)
+        end_session_gap = raw.get("end_session_gap", "3h")
+        end_session_gap_ns = raw.get("end_session_gap_ns")
     else:
         calendar_frequency = settings.get("calendar_frequency")
         frequency = (
@@ -859,6 +881,8 @@ def _freeze_signal_schedule(settings: dict[str, Any]) -> dict[str, Any] | None:
         basepoint = settings.get("basepoint", "last")
         daily_basepoint = settings.get("daily_basepoint")
         end_session_skip = settings.get("end_session_skip", False)
+        end_session_gap = settings.get("end_session_gap", "3h")
+        end_session_gap_ns = None
 
     frequency = str(frequency or "").strip()
     if not frequency:
@@ -877,22 +901,56 @@ def _freeze_signal_schedule(settings: dict[str, Any]) -> dict[str, Any] | None:
     basepoint = str(basepoint or "last").strip().lower()
     if basepoint not in {"last", "first"}:
         raise ValueError("signal basepoint must be 'last' or 'first'")
-    if daily_basepoint not in (None, ""):
-        raise ValueError(
-            "daily_basepoint needs a timezone-bound exchange event and is not yet supported"
-        )
-    if end_session_skip not in (False, None, "", 0):
-        raise ValueError(
-            "end_session_skip needs a calendar-backed gap policy and is not yet supported"
-        )
-    return {
+    if end_session_skip in (False, None, "", 0):
+        end_session_skip = False
+    elif end_session_skip is not True:
+        raise ValueError("end_session_skip must be a boolean")
+    daily_frequency = interval % pd.Timedelta(days=1) == pd.Timedelta(0)
+    if daily_frequency and end_session_skip:
+        # A daily signal already resets on each authoritative trading-day
+        # boundary; the intraday gap policy has no additional effect.
+        end_session_skip = False
+    if end_session_skip:
+        if end_session_gap_ns is None:
+            try:
+                end_session_gap_ns = int(pd.Timedelta(end_session_gap).value)
+            except (TypeError, ValueError, OverflowError) as error:
+                raise ValueError("end_session_gap must be a positive duration") from error
+    else:
+        end_session_gap_ns = None
+    frozen = {
         "frequency": frequency,
         "basepoint": basepoint,
-        "daily_basepoint": None,
-        "end_session_skip": False,
+        "daily_basepoint": (
+            str(daily_basepoint).strip()
+            if daily_basepoint not in (None, "") else None
+        ),
+        "end_session_skip": end_session_skip,
         "scope_anchor": "end" if interval >= pd.Timedelta(days=1)
         and interval % pd.Timedelta(days=1) == pd.Timedelta(0) else "start",
     }
+    if end_session_skip:
+        frozen["end_session_gap_ns"] = end_session_gap_ns
+    parsed = parse_frozen_signal_schedule(frozen)
+    if parsed is None:
+        return None
+    return parsed.manifest()
+
+
+def _is_daily_signal_frequency(frequency: object) -> bool:
+    import pandas as pd
+
+    try:
+        value = str(frequency or "").strip()
+        value = value[:-1] + "D" if value.lower().endswith("d") else value
+        interval = pd.Timedelta(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return (
+        not pd.isna(interval)
+        and interval > pd.Timedelta(0)
+        and interval % pd.Timedelta(days=1) == pd.Timedelta(0)
+    )
 
 
 def _zero(value: object) -> bool:

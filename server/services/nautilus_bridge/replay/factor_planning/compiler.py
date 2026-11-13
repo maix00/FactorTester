@@ -5,6 +5,7 @@ import json
 
 from tools.data.types.time_freq import DataFreq
 
+
 def _frozen_shared_plan(
     bindings, refs, products, calendar, *,
     factor_mode=None, source_freq=DataFreq.MIN1,
@@ -71,12 +72,14 @@ def _compile_frozen_roots(
     return spec, {ref: index for index, ref in enumerate(expressions)}
 
 
-def _append_signal_schedule_outputs(spec, slots, factor_refs, schedule, calendar):
-    """Append Alpha Signal nodes on the frozen trading-session event clock."""
+def _append_signal_schedule_outputs(
+    spec, slots, factor_refs, schedule, calendar, *, source_freq,
+):
+    """Append Alpha-owned Signal nodes on the frozen trading-session clock."""
     if hasattr(schedule, "manifest"):
         schedule = schedule.manifest()
     if not isinstance(schedule, dict):
-        raise ValueError("frozen signal schedule must be an object")
+        raise TypeError("frozen signal schedule must be an object")
     sessions = tuple(getattr(calendar, "sessions", ()))
     if not sessions:
         raise ValueError("frozen signal schedule requires a source-backed session calendar")
@@ -96,19 +99,52 @@ def _append_signal_schedule_outputs(spec, slots, factor_refs, schedule, calendar
     anchor = str(schedule.get("scope_anchor") or "end")
     if basepoint not in {"last", "first"} or anchor not in {"start", "end"}:
         raise ValueError("frozen signal schedule has an unsupported basepoint or anchor")
-    if schedule.get("daily_basepoint") not in (None, "") or schedule.get("end_session_skip"):
-        raise ValueError("frozen signal schedule includes an unsupported session override")
+    daily_basepoint = schedule.get("daily_basepoint") or None
+    day_ns = int(pd.Timedelta(days=1).value)
+    daily = interval % day_ns == 0
+    if daily_basepoint and not daily:
+        raise ValueError("daily_basepoint requires a whole-trading-day signal frequency")
+    end_session_skip = schedule.get("end_session_skip", False)
+    if not isinstance(end_session_skip, bool):
+        raise TypeError("frozen end_session_skip must be a boolean")
+    if daily and end_session_skip:
+        raise ValueError("end_session_skip does not apply to daily signal schedules")
 
-    calendar_rows = []
-    for session in sessions:
-        start, end = int(session.start_ns), int(session.end_ns)
-        if end <= start:
-            raise ValueError("frozen signal calendar contains an invalid session")
-        first = (
-            end - ((end - start) // interval) * interval
-            if anchor == "end" else -(-start // interval) * interval
-        )
-        calendar_rows.append([start, end, first])
+    end_session_gap_ns = schedule.get("end_session_gap_ns")
+    if end_session_skip:
+        if isinstance(end_session_gap_ns, bool) or not isinstance(end_session_gap_ns, int):
+            raise ValueError("end_session_skip requires a frozen positive gap")
+        if end_session_gap_ns <= 0:
+            raise ValueError("end_session_skip requires a frozen positive gap")
+        try:
+            source_interval = int(pd.Timedelta(
+                getattr(source_freq, "value", source_freq),
+            ).value)
+        except (TypeError, ValueError, OverflowError) as error:
+            raise ValueError(
+                "end_session_skip requires a frozen source Bar frequency",
+            ) from error
+        if source_interval <= 0 or interval % source_interval:
+            raise ValueError(
+                "end_session_skip requires signal frequency to be an integer "
+                "multiple of the source Bar frequency",
+            )
+        gap = pd.Timedelta(end_session_gap_ns, unit="ns")
+    else:
+        gap = None
+
+    from alpha.factor import ConstExpr, SignalAlign, scope_session, scope_trading_day
+    from alpha.factor.compiler.plan_spec import build_signal_node
+
+    scope = (
+        scope_trading_day(sessions) if daily else scope_session(sessions)
+    )
+    expression = SignalAlign(
+        ConstExpr(0.0), parse_frequency, scope=scope, basepoint=basepoint,
+        scope_anchor=anchor, daily_basepoint=daily_basepoint,
+        end_session_skip=end_session_skip, end_session_gap=gap,
+        include_current=True, partial="drop",
+    )
 
     wrapped: dict[int, int] = {}
     for ref in dict.fromkeys(factor_refs):
@@ -118,16 +154,18 @@ def _append_signal_schedule_outputs(spec, slots, factor_refs, schedule, calendar
         if source_slot in wrapped:
             slots[ref] = wrapped[source_slot]
             continue
-        node = {
-            "kind": "signal",
-            "child": spec["outputs"][source_slot],
-            "signal_ns": interval,
-            "basepoint": basepoint,
-            "scope_anchor": anchor,
-            "include_current": True,
-            "partial": "drop",
-            "sessions": calendar_rows,
-        }
+        child_node = spec["outputs"][source_slot]
+        node = build_signal_node(
+            expression,
+            build=lambda _child, child_node=child_node: child_node,
+            source_freq=source_freq,
+            session_calendar=calendar,
+        )
+        if node is None:
+            raise ValueError(
+                "Alpha cannot compile the frozen signal schedule for this "
+                "source calendar and frequency",
+            )
         output_slot = len(spec["outputs"])
         spec["nodes"].append(node)
         spec.setdefault("keys", []).append(json.dumps(node, sort_keys=True))

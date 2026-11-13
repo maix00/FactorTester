@@ -233,9 +233,10 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             ],
             scopes,
         )
+    source_freq=factor_planning._source_frequency(opened)
     spec,slots=factor_planning._compile_frozen_roots(
         roots, products, session_calendar,
-        source_freq=factor_planning._source_frequency(opened),
+        source_freq=source_freq,
         factor_mode=factor_mode,
     )
     if signal_schedule is not None:
@@ -247,6 +248,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         ]
         spec, slots = factor_planning._append_signal_schedule_outputs(
             spec, slots, scheduled_refs, signal_schedule, session_calendar,
+            source_freq=source_freq,
         )
     if (term_curve_events or term_curve_catalogs) and not spec.get("term_columns"):
         raise ValueError("term-curve snapshots were supplied to a plan without term operators")
