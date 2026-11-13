@@ -183,19 +183,13 @@ def freeze_execution_contract(
     else:
         mapped("order_type")
 
-    # Matching and liquidity are now selected per Nautilus Venue. Only reject
-    # legacy modes whose semantics cannot be expressed by those native fields.
-    liquidity = str(settings.get("liquidity_mode") or "infinite").strip().lower()
-    matching = str(settings.get("matching_model") or "auto").strip().lower()
-    if liquidity == "volume_participation" or matching == "bar_volume_limited":
-        blocked(
-            "matching_model/liquidity_mode",
-            "旧整 Bar 成交量参与率与 Nautilus 按 OHLC 撮合腿/盘口消耗的语义不同；请在 Venue 原生配置中选择",
-        )
+    capacity_status, capacity_note = _legacy_capacity_disposition(settings)
+    if capacity_status == "unsupported":
+        blocked("matching_model/liquidity_mode", capacity_note)
     else:
         fields.append({
-            "path": "matching_model/liquidity_mode", "status": "not_applicable",
-            "note": "撮合簿类型、FillModel 与流动性消耗已按 Nautilus Venue 配置",
+            "path": "matching_model/liquidity_mode", "status": capacity_status,
+            "note": capacity_note,
         })
 
     # FeeModel is a Venue property in Nautilus. The RunSpec above freezes one
@@ -623,11 +617,19 @@ def _authoring_setting_disposition(
             return "not_applicable", "滑点由每个 Venue 的 Nautilus FillModel 决定"
         return "unsupported", "旧滑点模式没有一一对应的 Nautilus FillModel 参数"
     if key == "matching_model":
-        if str(value or "auto").strip().lower() in {"auto", "next_bar_full_fill"}:
+        selected = str(value or "auto").strip().lower()
+        if selected == "bar_volume_limited":
+            return _legacy_capacity_disposition(settings)
+        if selected in {"auto", "next_bar_full_fill"}:
             return "not_applicable", "撮合由 Venue 的 Nautilus BookType、FillModel 和 Bar 撮合参数决定"
         return "unsupported", "旧撮合模式没有与 Nautilus Venue 参数等价的映射"
     if key == "liquidity_mode":
-        if str(value or "infinite").strip().lower() == "infinite":
+        selected = str(value or "infinite").strip().lower()
+        if selected == "volume_participation":
+            return _legacy_capacity_disposition(settings)
+        if selected == "infinite":
+            if str(settings.get("matching_model") or "auto").strip().lower() == "bar_volume_limited":
+                return _legacy_capacity_disposition(settings)
             return "not_applicable", "流动性限制由各 Venue 的 liquidity_consumption 与数据簿类型决定"
         return "unsupported", "旧流动性模式与 Nautilus 按 Bar 撮合腿或真实盘口消耗的语义不同"
     if key == "nt_capacity_policy":
@@ -657,7 +659,10 @@ def _authoring_setting_disposition(
     if key == "participation_rate":
         if settings.get("liquidity_mode", "infinite") == "infinite":
             return "not_applicable", "不限制成交量时参与率不生效"
-        return "unsupported", "旧整 Bar 参与率尚未映射为共享、确定性的 Nautilus FillModel 容量"
+        status, note = _legacy_capacity_disposition(settings)
+        if status == "mapped":
+            return status, "参与率已冻结为每个 Nautilus Venue 的 VolumeParticipationFillModel"
+        return "unsupported", note
     if key == "volume_execution_price_basis":
         if settings.get("liquidity_mode", "infinite") == "infinite":
             return "not_applicable", "没有启用旧成交量容量模型"
@@ -745,6 +750,77 @@ def _authoring_setting_disposition(
     if value in (None, "", [], {}):
         return "not_applicable", "此字段未设置"
     return "unsupported", "该 RunSpec 设置没有已验证的 Nautilus 原生映射或 TradeResearch 适配器"
+
+
+def _legacy_capacity_disposition(settings: dict[str, Any]) -> tuple[str, str]:
+    """Verify that legacy capacity intent was folded into native Venue config."""
+    liquidity = str(settings.get("liquidity_mode") or "infinite").strip().lower()
+    matching = str(settings.get("matching_model") or "auto").strip().lower()
+    capacity = str(settings.get("nt_capacity_policy") or "unconstrained").strip().lower()
+    venues = settings.get("venues")
+
+    if liquidity == "volume_participation":
+        if matching != "auto" or capacity != "unconstrained":
+            return "unsupported", "成交量参与率与所选撮合/容量策略冲突"
+        rate = _participation_rate_value(settings.get("participation_rate", 0.1))
+        if rate is None:
+            return "unsupported", "参与率必须在 (0, 1] 范围内"
+        if not isinstance(venues, list) or not venues:
+            return "unsupported", "成交量参与率未冻结到 Nautilus Venue"
+        for venue in venues:
+            if not isinstance(venue, dict):
+                return "unsupported", "成交量参与率未冻结到 Nautilus Venue"
+            native = venue.get("native_config")
+            fill = native.get("fill_model") if isinstance(native, dict) else None
+            if (
+                not isinstance(native, dict)
+                or not isinstance(fill, dict)
+                or fill.get("type") != "volume_participation"
+                or _participation_rate_value(fill.get("participation_rate")) != rate
+                or native.get("liquidity_consumption") is True
+                or str(native.get("book_type") or "").upper() != "L1_MBP"
+                or native.get("bar_execution") is not True
+            ):
+                return "unsupported", "成交量参与率未以相同参数冻结到所有 L1 OHLC Venue"
+        return "mapped", "整 Bar 参与率已映射到每个 Venue 的原生 VolumeParticipationFillModel"
+
+    if matching == "bar_volume_limited":
+        if liquidity != "infinite" or capacity not in {"unconstrained", "bar_volume"}:
+            return "unsupported", "Bar 成交量撮合与所选流动性/容量策略冲突"
+        if not isinstance(venues, list) or not venues:
+            return "unsupported", "Bar 成交量消耗未冻结到 Nautilus Venue"
+        for venue in venues:
+            if not isinstance(venue, dict):
+                return "unsupported", "Bar 成交量消耗未冻结到 Nautilus Venue"
+            native = venue.get("native_config")
+            fill = native.get("fill_model") if isinstance(native, dict) else None
+            if (
+                not isinstance(native, dict)
+                or native.get("liquidity_consumption") is not True
+                or str(native.get("book_type") or "").upper() != "L1_MBP"
+                or native.get("bar_execution") is not True
+                or (isinstance(fill, dict) and fill.get("type") == "volume_participation")
+            ):
+                return "unsupported", "Bar 成交量消耗未以兼容配置冻结到所有 L1 OHLC Venue"
+        return "mapped", "Bar 成交量限制已映射到每个 Venue 的原生 liquidity_consumption"
+
+    if liquidity != "infinite":
+        return "unsupported", "旧流动性模式与 Nautilus Venue 配置不一致"
+    if matching not in {"auto", "next_bar_full_fill"}:
+        return "unsupported", "旧撮合模式没有与 Nautilus Venue 参数等价的映射"
+    return "not_applicable", "撮合簿类型、FillModel 与流动性消耗已按 Nautilus Venue 配置"
+
+
+def _participation_rate_value(value: Any) -> Decimal | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        rate = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if not rate.is_finite() or rate <= 0 or rate > 1:
+        return None
+    return rate
 
 
 def _freeze_signal_schedule(settings: dict[str, Any]) -> dict[str, Any] | None:

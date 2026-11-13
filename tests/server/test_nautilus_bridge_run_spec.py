@@ -338,15 +338,105 @@ def test_run_spec_projection_does_not_guess_auto_source_or_auto_frequency():
     assert any(item["path"] == "data_source" for item in contract["blockers"])
 
 
-def test_run_spec_projection_reports_legacy_fee_slippage_and_matching_gaps():
+def test_run_spec_maps_legacy_bar_volume_and_reports_fee_slippage_gaps():
     contract = _compile(_settings(
         fee_mode="auto", slippage_mode="fixed_bps", slippage_bps=5,
         matching_model="bar_volume_limited",
     ))
     paths = {item["path"] for item in contract["blockers"]}
-    assert {
-        "venues.native_config.fee_model", "slippage_mode", "matching_model/liquidity_mode",
-    } <= paths
+    assert {"venues.native_config.fee_model", "slippage_mode"} <= paths
+    assert "matching_model/liquidity_mode" not in paths
+    assert contract["settings"]["venues"][0]["native_config"]["liquidity_consumption"] is True
+    capacity_field = next(
+        item for item in contract["fields"]
+        if item["path"] == "matching_model/liquidity_mode"
+    )
+    assert capacity_field["status"] == "mapped"
+
+
+def test_legacy_bar_volume_limited_compiles_to_native_consumption():
+    contract = _compile(_settings(matching_model="bar_volume_limited"))
+    plan = compile_frozen_execution_plan(
+        contract["settings"], feed_kind="bar",
+        adapter_capabilities=frozenset({
+            "native_bar_open_market_orders", "native_bar_volume_consumption",
+        }),
+    )
+    assert plan.capacity.kind == "bar_volume"
+
+
+def test_legacy_volume_participation_maps_to_every_native_venue():
+    settings = _settings(liquidity_mode="volume_participation", participation_rate=0.25)
+    backtest = _backtest(
+        venues=[
+            {"name": "CFFEX", "account_type": "MARGIN", "oms_type": "NETTING",
+             "starting_balance": "600000", "currency": "CNY"},
+            {"name": "SHFE", "account_type": "MARGIN", "oms_type": "NETTING",
+             "starting_balance": "400000", "currency": "CNY"},
+        ],
+        routes=[{"strategy_id": "strategy:a", "venue_ids": ["CFFEX", "SHFE"]}],
+    )
+
+    contract = _compile(settings, backtest)
+    assert contract["blockers"] == []
+    venues = contract["settings"]["venues"]
+    assert [
+        (venue["native_config"]["fill_model"]["type"],
+         venue["native_config"]["fill_model"]["participation_rate"])
+        for venue in venues
+    ] == [("volume_participation", 0.25), ("volume_participation", 0.25)]
+    statuses = {item["path"]: item["status"] for item in contract["fields"]}
+    assert statuses["matching_model/liquidity_mode"] == "mapped"
+    assert statuses["participation_rate"] == "mapped"
+
+    plan = compile_frozen_execution_plan(
+        contract["settings"], feed_kind="bar",
+        adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+    )
+    assert plan.capacity.kind == "volume_participation"
+    assert {item["capacity_kind"] for item in plan.venue_capacity} == {"volume_participation"}
+
+
+@pytest.mark.parametrize("conflict", [
+    {"matching_model": "bar_volume_limited"},
+    {"nt_capacity_policy": "bar_volume"},
+])
+def test_legacy_volume_participation_conflicts_remain_blocked(conflict):
+    contract = _compile(_settings(
+        liquidity_mode="volume_participation", participation_rate=0.25, **conflict,
+    ))
+    assert any(
+        item["path"] == "matching_model/liquidity_mode"
+        for item in contract["blockers"]
+    )
+
+
+@pytest.mark.parametrize("rate", [0, 1.1, True, "invalid"])
+def test_invalid_legacy_volume_participation_rate_blocks_freezing(rate):
+    contract = _compile(_settings(
+        liquidity_mode="volume_participation", participation_rate=rate,
+    ))
+    assert any(
+        item["path"] == "matching_model/liquidity_mode"
+        for item in contract["blockers"]
+    )
+
+
+def test_legacy_volume_participation_does_not_override_explicit_fill_model():
+    backtest = _backtest(venues=[{
+        "name": "CFFEX", "account_type": "MARGIN", "oms_type": "NETTING",
+        "starting_balance": "1000000", "currency": "CNY",
+        "native_config": {"fill_model": {"type": "best_price"}},
+    }])
+    contract = _compile(
+        _settings(liquidity_mode="volume_participation", participation_rate=0.25),
+        backtest,
+    )
+    assert any(
+        item["path"] == "matching_model/liquidity_mode"
+        for item in contract["blockers"]
+    )
+    assert contract["settings"]["venues"][0]["native_config"]["fill_model"]["type"] == "best_price"
 
 
 @pytest.mark.parametrize("value", ["exchange_base", "openctp_broker"])

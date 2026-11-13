@@ -92,6 +92,8 @@ def freeze_native_venues(
                     ),
                 })
             native_config = inherited_capacity
+        if isinstance(native_config, Mapping):
+            native_config = _map_legacy_capacity(native_config, settings)
         try:
             frozen_native_config = freeze_native_venue_config(native_config)
         except ValueError as exc:
@@ -180,6 +182,68 @@ def freeze_native_venues(
         "execution_model": "one_backtest_engine_per_run",
         "shared_market_data": True,
     }
+
+
+def _map_legacy_capacity(
+    native_config: Mapping[str, Any], settings: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Fold supported global draft capacity controls into native Venue fields.
+
+    The mapper is intentionally conservative: incompatible combinations keep
+    their native configuration unchanged so RunSpec can report a blocker
+    instead of silently changing the selected execution policy.
+    """
+    result = dict(native_config)
+    liquidity = str(settings.get("liquidity_mode") or "infinite").strip().lower()
+    matching = str(settings.get("matching_model") or "auto").strip().lower()
+    capacity = str(settings.get("nt_capacity_policy") or "unconstrained").strip().lower()
+    fill_value = result.get("fill_model")
+    fill = dict(fill_value) if isinstance(fill_value, Mapping) else {"type": "default"}
+    fill_type = str(fill.get("type") or "default").strip().lower()
+
+    if liquidity == "volume_participation":
+        rate = _participation_rate(settings.get("participation_rate", 0.1))
+        if (
+            rate is None
+            or matching != "auto"
+            or capacity != "unconstrained"
+            or result.get("liquidity_consumption") is True
+            or fill_type not in {"default", "volume_participation"}
+        ):
+            return result
+        if fill_type == "volume_participation":
+            current_rate = _participation_rate(fill.get("participation_rate", 0.1))
+            if current_rate != rate:
+                return result
+        else:
+            fill["type"] = "volume_participation"
+            fill["participation_rate"] = str(rate)
+            result["fill_model"] = fill
+        return result
+
+    if matching == "bar_volume_limited":
+        if (
+            liquidity != "infinite"
+            or capacity not in {"unconstrained", "bar_volume"}
+            or str(result.get("book_type") or "L1_MBP").upper() != "L1_MBP"
+            or result.get("bar_execution", True) is not True
+            or fill_type == "volume_participation"
+        ):
+            return result
+        result["liquidity_consumption"] = True
+    return result
+
+
+def _participation_rate(value: object) -> Decimal | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        rate = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        return None
+    if not rate.is_finite() or rate <= 0 or rate > 1:
+        return None
+    return rate
 
 
 def _starting_balances(raw: Mapping[str, Any], default_currency: str) -> list[str]:
