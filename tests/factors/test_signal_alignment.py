@@ -4,12 +4,12 @@ import numpy as np
 import pandas as pd
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.evaluation.timeline import PanelTimeline
+from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.authoring import (
     ColumnRef,
     SignalAlign,
 )
-from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.evaluation.timeline import PanelTimeline
 
 
 def _context(index: pd.Index, **columns: list[float]) -> EvaluateContext:
@@ -108,3 +108,42 @@ def test_two_nested_signal_frequencies_use_the_finer_signal_timeline():
         [np.nan, 34.0, 66.0],
         equal_nan=True,
     )
+
+
+def test_daily_signal_align_waits_for_frozen_scope_close_in_batch_and_incremental_modes():
+    from types import SimpleNamespace
+
+    from alpha.factor import TradingSession, scope_trading_day
+
+    times = pd.date_range("2026-01-05 09:30", periods=5, freq="min")
+    values = [10.0, 20.0, 30.0, 40.0, 50.0]
+    session = TradingSession(times[0].value, times[-1].value, "2026-01-05")
+    expression = SignalAlign(
+        ColumnRef(DataColumn.CLOSE),
+        "1D",
+        scope=scope_trading_day((session,)),
+        partial="emit",
+    )
+
+    for prefix_size in range(1, len(times)):
+        prefix = expression.evaluate(ctx=_context(
+            times[:prefix_size], CLOSE=values[:prefix_size],
+        ))
+        assert prefix.empty
+
+    batch = expression.evaluate(ctx=_context(times, CLOSE=values))
+    assert list(batch.index) == [times[-1]]
+    assert batch.iloc[-1, 0] == values[-1]
+
+    executor = expression.compile_incremental(
+        factor_alias="daily_close_signal",
+        products=("A",),
+        source_freq=DataFreq.MIN1,
+        session_calendar=SimpleNamespace(sessions=(session,), timezone=None),
+        execution_mode="live",
+    )
+    streamed = []
+    for timestamp, value in zip(times, values, strict=True):
+        executor.on_bar(timestamp, {"A": {DataColumn.CLOSE.name: value}})
+        streamed.append(executor.on_signal(timestamp)["A"])
+    np.testing.assert_equal(streamed, [np.nan, np.nan, np.nan, np.nan, values[-1]])
