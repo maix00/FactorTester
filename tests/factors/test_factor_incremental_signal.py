@@ -165,19 +165,34 @@ def test_trade_research_signal_align_options_stay_causal_in_rust_modes(
         ))
 
     complete = batch(values)
-    executor = expression.compile_incremental(
-        factor_alias="signal_align_options",
-        products=("P1",),
-        source_freq=DataFreq.MIN1,
-        execution_mode="live",
-    )
-    stream = []
-    for timestamp, value in zip(times, values, strict=True):
-        executor.on_bar(timestamp, {"P1": {DataColumn.CLOSE.name: value}})
-        stream.append(executor.on_signal(timestamp)["P1"])
-
     batch_asof = complete["P1"].reindex(times, method="ffill").to_numpy()
-    np.testing.assert_equal(np.asarray(stream), batch_asof)
+    def replay(samples, execution_mode):
+        executor = expression.compile_incremental(
+            factor_alias="signal_align_options",
+            products=("P1",),
+            source_freq=DataFreq.MIN1,
+            execution_mode=execution_mode,
+        )
+        output = []
+        for timestamp, value in zip(times, samples, strict=True):
+            executor.on_bar(timestamp, {"P1": {DataColumn.CLOSE.name: value}})
+            output.append(executor.on_signal(timestamp)["P1"])
+        return np.asarray(output)
+
+    changed_future = [*values[:3], 1_000_000.0, 1_000_001.0, 1_000_002.0]
+    streamed_modes = {}
+    for execution_mode in ("backtest", "live"):
+        stream = replay(values, execution_mode)
+        streamed_modes[execution_mode] = stream
+        np.testing.assert_equal(stream, batch_asof)
+        changed_stream = replay(changed_future, execution_mode)
+        np.testing.assert_equal(
+            stream[:3], changed_stream[:3],
+            err_msg=f"future bars changed {execution_mode} signal output",
+        )
+    np.testing.assert_equal(
+        streamed_modes["backtest"], streamed_modes["live"],
+    )
 
     for prefix_size in range(1, len(times) + 1):
         cutoff = times[prefix_size - 1]
@@ -185,14 +200,23 @@ def test_trade_research_signal_align_options_stay_causal_in_rust_modes(
         expected_prefix = complete.loc[complete.index <= cutoff]
         pd.testing.assert_frame_equal(prefix, expected_prefix)
 
-        changed_future = [
+        prefix_with_changed_future = [
             *values[:prefix_size],
             *[1_000_000.0 + i for i in range(len(times) - prefix_size)],
         ]
-        perturbed = batch(changed_future)
+        perturbed = batch(prefix_with_changed_future)
         pd.testing.assert_frame_equal(
             perturbed.loc[perturbed.index <= cutoff], expected_prefix,
         )
+        for execution_mode, stream in streamed_modes.items():
+            changed_stream = replay(prefix_with_changed_future, execution_mode)
+            np.testing.assert_equal(
+                stream[:prefix_size], changed_stream[:prefix_size],
+                err_msg=(
+                    f"future bars changed {execution_mode} output at prefix "
+                    f"{prefix_size}"
+                ),
+            )
 
 def test_incremental_nested_signal_align_resets_cadence_at_session_gap():
     expr = SignalAlign(
