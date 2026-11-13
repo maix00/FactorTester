@@ -29,6 +29,12 @@ def test_external_backtest_framework_bootstrap_and_environments_are_retired() ->
     )
 
 
+def test_old_factor_operator_package_and_manager_frontend_are_retired() -> None:
+    assert find_spec("tools.factors.expr") is None
+    assert find_spec("tools.factors.operators") is None
+    assert not (ROOT / "server" / "manager" / "web").exists()
+
+
 def test_nautilus_catalog_replay_has_no_legacy_runner_import_path() -> None:
     assert find_spec("server.services.nautilus_bridge.backtest_runner") is None
     assert find_spec("server.services.nautilus_bridge.replay.catalog_replay") is not None
