@@ -3,13 +3,16 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import pytest
-
-from tools.data.types import DataColumn, DataFreq
 from alpha.factor import (
     CANDIDATE,
     CURRENT,
 )
+
+from tools.data.types import DataColumn, DataFreq
 from tools.factors.adapters.alpha.columns import CLOSE
+from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.rolling.op import HostRollingOp
 from tools.factors.authoring import (
     ColumnRef,
     ConstExpr,
@@ -28,9 +31,9 @@ from tools.factors.authoring import (
     term_slope_segment,
     term_spread,
 )
-from tools.factors.adapters.alpha.expression import EvaluateContext
-from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
-from tools.factors.adapters.alpha.rolling.op import HostRollingOp
+from tools.factors.evaluation.incremental import (
+    UnsupportedStreamingFactor,
+)
 from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.parameters import WindowParam
 from tools.products.AdjustableTermStructure import (
@@ -43,9 +46,6 @@ from tools.products.AdjustableTermStructure import (
     AdjustableProductMixin,
 )
 from tools.products.categories.Category import Category
-from tools.factors.evaluation.incremental import (
-    UnsupportedStreamingFactor,
-)
 
 
 def test_factor_expr_compile_incremental_returns_run_scoped_executor():
@@ -177,7 +177,8 @@ def test_clock_anchored_signal_batch_and_live_modes_stay_causal(
 def test_trade_research_signal_align_options_stay_causal_in_rust_modes(
     scope_anchor, basepoint, include_current, partial,
 ):
-    from alpha.factor import TradingSession, scope_session as alpha_scope_session
+    from alpha.factor import TradingSession
+    from alpha.factor import scope_session as alpha_scope_session
 
     times = pd.date_range("2026-01-05 09:30", periods=6, freq="min")
     values = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
@@ -235,14 +236,69 @@ def test_trade_research_signal_align_options_stay_causal_in_rust_modes(
         )
 
 
+def test_daily_signal_align_waits_for_frozen_scope_close_in_batch_and_incremental_modes():
+    from types import SimpleNamespace
+
+    from alpha.factor import TradingSession, scope_trading_day
+
+    times = pd.date_range("2026-01-05 09:30", periods=5, freq="min")
+    values = [10.0, 20.0, 30.0, 40.0, 50.0]
+    session = TradingSession(times[0].value, times[-1].value, "2026-01-05")
+    expression = SignalAlign(
+        ColumnRef(DataColumn.CLOSE),
+        "1D",
+        scope=scope_trading_day((session,)),
+        partial="emit",
+    )
+
+    for prefix_size in range(1, len(times)):
+        prefix = expression.evaluate(ctx=EvaluateContext(
+            products=("P1",),
+            freq=DataFreq.MIN1,
+            preloaded={
+                "P1": pd.DataFrame(
+                    {DataColumn.CLOSE.name: values[:prefix_size]},
+                    index=times[:prefix_size],
+                ),
+            },
+        ))
+        assert prefix.empty
+
+    batch = expression.evaluate(ctx=EvaluateContext(
+        products=("P1",),
+        freq=DataFreq.MIN1,
+        preloaded={
+            "P1": pd.DataFrame(
+                {DataColumn.CLOSE.name: values}, index=times,
+            ),
+        },
+    ))
+    assert list(batch.index) == [times[-1]]
+    assert batch.iloc[-1, 0] == values[-1]
+
+    executor = expression.compile_incremental(
+        factor_alias="daily_close_signal",
+        products=("P1",),
+        source_freq=DataFreq.MIN1,
+        session_calendar=SimpleNamespace(sessions=(session,), timezone=None),
+        execution_mode="live",
+    )
+    streamed = []
+    for timestamp, value in zip(times, values, strict=True):
+        executor.on_bar(timestamp, {"P1": {DataColumn.CLOSE.name: value}})
+        streamed.append(executor.on_signal(timestamp)["P1"])
+    np.testing.assert_equal(streamed, [np.nan, np.nan, np.nan, np.nan, values[-1]])
+
+
 def test_factor_incremental_forwards_calendar_and_realtime_mode():
     from datetime import date
     from types import SimpleNamespace
 
     from alpha.factor import TradingSession
-    from tools.factors.Factors import Factor
+
     from tools.data.types import DataColumnRef
     from tools.factors.evaluation.alpha_incremental import UnsupportedByAlphaPlan
+    from tools.factors.Factors import Factor
 
     timezone = "Asia/Shanghai"
     start = pd.Timestamp("2026-01-05 09:30", tz=timezone).tz_convert("UTC")
