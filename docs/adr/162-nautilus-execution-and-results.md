@@ -849,3 +849,11 @@ p50/p95 为 2.385/3.076 秒，预计算为 3.031/3.614 秒；最慢案例分别�
 均未超过 512 MiB 临时产物与 3 GiB RSS 预算，临时目录在退出后删除。OS page cache
 未控制。该矩阵使用诊断因子、账户及费用配置，不是原 Manager T/TL Job 的冻结配置或
 历史收益/账本复现；原 Job 逐层差分仍未验收。
+
+### 2026-11-13：移除外部回测框架环境引导
+
+旧执行器目录退役后，仓库仍保留一个可执行脚本 `scripts/setup_backtest_envs.py`，用于
+分别创建 Backtrader、Qlib 与 Zipline 的 Conda 环境；这会让开发者误以为这些框架仍是
+受支持的回测路径。脚本和对应的 `environments/{backtrader,qlib,zipline}.yml` 清单已移除。
+`tests/server/test_backtest_retirement.py` 覆盖这些入口不再存在。此清理只移除未使用的
+环境引导代码，不改变 Nautilus 执行路径，也不代表原历史 T/TL Job 的逐层差分验收已经完成。
