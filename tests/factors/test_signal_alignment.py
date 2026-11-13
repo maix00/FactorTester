@@ -147,3 +147,92 @@ def test_daily_signal_align_waits_for_frozen_scope_close_in_batch_and_incrementa
         executor.on_bar(timestamp, {"A": {DataColumn.CLOSE.name: value}})
         streamed.append(executor.on_signal(timestamp)["A"])
     np.testing.assert_equal(streamed, [np.nan, np.nan, np.nan, np.nan, values[-1]])
+
+
+def test_daily_basepoint_signal_align_matches_incremental_rust_without_lookahead():
+    from datetime import date
+    from types import SimpleNamespace
+
+    from alpha.factor import TradingSession, scope_trading_day
+
+    timezone = "Asia/Shanghai"
+    times = pd.date_range(
+        "2026-01-05 09:30", periods=6, freq="min", tz=timezone,
+    )
+    session = TradingSession(
+        times[0].tz_convert("UTC").value,
+        times[-1].tz_convert("UTC").value,
+        date(2026, 1, 5),
+    )
+    calendar = SimpleNamespace(sessions=(session,), timezone=timezone)
+    values = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
+
+    def make_expression(basepoint, include_current, partial):
+        return SignalAlign(
+            ColumnRef(DataColumn.CLOSE),
+            "1D",
+            scope=scope_trading_day((session,)),
+            daily_basepoint="09:32:00",
+            basepoint=basepoint,
+            include_current=include_current,
+            partial=partial,
+        )
+
+    for basepoint in ("first", "last"):
+        for include_current in (True, False):
+            for partial in ("drop", "emit"):
+                expression = make_expression(basepoint, include_current, partial)
+
+                def batch(sample_values, expr=expression):
+                    return expr.evaluate(ctx=EvaluateContext(
+                        products=("A",),
+                        freq=DataFreq.MIN1,
+                        preloaded={
+                            "A": pd.DataFrame(
+                                {DataColumn.CLOSE.name: sample_values},
+                                index=times[:len(sample_values)],
+                            ),
+                        },
+                    ))
+
+                def replay(sample_values, execution_mode, expr=expression):
+                    executor = expr.compile_incremental(
+                        factor_alias="daily_basepoint_signal",
+                        products=("A",),
+                        source_freq=DataFreq.MIN1,
+                        session_calendar=calendar,
+                        execution_mode=execution_mode,
+                    )
+                    output = []
+                    for timestamp, value in zip(times, sample_values, strict=True):
+                        executor.on_bar(timestamp, {"A": {"CLOSE": value}})
+                        output.append(executor.on_signal(timestamp)["A"])
+                    return np.asarray(output)
+
+                complete = batch(values)
+                expected = complete["A"].reindex(times, method="ffill").to_numpy()
+                backtest = replay(values, "backtest")
+                live = replay(values, "live")
+                np.testing.assert_equal(backtest, expected)
+                np.testing.assert_equal(live, expected)
+
+                for prefix_size in range(1, len(times)):
+                    cutoff = times[prefix_size - 1]
+                    expected_prefix = complete.loc[complete.index <= cutoff]
+                    changed_future = [
+                        *values[:prefix_size],
+                        *[
+                            1_000_000.0 + index
+                            for index in range(len(times) - prefix_size)
+                        ],
+                    ]
+                    changed_batch = batch(changed_future)
+                    pd.testing.assert_frame_equal(
+                        changed_batch.loc[changed_batch.index <= cutoff],
+                        expected_prefix,
+                    )
+                    for mode, stream in (("backtest", backtest), ("live", live)):
+                        np.testing.assert_equal(
+                            stream[:prefix_size], replay(changed_future, mode)[:prefix_size],
+                            err_msg=f"future bars changed {mode} daily output at {cutoff}",
+                        )
