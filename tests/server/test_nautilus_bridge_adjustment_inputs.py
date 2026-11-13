@@ -13,6 +13,9 @@ from alpha.factor import (
 from server.services.nautilus_bridge.replay.factor_planning import (
     build_adjustment_ratio_overrides,
 )
+from server.services.nautilus_bridge.replay.factor_planning.adjustment_inputs import (
+    _matches_signal_product,
+)
 from server.services.nautilus_bridge.replay.factor_planning import (
     _required_adjustment_data_columns, _required_adjustment_input_plans,
     _required_adjustment_operators,
@@ -26,6 +29,40 @@ SOURCE_PRODUCT = "Product/Futures/CNFutures/_products/T.CFE"
 OLD = "CFFEX|F|T|2403"
 NEW = "CFFEX|F|T|2406"
 ROLL_NS = int(datetime(2024, 1, 4, 7, tzinfo=timezone.utc).timestamp() * 1e9)
+
+
+def test_adjustment_source_matching_keeps_continuous_series_variants_distinct():
+    primary = SimpleNamespace(
+        product_ref="signal-bundle/T.CFE/primary",
+        series_ref=PRODUCT + "::primary_adjusted",
+        source_product_ref=SOURCE_PRODUCT,
+    )
+    secondary = SimpleNamespace(
+        product_ref="signal-bundle/T.CFE/secondary",
+        series_ref=PRODUCT + "::secondary_adjusted",
+        source_product_ref=SOURCE_PRODUCT,
+    )
+    primary_column = {
+        "product_ref": PRODUCT,
+        "series_ref": primary.series_ref,
+    }
+    secondary_column = {
+        "product_ref": PRODUCT,
+        "series_ref": secondary.series_ref,
+    }
+    shared_listed_product_column = {
+        "product_ref": SOURCE_PRODUCT,
+        "series_ref": None,
+    }
+
+    assert _matches_signal_product(primary_column, primary)
+    assert not _matches_signal_product(primary_column, secondary)
+    assert not _matches_signal_product(secondary_column, primary)
+    assert _matches_signal_product(secondary_column, secondary)
+    # An unqualified listed-contract source can intentionally feed both
+    # continuous variants of the same source product.
+    assert _matches_signal_product(shared_listed_product_column, primary)
+    assert _matches_signal_product(shared_listed_product_column, secondary)
 
 
 def _ref(*, bundle: str, node: str, install: str) -> DataColumnRef:

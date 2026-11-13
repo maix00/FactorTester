@@ -19,21 +19,24 @@ def _canonical(value) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def _source_product(value: object) -> str:
-    return str(value or "").removeprefix("product:").split("::", 1)[0]
+def _canonical_product_ref(value: object) -> str:
+    return str(value or "").removeprefix("product:")
 
 
 def _matches_signal_product(reference: dict, signal_ref) -> bool:
+    series_ref = _canonical_product_ref(reference.get("series_ref"))
+    if series_ref:
+        # A typed continuous-series reference is an exact identity. Stripping
+        # its ``::variant`` suffix merges distinct factor-axis products.
+        return series_ref == _canonical_product_ref(
+            getattr(signal_ref, "series_ref", ""),
+        )
+    product_ref = _canonical_product_ref(reference.get("product_ref"))
     identities = {
-        _source_product(getattr(signal_ref, "product_ref", "")),
-        _source_product(getattr(signal_ref, "series_ref", "")),
-        _source_product(getattr(signal_ref, "source_product_ref", "")),
+        _canonical_product_ref(getattr(signal_ref, name, ""))
+        for name in ("product_ref", "series_ref", "source_product_ref")
     }
-    candidates = {
-        _source_product(reference.get("product_ref")),
-        _source_product(reference.get("series_ref")),
-    }
-    return bool((identities - {""}) & (candidates - {""}))
+    return bool(product_ref and product_ref in identities)
 
 
 def _input_key(reference: dict) -> str:
@@ -145,7 +148,7 @@ def _load_panel(reader, reference, *, contract_uids, start, end, remaining_rows)
     }
 
 
-def _evaluate_plan(definition, contract_uid, asof, panels, native_refs, product_ref):
+def _evaluate_plan(definition, contract_uid, asof, panels, native_refs, signal_ref):
     import numpy as np
     from alpha.factor.operators.adjustment import evaluate_adjustment_factor_plan
 
@@ -162,7 +165,7 @@ def _evaluate_plan(definition, contract_uid, asof, panels, native_refs, product_
             keys.append(_input_key(reference))
             continue
         matches = [item for item in native_refs
-                   if _source_product(item.get("product_ref")) == _source_product(product_ref)
+                   if _matches_signal_product(item, signal_ref)
                    and item.get("column") == str(name).upper()]
         if len(matches) != 1:
             raise ValueError(
@@ -431,7 +434,7 @@ def build_adjustment_ratio_overrides(
                         if value is None:
                             value = _evaluate_plan(
                                 definition, uid, asof_day, panels, native_refs,
-                                signal_ref.series_ref,
+                                signal_ref,
                             )
                             evaluation_cache[plan_key] = value
                             rust_evaluations += 1
