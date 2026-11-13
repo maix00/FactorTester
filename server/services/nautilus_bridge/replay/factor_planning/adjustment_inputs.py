@@ -1,13 +1,13 @@
 """Bounded roll-input gathering; all composite factor math runs in Alpha Rust."""
 from __future__ import annotations
 
-from bisect import bisect_right
-from datetime import date, datetime, time as datetime_time, timedelta
-from decimal import Decimal
 import json
 import time
+from bisect import bisect_right
+from datetime import date, datetime, timedelta
+from datetime import time as datetime_time
+from decimal import Decimal
 from zoneinfo import ZoneInfo
-
 
 _MAX_TOTAL_ROWS = 100_000
 _MAX_REFS = 128
@@ -65,52 +65,34 @@ def _previous_value(panel: dict, contract_uid: str, asof: date) -> str:
 
 
 def _history_rows(plan: dict) -> int:
-    nodes = plan.get("nodes")
-    outputs = plan.get("outputs")
-    if not isinstance(nodes, list) or not isinstance(outputs, list) or len(outputs) != 1:
+    if (not isinstance(plan, dict) or not isinstance(plan.get("nodes"), list)
+            or not isinstance(plan.get("outputs"), list)
+            or len(plan["outputs"]) != 1):
         raise ValueError("adjustment ratio plan has an invalid node/output shape")
-    history: list[int] = []
-    for node in nodes:
-        if not isinstance(node, dict):
-            raise ValueError("adjustment ratio plan contains an invalid node")
-        kind = node.get("kind")
-        if kind in {"column", "const", "term", "product", "category", "bar_count"}:
-            required = 1
-        else:
-            fields = (
-                ("child",) if kind in {"rolling", "scope", "shift", "signal"}
-                else ("left", "right") if kind == "rolling_pair"
-                else ("child", *tuple(node.get("dependencies") or ()))
-                if kind == "search" else ()
-            )
-            child_history = max((
-                history[node[field]] for field in fields
-                if type(node.get(field)) is int
-            ), default=1)
-            if kind in {"rolling", "rolling_pair"}:
-                required = child_history + max(0, int(node.get("window", 1)) - 1)
-            elif kind == "shift":
-                required = child_history + max(0, int(node.get("periods", 0)))
-            elif kind == "scope":
-                required = child_history + max(0, int(node.get("count", 0)) - 1)
-            elif kind == "search":
-                required = child_history + max(0, int(node.get("lookback") or 1) - 1)
-            elif kind == "signal":
-                required = child_history
-            else:
-                child_indices = [
-                    value for key, value in node.items()
-                    if key in {"child", "left", "right", "condition", "when_true", "when_false"}
-                    and type(value) is int
-                ]
-                required = max((history[index] for index in child_indices), default=1)
-        if required > _MAX_TOTAL_ROWS:
-            raise ValueError("adjustment ratio plan history exceeds the 100000 row limit")
-        history.append(max(1, required))
-    output = outputs[0]
-    if type(output) is not int or not 0 <= output < len(history):
-        raise ValueError("adjustment ratio plan references an unknown output node")
-    return history[output]
+    from alpha.factor.warmup import warmup_requirements
+
+    combined = warmup_requirements(plan).get("combined")
+    if not isinstance(combined, dict):
+        raise TypeError("Alpha did not return adjustment input history requirements")
+    blockers = tuple(combined.get("blockers") or ())
+    if blockers:
+        raise ValueError(
+            "adjustment ratio plan history is unresolved in Alpha: "
+            + ", ".join(str(value) for value in blockers)
+        )
+
+    # Adjustment panels are keyed by trading day. Convert Alpha's native
+    # history units to a conservative daily-row bound; the caller expands it
+    # to calendar days before making the bounded Manager read.
+    source_bars = int(combined.get("source_bars") or 0)
+    trading_days = int(combined.get("trading_days") or 0)
+    full_partitions = int(combined.get("full_partitions") or 0)
+    elapsed_ns = int(combined.get("elapsed_ns") or 0)
+    elapsed_days = (elapsed_ns + 86_400_000_000_000 - 1) // 86_400_000_000_000
+    required = 1 + source_bars + trading_days + full_partitions + elapsed_days
+    if required > _MAX_TOTAL_ROWS:
+        raise ValueError("adjustment ratio plan history exceeds the 100000 row limit")
+    return max(1, required)
 
 
 def _load_panel(reader, reference, *, contract_uids, start, end, remaining_rows):

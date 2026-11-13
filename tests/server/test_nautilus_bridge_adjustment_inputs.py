@@ -1,27 +1,30 @@
 from __future__ import annotations
 
+import json
 from dataclasses import asdict, replace
 from datetime import date, datetime, timezone
-import json
 from pathlib import Path
 from types import SimpleNamespace
 
 from alpha.factor import (
-    ColumnRef as AlphaColumnRef, ContinuousAdjustmentOperator, adjust_column,
+    ColumnRef as AlphaColumnRef,
+)
+from alpha.factor import (
+    ContinuousAdjustmentOperator,
+    adjust_column,
 )
 
 from server.services.nautilus_bridge.replay.factor_planning import (
+    _required_adjustment_data_columns,
+    _required_adjustment_input_plans,
+    _required_adjustment_operators,
     build_adjustment_ratio_overrides,
 )
 from server.services.nautilus_bridge.replay.factor_planning.adjustment_inputs import (
+    _history_rows,
     _matches_signal_product,
 )
-from server.services.nautilus_bridge.replay.factor_planning import (
-    _required_adjustment_data_columns, _required_adjustment_input_plans,
-    _required_adjustment_operators,
-)
 from tools.data.types import DataColumn, DataColumnRef
-
 
 PRODUCT = "Product/Futures/ContinuousSeries/_products/T.CFE"
 SERIES = PRODUCT + "::primary_raw"
@@ -29,6 +32,34 @@ SOURCE_PRODUCT = "Product/Futures/CNFutures/_products/T.CFE"
 OLD = "CFFEX|F|T|2403"
 NEW = "CFFEX|F|T|2406"
 ROLL_NS = int(datetime(2024, 1, 4, 7, tzinfo=timezone.utc).timestamp() * 1e9)
+
+
+def test_adjustment_history_uses_alpha_plan_warmup_for_daily_inputs():
+    session_plan = {
+        "nodes": [
+            {"kind": "column", "index": 0},
+            {
+                "kind": "session_rolling", "child": 0,
+                "lookback_sessions": 7, "sessions": [[0, 1, 1]],
+                "op": "mean", "min_periods": 1,
+            },
+        ],
+        "outputs": [1],
+    }
+    serial_plan = {
+        "nodes": [
+            {"kind": "column", "index": 0},
+            {"kind": "shift", "child": 0, "periods": 2},
+            {
+                "kind": "rolling", "child": 1, "window": 20,
+                "op": "mean", "min_periods": 1,
+            },
+        ],
+        "outputs": [2],
+    }
+
+    assert _history_rows(session_plan) == 8
+    assert _history_rows(serial_plan) == 22
 
 
 def test_adjustment_source_matching_keeps_continuous_series_variants_distinct():
@@ -301,9 +332,8 @@ def test_shared_physical_adjustment_panels_are_loaded_once_for_series_variants(
 def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
     tmp_path: Path, monkeypatch,
 ):
-    from traderesearch_data.nautilus import CatalogSet, SignalCatalogRef
-
     from server.services.nautilus_bridge.replay import run_spec as bridge
+    from traderesearch_data.nautilus import CatalogSet, SignalCatalogRef
 
     numerator = _ref(bundle="BundleA", node="node-a", install="install-a")
     denominator = _ref(bundle="BundleB", node="node-b", install="install-b")
@@ -464,6 +494,7 @@ def test_native_ratio_selector_stages_only_selected_source_columns(tmp_path: Pat
 
 def test_alpha_adjusted_price_freezes_alpha_owned_roll_operator():
     from alpha.factor import ColumnRef, ContinuousAdjustmentOperator, adjust_column
+
     from tools.data.types import DataColumn
 
     close = ColumnRef(DataColumn.CLOSE)
