@@ -18,12 +18,12 @@ rule.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
-from typing import Any, Iterable
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Any
 
 import pandas as pd
-
 
 SCHEMA_VERSION = "temporal-support-v1"
 _UNKNOWN = object()
@@ -126,7 +126,7 @@ class TemporalSupport:
         holding_support_source: str = "unknown",
         decay_support_source: str = "unknown",
         notes: Iterable[str] = (),
-    ) -> "TemporalSupport":
+    ) -> TemporalSupport:
         values = {
             "factor_input_support": factor_input_support_seconds,
             "signal_interval": signal_interval_seconds,
@@ -174,7 +174,7 @@ class TemporalSupport:
         interval = self.signal_interval_seconds
         if overlap is None or interval is None or interval <= 0:
             return None
-        return max(0, int(math.ceil(overlap / interval)) - 1)
+        return max(0, math.ceil(overlap / interval) - 1)
 
     @property
     def overlap_support_components_seconds(self) -> dict[str, float | None]:
@@ -232,111 +232,82 @@ def _factor_expression(factor: Any) -> Any | None:
     for attr in ("_source_expr", "_func_expr", "_expr", "expression"):
         try:
             expression = getattr(factor, attr, None)
-        except Exception:
+        except (AttributeError, TypeError, ValueError):
             expression = None
         if expression is not None:
             return expression
     return factor
 
 
-def _operands(expr: Any) -> tuple[Any, ...]:
-    from alpha.factor import expression_children
-
-    return expression_children(expr)
-
-
 def _window_seconds(value: Any, source_freq: Any | None) -> float | None:
-    return _as_seconds(value, source_freq=source_freq)
-
-
-def _infer_expression(expr: Any, source_freq: Any | None, seen: set[int]) -> TemporalInference:
-    if expr is None:
-        return TemporalInference(None, False, "unknown", ("missing expression",))
-    expr_id = id(expr)
-    if expr_id in seen:
-        return TemporalInference(None, False, "unknown", ("expression cycle",))
-    seen.add(expr_id)
-
-    cls_name = type(expr).__name__
-    if cls_name in {"ParamRef", "Parameter", "WindowParam", "FactorParam"}:
-        return TemporalInference(None, False, "unknown", (f"unresolved {cls_name}",))
-
-    raw_operands = _operands(expr)
-    if cls_name == "HostRollingOp":
-        window = _window_seconds(getattr(expr, "window", None), source_freq)
-        if window is None:
-            return TemporalInference(None, False, "unknown", ("rolling window is not concrete",))
-        data_start = int(getattr(expr, "_data_start", 1))
-        n_data = int(getattr(expr, "_n_data", max(0, len(raw_operands) - data_start)))
-        children = raw_operands[data_start:data_start + n_data]
-        child_results = [_infer_expression(child, source_freq, seen.copy()) for child in children]
-        if any(not result.known for result in child_results):
-            notes = [note for result in child_results for note in result.notes]
-            return TemporalInference(None, False, "unknown", tuple(notes))
-        child_support = max((result.seconds or 0.0 for result in child_results), default=0.0)
-        return TemporalInference(window + child_support, True, "expression:rolling", ())
-
-    if cls_name == "RollingBuilderAdapter":
-        window = _window_seconds(getattr(expr, "_window", None), source_freq)
-        if window is None:
-            return TemporalInference(None, False, "unknown", ("rolling window is not concrete",))
-        child = _infer_expression(getattr(expr, "_data", None), source_freq, seen.copy())
-        if not child.known:
-            return child
-        return TemporalInference(window + (child.seconds or 0.0), True, "expression:rolling", child.notes)
-
-    if cls_name == "ShiftOp":
-        periods_value = getattr(getattr(expr, "periods", None), "value", getattr(expr, "periods", None))
-        periods = _window_seconds(periods_value, source_freq)
-        if periods is None:
-            return TemporalInference(None, False, "unknown", ("shift periods are not concrete",))
-        child = _infer_expression(getattr(expr, "operand", None), source_freq, seen.copy())
-        if not child.known:
-            return child
-        return TemporalInference(periods + (child.seconds or 0.0), True, "expression:shift", child.notes)
-
-    # A leaf such as ColumnRef or ConstExpr has no historical support.  A
-    # normal composite node takes the maximum support of parallel branches.
-    if not raw_operands:
-        return TemporalInference(0.0, True, "expression:leaf", ())
-    child_results = [_infer_expression(child, source_freq, seen.copy()) for child in raw_operands]
-    if any(not result.known for result in child_results):
-        notes = [note for result in child_results for note in result.notes]
-        return TemporalInference(None, False, "unknown", tuple(notes))
-    return TemporalInference(
-        max((result.seconds or 0.0 for result in child_results), default=0.0),
-        True,
-        "expression:parallel",
-        tuple(note for result in child_results for note in result.notes),
-    )
+    """Resolve Alpha window values into signed seconds using host frequency."""
+    if value is None:
+        return None
+    nested = getattr(value, "value", _UNKNOWN)
+    if nested is not _UNKNOWN and nested is not value:
+        value = nested
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        frequency_seconds = _freq_seconds(source_freq)
+        if frequency_seconds is None or not math.isfinite(float(value)):
+            return None
+        return float(value) * frequency_seconds
+    if isinstance(value, pd.Timedelta):
+        seconds = value.total_seconds()
+    else:
+        try:
+            seconds = pd.Timedelta(str(value)).total_seconds()
+        except (TypeError, ValueError):
+            return None
+    return float(seconds) if math.isfinite(float(seconds)) else None
 
 
 def infer_factor_input_support(factor: Any) -> TemporalInference:
-    """Describe factor input support while preserving the native warm-up result.
-
-    The factor-owned history resolver remains the behavior authority.  We call it
-    for the concrete duration and use the structural walk only to distinguish a
-    known zero-history leaf from an unresolved/dynamic window.
-    """
-
-    expression = _factor_expression(factor)
+    """Describe factor history using Alpha's graph semantics and host units."""
     source_freq = getattr(factor, "_source_freq", None)
     if source_freq is None:
         source_freq = getattr(getattr(factor, "family", None), "_source_freq", None)
-    structural = _infer_expression(expression, source_freq, set())
     try:
         from tools.factors.warmup import auto_warmup_window
 
         native = auto_warmup_window(factor)
-    except Exception:
+    except (AttributeError, TypeError, ValueError):
         native = None
     if native is not None:
         seconds = _as_seconds(native)
         if seconds is not None:
-            return TemporalInference(seconds, True, "factors.warmup.auto_warmup_window", structural.notes)
-    if structural.known:
-        return TemporalInference(structural.seconds or 0.0, True, structural.source, structural.notes)
-    return structural
+            return TemporalInference(
+                seconds, True, "alpha.factor.infer_expression_lookback",
+            )
+
+    expression = _factor_expression(factor)
+    if expression is None:
+        return TemporalInference(None, False, "unknown", ("missing expression",))
+    from alpha.factor import FactorExpr, infer_expression_lookback
+
+    if not isinstance(expression, FactorExpr):
+        return TemporalInference(
+            None, False, "unknown", ("factor expression is not Alpha-owned",),
+        )
+    contract = infer_expression_lookback(
+        expression,
+        resolve_window=lambda value: _window_seconds(value, source_freq),
+        zero=0.0,
+        add=lambda left, right: left + right,
+    )
+    if contract.unknown or contract.warmup is None:
+        return TemporalInference(
+            None, False, "unknown", ("Alpha history requirement is unresolved",),
+        )
+    seconds = float(contract.warmup)
+    if not math.isfinite(seconds) or seconds < 0:
+        return TemporalInference(
+            None, False, "unknown", ("Alpha history requirement is invalid",),
+        )
+    return TemporalInference(
+        seconds, True, "alpha.factor.infer_expression_lookback",
+    )
 
 
 def temporal_support_for_factor(
