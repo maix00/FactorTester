@@ -830,3 +830,22 @@ Alpha/Nautilus Job。新页面序列化使用 `evaluation_session_serial`；模�
 `server/modules/single_factor_test/factor_type_analysis.py`；`FactorTypeAnalyzer`、参照因子
 目录和相关性计算仍归计算模块所有。这样 `tools` 不再反向导入服务层，旧因子页面专用的
 `server/modules/factors` 路由包也已退役。
+
+### 2026-11-13：全历史 T/TL 策略矩阵复验
+
+在 macOS 26.5 arm64、Python 3.14.0、NautilusTrader 2.0.0rc8、py-alpha-lib 0.3.1 上，
+重跑 `tests/server/bench_nautilus_real_t_tl_policy_matrix.py` 的完整 61 项矩阵，窗口为
+2024-01-01 至 2026-05-28；输入是本机 LocalCNFutures Bundle 的 T/TL 因果复权 MIN1
+序列各 147,390 根，以及 22 个真实挂牌合约和冻结路由。每种模式各完成 61 次 Engine
+回放、70,401,930 根 Bar；Alpha 因子轨迹、订单、成交均逐案一致，各模式分别生成
+149,417 个订单和 149,281 笔成交，9 类筛选策略都有交易，成交 instrument 均属于冻结的
+物理合约。预计算恰执行 61 次，单案最多 147,390 行、10,317,300 字节。
+
+catalog 暂存用时 31.833 秒；回放累计增量 227.873 秒、预计算 267.338 秒。单案增量
+p50/p95 为 2.385/3.076 秒，预计算为 3.031/3.614 秒；最慢案例分别约 80.8 秒。该矩阵
+的轻量滚动因子下，预计算总耗时高约 17%，因此 `precomputed` 是明确的执行模式选择，
+不是默认更快的承诺。staged catalog 为 11,196,418 字节，临时产物峰值为
+105,315,566 字节，进程峰值 RSS 为 2,866,692,096 字节（约 2,732 MiB / 2.67 GiB）；
+均未超过 512 MiB 临时产物与 3 GiB RSS 预算，临时目录在退出后删除。OS page cache
+未控制。该矩阵使用诊断因子、账户及费用配置，不是原 Manager T/TL Job 的冻结配置或
+历史收益/账本复现；原 Job 逐层差分仍未验收。
