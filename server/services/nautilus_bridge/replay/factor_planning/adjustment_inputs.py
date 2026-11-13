@@ -69,6 +69,9 @@ def _history_rows(plan: dict) -> int:
             or not isinstance(plan.get("outputs"), list)
             or len(plan["outputs"]) != 1):
         raise ValueError("adjustment ratio plan has an invalid node/output shape")
+    output = plan["outputs"][0]
+    if type(output) is not int or not 0 <= output < len(plan["nodes"]):
+        raise ValueError("adjustment ratio plan references an unknown output node")
     from alpha.factor.warmup import warmup_requirements
 
     combined = warmup_requirements(plan).get("combined")

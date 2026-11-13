@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from alpha.factor import (
     ColumnRef as AlphaColumnRef,
 )
@@ -60,6 +61,11 @@ def test_adjustment_history_uses_alpha_plan_warmup_for_daily_inputs():
 
     assert _history_rows(session_plan) == 8
     assert _history_rows(serial_plan) == 22
+
+
+def test_adjustment_history_rejects_unknown_alpha_output_node():
+    with pytest.raises(ValueError, match="unknown output node"):
+        _history_rows({"nodes": [{"kind": "column", "index": 0}], "outputs": [1]})
 
 
 def test_adjustment_source_matching_keeps_continuous_series_variants_distinct():
