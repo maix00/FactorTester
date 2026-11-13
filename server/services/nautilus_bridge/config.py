@@ -1,10 +1,8 @@
-"""Fail-closed execution settings for the NautilusTrader migration.
+"""Fail-closed frozen execution settings for the NautilusTrader bridge.
 
-This is a *frozen intent* compiler, not a second matching engine.  It keeps
-the old fractional-participation policy distinct from NautilusTrader's native
-OHLC Bar-volume allocation and recorded-book liquidity accounting. A caller
-must supply the actual feed kind and adapter capabilities before a new Job
-may use the resulting venue options.
+This is an intent compiler, not a second matching engine. It summarizes the
+native Venue policies and requires the actual feed kind and adapter
+capabilities before a new Job may use them.
 """
 
 from __future__ import annotations
@@ -592,140 +590,6 @@ def parse_nautilus_venue_settings(value: object) -> NautilusVenueSettings:
     return NautilusVenueSettings(weights, remainder)
 
 
-def compile_capacity_plan(
-    settings: Mapping[str, Any], *, feed_kind: FeedKind,
-) -> CapacityPlan:
-    """Validate legacy capacity controls and choose an explicit native policy.
-
-    ``volume_participation`` meant a fixed fraction of the *execution bar's*
-    completed volume, shared among orders in a ledger.  It cannot be inferred
-    from NT's native per-price-level liquidity consumption. ``bar_volume`` is
-    an explicit different model: NT allocates reported OHLC volume across its
-    synthetic open/high/low/close matching legs, and consumption is shared at
-    each leg. An AT_THE_OPEN order can only consume the open-leg allocation;
-    later bar volume is not visible at the open without look-ahead.
-    """
-    if feed_kind not in {"bar", "quote", "trade", "l2", "l3"}:
-        raise UnsupportedExecutionConfig("feed_kind", f"unknown feed kind {feed_kind!r}")
-
-    legacy_mode = str(settings.get("liquidity_mode", "infinite") or "infinite")
-    matching = str(settings.get("matching_model", "auto") or "auto")
-    if legacy_mode == "volume_participation" or matching == "bar_volume_limited":
-        _participation_rate(settings.get("participation_rate", 0.1))
-        raise UnsupportedExecutionConfig(
-            "liquidity_mode",
-            "legacy execution-bar volume participation is not equivalent to "
-            "NautilusTrader recorded-book liquidity consumption; retain the "
-            "legacy run or choose an explicitly documented depth-data policy",
-        )
-    if legacy_mode != "infinite":
-        raise UnsupportedExecutionConfig("liquidity_mode", f"unknown mode {legacy_mode!r}")
-    if matching not in {"auto", "next_bar_full_fill"}:
-        raise UnsupportedExecutionConfig("matching_model", f"unknown model {matching!r}")
-
-    # These are explicit Nautilus policies, never reinterpretations of legacy
-    # defaults. ATO orders only access the open-leg share of a Bar's volume.
-    nt_policy = str(settings.get("nt_capacity_policy", "unconstrained") or "unconstrained")
-    if nt_policy == "bar_volume":
-        if feed_kind != "bar":
-            raise UnsupportedExecutionConfig(
-                "nt_capacity_policy",
-                "bar_volume requires Nautilus OHLC Bar input",
-            )
-        if matching == "next_bar_full_fill":
-            raise UnsupportedExecutionConfig(
-                "matching_model",
-                "next_bar_full_fill conflicts with native Bar-volume-limited fills",
-            )
-        if settings.get("nt_matching_policy") not in (None, "bar_volume"):
-            raise UnsupportedExecutionConfig(
-                "nt_matching_policy",
-                "bar_volume requires the native Bar-volume matching policy",
-            )
-        points = _nonnegative_int(
-            settings.get("nt_price_protection_points", 0), "nt_price_protection_points",
-        )
-        if points:
-            raise UnsupportedExecutionConfig(
-                "nt_price_protection_points",
-                "price protection requires an explicit recorded-depth policy",
-            )
-        venue_settings = parse_nautilus_venue_settings(settings.get("nautilus_venue"))
-        weights = venue_settings.bar_volume_weights_bps
-        remainder = venue_settings.bar_volume_remainder_to
-        return CapacityPlan(
-            kind="bar_volume", feed_kind=feed_kind,
-            liquidity_consumption=True, price_protection_points=0,
-            bar_volume_weights_bps=weights,
-            bar_volume_remainder_to=remainder,
-            assumptions=(
-                (
-                    "Nautilus uses its native OHLC Bar-volume allocation."
-                    if weights is None else
-                    "OHLC Bar volume is split by the frozen integer basis-point weights; each size is rounded down to the instrument increment and the remainder goes to the selected leg."
-                ),
-                "Liquidity consumption shares each leg's size across orders; an AT_THE_OPEN order only sees the open-leg allocation, so later volume is not used at the open.",
-                "This is total Bar-volume allocation, not a configurable participation-rate fraction or opening-auction depth estimate.",
-            ),
-        )
-    venue_settings = parse_nautilus_venue_settings(settings.get("nautilus_venue"))
-    if venue_settings.bar_volume_weights_bps is not None:
-        raise UnsupportedExecutionConfig(
-            "nautilus_venue.bar_volume_weights_bps",
-            "requires nt_capacity_policy=bar_volume",
-        )
-    if nt_policy not in {"unconstrained", "recorded_depth"}:
-        raise UnsupportedExecutionConfig("nt_capacity_policy", f"unknown policy {nt_policy!r}")
-    points = _nonnegative_int(
-        settings.get("nt_price_protection_points", 0), "nt_price_protection_points",
-    )
-
-    if nt_policy == "recorded_depth":
-        if feed_kind not in {"l2", "l3"}:
-            raise UnsupportedExecutionConfig(
-                "nt_capacity_policy",
-                "recorded-depth capacity requires real L2/L3 size; bar, quote, "
-                "and trade feeds do not prove book depth or queue priority",
-            )
-        if matching == "next_bar_full_fill":
-            raise UnsupportedExecutionConfig(
-                "matching_model",
-                "next_bar_full_fill conflicts with recorded-depth partial fills",
-            )
-        if settings.get("nt_matching_policy") != "recorded_book":
-            raise UnsupportedExecutionConfig(
-                "nt_matching_policy",
-                "must explicitly select recorded_book; legacy auto means next-bar full fill",
-            )
-        return CapacityPlan(
-            kind="recorded_depth", feed_kind=feed_kind,
-            liquidity_consumption=True, price_protection_points=points,
-            bar_volume_weights_bps=None, bar_volume_remainder_to="close",
-            assumptions=(
-                "Historical book levels stay immutable; NT tracks simulated consumed size per level until fresh depth arrives.",
-                "Observed displayed size is not queue priority or a fixed participation rate.",
-            ),
-        )
-
-    if points:
-        raise UnsupportedExecutionConfig(
-            "nt_price_protection_points",
-            "price protection requires an explicit recorded-depth policy",
-        )
-    if settings.get("nt_matching_policy") not in (None, "unconstrained"):
-        raise UnsupportedExecutionConfig(
-            "nt_matching_policy", "recorded_book requires the recorded-depth policy",
-        )
-    return CapacityPlan(
-        kind="unconstrained", feed_kind=feed_kind,
-        liquidity_consumption=False, price_protection_points=0,
-        bar_volume_weights_bps=None, bar_volume_remainder_to="close",
-        assumptions=(
-            "No participation cap is applied. NT's own fill-price and residual rules still apply.",
-        ),
-    )
-
-
 @dataclass(frozen=True, slots=True)
 class FrozenExecutionPlan:
     """Minimal immutable run contract before NT objects are constructed.
@@ -1285,18 +1149,6 @@ def _nonnegative_decimal(value: object, field: str) -> Decimal:
     if not amount.is_finite() or amount < 0:
         raise UnsupportedExecutionConfig(field, "must be a finite nonnegative number")
     return amount
-
-
-def _participation_rate(value: object) -> Decimal:
-    if isinstance(value, bool):
-        raise UnsupportedExecutionConfig("participation_rate", "must be between 0 and 1")
-    try:
-        rate = Decimal(str(value))
-    except (InvalidOperation, ValueError) as exc:
-        raise UnsupportedExecutionConfig("participation_rate", "must be between 0 and 1") from exc
-    if not rate.is_finite() or rate <= 0 or rate > 1:
-        raise UnsupportedExecutionConfig("participation_rate", "must be in (0, 1]")
-    return rate
 
 
 def _daily_mark_to_market_request(value: object) -> Literal["auto", "enabled", "disabled"]:

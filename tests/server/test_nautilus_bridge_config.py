@@ -6,86 +6,27 @@ import pytest
 
 from server.services.nautilus_bridge.config import (
     UnsupportedExecutionConfig,
-    compile_capacity_plan,
     compile_frozen_execution_plan,
     freeze_instrument_execution_policy,
     parse_frozen_instrument_execution_policy,
     resolve_instrument_execution_settings,
 )
-
-
-@pytest.mark.parametrize("feed", ["bar", "quote", "trade", "l2", "l3"])
-def test_legacy_bar_participation_never_maps_to_nt_consumption(feed):
-    with pytest.raises(UnsupportedExecutionConfig, match="not equivalent"):
-        compile_capacity_plan(
-            {"liquidity_mode": "volume_participation", "participation_rate": 0.25},
-            feed_kind=feed,
-        )
-
-
-def test_nt_recorded_depth_requires_real_l2_or_l3():
-    with pytest.raises(UnsupportedExecutionConfig, match="requires real L2/L3"):
-        compile_capacity_plan(
-            {"nt_capacity_policy": "recorded_depth"}, feed_kind="bar",
-        )
-    for feed in ("l2", "l3"):
-        plan = compile_capacity_plan(
-            {"nt_capacity_policy": "recorded_depth", "nt_matching_policy": "recorded_book",
-             "nt_price_protection_points": 4},
-            feed_kind=feed,
-        )
-        assert plan.venue_options() == {
-            "liquidity_consumption": True,
-            "price_protection_points": 4,
-        }
-        assert plan.manifest()["feed_kind"] == feed
-
-
-def test_nt_bar_volume_uses_native_bar_allocation_and_shares_open_capacity():
-    plan = compile_capacity_plan(
-        {"nt_capacity_policy": "bar_volume", "nt_matching_policy": "bar_volume"},
-        feed_kind="bar",
-    )
-    assert plan.kind == "bar_volume"
-    assert plan.venue_options() == {
-        "liquidity_consumption": True,
-        "price_protection_points": 0,
-    }
-    assert "native OHLC Bar-volume allocation" in plan.assumptions[0]
-    assert "only sees the open-leg allocation" in plan.assumptions[1]
-
-
-def test_custom_ohlc_volume_split_is_frozen_and_forwarded_to_nautilus():
-    plan = compile_capacity_plan(
-        {
-            "nt_capacity_policy": "bar_volume",
-            "nautilus_venue": {
-                "bar_volume_weights_bps": [10_000, 0, 0, 0],
-                "bar_volume_remainder_to": "close",
-            },
-        },
-        feed_kind="bar",
-    )
-    assert plan.venue_options() == {
-        "liquidity_consumption": True,
-        "price_protection_points": 0,
-        "bar_volume_weights_bps": [10_000, 0, 0, 0],
-        "bar_volume_remainder_to": "close",
-    }
-    assert plan.manifest()["ohlc_volume_allocation"] == {
-        "bar_volume_weights_bps": [10_000, 0, 0, 0],
-        "bar_volume_remainder_to": "close",
-    }
+from server.services.nautilus_bridge.native_configuration import freeze_native_venue_config
 
 
 def test_frozen_runspec_uses_nautilus_venue_parameter_names():
     plan = compile_frozen_execution_plan(
         _minimal_frozen(
-            nt_capacity_policy="bar_volume",
-            nautilus_venue={
-                "bar_volume_weights_bps": [0, 0, 0, 10_000],
-                "bar_volume_remainder_to": "open",
-            },
+            venues=[{
+                "name": "CFFEX", "account_type": "MARGIN", "oms_type": "NETTING",
+                "starting_balances": ["1000000 CNY"], "base_currency": "CNY",
+                "native_config": {
+                    "liquidity_consumption": True,
+                    "bar_volume_weights_bps": [0, 0, 0, 10_000],
+                    "bar_volume_remainder_to": "open",
+                    "fee_model": {"type": "zero"},
+                },
+            }],
         ),
         feed_kind="bar",
         adapter_capabilities=frozenset({
@@ -93,13 +34,10 @@ def test_frozen_runspec_uses_nautilus_venue_parameter_names():
         }),
     )
     manifest = plan.manifest()
-    assert manifest["nautilus_venue"] == {
-        "bar_volume_weights_bps": [0, 0, 0, 10_000],
-        "bar_volume_remainder_to": "open",
-    }
     assert manifest["capacity"]["venue_options"]["bar_volume_weights_bps"] == [
         0, 0, 0, 10_000,
     ]
+    assert manifest["venues"][0]["native_config"]["bar_volume_remainder_to"] == "open"
 
 
 def test_frozen_plan_records_per_bar_volume_participation_fill_model():
@@ -140,51 +78,12 @@ def test_volume_participation_requires_l1_bar_input():
         )
 
 
-@pytest.mark.parametrize("allocation", [
-    {"bar_volume_weights_bps": [25, 25, 25], "bar_volume_remainder_to": "close"},
-    {"bar_volume_weights_bps": [2_500, 2_500, 2_500, 2_499], "bar_volume_remainder_to": "close"},
-    {"bar_volume_weights_bps": [2_500, 2_500, True, 2_500], "bar_volume_remainder_to": "close"},
-    {"bar_volume_weights_bps": [2_500, 2_500, 2_500, 2_500], "bar_volume_remainder_to": "vwap"},
-])
-def test_custom_ohlc_volume_split_rejects_ambiguous_values(allocation):
-    with pytest.raises(UnsupportedExecutionConfig, match="nautilus_venue"):
-        compile_capacity_plan(
-            {"nt_capacity_policy": "bar_volume", "nautilus_venue": allocation},
-            feed_kind="bar",
-        )
-
-
-def test_custom_ohlc_volume_split_requires_bar_volume_policy():
-    with pytest.raises(UnsupportedExecutionConfig, match="requires nt_capacity_policy=bar_volume"):
-        compile_capacity_plan(
-            {"nt_capacity_policy": "unconstrained", "nautilus_venue": {
-                "bar_volume_weights_bps": [2_500, 2_500, 2_500, 2_500],
-                "bar_volume_remainder_to": "close",
-            }},
-            feed_kind="bar",
-        )
-
-
-def test_nt_bar_volume_rejects_non_bar_feed_and_legacy_full_fill():
-    with pytest.raises(UnsupportedExecutionConfig, match="requires Nautilus OHLC Bar"):
-        compile_capacity_plan({"nt_capacity_policy": "bar_volume"}, feed_kind="quote")
-    with pytest.raises(UnsupportedExecutionConfig, match="conflicts"):
-        compile_capacity_plan(
-            {"nt_capacity_policy": "bar_volume", "matching_model": "next_bar_full_fill"},
-            feed_kind="bar",
-        )
-
-
-def test_nt_bar_volume_requires_its_native_matching_policy():
-    with pytest.raises(UnsupportedExecutionConfig, match="native Bar-volume matching policy"):
-        compile_capacity_plan(
-            {"nt_capacity_policy": "bar_volume", "nt_matching_policy": "recorded_book"},
-            feed_kind="bar",
-        )
-
-
 def test_frozen_bar_volume_requires_verified_adapter_capability():
-    settings = _minimal_frozen(nt_capacity_policy="bar_volume")
+    settings = _minimal_frozen(venues=[{
+        "name": "CFFEX", "account_type": "MARGIN", "oms_type": "NETTING",
+        "starting_balances": ["1000000 CNY"], "base_currency": "CNY",
+        "native_config": {"liquidity_consumption": True, "fee_model": {"type": "zero"}},
+    }])
     base_capabilities = frozenset({"native_bar_open_market_orders", "daily_settlement"})
     with pytest.raises(UnsupportedExecutionConfig, match="Bar-volume allocation"):
         compile_frozen_execution_plan(
@@ -197,49 +96,41 @@ def test_frozen_bar_volume_requires_verified_adapter_capability():
     assert plan.capacity.kind == "bar_volume"
 
 
-def test_old_full_fill_cannot_be_mislabeled_as_depth_partial_fill():
-    with pytest.raises(UnsupportedExecutionConfig, match="conflicts"):
-        compile_capacity_plan(
-            {"matching_model": "next_bar_full_fill", "nt_capacity_policy": "recorded_depth"},
-            feed_kind="l2",
-        )
+@pytest.mark.parametrize("allocation", [
+    {"bar_volume_weights_bps": [25, 25, 25], "bar_volume_remainder_to": "close"},
+    {"bar_volume_weights_bps": [2_500, 2_500, 2_500, 2_499], "bar_volume_remainder_to": "close"},
+    {"bar_volume_weights_bps": [2_500, 2_500, True, 2_500], "bar_volume_remainder_to": "close"},
+    {"bar_volume_weights_bps": [2_500, 2_500, 2_500, 2_500], "bar_volume_remainder_to": "vwap"},
+])
+def test_native_venue_rejects_invalid_ohlc_volume_split(allocation):
+    with pytest.raises(UnsupportedExecutionConfig, match="bar_volume"):
+        freeze_native_venue_config({"liquidity_consumption": True, **allocation})
 
 
-def test_legacy_auto_cannot_silently_become_depth_matching():
-    with pytest.raises(UnsupportedExecutionConfig, match="legacy auto means next-bar full fill"):
-        compile_capacity_plan(
-            {"matching_model": "auto", "nt_capacity_policy": "recorded_depth"}, feed_kind="l2",
-        )
+def test_native_venue_requires_bar_consumption_for_custom_volume_split():
+    with pytest.raises(
+        UnsupportedExecutionConfig,
+        match="requires bar_execution and liquidity_consumption",
+    ):
+        freeze_native_venue_config({
+            "bar_volume_weights_bps": [2_500, 2_500, 2_500, 2_500],
+            "bar_volume_remainder_to": "close",
+        })
 
 
-def test_unconstrained_bar_policy_has_no_fake_capacity_limit():
-    plan = compile_capacity_plan(
-        {"matching_model": "auto", "liquidity_mode": "infinite"}, feed_kind="bar",
+def test_frozen_plan_default_capacity_is_unconstrained():
+    plan = compile_frozen_execution_plan(
+        _minimal_frozen(), feed_kind="bar",
+        adapter_capabilities=frozenset({"native_bar_open_market_orders", "daily_settlement"}),
     )
-    assert plan.venue_options() == {
-        "liquidity_consumption": False,
-        "price_protection_points": 0,
-    }
-    assert "No participation cap" in plan.assumptions[0]
-
-
-@pytest.mark.parametrize("value", [0, -0.1, 1.1, float("nan"), float("inf"), True, "nope"])
-def test_invalid_legacy_participation_is_rejected(value):
-    with pytest.raises(UnsupportedExecutionConfig, match="participation_rate"):
-        compile_capacity_plan(
-            {"liquidity_mode": "volume_participation", "participation_rate": value},
-            feed_kind="bar",
-        )
+    assert plan.capacity.kind == "unconstrained"
+    assert plan.venues[0]["native_config"]["liquidity_consumption"] is False
 
 
 @pytest.mark.parametrize("value", [-1, 1.5, True, "oops"])
 def test_invalid_price_protection_is_rejected(value):
-    with pytest.raises(UnsupportedExecutionConfig, match="nt_price_protection_points"):
-        compile_capacity_plan(
-            {"nt_capacity_policy": "recorded_depth", "nt_matching_policy": "recorded_book",
-             "nt_price_protection_points": value},
-            feed_kind="l2",
-        )
+    with pytest.raises(UnsupportedExecutionConfig, match="price_protection_points"):
+        freeze_native_venue_config({"price_protection_points": value})
 
 
 def _policy(**overrides):
