@@ -1442,9 +1442,15 @@ def test_precomputed_bridge_replays_alpha_session_scope_factor_in_rust(tmp_path)
     assert precomputed[0]["precomputed_factor_rows"] == 8
 
 
-def test_precomputed_bridge_replays_alpha_daily_signal_align_in_rust(tmp_path):
+@pytest.mark.parametrize("basepoint", ["first", "last"])
+@pytest.mark.parametrize("include_current", [True, False])
+@pytest.mark.parametrize("partial", ["drop", "emit"])
+def test_precomputed_bridge_replays_alpha_daily_signal_align_in_rust(
+    tmp_path, basepoint, include_current, partial,
+):
     """Daily SignalAlign close events agree in both native factor modes."""
     from alpha.factor import TradingSession, scope_trading_day
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
 
     require_nautilus()
     (tmp_path / "daily-signal-source").mkdir()
@@ -1462,8 +1468,17 @@ def test_precomputed_bridge_replays_alpha_daily_signal_align_in_rust(tmp_path):
     )
     expression = SignalAlign(
         CLOSE_RAW, "1D", scope=scope_trading_day(sessions),
-        basepoint="last", include_current=True, partial="emit",
+        basepoint=basepoint, include_current=include_current, partial=partial,
     )
+    _folder, catalog, input_receipt, _instrument = _load_input(source)
+    source_bars = catalog.query_bars(identifiers=[input_receipt["bar_type"]])
+    session_end = int(input_receipt["session_summaries"][-1]["end_ns"])
+    eligible = [
+        bar for bar in source_bars
+        if int(bar.ts_event) < session_end
+        or include_current and int(bar.ts_event) == session_end
+    ]
+    expected_bar = eligible[0] if basepoint == "first" else eligible[-1]
     outcomes = {}
     for mode in ("incremental", "precomputed"):
         trace = tmp_path / f"daily-signal-{mode}.jsonl"
@@ -1488,7 +1503,7 @@ def test_precomputed_bridge_replays_alpha_daily_signal_align_in_rust(tmp_path):
     # last available bar, so no daily value can be published earlier.
     assert [row["freshness"][0] for row in incremental[1]] == [0, 0, 0, 0, 0, 0, 0, 1]
     assert all(row["values"][0] is None for row in incremental[1][:-1])
-    assert incremental[1][-1]["values"][0] == pytest.approx(102.895)
+    assert incremental[1][-1]["values"][0] == pytest.approx(float(expected_bar.close))
     assert precomputed[0]["precomputed_factor_rows"] == 8
 
 
