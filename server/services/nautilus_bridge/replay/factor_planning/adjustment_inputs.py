@@ -43,6 +43,16 @@ def _input_key(reference: dict) -> str:
     return _canonical(reference)
 
 
+def _panel_cache_key(reference, binding, contract_uids, start, end) -> str:
+    return _canonical({
+        "column_ref": reference,
+        "source_ref": binding.get("source_ref"),
+        "contract_uids": contract_uids,
+        "start_date": start.isoformat(),
+        "end_date": end.isoformat(),
+    })
+
+
 def _previous_value(panel: dict, contract_uid: str, asof: date) -> str:
     values = panel["by_contract"].get(contract_uid) or {}
     days = panel["days_by_contract"].get(contract_uid) or ()
@@ -280,6 +290,7 @@ def build_adjustment_ratio_overrides(
     }
     panels_by_product: dict[str, dict[str, dict]] = {}
     native_by_product: dict[str, list[dict]] = {}
+    staged_panel_cache: dict[str, dict] = {}
     all_rows = 0
     total_bytes = 0
     reader_calls = 0
@@ -337,6 +348,13 @@ def build_adjustment_ratio_overrides(
             bound = binding_by_ref.get(key)
             if bound is None:
                 raise ValueError("adjustment ratio source ref is not frozen in the Job binding")
+            cache_key = _panel_cache_key(
+                reference, bound, route_uids, source_start, source_end,
+            )
+            cached_panel = staged_panel_cache.get(cache_key)
+            if cached_panel is not None:
+                panels[key] = cached_panel
+                continue
             remaining = _MAX_TOTAL_ROWS - all_rows
             if remaining <= 0:
                 raise ValueError("total roll adjustment input rows exceed 100000")
@@ -345,6 +363,7 @@ def build_adjustment_ratio_overrides(
                 start=source_start, end=source_end, remaining_rows=remaining,
             )
             panels[key] = panel
+            staged_panel_cache[cache_key] = panel
             all_rows += panel["row_count"]
             total_bytes += panel["byte_count"]
             reader_calls += 1
@@ -355,6 +374,13 @@ def build_adjustment_ratio_overrides(
             bound = binding_by_ref.get(key)
             if bound is None:
                 raise ValueError("native adjustment source is not frozen in the Job binding")
+            cache_key = _panel_cache_key(
+                native, bound, route_uids, source_start, source_end,
+            )
+            cached_panel = staged_panel_cache.get(cache_key)
+            if cached_panel is not None:
+                panels[key] = cached_panel
+                continue
             remaining = _MAX_TOTAL_ROWS - all_rows
             if remaining <= 0:
                 raise ValueError("total roll adjustment input rows exceed 100000")
@@ -363,6 +389,7 @@ def build_adjustment_ratio_overrides(
                 start=source_start, end=source_end, remaining_rows=remaining,
             )
             panels[key] = panel
+            staged_panel_cache[cache_key] = panel
             all_rows += panel["row_count"]
             total_bytes += panel["byte_count"]
             reader_calls += 1

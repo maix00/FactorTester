@@ -244,6 +244,60 @@ def test_roll_ratio_aggregates_two_bundle_nodes_and_evaluates_composite_in_alpha
     assert metrics["source_bytes"] > 0
 
 
+def test_shared_physical_adjustment_panels_are_loaded_once_for_series_variants(
+    tmp_path: Path, monkeypatch,
+):
+    numerator = replace(
+        _ref(bundle="BundleA", node="node-a", install="install-a"),
+        product_ref=SOURCE_PRODUCT, series_ref=None,
+    )
+    denominator = replace(
+        _ref(bundle="BundleB", node="node-b", install="install-b"),
+        product_ref=SOURCE_PRODUCT, series_ref=None,
+    )
+    (numerator, denominator), reader, calls, bound = _manager_reader_for(
+        (numerator, denominator), monkeypatch,
+    )
+    expression = adjust_column(
+        AlphaColumnRef(DataColumn.CLOSE), ContinuousAdjustmentOperator(),
+        ratio_numerator=AlphaColumnRef(numerator),
+        ratio_denominator=AlphaColumnRef(denominator),
+    )
+    operators = _required_adjustment_operators((expression,))
+    data_columns = _required_adjustment_data_columns((expression,))
+
+    signals = []
+    for variant in ("primary", "secondary"):
+        receipt_dir = tmp_path / variant
+        receipt_dir.mkdir()
+        (receipt_dir / "factor_tester_signal_catalog_receipt.json").write_text(
+            json.dumps({"route_observations": [{
+                "pre_contract_uid": OLD, "contract_uid": NEW,
+                "effective_at_ns": ROLL_NS,
+            }]}),
+            encoding="utf-8",
+        )
+        signals.append(SimpleNamespace(
+            product_ref=f"signal-bundle/T.CFE/{variant}",
+            series_ref=f"{PRODUCT}::{variant}_adjusted",
+            source_product_ref=SOURCE_PRODUCT,
+            catalog_dir=receipt_dir,
+        ))
+
+    overrides, metrics = build_adjustment_ratio_overrides(
+        signal_refs=tuple(signals), operators=operators, plans=(),
+        data_columns=data_columns, bound_inputs=bound, reader=reader,
+        start_date=date(2024, 1, 1), end_date=date(2024, 1, 5),
+    )
+
+    selector = f"{operators[0]['ratio_numerator']}|{operators[0]['ratio_denominator']}"
+    for signal in signals:
+        assert overrides[signal.product_ref][(NEW, ROLL_NS, selector)] == ("100", "50")
+    assert len(calls) == 2
+    assert metrics["source_reader_calls"] == 2
+    assert metrics["source_rows"] == 8
+
+
 def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
     tmp_path: Path, monkeypatch,
 ):
