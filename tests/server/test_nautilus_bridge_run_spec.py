@@ -109,6 +109,16 @@ def test_factor_timing_run_spec_does_not_freeze_adjustment_source_policy():
         assert "adjustment_data_mode" not in contract["settings"]
 
 
+def test_run_spec_does_not_silently_map_retired_auto_factor_mode():
+    contract = _compile(_settings(factor_mode="auto"))
+
+    assert contract["settings"]["factor_mode"] == "precomputed"
+    assert contract["blockers"] == [{
+        "path": "factor_mode",
+        "reason": "factor_mode must be 'precomputed' or 'incremental'",
+    }]
+
+
 def test_run_spec_projects_native_venue_schema_values_and_adapter_statuses():
     contract = _compile()
     rows = {item["path"]: item for item in contract["fields"]}

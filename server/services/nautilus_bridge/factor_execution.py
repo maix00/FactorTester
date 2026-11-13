@@ -13,12 +13,8 @@ FactorExecutionMode = Literal["precomputed", "incremental"]
 
 
 def freeze_factor_execution_mode(value: object = None) -> FactorExecutionMode:
-    """Resolve legacy editor defaults to one concrete RunSpec value."""
+    """Freeze an explicit backtest calculation mode into the RunSpec."""
     mode = str(value or "precomputed").strip().lower()
-    if mode == "auto":
-        # The formal Nautilus contract always freezes a concrete mode. The
-        # editor's legacy auto value resolves to the deterministic batch path.
-        mode = "precomputed"
     if mode not in {"precomputed", "incremental"}:
         raise ValueError(
             "factor_mode must be 'precomputed' or 'incremental'"
