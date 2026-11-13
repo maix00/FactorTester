@@ -8,6 +8,15 @@ from alpha.factor import (
     CURRENT,
 )
 
+from tests.factors._incremental_support import (
+    batch_eval as _batch_eval,
+)
+from tests.factors._incremental_support import (
+    live_eval as _live_eval,
+)
+from tests.factors._incremental_support import (
+    panel as _panel,
+)
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.adapters.alpha.columns import CLOSE
 from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
@@ -34,7 +43,6 @@ from tools.factors.authoring import (
 from tools.factors.evaluation.incremental import (
     UnsupportedStreamingFactor,
 )
-from tools.factors.evaluation.timeline import build_panel_timeline
 from tools.parameters import WindowParam
 from tools.products.AdjustableTermStructure import (
     TERM_CONTRACT_COL,
@@ -63,177 +71,10 @@ def test_factor_expr_compile_incremental_returns_run_scoped_executor():
     assert executor.on_signal("2024-01-02") == {"P1": 13.0}
 
 
-def test_incremental_nested_signal_align_holds_last_formed_value():
-    expr = SignalAlign(CLOSE, "2m") + CLOSE
-    executor = expr.compile_incremental(
-        factor_alias="nested_signal_hold",
-        products=("P1",),
-        source_freq=DataFreq.MIN1,
-    )
-
-    observed = []
-    for minute, close in enumerate([1.0, 2.0, 3.0, 4.0], start=1):
-        timestamp = pd.Timestamp(f"2024-01-01 09:0{minute}:00")
-        executor.on_bar(timestamp, {"P1": {"CLOSE": close}})
-        observed.append(executor.on_signal(timestamp)["P1"])
-
-    np.testing.assert_allclose(
-        observed,
-        [np.nan, 4.0, 5.0, 8.0],
-        equal_nan=True,
-    )
 
 
-@pytest.mark.parametrize("basepoint", ["first", "last"])
-@pytest.mark.parametrize("include_current", [True, False])
-@pytest.mark.parametrize("partial", ["drop", "emit"])
-def test_clock_anchored_signal_batch_and_live_modes_stay_causal(
-    basepoint, include_current, partial,
-):
-    from datetime import date
-    from types import SimpleNamespace
-
-    from alpha.factor import TradingSession
-
-    timezone = "Asia/Shanghai"
-    times = pd.date_range("2026-01-05 09:30", periods=6, freq="min", tz=timezone)
-    start = times[0].tz_convert("UTC")
-    end = times[-1].tz_convert("UTC")
-    calendar = SimpleNamespace(
-        sessions=(TradingSession(start.value, end.value, date(2026, 1, 5)),),
-        timezone=timezone,
-    )
-    raw = ColumnRef(DataColumn.CLOSE)
-    expression = SignalAlign(
-        raw, "2min", scope_anchor="09:32:00", basepoint=basepoint,
-        include_current=include_current, partial=partial,
-    ) + raw
-
-    def replay(values: list[float], execution_mode: str) -> np.ndarray:
-        executor = expression.compile_incremental(
-            factor_alias="clock_signal",
-            products=("P1",),
-            source_freq=DataFreq.MIN1,
-            session_calendar=calendar,
-            execution_mode=execution_mode,
-        )
-        observed = []
-        for timestamp, value in zip(times, values, strict=True):
-            executor.on_bar(timestamp, {"P1": {"CLOSE": value}})
-            observed.append(executor.on_signal(timestamp)["P1"])
-        return np.asarray(observed, dtype=float)
-
-    def batch(values: list[float]) -> pd.DataFrame:
-        return expression.evaluate(ctx=EvaluateContext(
-            products=("P1",),
-            freq=DataFreq.MIN1,
-            preloaded={
-                "P1": pd.DataFrame(
-                    {DataColumn.CLOSE.name: values},
-                    index=times[:len(values)],
-                ),
-            },
-        ))
-
-    values = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
-    live = replay(values, "live")
-    backtest = replay(values, "backtest")
-    complete = batch(values)
-
-    np.testing.assert_equal(live, backtest)
-    np.testing.assert_equal(
-        live,
-        complete["P1"].reindex(times, method="ffill").to_numpy(),
-    )
-    if basepoint == "first" and not include_current:
-        # Each first sample in this fixture is stamped exactly on its target;
-        # strict sampling excludes it, so the expected result is NaN.
-        assert np.isnan(live).all()
-    else:
-        assert np.isfinite(live).any()
-    for prefix_size in range(1, len(times) + 1):
-        cutoff = times[prefix_size - 1]
-        prefix = batch(values[:prefix_size])
-        expected_prefix = complete.loc[complete.index <= cutoff]
-        pd.testing.assert_frame_equal(prefix, expected_prefix)
-
-        if prefix_size < len(times):
-            changed_future = [
-                *values[:prefix_size],
-                *[300.0 + i for i in range(len(times) - prefix_size)],
-            ]
-            perturbed = batch(changed_future)
-            pd.testing.assert_frame_equal(
-                perturbed.loc[perturbed.index <= cutoff], expected_prefix,
-            )
-            changed_live = replay(changed_future, "live")
-            np.testing.assert_equal(live[:prefix_size], changed_live[:prefix_size])
 
 
-@pytest.mark.parametrize("scope_anchor", ["start", "end"])
-@pytest.mark.parametrize("basepoint", ["first", "last"])
-@pytest.mark.parametrize("include_current", [True, False])
-@pytest.mark.parametrize("partial", ["drop", "emit"])
-def test_trade_research_signal_align_options_stay_causal_in_rust_modes(
-    scope_anchor, basepoint, include_current, partial,
-):
-    from alpha.factor import TradingSession
-    from alpha.factor import scope_session as alpha_scope_session
-
-    times = pd.date_range("2026-01-05 09:30", periods=6, freq="min")
-    values = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
-    session = TradingSession(times[0].value, times[-1].value)
-    expression = SignalAlign(
-        ColumnRef(DataColumn.CLOSE),
-        "2min",
-        scope=alpha_scope_session((session,)),
-        scope_anchor=scope_anchor,
-        basepoint=basepoint,
-        include_current=include_current,
-        partial=partial,
-    )
-
-    def batch(sample_values):
-        return expression.evaluate(ctx=EvaluateContext(
-            products=("P1",),
-            freq=DataFreq.MIN1,
-            preloaded={
-                "P1": pd.DataFrame(
-                    {DataColumn.CLOSE.name: sample_values},
-                    index=times[:len(sample_values)],
-                ),
-            },
-        ))
-
-    complete = batch(values)
-    executor = expression.compile_incremental(
-        factor_alias="signal_align_options",
-        products=("P1",),
-        source_freq=DataFreq.MIN1,
-        execution_mode="live",
-    )
-    stream = []
-    for timestamp, value in zip(times, values, strict=True):
-        executor.on_bar(timestamp, {"P1": {DataColumn.CLOSE.name: value}})
-        stream.append(executor.on_signal(timestamp)["P1"])
-
-    batch_asof = complete["P1"].reindex(times, method="ffill").to_numpy()
-    np.testing.assert_equal(np.asarray(stream), batch_asof)
-
-    for prefix_size in range(1, len(times) + 1):
-        cutoff = times[prefix_size - 1]
-        prefix = batch(values[:prefix_size])
-        expected_prefix = complete.loc[complete.index <= cutoff]
-        pd.testing.assert_frame_equal(prefix, expected_prefix)
-
-        changed_future = [
-            *values[:prefix_size],
-            *[1_000_000.0 + i for i in range(len(times) - prefix_size)],
-        ]
-        perturbed = batch(changed_future)
-        pd.testing.assert_frame_equal(
-            perturbed.loc[perturbed.index <= cutoff], expected_prefix,
-        )
 
 
 def test_factor_incremental_forwards_calendar_and_realtime_mode():
@@ -310,36 +151,6 @@ def test_factor_incremental_forwards_calendar_and_realtime_mode():
         )
 
 
-def test_incremental_nested_signal_align_resets_cadence_at_session_gap():
-    expr = SignalAlign(
-        CLOSE,
-        "2m",
-        end_session_skip=True,
-        end_session_gap=pd.Timedelta("3h"),
-    )
-    executor = expr.compile_incremental(
-        factor_alias="session_signal_hold",
-        products=("P1",),
-        source_freq=DataFreq.MIN1,
-    )
-
-    observed = []
-    for timestamp, close in zip(
-        pd.to_datetime([
-            "2024-01-01 09:01", "2024-01-01 09:02", "2024-01-01 09:03",
-            "2024-01-01 21:01", "2024-01-01 21:02",
-        ]),
-        [1.0, 2.0, 3.0, 4.0, 5.0],
-        strict=True,
-    ):
-        executor.on_bar(timestamp, {"P1": {"CLOSE": close}})
-        observed.append(executor.on_signal(timestamp)["P1"])
-
-    np.testing.assert_allclose(
-        observed,
-        [np.nan, 2.0, 2.0, 2.0, 5.0],
-        equal_nan=True,
-    )
 
 
 def test_incremental_factor_supports_category_boolean_mask_leaf():
@@ -397,152 +208,20 @@ def test_vectorizable_factor_expr_defaults_to_incremental_capable():
     assert expr.supports_incremental()
 
 
-def _panel() -> tuple[tuple[str, ...], pd.DataFrame]:
-    products = ("P1", "P2", "P3")
-    index = pd.date_range("2024-01-01 09:00", periods=5, freq="min")
-    rows = pd.DataFrame(
-        {
-            ("P1", DataColumn.CLOSE.name): [10.0, 11.0, 12.0, 13.0, 14.0],
-            ("P2", DataColumn.CLOSE.name): [20.0, 18.0, 16.0, 14.0, 12.0],
-            ("P3", DataColumn.CLOSE.name): [30.0, 30.0, 31.0, 32.0, 35.0],
-            ("P1", DataColumn.OPEN.name): [9.0, 10.0, 10.0, 11.0, 13.0],
-            ("P2", DataColumn.OPEN.name): [19.0, 17.0, 17.0, 13.0, 11.0],
-            ("P3", DataColumn.OPEN.name): [29.0, 29.0, 30.0, 33.0, 36.0],
-        },
-        index=index,
-    )
-    rows.columns = pd.MultiIndex.from_tuples(rows.columns)
-    return products, rows
 
 
-def _batch_eval(expr, products: tuple[str, ...], rows: pd.DataFrame) -> pd.DataFrame:
-    preloaded = {
-        (product, DataFreq.MIN1.name): rows[product]
-        for product in products
-    }
-    return expr.evaluate(
-        ctx=EvaluateContext(
-            products=products,
-            freq=DataFreq.MIN1,
-            cache={},
-            preloaded=preloaded,
-            panel_timeline=build_panel_timeline(products, DataFreq.MIN1, preloaded),
-        )
-    )
 
 
-def _live_eval(expr, products: tuple[str, ...], rows: pd.DataFrame) -> pd.DataFrame:
-    executor = expr.compile_incremental(
-        factor_alias="factor",
-        products=products,
-        source_freq=DataFreq.MIN1,
-    )
-    observed = []
-    for timestamp, row in rows.iterrows():
-        fields = {
-            product: {
-                column: row[(product, column)]
-                for column in rows[product].columns
-            }
-            for product in products
-        }
-        executor.on_bar(timestamp, fields)
-        observed.append(pd.Series(executor.on_signal(timestamp), name=timestamp))
-    return pd.DataFrame(observed, index=rows.index)[list(products)]
 
 
-def test_incremental_nested_signal_align_matches_batch_hold_semantics():
-    products, rows = _panel()
-    close = ColumnRef(DataColumn.CLOSE)
-    expr = SignalAlign(close, "2m") + close
-
-    batch = _batch_eval(expr, products, rows)
-    live = _live_eval(expr, products, rows)
-
-    pd.testing.assert_frame_equal(
-        live,
-        batch.reindex(index=live.index, columns=live.columns),
-        check_exact=False,
-        rtol=1e-12,
-        atol=1e-12,
-    )
 
 
-def test_incremental_multilevel_signal_align_matches_batch_semantics():
-    products = ("P1",)
-    index = pd.date_range("2024-01-01 09:01", periods=12, freq="min")
-    rows = pd.DataFrame(
-        {("P1", DataColumn.CLOSE.name): np.arange(1.0, 13.0)},
-        index=index,
-    )
-    rows.columns = pd.MultiIndex.from_tuples(rows.columns)
-    close = ColumnRef(DataColumn.CLOSE)
-    inner = SignalAlign(close.rolling(2).mean(), "2m")
-    middle = SignalAlign(inner + close, "3m")
-    expr = SignalAlign(middle * 2.0, "4m") + close
-
-    batch = _batch_eval(expr, products, rows)
-    live = _live_eval(expr, products, rows)
-
-    pd.testing.assert_frame_equal(
-        live,
-        batch.reindex(index=live.index, columns=live.columns),
-        check_exact=False,
-        rtol=1e-12,
-        atol=1e-12,
-    )
 
 
-def test_incremental_shared_nested_signal_advances_cadence_once_per_bar():
-    aligned = SignalAlign(CLOSE, "2m")
-    expr = aligned + aligned
-    executor = expr.compile_incremental(
-        factor_alias="shared_nested_signal",
-        products=("P1",),
-        source_freq=DataFreq.MIN1,
-    )
-
-    observed = []
-    for minute, close in enumerate([1.0, 2.0, 3.0, 4.0], start=1):
-        timestamp = pd.Timestamp(f"2024-01-01 09:0{minute}:00")
-        executor.on_bar(timestamp, {"P1": {"CLOSE": close}})
-        observed.append(executor.on_signal(timestamp)["P1"])
-
-    np.testing.assert_allclose(
-        observed,
-        [np.nan, 4.0, 4.0, 8.0],
-        equal_nan=True,
-    )
 
 
-def test_incremental_shared_stateful_child_advances_once_across_signal_layers():
-    shifted = ColumnRef(DataColumn.CLOSE).shift(1)
-    expr = SignalAlign(shifted, "2m") + SignalAlign(shifted, "3m")
-    executor = expr.compile_incremental(
-        factor_alias="shared_stateful_child",
-        products=("P1",),
-        source_freq=DataFreq.MIN1,
-    )
-
-    observed = []
-    for minute, close in enumerate(np.arange(1.0, 9.0), start=1):
-        timestamp = pd.Timestamp(f"2024-01-01 09:0{minute}:00")
-        executor.on_bar(timestamp, {"P1": {"CLOSE": close}})
-        observed.append(executor.on_signal(timestamp)["P1"])
-
-    np.testing.assert_allclose(
-        observed,
-        [np.nan, np.nan, 3.0, 5.0, 5.0, 10.0, 10.0, 12.0],
-        equal_nan=True,
-    )
 
 
-def test_signal_align_sampling_contract_is_part_of_factor_identity():
-    first = SignalAlign(CLOSE, "2m")
-    second = SignalAlign(CLOSE, "3m")
-
-    assert first._structural_key() != second._structural_key()
-    assert first.semantic_fingerprint() != second.semantic_fingerprint()
 
 
 def test_incremental_bar_since_matches_batch_fixed_scope():
