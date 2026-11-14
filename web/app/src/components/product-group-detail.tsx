@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Input, Select, Spin, Tag } from "antd";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Button, Collapse, Input, List, Select, Spin, Tag, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import { usePageInstance } from "../page-instance.ts";
 import { request } from "../configuration/api.ts";
@@ -8,6 +8,7 @@ import { ProductDefinitionDetail } from "./product-definition-detail.tsx";
 
 type Row = Record<string, any>;
 const PAGE_SIZE = 25;
+const REVISION_PAGE_SIZE = 20;
 
 function groupSources(value: Row): string[] {
   const paths = Array.isArray(value.path_sources) ? value.path_sources : [];
@@ -28,6 +29,16 @@ export function ProductGroupDetail({ value }: { value: Row }): React.ReactElemen
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyRows, setHistoryRows] = useState<Row[]>([]);
+  const [historyOffset, setHistoryOffset] = useState(0);
+  const [historyHasMore, setHistoryHasMore] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [selectedRevision, setSelectedRevision] = useState("");
+  const [snapshot, setSnapshot] = useState<Row | null>(null);
+  const [snapshotLoading, setSnapshotLoading] = useState(false);
+  const historyController = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -71,8 +82,133 @@ export function ProductGroupDetail({ value }: { value: Row }): React.ReactElemen
     return () => controller.abort();
   }, [ref, page, query, sourceId, t]);
 
+  useEffect(() => {
+    if (!historyOpen || !ref) return;
+    const controller = new AbortController();
+    historyController.current = controller;
+    setHistoryRows([]);
+    setHistoryOffset(0);
+    setHistoryHasMore(false);
+    setHistoryError("");
+    setSelectedRevision("");
+    setSnapshot(null);
+    setHistoryLoading(true);
+    const params = new URLSearchParams({ offset: "0", limit: String(REVISION_PAGE_SIZE) });
+    void request(`/api/product-library/product-groups/${encodeURIComponent(ref)}/revisions?${params}`, { signal: controller.signal })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        const next = Array.isArray(result.revisions) ? result.revisions : [];
+        setHistoryRows(next);
+        setHistoryOffset(next.length);
+        setHistoryHasMore(result.has_more === true);
+      })
+      .catch((reason) => {
+        if (!controller.signal.aborted) setHistoryError(reason instanceof Error ? reason.message : String(reason));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setHistoryLoading(false);
+      });
+    return () => {
+      controller.abort();
+      if (historyController.current === controller) historyController.current = null;
+    };
+  }, [historyOpen, ref]);
+
+  useEffect(() => {
+    if (!ref || !selectedRevision) return;
+    const controller = new AbortController();
+    setSnapshot(null);
+    setHistoryError("");
+    setSnapshotLoading(true);
+    void request(
+      `/api/product-library/product-groups/${encodeURIComponent(ref)}/revisions/${encodeURIComponent(selectedRevision)}`,
+      { signal: controller.signal },
+    )
+      .then((result) => {
+        if (!controller.signal.aborted) setSnapshot(result);
+      })
+      .catch((reason) => {
+        if (!controller.signal.aborted) setHistoryError(reason instanceof Error ? reason.message : String(reason));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSnapshotLoading(false);
+      });
+    return () => controller.abort();
+  }, [ref, selectedRevision]);
+
+  const loadMoreRevisions = async () => {
+    const controller = historyController.current;
+    if (!controller || historyLoading || !historyHasMore) return;
+    setHistoryLoading(true);
+    setHistoryError("");
+    const params = new URLSearchParams({ offset: String(historyOffset), limit: String(REVISION_PAGE_SIZE) });
+    try {
+      const result = await request(
+        `/api/product-library/product-groups/${encodeURIComponent(ref)}/revisions?${params}`,
+        { signal: controller.signal },
+      );
+      if (controller.signal.aborted) return;
+      const next = Array.isArray(result.revisions) ? result.revisions : [];
+      setHistoryRows((current) => [...current, ...next]);
+      setHistoryOffset((current) => current + next.length);
+      setHistoryHasMore(result.has_more === true);
+    } catch (reason) {
+      if (!controller.signal.aborted) setHistoryError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      if (!controller.signal.aborted) setHistoryLoading(false);
+    }
+  };
+
+  const history = <div className="tr-product-group-history-content">
+    {historyError ? <Alert type="error" showIcon message={historyError} /> : null}
+    {!historyLoading && !historyRows.length && !historyError
+      ? <Typography.Text type="secondary">{t("productGroup.noVersions")}</Typography.Text>
+      : null}
+    {historyRows.length ? <List<Row>
+      size="small"
+      dataSource={historyRows}
+      renderItem={(revision) => <List.Item
+        actions={[
+          <Button key="view" type="link" size="small" onClick={() => setSelectedRevision(String(revision.revision_ref || ""))}>
+            {t("productGroup.viewVersion")}
+          </Button>,
+        ]}
+      >
+        <List.Item.Meta
+          title={<span className="tr-product-group-version-title">
+            <span>{new Date(Number(revision.created_at || 0) * 1000).toLocaleString()}</span>
+            {String(revision.revision_ref || "") === String(value.current_revision_ref || "")
+              ? <Tag color="blue">{t("productGroup.currentVersion")}</Tag> : null}
+          </span>}
+          description={revision.revision_number ? t("productGroup.versionNumber", { number: revision.revision_number }) : String(revision.revision_ref || "")}
+        />
+      </List.Item>}
+    /> : null}
+    {historyHasMore ? <Button size="small" loading={historyLoading} onClick={() => void loadMoreRevisions()}>
+      {t("productGroup.loadMoreVersions")}
+    </Button> : null}
+    {snapshot ? <section className="tr-product-group-version-snapshot">
+      <div className="tr-product-group-version-heading">
+        <Typography.Text strong>{t("productGroup.versionSnapshot")}</Typography.Text>
+        <Typography.Text type="secondary">{String(snapshot.revision_manifest?.revision_ref || "")}</Typography.Text>
+      </div>
+      <ProductDefinitionDetail
+        value={{ ...snapshot.object_definition, paths: snapshot.object_definition?.selection_paths || snapshot.object_definition?.paths || [] }}
+        showOwner={false}
+        showCount={false}
+      />
+    </section> : null}
+    {snapshotLoading ? <Spin size="small" /> : null}
+  </div>;
+
   return <section className="tr-product-group-detail">
     <ProductDefinitionDetail value={value} showCount={false} />
+    <Collapse
+      className="tr-product-group-history"
+      activeKey={historyOpen ? ["versions"] : []}
+      onChange={(keys) => setHistoryOpen(Array.isArray(keys) ? keys.includes("versions") : keys === "versions")}
+      items={[{ key: "versions", label: t("productGroup.versionHistory"), children: history }]}
+    />
     <section className="tr-product-group-members" aria-label={t("productGroup.members")}>
       <header className="tr-product-group-members-header">
         <h3>{t("productGroup.members")}</h3>

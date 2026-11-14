@@ -47,7 +47,7 @@ const categories=[
  {id:'user-futures',alias:'我的期货',title_zh:'我的期货',composable:true,source_managed:false,kind:'user',owner_ref:'user:alice',source_ids:['bundle-a','bundle-b'],path_sources:[{path:'Product/Futures/CNFutures',source_ids:['bundle-a','bundle-b']}],items:[{label:'国内期货',paths:['Product/Futures/CNFutures']} ]},
  ...(existing?[{id:'composite',alias:'资产×地区',title_zh:'资产×地区',composable:true,is_composite:true,parent_category_ids:['asset','region'],source_managed:false,items:[{label:'当前项',paths:['Product/Current']}]}]:[]),
 ];
-const groups=[{id:'rates',group_ref:'product-group:rates',name:'国债产品组',owner_ref:'user:alice',paths:['Product/Futures/CNFutures','-Product/Futures/CNFutures/_products/EXCLUDED'],path_sources:[{path:'Product/Futures/CNFutures',source_ids:['bundle-a','bundle-b']},{path:'Product/Futures/CNFutures/_products/EXCLUDED',source_ids:['bundle-b']}]}];
+const groups=[{id:'rates',group_ref:'product-group:rates',name:'国债产品组',owner_ref:'user:alice',current_revision_ref:'product-group-revision:r2',paths:['Product/Futures/CNFutures','-Product/Futures/CNFutures/_products/EXCLUDED'],path_sources:[{path:'Product/Futures/CNFutures',source_ids:['bundle-a','bundle-b']},{path:'Product/Futures/CNFutures/_products/EXCLUDED',source_ids:['bundle-b']}]}];
 const products=Array.from({length:36},(_,index)=>({name:`P${String(index+1).padStart(3,'0')}`,code:`P${String(index+1).padStart(3,'0')}`,desc:`Product ${index+1}`,exchange:'SHFE',product_path:`Product/Futures/CNFutures/_products/P${index+1}`,source_ids:index===0?['bundle-a','bundle-b']:index%2?['bundle-a']:['bundle-b']}));
 window.calls=[];window.saved=[];
 window.fetch=async(input,options={})=>{
@@ -69,6 +69,8 @@ window.fetch=async(input,options={})=>{
  }
  else if(url.pathname==='/api/product-library/product-groups'&&method==='GET') value={success:true,groups};
  else if(decodeURIComponent(url.pathname)==='/api/product-library/product-groups/product-group:rates'&&method==='GET') value={success:true,group:groups[0]};
+ else if(decodeURIComponent(url.pathname)==='/api/product-library/product-groups/product-group:rates/revisions'&&method==='GET') value={success:true,revisions:[{revision_ref:'product-group-revision:r2',revision_number:2,created_at:1800000000},{revision_ref:'product-group-revision:r1',revision_number:1,created_at:1790000000}],offset:0,limit:20,has_more:false};
+ else if(decodeURIComponent(url.pathname)==='/api/product-library/product-groups/product-group:rates/revisions/product-group-revision:r2'&&method==='GET') value={success:true,revision_manifest:{revision_ref:'product-group-revision:r2'},object_definition:{name:'国债产品组快照',selection_paths:['Product/Futures/CNFutures']}};
  else if(url.pathname==='/api/product-library/categories/composite'&&method==='POST'){
   value={success:true,category:{id:'new-composite',alias:'组合分类',title_zh:'组合分类',is_composite:true,parent_category_ids:entry.body.category_ids,items:[]}};
  }
@@ -354,6 +356,16 @@ def test_product_group_members_are_server_paged_and_bundle_scoped(tmp_path, widt
                 assert first_query["group_ref"] == "product-group:rates"
                 assert first_query["limit"] == "25"
                 assert page.get_by_text("P026", exact=True).count() == 0
+                assert not page.evaluate("window.calls.some(call=>decodeURIComponent(call.path).endsWith('/revisions'))")
+                page.get_by_text("版本历史", exact=True).click()
+                page.get_by_text("当前版本", exact=True).wait_for()
+                history_request = page.evaluate("window.calls.find(call=>decodeURIComponent(call.path)==='/api/product-library/product-groups/product-group:rates/revisions')")
+                history_query = dict(parse_qsl(history_request["search"].lstrip("?")))
+                assert history_query == {"offset": "0", "limit": "20"}
+                page.get_by_role("button", name="查看快照", exact=True).first.click()
+                page.get_by_text("国债产品组快照", exact=True).wait_for()
+                snapshot_request = page.evaluate("window.calls.find(call=>decodeURIComponent(call.path).endsWith('/revisions/product-group-revision:r2'))")
+                assert snapshot_request["method"] == "GET"
 
                 page.locator('.ant-select:has(input[aria-label="筛选数据源丛"]) .ant-select-selector').click()
                 _select_category(page, "数据源丛: bundle-a")

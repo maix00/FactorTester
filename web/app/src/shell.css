@@ -551,6 +551,13 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-category-members-header h3 { margin:0; font-size:16px; font-weight:600; }
 .tr-product-group-members-header { display:flex; align-items:center; gap:10px; margin:14px 0 10px; }
 .tr-product-group-members-header h3 { margin:0; font-size:16px; font-weight:600; }
+.tr-product-group-history { margin:16px 0; }
+.tr-product-group-history-content { display:grid; gap:12px; min-width:0; }
+.tr-product-group-version-title,.tr-product-group-version-heading { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.tr-product-group-version-title .ant-tag { margin-inline-end:0; }
+.tr-product-group-version-snapshot { border-top:1px solid #edf0f6; padding-top:12px; min-width:0; }
+.tr-product-group-version-heading { justify-content:space-between; margin-bottom:8px; }
+.tr-product-group-version-heading .ant-typography-secondary { overflow-wrap:anywhere; }
 .tr-library-row-meta { display:block; margin-top:6px; color:#64748b; font-size:12px; overflow-wrap:anywhere; }
 .tr-function-body .ant-table-tbody > tr.ant-table-row-selected > td { background:#eaf2ff; }
 @media(max-width:767px) { .tr-function-body .ant-table { min-width:0; } .tr-function-body .ant-table-tbody > tr > td { height:72px; } .tr-library-filters .ant-select { flex-basis:calc(50% - 6px); } }
