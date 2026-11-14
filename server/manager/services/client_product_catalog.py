@@ -166,6 +166,74 @@ class ClientProductCatalogMixin:
             None,
         )
 
+    def _owned_product_group_definition(
+        self, principal: str, group_ref: str,
+    ) -> dict[str, Any] | None:
+        """Resolve an owned definition without projecting the product catalog."""
+        wanted = str(group_ref or "").strip()
+        if not wanted:
+            return None
+        for group in self._authoritative_product_groups(principal):
+            identifier = str(group.get("id") or "").strip()
+            canonical_ref = str(
+                group.get("group_ref") or f"product-group:{identifier}"
+            ).strip()
+            if wanted in {canonical_ref, identifier, str(group.get("name") or "")}:
+                return {**group, "group_ref": canonical_ref}
+        return None
+
+    def product_group_revision_page(
+        self,
+        principal: str,
+        group_ref: str,
+        *,
+        offset: int = 0,
+        limit: int = 25,
+    ) -> dict[str, Any] | None:
+        """Return bounded private revision metadata for an owned product group."""
+        current = self._owned_product_group_definition(principal, group_ref)
+        if current is None:
+            return None
+        sync = getattr(self, "account_domain_sync", None)
+        store = getattr(sync, "local", None)
+        if store is None:
+            return {"revisions": [], "offset": max(0, int(offset)),
+                    "limit": min(100, max(1, int(limit))), "has_more": False}
+        from server.services.versioning import list_owned_revision_page
+
+        return list_owned_revision_page(
+            store,
+            principal=principal,
+            object_kind="product_group",
+            object_ref=str(current.get("group_ref") or group_ref),
+            offset=offset,
+            limit=limit,
+        )
+
+    def product_group_revision(
+        self,
+        principal: str,
+        group_ref: str,
+        revision_ref: str,
+    ) -> dict[str, Any] | None:
+        """Read one owned product-group snapshot without changing its head."""
+        current = self._owned_product_group_definition(principal, group_ref)
+        if current is None:
+            return None
+        sync = getattr(self, "account_domain_sync", None)
+        store = getattr(sync, "local", None)
+        if store is None:
+            return None
+        from server.services.versioning import get_owned_revision
+
+        return get_owned_revision(
+            store,
+            principal=principal,
+            object_kind="product_group",
+            object_ref=str(current.get("group_ref") or group_ref),
+            revision_ref=revision_ref,
+        )
+
     def create_product_group(
         self,
         principal: str,

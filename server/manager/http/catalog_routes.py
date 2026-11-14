@@ -408,6 +408,50 @@ class CatalogRoutesMixin:
                     ),
                 }
             else:
+                revision_page = re.fullmatch(
+                    r"/api/product-library/product-groups/([^/]+)/revisions",
+                    parsed.path,
+                )
+                if revision_page is not None:
+                    result = self.state.client_state.product_group_revision_page(
+                        principal,
+                        unquote(revision_page.group(1)),
+                        offset=int(query.get("offset", ["0"])[0] or 0),
+                        limit=int(query.get("limit", ["25"])[0] or 25),
+                    )
+                    if result is None:
+                        json_response(self, {
+                            "success": False, "error": "产品组不存在",
+                        }, 404)
+                        return True
+                    json_response(self, {
+                        "success": True,
+                        "origin": "server",
+                        **result,
+                    })
+                    return True
+                revision_detail = re.fullmatch(
+                    r"/api/product-library/product-groups/([^/]+)/revisions/([^/]+)",
+                    parsed.path,
+                )
+                if revision_detail is not None:
+                    result = self.state.client_state.product_group_revision(
+                        principal,
+                        unquote(revision_detail.group(1)),
+                        unquote(revision_detail.group(2)),
+                    )
+                    if result is None:
+                        json_response(self, {
+                            "success": False, "error": "产品组版本不存在",
+                        }, 404)
+                        return True
+                    value = {
+                        "success": True,
+                        "origin": "server",
+                        **result,
+                    }
+                    json_response(self, value)
+                    return True
                 subjects = re.fullmatch(
                     r"/api/product-library/product-groups/([^/]+)/subjects", parsed.path,
                 )
