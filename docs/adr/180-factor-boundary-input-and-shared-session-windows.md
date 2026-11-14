@@ -583,3 +583,12 @@ stub 和测试选择器均使用新路径，旧 `tools.factors.host` 包不再�
 `tools/factors/authoring.py`，避免把作者 API 聚合文件和具体数据/上下文适配实现混放。
 旧的已保存源码导入在装载时改写到新门面；SDK 只生成新路径的类型声明。表达式语义与别名
 仍由 Alpha 所有，TradeResearch 适配器仅为本地数据身份和执行上下文提供桥接。
+
+2026-11-14：`SignalAlign` 的因果矩阵扩展到具体时钟锚（09:31、09:33），并与
+`basepoint=first/last`、`include_current=true/false`、`partial=drop/emit` 全组合对照。
+每个严格输入前缀与完整 Rust batch 结果逐点核对，再扰动所有未来值确认已发信号不变；Rust
+增量状态与 batch 对齐。具体时钟锚的增量计划使用冻结的 Asia/Shanghai session calendar，
+经 `alpha_plan_spec`、`compile_alpha_incremental` 和 Nautilus FactorActor 的生产编译路径均传入该
+calendar；缺少时区时 Alpha 计划编译会 fail closed。聚焦测试为
+`vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_batch.py::test_signal_scope_options_keep_rust_batch_and_stream_causal`
+（32 例），完整文件 74 例通过。此项是语义与前视安全验证，不是性能基准或原研报 Job 验收。
