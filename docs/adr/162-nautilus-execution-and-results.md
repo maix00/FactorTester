@@ -1001,3 +1001,24 @@ T 为 `ce541cd8d94398e14f4056e3926499010bce64964369654a13f45d5f33cce089`，TL �
 源码正文。策略分析 JSON 的有界表查询分别只暴露 66/62 行 `timestamp` 与 `turnover`，没有
 订单/成交明细。因此旧 Job 的完整账本对照和可重现因子输入仍未验收，不能据净值曲线移除历史
 读取路径或宣称与 Nautilus 回放等价。
+
+### 2026-11-15：真实 T/TL 分位阈值策略双模式验收
+
+复用 `tests/server/bench_nautilus_real_t_tl_policy_matrix.py` 的第 61 个案例，只运行
+`cross_section_quantile` 阈值策略，时间范围限制为 2025-05-19 至 2025-05-23 UTC。输入来自
+LocalCNFutures 的 T、TL 因果后复权连续 MIN1 序列，各 1,020 根；来源路由到四个实际上市合约
+`T2506`、`T2509`、`TL2506`、`TL2509`。没有创建 Manager Job 或访问生产服务。
+
+incremental 与 precomputed 两种模式都产生 1,020 次策略发布、1,028 笔订单和 1,028 笔成交；
+两个因子轨迹 SHA-256 均为
+`d9ee7abe809c5bc9d690e15c56493e935d8480ef20cdae6d29545b9ed0d69d1d`。独立线性 quantile oracle
+逐时间核对 long/short 目标及物理合约订单，两种模式均通过；规范化订单与成交语义也一致，
+没有 risk-denied 订单。所有成交都落在四个冻结物理合约之一。precomputed 恰好执行一次
+Alpha Rust 预计算，输出 1,020 行、71,400 字节；incremental 没有预计算 pass。
+
+本机 macOS arm64、GTHT Python 3.14.0、NautilusTrader 2.0.0rc8、py-alpha-lib 0.3.1：目录
+暂存 138,520 字节，临时产物峰值 779,445 字节，脚本报告进程峰值 RSS 1,012,301,824 字节；
+暂存约 2.067 秒，两个模式各自的策略回放约 0.091 秒和 0.076 秒。OS page cache 未控制，单窗口
+耗时不构成 p95 或普遍性能结论；临时目录在退出时清理。此用例证明真实来源输入上的阈值策略、
+目标 oracle、物理合约路由与双模式一致性，不替代原历史 Job 的冻结因子、手续费、账户或完整
+收益/账本重放。
