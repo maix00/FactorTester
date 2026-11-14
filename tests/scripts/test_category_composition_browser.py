@@ -24,6 +24,7 @@ def _browser_fixture(tmp_path):
         "REACT": APP / "node_modules/react/index.js",
         "DOM": APP / "node_modules/react-dom/client.js",
         "COMPOSER": APP / "src/components/category-composition-editor.tsx",
+        "EDITOR": APP / "src/components/category-editor.tsx",
         "CATALOG": APP / "src/pages/catalog.tsx",
         "FUNCTION_PAGE": APP / "src/components/function-page.tsx",
         "INSTANCE": APP / "src/page-instance.ts",
@@ -33,7 +34,7 @@ def _browser_fixture(tmp_path):
     }
     source = r'''
 import React from @REACT@; import {createRoot} from @DOM@;
-import {CategoryCompositionEditor} from @COMPOSER@; import {CatalogPage} from @CATALOG@;
+import {CategoryCompositionEditor} from @COMPOSER@; import {CategoryEditor} from @EDITOR@; import {CatalogPage} from @CATALOG@;
 import {FunctionPage} from @FUNCTION_PAGE@;
 import {PageInstanceProvider} from @INSTANCE@; import {AppTheme} from @THEME@; import @I18N@; import @CSS@;
 const mode=new URLSearchParams(location.search).get('mode')||'compose';
@@ -42,7 +43,7 @@ const categories=[
  {id:'asset',alias:'资产',title_zh:'资产',composable:true,source_managed:false,items:[{label:'品种',paths:['Product/Asset']} ]},
  {id:'region',alias:'地区',title_zh:'地区',composable:true,source_managed:false,items:[{label:'国内',paths:['Product/Region']} ]},
  {id:'blocked',alias:'不可组合',title_zh:'不可组合',composable:false,source_managed:false,items:[]},
- {id:'official-futures',alias:'官方期货',title_zh:'官方期货',composable:false,source_managed:true,kind:'source',source_ids:['bundle-a'],items:[{label:'官方',paths:['Product/Futures']} ]},
+ {id:'official-futures',alias:'官方期货',title_zh:'官方期货',composable:false,source_managed:true,kind:'source',editability:{category_title:'super_admin'},source_ids:['bundle-a'],items:[{label:'官方',paths:['Product/Futures']} ]},
  {id:'user-futures',alias:'我的期货',title_zh:'我的期货',composable:true,source_managed:false,kind:'user',owner_ref:'user:alice',source_ids:['bundle-a','bundle-b'],path_sources:[{path:'Product/Futures/CNFutures',source_ids:['bundle-a','bundle-b']}],items:[{label:'国内期货',paths:['Product/Futures/CNFutures']} ]},
  ...(existing?[{id:'composite',alias:'资产×地区',title_zh:'资产×地区',composable:true,is_composite:true,parent_category_ids:['asset','region'],source_managed:false,items:[{label:'当前项',paths:['Product/Current']}]}]:[]),
 ];
@@ -69,10 +70,15 @@ window.fetch=async(input,options={})=>{
  else if(url.pathname==='/api/product-library/categories/composite/refresh'&&method==='POST'){
   value={success:true,category:{...categories.find(item=>item.id==='composite'),items:[{label:'更新项',paths:['Product/Updated']} ]}};
  }
+ else if(url.pathname==='/api/product-library/categories/official-futures'&&method==='PUT'){
+  value={success:true,category:{...categories.find(item=>item.id==='official-futures'),alias:entry.body.name,title_zh:entry.body.name}};
+ }
  return new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
 };
 function Demo(){
- return <AppTheme>{mode==='catalog'
+ return <AppTheme>{mode==='source-edit'
+  ? <FunctionPage title="编辑数据源分类"><main style={{maxWidth:900,margin:'20px auto',padding:16}}><CategoryEditor category={categories.find(item=>item.id==='official-futures')} onSaved={value=>window.saved.push(value)} onDeleted={()=>{}} onCancel={()=>{}}/></main></FunctionPage>
+  : mode==='catalog'
   ? <PageInstanceProvider value={{id:'category-test',pageId:'products',mobile:false,args:{section:'categories'},open:()=>{}}}><CatalogPage domain="products"/></PageInstanceProvider>
   : <FunctionPage title="组合两个产品分类"><main style={{maxWidth:900,margin:'20px auto',padding:16}}><CategoryCompositionEditor onSaved={value=>window.saved.push(value)} onCancel={()=>{}}/></main></FunctionPage>}
  </AppTheme>;
@@ -264,6 +270,52 @@ def test_category_scope_filter_and_server_paged_product_members(tmp_path, width)
                   .filter(row=>row.right>innerWidth+1).slice(0,12)})""")
                 assert overflow["width"] <= width + 1, overflow
                 page.screenshot(path=str(tmp_path / f"category-members-{width}.png"))
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_source_category_title_override_sends_no_bundle_owned_paths(tmp_path):
+    server, thread = _browser_fixture(tmp_path)
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel="chrome", headless=True)
+            try:
+                page = browser.new_page(viewport={"width": 1100, "height": 800}, locale="zh-CN")
+                page.set_default_timeout(7000)
+                page.goto(f"http://127.0.0.1:{server.server_port}/index.html?mode=source-edit")
+                assert page.get_by_role("button", name="添加条目", exact=True).count() == 0
+                assert page.get_by_role("button", name="删除分类", exact=True).count() == 0
+                page.get_by_role("textbox", name="分类名称").fill("官方期货显示名")
+                page.locator(".tr-inline-actions .ant-btn-primary").click()
+                page.wait_for_function("window.saved.length===1")
+                update = page.evaluate("window.calls.find(call=>call.method==='PUT')")
+                assert update["path"] == "/api/product-library/categories/official-futures"
+                assert update["body"] == {"name": "官方期货显示名"}
+                assert page.evaluate("window.saved[0].title_zh") == "官方期货显示名"
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_source_category_rename_action_is_hidden_without_manager_capability(tmp_path):
+    server, thread = _browser_fixture(tmp_path)
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel="chrome", headless=True)
+            try:
+                page = browser.new_page(viewport={"width": 1100, "height": 800}, locale="zh-CN")
+                page.set_default_timeout(7000)
+                page.goto(f"http://127.0.0.1:{server.server_port}/index.html?mode=catalog")
+                page.get_by_role("button", name="官方期货", exact=True).click()
+                page.get_by_role("heading", name="分类归属", exact=True).wait_for()
+                assert page.get_by_role("button", name="编辑产品分类", exact=True).count() == 0
             finally:
                 browser.close()
     finally:
