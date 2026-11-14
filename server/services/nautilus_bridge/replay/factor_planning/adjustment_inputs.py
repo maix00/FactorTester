@@ -128,10 +128,17 @@ def _load_panel(reader, reference, *, contract_uids, start, end, remaining_rows)
             raise ValueError("adjustment input row identity or numeric value is invalid")
         by_contract[uid][day] = str(value)
     intervals = response["contract_intervals"]
-    if (any(not isinstance(item, dict) or item.get("contract_uid") not in expected
-            for item in intervals)
-            or {item.get("contract_uid") for item in intervals} != expected):
-        raise ValueError("adjustment input calendar contains an unrequested contract")
+    interval_uids = [
+        item.get("contract_uid")
+        for item in intervals
+        if isinstance(item, dict)
+    ]
+    if (len(interval_uids) != len(intervals)
+            or len(interval_uids) != len(expected)
+            or set(interval_uids) != expected):
+        raise ValueError(
+            "adjustment input calendar has duplicate or unrequested contracts"
+        )
     days_by_contract = {
         uid: tuple(sorted(values)) for uid, values in by_contract.items()
     }
@@ -268,11 +275,16 @@ def build_adjustment_ratio_overrides(
     if len(direct_refs) > _MAX_REFS:
         raise ValueError("adjustment ratio input references exceed the 128-column limit")
 
-    binding_by_ref = {
-        _input_key(item.get("column_ref")): item
-        for item in bound_inputs
-        if isinstance(item, dict) and isinstance(item.get("column_ref"), dict)
-    }
+    binding_by_ref = {}
+    for item in bound_inputs:
+        if not isinstance(item, dict) or not isinstance(item.get("column_ref"), dict):
+            continue
+        key = _input_key(item["column_ref"])
+        if key in binding_by_ref:
+            raise ValueError(
+                "adjustment input source ref has duplicate frozen bindings"
+            )
+        binding_by_ref[key] = item
     panels_by_product: dict[str, dict[str, dict]] = {}
     native_by_product: dict[str, list[dict]] = {}
     staged_panel_cache: dict[str, dict] = {}

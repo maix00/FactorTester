@@ -23,6 +23,7 @@ from server.services.nautilus_bridge.replay.factor_planning import (
 )
 from server.services.nautilus_bridge.replay.factor_planning.adjustment_inputs import (
     _history_rows,
+    _load_panel,
     _matches_signal_product,
 )
 from tools.data.types import DataColumn, DataColumnRef
@@ -513,3 +514,47 @@ def test_alpha_adjusted_price_freezes_alpha_owned_roll_operator():
     assert len(operators) == 1
     assert operators[0]["ratio_numerator"] == "previous_active_contract_end_close"
     assert operators[0]["ratio_denominator"] == "new_contract_previous_trading_day_close"
+
+
+def test_roll_input_rejects_duplicate_frozen_bindings_before_source_reads():
+    reference = _ref(bundle="BundleA", node="node-a", install="install-a")
+    manifest = reference.manifest()
+    binding = {
+        "column_ref": manifest,
+        "source_ref": "bundle-a/source-one",
+    }
+
+    with pytest.raises(ValueError, match="duplicate frozen bindings"):
+        build_adjustment_ratio_overrides(
+            signal_refs=(),
+            operators=({
+                "ratio_numerator_source_ref": manifest,
+                "ratio_denominator_source_ref": manifest,
+            },),
+            plans=(), data_columns=(manifest,),
+            bound_inputs=(binding, {**binding, "source_ref": "bundle-a/source-two"}),
+            reader=lambda **_kwargs: pytest.fail("invalid binding must fail before I/O"),
+            start_date=date(2024, 1, 1), end_date=date(2024, 1, 5),
+        )
+
+
+def test_roll_input_rejects_duplicate_contract_calendar_intervals():
+    reference = {"kind": "native_column", "column": "CLOSE", "product_ref": PRODUCT}
+
+    def reader(**_kwargs):
+        return {
+            "column_ref": reference,
+            "rows": [],
+            "contract_intervals": [
+                {"contract_uid": OLD, "start_day": "2024-01-01", "end_day": None},
+                {"contract_uid": OLD, "start_day": "2024-01-01", "end_day": None},
+                {"contract_uid": NEW, "start_day": "2024-01-01", "end_day": None},
+            ],
+        }
+
+    with pytest.raises(ValueError, match="duplicate or unrequested"):
+        _load_panel(
+            reader, reference, contract_uids=(OLD, NEW),
+            start=date(2024, 1, 1), end=date(2024, 1, 5),
+            remaining_rows=10,
+        )
