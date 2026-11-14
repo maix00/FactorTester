@@ -79,7 +79,7 @@ def main():
     from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
     from tools.factors.adapters.alpha.expression import EvaluateContext
     from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan
-    from tools.factors.evaluation.calendar_window import TradingCalendarWindow, TradingSession
+    from server.services.nautilus_bridge.session_calendar import TradingCalendarWindow, TradingSession
     from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
 
     products = [product for product in get_all_futures() if product.name == args.product]

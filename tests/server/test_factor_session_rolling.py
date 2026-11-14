@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from tools.data.types import DataFreq
 from tools.factors import window_bars
 from tools.factors.adapters.alpha.columns import CLOSE
-from tools.factors.evaluation.calendar_window import TradingCalendarWindow, TradingSession
+from server.services.nautilus_bridge.session_calendar import TradingCalendarWindow, TradingSession
 from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
 
 

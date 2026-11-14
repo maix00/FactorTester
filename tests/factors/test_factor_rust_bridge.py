@@ -17,10 +17,10 @@ def test_traderesearch_exports_alpha_factor_expr_without_legacy_module():
 def test_sessions_from_trading_calendar_window():
     from alpha.factor import sessions_from_calendar
 
-    from tools.factors.evaluation.calendar_window import (
+    from server.services.nautilus_bridge.session_calendar import (
         TradingCalendarWindow,
     )
-    from tools.factors.evaluation.calendar_window import (
+    from server.services.nautilus_bridge.session_calendar import (
         TradingSession as ToolsSession,
     )
 
@@ -158,10 +158,10 @@ def test_tools_window_bars_compiles_to_rust():
 def test_window_bars_250d_compiles_to_rust_session_window():
     from tools.data.types import DataColumn, DataFreq
     from tools.factors import window_bars
-    from tools.factors.evaluation.calendar_window import (
+    from server.services.nautilus_bridge.session_calendar import (
         TradingCalendarWindow,
     )
-    from tools.factors.evaluation.calendar_window import (
+    from server.services.nautilus_bridge.session_calendar import (
         TradingSession as ToolsSession,
     )
     from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor

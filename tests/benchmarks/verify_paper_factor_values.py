@@ -94,7 +94,7 @@ def main():
     from alpha.factor import WarmupTimeline,warmup_requirements,required_history_start
     from server.modules.shared.factor_param_resolver import _resolve_frozen_factor
     from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
-    from tools.factors.evaluation.calendar_window import TradingCalendarWindow,TradingSession
+    from server.services.nautilus_bridge.session_calendar import TradingCalendarWindow,TradingSession
     from tools.data.types import DataFreq
     frozen=json.loads(args.factors.read_text());refs={r['ref']:r for r in frozen['factors']}
     window=str(frozen.get('parameters',{}).get('window',''))

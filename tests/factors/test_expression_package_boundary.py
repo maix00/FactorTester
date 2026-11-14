@@ -125,3 +125,15 @@ def test_alpha_input_bindings_live_in_the_alpha_adapter_layer():
     except ModuleNotFoundError:
         old_timeline = None
     assert old_timeline is None
+
+
+def test_retired_evaluation_calendar_duplicate_is_absent():
+    import importlib.util
+
+    try:
+        old_calendar = importlib.util.find_spec(
+            "tools.factors.evaluation.calendar_window"
+        )
+    except ModuleNotFoundError:
+        old_calendar = None
+    assert old_calendar is None
