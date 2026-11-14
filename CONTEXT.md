@@ -157,8 +157,13 @@ Alpha FactorExpr 是唯一作者接口，执行方式属于编译器后端：
 增量数值状态的唯一实现是 `alpha-algo::FactorPlanKernel`；Alpha 的表达式与算子
 按 `alpha.factor/expression/`、`alpha.factor/operators/`、`alpha.factor/compiler/`
 分层，TradeResearch 的增量计划编译、状态执行和数据源输入绑定分别位于
-`tools/factors/adapters/alpha/planning/incremental.py`、`tools/factors/adapters/alpha/execution/` 与
-`tools/factors/adapters/alpha/inputs/`。实际内置家族回测中，
+`tools/factors/adapters/alpha/planning/incremental.py`、
+`tools/factors/adapters/alpha/execution/compiler.py` + `execution/incremental.py` 与
+`tools/factors/adapters/alpha/inputs/`。批量根执行与共享 DAG 缓存在
+`tools/factors/adapters/alpha/execution/batch.py`；产品联合时间轴在
+`tools/factors/adapters/alpha/inputs/timeline.py`。通用 `tools/factors/evaluation/`
+只保留 TradeResearch 的评估会话和来源频率解析，不承载 Alpha 执行适配器。
+实际内置家族回测中，
 Nautilus Rust Catalog/DataEngine 将 Bar 分发给共享 FactorActor，原生策略借用
 发布结果，不经过 Python 因子回调。`native/traderesearch_nautilus_runtime/` 将
 alpha 的 `adapters/nautilus`（包含阈值/分组公共策略）与 Nautilus 组合为
