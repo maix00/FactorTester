@@ -70,7 +70,7 @@
     {
       "id": "server_operations",
       "title": "服务器运行状态",
-      "desc": "管理 FactorTester 服务端口并查看全服测试任务队列",
+      "desc": "管理 TradeResearch 服务端口并查看全服任务队列",
       "icon": "OPS",
       "sfSymbol": "server.rack",
       "path": "/manager?section=server",
