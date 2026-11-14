@@ -1,24 +1,26 @@
-# FactorTester — 上下文
+# TradeResearch — 上下文
 
 > 领域语言、架构概览、开发约定。供 Agent 和开发者参考。  
 > 架构决策记录见 `docs/adr/`；因子研究架构的审计证据、缺陷清单与改进队列见
 > [2026-09-30 因子研究架构审计](docs/audits/factor-research-architecture-audit-2026-09-30.md)。
 
-图表工作台采用 FactorTester 引擎与 Job 作为因子、策略、交易及结果的权威来源；
-Lightweight Charts 作为 React 界面的渲染底座，Highcharts 按入口逐步退出。
+TradeResearch 以 Manager 的 Run/Job 生命周期管理研究与回测；Alpha Rust 负责因子计划，
+Nautilus 负责行情回放、撮合、持仓和账本。Lightweight Charts 是 React 界面的渲染底座，
+Highcharts 按入口逐步退出。
 依赖、迁移顺序、署名与回退约束见 [ADR-161](docs/adr/161-react-chart-workbench-lightweight-charts.md)。
 
 ---
 
 ## 这是什么
 
-FactorTester 是一个量化因子研究与回测平台，面向期货及多资产类别。目前已支持中国期货市场，架构预留了多品种、多频率、多数据源的扩展能力。提供：
+TradeResearch 是面向期货及多资产类别的量化研究与交易平台，目前支持中国期货市场，
+并可扩展到多品种、多频率、多数据源。它提供：
 
 - **因子测试** — 多因子 IC 分析 + 分组收益回测
 - **多因子分析** — 相关性矩阵、因子合成、IC 热力图、分层回测
 - **自定义因子编辑器** — 可视化 DAG 编辑器 + 代码编辑器
 - **价格查看器** — 原始 OHLCV / 价格序列可视化
-- **因子引擎** — 40+ 内置因子，表达式树 DSL，自定义因子持久化
+- **因子计算** — Alpha 拥有表达式与算子语义，并用 Rust 计划执行；自定义因子由平台持久化
 
 开发环境约定见 `docs/development-environment.md`；当前标准环境为 Conda `GTHT`。
 
@@ -33,8 +35,8 @@ FactorTester 是一个量化因子研究与回测平台，面向期货及多资�
 具体因子或因子集合。可编辑的试验草稿配置可以归档在该上下文中，但它不是研究对象
 范围。一次冻结配置属于 `run_id`，具体
 回测、IC、因子评估或类型分析属于独立 `job_id`。关闭页面不会取消任务，取消只能显式
-发生。worker 只接收可序列化 RunSpec 和 planning 后冻结的 ExecutionPlan，不读取页面
-FactorTester 或 `page_factors`。Web 与 CLI 统一通过 `/api/test-authoring/workspaces`、`/api/runs`、
+发生。worker 只接收可序列化 RunSpec 和 planning 后冻结的 ExecutionPlan，不读取页面运行时
+对象或 `page_factors`。Web 与 CLI 统一通过 `/api/test-authoring/workspaces`、`/api/runs`、
 `/api/jobs` 管理生命周期。SQLite 只保存低频权威事实；实时 progress/SSE 和行情缓存
 属于单机 job daemon 内存，完整曲线/明细属于显式保留的文件 artifact。完整决策见
 ADR-037、ADR-038、ADR-039。
@@ -161,8 +163,9 @@ Nautilus Rust Catalog/DataEngine 将 Bar 分发给共享 FactorActor，原生策
 alpha 的 `adapters/nautilus`（包含阈值/分组公共策略）与 Nautilus 组合为
 同一个扩展，不让 Nautilus core 依赖因子库。行情读取、
 撮合、持仓、费用及账本仍由 Nautilus 管理。状态及验收边界见
-[ADR-180](docs/adr/180-factor-boundary-input-and-shared-session-windows.md)。正式回测不能另走 FactorTester
-旧撮合器；旧 Job worker 的切换状态见 [ADR-162](docs/adr/162-nautilus-execution-and-results.md)。
+[ADR-180](docs/adr/180-factor-boundary-input-and-shared-session-windows.md)。正式回测使用 Alpha Rust
+因子计划与 Nautilus 撮合，不走已退役的旧 Python 回测执行器；旧 Job worker 的切换状态见
+[ADR-162](docs/adr/162-nautilus-execution-and-results.md)。
 
 逐点、固定 Shift、有限 Rolling 和横截面算子可以拥有两种等价 Implementation；
 不支持增量 kernel 的算子必须在编译阶段报错，不得静默调用 batch backend。依赖
