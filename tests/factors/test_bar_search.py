@@ -77,7 +77,7 @@ def _reject_legacy_batch_planner(monkeypatch):
         raise AssertionError("bar search entered the legacy planner")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder", reject, raising=False)
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder", reject, raising=False)
 
 
 def test_bar_since_defaults_to_nearest_match_in_fixed_bar_scope():

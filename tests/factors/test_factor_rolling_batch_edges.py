@@ -20,7 +20,7 @@ def _require_alpha_plan(monkeypatch):
         pytest.fail("rolling boundary test used the legacy matrix planner")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_legacy_builder, raising=False)
 
 

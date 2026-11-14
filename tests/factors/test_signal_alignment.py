@@ -75,7 +75,7 @@ def test_outer_signal_align_uses_its_own_grid_after_nested_signal_hold(monkeypat
     def reject_legacy_builder(*_args, **_kwargs):
         raise AssertionError("SignalAlign entered the legacy matrix builder")
 
-    from tools.factors.evaluation import alpha_batch_plan
+    from tools.factors.adapters.alpha.planning import batch as alpha_batch_plan
     monkeypatch.setattr(alpha_batch_plan, "_PlanBuilder", reject_legacy_builder, raising=False)
 
     result = expr.evaluate(

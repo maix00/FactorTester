@@ -164,7 +164,7 @@ def lower_alpha_host_expression(
                 )
                 memo[identity] = result
                 return result
-            from tools.factors.evaluation.alpha_batch_plan import (
+            from tools.factors.adapters.alpha.planning.batch import (
                 _matches_precomputed_adjustment,
             )
 

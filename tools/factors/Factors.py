@@ -378,7 +378,7 @@ class Factor(UniqueNameObject, FactorExpr):
                 planned_nodes.append(node)
                 planned_keys.add(key)
         if planned_nodes:
-            from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
+            from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan
             plan_context=EvaluateContext(products=products,freq=freq,preloaded=preloaded,
                 source=kwargs.get("source"),cache=_intermediate_cache,
                 start_dt=start_dt,end_dt=end_dt,warmup_window=warmup_window,

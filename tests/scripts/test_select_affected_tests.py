@@ -231,12 +231,12 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
 
 def test_factor_evaluation_modules_select_runtime_contracts():
     mode, targets = selector.select({
-        "tools/factors/evaluation/alpha_batch_plan.py",
+        "tools/factors/adapters/alpha/planning/batch.py",
         "tools/factors/adapters/alpha/planning/context.py",
         "tools/factors/adapters/alpha/planning/eligibility.py",
         "tools/factors/adapters/alpha/planning/lowering.py",
         "tools/factors/evaluation/incremental.py",
-        "tools/factors/evaluation/alpha_incremental.py",
+        "tools/factors/adapters/alpha/planning/incremental.py",
         "tools/factors/evaluation/calendar_window.py",
     })
     assert mode == "SCOPED"
@@ -246,6 +246,15 @@ def test_factor_evaluation_modules_select_runtime_contracts():
         "tests/server/test_factor_calendar_window.py",
     }.issubset(targets)
     assert all((selector.ROOT / path).is_file() for path in targets)
+
+
+def test_retired_alpha_plan_paths_keep_selecting_replacement_contracts():
+    mode, targets = selector.select({
+        "tools/factors/evaluation/alpha_batch_plan.py",
+        "tools/factors/evaluation/alpha_incremental.py",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == set(selector.INCREMENTAL_FACTOR_TESTS)
 
 
 def test_alpha_adapter_path_moves_use_direct_plan_contracts():
@@ -803,7 +812,7 @@ def test_factor_incremental_changes_select_current_contract_tests():
     mode, targets = selector.select({
         "tools/factors/adapters/alpha/expression.py",
         "tools/factors/evaluation/incremental.py",
-        "tools/factors/evaluation/alpha_incremental.py",
+        "tools/factors/adapters/alpha/planning/incremental.py",
     })
     assert mode == "SCOPED"
     assert set(targets) == (
@@ -813,6 +822,20 @@ def test_factor_incremental_changes_select_current_contract_tests():
         "tests/factors/test_factor_expr_incremental.py",
         }
     )
+    mode, retired_targets = selector.select({
+        "tools/factors/evaluation/alpha_incremental.py",
+    })
+    assert mode == "SCOPED"
+    assert set(retired_targets) == set((
+        *selector.FACTOR_PLAN_TESTS,
+        "tests/factors/test_factor_incremental_compile.py",
+        "tests/factors/test_factor_incremental_rolling_window.py",
+        "tests/factors/test_factor_incremental_cross_sectional.py",
+        "tests/factors/test_factor_batch_streaming_reconciliation.py",
+        "tests/factors/test_multi_streaming_plan.py",
+        "tests/factors/test_runtime_boundaries.py",
+        "tests/factors/test_session_aware_shift.py",
+    ))
     mode, targets = selector.select({"tools/factors/host/expression.py"})
     assert mode == "SCOPED"
     assert set(targets) == set(selector.LATEX_QUERY_TESTS) | {

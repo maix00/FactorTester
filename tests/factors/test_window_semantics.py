@@ -29,7 +29,7 @@ def test_partial_warmup_requires_an_explicit_minimum(monkeypatch):
         pytest.fail("rolling semantics used the legacy matrix planner")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_legacy_builder, raising=False)
     frame = pd.DataFrame({DataColumn.CLOSE.name: [1.0, 2.0, 3.0]})
     context = EvaluateContext(

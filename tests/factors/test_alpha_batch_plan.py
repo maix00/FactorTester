@@ -8,12 +8,12 @@ from tools.factors.adapters.alpha.expression import (
     TradeResearchFactorExpr as FactorExpr,
 )
 from tools.factors.adapters.alpha.refs import ColumnRef
-from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
+from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan
 
 
 @pytest.fixture(autouse=True)
 def _require_alpha_plan(monkeypatch):
-    from tools.factors.evaluation import alpha_batch_plan
+    from tools.factors.adapters.alpha.planning import batch as alpha_batch_plan
 
     assert not hasattr(alpha_batch_plan, "_PlanBuilder")
 
@@ -66,7 +66,7 @@ def test_shared_batch_entry_routes_alpha_graphs_away_from_host_plan(monkeypatch)
         raise AssertionError("host batch plan builder was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_host_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([rolling, shifted], _ctx(values))
 
@@ -89,7 +89,7 @@ def test_common_duration_rolling_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("duration rolling used the host batch plan")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_host_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
 
@@ -130,7 +130,7 @@ def test_heterogeneous_duration_rolling_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("heterogeneous rolling used the host batch plan")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_host_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([expression], ctx)
 
@@ -157,7 +157,7 @@ def test_cross_sectional_batch_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("host cross-sectional plan builder was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_host_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([expression], context)
 
@@ -228,7 +228,7 @@ def test_fixed_rolling_quantile_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("host rolling-quantile plan was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_host_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
 
@@ -277,7 +277,7 @@ def test_fixed_rolling_pair_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("host rolling-pair plan was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_host_builder, raising=False)
     outputs = evaluate_alpha_batch_plan(expressions, context)
 
@@ -295,7 +295,7 @@ def test_fixed_rolling_pair_routes_through_alpha_rust(monkeypatch):
 
 
 def test_batch_and_incremental_plans_share_node_identity():
-    from tools.factors.evaluation.alpha_batch_plan import alpha_plan_identity
+    from tools.factors.adapters.alpha.planning.batch import alpha_plan_identity
     from tools.factors.evaluation.incremental import (
         compile_incremental_factors,
     )
@@ -332,7 +332,7 @@ def test_plan_supports_unary_and_shift_nodes(monkeypatch):
         raise AssertionError("shift entered the legacy batch builder")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_legacy_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([shifted, negated], _ctx(values))
     assert outputs is not None
@@ -354,7 +354,7 @@ def test_plan_supports_bar_count_scope(monkeypatch):
         raise AssertionError("host group-scope plan builder was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_host_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
     assert outputs is not None
@@ -396,7 +396,7 @@ def test_calendar_group_scope_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("host trading-day group plan was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_host_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([expression], context)
 
@@ -419,7 +419,7 @@ def test_fixed_group_quantile_routes_through_alpha_rust(monkeypatch):
         raise AssertionError("host group-quantile plan was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_host_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
 
@@ -442,7 +442,7 @@ def test_nested_fixed_group_scope_stays_on_alpha_rust(monkeypatch):
         raise AssertionError("nested host group-scope plan was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_host_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
 
@@ -513,7 +513,7 @@ def test_trading_day_group_bridge_serializes_alpha_boundary_event():
 
 def test_unsupported_nodes_are_explicit_blockers():
     from tools.factors.adapters.alpha.refs import ParamRef
-    from tools.factors.evaluation.alpha_batch_plan import unsupported_alpha_plan_nodes
+    from tools.factors.adapters.alpha.planning.batch import unsupported_alpha_plan_nodes
     from tools.parameters import TypeParam
 
     blocker = ParamRef(TypeParam("M", default_value=1, typ=int))
@@ -521,7 +521,7 @@ def test_unsupported_nodes_are_explicit_blockers():
 
 
 def test_plan_diagnostics_use_alpha_capabilities_for_cross_sectional_nodes():
-    from tools.factors.evaluation.alpha_batch_plan import unsupported_alpha_plan_nodes
+    from tools.factors.adapters.alpha.planning.batch import unsupported_alpha_plan_nodes
 
     expression = ColumnRef(DataColumn.CLOSE).cs_rank()
 
@@ -599,7 +599,7 @@ def test_bar_since_uses_alpha_plan_without_legacy_builder(monkeypatch):
         raise AssertionError("legacy batch planner handled Alpha bar search")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_legacy_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([expression], _ctx(values))
     assert outputs is not None
@@ -760,7 +760,7 @@ def test_batch_250d_compiles_to_rust_session_rolling(monkeypatch):
         raise AssertionError("session rolling used the legacy batch builder")
 
     monkeypatch.setattr(
-        'tools.factors.evaluation.alpha_batch_plan._PlanBuilder',
+        'tools.factors.adapters.alpha.planning.batch._PlanBuilder',
         reject_legacy_builder, raising=False)
     result = ColumnRef(DataColumn.CLOSE).rolling(window_bars('250d')).mean().evaluate(ctx=ctx)
     np.testing.assert_allclose(result['A'].to_numpy(), [1.0, 1.5, 2.0, 2.5])
@@ -792,7 +792,7 @@ def test_product_specific_duration_shift_routes_through_alpha_rust(monkeypatch):
         raise AssertionError('product-specific shift used the legacy batch builder')
 
     monkeypatch.setattr(
-        'tools.factors.evaluation.alpha_batch_plan._PlanBuilder',
+        'tools.factors.adapters.alpha.planning.batch._PlanBuilder',
         reject_legacy_builder, raising=False)
     result = expression.evaluate(ctx=ctx)
 
@@ -824,7 +824,7 @@ def test_scalar_truncated_rolling_routes_through_alpha_rust(monkeypatch):
         raise AssertionError('truncated rolling used the legacy batch builder')
 
     monkeypatch.setattr(
-        'tools.factors.evaluation.alpha_batch_plan._PlanBuilder',
+        'tools.factors.adapters.alpha.planning.batch._PlanBuilder',
         reject_legacy_builder, raising=False)
     result = expression.evaluate(ctx=ctx)
 
@@ -857,7 +857,7 @@ def test_factor_bounded_truncated_rolling_routes_through_alpha_rust(monkeypatch)
         raise AssertionError('factor-bounded rolling used the legacy batch builder')
 
     monkeypatch.setattr(
-        'tools.factors.evaluation.alpha_batch_plan._PlanBuilder',
+        'tools.factors.adapters.alpha.planning.batch._PlanBuilder',
         reject_legacy_builder, raising=False)
     result = expression.evaluate(ctx=ctx)
 

@@ -242,7 +242,7 @@ def evaluate_factors(
     shared_keys = set(shared_cache_keys_for_factors(factors))
     shared_cache: dict[tuple, pd.DataFrame] = {}
     from tools.factors.adapters.alpha.expression import EvaluateContext
-    from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
+    from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan
 
     plan_expressions = []
     from alpha.factor.results import IntermediateIndex

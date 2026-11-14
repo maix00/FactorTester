@@ -26,7 +26,7 @@ class _Product:
 
 
 def test_batch_queries_share_one_plan_and_are_opt_in(monkeypatch):
-    import tools.factors.evaluation.alpha_batch_plan as compiler
+    import tools.factors.adapters.alpha.planning.batch as compiler
     product=_Product()
     times=pd.date_range('2026-01-05 09:01',periods=4,freq='min')
     preloaded={(product,'MIN1'):pd.DataFrame({'CLOSE':[1.,3.,5.,7.]},index=times)}
@@ -56,7 +56,7 @@ def test_batch_queries_share_one_plan_and_are_opt_in(monkeypatch):
 
 
 def test_batch_does_not_swallow_alpha_plan_execution_errors(monkeypatch):
-    import tools.factors.evaluation.alpha_batch_plan as compiler
+    import tools.factors.adapters.alpha.planning.batch as compiler
 
     product = _Product()
     times = pd.date_range('2026-01-05 09:01', periods=4, freq='min')

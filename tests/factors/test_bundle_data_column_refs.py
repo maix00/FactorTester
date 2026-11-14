@@ -14,7 +14,7 @@ from tools.factors.authoring import (
     adjust_column,
 )
 from tools.factors.adapters.alpha.expression import EvaluateContext
-from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan, unsupported_alpha_plan_nodes
+from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan, unsupported_alpha_plan_nodes
 from tools.factors.evaluation.column_inputs import evaluate_column_input
 from tools.parameters import DataColumnParam
 
@@ -191,7 +191,7 @@ def test_backtest_does_not_reuse_adjusted_bundle_column_by_default():
         "price_basis": "previous_trading_day_close",
         "anchor": "first_contract",
     }, bundle_adjusted_data=ColumnRef(ref)).rolling(3).mean()
-    from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
+    from tools.factors.adapters.alpha.planning.incremental import shared_factor_plan_spec
 
     plan, _ = shared_factor_plan_spec(
         {"adjusted": expression}, ("A",), source_freq=DataFreq.MIN1,
@@ -203,7 +203,7 @@ def test_backtest_does_not_reuse_adjusted_bundle_column_by_default():
 
 def test_backtest_reuses_adjusted_bundle_column_only_for_exact_policy_when_enabled():
     ref = _column_ref()
-    from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
+    from tools.factors.adapters.alpha.planning.incremental import shared_factor_plan_spec
     exact_policy = {
         "method": "ratio",
         "direction": "backward",
@@ -245,7 +245,7 @@ def test_generate_main_default_matches_source_metadata_including_ratio_selectors
         ColumnRef(DataColumn.CLOSE), ContinuousAdjustmentPolicy.default(),
         bundle_adjusted_data=ColumnRef(ref), reuse_source_data=True,
     ).rolling(2).mean()
-    from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
+    from tools.factors.adapters.alpha.planning.incremental import shared_factor_plan_spec
 
     plan, _ = shared_factor_plan_spec(
         {"adjusted": expression}, ("A",), source_freq=DataFreq.MIN1,
@@ -268,7 +268,7 @@ def test_generate_main_default_matches_source_metadata_including_ratio_selectors
 
 
 def test_source_bound_factor_requires_alpha_plan_without_python_math_fallback(monkeypatch):
-    from tools.factors.evaluation import alpha_batch_plan as rust_plan
+    from tools.factors.adapters.alpha.planning import batch as rust_plan
 
     legacy_builder_calls = []
 
@@ -316,7 +316,7 @@ def test_nested_adjustment_is_not_evaluated_by_a_python_source_adapter():
     }
     nested = adjust_column(ColumnRef(ref), policy)
     expression = nested.rolling(3).mean()
-    from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
+    from tools.factors.adapters.alpha.planning.incremental import shared_factor_plan_spec
 
     plan, _ = shared_factor_plan_spec(
         {"nested": expression}, ("A",), source_freq=DataFreq.MIN1,
@@ -348,7 +348,7 @@ def test_paper_and_live_reject_precomputed_adjusted_columns(mode):
             "anchor": "first_contract",
         },
     ).rolling(2).mean()
-    from tools.factors.evaluation.alpha_incremental import (
+    from tools.factors.adapters.alpha.planning.incremental import (
         UnsupportedByAlphaPlan, shared_factor_plan_spec,
     )
     with pytest.raises(UnsupportedByAlphaPlan, match="not representable"):
@@ -381,7 +381,7 @@ def test_incremental_realtime_mode_rejects_precomputed_but_plans_raw_adjustment(
             "anchor": "first_contract",
         },
     ).rolling(2).mean()
-    from tools.factors.evaluation.alpha_incremental import (
+    from tools.factors.adapters.alpha.planning.incremental import (
         _realtime_input_blockers, shared_factor_plan_spec,
     )
     assert _realtime_input_blockers({"nested": nested}) == ()

@@ -248,7 +248,7 @@ def test_observed_gap_signal_options_stay_causal_in_rust_modes(
         end_session_gap=pd.Timedelta("2h50m"),
     )
 
-    from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
+    from tools.factors.adapters.alpha.planning.incremental import shared_factor_plan_spec
 
     spec, _ = shared_factor_plan_spec(
         {"signal": expression}, ("P1",), source_freq=DataFreq.MIN1,

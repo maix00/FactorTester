@@ -72,7 +72,7 @@ def compile_incremental_factors(
     """Compile several factors into one shared Alpha incremental plan."""
     if not expressions:
         raise ValueError("incremental factor set must be non-empty")
-    from tools.factors.evaluation.alpha_incremental import compile_alpha_incremental
+    from tools.factors.adapters.alpha.planning.incremental import compile_alpha_incremental
     global LAST_ALPHA_PLAN_ERROR
     try:
         LAST_ALPHA_PLAN_ERROR = None

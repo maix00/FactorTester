@@ -64,3 +64,25 @@ def test_alpha_plan_spec_lives_in_the_alpha_adapter_layer():
     assert importlib.util.find_spec(
         "tools.factors.adapters.alpha.planning.spec"
     ) is not None
+
+
+def test_alpha_plan_compilers_live_in_the_alpha_adapter_layer():
+    import importlib.util
+
+    retired = (
+        "tools.factors.evaluation.alpha_batch_plan",
+        "tools.factors.evaluation.alpha_incremental",
+    )
+    for module in retired:
+        try:
+            module_spec = importlib.util.find_spec(module)
+        except ModuleNotFoundError:
+            module_spec = None
+        assert module_spec is None
+
+    assert importlib.util.find_spec(
+        "tools.factors.adapters.alpha.planning.batch"
+    ) is not None
+    assert importlib.util.find_spec(
+        "tools.factors.adapters.alpha.planning.incremental"
+    ) is not None

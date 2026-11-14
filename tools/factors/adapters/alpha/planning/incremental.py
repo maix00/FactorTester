@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from alpha.factor import walk_expression
 
-from .incremental import UnsupportedStreamingFactor
+from tools.factors.evaluation.incremental import UnsupportedStreamingFactor
 from alpha.factor.operators.adjustment import ContinuousAdjustmentExpr
 from alpha.factor.compiler.plan_spec import PlanSpecMergeError, merge_plan_specs
 

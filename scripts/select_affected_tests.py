@@ -652,6 +652,7 @@ for _path in (
     "tools/factors/FactorExpr.py",
     "tools/factors/__init__.py",
     "tools/factors/__init__.py",
+    "tools/factors/adapters/alpha/planning/batch.py",
     "tools/factors/evaluation/alpha_batch_plan.py",
     "tools/factors/host/scopes/groupby.py",
     "tools/factors/adapters/alpha/scopes/groupby.py",
@@ -709,7 +710,11 @@ INCREMENTAL_FACTOR_TESTS = (*FACTOR_PLAN_TESTS,
     "tests/factors/test_session_aware_shift.py",
 )
 EXACT_PATH_TESTS["tools/factors/evaluation/incremental.py"] = INCREMENTAL_FACTOR_TESTS
-EXACT_PATH_TESTS["tools/factors/evaluation/alpha_incremental.py"] = INCREMENTAL_FACTOR_TESTS
+for _path in (
+    "tools/factors/adapters/alpha/planning/incremental.py",
+    "tools/factors/evaluation/alpha_incremental.py",
+):
+    EXACT_PATH_TESTS[_path] = INCREMENTAL_FACTOR_TESTS
 EXACT_PATH_TESTS["tools/factors/evaluation/term_curve.py"] = INCREMENTAL_FACTOR_TESTS
 EXACT_PATH_TESTS["tools/factors/evaluation/calendar_window.py"] = (
     "tests/server/test_factor_calendar_window.py",

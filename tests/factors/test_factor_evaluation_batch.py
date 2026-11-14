@@ -142,7 +142,7 @@ def test_evaluation_session_auto_frequency_path_executes_through_alpha_rust_plan
     product = _DataProduct()
     factor = _ZeroSignalFamily().get_factor(**{"$F": "1m", "$Rev": "0"})
     calls = []
-    from tools.factors.evaluation import alpha_batch_plan
+    from tools.factors.adapters.alpha.planning import batch as alpha_batch_plan
 
     execute = alpha_batch_plan.evaluate_alpha_batch_plan
 

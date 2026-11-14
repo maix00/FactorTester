@@ -84,7 +84,7 @@ def test_factor_incremental_forwards_calendar_and_realtime_mode():
     from alpha.factor import TradingSession
 
     from tools.data.types import DataColumnRef
-    from tools.factors.evaluation.alpha_incremental import UnsupportedByAlphaPlan
+    from tools.factors.adapters.alpha.planning.incremental import UnsupportedByAlphaPlan
     from tools.factors.Factors import Factor
 
     timezone = "Asia/Shanghai"

@@ -62,7 +62,7 @@ def _require_alpha_plan(monkeypatch):
         pytest.fail("factor expression contract used the legacy matrix planner")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_legacy_builder, raising=False)
 
 
@@ -267,7 +267,7 @@ def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback():
     from tools.factors.adapters.alpha.scopes.lookback import (
         scope_bars, scope_session, scope_trading_day,
     )
-    from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
+    from tools.factors.adapters.alpha.planning.incremental import shared_factor_plan_spec
 
     close = ColumnRef(DataColumn.CLOSE)
     cases = (
@@ -301,7 +301,7 @@ def test_host_bar_search_scopes_compile_in_alpha_without_host_fallback():
 
 def test_product_specific_shift_uses_alpha_rust_plan_without_host_fallback():
     from types import SimpleNamespace
-    from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
+    from tools.factors.adapters.alpha.planning.incremental import shared_factor_plan_spec
 
     class Product:
         def __init__(self, day_periods):
@@ -320,7 +320,7 @@ def test_product_specific_shift_uses_alpha_rust_plan_without_host_fallback():
 
 def test_product_specific_shift_streams_through_alpha_rust_state():
     from types import SimpleNamespace
-    from tools.factors.evaluation.alpha_incremental import compile_alpha_incremental
+    from tools.factors.adapters.alpha.planning.incremental import compile_alpha_incremental
 
     class Product:
         def __init__(self, name, day_periods):
@@ -352,7 +352,7 @@ def test_product_specific_shift_streams_through_alpha_rust_state():
 
 def test_host_rolling_adapters_serialize_through_alpha_vendor():
     from types import SimpleNamespace
-    from tools.factors.evaluation.alpha_incremental import shared_factor_plan_spec
+    from tools.factors.adapters.alpha.planning.incremental import shared_factor_plan_spec
 
     close = ColumnRef(DataColumn.CLOSE)
     open_ = ColumnRef(DataColumn.OPEN)
@@ -386,7 +386,7 @@ def test_host_rolling_adapters_serialize_through_alpha_vendor():
 
 def test_product_specific_rolling_uses_per_product_full_window_warmup():
     from types import SimpleNamespace
-    from tools.factors.evaluation.alpha_incremental import compile_alpha_incremental
+    from tools.factors.adapters.alpha.planning.incremental import compile_alpha_incremental
 
     class Product:
         def __init__(self, name, day_periods):
@@ -420,7 +420,7 @@ def test_product_specific_rolling_uses_per_product_full_window_warmup():
 
 def test_trade_research_signal_align_is_alpha_owned_and_compiles_gap_in_rust():
     from tools.factors.adapters.alpha.signal_align import SignalAlign
-    from tools.factors.evaluation.alpha_incremental import (
+    from tools.factors.adapters.alpha.planning.incremental import (
         shared_factor_plan_spec,
     )
 
@@ -634,7 +634,7 @@ def test_timedelta_window_can_drive_dynamic_truncation_offsets():
     expr = (rise_close - fall_close) / (fall - rise + 1e-10)
 
     resolved = expr.resolve(param_values={"DynamicTruncWindow": pd.Timedelta("3m")})
-    from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
+    from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan
 
     result = evaluate_alpha_batch_plan(
         [resolved], EvaluateContext(

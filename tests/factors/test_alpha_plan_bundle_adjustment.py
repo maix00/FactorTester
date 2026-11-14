@@ -9,7 +9,7 @@ from tools.factors.authoring import (
     ColumnRef,
     adjust_column,
 )
-from tools.factors.evaluation.alpha_incremental import (
+from tools.factors.adapters.alpha.planning.incremental import (
     UnsupportedByAlphaPlan,
     shared_factor_plan_spec,
 )
@@ -206,7 +206,7 @@ def test_exact_opt_in_adjusted_bundle_column_executes_in_alpha_rust_batch(monkey
     import pandas as pd
 
     from tools.factors.evaluation.timeline import PanelTimeline
-    from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
+    from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan
     from tools.factors.adapters.alpha.expression import EvaluateContext
 
     _expression, policy = _adjusted_close_expression()
@@ -244,7 +244,7 @@ def test_exact_opt_in_adjusted_bundle_column_executes_in_alpha_rust_batch(monkey
         raise AssertionError("host adjusted-column batch plan was used")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_host_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([expression], context)
 

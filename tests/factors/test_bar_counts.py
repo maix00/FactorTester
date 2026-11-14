@@ -6,8 +6,8 @@ from tools.data.types import DataFreq
 from tools.factors import interval_bars, window_bars
 from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 from tools.factors.adapters.alpha.expression import EvaluateContext
-from tools.factors.evaluation.alpha_batch_plan import evaluate_alpha_batch_plan
-from tools.factors.evaluation.alpha_incremental import compile_alpha_incremental
+from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan
+from tools.factors.adapters.alpha.planning.incremental import compile_alpha_incremental
 
 
 def context():
@@ -28,7 +28,7 @@ def test_window_count_is_a_standalone_rust_leaf(monkeypatch):
         raise AssertionError("window count used the legacy batch builder")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_legacy_builder, raising=False)
     result = evaluate_alpha_batch_plan([expression], context())
     assert result is not None
@@ -57,7 +57,7 @@ def test_window_count_is_product_specific_in_alpha_plan(monkeypatch):
         raise AssertionError("product-specific window count used the legacy batch builder")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_legacy_builder, raising=False)
     result = evaluate_alpha_batch_plan([window_bars("1d")], ctx)
 
@@ -75,7 +75,7 @@ def test_interval_counts_are_causal_inclusive_and_match_incremental_rust(monkeyp
         raise AssertionError("interval bar count used the legacy batch builder")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_legacy_builder, raising=False)
     result = evaluate_alpha_batch_plan([expression], ctx)
     assert result is not None
@@ -97,7 +97,7 @@ def test_interval_counts_do_not_count_union_padding(monkeypatch):
         raise AssertionError("interval bar count used the legacy batch builder")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.alpha_batch_plan._PlanBuilder",
+        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
         reject_legacy_builder, raising=False)
     result = evaluate_alpha_batch_plan([interval_bars(1, 3)], ctx)
     assert result is not None

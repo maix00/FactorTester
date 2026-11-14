@@ -124,7 +124,7 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
 
         from .refs import ColumnRef, ConstExpr, ParamRef
         from alpha.factor import MatchValueRef
-        from tools.factors.evaluation.alpha_batch_plan import (
+        from tools.factors.adapters.alpha.planning.batch import (
             try_evaluate_alpha_batch_plan,
             unsupported_alpha_plan_nodes,
         )
