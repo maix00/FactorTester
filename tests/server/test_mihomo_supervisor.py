@@ -123,12 +123,21 @@ def test_mihomo_module_is_super_admin_only() -> None:
     assert module["path"] == "/mihomo"
 
 
+def test_technical_docs_navigation_uses_current_product_name() -> None:
+    module = next(item for item in navigation_modules(None) if item["id"] == "docs")
+    assert module["desc"] == "阅读 TradeResearch 技术文档"
+    assert module["description_key"] == module["desc"]
+
+
 def test_agent_proxy_environment_is_child_scoped() -> None:
-    runtime = SimpleNamespace(
-        environment=lambda: {
-            "PATH": "/usr/bin",
+    def runtime_environment(*, base=None):
+        return {
+            **(base or {}),
             "FACTORTESTER_MANAGER_PUBLIC_ENDPOINT": "https://manager.example:7998",
-        },
+        }
+
+    runtime = SimpleNamespace(
+        environment=runtime_environment,
     )
     launch = AgentAppServerLaunch(
         runtime=runtime,
@@ -144,4 +153,5 @@ def test_agent_proxy_environment_is_child_scoped() -> None:
     assert value["ALL_PROXY"] == "http://127.0.0.1:7890"
     assert "manager.example" in value["NO_PROXY"]
     assert "127.0.0.1" in value["NO_PROXY"]
-    assert value["FACTORTESTER_AGENT_TOKEN"] == "not-returned"
+    assert value["TRADERESEARCH_AGENT_TOKEN"] == "not-returned"
+    assert "FACTORTESTER_AGENT_TOKEN" not in value
