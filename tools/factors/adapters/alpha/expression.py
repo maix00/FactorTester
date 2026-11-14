@@ -84,8 +84,8 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
         execution_mode: str = "backtest",
     ) -> Any:
         """Compile into the run-scoped Alpha incremental executor."""
-        from tools.factors.evaluation.incremental import (
-            UnsupportedStreamingFactor,
+        from tools.factors.adapters.alpha.errors import UnsupportedStreamingFactor
+        from tools.factors.adapters.alpha.execution.compiler import (
             compile_incremental_factor,
         )
 

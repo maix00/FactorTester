@@ -8,7 +8,7 @@ from tools.factors.events import EventId
 from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
 from tools.factors.adapters.alpha.refs import ColumnRef
 from tools.factors.adapters.alpha.scopes.lookback import scope_trading_day, scope_session
-from tools.factors.evaluation.incremental import compile_incremental_factors
+from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factors
 
 
 class Events:

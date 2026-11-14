@@ -11,7 +11,7 @@ from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
 from tools.factors.adapters.alpha.refs import ColumnRef
 from tools.factors.adapters.alpha.scopes.lookback import scope_bars
-from tools.factors.evaluation.incremental import compile_incremental_factor
+from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
 
 
 def _batch(expression, values):

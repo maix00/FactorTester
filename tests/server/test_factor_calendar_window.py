@@ -2,7 +2,7 @@ from tools.factors.evaluation.calendar_window import (
     TradingCalendarWindow,
     TradingSession,
 )
-from tools.factors.evaluation.incremental import resolve_trading_day_window
+from tools.factors.adapters.alpha.execution.compiler import resolve_trading_day_window
 
 
 def _calendar():
@@ -59,7 +59,7 @@ def test_calendar_from_bars_merges_night_and_day_into_one_session():
 
 
 def test_sub_day_duration_is_fixed_bar_count():
-    from tools.factors.evaluation.incremental import _resolve_window_bars
+    from tools.factors.adapters.alpha.execution.compiler import _resolve_window_bars
 
     assert _resolve_window_bars("30m", "1m") == 30
     assert _resolve_window_bars("8h", "1m") == 480
@@ -67,7 +67,7 @@ def test_sub_day_duration_is_fixed_bar_count():
 
 def test_multi_day_duration_requires_calendar():
     import pytest
-    from tools.factors.evaluation.incremental import (
+    from tools.factors.adapters.alpha.execution.compiler import (
         UnsupportedStreamingFactor,
         _resolve_window_bars,
     )

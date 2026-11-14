@@ -5,17 +5,7 @@ import numpy as np
 import pandas as pd
 from tools.data.types import DataFreq
 from alpha.factor import FactorExpr
-
-LAST_ALPHA_PLAN_ERROR: str | None = None
-
-class UnsupportedStreamingFactor(ValueError):
-    pass
-
-
-class NormalizedBarFields(dict[str, float]):
-    """Internal marker for the native snapshot's string/numeric field map."""
-
-    __slots__ = ()
+from tools.factors.adapters.alpha.errors import UnsupportedStreamingFactor
 
 
 class SingleFactorIncrementalExecutor:
@@ -55,10 +45,6 @@ def compile_incremental_factor(
     return SingleFactorIncrementalExecutor(factor_alias, multi)
 
 
-def last_alpha_plan_error() -> str | None:
-    return LAST_ALPHA_PLAN_ERROR
-
-
 def compile_incremental_factors(
     expressions: dict[str, FactorExpr],
     products: tuple[Any, ...],
@@ -73,17 +59,11 @@ def compile_incremental_factors(
     if not expressions:
         raise ValueError("incremental factor set must be non-empty")
     from tools.factors.adapters.alpha.planning.incremental import compile_alpha_incremental
-    global LAST_ALPHA_PLAN_ERROR
-    try:
-        LAST_ALPHA_PLAN_ERROR = None
-        return compile_alpha_incremental(
-            expressions, products, source_freq=source_freq,
-            session_calendar=session_calendar, event_line=event_line,
-            execution_mode=execution_mode,
-        )
-    except Exception as error:
-        LAST_ALPHA_PLAN_ERROR = f"{type(error).__name__}: {error}"
-        raise
+    return compile_alpha_incremental(
+        expressions, products, source_freq=source_freq,
+        session_calendar=session_calendar, event_line=event_line,
+        execution_mode=execution_mode,
+    )
 
 
 def resolve_trading_day_window(

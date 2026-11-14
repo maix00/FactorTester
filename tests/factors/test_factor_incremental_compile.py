@@ -40,7 +40,7 @@ from tools.factors.authoring import (
     term_slope_segment,
     term_spread,
 )
-from tools.factors.evaluation.incremental import (
+from tools.factors.adapters.alpha.execution.compiler import (
     UnsupportedStreamingFactor,
 )
 from tools.parameters import WindowParam

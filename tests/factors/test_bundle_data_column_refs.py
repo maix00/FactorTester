@@ -360,7 +360,7 @@ def test_paper_and_live_reject_precomputed_adjusted_columns(mode):
 
 @pytest.mark.parametrize("mode", ["paper", "live"])
 def test_incremental_realtime_mode_rejects_precomputed_but_plans_raw_adjustment(mode):
-    from tools.factors.evaluation.incremental import (
+    from tools.factors.adapters.alpha.execution.compiler import (
         UnsupportedStreamingFactor, compile_incremental_factor,
     )
 

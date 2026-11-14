@@ -39,7 +39,7 @@ def test_sessions_from_trading_calendar_window():
 
 def test_tools_incremental_uses_rust_facade_for_simple_rolling():
     from tools.data.types import DataColumn
-    from tools.factors.evaluation.incremental import compile_incremental_factor
+    from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
     from tools.factors.adapters.alpha.refs import ColumnRef as ToolColumnRef
 
     expression = ToolColumnRef(DataColumn.CLOSE).rolling(2).mean()
@@ -102,7 +102,7 @@ def test_tools_cross_section_nodes_use_alpha_contract_and_group_serializer():
 
 def test_tools_incremental_rust_facade_supports_multiple_columns():
     from tools.data.types import DataColumn
-    from tools.factors.evaluation.incremental import compile_incremental_factor
+    from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
     from tools.factors.adapters.alpha.refs import ColumnRef as ToolColumnRef
 
     expression = ToolColumnRef(DataColumn.CLOSE) + ToolColumnRef(DataColumn.VOLUME)
@@ -117,7 +117,7 @@ def test_tools_incremental_rust_facade_supports_multiple_columns():
 
 def test_tools_linreg_uses_single_pass_rust_state():
     from tools.data.types import DataColumn
-    from tools.factors.evaluation.incremental import compile_incremental_factor
+    from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
     from tools.factors.adapters.alpha.refs import ColumnRef as ToolColumnRef
 
     expression = ToolColumnRef(DataColumn.CLOSE).rolling(3).linreg_slope()
@@ -133,7 +133,7 @@ def test_tools_linreg_uses_single_pass_rust_state():
 
 def test_tools_incremental_facade_uses_global_cse():
     from tools.data.types import DataColumn
-    from tools.factors.evaluation.incremental import compile_incremental_factors
+    from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factors
     from tools.factors.adapters.alpha.refs import ColumnRef as ToolColumnRef
 
     close = ToolColumnRef(DataColumn.CLOSE)
@@ -145,7 +145,7 @@ def test_tools_incremental_facade_uses_global_cse():
 def test_tools_window_bars_compiles_to_rust():
     from tools.data.types import DataColumn, DataFreq
     from tools.factors import window_bars
-    from tools.factors.evaluation.incremental import compile_incremental_factor
+    from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
     from tools.factors.adapters.alpha.refs import ColumnRef as ToolColumnRef
 
     expression = ToolColumnRef(DataColumn.CLOSE).rolling(window_bars(5)).mean()
@@ -164,7 +164,7 @@ def test_window_bars_250d_compiles_to_rust_session_window():
     from tools.factors.evaluation.calendar_window import (
         TradingSession as ToolsSession,
     )
-    from tools.factors.evaluation.incremental import compile_incremental_factor
+    from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
     from tools.factors.adapters.alpha.refs import ColumnRef as ToolColumnRef
 
     calendar = TradingCalendarWindow(
@@ -187,7 +187,7 @@ def test_window_bars_250d_compiles_to_rust_session_window():
 def test_tools_bar_distance_compiles_to_rust_match_plan():
     from tools.data.types import DataColumn, DataFreq
     from tools.factors import CANDIDATE, CURRENT, bar_distance, scope_bars
-    from tools.factors.evaluation.incremental import compile_incremental_factor
+    from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
     from tools.factors.adapters.alpha.refs import ColumnRef as ToolColumnRef
 
     expression = bar_distance(

@@ -129,7 +129,7 @@ def test_compiled_plan_routes_groupby_scope_to_the_scope_kernel():
     from tools.data.types import DataColumn, DataFreq
     from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
     from tools.factors.adapters.alpha.refs import ColumnRef
-    from tools.factors.evaluation.incremental import (
+    from tools.factors.adapters.alpha.execution.compiler import (
         compile_incremental_factor,
     )
 
@@ -160,7 +160,7 @@ def test_compiled_plan_resets_at_the_day_boundary():
     from tools.data.types import DataColumn, DataFreq
     from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
     from tools.factors.adapters.alpha.refs import ColumnRef
-    from tools.factors.evaluation.incremental import compile_incremental_factor
+    from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
 
     column = DataColumn.CLOSE
     expression = GroupByScopeExprAdapter(scope_trading_day(), ColumnRef(column)).mean()
@@ -226,7 +226,7 @@ def test_rolling_slides_while_scope_resets_within_partition():
     from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
     from tools.factors.adapters.alpha.refs import ColumnRef, _to_expr
     from tools.factors.adapters.alpha.scopes.lookback import scope_bars
-    from tools.factors.evaluation.incremental import compile_incremental_factor
+    from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
 
     column = DataColumn.CLOSE
     rolling = compile_incremental_factor(

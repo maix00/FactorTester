@@ -296,7 +296,7 @@ def test_fixed_rolling_pair_routes_through_alpha_rust(monkeypatch):
 
 def test_batch_and_incremental_plans_share_node_identity():
     from tools.factors.adapters.alpha.planning.batch import alpha_plan_identity
-    from tools.factors.evaluation.incremental import (
+    from tools.factors.adapters.alpha.execution.compiler import (
         compile_incremental_factors,
     )
 

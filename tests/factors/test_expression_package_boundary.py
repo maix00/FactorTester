@@ -72,6 +72,7 @@ def test_alpha_plan_compilers_live_in_the_alpha_adapter_layer():
     retired = (
         "tools.factors.evaluation.alpha_batch_plan",
         "tools.factors.evaluation.alpha_incremental",
+        "tools.factors.evaluation.incremental",
     )
     for module in retired:
         try:
@@ -88,6 +89,9 @@ def test_alpha_plan_compilers_live_in_the_alpha_adapter_layer():
     ) is not None
     assert importlib.util.find_spec(
         "tools.factors.adapters.alpha.execution.incremental"
+    ) is not None
+    assert importlib.util.find_spec(
+        "tools.factors.adapters.alpha.execution.compiler"
     ) is not None
 
 
