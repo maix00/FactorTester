@@ -18,7 +18,13 @@ export function JobsPage({ embedded = false }: { embedded?: boolean }): React.Re
   const { session } = useAuth();
   const [rows, setRows] = useState<any[]>([]), [page, setPage] = useState(1), [size, setSize] = useState(20), [total, setTotal] = useState(0);
   const [actualPage, setActualPage] = useState(1), [hasMore, setHasMore] = useState(false);
-  const [scope, setScope] = useState<JobScope>("server"), [username, setUsername] = useState("");
+  const [scope, setScope] = useState<JobScope>(() => instance.args.jobScope || "server"), [username, setUsername] = useState(instance.args.jobUsername || "");
+  const objectFilter = {
+    objectKind: instance.args.jobObjectKind || "",
+    objectRef: instance.args.jobObjectRef || "",
+    objectOwnerRef: instance.args.jobObjectOwnerRef || "",
+    objectAlias: instance.args.jobObjectAlias || "",
+  };
   const [users, setUsers] = useState<{ username: string }[]>([]), [loginRequired, setLoginRequired] = useState(false);
   const feed = useRef({ key: "", reader: new JobFeed() });
   const [loading, setLoading] = useState(false), [error, setError] = useState(""), [revision, setRevision] = useState(0);
@@ -35,15 +41,15 @@ export function JobsPage({ embedded = false }: { embedded?: boolean }): React.Re
   useEffect(() => {
     if (instance.active === false) return;
     const controller = new AbortController(); setLoading(true); setError("");
-    const key = JSON.stringify([scope, username, size, revision]);
+    const key = JSON.stringify([scope, username, size, revision, objectFilter]);
     if (feed.current.key !== key) feed.current = { key, reader: new JobFeed() };
-    feed.current.reader.read(request, { scope, username, page, size, signal: controller.signal }).then((data) => {
+    feed.current.reader.read(request, { scope, username, page, size, ...objectFilter, signal: controller.signal }).then((data) => {
       if (controller.signal.aborted) return;
       setRows(data.jobs ?? data.items ?? []); setTotal(data.total || 0); setUsers(data.users || []); setLoginRequired(!!data.requires_login);
       setActualPage(data.page || page); setHasMore(!!data.has_more);
     }).catch((reason) => { if (!controller.signal.aborted) setError(reason.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [page, size, scope, username, revision, instance.active]);
+  }, [page, size, scope, username, revision, instance.active, objectFilter.objectKind, objectFilter.objectRef, objectFilter.objectOwnerRef, objectFilter.objectAlias]);
   const scopes = ["server", "cross-server", "mine", "subordinates"].map((key) => ({ key, value: key, label: t(`jobs.scopes.${key}`) }));
   const changeScope = (value: string): void => { setScope(value as JobScope); setPage(1); setActualPage(1); setUsername(""); setRows([]); setUsers([]); };
   const restore = async (row: Record<string, any>): Promise<void> => {
@@ -65,7 +71,9 @@ export function JobsPage({ embedded = false }: { embedded?: boolean }): React.Re
     finally { restoreInFlight.current = false; setRestoring(""); }
   };
   const refresh = <Button onClick={() => setRevision((value) => value + 1)}>{t("configuration.reload")}</Button>;
+  const objectLabel = instance.args.jobObjectAlias || instance.args.jobObjectRef || "";
   const content = <>
+    {objectLabel ? <div className="tr-page-filters"><Tag>{t("jobs.objectHistory", { object: objectLabel })}</Tag><Button type="link" onClick={() => instance.open("jobs")}>{t("jobs.clearObjectHistory")}</Button></div> : null}
     {mobile ? <div className="tr-page-filters"><Select aria-label={t("jobs.scope")} value={scope} options={scopes} onChange={changeScope} /></div> : <Tabs activeKey={scope} onChange={changeScope} items={scopes} />}
     {scope === "subordinates" ? <div className="tr-page-filters"><Select aria-label={t("jobs.subordinate")} placeholder={t("jobs.subordinate")} value={username || undefined} options={users.map((user) => ({ value: user.username, label: user.username }))} onChange={(value) => { setUsername(value); setPage(1); }} /></div> : null}
     {loginRequired ? <Alert type="info" message={t("jobs.loginRequired")} /> : null}

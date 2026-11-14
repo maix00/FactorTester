@@ -139,6 +139,23 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
     } finally { setCategoryRefreshBusy(false); }
   };
   const specialKind=tab==="families"?"family":tab==="sets"?"set":null;
+  const relatedJobArgs=(kind:string,ref:string,ownerRef:string,alias:string,ownerUsername:string)=>({
+    jobObjectKind:kind,
+    ...(ref?{jobObjectRef:ref}:{}),
+    ...(ownerRef?{jobObjectOwnerRef:ownerRef}:{}),
+    ...(alias?{jobObjectAlias:alias}:{}),
+    ...(ownerUsername==="__public_jobs__"?{jobScope:"server" as const}:ownerUsername===session?.username?{jobScope:"mine" as const}:ownerUsername?{jobScope:"subordinates" as const,jobUsername:ownerUsername}:{jobScope:"server" as const}),
+  });
+  const openFactorJobs=():void=>{
+    const factor=(detail as Row|null)?.factor||selected||{};
+    const ref=String(factor.ref||factor.factor_ref||"");
+    if(ref)instance.open("jobs",relatedJobArgs("factor",ref,"",String(factor.alias||factor.factor_alias||ref),String(factor.owner_username||"")));
+  };
+  const openFamilyJobs=():void=>{
+    const row=(detail as Row|null)?.family||selected||{};
+    const alias=String(row.factor_family_alias||row.name||row.id||"");
+    if(alias)instance.open("jobs",relatedJobArgs("family","",String(row.factor_owner_ref||row.owner_ref||""),alias,String(row.owner_username||"")));
+  };
   const specialSaved=(value:Row):void=>{setSpecialEditor(null);setEditingSpecial(false);const next:Row={...selected,...value,owner_username:value.owner_username||selected?.owner_username||session?.username};if(specialKind==="family"){delete next.family_ref;next.factor_family_alias=value.factor_family_alias||value.id||value.name||selected?.factor_family_alias;}setSelected(next);setRevision(current=>current+1);};
   const specialForm=(kind:"family"|"set",editing:boolean):React.ReactElement=>kind==="family"?<FactorFamilyEditor initialSource={instance.args.catalogSource} family={editing?selected||undefined:undefined} onSaved={specialSaved} onCancel={()=>{setSpecialEditor(null);setEditingSpecial(false);}}/>:<FactorSetEditor value={editing?selected||undefined:undefined} onSaved={specialSaved} onCancel={()=>{setSpecialEditor(null);setEditingSpecial(false);}}/>;
   const categoryContents = categoryEditing
@@ -157,13 +174,13 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
     : detailError ? <div role="alert">{detailError}</div>
     : tab === "categories" ? categoryContents
     : tab === "groups" && groupEditing ? <ProductGroupEditor group={groupDetail as Row} onCancel={() => setGroupEditing(false)} onDeleted={() => { setGroupEditing(false); setSelected(null); setDetail(null); setRevision(value => value + 1); }} onSaved={(value) => { setGroupEditing(false); setSelected(value); setDetail({ group: value } as Row); setRevision(current => current + 1); }} />
-    : tab === "families" && selected ? <FactorFamilyDetail key={identity(selected)} family={selected} onChanged={() => { setSelected(null); setDetailOpen(false); setRevision(value => value + 1); }} />
+    : tab === "families" && selected ? <FactorFamilyDetail key={identity(selected)} family={selected} onOpenRelatedJobs={openFamilyJobs} onChanged={() => { setSelected(null); setDetailOpen(false); setRevision(value => value + 1); }} />
     : tab === "factors" ? <FactorDetail key={identity(selected || {})} detail={detail} />
     : domain === "strategies" && !["public", "strategyFamilies"].includes(tab) ? <StrategyDetail initialEdit={instance.args.catalogMode === "edit"} onRemoved={() => { setSelected(null); setDetailOpen(false); setRevision(value => value + 1); }} key={identity(selected || {})} detail={detail} onUpdated={(value) => { setSelected(value); setRevision(current => current + 1); }} />
     : tab === "groups" ? <div className="tr-group-detail"><ProductGroupDetail key={identity(selected || {})} value={groupDetail as Row} /><Button onClick={() => setGroupEditing(true)}>{t("productGroup.edit")}</Button></div>
     : <ResultView value={detail} />;
   const canEditSpecial=!!specialKind&&!!selected&&(owner(selected)===session?.username||(specialKind==="family"&&session?.role==="super_admin"&&(selected.source==="public"||selected.factor_kind==="public")));
-  const contents=editingSpecial&&specialKind?specialForm(specialKind,true):editingFactor?(detailError?<div role="alert">{detailError}</div>:!detail?<Spin/>:<LibraryCreate kind="factor" factor={{...(detail?.factor||selected),...(detail?.family?.owner_username?{family_owner_username:detail.family.owner_username}: {})} as Row} onCancel={()=>setEditingFactor(false)} onCreated={value=>{setEditingFactor(false);setSelected(value);setRevision(current=>current+1);}}/>):<>{originalContents}{tab==="factors"&&selected&&owner(selected)===session?.username?<div className="tr-inline-actions"><Button onClick={()=>setEditingFactor(true)}>{t("catalogActions.editFactor")}</Button></div>:null}{canEditSpecial?<div className="tr-inline-actions"><Button onClick={()=>setEditingSpecial(true)}>{t("configuration.edit")}</Button></div>:null}</>;
+  const contents=editingSpecial&&specialKind?specialForm(specialKind,true):editingFactor?(detailError?<div role="alert">{detailError}</div>:!detail?<Spin/>:<LibraryCreate kind="factor" factor={{...(detail?.factor||selected),...(detail?.family?.owner_username?{family_owner_username:detail.family.owner_username}: {})} as Row} onCancel={()=>setEditingFactor(false)} onCreated={value=>{setEditingFactor(false);setSelected(value);setRevision(current=>current+1);}}/>):<>{originalContents}{tab==="factors"&&selected?<div className="tr-inline-actions"><Button onClick={openFactorJobs}>{t("jobs.relatedObject")}</Button>{owner((detail as Row|null)?.factor||selected)===session?.username?<Button onClick={()=>setEditingFactor(true)}>{t("catalogActions.editFactor")}</Button>:null}</div>:null}{canEditSpecial?<div className="tr-inline-actions"><Button onClick={()=>setEditingSpecial(true)}>{t("configuration.edit")}</Button></div>:null}</>;
   if(specialEditor)return <FunctionPage title={t(specialEditor==="family"?"catalogActions.newFamily":"catalogActions.newSet")}>{specialForm(specialEditor,false)}</FunctionPage>;
   if (creating) return <FunctionPage title={t(domain === "factors" ? "editor.newFactor" : "editor.newStrategy")}><LibraryCreate kind={domain === "factors" ? "factor" : "strategy"} onCancel={() => setCreating(false)} onCreated={() => { setCreating(false); setRevision((value) => value + 1); }} /></FunctionPage>;
   if (groupCreating) return <FunctionPage title={t("productGroup.create")}><ProductGroupEditor onCancel={() => setGroupCreating(false)} onDeleted={() => setGroupCreating(false)} onSaved={(value) => { setGroupCreating(false); setRevision((revision) => revision + 1); setSelected(value); }} /></FunctionPage>;
