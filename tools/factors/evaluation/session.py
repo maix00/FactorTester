@@ -107,7 +107,7 @@ class FactorEvaluationSession(UniqueNameObject):
         from tools.data.types import DataFreq
         from tools.factors.Factors import Factor
         from tools.factors.PrecomputedFactorArtifact import PrecomputedFactorArtifact
-        from tools.factors.evaluation import evaluate_factors
+        from tools.factors.adapters.alpha.execution.batch import evaluate_factors
         from tools.factors.evaluation.source_frequency import resolve_source_frequency
 
         if isinstance(factors, Factor):

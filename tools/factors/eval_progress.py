@@ -73,7 +73,7 @@ def count_nodes_many(exprs: Iterable[FactorExpr]) -> int:
 
 def count_evaluation_nodes(factors: Sequence[Any]) -> int:
     """Count cache misses using the same policy as batch factor evaluation."""
-    from tools.factors.evaluation import shared_cache_keys_for_factors
+    from tools.factors.adapters.alpha.execution.batch import shared_cache_keys_for_factors
 
     shared_keys = shared_cache_keys_for_factors(factors)
     cached: set = set()

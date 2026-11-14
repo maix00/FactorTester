@@ -295,7 +295,7 @@ def test_source_bound_factor_requires_alpha_plan_without_python_math_fallback(mo
 
 
 def test_legacy_batch_preload_does_not_guess_bundle_column_source():
-    from tools.factors.evaluation.batch import _preload
+    from tools.factors.adapters.alpha.execution.batch import _preload
 
     factor = SimpleNamespace(_expr=ColumnRef(_column_ref()))
     assert _preload(

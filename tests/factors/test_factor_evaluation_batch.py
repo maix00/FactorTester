@@ -90,7 +90,7 @@ def test_evaluation_session_sends_single_auto_frequency_root_through_alpha_batch
     def evaluate(factors, **kwargs):
         calls.append((list(factors), kwargs))
 
-    monkeypatch.setattr("tools.factors.evaluation.evaluate_factors", evaluate)
+    monkeypatch.setattr("tools.factors.adapters.alpha.execution.batch.evaluate_factors", evaluate)
     tester = FactorEvaluationSession(products=[product], alias="batch-dispatch")
 
     tester.calc_factor(factor)
@@ -111,7 +111,7 @@ def test_evaluation_session_batches_roots_with_the_same_inferred_frequency(
     second = _OtherAutoFrequencyFamily().get_factor(**{"$F": "1m"})
     calls = []
     monkeypatch.setattr(
-        "tools.factors.evaluation.evaluate_factors",
+        "tools.factors.adapters.alpha.execution.batch.evaluate_factors",
         lambda factors, **kwargs: calls.append((list(factors), kwargs)),
     )
     tester = FactorEvaluationSession(products=[product], alias="same-frequency-batch")

@@ -539,7 +539,7 @@ def _compute_ic_groups(
         # All roots in one source-frequency partition share the same products,
         # run window and preload.  Evaluate them serially inside a batch so
         # structurally identical FE subtrees can use one run-scoped cache.
-        from tools.factors.evaluation import (
+        from tools.factors.adapters.alpha.execution.batch import (
             evaluate_factors,
             prepare_evaluation_batch,
             release_evaluation_batch,

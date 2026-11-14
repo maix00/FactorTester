@@ -17,13 +17,14 @@ def test_factor_runtime_imports_do_not_load_legacy_expression_reexport():
                 "import sys; "
                 "import importlib.util; "
                 "import tools.factors; "
-                "from tools.factors.evaluation import batch; "
+                "from tools.factors.adapters.alpha.execution import batch; "
                 "from tools.factors.factor_param_resolution import "
                 "coerce_factor_param_expr; "
                 "from tools.parameters.Parameter import FactorParam; "
                 "assert callable(batch.evaluate_factors); "
                 "assert callable(coerce_factor_param_expr); "
                 "assert importlib.util.find_spec('tools.factors.FactorExpr') is None; "
+                "assert importlib.util.find_spec('tools.factors.evaluation.batch') is None; "
                 "assert 'tools.factors.FactorExpr' not in sys.modules"
             ),
         ],
@@ -66,13 +67,14 @@ def test_alpha_plan_spec_lives_in_the_alpha_adapter_layer():
     ) is not None
 
 
-def test_alpha_plan_compilers_live_in_the_alpha_adapter_layer():
+def test_alpha_execution_and_compilers_live_in_the_alpha_adapter_layer():
     import importlib.util
 
     retired = (
         "tools.factors.evaluation.alpha_batch_plan",
         "tools.factors.evaluation.alpha_incremental",
         "tools.factors.evaluation.incremental",
+        "tools.factors.evaluation.batch",
     )
     for module in retired:
         try:
