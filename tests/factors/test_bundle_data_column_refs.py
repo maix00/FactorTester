@@ -15,7 +15,7 @@ from tools.factors.authoring import (
 )
 from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan, unsupported_alpha_plan_nodes
-from tools.factors.evaluation.column_inputs import evaluate_column_input
+from tools.factors.adapters.alpha.inputs.columns import evaluate_column_input
 from tools.parameters import DataColumnParam
 
 

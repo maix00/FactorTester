@@ -86,3 +86,26 @@ def test_alpha_plan_compilers_live_in_the_alpha_adapter_layer():
     assert importlib.util.find_spec(
         "tools.factors.adapters.alpha.planning.incremental"
     ) is not None
+
+
+def test_alpha_input_bindings_live_in_the_alpha_adapter_layer():
+    import importlib.util
+
+    retired = (
+        "tools.factors.evaluation.alpha_context",
+        "tools.factors.evaluation.column_inputs",
+        "tools.factors.evaluation.term_curve",
+    )
+    for module in retired:
+        try:
+            module_spec = importlib.util.find_spec(module)
+        except ModuleNotFoundError:
+            module_spec = None
+        assert module_spec is None
+
+    for module in (
+        "tools.factors.adapters.alpha.inputs.batch",
+        "tools.factors.adapters.alpha.inputs.columns",
+        "tools.factors.adapters.alpha.inputs.term_curve",
+    ):
+        assert importlib.util.find_spec(module) is not None

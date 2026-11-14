@@ -237,6 +237,9 @@ def test_factor_evaluation_modules_select_runtime_contracts():
         "tools/factors/adapters/alpha/planning/lowering.py",
         "tools/factors/evaluation/incremental.py",
         "tools/factors/adapters/alpha/planning/incremental.py",
+        "tools/factors/adapters/alpha/inputs/batch.py",
+        "tools/factors/adapters/alpha/inputs/columns.py",
+        "tools/factors/adapters/alpha/inputs/term_curve.py",
         "tools/factors/evaluation/calendar_window.py",
     })
     assert mode == "SCOPED"
@@ -246,6 +249,25 @@ def test_factor_evaluation_modules_select_runtime_contracts():
         "tests/server/test_factor_calendar_window.py",
     }.issubset(targets)
     assert all((selector.ROOT / path).is_file() for path in targets)
+
+
+def test_alpha_input_adapter_paths_select_source_binding_contracts():
+    current = {
+        "tools/factors/adapters/alpha/inputs/batch.py",
+        "tools/factors/adapters/alpha/inputs/columns.py",
+        "tools/factors/adapters/alpha/inputs/term_curve.py",
+    }
+    mode, targets = selector.select(current)
+    assert mode == "SCOPED"
+    assert set(targets) == set(selector.ALPHA_INPUT_ADAPTER_TESTS)
+
+    mode, retired_targets = selector.select({
+        "tools/factors/evaluation/alpha_context.py",
+        "tools/factors/evaluation/column_inputs.py",
+        "tools/factors/evaluation/term_curve.py",
+    })
+    assert mode == "SCOPED"
+    assert set(retired_targets) == set(selector.ALPHA_INPUT_ADAPTER_TESTS)
 
 
 def test_retired_alpha_plan_paths_keep_selecting_replacement_contracts():

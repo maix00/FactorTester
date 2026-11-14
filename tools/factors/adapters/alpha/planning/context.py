@@ -8,7 +8,7 @@ from tools.factors.adapters.alpha.expression import EvaluateContext
 def alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):
     """Expose the host inputs through Alpha's small batch-context protocol."""
     from types import SimpleNamespace
-    from tools.factors.evaluation.alpha_context import alpha_batch_inputs
+    from tools.factors.adapters.alpha.inputs.batch import alpha_batch_inputs
 
     preloaded, timeline, term_curves, column_inputs = alpha_batch_inputs(ctx, expressions)
     return SimpleNamespace(

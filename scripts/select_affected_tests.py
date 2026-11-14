@@ -715,7 +715,27 @@ for _path in (
     "tools/factors/evaluation/alpha_incremental.py",
 ):
     EXACT_PATH_TESTS[_path] = INCREMENTAL_FACTOR_TESTS
-EXACT_PATH_TESTS["tools/factors/evaluation/term_curve.py"] = INCREMENTAL_FACTOR_TESTS
+ALPHA_INPUT_ADAPTER_TESTS = (
+    "tests/factors/test_adjusted_data_column_composition.py",
+    "tests/factors/test_alpha_batch_plan.py",
+    "tests/factors/test_alpha_plan_bundle_adjustment.py",
+    "tests/factors/test_bundle_data_column_refs.py",
+    "tests/factors/test_data_present_mask.py",
+    "tests/factors/test_factor_incremental_compile.py",
+    "tests/factors/test_term_structure_expr.py",
+    "tests/factors/test_expression_package_boundary.py",
+    "tests/scripts/test_select_affected_tests.py",
+)
+for _path in (
+    "tools/factors/adapters/alpha/inputs/__init__.py",
+    "tools/factors/adapters/alpha/inputs/batch.py",
+    "tools/factors/adapters/alpha/inputs/columns.py",
+    "tools/factors/adapters/alpha/inputs/term_curve.py",
+    "tools/factors/evaluation/alpha_context.py",
+    "tools/factors/evaluation/column_inputs.py",
+    "tools/factors/evaluation/term_curve.py",
+):
+    EXACT_PATH_TESTS[_path] = ALPHA_INPUT_ADAPTER_TESTS
 EXACT_PATH_TESTS["tools/factors/evaluation/calendar_window.py"] = (
     "tests/server/test_factor_calendar_window.py",
     "tests/server/test_factor_session_rolling.py",

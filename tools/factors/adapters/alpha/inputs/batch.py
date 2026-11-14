@@ -115,7 +115,7 @@ def alpha_batch_inputs(ctx: Any, expressions: Iterable[Any]):
     from alpha.factor.operators.term_structure import TermStructureExpr, term_plan_fields
     from tools.data.types import DataColumnRef
     from tools.factors.adapters.alpha.refs import ColumnRef
-    from tools.factors.evaluation.column_inputs import evaluate_column_input
+    from tools.factors.adapters.alpha.inputs.columns import evaluate_column_input
 
     preloaded = dict(ctx.preloaded or {})
     column_inputs = {}

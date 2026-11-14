@@ -139,7 +139,7 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
             if planned is not None:
                 result = planned
             elif isinstance(self, ColumnRef):
-                from tools.factors.evaluation.column_inputs import evaluate_column_input
+                from tools.factors.adapters.alpha.inputs.columns import evaluate_column_input
 
                 result = evaluate_column_input(self, ctx)
             elif isinstance(self, ConstExpr):
