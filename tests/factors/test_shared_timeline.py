@@ -3,7 +3,7 @@ import pandas as pd
 
 from alpha.factor.timeline import Timeline, build_timeline, compact_observed
 from tools.data.types import DataFreq
-from tools.factors.evaluation.timeline import build_panel_timeline
+from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 
 
 def test_public_timeline_unions_sparse_sources_without_confusing_nan_with_absence():
@@ -18,7 +18,7 @@ def test_public_timeline_unions_sparse_sources_without_confusing_nan_with_absenc
     np.testing.assert_array_equal(public.observed, adapted.observed)
     np.testing.assert_array_equal(public.times_ns, adapted.times_ns)
     assert public.observed_mask is public.observed_mask
-    from tools.factors.evaluation.timeline import compact_observed as adapted_compact
+    from tools.factors.adapters.alpha.inputs.timeline import compact_observed as adapted_compact
     assert adapted_compact is compact_observed
 
 

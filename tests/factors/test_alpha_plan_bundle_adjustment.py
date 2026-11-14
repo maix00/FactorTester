@@ -205,7 +205,7 @@ def test_exact_opt_in_adjusted_bundle_column_executes_in_alpha_rust_batch(monkey
     import numpy as np
     import pandas as pd
 
-    from tools.factors.evaluation.timeline import PanelTimeline
+    from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
     from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan
     from tools.factors.adapters.alpha.expression import EvaluateContext
 

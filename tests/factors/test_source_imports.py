@@ -221,9 +221,9 @@ def test_group_scope_builder_is_owned_by_alpha_and_adapter_is_separate() -> None
     assert GroupByScopeOp.__module__ == "tools.factors.adapters.alpha.scopes.groupby"
 
 
-def test_panel_timeline_adapter_lives_in_the_evaluation_layer() -> None:
+def test_panel_timeline_adapter_lives_in_alpha_input_layer() -> None:
     assert _find_spec("tools.factors.expr") is None
-    assert importlib.util.find_spec("tools.factors.evaluation.timeline") is not None
+    assert importlib.util.find_spec("tools.factors.adapters.alpha.inputs.timeline") is not None
 
 
 def test_signal_alignment_operator_lives_in_adapter_layer() -> None:

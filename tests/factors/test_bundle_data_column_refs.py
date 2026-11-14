@@ -149,7 +149,7 @@ def test_rust_plan_resolves_exact_bundle_column_as_an_input_frame():
 
 
 def test_alpha_plan_unions_bundle_sources_across_nodes_with_native_timeline():
-    from tools.factors.evaluation.timeline import build_panel_timeline
+    from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 
     index = pd.date_range("2026-01-05 09:00", periods=4, freq="min")
     first_ref = _column_ref()

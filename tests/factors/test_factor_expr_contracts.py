@@ -144,7 +144,7 @@ def test_trade_research_shift_factory_delegates_node_creation_to_alpha(monkeypat
 
 
 def test_factor_expr_batch_evaluation_uses_alpha_rust_plan_first(monkeypatch):
-    from tools.factors.evaluation.timeline import PanelTimeline
+    from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
 
     product = "A"
     index = pd.date_range("2025-01-02 09:00", periods=3, freq="min")

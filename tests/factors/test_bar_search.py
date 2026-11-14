@@ -30,7 +30,7 @@ from tools.factors.authoring import (
     scope_session,
     scope_trading_day,
 )
-from tools.factors.evaluation.timeline import PanelTimeline
+from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
 from tools.factors.adapters.alpha.columns import (
     CLOSE_RAW,
     VOLUME,

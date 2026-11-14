@@ -368,7 +368,7 @@ def test_plan_supports_bar_count_scope(monkeypatch):
 def test_calendar_group_scope_routes_through_alpha_rust(monkeypatch):
     from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
     from tools.factors.adapters.alpha.scopes.lookback import scope_trading_day
-    from tools.factors.evaluation.timeline import PanelTimeline
+    from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
 
     product = "A"
     index = pd.to_datetime([
@@ -746,7 +746,7 @@ def test_batch_250d_compiles_to_rust_session_rolling(monkeypatch):
     from tools.factors import window_bars
     from tools.factors.adapters.alpha.expression import EvaluateContext
     from tools.factors.adapters.alpha.refs import ColumnRef
-    from tools.factors.evaluation.timeline import build_panel_timeline
+    from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 
     index = pd.date_range('2026-01-05', periods=4, freq='min')
     frame = pd.DataFrame({'CLOSE': [1.0, 2.0, 3.0, 4.0]}, index=index)

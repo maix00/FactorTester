@@ -162,7 +162,7 @@ def alpha_batch_inputs(ctx: Any, expressions: Iterable[Any]):
             term_curves[product] = _curve_snapshots(product, frame, slots)
 
     if preloaded and (timeline is None or bundle_columns):
-        from tools.factors.evaluation.timeline import build_panel_timeline
+        from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 
         rebuilt = build_panel_timeline(tuple(ctx.products), ctx.freq, preloaded)
         if timeline is None:

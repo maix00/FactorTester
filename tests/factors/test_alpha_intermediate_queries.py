@@ -8,7 +8,7 @@ from tools.data.types import DataFreq, DataColumn
 from tools.factors import FactorFamily
 from tools.factors.authoring import ColumnRef
 from tools.factors.evaluation.batch import PreparedEvaluationBatch, evaluate_factors
-from tools.factors.evaluation.timeline import build_panel_timeline
+from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 
 
 class _QueryFamily(FactorFamily):

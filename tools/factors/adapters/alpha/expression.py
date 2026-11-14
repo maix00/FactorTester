@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from tools.data.providers import DataProviderProductTS as DataSource
     from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
     from tools.factors.adapters.alpha.rolling.builder import RollingBuilderAdapter
-    from tools.factors.evaluation.timeline import PanelTimeline
+    from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
     from tools.parameters.Parameter import Parameter
     from tools.products.Product import Product
 

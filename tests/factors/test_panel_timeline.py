@@ -5,7 +5,7 @@ import pandas as pd
 from tools.data.types import DataColumn, DataFreq, DataTime
 from tools.factors.authoring import ColumnRef
 from tools.factors.adapters.alpha.expression import EvaluateContext
-from tools.factors.evaluation.timeline import build_panel_timeline
+from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 
 
 class _Product:

@@ -23,7 +23,7 @@ from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
 from tools.factors.adapters.alpha.scopes.lookback import scope_bars, scope_trading_day
 from tools.factors.adapters.alpha.refs import ColumnRef
-from tools.factors.evaluation.timeline import PanelTimeline
+from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
 
 DAYS = 318
 BARS_PER_DAY = 255

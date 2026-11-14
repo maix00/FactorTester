@@ -114,5 +114,14 @@ def test_alpha_input_bindings_live_in_the_alpha_adapter_layer():
         "tools.factors.adapters.alpha.inputs.batch",
         "tools.factors.adapters.alpha.inputs.columns",
         "tools.factors.adapters.alpha.inputs.term_curve",
+        "tools.factors.adapters.alpha.inputs.timeline",
     ):
         assert importlib.util.find_spec(module) is not None
+
+    try:
+        old_timeline = importlib.util.find_spec(
+            "tools.factors.evaluation.timeline"
+        )
+    except ModuleNotFoundError:
+        old_timeline = None
+    assert old_timeline is None

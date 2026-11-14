@@ -9,7 +9,7 @@ from tools.factors.authoring import (
     ColumnRef,
     SignalAlign,
 )
-from tools.factors.evaluation.timeline import PanelTimeline
+from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
 
 
 def _context(index: pd.Index, **columns: list[float]) -> EvaluateContext:

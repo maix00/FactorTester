@@ -37,7 +37,7 @@ from tools.products.Product import Product
 from alpha.factor import CompositeExpr as AlphaCompositeExpr, FactorExpr
 from tools.factors.adapters.alpha.composite import CompositeExprAdapter
 from tools.factors.adapters.alpha.signal_align import SignalAlign
-from tools.factors.evaluation.timeline import build_panel_timeline
+from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 from tools.factors.FactorRunResult import FactorRunResult
 
 if TYPE_CHECKING:

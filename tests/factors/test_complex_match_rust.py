@@ -16,7 +16,7 @@ from tools.factors.authoring import (
 )
 from tools.factors.adapters.alpha.expression import EvaluateContext
 from alpha.factor import where
-from tools.factors.evaluation.timeline import PanelTimeline
+from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
 from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 from tools.factors.adapters.alpha.columns import CLOSE_RAW
 

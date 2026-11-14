@@ -14,7 +14,7 @@ import pandas as pd
 from alpha.factor import walk_expression
 
 from tools.data.types import DataFreq
-from tools.factors.evaluation.timeline import PanelTimeline, build_panel_timeline
+from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline, build_panel_timeline
 
 
 @dataclass(frozen=True)
