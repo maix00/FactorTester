@@ -711,6 +711,7 @@ INCREMENTAL_FACTOR_TESTS = (*FACTOR_PLAN_TESTS,
 )
 EXACT_PATH_TESTS["tools/factors/evaluation/incremental.py"] = INCREMENTAL_FACTOR_TESTS
 for _path in (
+    "tools/factors/adapters/alpha/execution/incremental.py",
     "tools/factors/adapters/alpha/planning/incremental.py",
     "tools/factors/evaluation/alpha_incremental.py",
 ):

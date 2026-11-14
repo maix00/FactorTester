@@ -86,6 +86,9 @@ def test_alpha_plan_compilers_live_in_the_alpha_adapter_layer():
     assert importlib.util.find_spec(
         "tools.factors.adapters.alpha.planning.incremental"
     ) is not None
+    assert importlib.util.find_spec(
+        "tools.factors.adapters.alpha.execution.incremental"
+    ) is not None
 
 
 def test_alpha_input_bindings_live_in_the_alpha_adapter_layer():

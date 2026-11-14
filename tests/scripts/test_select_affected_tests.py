@@ -237,6 +237,7 @@ def test_factor_evaluation_modules_select_runtime_contracts():
         "tools/factors/adapters/alpha/planning/lowering.py",
         "tools/factors/evaluation/incremental.py",
         "tools/factors/adapters/alpha/planning/incremental.py",
+        "tools/factors/adapters/alpha/execution/incremental.py",
         "tools/factors/adapters/alpha/inputs/batch.py",
         "tools/factors/adapters/alpha/inputs/columns.py",
         "tools/factors/adapters/alpha/inputs/term_curve.py",
