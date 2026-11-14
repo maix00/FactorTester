@@ -51,9 +51,15 @@ def test_builder_uses_vendor_toolchain_and_reused_dev_target():
     assert "DISK_RESERVE_KB=$(( DISK_RESERVE_MB * 1024 ))" in builder
     assert "CACHE_LIMIT_KB=$(( CACHE_LIMIT_GB * 1024 * 1024 + CACHE_TOLERANCE_KB ))" in builder
     assert "RSS_RESERVE_KB=$(( 64 * 1024 ))" in builder
+    assert "LINK_OUTPUT_RESERVE_KB=0" in builder
+    assert "if (( LINK_OUTPUT_RESERVE_KB == 0 )); then" in builder
+    assert "LINK_OUTPUT_RESERVE_KB=$(( 256 * 1024 ))" in builder
     assert "start_new_session=True" in builder
     assert "def process_tree_rss_kb(root_pid):" in builder
     assert "os.killpg(process.pid" in builder
+    assert "if process.poll() is not None:" in builder
+    assert "except PermissionError:" in builder
+    assert "if not stop_process_group():" in builder
     assert '"maturin", "develop", "--profile", "dev", "--locked"' in builder
     assert 'getattr(native, "__file__", None)' in builder
     assert "_libnautilus" in builder

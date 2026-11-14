@@ -194,7 +194,7 @@ fi
 # monitor samples. Reserve at least the current extension size (or 256 MiB
 # when no prior binary exists) plus the configured safety margin before Cargo
 # starts, so the monitor never has to react after a large linker write.
-LINK_OUTPUT_RESERVE_KB=$(( 256 * 1024 ))
+LINK_OUTPUT_RESERVE_KB=0
 for candidate in \
   "${HOST_TARGET}/debug/lib_libnautilus.dylib" \
   "${HOST_TARGET}/debug/lib_libnautilus.so" \
@@ -208,6 +208,9 @@ for candidate in \
     LINK_OUTPUT_RESERVE_KB="${size_kb}"
   fi
 done
+if (( LINK_OUTPUT_RESERVE_KB == 0 )); then
+  LINK_OUTPUT_RESERVE_KB=$(( 256 * 1024 ))
+fi
 INITIAL_CACHE_KB="$(host_cache_kb)"
 REQUIRED_HEADROOM_KB=$(( LINK_OUTPUT_RESERVE_KB + DISK_RESERVE_KB + DISK_MONITOR_GUARD_KB ))
 if (( INITIAL_CACHE_KB + REQUIRED_HEADROOM_KB > CACHE_LIMIT_KB )); then
@@ -289,18 +292,33 @@ def process_tree_rss_kb(root_pid):
     return total
 
 def stop_process_group():
+    if process.poll() is not None:
+        return False
     try:
         os.killpg(process.pid, signal.SIGTERM)
     except ProcessLookupError:
-        return
+        if process.poll() is not None:
+            return False
+        raise
+    except PermissionError:
+        # The child can finish between the monitor sample and killpg. Treat
+        # that race as a normal exit; still fail closed if the group is live.
+        if process.poll() is not None:
+            return False
+        raise
     try:
         process.wait(timeout=2)
     except subprocess.TimeoutExpired:
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
-            pass
+            if process.poll() is None:
+                raise
+        except PermissionError:
+            if process.poll() is None:
+                raise
         process.wait()
+    return True
 
 def handle_signal(signum, _frame):
     stop_process_group()
@@ -317,6 +335,8 @@ stop_reason = None
 while process.poll() is None:
     disk_kb = target_size_kb()
     rss_kb = process_tree_rss_kb(process.pid)
+    if process.poll() is not None:
+        break
     if disk_kb is not None:
         peak_disk_kb = max(peak_disk_kb, disk_kb)
     if rss_kb is not None:
@@ -327,7 +347,8 @@ while process.poll() is None:
         stop_reason = f"Build process-tree RSS sum reached {rss_kb} KiB; stopping with a 64 MiB margin below the configured cap."
     if stop_reason:
         print(stop_reason, file=sys.stderr, flush=True)
-        stop_process_group()
+        if not stop_process_group():
+            stop_reason = None
         break
     time.sleep(interval_ms / 1000)
 
