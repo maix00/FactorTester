@@ -117,6 +117,10 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
   const select = (row: Row): void => {setEditingFactor(false); if (tab === "sources") { instance.open("source-detail", {sourceFamilyId: sourceIdentity(row)}); return; } if (tab === "products") { instance.open("product-detail", { productName: row.name || row.code || row.id, productTitle: row.desc || row.name || row.code }); return; } setSelected(row); if (mobile) setDetailOpen(true); };
   const groupDetail = (detail as Row | null)?.group ?? detail ?? selected;
   const categoryDetail = (detail as Row | null) ?? selected;
+  const canEditCategory = !!categoryDetail && (!categoryDetail.source_managed || (
+    categoryDetail.editability?.category_title === "super_admin"
+    && session?.admin_capabilities?.includes("admin_console:manage") === true
+  ));
   const refreshComposition = async (): Promise<void> => {
     const categoryId = String(categoryDetail?.id || "");
     if (!categoryId || categoryRefreshBusy) return;
@@ -144,7 +148,7 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
       {categoryDetail?.is_composite && !categoryDetail?.source_managed
         ? <Button loading={categoryRefreshBusy} onClick={() => void refreshComposition()}>{t("category.refreshComposition")}</Button>
         : null}
-      {categoryDetail && !categoryDetail.source_managed
+      {canEditCategory
         ? <Button onClick={() => setCategoryEditing(true)}>{t("category.edit")}</Button>
         : null}
     </div>;
