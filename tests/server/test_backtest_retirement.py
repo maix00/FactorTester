@@ -35,6 +35,21 @@ def test_old_factor_operator_package_and_manager_frontend_are_retired() -> None:
     assert not (ROOT / "server" / "manager" / "web").exists()
 
 
+def test_factor_tester_execution_helpers_are_not_public_alpha_operators() -> None:
+    from alpha import algo
+
+    retired = (
+        "FT_AVERAGE_COST_CHAIN",
+        "FT_BAR_VISIBILITY",
+        "FT_EVENT_ORDER",
+        "FT_EXEC_POSITIONS",
+        "FT_EXEC_SCHEDULE_TS",
+        "FT_TARGET_QUANTITIES",
+    )
+    assert all(not hasattr(algo, name) for name in retired)
+    assert find_spec("nautilus_trader.backtest") is not None
+
+
 def test_nautilus_catalog_replay_has_no_legacy_runner_import_path() -> None:
     assert find_spec("server.services.nautilus_bridge.backtest_runner") is None
     assert find_spec("server.services.nautilus_bridge.replay.catalog_replay") is not None

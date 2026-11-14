@@ -1041,3 +1041,17 @@ Engine Run，共享同一 `CLOSE_RAW.rolling(2)` Alpha DAG。输入为 T、TL �
 脚本把 catalog 查询内存限制为 256 MiB、临时产物限制为 128 MiB。实际暂存 996,579 字节，
 临时产物峰值 2,657,809 字节，进程峰值 RSS 1,115,602,944 字节；stage 耗时 3.609 秒。
 退出后临时目录已删除。此项是本机真实 Bundle 回放，不创建 Manager Job，也不访问生产服务。
+
+### 2026-11-15：移除 Alpha 中未使用的 FactorTester 执行算子
+
+Alpha 仍公开导出 `FT_AVERAGE_COST_CHAIN`、`FT_BAR_VISIBILITY`、`FT_EVENT_ORDER`、
+`FT_EXEC_POSITIONS`、`FT_EXEC_SCHEDULE_TS` 和 `FT_TARGET_QUANTITIES`。仓库内没有这些
+`FT_*` 执行算子的调用方；它们实现的撮合事件可见性、仓位成本核算及目标数量计算分别属于
+Nautilus BacktestEngine/Portfolio 与 Alpha Nautilus 策略适配器。现已从 Alpha Rust 扩展、
+PyO3/Lua 注册和生成的 Python API 中移除这些入口，其他仍使用的 Alpha 因子扩展保留。
+
+替代语义的验收继续走实际 Nautilus 路径：`test_nautilus_bridge_bar_timing.py` 检查事件与
+Bar 时序，`test_real_t_group_target_weight_uses_instrument_lot_rounding` 检查目标数量、合约
+手数和真实订单回放，Nautilus `test_position.py` 覆盖多笔成交、部分平仓与 Position 成本状态。
+退役合同额外确认 Alpha 不再公开这六个旧算子，Nautilus Backtest 模块仍可用；本次未改动
+Nautilus 撮合器、Portfolio 或账本标准。
