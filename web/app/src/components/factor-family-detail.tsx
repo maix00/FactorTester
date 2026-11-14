@@ -12,7 +12,7 @@ import {PropertyGroups} from "./property-groups.tsx";
 import {TRDataTable} from "./data-table.tsx";
 type Row=Record<string,any>;
 /** Only explicit source/version tabs hydrate executable-source metadata. */
-export function FactorFamilyDetail({family,fingerprint,onChanged,onOpenRelatedJobs}:{family:Row;fingerprint?:string;onChanged?:()=>void;onOpenRelatedJobs?:()=>void}):React.ReactElement {
+export function FactorFamilyDetail({family,fingerprint,onChanged,onOpenRelatedJobs,onOpenFactorTest}:{family:Row;fingerprint?:string;onChanged?:()=>void;onOpenRelatedJobs?:()=>void;onOpenFactorTest?:(factor:Row)=>void}):React.ReactElement {
  const {t}=useTranslation(),{session}=useAuth();
  const [tab,setTab]=useState('overview'),[version,setVersion]=useState(fingerprint||'current'),[exactVersion,setExactVersion]=useState('');
  const [versions,setVersions]=useState<Row[]|null>(null),[versionLimit,setVersionLimit]=useState(100),[source,setSource]=useState<{version:string;value:Row}|null>(null),[members,setMembers]=useState<Row[]|null>(null);
@@ -73,6 +73,7 @@ export function FactorFamilyDetail({family,fingerprint,onChanged,onOpenRelatedJo
    <TRDataTable<Row> rows={(members||[]).slice((page-1)*size,page*size)} rowKey={row=>String(row.ref||row.factor_ref)} pagination={{page,pageSize:size,total:members?.length||0,onChange:(p,s)=>{setPage(p);setSize(s);}}} columns={[
     {key:'factor',title:t('catalog.factors'),render:(_,row)=><ObjectReference value={{kind:'factor',ref:String(row.ref||row.factor_ref),label:row.alias||row.factor_alias,owner:row.owner_username}}/>},
     {key:'owner',title:t('library.owner'),render:(_,row)=><ObjectReference value={{kind:'user',ref:String(row.owner_username||''),label:row.owner_alias}}/>},
+    ...(onOpenFactorTest?[{key:'test',title:t('catalogActions.testFactor'),render:(_:unknown,row:Row)=><Button size="small" type="link" disabled={!row.ref&&!row.factor_ref} onClick={()=>onOpenFactorTest(row)}>{t('catalogActions.testFactor')}</Button>}]:[]),
    ]}/>}
    <Button type="text" onClick={()=>{loaded.current={history:0,source:"",members:false};setRetry(value=>value+1);}}>{t('configuration.reload')}</Button>
  </Spin>}
