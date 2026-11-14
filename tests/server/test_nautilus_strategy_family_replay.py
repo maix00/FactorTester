@@ -1266,6 +1266,15 @@ def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
         assert result['python_factor_bar_callbacks']==0
         assert result['bars']==64 and result['orders']>=2
         assert result['factor_precompute_passes']==(1 if mode=='precomputed' else 0)
+        assert result['trading_replay_passes']==1
+        if mode == 'precomputed':
+            # The two strategies share one frozen signal plan and one bounded
+            # precompute series; factor rows must not be duplicated per consumer.
+            assert 0 < result['precomputed_factor_rows'] <= result['bars']
+            assert 0 < result['precomputed_factor_bytes'] <= result['precomputed_factor_byte_budget']
+        else:
+            assert result['precomputed_factor_rows'] == 0
+            assert result['precomputed_factor_bytes'] == 0
         assert result['strategy_output_slots']=={
             'Group-1':{'signal':0},'Group-2':{'signal':0},
         }
