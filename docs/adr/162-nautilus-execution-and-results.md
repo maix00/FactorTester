@@ -1025,7 +1025,7 @@ Alpha Rust 预计算，输出 1,020 行、71,400 字节；incremental 没有预�
 
 ### 2026-11-15：两策略共享因子的真实 T/TL 回放
 
-新增独立基准 `tests/server/bench_nautilus_real_t_tl_shared_factors.py`，在 2025-01-01 至
+新增独立基准 `tests/benchmarks/bench_nautilus_real_t_tl_shared_factors.py`，在 2025-01-01 至
 2025-04-01 UTC 的 LocalCNFutures 因果复权 MIN1 数据上，把两个分组策略放进同一个 Nautilus
 Engine Run，共享同一 `CLOSE_RAW.rolling(2)` Alpha DAG。输入为 T、TL 各 14,535 根连续信号 Bar、
 4 个真实上市合约，物理合约回放为每种模式 81,600 个 Bar 事件。两策略分别完成 14,535 次
