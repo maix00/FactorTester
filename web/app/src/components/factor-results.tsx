@@ -3,7 +3,7 @@ import { Alert, Button, Empty, Select, Spin } from "antd";
 import { FullscreenOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { buildFactorModel, factorIndicators, factorPriceRequest, factorProductIdentity, observationBounds, type FactorModel } from "../charts/factor-result.ts";
-import { loadChartRuntime, type MarketBar } from "../charts/runtime.ts";
+import { loadChartRuntime, mountFactorChart, type MarketBar } from "../charts/runtime.ts";
 import { barsOf, timestampOf } from "../charts/market-data.ts";
 import { readJobArtifact } from "../artifacts.ts";
 import type { JobReference } from "../job-model.ts";
@@ -48,7 +48,7 @@ export function FactorResults({ result, artifactName, job, configuration }: { re
     let cancelled = false, dispose: (() => void) | undefined;
     void loadChartRuntime().then(() => {
       if (cancelled || !host.current) return;
-      dispose = window.FTChartWorkbench!.mountFactorChart(host.current, { bars, indicators: factorIndicators(layers, timestampOf), product, loadRange: async () => null,
+      dispose = mountFactorChart(host.current, { bars, indicators: factorIndicators(layers, timestampOf), product, loadRange: async () => null,
         translate: (value) => ({"因子指标":t("factorResults.layers"),"价格与因子指标":t("factorResults.chart"),"开盘价":t("market.open"),"最高价":t("market.high"),"最低价":t("market.low"),"收盘价":t("market.close"),"成交量":t("market.volume"),"持仓量":t("market.openInterest")} as Record<string,string>)[value] || value }).dispose;
     }).catch((cause) => { if (!cancelled) setError(cause.message); });
     return () => { cancelled = true; if (dispose) queueMicrotask(dispose); };

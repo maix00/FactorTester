@@ -81,7 +81,7 @@ def _safe_asset_path(relative: str) -> tuple[str, Path]:
     elif value.startswith("vendor/web-app/") and value.removeprefix("vendor/web-app/") in (_APP_ROOT_ASSETS | _AGENT_CHAT_ASSETS):
         name = value.removeprefix("vendor/web-app/")
         path = WEB_APP_ROOT / name
-    elif value.startswith(("vendor/chart-workbench/", "vendor/lightweight-charts/", "vendor/xpert-chatkit/")):
+    elif value.startswith(("vendor/lightweight-charts/", "vendor/xpert-chatkit/")):
         relative = value.removeprefix("vendor/")
         name = value
         path = _VENDOR_ROOT / relative

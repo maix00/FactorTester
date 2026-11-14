@@ -88,12 +88,13 @@ def test_only_react_and_explicit_agent_integration_assets_are_readable():
         "vendor/web-app/agent/chatkit/protocol.js",
         "vendor/web-app/agent/chatkit/stream.js",
         "vendor/web-app/agent/chatkit/transport.js",
-        "vendor/chart-workbench/chart-workbench.js",
         "vendor/lightweight-charts/lightweight-charts.standalone.production.js",
         "vendor/xpert-chatkit/index.html",
         "katex/katex.min.css",
     ):
         assert web_app_static_file(relative)[0]
+    with pytest.raises(ValueError, match="outside the React Web application"):
+        web_app_static_file("vendor/chart-workbench/chart-workbench.js")
     for relative in (
         "../secrets.txt",
         "research.html",

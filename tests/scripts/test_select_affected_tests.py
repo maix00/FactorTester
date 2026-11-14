@@ -361,6 +361,22 @@ def test_react_and_agent_bridge_changes_select_migration_contract_tests():
     }
 
 
+def test_chart_workbench_migration_selects_focused_checks():
+    mode, targets = selector.select({
+        "web/app/src/charts/workbench/price-chart.tsx",
+        "web/chart-workbench/src/price-chart.tsx",
+        "static/vendor/chart-workbench/chart-workbench.js",
+        "server/manager/web_assets.py",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == {
+        "tests/release/test_configuration_editor_frontend.py",
+        "tests/scripts/test_mobile_chart_expand_browser.py",
+        "tests/server/test_asset_bundles.py",
+        "tests/server/test_response_compression.py",
+    }
+
+
 def test_retired_compat_asset_removals_select_asset_delivery_contracts():
     assert selector.select({
         "static/vendor/web-app/compat/core/module-loader.js",

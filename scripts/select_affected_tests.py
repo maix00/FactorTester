@@ -87,6 +87,9 @@ RETIRED_LEGACY_FRONTEND_TEST_PATHS = (
 # Precise ownership mappings for modules that previously expanded to most of
 # the repository. Add the directly affected tests here when a domain changes.
 EXACT_PATH_TESTS = {
+    "web/app/src/pages/test-configuration.tsx": (
+        "tests/release/test_configuration_editor_frontend.py",
+    ),
     "tests/scripts/research_sharing_keycloak_smoke.py": (
         "tests/scripts/test_research_sharing_smoke_fixture.py",
     ),
@@ -385,6 +388,7 @@ EXACT_PATH_TESTS = {
     ),
     "server/manager/web_assets.py": (
         "tests/server/test_asset_bundles.py",
+        "tests/server/test_response_compression.py",
     ),
     "server/manager/http/core_get_routes.py": (
         "tests/server/test_asset_bundles.py",
@@ -960,7 +964,16 @@ PREFIX_PATH_TESTS = {
     "vendor/py-alpha-lib/": ALPHA_RUNTIME_TESTS,
     "native/traderesearch_nautilus_runtime/": ALPHA_RUNTIME_TESTS,
     "native/nautilus_factor_bridge/": ALPHA_RUNTIME_TESTS,
-    "web/app/": ("tests/release/test_configuration_editor_frontend.py",),
+    "web/app/": (
+        "tests/release/test_configuration_editor_frontend.py",
+        "tests/scripts/test_mobile_chart_expand_browser.py",
+        "tests/server/test_asset_bundles.py",
+    ),
+    "web/chart-workbench/": (
+        "tests/scripts/test_mobile_chart_expand_browser.py",
+        "tests/server/test_asset_bundles.py",
+    ),
+    "static/vendor/chart-workbench/": ("tests/server/test_asset_bundles.py",),
     "static/vendor/web-app/agent/chatkit/": (
         "tests/server/test_asset_bundles.py",
         "tests/server/test_response_compression.py",
