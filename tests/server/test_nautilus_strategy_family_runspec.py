@@ -136,9 +136,18 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
         assert result["factor_actors"] == 1
         assert result["factor_plan_nodes"] == 2
         assert result["strategy_publications"] == [8, 8]
+        assert result["python_factor_bar_callbacks"] == 0
+        assert result["trading_replay_passes"] == 1
         assert result["factor_precompute_passes"] == (
             1 if mode == "precomputed" else 0
         )
+        if mode == "precomputed":
+            # The budget counts timestamps; each row carries both products.
+            assert result["precomputed_factor_rows"] == 8
+            assert (
+                result["precomputed_factor_bytes"]
+                <= result["precomputed_factor_byte_budget"]
+            )
         slots = result["strategy_output_slots"]
         assert slots[group_id]["signal"] == slots[threshold_id]["signal"]
 
