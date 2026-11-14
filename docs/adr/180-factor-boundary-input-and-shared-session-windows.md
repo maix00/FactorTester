@@ -62,7 +62,8 @@ macOS `/usr/bin/time -l` 进程峰值 RSS 分别为 34,439,168 与 46,301,184 �
 
 - 实际策略构造器的所有 role 已合并到一个共享 Plan，使用 RunSpec 冻结 ref，
   不再生成 role 名称伪 ref。Rust 策略借用同一发布，只保留目标缓冲及计数。
-  跨不同策略构造器的运行级合并仍需核对，不能据单策略多 role 的测试声称全部完成。
+  当前支持的 threshold 与 cross-sectional group 策略族已在正式 RunSpec 入口合并；
+  其共享范围与任意用户自定义策略不同，后者仍不能据此声称已迁移。
 - 实际家族 runner 的逐 Bar 因子与策略消费已改为 Rust Actor，见末节；
   Celery/公网及任意用户策略的端到端覆盖仍不能据此声称完成。
 - `StreamingFactorPlan`、`compile_streaming_factor`、`RustIntervalNode` 及旧 bar-search
@@ -333,8 +334,9 @@ alpha-algo 214 项通过；父仓提交 hook 聚焦 232 项通过，未运行全
 Actor、2,000 次发布/排序和一笔 TL2406 BUY 1，下一 Bar 01:32 UTC 开盘价
 101.53 成交，与前次结果相同。耗时包含预检及报告，不含首次源转换或 Celery。
 
-剩余限制：实际 runner 目前只接受已有阈值/分组家族及一条冻结策略路由；底层
-多消费者共享已验证，但运行级跨家族自动合并仍需接线。稀疏/异步产品、期限曲线、
+剩余限制：实际 runner 目前只接受已有阈值/分组家族及显式冻结的策略路由；这两类
+家族经 RunSpec 入口共享因子计划已有集成回归。任意用户策略尚未接入 Rust family adapter。
+稀疏/异步产品、期限曲线、
 自定义边界仍须权威事件输入，不能用空数据代替。收据校验仍可能读取文件字节，
 不能称整个流程只读磁盘一次。查询预算不等于整个进程内存硬上限。未验收
 Celery/RabbitMQ、公网、CouchDB 或原研报收益，也未推送或部署。
@@ -595,3 +597,15 @@ stub 和测试选择器均使用新路径，旧 `tools.factors.host` 包不再�
 calendar；缺少时区时 Alpha 计划编译会 fail closed。聚焦测试为
 `vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_batch.py::test_signal_scope_options_keep_rust_batch_and_stream_causal`
 （32 例），完整文件 74 例通过。此项是语义与前视安全验证，不是性能基准或原研报 Job 验收。
+
+### 2026-11-15：RunSpec 跨策略族共享计划验收
+
+正式 `run_strategy_family_run_spec` 入口使用同一冻结因子 ref 构造 cross-sectional group
+与 threshold 消费者，再交给共同的 Nautilus 回放入口。真实 Nautilus Engine 测试使用本机
+LocalCNFutures T2403/TL2406 源 Parquet，各选择 8 根 Bar；两个消费者共用一个 FactorActor、
+两节点 Alpha Rust Plan，RunSpec 解析冻结因子一次。`incremental` 与 `precomputed` 两种
+RunSpec 选择下，策略发布数、订单数和成交语义一致；预计算路径只执行一遍预计算。
+回归位于 `tests/server/test_nautilus_strategy_family_runspec.py`，结果 1 passed。
+
+该证据关闭的是当前两个公开策略族之间的 RunSpec 共享接线缺口，不覆盖任意用户自定义
+策略、Celery/RabbitMQ、公网部署、全样本性能或原历史 Job 收益/账本差分。
