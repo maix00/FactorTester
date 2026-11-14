@@ -16,7 +16,7 @@ import { FunctionPage } from "../components/function-page.tsx";
 import { TRDataTable } from "../components/data-table.tsx";
 import { DetailsPanel } from "../components/details-panel.tsx";
 import { LibraryCreate } from "../components/library-create.tsx";
-import {ProductDefinitionDetail} from "../components/product-definition-detail.tsx";
+import {ProductGroupDetail} from "../components/product-group-detail.tsx";
 import { ProductGroupEditor } from "../components/product-group-editor.tsx";
 import { CategoryEditor } from "../components/category-editor.tsx";
 import { CategoryCompositionEditor } from "../components/category-composition-editor.tsx";
@@ -160,7 +160,7 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
     : tab === "families" && selected ? <FactorFamilyDetail key={identity(selected)} family={selected} onChanged={() => { setSelected(null); setDetailOpen(false); setRevision(value => value + 1); }} />
     : tab === "factors" ? <FactorDetail key={identity(selected || {})} detail={detail} />
     : domain === "strategies" && !["public", "strategyFamilies"].includes(tab) ? <StrategyDetail initialEdit={instance.args.catalogMode === "edit"} onRemoved={() => { setSelected(null); setDetailOpen(false); setRevision(value => value + 1); }} key={identity(selected || {})} detail={detail} onUpdated={(value) => { setSelected(value); setRevision(current => current + 1); }} />
-    : tab === "groups" ? <div className="tr-group-detail"><ProductDefinitionDetail key={identity(selected || {})} value={groupDetail as Row} /><Button onClick={() => setGroupEditing(true)}>{t("productGroup.edit")}</Button></div>
+    : tab === "groups" ? <div className="tr-group-detail"><ProductGroupDetail key={identity(selected || {})} value={groupDetail as Row} /><Button onClick={() => setGroupEditing(true)}>{t("productGroup.edit")}</Button></div>
     : <ResultView value={detail} />;
   const canEditSpecial=!!specialKind&&!!selected&&(owner(selected)===session?.username||(specialKind==="family"&&session?.role==="super_admin"&&(selected.source==="public"||selected.factor_kind==="public")));
   const contents=editingSpecial&&specialKind?specialForm(specialKind,true):editingFactor?(detailError?<div role="alert">{detailError}</div>:!detail?<Spin/>:<LibraryCreate kind="factor" factor={{...(detail?.factor||selected),...(detail?.family?.owner_username?{family_owner_username:detail.family.owner_username}: {})} as Row} onCancel={()=>setEditingFactor(false)} onCreated={value=>{setEditingFactor(false);setSelected(value);setRevision(current=>current+1);}}/>):<>{originalContents}{tab==="factors"&&selected&&owner(selected)===session?.username?<div className="tr-inline-actions"><Button onClick={()=>setEditingFactor(true)}>{t("catalogActions.editFactor")}</Button></div>:null}{canEditSpecial?<div className="tr-inline-actions"><Button onClick={()=>setEditingSpecial(true)}>{t("configuration.edit")}</Button></div>:null}</>;

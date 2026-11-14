@@ -47,7 +47,8 @@ const categories=[
  {id:'user-futures',alias:'我的期货',title_zh:'我的期货',composable:true,source_managed:false,kind:'user',owner_ref:'user:alice',source_ids:['bundle-a','bundle-b'],path_sources:[{path:'Product/Futures/CNFutures',source_ids:['bundle-a','bundle-b']}],items:[{label:'国内期货',paths:['Product/Futures/CNFutures']} ]},
  ...(existing?[{id:'composite',alias:'资产×地区',title_zh:'资产×地区',composable:true,is_composite:true,parent_category_ids:['asset','region'],source_managed:false,items:[{label:'当前项',paths:['Product/Current']}]}]:[]),
 ];
-const products=Array.from({length:36},(_,index)=>({name:`P${String(index+1).padStart(3,'0')}`,code:`P${String(index+1).padStart(3,'0')}`,desc:`Product ${index+1}`,exchange:'SHFE',product_path:`Product/Futures/CNFutures/_products/P${index+1}`,source_ids:index%2?['bundle-a']:['bundle-b']}));
+const groups=[{id:'rates',group_ref:'product-group:rates',name:'国债产品组',owner_ref:'user:alice',paths:['Product/Futures/CNFutures','-Product/Futures/CNFutures/_products/EXCLUDED'],path_sources:[{path:'Product/Futures/CNFutures',source_ids:['bundle-a','bundle-b']},{path:'Product/Futures/CNFutures/_products/EXCLUDED',source_ids:['bundle-b']}]}];
+const products=Array.from({length:36},(_,index)=>({name:`P${String(index+1).padStart(3,'0')}`,code:`P${String(index+1).padStart(3,'0')}`,desc:`Product ${index+1}`,exchange:'SHFE',product_path:`Product/Futures/CNFutures/_products/P${index+1}`,source_ids:index===0?['bundle-a','bundle-b']:index%2?['bundle-a']:['bundle-b']}));
 window.calls=[];window.saved=[];
 window.fetch=async(input,options={})=>{
  const url=new URL(String(input),location.origin),method=options.method||'GET';
@@ -57,13 +58,17 @@ window.fetch=async(input,options={})=>{
  if(url.pathname==='/api/product-library/categories'&&method==='GET') value={success:true,categories};
  else if(url.pathname==='/api/product-library/products'&&method==='GET'){
   let matching=products;
+  const groupRef=url.searchParams.get('group_ref');
   const selectedSource=url.searchParams.get('data_source');
   const search=url.searchParams.get('query')||'';
+  if(groupRef&&groupRef!=='product-group:rates')matching=[];
   if(selectedSource)matching=matching.filter(row=>row.source_ids.includes(selectedSource));
   if(search)matching=matching.filter(row=>`${row.name} ${row.desc}`.toLowerCase().includes(search.toLowerCase()));
   const page=Number(url.searchParams.get('page')||1),limit=Number(url.searchParams.get('limit')||25),start=(page-1)*limit;
   value={success:true,products:matching.slice(start,start+limit),total:matching.length,page,limit};
  }
+ else if(url.pathname==='/api/product-library/product-groups'&&method==='GET') value={success:true,groups};
+ else if(decodeURIComponent(url.pathname)==='/api/product-library/product-groups/product-group:rates'&&method==='GET') value={success:true,group:groups[0]};
  else if(url.pathname==='/api/product-library/categories/composite'&&method==='POST'){
   value={success:true,category:{id:'new-composite',alias:'组合分类',title_zh:'组合分类',is_composite:true,parent_category_ids:entry.body.category_ids,items:[]}};
  }
@@ -80,6 +85,8 @@ function Demo(){
   ? <FunctionPage title="编辑数据源分类"><main style={{maxWidth:900,margin:'20px auto',padding:16}}><CategoryEditor category={categories.find(item=>item.id==='official-futures')} onSaved={value=>window.saved.push(value)} onDeleted={()=>{}} onCancel={()=>{}}/></main></FunctionPage>
   : mode==='catalog'
   ? <PageInstanceProvider value={{id:'category-test',pageId:'products',mobile:false,args:{section:'categories'},open:()=>{}}}><CatalogPage domain="products"/></PageInstanceProvider>
+  : mode==='group-detail'
+  ? <PageInstanceProvider value={{id:'group-test',pageId:'products',mobile:false,args:{section:'groups'},open:()=>{}}}><CatalogPage domain="products"/></PageInstanceProvider>
   : <FunctionPage title="组合两个产品分类"><main style={{maxWidth:900,margin:'20px auto',padding:16}}><CategoryCompositionEditor onSaved={value=>window.saved.push(value)} onCancel={()=>{}}/></main></FunctionPage>}
  </AppTheme>;
 }
@@ -316,6 +323,58 @@ def test_source_category_rename_action_is_hidden_without_manager_capability(tmp_
                 page.get_by_role("button", name="官方期货", exact=True).click()
                 page.get_by_role("heading", name="分类归属", exact=True).wait_for()
                 assert page.get_by_role("button", name="编辑产品分类", exact=True).count() == 0
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+@pytest.mark.parametrize("width", [1100, 390])
+def test_product_group_members_are_server_paged_and_bundle_scoped(tmp_path, width):
+    server, thread = _browser_fixture(tmp_path)
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel="chrome", headless=True)
+            try:
+                page = browser.new_page(viewport={"width": width, "height": 800}, locale="zh-CN")
+                page.set_default_timeout(7000)
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.goto(f"http://127.0.0.1:{server.server_port}/index.html?mode=group-detail")
+                page.get_by_role("button", name="国债产品组", exact=True).click()
+                page.get_by_role("heading", name="组内产品", exact=True).wait_for()
+                page.get_by_text("P001", exact=True).wait_for()
+                assert page.get_by_text("P001", exact=True).count() == 1
+                detail_request = page.evaluate("window.calls.find(call=>decodeURIComponent(call.path)==='/api/product-library/product-groups/product-group:rates')")
+                assert detail_request["method"] == "GET"
+                first_request = page.evaluate("window.calls.filter(call=>call.path==='/api/product-library/products').at(-1)")
+                first_query = dict(parse_qsl(first_request["search"].lstrip("?")))
+                assert first_query["group_ref"] == "product-group:rates"
+                assert first_query["limit"] == "25"
+                assert page.get_by_text("P026", exact=True).count() == 0
+
+                page.locator('.ant-select:has(input[aria-label="筛选数据源丛"]) .ant-select-selector').click()
+                _select_category(page, "数据源丛: bundle-a")
+                page.get_by_text("P002", exact=True).wait_for()
+                source_request = page.evaluate("window.calls.filter(call=>call.path==='/api/product-library/products').at(-1)")
+                source_query = dict(parse_qsl(source_request["search"].lstrip("?")))
+                assert source_query["group_ref"] == "product-group:rates"
+                assert source_query["data_source"] == "bundle-a"
+
+                page.get_by_role("searchbox", name="搜索组内产品").fill("P026")
+                page.wait_for_function("window.calls.some(call=>call.path==='/api/product-library/products'&&new URLSearchParams(call.search).get('query')==='P026')")
+                search_request = page.evaluate("window.calls.filter(call=>call.path==='/api/product-library/products').at(-1)")
+                search_query = dict(parse_qsl(search_request["search"].lstrip("?")))
+                assert search_query["group_ref"] == "product-group:rates"
+                assert search_query["data_source"] == "bundle-a"
+                assert search_query["query"] == "P026"
+                assert not errors, errors
+                overflow = page.evaluate("""() => ({width:document.documentElement.scrollWidth, offenders:[...document.querySelectorAll('body *')]
+                  .map(node=>({tag:node.tagName,cls:String(node.className||''),text:(node.textContent||'').slice(0,40),right:Math.round(node.getBoundingClientRect().right)}))
+                  .filter(row=>row.right>innerWidth+1).slice(0,12)})""")
+                assert overflow["width"] <= width + 1, overflow
             finally:
                 browser.close()
     finally:
