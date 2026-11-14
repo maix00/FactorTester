@@ -363,6 +363,28 @@ class ClientProductCatalogMixin:
         return [dict(item) for item in filter_product_records(source_ids)]
 
     @staticmethod
+    def product_records(
+        source_ids: list[str] | tuple[str, ...] | None = None,
+    ) -> tuple[dict[str, Any], ...]:
+        """Return shared catalog rows for read-only server-side projections."""
+        from server.services.product_catalog_projection import filter_product_records
+
+        return filter_product_records(source_ids)
+
+    @staticmethod
+    def product_records_for_paths(
+        product_paths: list[str] | tuple[str, ...] | set[str],
+        *,
+        source_ids: list[str] | tuple[str, ...] | None = None,
+    ) -> tuple[dict[str, Any], ...]:
+        """Resolve selected product paths directly against the catalog index."""
+        from server.services.product_catalog_projection import (
+            product_records_for_paths,
+        )
+
+        return product_records_for_paths(product_paths, source_ids=source_ids)
+
+    @staticmethod
     def product_fields(name: str) -> dict[str, Any] | None:
         from server.modules.shared.price_services import (
             cached_products,

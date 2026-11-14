@@ -13,18 +13,17 @@ from server.manager.http.product_library_routes import (
     product_library_source_ids,
 )
 from server.manager.http.responses import json_response
+from server.manager.services.client_factor_catalog import (
+    AmbiguousFactorReferenceError,
+)
 from server.manager.services.public_catalog import (
     VisitorCatalogAccessError,
     ensure_visitor_product_access,
-    filter_product_rows,
     select_visitor_source_ids,
     visitor_local_source_ids,
     visitor_source_descriptors,
 )
 from server.manager.services.test_authoring import TestAuthoringError
-from server.manager.services.client_factor_catalog import (
-    AmbiguousFactorReferenceError,
-)
 from server.modules.products.product_category_views import normalize_category_selection
 
 
@@ -231,29 +230,30 @@ class CatalogRoutesMixin:
                         local_server_id=self.state.server_id,
                     )
                     source_ids = select_visitor_source_ids(query, descriptors)
-                    products = filter_product_rows(
-                        self.state.client_state.product_names(), source_ids,
-                    )
-                    if query.get("category_id"):
-                        # Keep visitor category filtering inside the already
-                        # authorized public-source projection; category rules
-                        # may narrow that set but must never widen it.
-                        from server.modules.products.product_candidate_scope import constrain_product_records
-                        products = constrain_product_records(
-                            products, username=principal,
-                            category_ids=query.get("category_id", []),
-                        )
                 else:
                     source_ids = product_library_source_ids(query)
-                    products = self.state.client_state.product_names(source_ids)
-                    if query.get("category_id") or query.get("group_ref") or query.get("product_path"):
-                        from server.modules.products.product_candidate_scope import constrain_product_records
-                        products = constrain_product_records(
-                            products, username=principal,
-                            category_ids=query.get("category_id", []),
-                            group_refs=query.get("group_ref", []),
-                            product_paths=query.get("product_path", []),
-                        )
+                has_product_scope = any(
+                    str(item or "").strip()
+                    for key in ("category_id", "group_ref", "product_path")
+                    for item in query.get(key, [])
+                )
+                if has_product_scope:
+                    # Resolve product membership before reading catalog rows;
+                    # source filtering remains part of the indexed lookup.
+                    from server.modules.products.product_candidate_scope import (
+                        resolve_product_record_paths,
+                    )
+                    product_paths = resolve_product_record_paths(
+                        username=principal,
+                        category_ids=query.get("category_id", []),
+                        group_refs=query.get("group_ref", []),
+                        product_paths=query.get("product_path", []),
+                    ) or ()
+                    products = self.state.client_state.product_records_for_paths(
+                        product_paths, source_ids=source_ids,
+                    )
+                else:
+                    products = self.state.client_state.product_records(source_ids)
                 value = {
                     "success": True,
                     "origin": "server",

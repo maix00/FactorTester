@@ -7,10 +7,12 @@ projects those declarations for Web and embedded clients.
 
 from __future__ import annotations
 
-from functools import lru_cache
+from bisect import bisect_left
 from collections import OrderedDict
+from collections.abc import Iterable, Mapping
+from functools import lru_cache
 from threading import RLock
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 from sources.registry import installed_bundles, load_all_sources
 from traderesearch_data.bundles import bundle_content_fingerprint
@@ -239,6 +241,44 @@ def filter_product_records(
         row for row in rows
         if selected.intersection(row.get("source_ids", ()))
     )
+
+
+@lru_cache(maxsize=1)
+def catalog_product_path_keys() -> tuple[str, ...]:
+    """Return product paths in the same stable order as the catalog rows."""
+    return tuple(
+        str(row.get("product_path") or "")
+        for row in catalog_product_records()
+    )
+
+
+def product_records_for_paths(
+    product_paths: Iterable[str],
+    *,
+    source_ids: Iterable[str] | None = None,
+) -> tuple[dict[str, Any], ...]:
+    """Resolve selected product paths without copying or scanning the catalog."""
+    wanted = tuple(sorted({
+        str(path or "").strip()
+        for path in product_paths
+        if str(path or "").strip()
+    }))
+    if not wanted:
+        return ()
+    rows = catalog_product_records()
+    keys = catalog_product_path_keys()
+    selected_sources = set(normalize_source_ids(source_ids))
+    matches: list[dict[str, Any]] = []
+    for path in wanted:
+        index = bisect_left(keys, path)
+        while index < len(keys) and keys[index] == path:
+            row = rows[index]
+            if not selected_sources or selected_sources.intersection(
+                row.get("source_ids", ())
+            ):
+                matches.append(row)
+            index += 1
+    return tuple(matches)
 
 
 def filter_product_tree(
@@ -683,6 +723,7 @@ def clear_product_catalog_projection_cache() -> None:
         _CACHE_EPOCH += 1
         product_source_descriptors.cache_clear()
         catalog_product_records.cache_clear()
+        catalog_product_path_keys.cache_clear()
         _visible_source_index.cache_clear()
         source_member_families.cache_clear()
         source_member_installations.cache_clear()
