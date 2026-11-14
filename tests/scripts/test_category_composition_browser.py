@@ -31,12 +31,14 @@ def _browser_fixture(tmp_path):
         "THEME": APP / "src/components/app-theme.tsx",
         "I18N": APP / "src/i18n.ts",
         "CSS": APP / "src/shell.css",
+        "OBJECT_REF_PROVIDER": APP / "src/components/object-reference-provider.tsx",
+        "OBJECT_REF": APP / "src/components/object-reference.tsx",
     }
     source = r'''
 import React from @REACT@; import {createRoot} from @DOM@;
 import {CategoryCompositionEditor} from @COMPOSER@; import {CategoryEditor} from @EDITOR@; import {CatalogPage} from @CATALOG@;
 import {FunctionPage} from @FUNCTION_PAGE@;
-import {PageInstanceProvider} from @INSTANCE@; import {AppTheme} from @THEME@; import @I18N@; import @CSS@;
+import {PageInstanceProvider} from @INSTANCE@; import {AppTheme} from @THEME@; import {ObjectReferenceProvider} from @OBJECT_REF_PROVIDER@; import {ObjectReference} from @OBJECT_REF@; import @I18N@; import @CSS@;
 const mode=new URLSearchParams(location.search).get('mode')||'compose';
 const existing=new URLSearchParams(location.search).get('existing')==='1';
 const categories=[
@@ -89,6 +91,8 @@ function Demo(){
   ? <PageInstanceProvider value={{id:'category-test',pageId:'products',mobile:false,args:{section:'categories'},open:()=>{}}}><CatalogPage domain="products"/></PageInstanceProvider>
   : mode==='group-detail'
   ? <PageInstanceProvider value={{id:'group-test',pageId:'products',mobile:false,args:{section:'groups'},open:()=>{}}}><CatalogPage domain="products"/></PageInstanceProvider>
+  : mode==='object-reference'
+  ? <PageInstanceProvider value={{id:'reference-test',pageId:'configuration',mobile:window.innerWidth<768,args:{},open:()=>{}}}><ObjectReferenceProvider><main style={{maxWidth:900,margin:'20px auto',padding:16}}><ObjectReference value={{kind:'productGroup',ref:'product-group:rates',label:'国债产品组'}}/></main></ObjectReferenceProvider></PageInstanceProvider>
   : <FunctionPage title="组合两个产品分类"><main style={{maxWidth:900,margin:'20px auto',padding:16}}><CategoryCompositionEditor onSaved={value=>window.saved.push(value)} onCancel={()=>{}}/></main></FunctionPage>}
  </AppTheme>;
 }
@@ -387,6 +391,42 @@ def test_product_group_members_are_server_paged_and_bundle_scoped(tmp_path, widt
                   .map(node=>({tag:node.tagName,cls:String(node.className||''),text:(node.textContent||'').slice(0,40),right:Math.round(node.getBoundingClientRect().right)}))
                   .filter(row=>row.right>innerWidth+1).slice(0,12)})""")
                 assert overflow["width"] <= width + 1, overflow
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+@pytest.mark.parametrize("width", [1100, 390])
+def test_product_group_reference_opens_shared_detail_in_object_panel(tmp_path, width):
+    server, thread = _browser_fixture(tmp_path)
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel="chrome", headless=True)
+            try:
+                page = browser.new_page(viewport={"width": width, "height": 800}, locale="zh-CN")
+                page.set_default_timeout(7000)
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.goto(f"http://127.0.0.1:{server.server_port}/index.html?mode=object-reference")
+                page.locator(".tr-object-reference").click()
+                page.get_by_role("heading", name="组内产品", exact=True).wait_for()
+                page.get_by_text("P001", exact=True).wait_for()
+                detail_call = page.evaluate(
+                    "window.calls.find(call=>decodeURIComponent(call.path)==='/api/product-library/product-groups/product-group:rates')"
+                )
+                assert detail_call["method"] == "GET"
+                products_call = page.evaluate(
+                    "window.calls.find(call=>call.path==='/api/product-library/products')"
+                )
+                params = dict(parse_qsl(products_call["search"].lstrip("?")))
+                assert params["group_ref"] == "product-group:rates"
+                assert params["limit"] == "25"
+                assert not errors, errors
+                width_result = page.evaluate("({viewport:innerWidth,document:document.documentElement.scrollWidth})")
+                assert width_result["document"] <= width_result["viewport"] + 1, width_result
             finally:
                 browser.close()
     finally:

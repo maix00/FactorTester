@@ -9,6 +9,7 @@ import { DetailsPanel } from "./details-panel.tsx";
 import {FactorFamilyDetail} from "./factor-family-detail.tsx";
 import { FactorDetail } from "./factor-detail.tsx";
 import { ObjectReferenceContext } from "./object-reference.tsx";
+import { ProductGroupDetail } from "./product-group-detail.tsx";
 import { PropertyGroups } from "./property-groups.tsx";
 import { ResultView } from "./result-view.tsx";
 
@@ -56,6 +57,7 @@ export function ObjectReferenceProvider({ children }: { children: React.ReactNod
     ] }]} />
     {loading ? <Spin tip={t("loading")} /> : error ? <Alert type="error" showIcon message={t("objectReference.loadFailed")} description={error} /> :
       current.kind === "factorFamily" ? selected ? <FactorFamilyDetail key={key} family={selected as Record<string, unknown>} fingerprint={current.versionRef}/>:null : current.kind === "factor" ? selected ? <FactorDetail detail={selected as Record<string, unknown>} /> : null :
+      current.kind === "productGroup" ? selected ? <ProductGroupDetail value={selected as Record<string, any>} /> : null :
       selected ? <ResultView value={selected} /> : <p className="tr-object-reference-hint">{t("objectReference.knownOnly")}</p>}
   </DetailsPanel> : null}</ObjectReferenceContext.Provider>;
 }
