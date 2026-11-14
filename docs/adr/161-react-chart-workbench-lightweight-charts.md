@@ -2,7 +2,9 @@
 
 状态：已接受（Issue #440，2026-10-20）。
 
-2026-10-25 修订：ADR-175 将图表工作台提升为完整 React Web 外壳。本文的图表数据语义、Lightweight Charts 边界、按需加载和 Highcharts 渐进退出仍有效；其中“独立延迟挂载、独立 React 运行时”的打包方式由 ADR-175 取代，图表组件将并入同一 React 运行时。
+2026-10-25 修订：ADR-175 将图表工作台提升为完整 React Web 外壳。本文的图表数据语义、Lightweight Charts 边界、按需加载和 Highcharts 渐进退出仍有效；其中“独立延迟挂载、独立 React 运行时”的打包方式由 ADR-175 取代。
+
+2026-11-14 实施更新：价格图与因子图源码已迁入 `web/app/src/charts/workbench`，由桌面/移动应用模块图直接引用，共用各自应用包内的 React/ReactDOM。Lightweight Charts 仍按需加载。独立 `web/chart-workbench` 包和 `static/vendor/chart-workbench` 产物已删除。交易 Asset Chart 源码暂保留在应用图表目录，但没有页面调用方，也不进入应用构建。
 
 ## 决策
 

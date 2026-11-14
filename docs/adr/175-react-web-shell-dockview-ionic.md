@@ -23,8 +23,10 @@ Use one React application and one React runtime for the web client.
   data, indicators and Job state stay in FactorTester APIs.
 - Native later: Capacitor wraps the same web build; it does not fork pages.
 
-The existing `web/chart-workbench` React package is the first consumer and must
-eventually share the shell's React runtime instead of shipping a second runtime.
+Chart components live under `web/app/src/charts/workbench` and are imported by
+the desktop/mobile app bundles, so chart mounting uses each app's React and
+ReactDOM modules. Only the vendored Lightweight Charts renderer is fetched on
+demand; there is no standalone chart-workbench bundle or second React runtime.
 
 ## Workspace rules
 
@@ -74,6 +76,12 @@ distribution series have no React or server consumers and now return 404. Their
 Flask package was removed. Factor-library formula preview remains active under
 `server/modules/custom_factors`, and the series-formatting helpers still used by
 direct factor evaluation now live beside that evaluation flow.
+
+2026-11-14 implementation update: the standalone chart-workbench package and
+its duplicate React bundle were retired. Price and factor charts are mounted
+from the React app module graph, while Lightweight Charts remains lazy-loaded.
+The dormant asset-chart module moved into the app chart source tree; it is not
+published or exposed as a global until an app page consumes it.
 
 
 ## ADR hygiene
