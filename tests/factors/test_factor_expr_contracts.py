@@ -212,7 +212,7 @@ def test_fixed_window_operator_uses_alpha_rust_plan_without_host_fallback(monkey
 
 
 def test_bridge_serializer_delegates_alpha_owned_graphs_to_vendor(monkeypatch):
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     expression = ColumnRef(DataColumn.CLOSE) + 1.0
     vendor_result = {"nodes": [{"kind": "vendor-owned"}], "outputs": [0]}

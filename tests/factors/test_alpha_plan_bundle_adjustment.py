@@ -32,7 +32,7 @@ def test_adjusted_bar_defaults_to_alpha_operator_and_native_replay_stream():
 
 
 def test_adjusted_alpha_rolling_compiles_through_native_bridge_plan():
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     expression, policy = _adjusted_close_expression()
     plan = alpha_plan_spec(

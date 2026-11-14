@@ -69,7 +69,7 @@ def shared_factor_plan_spec(
                 raise UnsupportedByAlphaPlan(
                     "cross-sectional correlation requires product-level live signal values"
                 )
-        from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+        from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
         # Alpha owns factor operators and plan serialization. This adapter
         # lowers host scope wrappers and binds the source context; this module

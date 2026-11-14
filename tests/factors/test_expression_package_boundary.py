@@ -49,3 +49,18 @@ def test_alpha_plan_lowering_lives_in_the_alpha_adapter_layer():
     assert importlib.util.find_spec(
         "tools.factors.adapters.alpha.planning.lowering"
     ) is not None
+
+
+def test_alpha_plan_spec_lives_in_the_alpha_adapter_layer():
+    import importlib.util
+
+    try:
+        old_path = importlib.util.find_spec(
+            "tools.factors.evaluation.alpha_plan_spec"
+        )
+    except ModuleNotFoundError:
+        old_path = None
+    assert old_path is None
+    assert importlib.util.find_spec(
+        "tools.factors.adapters.alpha.planning.spec"
+    ) is not None

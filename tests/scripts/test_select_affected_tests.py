@@ -92,9 +92,6 @@ def test_shared_and_unclassified_paths_fail_closed():
 
 def test_factor_plan_changes_select_concrete_consumers_without_full_suite():
     mode, targets = selector.select({
-        "tools/factors/evaluation/alpha_plan_spec.py",
-        "tools/factors/evaluation/alpha_host_lowering.py",
-        "tools/factors/adapters/alpha/planning/lowering.py",
         "tools/factors/FactorExpr.py",
         "vendor/py-alpha-lib/py-binding/python/alpha/factor/operators/rolling.py",
         "tools/factors/factor_param_resolution.py",
@@ -102,7 +99,6 @@ def test_factor_plan_changes_select_concrete_consumers_without_full_suite():
     })
     assert mode == "SCOPED"
     assert set(targets) == set(selector.FACTOR_PLAN_TESTS) | {
-        "tests/server/test_nautilus_strategy_runspec.py",
         "tests/server/test_factor_param_resolver.py",
         "tests/server/test_factor_param_dependency_ref_resolution.py",
         "tests/server/test_factor_param_resolution_caching.py",
@@ -250,6 +246,18 @@ def test_factor_evaluation_modules_select_runtime_contracts():
         "tests/server/test_factor_calendar_window.py",
     }.issubset(targets)
     assert all((selector.ROOT / path).is_file() for path in targets)
+
+
+def test_alpha_adapter_path_moves_use_direct_plan_contracts():
+    mode, targets = selector.select({
+        "tools/factors/evaluation/alpha_host_lowering.py",
+        "tools/factors/adapters/alpha/planning/lowering.py",
+        "tools/factors/evaluation/alpha_plan_spec.py",
+        "tools/factors/adapters/alpha/planning/spec.py",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == set(selector.ALPHA_PLAN_ADAPTER_TESTS)
+    assert not any(path.startswith("tests/server/test_nautilus_") for path in targets)
 
 
 def test_docs_only_skips_and_deleted_test_falls_back_to_module():
@@ -703,6 +711,19 @@ def test_selector_change_runs_its_own_contract_test_not_full_suite():
     assert selector.select({"scripts/select_affected_tests.py"}) == (
         "SCOPED", ["tests/scripts/test_select_affected_tests.py"],
     )
+
+
+def test_paper_batch_stream_helper_uses_factor_contract_tests():
+    mode, targets = selector.select({
+        "tests/benchmarks/verify_paper_batch_stream.py",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == {
+        "tests/benchmarks/test_paper_factor_values.py",
+        "tests/factors/test_factor_incremental_compile.py",
+        "tests/factors/test_factor_incremental_signal.py",
+        "tests/factors/test_alpha_batch_plan.py",
+    }
 
 
 def test_manager_cli_http_client_selects_its_boundary_tests():

@@ -6,7 +6,7 @@ from alpha import FactorPlanState
 
 from tests.benchmarks.verify_paper_factor_values import oracle
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 from tools.factors.authoring import SignalAlign
 from tools.factors.adapters.alpha.refs import ColumnRef
 

@@ -649,17 +649,10 @@ FACTOR_PLAN_TESTS = (
     "tests/server/test_nautilus_bridge_factor_stream.py",
 )
 for _path in (
-    "tools/factors/evaluation/alpha_plan_spec.py",
-    "tools/factors/evaluation/alpha_host_lowering.py",
     "tools/factors/FactorExpr.py",
     "tools/factors/__init__.py",
     "tools/factors/__init__.py",
-    "tools/factors/evaluation/alpha_plan_spec.py",
     "tools/factors/evaluation/alpha_batch_plan.py",
-    "tools/factors/adapters/alpha/planning/__init__.py",
-    "tools/factors/adapters/alpha/planning/context.py",
-    "tools/factors/adapters/alpha/planning/eligibility.py",
-    "tools/factors/adapters/alpha/planning/lowering.py",
     "tools/factors/host/scopes/groupby.py",
     "tools/factors/adapters/alpha/scopes/groupby.py",
     "tools/factors/evaluation/timeline.py",
@@ -900,7 +893,28 @@ for _path in (
 for _path in ("apple/Sources/Networking/ManagerSessionTokenStore.swift",
               "tests/fixtures/manager_session_token_isolation.swift"):
     EXACT_PATH_TESTS[_path] = ("tests/release/test_manager_session_token_isolation.py",)
-EXACT_PATH_TESTS["tools/factors/evaluation/alpha_plan_spec.py"] = (*FACTOR_PLAN_TESTS,"tests/server/test_nautilus_strategy_runspec.py")
+ALPHA_PLAN_ADAPTER_TESTS = (
+    "tests/factors/test_alpha_batch_plan.py",
+    "tests/factors/test_alpha_plan_bundle_adjustment.py",
+    "tests/factors/test_bar_counts.py",
+    "tests/factors/test_category_bool_ref.py",
+    "tests/factors/test_complex_match_rust.py",
+    "tests/factors/test_expression_package_boundary.py",
+    "tests/factors/test_factor_expr_contracts.py",
+    "tests/factors/test_factor_incremental_compile.py",
+    "tests/factors/test_observed_signal_alignment.py",
+    "tests/scripts/test_select_affected_tests.py",
+)
+for _path in (
+    "tools/factors/evaluation/alpha_host_lowering.py",
+    "tools/factors/adapters/alpha/planning/__init__.py",
+    "tools/factors/adapters/alpha/planning/context.py",
+    "tools/factors/adapters/alpha/planning/eligibility.py",
+    "tools/factors/adapters/alpha/planning/lowering.py",
+    "tools/factors/evaluation/alpha_plan_spec.py",
+    "tools/factors/adapters/alpha/planning/spec.py",
+):
+    EXACT_PATH_TESTS[_path] = ALPHA_PLAN_ADAPTER_TESTS
 SIGNAL_ALIGNMENT_TESTS = (
     "tests/factors/test_signal_alignment.py",
     "tests/factors/test_observed_signal_alignment.py",
@@ -1180,6 +1194,12 @@ EXACT_PATH_TESTS["tools/testers/settings/legacy_group_setting_keys.py"] = (
 EXACT_PATH_TESTS["vendor/py-alpha-lib"] = (*ALPHA_RUNTIME_TESTS, *FACTOR_WARMUP_TESTS)
 
 EXACT_PATH_TESTS["tests/benchmarks/verify_paper_factor_values.py"] = ("tests/server/test_factor_session_rolling.py", "tests/factors/test_complex_match_rust.py", "tests/factors/test_alpha_intermediate_queries.py", "vendor/py-alpha-lib/py-binding/python/tests/test_factor_warmup.py")
+EXACT_PATH_TESTS["tests/benchmarks/verify_paper_batch_stream.py"] = (
+    "tests/benchmarks/test_paper_factor_values.py",
+    "tests/factors/test_factor_incremental_compile.py",
+    "tests/factors/test_factor_incremental_signal.py",
+    "tests/factors/test_alpha_batch_plan.py",
+)
 
 EXACT_PATH_TESTS["tests/server/test_nautilus_bridge_roll_route.py"] = (
     "tests/server/test_nautilus_bridge_roll_route.py",

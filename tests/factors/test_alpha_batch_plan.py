@@ -238,7 +238,7 @@ def test_fixed_rolling_quantile_routes_through_alpha_rust(monkeypatch):
         outputs[0]["A"].to_numpy(), expected.to_numpy(), equal_nan=True,
     )
 
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     spec = alpha_plan_spec(
         expression, source_freq=DataFreq.MIN1, products=("A",),
@@ -455,7 +455,7 @@ def test_nested_fixed_group_scope_stays_on_alpha_rust(monkeypatch):
 def test_fixed_group_scope_bridge_serializes_through_alpha():
     from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
     from tools.factors.adapters.alpha.scopes.lookback import scope_bars
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     expression = GroupByScopeExprAdapter(
         scope_bars(3), ColumnRef(DataColumn.CLOSE),
@@ -474,7 +474,7 @@ def test_fixed_group_scope_bridge_serializes_through_alpha():
 def test_fixed_group_quantile_bridge_serializes_through_alpha():
     from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
     from tools.factors.adapters.alpha.scopes.lookback import scope_bars
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     expression = GroupByScopeExprAdapter(
         scope_bars(3), ColumnRef(DataColumn.CLOSE),
@@ -494,7 +494,7 @@ def test_fixed_group_quantile_bridge_serializes_through_alpha():
 def test_trading_day_group_bridge_serializes_alpha_boundary_event():
     from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
     from tools.factors.adapters.alpha.scopes.lookback import scope_trading_day
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     expression = GroupByScopeExprAdapter(
         scope_trading_day(), ColumnRef(DataColumn.CLOSE),
@@ -614,7 +614,7 @@ def test_bar_since_uses_alpha_plan_without_legacy_builder(monkeypatch):
 
 
 def test_existing_tools_factor_can_emit_bridge_plan_json():
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     close = ColumnRef(DataColumn.CLOSE)
     spec = alpha_plan_spec((close.rolling(5).mean() + 1.0))
@@ -624,7 +624,7 @@ def test_existing_tools_factor_can_emit_bridge_plan_json():
 
 
 def test_bridge_plan_preserves_both_inputs_of_rolling_pair_operators():
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
     from tools.factors.adapters.alpha.refs import ConstExpr
     from tools.factors.adapters.alpha.rolling.op import HostRollingOp
 
@@ -646,7 +646,7 @@ def test_bridge_plan_preserves_both_inputs_of_rolling_pair_operators():
 
 
 def test_bridge_plan_compiles_legacy_rolling_extrema_and_regression_to_alpha_nodes():
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     close = ColumnRef(DataColumn.CLOSE)
     expressions = {
@@ -670,7 +670,7 @@ def test_bridge_plan_compiles_legacy_rolling_extrema_and_regression_to_alpha_nod
 def test_bridge_plan_compiles_product_specific_duration_regression_windows():
     from types import SimpleNamespace
 
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     class Product:
         def __init__(self, day_periods):
@@ -692,7 +692,7 @@ def test_bridge_plan_compiles_product_specific_duration_regression_windows():
 
 def test_warmup_only_plan_resolves_session_windows_without_runtime_calendar():
     from alpha.factor import warmup_requirements
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     expression = ColumnRef(DataColumn.CLOSE).rolling(
         pd.Timedelta(days=2),
@@ -713,7 +713,7 @@ def test_warmup_only_plan_resolves_session_windows_without_runtime_calendar():
 
 
 def test_compat_plan_rejects_truncated_but_compiles_match_distance():
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
     from tools.factors import scope_bars
 
     close = ColumnRef(DataColumn.CLOSE)
@@ -729,7 +729,7 @@ def test_compat_plan_rejects_truncated_but_compiles_match_distance():
 def test_compat_plan_emits_per_product_dynamic_windows():
     from types import SimpleNamespace
     from tools.factors import window_bars
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     class Product:
         def __init__(self, periods): self.MIN1 = SimpleNamespace(day_periods=periods)
@@ -867,7 +867,7 @@ def test_factor_bounded_truncated_rolling_routes_through_alpha_rust(monkeypatch)
 
 
 def test_compat_plan_emits_scalar_truncation():
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     expression = ColumnRef(DataColumn.CLOSE).rolling(5).truncate(1, 3).mean()
     spec = alpha_plan_spec(expression, source_freq=DataFreq.MIN1, products=('A',))
@@ -877,7 +877,7 @@ def test_compat_plan_emits_scalar_truncation():
 
 
 def test_compat_plan_emits_dynamic_truncation_children():
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     expression = ColumnRef(DataColumn.CLOSE).rolling(5).truncate(ColumnRef(DataColumn.CLOSE), 2).mean()
     spec = alpha_plan_spec(expression, source_freq=DataFreq.MIN1, products=('A',))
@@ -888,7 +888,7 @@ def test_compat_plan_emits_dynamic_truncation_children():
 
 def test_interval_bars_compiles_to_bar_count_and_drives_truncation():
     from tools.factors import interval_bars
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 
     counts = interval_bars(1, 3)
     assert counts.op_name == 'interval_bars:1:3'
@@ -901,7 +901,7 @@ def test_interval_bars_compiles_to_bar_count_and_drives_truncation():
 
 def test_calendar_groupby_scope_uses_alpha_boundary_reset():
     from types import SimpleNamespace
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
     from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
     from tools.factors.adapters.alpha.scopes.lookback import scope_trading_day
 

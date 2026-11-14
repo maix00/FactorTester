@@ -93,7 +93,7 @@ def main():
     from alpha.algo import _algo
     from alpha.factor import WarmupTimeline,warmup_requirements,required_history_start
     from server.modules.shared.factor_param_resolver import _resolve_frozen_factor
-    from tools.factors.evaluation.alpha_plan_spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
     from tools.factors.evaluation.calendar_window import TradingCalendarWindow,TradingSession
     from tools.data.types import DataFreq
     frozen=json.loads(args.factors.read_text());refs={r['ref']:r for r in frozen['factors']}
