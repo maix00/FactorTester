@@ -943,3 +943,13 @@ Manager CLI 只在本轮进程使用该证书和直连设置，未关闭 TLS 校
 故障。公网 7997 仍在 TLS 握手阶段 EOF，附件不可读。
 未创建 Job、未修改服务，也未获得可读附件；原研报 T/TL 逐层差分继续未验收。客户端
 签名更新器检查在 30 秒内超时，`latest_version` 为空，因此本轮不能声称安装客户端已是最新。
+
+### 2026-11-15：桥接预计算路径范围澄清
+
+曾将 Nautilus 描述为只有 Actor 随行情逐 Bar 求值，并据此说缺少“历史区间在 Rust 中预计算、
+再交给撮合”的第二阶段；这不适用于 TradeResearch 已接好的 bridge。`replay/factor_precompute.py`
+通过组合原生扩展的 `attach_factor_precompute` 执行有界 Alpha Rust 预计算，随后同一 Run 再进入
+Nautilus 交易回放，预计算结果交给 native 策略消费。ADR-180 记录的真实 T/TL policy matrix 已
+逐案比较 `incremental` 与 `precomputed` 的因子轨迹、订单和成交；跨 Bundle、跨节点的比例来源
+汇聚也已有冻结绑定与 Rust 计划测试。这里未完成的是公网历史 T/TL Job 的冻结配置、附件及账本
+逐层读回，不是 bridge 预计算功能本身。后续验收报告须保持这两个范围的区分。
