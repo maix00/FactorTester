@@ -109,7 +109,7 @@ def test_category_membership_uses_alpha_rust_plan_without_legacy_builder(monkeyp
         panel_timeline=_timeline([copper, soybean]),
     )
     from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
-    from tools.factors.evaluation.alpha_host_lowering import (
+    from tools.factors.adapters.alpha.planning import (
         alpha_batch_plan_eligible,
         lower_alpha_host_expression,
     )

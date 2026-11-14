@@ -13,7 +13,7 @@ from alpha.factor.operators.term_structure import TermStructureExpr as AlphaTerm
 from alpha.factor import FactorExpr
 from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.adapters.alpha.refs import ColumnRef, ConstExpr
-from tools.factors.evaluation.alpha_host_lowering import (
+from tools.factors.adapters.alpha.planning import (
     alpha_batch_plan_context, alpha_batch_plan_eligible,
     lower_alpha_host_expression,
 )
@@ -78,9 +78,7 @@ def try_evaluate_alpha_batch_plan(expression: FactorExpr, ctx: EvaluateContext) 
 
 
 def alpha_plan_identity(expressions: list[FactorExpr]) -> tuple[tuple, ...]:
-    from tools.factors.evaluation.alpha_host_lowering import (
-        lower_alpha_host_expression,
-    )
+    from tools.factors.adapters.alpha.planning import lower_alpha_host_expression
     alpha_expressions = tuple(
         lowered if (lowered := lower_alpha_host_expression(expression)) is not None
         else expression

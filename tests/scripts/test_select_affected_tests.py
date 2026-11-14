@@ -93,6 +93,8 @@ def test_shared_and_unclassified_paths_fail_closed():
 def test_factor_plan_changes_select_concrete_consumers_without_full_suite():
     mode, targets = selector.select({
         "tools/factors/evaluation/alpha_plan_spec.py",
+        "tools/factors/evaluation/alpha_host_lowering.py",
+        "tools/factors/adapters/alpha/planning/lowering.py",
         "tools/factors/FactorExpr.py",
         "vendor/py-alpha-lib/py-binding/python/alpha/factor/operators/rolling.py",
         "tools/factors/factor_param_resolution.py",
@@ -234,6 +236,9 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
 def test_factor_evaluation_modules_select_runtime_contracts():
     mode, targets = selector.select({
         "tools/factors/evaluation/alpha_batch_plan.py",
+        "tools/factors/adapters/alpha/planning/context.py",
+        "tools/factors/adapters/alpha/planning/eligibility.py",
+        "tools/factors/adapters/alpha/planning/lowering.py",
         "tools/factors/evaluation/incremental.py",
         "tools/factors/evaluation/alpha_incremental.py",
         "tools/factors/evaluation/calendar_window.py",

@@ -34,3 +34,18 @@ def test_factor_runtime_imports_do_not_load_legacy_expression_reexport():
     )
 
     assert completed.returncode == 0, completed.stderr
+
+
+def test_alpha_plan_lowering_lives_in_the_alpha_adapter_layer():
+    import importlib.util
+
+    try:
+        old_path = importlib.util.find_spec(
+            "tools.factors.evaluation.alpha_host_lowering"
+        )
+    except ModuleNotFoundError:
+        old_path = None
+    assert old_path is None
+    assert importlib.util.find_spec(
+        "tools.factors.adapters.alpha.planning.lowering"
+    ) is not None

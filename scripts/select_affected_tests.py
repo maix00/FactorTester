@@ -650,11 +650,16 @@ FACTOR_PLAN_TESTS = (
 )
 for _path in (
     "tools/factors/evaluation/alpha_plan_spec.py",
+    "tools/factors/evaluation/alpha_host_lowering.py",
     "tools/factors/FactorExpr.py",
     "tools/factors/__init__.py",
     "tools/factors/__init__.py",
     "tools/factors/evaluation/alpha_plan_spec.py",
     "tools/factors/evaluation/alpha_batch_plan.py",
+    "tools/factors/adapters/alpha/planning/__init__.py",
+    "tools/factors/adapters/alpha/planning/context.py",
+    "tools/factors/adapters/alpha/planning/eligibility.py",
+    "tools/factors/adapters/alpha/planning/lowering.py",
     "tools/factors/host/scopes/groupby.py",
     "tools/factors/adapters/alpha/scopes/groupby.py",
     "tools/factors/evaluation/timeline.py",
