@@ -188,6 +188,14 @@ ExecutionClient 与适配器：同一 Venue 可以存在多个客户端，账户
 与撮合对象。独立参数试验的账户配置必须显式建成不同 Venue 才会得到独立模拟
 账户，但不得伪造 Venue 名称来复制交易所流动性。
 
+### FactorExpr 算子目录的所有权（2026-11-15）
+
+FactorExpr 算子目录属于 Alpha，与表达式 API 同仓维护。目录仅用于算子发现和
+CLI 帮助，不定义计算语义；TradeResearch 不再保存第二份算子目录。现有
+`/api/factor-library/families/operators` Manager API 保留为 CLI 的兼容入口，并
+从 Alpha 的 presentation catalog 读取目录。React 因子编辑器没有旧可视化算子
+面板的调用，因此此 API 不构成新 Web UI 的依赖。
+
 现有 ADR-143 策略库是唯一持久策略目录，继续保留所有者、共享权限、不可变
 版本、配置内临时策略和 Run 冻结引用。分组/多空、因子阈值、因子交叉等
 内置策略作为可版本化的模板进入同一个目录；模板版本保存规则、因子引用、
