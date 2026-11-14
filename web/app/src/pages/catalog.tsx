@@ -20,6 +20,7 @@ import {ProductDefinitionDetail} from "../components/product-definition-detail.t
 import { ProductGroupEditor } from "../components/product-group-editor.tsx";
 import { CategoryEditor } from "../components/category-editor.tsx";
 import { CategoryCompositionEditor } from "../components/category-composition-editor.tsx";
+import { ProductCategoryDetail } from "../components/product-category-detail.tsx";
 import { ResultView } from "../components/result-view.tsx";
 import { ObjectReference } from "../components/object-reference.tsx";
 import { request } from "../configuration/api.ts";
@@ -50,6 +51,7 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
   const [tab, setTab] = useState(tabsByDomain[domain].includes(instance.args.section||"")?instance.args.section!:tabsByDomain[domain][0]);
   const [rows, setRows] = useState<Row[]>([]), [total, setTotal] = useState(0);
   const [query, setQuery] = useState(""), [familyFilter, setFamilyFilter] = useState<string>(), [ownerFilter, setOwnerFilter] = useState<string>();
+  const [categoryScope, setCategoryScope] = useState<"all" | "source" | "user">("all");
   const [page, setPage] = useState(1), [size, setSize] = useState(20), [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [selected, setSelected] = useState<Row | null>(null), [detail, setDetail] = useState<Row | null>(null), [detailError, setDetailError] = useState("");
@@ -109,7 +111,7 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
     if(mode==="edit"&&owner(matches[0])===session?.username){if(tab==="families"||tab==="sets")setEditingSpecial(true);else if(tab==="factors")setEditingFactor(true);}
   },[rows,loading,tab,domain,instance.args,mobile,session?.username]);
   const displayTitle = (row: Row): string => row.template_ref ? t(`configuration.templates.${row.template_ref.split(":").pop()}`, { defaultValue: title(row) }) : title(row);
-  const filtered = useMemo(() => rows.filter((row) => (serverPaged || catalogSearchMatches(query, [displayTitle(row), family(row), owner(row)], domain === "products" ? [row.desc, row.exchange] : [])) && (!familyFilter || family(row) === familyFilter) && (!ownerFilter || owner(row) === ownerFilter)), [rows, query, familyFilter, ownerFilter, serverPaged, t]);
+  const filtered = useMemo(() => rows.filter((row) => (serverPaged || catalogSearchMatches(query, [displayTitle(row), family(row), owner(row)], domain === "products" ? [row.desc, row.exchange] : [])) && (!familyFilter || family(row) === familyFilter) && (!ownerFilter || owner(row) === ownerFilter) && (tab !== "categories" || categoryScope === "all" || (categoryScope === "source" ? !!row.source_managed : !row.source_managed))), [rows, query, familyFilter, ownerFilter, serverPaged, tab, categoryScope, t]);
   const visible = serverPaged ? filtered : filtered.slice((page - 1) * size, page * size);
   const label = (key: string): string => t(domain === "strategies" ? `library.scopes.${key}` : `catalog.${key}`);
   const select = (row: Row): void => {setEditingFactor(false); if (tab === "sources") { instance.open("source-detail", {sourceFamilyId: sourceIdentity(row)}); return; } if (tab === "products") { instance.open("product-detail", { productName: row.name || row.code || row.id, productTitle: row.desc || row.name || row.code }); return; } setSelected(row); if (mobile) setDetailOpen(true); };
@@ -138,7 +140,7 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
   const categoryContents = categoryEditing
     ? <CategoryEditor category={categoryDetail as Row} onCancel={() => setCategoryEditing(false)} onDeleted={() => { setCategoryEditing(false); setSelected(null); setDetail(null); setRevision(value => value + 1); }} onSaved={(value) => { setCategoryEditing(false); setSelected(value); setDetail(value); setRevision(current => current + 1); }} />
     : <div className="tr-group-detail">
-      <ProductDefinitionDetail key={identity(selected || {})} value={categoryDetail as Row} category />
+      <ProductCategoryDetail key={identity(selected || {})} value={categoryDetail as Row} categories={rows} />
       {categoryDetail?.is_composite && !categoryDetail?.source_managed
         ? <Button loading={categoryRefreshBusy} onClick={() => void refreshComposition()}>{t("category.refreshComposition")}</Button>
         : null}
@@ -165,10 +167,12 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
   if (categoryComposing) return <FunctionPage title={t("category.compose")}><CategoryCompositionEditor onCancel={() => setCategoryComposing(false)} onSaved={(value) => { setCategoryComposing(false); setRevision(current => current + 1); setSelected(value); setDetail(value); }} /></FunctionPage>;
   return <FunctionPage title={t(`nav.${domain}`)} actions={<><Button type="text" icon={<ReloadOutlined />} aria-label={t("configuration.reload")} onClick={() => setRevision((value) => value + 1)} />{domain === "products" && tab === "groups" ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setGroupCreating(true)}>{t("productGroup.create")}</Button> : null}{domain === "products" && tab === "categories" ? <><Button onClick={() => setCategoryComposing(true)}>{t("category.compose")}</Button><Button type="primary" icon={<PlusOutlined />} onClick={() => setCategoryCreating(true)}>{t("category.create")}</Button></> : null}{domain !== "products" ? <Button type="primary" aria-label={t(domain === "factors" ? specialKind==="family"?"catalogActions.newFamily":specialKind==="set"?"catalogActions.newSet":"editor.newFactor" : "editor.newStrategy")} icon={<PlusOutlined />} onClick={() => {if(specialKind)setSpecialEditor(specialKind);else setCreating(true);}}>{t(domain === "factors" ? specialKind==="family"?"catalogActions.newFamily":specialKind==="set"?"catalogActions.newSet":"editor.newFactor" : "editor.newStrategy")}</Button> : null}</>}>
     <Tabs activeKey={tab} onChange={(value) => { setTab(value); setPage(1); setRows([]); setSelected(null);setEditingSpecial(false);setEditingFactor(false); setQuery(""); setOwnerFilter(undefined); setFamilyFilter(undefined); }} items={tabsByDomain[domain].map((key) => ({ key, label: label(key) }))} />
-    {tab === "tree" ? <ProductTree/> : tab === "reference" ? <ReferenceLookup /> : <><div className="tr-library-filters"><Input.Search allowClear aria-label={t(domain === "products" && tab === "products" ? "market.productSearch" : "library.search")} placeholder={t(domain === "products" && tab === "products" ? "market.productSearch" : "library.search")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} />
+    {tab === "tree" ? <ProductTree/> : tab === "reference" ? <ReferenceLookup /> : <>
+    <div className="tr-library-filters"><Input.Search allowClear aria-label={t(domain === "products" && tab === "products" ? "market.productSearch" : "library.search")} placeholder={t(domain === "products" && tab === "products" ? "market.productSearch" : "library.search")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} />
       {domain === "factors" ? <Select allowClear aria-label={t("library.allFamilies")} placeholder={t("library.allFamilies")} value={familyFilter} options={[...new Set(rows.map(family))].filter((name) => name !== "—").map((name) => ({ value: name, label: name }))} onChange={(value) => { setFamilyFilter(value); setPage(1); }} /> : null}
+      {tab === "categories" ? <Select aria-label={t("category.scopeFilter")} value={categoryScope} options={["all", "source", "user"].map((value) => ({ value, label: t(`category.scopes.${value}`) }))} onChange={(value) => { setCategoryScope(value); setPage(1); }} /> : null}
       {!serverPaged && domain !== "products" ? <Select allowClear aria-label={t("library.allOwners")} placeholder={t("library.allOwners")} value={ownerFilter} options={[...new Set(rows.map(owner))].filter((name) => name !== "—").map((name) => ({ value: name, label: name }))} onChange={(value) => { setOwnerFilter(value); setPage(1); }} /> : null}
-      <Button onClick={() => { setQuery(""); setFamilyFilter(undefined); setOwnerFilter(undefined); setPage(1); }}>{t("library.reset")}</Button></div>
+      <Button onClick={() => { setQuery(""); setFamilyFilter(undefined); setOwnerFilter(undefined); setCategoryScope("all"); setPage(1); }}>{t("library.reset")}</Button></div>
     <TRDataTable rows={visible} rowKey={identity} rowSelection={{ type: "radio", selectedRowKeys: selected ? [identity(selected)] : [], onSelect: select }} loading={loading} error={error} pagination={{ page, pageSize: size, total: serverPaged ? total : filtered.length, onChange: (p, s) => { setPage(p); setSize(s); } }} columns={[
       { title: t(domain === "products" && tab === "products" ? "market.identifier" : "editor.name"), key: "name", render: (_: unknown, row: Row) => <div><button className={`tr-table-link ${selected && identity(row) === identity(selected) ? "is-selected" : ""}`} onClick={() => select(row)}>{displayTitle(row)}</button>{mobile ? <small className="tr-library-row-meta">{domain === "products" ? [row.exchange, row.desc].filter(Boolean).join(" · ") : <>{domain === "factors" ? familyLink(row) : null}{domain === "factors" ? " · " : null}{ownerLink(row)}</>}</small> : null}</div> },
       ...(domain === "factors" ? [{ title: t("catalog.families"), key: "family", responsive: ["md"] as "md"[], render: (_: unknown, row: Row) => familyLink(row) }] : []),
@@ -185,7 +189,7 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
       { title: t("jobs.updated"), dataIndex: "updated_at", responsive: ["lg"] as "lg"[], render: (value: string) => value ? formatDate(value, { dateStyle: "medium", timeStyle: "short" }) : "—" },
       ]),
     ]} />
-    {selected && !mobile && !detailOpen ? <section className="tr-library-detail"><header><h2>{displayTitle(selected)}</h2><Button onClick={() => setDetailOpen(true)}>{t("details")}</Button></header><div className="tr-library-meta">{domain === "factors" && family(selected) !== "—" ? <span>{familyLink(selected)}</span> : null}{owner(selected) !== "—" ? <span>{ownerLink(selected)}</span> : null}{selected.version || selected.current_revision?.revision_number ? <Tag>{selected.version || `r${selected.current_revision.revision_number}`}</Tag> : null}</div>{contents}</section> : null}
+    {selected && !mobile && !detailOpen ? <section className="tr-library-detail"><header><h2>{displayTitle(selected)}</h2><Button onClick={() => setDetailOpen(true)}>{t("details")}</Button></header><div className="tr-library-meta">{domain === "factors" && family(selected) !== "—" ? <span>{familyLink(selected)}</span> : null}{tab !== "categories" && owner(selected) !== "—" ? <span>{ownerLink(selected)}</span> : null}{selected.version || selected.current_revision?.revision_number ? <Tag>{selected.version || `r${selected.current_revision.revision_number}`}</Tag> : null}</div>{contents}</section> : null}
     </>}
     {selected && detailOpen ? <DetailsPanel title={displayTitle(selected)} onClose={() => setDetailOpen(false)}>{contents}</DetailsPanel> : null}
   </FunctionPage>;

@@ -5,13 +5,13 @@ import {TRDataTable} from "./data-table.tsx";
 import {ObjectReference} from "./object-reference.tsx";
 type Row=Record<string,any>;
 /** Definitions display authored paths; opening details does not expand all products. */
-export function ProductDefinitionDetail({value,category=false}:{value:Row;category?:boolean}):React.ReactElement {
+export function ProductDefinitionDetail({value,category=false,showOwner=true}:{value:Row;category?:boolean;showOwner?:boolean}):React.ReactElement {
  const {t}=useTranslation(),[page,setPage]=useState(1),[size,setSize]=useState(10),[memberPage,setMemberPage]=useState(1),[memberSize,setMemberSize]=useState(10);
  const owner=String(value.owner_username||value.owner_ref||"");
  const rows:Row[]=category?(value.items||[]):(value.paths||[]).map((path:string)=>({path}));
  return <section><PropertyGroups groups={[{key:"definition",title:t("details"),items:[
   {key:"name",label:t("editor.name"),value:value.name||value.alias||value.title_zh},
-  {key:"owner",label:t("library.owner"),value:owner,render:()=> <ObjectReference value={{kind:"user",ref:owner,label:value.owner_alias||owner}}/>},
+  ...(showOwner?[{key:"owner",label:t("library.owner"),value:owner,render:()=> <ObjectReference value={{kind:"user",ref:owner,label:value.owner_alias||owner}}/>}]:[]),
   ...(!category?[{key:"count",label:t("catalog.products"),value:value.product_count??value.product_names?.length}]:[]),
  ]}]}/><TRDataTable<Row> rows={rows.slice((page-1)*size,page*size)} rowKey={row=>String(row.label||row.path)}
   pagination={{page,pageSize:size,total:rows.length,hideOnSinglePage:true,onChange:(p,s)=>{setPage(p);setSize(s);}}}

@@ -234,6 +234,15 @@ class CatalogRoutesMixin:
                     products = filter_product_rows(
                         self.state.client_state.product_names(), source_ids,
                     )
+                    if query.get("category_id"):
+                        # Keep visitor category filtering inside the already
+                        # authorized public-source projection; category rules
+                        # may narrow that set but must never widen it.
+                        from server.modules.products.product_candidate_scope import constrain_product_records
+                        products = constrain_product_records(
+                            products, username=principal,
+                            category_ids=query.get("category_id", []),
+                        )
                 else:
                     source_ids = product_library_source_ids(query)
                     products = self.state.client_state.product_names(source_ids)
