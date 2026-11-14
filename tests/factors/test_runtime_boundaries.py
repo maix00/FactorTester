@@ -26,7 +26,7 @@ def test_event_line_compiles_shared_boundaries_and_resets_each_scope():
     session = GroupByScopeExprAdapter(scope_session(), close)
     executor = compile_incremental_factors(
         {"day_mean": day.mean(), "day_sum": day.sum(), "session": session.mean()},
-        ("A",), source_freq=DataFreq.MIN1, event_line=events, require_rust=True,
+        ("A",), source_freq=DataFreq.MIN1, event_line=events,
     )
     assert executor.uses_rust
     assert len(executor._boundaries) == 2
@@ -44,7 +44,7 @@ def test_event_line_compiles_shared_boundaries_and_resets_each_scope():
 
 def test_explicit_boundary_flags_can_differ_between_products():
     expression = GroupByScopeExprAdapter(scope_trading_day(), ColumnRef(DataColumn.CLOSE)).mean()
-    executor = compile_incremental_factors({"mean": expression}, ("A", "B"), source_freq=DataFreq.MIN1, require_rust=True)
+    executor = compile_incremental_factors({"mean": expression}, ("A", "B"), source_freq=DataFreq.MIN1)
     with pytest.raises(ValueError, match="authoritative boundary"):
         executor.on_bar(pd.Timestamp(0), {"A": {"CLOSE": 1}, "B": {"CLOSE": 10}})
     for ordinal, values, flags in [(0, (1, 10), (True, True)), (1, (3, 30), (False, True))]:

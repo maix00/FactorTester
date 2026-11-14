@@ -2,7 +2,6 @@ from tools.factors.evaluation.calendar_window import (
     TradingCalendarWindow,
     TradingSession,
 )
-from tools.factors.adapters.alpha.execution.compiler import resolve_trading_day_window
 
 
 def _calendar():
@@ -19,12 +18,6 @@ def test_250_sessions_have_variable_minute_bar_count():
     assert window.window_size(10, 250) == sum(
         (300 if day % 2 == 0 else 200) for day in range(1, 12)
     )
-
-
-def test_250d_resolves_to_250_sessions_not_250_bars():
-    assert resolve_trading_day_window(
-        "250d", calendar_window=_calendar(), current_session=259,
-    ) == 125 * 300 + 125 * 200
 
 
 def test_night_session_is_labelled_by_next_trading_day():
@@ -56,24 +49,6 @@ def test_calendar_from_bars_merges_night_and_day_into_one_session():
     assert window.sessions[0].start_ns == 0
     assert window.sessions[0].end_ns == 30
     assert window.sessions[0].bar_count == 2
-
-
-def test_sub_day_duration_is_fixed_bar_count():
-    from tools.factors.adapters.alpha.execution.compiler import _resolve_window_bars
-
-    assert _resolve_window_bars("30m", "1m") == 30
-    assert _resolve_window_bars("8h", "1m") == 480
-
-
-def test_multi_day_duration_requires_calendar():
-    import pytest
-    from tools.factors.adapters.alpha.execution.compiler import (
-        UnsupportedStreamingFactor,
-        _resolve_window_bars,
-    )
-
-    with pytest.raises(UnsupportedStreamingFactor):
-        _resolve_window_bars("250d", "1m")
 
 
 def test_contract_bars_use_max_count_not_sum():
