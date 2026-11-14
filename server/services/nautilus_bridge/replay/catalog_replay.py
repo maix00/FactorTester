@@ -167,7 +167,8 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
                            max_batch_bars: int = 250_000,
                            query_memory_limit_bytes: int = 128 * 1024 * 1024,
                            input_transport: str = "catalog",
-                           additional_catalogs=()):
+                           additional_catalogs=(),
+                           daily_settlement_instrument_ids: tuple[str, ...] = ()):
     """Use Nautilus' native Catalog merge/replay on the configured engine.
 
     Only frozen receipt validation/configuration crosses Python here. Market
@@ -178,6 +179,11 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
     if input_transport not in {"catalog", "shared"}:
         raise ValueError("unknown input transport")
     rows = tuple(opened)
+    if isinstance(daily_settlement_instrument_ids, (str, bytes)):
+        raise TypeError("daily settlement instrument IDs must be a collection")
+    settlement_instruments = frozenset(daily_settlement_instrument_ids)
+    if any(not isinstance(value, str) or not value for value in settlement_instruments):
+        raise ValueError("daily settlement instrument IDs must be nonempty strings")
     first, last, expected = preflight_catalogs(rows, max_input_bars=max_input_bars)
     additional_catalogs = tuple(additional_catalogs)
     # BacktestDataConfig currently enumerates market streams. Custom factor
@@ -212,6 +218,11 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
     ) for folder, _catalog, receipt, _instrument in rows]
     settlement_count = 0
     for folder, _catalog, receipt, instrument in rows:
+        # InstrumentClose(DailySettlement) changes Nautilus account and
+        # position state. Catalog presence alone must never enable accounting.
+        instrument_id = str(instrument.id) if instrument is not None else None
+        if instrument_id not in settlement_instruments:
+            continue
         records = tuple(receipt.get("settlement_records") or ())
         if not records:
             continue
@@ -245,7 +256,10 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
     total -= settlement_count + additional_count
     expected_source_counts = [int(row[2]["selected_count"]) for row in rows]
     expected_source_counts.extend(len(row[2]["settlement_records"])
-        for row in rows if row[2].get("settlement_records"))
+        for row in rows
+        if row[2].get("settlement_records")
+        and row[3] is not None
+        and str(row[3].id) in settlement_instruments)
     expected_source_counts.extend(int(item["count"]) for item in additional_catalogs)
     if list(source_counts) != expected_source_counts:
         raise ValueError(
@@ -286,6 +300,7 @@ def run_small_catalog_replay(
     max_batch_bars: int = 250_000,
     max_replay_days: int = 2,
     synthetic_order_probe: bool = False,
+    daily_settlement_instrument_ids: tuple[str, ...] = (),
     frozen_factor_ref: str | None = None,
     position_cost_basis: str = "WEIGHTED_AVERAGE",
     position_cost_basis_by_instrument: Mapping[str, str] | None = None,
@@ -435,6 +450,7 @@ def run_small_catalog_replay(
         replay = replay_catalog_batches(
             engine, opened, max_input_bars=max_input_bars,
             batch_minutes=batch_minutes, max_batch_bars=max_batch_bars,
+            daily_settlement_instrument_ids=daily_settlement_instrument_ids,
         )
         processed, batches, largest_batch = (replay[key] for key in
                                              ("bars", "batch_count", "max_batch_bars"))

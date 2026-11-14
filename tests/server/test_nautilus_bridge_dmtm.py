@@ -15,7 +15,10 @@ from tests.nautilus_source_fixture import resolved_contract_minute_source
 from tests.nautilus_runtime import require_nautilus
 
 
-def test_daily_settlement_events_are_consumed_by_native_replay(tmp_path):
+@pytest.mark.parametrize("settlement_enabled", [False, True])
+def test_daily_settlement_events_require_explicit_instrument_policy(
+    tmp_path, settlement_enabled,
+):
     require_nautilus()
     source = tmp_path / "daily.parquet"
     pq.write_table(pa.Table.from_pylist([
@@ -51,6 +54,9 @@ def test_daily_settlement_events_are_consumed_by_native_replay(tmp_path):
     receipt = run_small_catalog_replay(
         (ReplayInput(target, "CFFEX|F|T|2403"),),
         tmp_path / "out", max_input_bars=2,
+        daily_settlement_instrument_ids=(
+            ("T2403.CFFEX",) if settlement_enabled else ()
+        ),
     )
     assert receipt.source_inputs == ({
         "bundle_id": "Local", "bundle_version": "1",
@@ -63,8 +69,8 @@ def test_daily_settlement_events_are_consumed_by_native_replay(tmp_path):
         "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
     },)
     assert receipt.input_bars == 2
-    assert receipt.native_settlements == 2
-    assert receipt.native_iterations == 4
+    assert receipt.native_settlements == (2 if settlement_enabled else 0)
+    assert receipt.native_iterations == 2 + (2 if settlement_enabled else 0)
 
 
 def test_daily_settlement_posts_pnl_and_revalues_margin_on_open_position(tmp_path):
@@ -107,6 +113,7 @@ def test_daily_settlement_posts_pnl_and_revalues_margin_on_open_position(tmp_pat
     receipt = run_small_catalog_replay(
         (ReplayInput(target, "CFFEX|F|T|2403"),), output,
         max_input_bars=6, max_replay_days=6, synthetic_order_probe=True,
+        daily_settlement_instrument_ids=("T2403.CFFEX",),
     )
     assert receipt.native_settlements == 6
     positions = pd.read_csv(output / "positions.csv")
@@ -178,6 +185,7 @@ def test_live_source_change_between_runs_is_not_rejected(tmp_path):
         receipts.append(run_small_catalog_replay(
             (ReplayInput(target, "CFFEX|F|T|2403"),),
             tmp_path / f"out-{index}", max_input_bars=2,
+            daily_settlement_instrument_ids=("T2403.CFFEX",),
         ))
     assert [item.native_settlements for item in receipts] == [2, 2]
     first_source, second_source = (item.source_inputs[0] for item in receipts)
