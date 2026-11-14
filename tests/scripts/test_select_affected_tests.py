@@ -19,6 +19,12 @@ def test_configuration_editor_selects_schema_and_real_frontend_checks():
     )
 
 
+def test_real_t_tl_shared_factor_benchmark_selects_its_replay_contract():
+    assert selector.select(
+        {"tests/benchmarks/bench_nautilus_real_t_tl_shared_factors.py"}
+    ) == ("SCOPED", ["tests/server/test_nautilus_strategy_family_replay.py"])
+
+
 def test_job_configuration_restore_selects_its_focused_contract_tests():
     assert selector.select({"server/services/job_configuration_restore.py"}) == (
         "SCOPED", ["tests/server/test_job_configuration_restore.py"],
