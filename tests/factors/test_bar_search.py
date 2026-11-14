@@ -162,7 +162,9 @@ def test_bar_distance_condition_embedding_signal_align_evaluates_whole_expressio
     index = pd.date_range("2026-01-01 09:01", periods=720, freq="min")
     values = pd.DataFrame({"A": np.full(720, 100.0)}, index=index)
     value = CLOSE_RAW
-    formed = SignalAlign(CLOSE_RAW > 0, "1d")
+    # This test exercises expression embedding, so define a causal daily clock
+    # instead of inferring a close from the finite synthetic input batch.
+    formed = SignalAlign(CLOSE_RAW > 0, "1d", daily_basepoint="09:01")
 
     result = value.bar_distance(
         formed,

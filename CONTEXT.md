@@ -183,6 +183,11 @@ Risk Module 或 Analyzer。`NextReturns` 是事后评价 label，不得进入因
 生效，不能把有限输入批次的末尾当成收盘。`end_session_skip` 仅在确实观察到配置的间隔后
 重置基于观测 Bar 的采样节奏。
 
+交易日标签只能分组，不能证明交易日已经收盘；空 `TradingDayScope` 必须从冻结日历取得
+session 边界。缺少边界时，`scope_anchor=end` 和未指定时钟的盘中日频采样必须 fail closed，
+不能用当前前缀的末行推断收盘。日频源（`source_freq=1D`）可直接按源日线采样，但每个交易日
+必须恰有一根源 Bar。这样批量预计算与增量回放都不会因未来 Bar 到达而重定已发信号。
+
 数值采样由 Alpha 的 Rust 矩阵 Plan 与 Rust 增量 Plan 执行；两者都只使用目标时刻及以前
 可用的源值。TradeResearch 可在回测中选预计算或逐事件增量模式，不能落回 Python 算子计算。
 

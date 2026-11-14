@@ -609,3 +609,19 @@ RunSpec 选择下，策略发布数、订单数和成交语义一致；预计算
 
 该证据关闭的是当前两个公开策略族之间的 RunSpec 共享接线缺口，不覆盖任意用户自定义
 策略、Celery/RabbitMQ、公网部署、全样本性能或原历史 Job 收益/账本差分。
+
+### 2026-11-15：SignalAlign 空日作用域与收盘边界
+
+前缀因果矩阵补充了此前遗漏的 `scope_trading_day()` 空 sessions 场景。交易日标签只用于
+切分输入行，不是权威收盘事件；因此 `partial=emit` 不能把批次最后一根 Bar 当成已闭合，
+`scope_anchor=end` 必须绑定冻结 session 边界。空日作用域可在编译时由冻结 session calendar
+补齐边界；只有交易日标签而无 calendar 的 runtime 输入则 fail closed。盘中源的日频采样也
+必须有冻结 session close 或显式日内时钟；只有 `source_freq=1D` 且每个交易日恰有一根源 Bar
+时，才允许直接使用日线源 Bar。此数量约束检查所有交易日，包括被多日采样步长跳过的日子。
+上述规则避免随输入前缀增长改变网格相位或把未来 Bar 当作收盘。
+
+Alpha 聚焦验收覆盖 `SignalAlign` runtime、batch、daily 与 plan spec 四个测试文件：143 passed。
+新增空 `TradingDayScope` 矩阵覆盖 start/时钟锚、first/last、include/exclude current 与
+drop/emit，每个严格前缀均与完整序列对照并扰动未来值；既有冻结 session/时钟矩阵比较
+Rust batch 与增量状态输出。此验收是参数语义及因果性检查，不是 Nautilus 历史 T/TL Job
+收益/账本等价验收、性能基准或公网部署验收。
