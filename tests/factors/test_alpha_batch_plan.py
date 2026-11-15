@@ -12,17 +12,10 @@ from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_pla
 
 
 @pytest.fixture(autouse=True)
-def _require_alpha_plan(monkeypatch):
+def _require_alpha_plan():
     from tools.factors.adapters.alpha.planning import batch as alpha_batch_plan
 
     assert not hasattr(alpha_batch_plan, "_PlanBuilder")
-
-    def reject_legacy_builder(*args, **kwargs):
-        pytest.fail("batch factor evaluation used the legacy matrix planner")
-
-    monkeypatch.setattr(
-        alpha_batch_plan, "_PlanBuilder", reject_legacy_builder, raising=False,
-    )
 
 
 def _ctx(values: np.ndarray) -> EvaluateContext:
@@ -53,6 +46,32 @@ def test_shared_plan_executes_multiple_factors_and_cse_once():
     np.testing.assert_allclose(outputs[1]['A'].to_numpy(), expected_second)
     np.testing.assert_allclose(
         outputs[2]['A'].to_numpy(), expected_second + expected_first,
+    )
+
+
+def test_host_factor_evaluation_executes_alpha_native_batch_plan(monkeypatch):
+    from alpha import BatchPlan
+
+    original_execute_panel = BatchPlan.execute_panel
+    calls = 0
+
+    def track_native_execution(plan, *args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return original_execute_panel(plan, *args, **kwargs)
+
+    monkeypatch.setattr(BatchPlan, "execute_panel", track_native_execution)
+    values = np.arange(1.0, 9.0)
+    close = ColumnRef(DataColumn.CLOSE)
+
+    result = (close.rolling(3).mean() + close.shift(1)).evaluate(
+        ctx=_ctx(values),
+    )
+
+    assert calls == 1
+    expected = pd.Series(values).rolling(3).mean() + pd.Series(values).shift(1)
+    np.testing.assert_allclose(
+        result["A"].to_numpy(), expected.to_numpy(), equal_nan=True,
     )
 
 
