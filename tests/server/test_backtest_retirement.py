@@ -35,6 +35,15 @@ def test_old_factor_operator_package_and_manager_frontend_are_retired() -> None:
     assert not (ROOT / "server" / "manager" / "web").exists()
 
 
+def test_alpha_factor_evaluation_state_has_no_flat_legacy_import_paths() -> None:
+    assert find_spec("tools.factors.Factors") is None
+    assert find_spec("tools.factors.FactorRunResult") is None
+    assert find_spec("tools.factors.adapters.alpha.evaluation.factor") is not None
+    assert find_spec("tools.factors.adapters.alpha.evaluation.run_result") is not None
+    assert not (ROOT / "tools" / "factors" / "Factors.py").exists()
+    assert not (ROOT / "tools" / "factors" / "FactorRunResult.py").exists()
+
+
 def test_factor_tester_execution_helpers_are_not_public_alpha_operators() -> None:
     from alpha import algo
 

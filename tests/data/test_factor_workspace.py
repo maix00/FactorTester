@@ -132,6 +132,11 @@ def test_factor_workspace_build_refreshes_and_prunes_stale_files(monkeypatch, tm
     assert (workspace_root / "tools" / "factors" / "__init__.pyi").exists()
     assert not (workspace_root / "tools" / "factors" / "_types.pyi").exists()
     assert not (workspace_root / "tools" / "factors" / "FactorExpr.pyi").exists()
+    assert not (workspace_root / "tools" / "factors" / "Factors.pyi").exists()
+    assert (
+        workspace_root
+        / "tools" / "factors" / "adapters" / "alpha" / "evaluation" / "factor.pyi"
+    ).exists()
     assert not (workspace_root / "tools" / "testers").exists()
     assert not (workspace_root / "tools" / "factors" / "FactorTester.pyi").exists()
     assert not (workspace_root / "tools" / "factors" / "tests").exists()
