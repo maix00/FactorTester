@@ -40,7 +40,7 @@ from tools.data.sqlite.db import connect_sqlite
 from tools.factors.FactorFamily import FactorFamily
 
 if TYPE_CHECKING:
-    from tools.factors.Factors import Factor
+    from tools.factors.adapters.alpha.evaluation.factor import Factor
 
 import settings as Settings
 

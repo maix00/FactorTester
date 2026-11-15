@@ -9,7 +9,7 @@ from tools.data.types import DataFreq
 from tools.factors.authoring import ColumnRef
 from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.adapters.alpha.inputs.columns import evaluate_column_input
-from tools.factors.FactorRunResult import FactorRunResult
+from tools.factors.adapters.alpha.evaluation.run_result import FactorRunResult
 from tools.products.Product import Product
 from tests._repo import repo_root
 

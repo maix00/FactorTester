@@ -50,7 +50,7 @@ if FACTOR_WORKSPACE:
         window_bars,
     )
     from tools.factors.FactorFamily import FactorFamily
-    from tools.factors.Factors import Factor
+    from tools.factors.adapters.alpha.evaluation.factor import Factor
     from tools.factors.Parameters import (
         FactorFreqParam,
         FactorNextPeriodReturns,

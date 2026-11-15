@@ -11,7 +11,7 @@ from tools.factors.authoring import ColumnRef, ConstExpr
 from tools.factors.factor_set import FactorSet
 from tools.factors.factor_set_identity import freeze_factor_set_identity
 from tools.factors.FactorFamily import FactorFamily
-from tools.factors.Factors import Factor
+from tools.factors.adapters.alpha.evaluation.factor import Factor
 from tools.factors.formula_identity import (
     freeze_factor_family_identity,
     freeze_factor_identity,

@@ -772,8 +772,8 @@ LATEX_QUERY_TESTS = (*FACTOR_PLAN_TESTS,
 ALPHA_RUNTIME_TESTS = (*ALPHA_RUNTIME_TESTS, *LATEX_QUERY_TESTS,
     "vendor/py-alpha-lib/py-binding/python/tests/test_batch_category_distance.py")
 for _path in (
-    "tools/factors/FactorFamily.py", "tools/factors/Factors.py",
-    "tools/factors/FactorRunResult.py", "tools/factors/FactorTester.py",
+    "tools/factors/FactorFamily.py", "tools/factors/adapters/alpha/evaluation/factor.py",
+    "tools/factors/adapters/alpha/evaluation/run_result.py", "tools/factors/FactorTester.py",
     "tools/factors/evaluation/batch.py",
     "tools/factors/tester_calc/single_factor_test/ic.py",
     "server/modules/single_factor_test/ic.py", "server/modules/single_factor_test/evaluation.py",
@@ -1325,15 +1325,6 @@ EXACT_PATH_TESTS["tools/factors/PrecomputedFactorArtifact.py"] = (
     "tests/factors/test_precomputed_factor_artifact.py",
     "tests/factors/test_factor_evaluation_batch.py",
 )
-EXACT_PATH_TESTS["tools/factors/Factors.py"] = (
-    "tests/factors/test_factor_evaluation_batch.py",
-    "tests/factors/test_factor_source_frequency.py",
-    "tests/factors/test_alpha_intermediate_queries.py",
-    "tests/factors/test_bundle_data_column_refs.py",
-    "tests/factors/test_factor_run_result.py",
-    "tests/factors/test_factor_expr_contracts.py",
-    "tests/server/test_factor_evaluation_frozen_input.py",
-)
 EXACT_PATH_TESTS["server/modules/single_factor_test/research_jobs.py"] = (
     "tests/server/test_research_job_lifecycle.py",
 )
@@ -1385,7 +1376,7 @@ EXACT_PATH_TESTS["tools/factors/tester_calc/__init__.py"] = (
 EXACT_PATH_TESTS["tools/factors/backtest_progress.py"] = (
     "tests/factors/test_factor_evaluation_session.py",
 )
-EXACT_PATH_TESTS["tools/factors/FactorRunResult.py"] = (
+EXACT_PATH_TESTS["tools/factors/adapters/alpha/evaluation/run_result.py"] = (
     "tests/factors/test_factor_run_result.py",
     "tests/factors/test_factor_evaluation_session.py",
 )
@@ -1397,11 +1388,16 @@ EXACT_PATH_TESTS["tools/factors/evaluation/timeline.py"] = (
     "tests/factors/test_panel_timeline.py",
     "tests/factors/test_shared_timeline.py",
 )
-EXACT_PATH_TESTS["tools/factors/Factors.py"] = (
+EXACT_PATH_TESTS["tools/factors/adapters/alpha/evaluation/factor.py"] = (
     "tests/factors/test_factor_evaluation_batch.py",
     "tests/factors/test_factor_evaluation_session.py",
     "tests/factors/test_factor_run_result.py",
     "tests/factors/test_runtime_context_boundary.py",
+    "tests/factors/test_factor_source_frequency.py",
+    "tests/factors/test_alpha_intermediate_queries.py",
+    "tests/factors/test_bundle_data_column_refs.py",
+    "tests/factors/test_factor_expr_contracts.py",
+    "tests/server/test_factor_evaluation_frozen_input.py",
 )
 EXACT_PATH_TESTS["server/services/backtest_runs.py"] = (
     "tests/server/test_backtest_retirement.py",

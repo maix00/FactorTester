@@ -85,7 +85,7 @@ def test_factor_incremental_forwards_calendar_and_realtime_mode():
 
     from tools.data.types import DataColumnRef
     from tools.factors.adapters.alpha.planning.incremental import UnsupportedByAlphaPlan
-    from tools.factors.Factors import Factor
+    from tools.factors.adapters.alpha.evaluation.factor import Factor
 
     timezone = "Asia/Shanghai"
     start = pd.Timestamp("2026-01-05 09:30", tz=timezone).tz_convert("UTC")

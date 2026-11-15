@@ -26,7 +26,7 @@ from alpha.factor.identity import parse_factor_alias, render_factor_alias
 from tools.data.types import DataFreq, UniqueNameObject
 from tools.decorators import factor_workspace
 from tools.factors.adapters.alpha.signal_align import SignalAlign
-from tools.factors.Factors import Factor
+from tools.factors.adapters.alpha.evaluation.factor import Factor
 from tools.factors.adapters.alpha.composite import CompositeExprAdapter
 from tools.factors.Parameters import FactorFreqParam, ReverseParam
 from tools.parameters import Parameter

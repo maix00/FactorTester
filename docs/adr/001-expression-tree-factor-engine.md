@@ -96,6 +96,6 @@ class MmRet(FactorFamily):
 
 - `tools/factors/FactorExpr.py` — 表达式树实现
 - `tools/factors/FactorFamily.py` — FactorFamily 基类
-- `tools/factors/Factors.py` — Factor（已解析表达式 + 缓存）
+- `tools/factors/adapters/alpha/evaluation/factor.py` — Factor（已解析表达式 + 缓存）
 - `tools/factors/FactorTester.py` — 回测驱动 + FactorData 注册表
 - `CONTEXT.md` — 领域语言与约定

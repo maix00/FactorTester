@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # =============================================================================
-# tools/factors/Factor.py
+# tools/factors/adapters/alpha/evaluation/factor.py
 # 因子对象模块
 #
 # Factor = 已解析的 FactorExpr + 信号对齐参数 + DataFrame 缓存 + 全局唯一标识。
@@ -38,7 +38,7 @@ from alpha.factor import CompositeExpr as AlphaCompositeExpr, FactorExpr
 from tools.factors.adapters.alpha.composite import CompositeExprAdapter
 from tools.factors.adapters.alpha.signal_align import SignalAlign
 from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
-from tools.factors.FactorRunResult import FactorRunResult
+from tools.factors.adapters.alpha.evaluation.run_result import FactorRunResult
 
 if TYPE_CHECKING:
     from tools.factors.FactorFamily import FactorFamily

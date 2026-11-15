@@ -13,8 +13,8 @@ from tools.data.types import UniqueNameObject
 if TYPE_CHECKING:
     from server.identity.principal import Principal
     from tools.data.types import DataTime
-    from tools.factors.Factors import Factor
-    from tools.factors.FactorRunResult import FactorRunResult
+    from tools.factors.adapters.alpha.evaluation.factor import Factor
+    from tools.factors.adapters.alpha.evaluation.run_result import FactorRunResult
     from tools.products.Product import Product
 
 
@@ -73,7 +73,7 @@ class FactorEvaluationSession(UniqueNameObject):
         )
 
     def _get_result(self, factor: Any) -> Any:
-        from tools.factors.FactorRunResult import FactorRunResult
+        from tools.factors.adapters.alpha.evaluation.run_result import FactorRunResult
 
         with self._results_lock:
             if factor not in self.results:
@@ -106,7 +106,7 @@ class FactorEvaluationSession(UniqueNameObject):
         session_calendar: Any = None,
     ) -> None:
         from tools.data.types import DataFreq
-        from tools.factors.Factors import Factor
+        from tools.factors.adapters.alpha.evaluation.factor import Factor
         from tools.factors.PrecomputedFactorArtifact import PrecomputedFactorArtifact
         from tools.factors.adapters.alpha.execution.batch import evaluate_factors
         from tools.factors.adapters.alpha.evaluation.source_frequency import resolve_source_frequency

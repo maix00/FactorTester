@@ -72,7 +72,7 @@ AUTHOR_SDK_MODULES = (
         "tools/factors/__init__.pyi",
         content=_HEADER
         + "from tools.factors.FactorFamily import FactorFamily as FactorFamily\n"
-        + "from tools.factors.Factors import Factor as Factor\n"
+        + "from tools.factors.adapters.alpha.evaluation.factor import Factor as Factor\n"
         + "from alpha.factor import (\n"
         + "    CANDIDATE as CANDIDATE, CURRENT as CURRENT,\n"
         + "    ContinuousAdjustmentExpr as ContinuousAdjustmentExpr,\n"
@@ -116,8 +116,8 @@ AUTHOR_SDK_MODULES = (
         ),
     ),
     AuthorSdkModule(
-        "tools/factors/Factors.pyi",
-        source="tools/factors/Factors.py",
+        "tools/factors/adapters/alpha/evaluation/factor.pyi",
+        source="tools/factors/adapters/alpha/evaluation/factor.py",
         prelude=(
             "import pandas as pd\n"
             "from typing import Dict, Optional, Set, Tuple, Union\n"

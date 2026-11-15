@@ -18,7 +18,7 @@ import pandas as pd
 
 from tools.data.types import DataFreq
 from tools.data.types.time_index import DataIndex
-from tools.factors.FactorRunResult import FactorRunResult
+from tools.factors.adapters.alpha.evaluation.run_result import FactorRunResult
 
 
 ProductResolver = Mapping[str, Any] | Callable[[str], Any | None]

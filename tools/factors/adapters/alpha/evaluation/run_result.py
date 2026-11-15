@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Optional
 import pandas as pd
 
 if TYPE_CHECKING:
-    from tools.factors.Factors import Factor
+    from tools.factors.adapters.alpha.evaluation.factor import Factor
     from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
     from tools.factors.temporal_support import TemporalSupport
 

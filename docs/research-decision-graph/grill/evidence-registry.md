@@ -39,7 +39,7 @@ are stable enough for review, while a release receipt pins the final commit.
   does not carry an independent SignalAlign into the parent expression.
 - **C-ALIGN** —
   [`tools/factors/FactorFamily.py`](../../../tools/factors/FactorFamily.py),
-  [`tools/factors/Factors.py`](../../../tools/factors/Factors.py), and
+  [`tools/factors/adapters/alpha/evaluation/factor.py`](../../../tools/factors/adapters/alpha/evaluation/factor.py), and
   [`tools/factors/adapters/alpha/signal_align.py`](../../../tools/factors/adapters/alpha/signal_align.py)
   own final factor alignment and the raw/function/aligned expression boundary.
 - **C-WHERE** — Alpha owns the conditional node and generic `where` constructor in
