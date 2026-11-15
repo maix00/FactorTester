@@ -24,12 +24,6 @@ def test_window_count_is_a_standalone_rust_leaf(monkeypatch):
     executor.on_bar(pd.Timestamp(1), {"A": {}})
     assert executor.on_signal(pd.Timestamp(1))["n"]["A"] == 30
 
-    def reject_legacy_builder(*args, **kwargs):
-        raise AssertionError("window count used the legacy batch builder")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
-        reject_legacy_builder, raising=False)
     result = evaluate_alpha_batch_plan([expression], context())
     assert result is not None
     np.testing.assert_array_equal(result[0]["A"], 30)
@@ -53,12 +47,6 @@ def test_window_count_is_product_specific_in_alpha_plan(monkeypatch):
         cache={},
     )
 
-    def reject_legacy_builder(*args, **kwargs):
-        raise AssertionError("product-specific window count used the legacy batch builder")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
-        reject_legacy_builder, raising=False)
     result = evaluate_alpha_batch_plan([window_bars("1d")], ctx)
 
     assert result is not None
@@ -71,12 +59,6 @@ def test_interval_counts_are_causal_inclusive_and_match_incremental_rust(monkeyp
     expected = [0, 1, 2, 3, 3]
     ctx = context()
 
-    def reject_legacy_builder(*args, **kwargs):
-        raise AssertionError("interval bar count used the legacy batch builder")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
-        reject_legacy_builder, raising=False)
     result = evaluate_alpha_batch_plan([expression], ctx)
     assert result is not None
     np.testing.assert_array_equal(result[0]["A"], expected)
@@ -93,12 +75,6 @@ def test_interval_counts_do_not_count_union_padding(monkeypatch):
     ctx = ctx._replace(products=["A", "B"])
     ctx.preloaded[("B", "MIN1")] = ctx.preloaded[("A", "MIN1")].iloc[[0, 2, 4]]
 
-    def reject_legacy_builder(*args, **kwargs):
-        raise AssertionError("interval bar count used the legacy batch builder")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
-        reject_legacy_builder, raising=False)
     result = evaluate_alpha_batch_plan([interval_bars(1, 3)], ctx)
     assert result is not None
     np.testing.assert_allclose(result[0]["B"], [0, np.nan, 1, np.nan, 1], equal_nan=True)

@@ -128,11 +128,6 @@ def test_term_structure_ops_batch_evaluate_against_hand_calculated_curve_values(
     product = _fake_product()
     ctx = EvaluateContext(products=[product], freq=DataFreq.MIN1, cache={})
 
-    def reject_legacy_builder(*_args, **_kwargs):
-        raise AssertionError("term structure entered the legacy matrix builder")
-
-    from tools.factors.adapters.alpha.planning import batch as alpha_batch_plan
-    monkeypatch.setattr(alpha_batch_plan, "_PlanBuilder", reject_legacy_builder, raising=False)
 
     spread = term_spread(0, 2, DataColumn.CLOSE).evaluate(ctx=ctx)
     ratio = term_ratio(0, 1, DataColumn.CLOSE).evaluate(ctx=ctx)

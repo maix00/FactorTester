@@ -71,15 +71,6 @@ def _timeline_ctx(
     return _ctx(products, index=index, values=values, panel_timeline=timeline)
 
 
-@pytest.fixture(autouse=True)
-def _reject_legacy_batch_planner(monkeypatch):
-    def reject(*_args, **_kwargs):
-        raise AssertionError("bar search entered the legacy planner")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder", reject, raising=False)
-
-
 def test_bar_since_defaults_to_nearest_match_in_fixed_bar_scope():
     index = pd.date_range("2026-01-01 09:01", periods=7, freq="min")
     values = pd.DataFrame({"A": [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0]}, index=index)

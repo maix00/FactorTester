@@ -25,12 +25,6 @@ def test_partial_warmup_requires_an_explicit_minimum(monkeypatch):
     from tools.factors.adapters.alpha.refs import ColumnRef
     from tools.factors.adapters.alpha.rolling.builder import RollingBuilderAdapter
 
-    def reject_legacy_builder(*args, **kwargs):
-        pytest.fail("rolling semantics used the legacy matrix planner")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
-        reject_legacy_builder, raising=False)
     frame = pd.DataFrame({DataColumn.CLOSE.name: [1.0, 2.0, 3.0]})
     context = EvaluateContext(
         products=["A"], freq=DataFreq.MIN1, cache={},

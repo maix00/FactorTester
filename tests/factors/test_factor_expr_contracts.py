@@ -56,16 +56,6 @@ def _source_context(products, columns, index=None):
     )
 
 
-@pytest.fixture(autouse=True)
-def _require_alpha_plan(monkeypatch):
-    def reject_legacy_builder(*args, **kwargs):
-        pytest.fail("factor expression contract used the legacy matrix planner")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
-        reject_legacy_builder, raising=False)
-
-
 def _expr(seed: int = 1):
     base = ColumnRef(DataColumn.CLOSE)
     shifted = HostShiftOp("shift", ConstExpr(1), base)

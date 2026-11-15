@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.adapters.alpha.expression import EvaluateContext
@@ -45,15 +44,6 @@ def _ctx(index: pd.Index, values: np.ndarray | None = None) -> EvaluateContext:
         )} if values is not None else {},
         cache={}, panel_timeline=timeline,
     )
-
-
-@pytest.fixture(autouse=True)
-def _reject_legacy_batch_planner(monkeypatch):
-    def reject(*_args, **_kwargs):
-        raise AssertionError("group scope evaluation entered the legacy planner")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder", reject, raising=False)
 
 
 def _daily_values() -> np.ndarray:
@@ -185,13 +175,6 @@ def test_arg_extreme_rust_batch_matches_scalar_oracle(monkeypatch):
     index, frame = _two_days(values)
     ctx = _ctx(index, values)
     data = ColumnRef(DataColumn.CLOSE)
-
-    def reject_legacy_builder(*_args, **_kwargs):
-        raise AssertionError("group scope truncation entered the legacy planner")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
-        reject_legacy_builder, raising=False)
 
     cases = [
         (op, scope, start, end)

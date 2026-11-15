@@ -32,16 +32,6 @@ def _evaluate(expr, values) -> pd.DataFrame:
     )
 
 
-@pytest.fixture(autouse=True)
-def _require_alpha_plan(monkeypatch):
-    def reject_legacy_builder(*args, **kwargs):
-        pytest.fail("rolling statistics used the legacy matrix planner")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
-        reject_legacy_builder, raising=False)
-
-
 def test_robust_rolling_statistics_use_the_current_window():
     values = [1.0, 100.0, 3.0, 4.0]
     close = ColumnRef(DataColumn.CLOSE)

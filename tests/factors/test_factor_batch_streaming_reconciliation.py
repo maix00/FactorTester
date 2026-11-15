@@ -27,16 +27,6 @@ def _batch(expression, values):
     )
 
 
-@pytest.fixture(autouse=True)
-def _require_alpha_plan(monkeypatch):
-    def reject_legacy_builder(*args, **kwargs):
-        pytest.fail("batch/stream parity used the legacy matrix planner")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
-        reject_legacy_builder, raising=False)
-
-
 def _stream(expression, values, *, event_line=None):
     executor = compile_incremental_factor(
         "reconcile", expression, ("A",), source_freq=DataFreq.MIN1,

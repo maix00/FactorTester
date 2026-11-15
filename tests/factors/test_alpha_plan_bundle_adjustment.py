@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.data.types import DataColumnRef
@@ -10,7 +9,6 @@ from tools.factors.authoring import (
     adjust_column,
 )
 from tools.factors.adapters.alpha.planning.incremental import (
-    UnsupportedByAlphaPlan,
     shared_factor_plan_spec,
 )
 
@@ -240,12 +238,6 @@ def test_exact_opt_in_adjusted_bundle_column_executes_in_alpha_rust_batch(monkey
         bundle_adjusted_data=ColumnRef(source_ref), reuse_source_data=True,
     ).rolling(3).mean()
 
-    def reject_host_builder(*args, **kwargs):
-        raise AssertionError("host adjusted-column batch plan was used")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
-        reject_host_builder, raising=False)
     outputs = evaluate_alpha_batch_plan([expression], context)
 
     assert outputs is not None

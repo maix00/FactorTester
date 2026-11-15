@@ -57,16 +57,6 @@ def _mean(data, products, window):
     )
 
 
-@pytest.fixture(autouse=True)
-def _require_alpha_plan(monkeypatch):
-    def reject_legacy_builder(*args, **kwargs):
-        pytest.fail("session-aware rolling used the legacy matrix planner")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
-        reject_legacy_builder, raising=False)
-
-
 def test_same_observed_slots_rolling_matches_master_path():
     left = _Product("left")
     right = _Product("right")

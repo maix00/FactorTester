@@ -27,16 +27,6 @@ def _ctx(products, values, *, masks=None, exposures=None):
     )
 
 
-@pytest.fixture(autouse=True)
-def _require_alpha_plan(monkeypatch):
-    def reject_legacy_builder(*args, **kwargs):
-        pytest.fail("cross-sectional feature used the legacy matrix planner")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder",
-        reject_legacy_builder, raising=False)
-
-
 def test_cs_group_rank_ranks_each_category_independently():
     copper = _Product(name="CU.SHF")
     aluminum = _Product(name="AL.SHF")

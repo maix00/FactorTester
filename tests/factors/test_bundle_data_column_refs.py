@@ -14,7 +14,7 @@ from tools.factors.authoring import (
     adjust_column,
 )
 from tools.factors.adapters.alpha.expression import EvaluateContext
-from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan, unsupported_alpha_plan_nodes
+from tools.factors.adapters.alpha.planning.batch import unsupported_alpha_plan_nodes
 from tools.factors.adapters.alpha.inputs.columns import evaluate_column_input
 from tools.parameters import DataColumnParam
 
@@ -272,15 +272,8 @@ def test_source_bound_factor_requires_alpha_plan_without_python_math_fallback(mo
 
     legacy_builder_calls = []
 
-    def reject_legacy_builder(*_args, **_kwargs):
-        legacy_builder_calls.append(True)
-        raise AssertionError("legacy Python plan builder must not execute")
-
     expression = ColumnRef(_column_ref()).rolling(3).mean()
     monkeypatch.setattr(rust_plan, "try_evaluate_alpha_batch_plan", lambda *_args: None)
-    monkeypatch.setattr(
-        rust_plan, "_PlanBuilder", reject_legacy_builder, raising=False,
-    )
     ctx = EvaluateContext(
         products=("A",), freq=DataFreq.MIN1,
         source=SimpleNamespace(

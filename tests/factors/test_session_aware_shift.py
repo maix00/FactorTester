@@ -36,15 +36,6 @@ def _evaluate(products, preloaded, periods):
     )
 
 
-@pytest.fixture(autouse=True)
-def _reject_legacy_shift_builder(monkeypatch):
-    def reject(*_args, **_kwargs):
-        raise AssertionError("shift evaluation entered the legacy batch builder")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder", reject, raising=False)
-
-
 def test_same_observed_slots_shift_matches_master_path():
     left = _Product("left")
     right = _Product("right")

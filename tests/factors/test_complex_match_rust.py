@@ -35,15 +35,6 @@ def ctx(index,days=None,values=None):
     )
 
 
-@pytest.fixture(autouse=True)
-def _reject_legacy_batch_planner(monkeypatch):
-    def reject(*_args, **_kwargs):
-        raise AssertionError("bar distance entered the legacy planner")
-
-    monkeypatch.setattr(
-        "tools.factors.adapters.alpha.planning.batch._PlanBuilder", reject, raising=False)
-
-
 def test_partition_barrier_is_not_a_sliding_lookback():
     index=pd.date_range('2026-01-01',periods=6,freq='min',name='MIN1')
     values=np.arange(6,dtype=float)

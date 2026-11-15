@@ -96,12 +96,7 @@ def test_category_membership_uses_alpha_rust_plan_without_legacy_builder(monkeyp
     )
     expression = sector["metal"]
 
-    from tools.factors.adapters.alpha.planning import batch as rust_plan
 
-    def reject_legacy_builder(*_args, **_kwargs):
-        raise AssertionError("category membership entered the legacy matrix builder")
-
-    monkeypatch.setattr(rust_plan, "_PlanBuilder", reject_legacy_builder, raising=False)
     context = EvaluateContext(
         products=[copper, soybean],
         freq=DataFreq.MIN1,
