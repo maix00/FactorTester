@@ -28,7 +28,18 @@ def _ctx(values: np.ndarray) -> EvaluateContext:
     )
 
 
-def test_shared_plan_executes_multiple_factors_and_cse_once():
+def test_shared_plan_executes_multiple_factors_and_cse_once(monkeypatch):
+    from alpha import BatchPlan
+
+    original_execute_panel = BatchPlan.execute_panel
+    calls = 0
+
+    def track_native_execution(plan, *args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return original_execute_panel(plan, *args, **kwargs)
+
+    monkeypatch.setattr(BatchPlan, "execute_panel", track_native_execution)
     values = np.linspace(1.0, 100.0, 400)
     close = ColumnRef(DataColumn.CLOSE)
     first = close.rolling(20).semantics(min_periods=1).mean()
@@ -47,6 +58,7 @@ def test_shared_plan_executes_multiple_factors_and_cse_once():
     np.testing.assert_allclose(
         outputs[2]['A'].to_numpy(), expected_second + expected_first,
     )
+    assert calls == 1
 
 
 def test_host_factor_evaluation_executes_alpha_native_batch_plan(monkeypatch):
