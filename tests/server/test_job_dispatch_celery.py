@@ -64,6 +64,22 @@ def test_celery_app_is_single_concurrency_and_json_only():
     assert "factortester.execute_job" in app.tasks
 
 
+def test_celery_worker_uses_deployment_rss_recycle_threshold(monkeypatch):
+    pytest.importorskip("celery")
+    monkeypatch.delenv("FACTORTESTER_WORKER_MAX_MEMORY_KB", raising=False)
+    monkeypatch.setenv("GTHT_JOB_WORKER_RECYCLE_PEAK_RSS_BYTES", str(1024**3))
+    app = create_app(broker_url="memory://", queue="q")
+    assert app.conf.worker_max_memory_per_child == 1_048_576
+
+
+def test_explicit_celery_recycle_threshold_takes_precedence(monkeypatch):
+    pytest.importorskip("celery")
+    monkeypatch.setenv("GTHT_JOB_WORKER_RECYCLE_PEAK_RSS_BYTES", str(1024**3))
+    monkeypatch.setenv("FACTORTESTER_WORKER_MAX_MEMORY_KB", "1234")
+    app = create_app(broker_url="memory://", queue="q")
+    assert app.conf.worker_max_memory_per_child == 1234
+
+
 def test_payload_reaches_worker_and_writes_result(tmp_path):
     repository = JobRepository(tmp_path / "jobs.db")
     _queued(repository)

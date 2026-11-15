@@ -59,12 +59,10 @@ services:
       FACTORTESTER_MANAGED_ORGANIZATIONS: ${FACTORTESTER_MANAGED_ORGANIZATIONS:?set organization IDs owned by this Manager}
       FACTORTESTER_COUCHDB_URL: ${FACTORTESTER_COUCHDB_URL:-}
       FACTORTESTER_COUCHDB_DB: ${FACTORTESTER_COUCHDB_DB:-ft_objects}
-      # The job pool keeps 1 planner + 2 execution workers alive, and each
-      # worker only recycles after its peak RSS passes this ceiling (upstream
-      # default 3 GiB, i.e. 9 GiB for the pool alone).  On a small public host
-      # that exceeds the machine, so cap it well below: 1 GiB per worker keeps
-      # the pool near 3 GiB and leaves room for the app, Postgres and the page
-      # cache.  Raise it only together with host memory.
+      # This is Celery's per-child post-task recycle threshold, not a hard
+      # memory limit: one active replay can exceed it before the child exits.
+      # Container/host memory limits must be sized independently from measured
+      # replay peaks.
       GTHT_JOB_WORKER_RECYCLE_PEAK_RSS_BYTES: ${GTHT_JOB_WORKER_RECYCLE_PEAK_RSS_BYTES:-1073741824}
       # How many datasets a worker may keep warm (each one is resident memory
       # for the worker's life) and how many jobs may run at once.  Both are

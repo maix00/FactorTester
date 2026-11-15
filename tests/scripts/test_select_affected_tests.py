@@ -569,6 +569,19 @@ def test_nautilus_adjustment_and_node_routes_select_contract_tests():
     assert all((selector.ROOT / path).is_file() for path in targets)
 
 
+def test_celery_worker_budget_changes_select_focused_contract_tests():
+    mode, targets = selector.select({
+        "server/jobs/dispatch/celery_app.py",
+        "deploy/docker/factortester-public/compose.yaml",
+        "deploy/docker/factortester-public/public.env.example",
+    })
+    assert mode == "SCOPED"
+    assert set(targets) == {
+        "tests/server/test_job_dispatch_celery.py",
+        "tests/scripts/test_public_container_deployment.py",
+    }
+
+
 def test_nautilus_execution_bridge_selects_only_its_focused_tests():
     paths = {
         "server/services/nautilus_bridge/market_data.py",
