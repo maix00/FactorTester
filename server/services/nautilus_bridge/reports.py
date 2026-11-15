@@ -83,6 +83,24 @@ def _record(path: Path) -> dict[str, object]:
             "sha256": digest.hexdigest()}
 
 
+def _ordered_execution_orders(cache: Any) -> list[tuple[int, Any]]:
+    """Keep only order timestamps and IDs while preparing chronological output."""
+    order_index = []
+    for client_order_id in cache.client_order_ids():
+        order = cache.order(client_order_id)
+        if order is None:
+            raise RuntimeError("Nautilus cache lost an order while exporting")
+        order_index.append((int(order.ts_init), client_order_id))
+        del order
+
+    if len(order_index) != cache.orders_total_count():
+        raise RuntimeError("Nautilus cache order index changed during report export")
+    # Cache ID iteration is unspecified. Match Cache.orders()' deterministic
+    # ClientOrderId tie-break so equal-time output remains identical across runs.
+    order_index.sort(key=lambda item: (item[0], str(item[1])))
+    return order_index
+
+
 def export_backtest_reports(
     engine: Any,
     destination: Path,
@@ -176,37 +194,42 @@ def export_execution_reports(
 
     with tempfile.TemporaryDirectory(prefix=".nautilus-execution-", dir=destination.parent) as raw:
         staging = Path(raw)
-        orders = engine.cache.orders()
-        # Cache ordering is an implementation detail. Keep one chronological
-        # view for both ledgers so streaming consumers can merge orders/fills
-        # without retaining a second in-memory index.
-        # Python's sort is stable, preserving the cache's event order for
-        # orders submitted at the same timestamp.
-        orders.sort(key=lambda order: int(order.ts_init))
-        with _BoundedTextWriter(
-            staging / "orders.csv", max_artifact_bytes,
-        ) as output:
-            writer = csv.DictWriter(output, fieldnames=_EXECUTION_ORDER_FIELDS)
-            writer.writeheader()
-            for order in orders:
+        cache = engine.cache
+        order_index = _ordered_execution_orders(cache)
+        with (
+            _BoundedTextWriter(
+                staging / "orders.csv", max_artifact_bytes,
+            ) as order_output,
+            _BoundedTextWriter(
+                staging / "fills.csv", max_artifact_bytes,
+            ) as fill_output,
+        ):
+            order_writer = csv.DictWriter(
+                order_output, fieldnames=_EXECUTION_ORDER_FIELDS,
+            )
+            fill_writer = csv.DictWriter(
+                fill_output, fieldnames=_EXECUTION_FILL_FIELDS,
+            )
+            order_writer.writeheader()
+            fill_writer.writeheader()
+            for _timestamp, client_order_id in order_index:
+                order = cache.order(client_order_id)
+                if order is None:
+                    raise RuntimeError("Nautilus cache lost an order while exporting")
                 record = order.to_dict()
-                writer.writerow({key: record.get(key) for key in _EXECUTION_ORDER_FIELDS})
+                order_writer.writerow({
+                    key: record.get(key) for key in _EXECUTION_ORDER_FIELDS
+                })
                 del record
-
-        with _BoundedTextWriter(
-            staging / "fills.csv", max_artifact_bytes,
-        ) as output:
-            writer = csv.DictWriter(output, fieldnames=_EXECUTION_FILL_FIELDS)
-            writer.writeheader()
-            for order in orders:
                 for event in order.events():
                     record = event.to_dict()
-                    if record.get("type") != "OrderFilled":
-                        del record
-                        continue
-                    writer.writerow({key: record.get(key) for key in _EXECUTION_FILL_FIELDS})
-                    del record
-        del orders
+                    if record.get("type") == "OrderFilled":
+                        fill_writer.writerow({
+                            key: record.get(key) for key in _EXECUTION_FILL_FIELDS
+                        })
+                    del record, event
+                del order
+        del order_index
 
         files = [staging / "orders.csv", staging / "fills.csv"]
         if any(not path.is_file() for path in files):

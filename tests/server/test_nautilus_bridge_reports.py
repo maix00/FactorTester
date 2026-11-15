@@ -81,11 +81,32 @@ class _ExecutionOrder:
 
 class _ExecutionEngine:
     class _Cache:
-        def orders(self):
-            # Deliberately reversed: exporter output is a chronological ledger.
-            return [_ExecutionOrder("order-2", 20), _ExecutionOrder("order-1", 10)]
+        _timestamps = {"order-1": 10, "order-2": 20, "order-3": 10}
 
-    cache = _Cache()
+        def __init__(self):
+            self.lookups = []
+
+        def client_order_ids(self):
+            # Cache iteration is deliberately reversed; report rows are sorted
+            # chronologically using only this compact ID/time index.
+            return ["order-2", "order-3", "order-1"]
+
+        def orders_total_count(self):
+            return len(self._timestamps)
+
+        def order(self, client_order_id):
+            self.lookups.append(client_order_id)
+            if client_order_id not in self._timestamps:
+                return None
+            return _ExecutionOrder(
+                client_order_id, self._timestamps[client_order_id],
+            )
+
+        def orders(self):
+            raise AssertionError("export must not materialize all order objects")
+
+    def __init__(self):
+        self.cache = self._Cache()
 
 
 def _stub_visualization(monkeypatch, *, html: str = "<html>native</html>"):
@@ -135,7 +156,8 @@ def test_execution_only_reports_omit_full_history_views_and_keep_native_ledgers(
     _stub_visualization(monkeypatch)
     output = tmp_path / "acceptance" / "execution"
 
-    receipt = reports.export_execution_reports(_ExecutionEngine(), output)
+    engine = _ExecutionEngine()
+    receipt = reports.export_execution_reports(engine, output)
 
     assert receipt["engine_version"] == NAUTILUS_VERSION
     assert receipt["format"] == "execution-ledger-v1"
@@ -146,10 +168,18 @@ def test_execution_only_reports_omit_full_history_views_and_keep_native_ledgers(
         order_rows = list(csv.DictReader(stream))
     with (output / "fills.csv").open(newline="", encoding="utf-8") as stream:
         fill_rows = list(csv.DictReader(stream))
-    assert [row["client_order_id"] for row in order_rows] == ["order-1", "order-2"]
+    assert [row["client_order_id"] for row in order_rows] == [
+        "order-1", "order-3", "order-2",
+    ]
     assert order_rows[0]["side"] == "BUY"
-    assert [row["client_order_id"] for row in fill_rows] == ["order-1", "order-2"]
+    assert [row["client_order_id"] for row in fill_rows] == [
+        "order-1", "order-3", "order-2",
+    ]
     assert fill_rows[0]["order_side"] == "BUY"
+    assert engine.cache.lookups == [
+        "order-2", "order-3", "order-1",  # compact timestamp scan
+        "order-1", "order-3", "order-2",  # one object at a time per ledger row
+    ]
     assert not (output / "positions.csv").exists()
     assert not (output / "account.csv").exists()
     assert not (output / "tearsheet.html").exists()
