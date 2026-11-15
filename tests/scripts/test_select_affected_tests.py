@@ -217,6 +217,16 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
             "tests/server/test_factor_evaluation_frozen_input.py",
         ]),
     )
+    assert selector.select({"tools/factors/adapters/alpha/evaluation/batch.py"}) == (
+        "SCOPED", sorted([
+            "tests/factors/test_factor_evaluation_batch.py",
+            "tests/factors/test_factor_evaluation_session.py",
+            "tests/factors/test_alpha_intermediate_queries.py",
+            "tests/factors/test_factor_source_frequency.py",
+            "tests/factors/test_bundle_data_column_refs.py",
+            "tests/server/test_factor_evaluation_frozen_input.py",
+        ]),
+    )
     assert selector.select({"tools/factors/backtest_progress.py"}) == (
         "SCOPED", ["tests/factors/test_factor_evaluation_session.py"],
     )

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 import pytest
+from alpha.factor.results import IntermediateIndex
 
 from tools.data.types import DataFreq, DataColumn
 from tools.factors import FactorFamily
@@ -43,7 +44,8 @@ def test_batch_queries_share_one_plan_and_are_opt_in(monkeypatch):
         start_dt=times[0],end_dt=times[-1],prepared=prepared,intermediates=('mean',))
     assert len(calls)==1
     value=factor.get_intermediate('mean')
-    assert value is context.shared_cache[factor._intermediate_alias_index['mean']]
+    key = IntermediateIndex(factor._expr).aliases['mean']
+    assert value is context.shared_cache[key]
     np.testing.assert_allclose(value[product],[1.,2.,4.,6.])
     np.testing.assert_allclose(factor.table[product],[2.,4.,8.,12.])
     for _ in range(10):assert factor.get_intermediate('mean') is value
@@ -51,7 +53,6 @@ def test_batch_queries_share_one_plan_and_are_opt_in(monkeypatch):
     evaluate_factors([factor],products=[product],freq=DataFreq.MIN1,
         start_dt=times[0],end_dt=times[-1],prepared=prepared)
     assert factor.get_intermediate('mean') is None
-    assert factor._intermediate_factor_data=={}
     factor.clear()
 
 

@@ -690,22 +690,13 @@ def test_window_latex_keeps_template_parameter_and_formats_resolved_duration():
     assert "00:00:00" not in resolved_latex
 
 
-def test_intermediate_name_collision_is_detectable():
-    class MockFactor:
-        _intermediate_factor_data = {}
-        _intermediate_alias_index = {}
+def test_alpha_intermediate_index_rejects_name_collision():
+    from alpha.factor.results import IntermediateIndex
 
     e1 = _expr().as_intermediate("X")
     e2 = _expr(seed=2).as_intermediate("X")
-    factor = MockFactor()
-    factor._intermediate_factor_data = {
-        e1._structural_key(): pd.DataFrame({"a": [1.0]}),
-        e2._structural_key(): pd.DataFrame({"a": [2.0]}),
-    }
-
-    factor._intermediate_alias_index["X"] = e1._structural_key()
-    existing = factor._intermediate_alias_index["X"]
-    assert existing != e2._structural_key()
+    with pytest.raises(ValueError, match="Intermediate 名称冲突"):
+        IntermediateIndex(e1 + e2)
 
 
 def test_cs_zscore_maps_constant_cross_section_to_neutral_values():
