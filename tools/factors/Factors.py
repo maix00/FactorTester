@@ -42,7 +42,7 @@ from tools.factors.FactorRunResult import FactorRunResult
 
 if TYPE_CHECKING:
     from tools.factors.FactorFamily import FactorFamily
-    from tools.factors.evaluation.session import FactorEvaluationSession
+    from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 
 @factor_workspace
 class Factor(UniqueNameObject, FactorExpr):
@@ -248,9 +248,11 @@ class Factor(UniqueNameObject, FactorExpr):
           4. 保留常数或全 NaN 列，由测试消费层表达“无信息”结果
 
         freq: 可选，手动指定数据源频率。None 时自动推断。
+        session_calendar: 可选冻结交易时段；分钟源默认按收盘生成日频信号时必需，显式时钟锚点可替代。
         """
         evaluation_context = kwargs.pop('_evaluation_context', None)
         intermediate_requests = kwargs.pop('intermediates', ())
+        session_calendar = kwargs.pop('session_calendar', None)
         if isinstance(products, Product):
             products = [products]
         products = list(products)
@@ -263,7 +265,7 @@ class Factor(UniqueNameObject, FactorExpr):
         if self.family is None:
             raise ValueError(f"{self}: 没有关联的 FactorFamily，无法计算。")
 
-        from tools.factors.evaluation.source_frequency import resolve_source_frequency
+        from tools.factors.adapters.alpha.evaluation.source_frequency import resolve_source_frequency
         freq = resolve_source_frequency(self, products, freq)
 
         requested_products = list(products)
@@ -295,9 +297,12 @@ class Factor(UniqueNameObject, FactorExpr):
         _session = Factor._get_active_evaluation_session()
 
         if evaluation_context is not None:
+            if session_calendar is None:
+                session_calendar = evaluation_context.session_calendar
             evaluation_context.assert_compatible(
                 products=products, freq=freq, start_dt=start_dt,
                 end_dt=end_dt, warmup_window=warmup_window,
+                session_calendar=session_calendar,
             )
             preloaded = evaluation_context.preloaded
             panel_timeline = evaluation_context.panel_timeline
@@ -383,7 +388,8 @@ class Factor(UniqueNameObject, FactorExpr):
                 source=kwargs.get("source"),cache=_intermediate_cache,
                 start_dt=start_dt,end_dt=end_dt,warmup_window=warmup_window,
                 run_result=r,panel_timeline=panel_timeline,
-                shared_cache_keys=shared_cache_keys,execution_mode=execution_mode)
+                shared_cache_keys=shared_cache_keys,execution_mode=execution_mode,
+                session_calendar=session_calendar)
             planned=evaluate_alpha_batch_plan(planned_nodes,plan_context)
             if planned is None:
                 raise RuntimeError("Alpha plan did not produce the requested factor outputs")

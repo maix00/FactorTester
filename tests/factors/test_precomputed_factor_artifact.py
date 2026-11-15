@@ -143,7 +143,7 @@ def test_frozen_descriptor_rejects_post_submission_change(
 def test_evaluation_session_imports_factor_artifact_into_run_result(
     tmp_path: Path,
 ) -> None:
-    from tools.factors.evaluation.session import FactorEvaluationSession
+    from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
     from tools.factors.runtime_context import _active_evaluation_session
 
     manifest, products = _write_artifact(tmp_path)

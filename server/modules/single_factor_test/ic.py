@@ -505,7 +505,7 @@ def _compute_ic_groups(
             ic_factor, source_freq = build_ic_factor(param_payloads[key], factor_list)
             pending_roots[id(ic_factor)] = ic_factor
             if source_freq is None:
-                from tools.factors.evaluation.source_frequency import resolve_source_frequency
+                from tools.factors.adapters.alpha.evaluation.source_frequency import resolve_source_frequency
 
                 if not factor_list:
                     raise ValueError("IC factor has no source factor for frequency resolution")

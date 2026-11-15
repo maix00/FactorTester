@@ -1256,7 +1256,12 @@ for _path in (
 EXACT_PATH_TESTS["tools/factors/factor_tester_tasks.py"] = FACTOR_EVALUATION_TESTS
 EXACT_PATH_TESTS["tools/factors/factor_tester_state.py"] = FACTOR_EVALUATION_TESTS
 EXACT_PATH_TESTS["tools/factors/evaluation/session.py"] = FACTOR_EVALUATION_TESTS
+EXACT_PATH_TESTS["tools/factors/adapters/alpha/evaluation/session.py"] = FACTOR_EVALUATION_TESTS
+EXACT_PATH_TESTS["tools/factors/adapters/alpha/evaluation/source_frequency.py"] = FACTOR_EVALUATION_TESTS
 EXACT_PATH_TESTS["tools/factors/evaluation/time_alignment.py"] = (
+    "tests/factors/test_time_alignment.py",
+)
+EXACT_PATH_TESTS["tools/factors/adapters/alpha/evaluation/time_alignment.py"] = (
     "tests/factors/test_time_alignment.py",
 )
 EXACT_PATH_TESTS["tests/factors/test_factor_tester_state.py"] = (

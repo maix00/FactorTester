@@ -103,12 +103,13 @@ class FactorEvaluationSession(UniqueNameObject):
 
     def calc_factor(
         self, factors: Any, warmup_window: Any = None, intermediates=(),
+        session_calendar: Any = None,
     ) -> None:
         from tools.data.types import DataFreq
         from tools.factors.Factors import Factor
         from tools.factors.PrecomputedFactorArtifact import PrecomputedFactorArtifact
         from tools.factors.adapters.alpha.execution.batch import evaluate_factors
-        from tools.factors.evaluation.source_frequency import resolve_source_frequency
+        from tools.factors.adapters.alpha.evaluation.source_frequency import resolve_source_frequency
 
         if isinstance(factors, Factor):
             factors = [factors]
@@ -134,7 +135,7 @@ class FactorEvaluationSession(UniqueNameObject):
             evaluate_factors(
                 batch, products=self.products, freq=freq,
                 start_dt=self.start_dt, end_dt=self.end_dt,
-                warmup_window=warmup_window,
+                warmup_window=warmup_window, session_calendar=session_calendar,
                 **({"intermediates": intermediates} if intermediates else {}),
             )
 

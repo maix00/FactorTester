@@ -161,8 +161,8 @@ Alpha FactorExpr 是唯一作者接口，执行方式属于编译器后端：
 `tools/factors/adapters/alpha/execution/compiler.py` + `execution/incremental.py` 与
 `tools/factors/adapters/alpha/inputs/`。批量根执行与共享 DAG 缓存在
 `tools/factors/adapters/alpha/execution/batch.py`；产品联合时间轴在
-`tools/factors/adapters/alpha/inputs/timeline.py`。通用 `tools/factors/evaluation/`
-只保留 TradeResearch 的评估会话和来源频率解析，不承载 Alpha 执行适配器。
+`tools/factors/adapters/alpha/inputs/timeline.py`。Alpha 评估会话与来源频率选择
+位于 `tools/factors/adapters/alpha/evaluation/`；旧的通用 `tools/factors/evaluation/` 层级已移除。
 实际内置家族回测中，
 Nautilus Rust Catalog/DataEngine 将 Bar 分发给共享 FactorActor，原生策略借用
 发布结果，不经过 Python 因子回调。`native/traderesearch_nautilus_runtime/` 将

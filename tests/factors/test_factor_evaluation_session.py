@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 
-from tools.factors.evaluation.session import FactorEvaluationSession
+from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 from tools.products.Product import Product
 
 

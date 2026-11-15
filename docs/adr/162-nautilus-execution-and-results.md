@@ -827,7 +827,7 @@ Job 配置与结果继续由通用只读读取路径提供。
 
 2026-11-11 移除了 `tools/factors/FactorTester.py`、独立 state wrapper 与通用 task
 dispatch。仍被因子序列、IC 和诊断图表使用的页/worker 级结果缓存以
-`tools/factors/evaluation/session.py::FactorEvaluationSession` 表示；它负责绑定数据范围、
+`tools/factors/adapters/alpha/evaluation/session.py::FactorEvaluationSession` 表示；它负责绑定数据范围、
 产品选择与 `FactorRunResult` 生命周期，不是回测执行器或订单/账本框架。实际回测仍只走
 Alpha/Nautilus Job。新页面序列化使用 `evaluation_session_serial`；模板摘要读取旧的
 `factor_tester_serial` 仅为已保存快照兼容，不再生成旧字段。没有调用方的通用分发、筛选、

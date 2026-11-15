@@ -10,7 +10,7 @@ from server.modules.shared.factor_evaluation_runtime import (
 )
 from server.modules.shared.submission_helpers import submission_to_dict
 from tools.data.types import DataTime
-from tools.factors.evaluation.session import FactorEvaluationSession
+from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 from tools.products.product_path_selection import ProductPathSelection
 from tools.products.Product import Product
 

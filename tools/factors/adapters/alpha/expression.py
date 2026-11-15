@@ -37,6 +37,7 @@ class EvaluateContext(NamedTuple):
     panel_timeline: Optional["PanelTimeline"] = None
     shared_cache_keys: Optional[frozenset[Tuple[Any, ...]]] = None
     execution_mode: str = "backtest"
+    session_calendar: Any = None
 
 
 _LAZY = None

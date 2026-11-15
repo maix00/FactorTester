@@ -8,7 +8,7 @@ import pandas as pd
 
 from tools.factors import Factor
 from tools.factors.tester_calc import CrossSectionIC
-from tools.factors.evaluation.time_alignment import align_timestamp_to_reference
+from tools.factors.adapters.alpha.evaluation.time_alignment import align_timestamp_to_reference
 from tools.data.types import DataFreq
 from tools.data.types import finest_index
 from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (

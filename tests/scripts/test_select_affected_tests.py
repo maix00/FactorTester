@@ -145,6 +145,9 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
     assert selector.select({"tools/factors/evaluation/time_alignment.py"}) == (
         "SCOPED", ["tests/factors/test_time_alignment.py"],
     )
+    assert selector.select({"tools/factors/adapters/alpha/evaluation/time_alignment.py"}) == (
+        "SCOPED", ["tests/factors/test_time_alignment.py"],
+    )
     assert selector.select({"server/modules/shared/factor_tester_runtime.py"}) == (
         "SCOPED", ["tests/server/test_factor_evaluation_runtime.py"],
     )

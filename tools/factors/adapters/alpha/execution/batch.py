@@ -39,10 +39,11 @@ class PreparedEvaluationBatch:
     # and releases it explicitly after all root chunks complete.
     preloaded: dict[Any, pd.DataFrame] | None
     panel_timeline: PanelTimeline
+    session_calendar: Any = None
 
     def assert_compatible(
         self, *, products: Sequence[Any], freq: DataFreq, start_dt: Any,
-        end_dt: Any, warmup_window: Any,
+        end_dt: Any, warmup_window: Any, session_calendar: Any = None,
     ) -> None:
         if tuple(products) != self.products or freq != self.freq:
             raise ValueError("prepared evaluation batch products/frequency mismatch")
@@ -50,6 +51,8 @@ class PreparedEvaluationBatch:
             raise ValueError("prepared evaluation batch window mismatch")
         if warmup_window != self.warmup_window:
             raise ValueError("prepared evaluation batch warmup mismatch")
+        if session_calendar is not self.session_calendar:
+            raise ValueError("prepared evaluation batch session calendar mismatch")
 
 
 @dataclass(frozen=True)
@@ -63,13 +66,14 @@ class EvaluationBatchContext:
     warmup_window: Any
     preloaded: dict[Any, pd.DataFrame]
     panel_timeline: Any
+    session_calendar: Any
     shared_cache: dict[tuple, pd.DataFrame]
     shared_cache_keys: frozenset[tuple]
 
     def assert_compatible(
         self,
         *, products: Sequence[Any], freq: DataFreq, start_dt: Any,
-        end_dt: Any, warmup_window: Any,
+        end_dt: Any, warmup_window: Any, session_calendar: Any = None,
     ) -> None:
         if tuple(products) != self.products or freq != self.freq:
             raise ValueError("evaluation batch context products/frequency mismatch")
@@ -77,6 +81,8 @@ class EvaluationBatchContext:
             raise ValueError("evaluation batch context window mismatch")
         if warmup_window != self.warmup_window:
             raise ValueError("evaluation batch context warmup mismatch")
+        if session_calendar is not self.session_calendar:
+            raise ValueError("evaluation batch context session calendar mismatch")
 
 
 def _walk_keys(expr: Any) -> Iterable[tuple]:
@@ -139,7 +145,7 @@ def _preload(
 def prepare_evaluation_batch(
     factors: Sequence[Any], *, products: Sequence[Any], freq: DataFreq | str,
     start_dt: Any, end_dt: Any, warmup_window: Any = None,
-    retain_preloaded: bool = True,
+    retain_preloaded: bool = True, session_calendar: Any = None,
 ) -> PreparedEvaluationBatch:
     """Load panels and build the union timeline once for a root partition.
 
@@ -168,6 +174,7 @@ def prepare_evaluation_batch(
         warmup_window=warmup_window,
         preloaded=preloaded if retain_preloaded else None,
         panel_timeline=build_panel_timeline(eligible, resolved_freq, preloaded),
+        session_calendar=session_calendar,
     )
 
 
@@ -205,7 +212,7 @@ def evaluate_factors(
     factors: Sequence[Any], *, products: Sequence[Any], freq: DataFreq | str,
     start_dt: Any, end_dt: Any, warmup_window: Any = None,
     prepared: PreparedEvaluationBatch | None = None,
-    intermediates=(),
+    intermediates=(), session_calendar: Any = None,
 ) -> EvaluationBatchContext:
     """Evaluate roots serially with shared intermediates under one context.
 
@@ -224,11 +231,13 @@ def evaluate_factors(
         prepared = prepare_evaluation_batch(
             factors, products=eligible, freq=resolved_freq,
             start_dt=start_dt, end_dt=end_dt, warmup_window=warmup_window,
+            session_calendar=session_calendar,
         )
     else:
         prepared.assert_compatible(
             products=eligible, freq=resolved_freq, start_dt=start_dt,
             end_dt=end_dt, warmup_window=warmup_window,
+            session_calendar=session_calendar,
         )
     preloaded = prepared.preloaded
     if preloaded is None:
@@ -262,6 +271,7 @@ def evaluate_factors(
         start_dt=start_dt, end_dt=end_dt, warmup_window=warmup_window,
         panel_timeline=prepared.panel_timeline,
         shared_cache_keys=frozenset(shared_keys),
+        session_calendar=session_calendar,
     )
     planned = evaluate_alpha_batch_plan(plan_expressions, plan_context)
     if planned is not None:
@@ -272,6 +282,7 @@ def evaluate_factors(
         products=prepared.products, freq=resolved_freq, start_dt=start_dt, end_dt=end_dt,
         warmup_window=warmup_window, preloaded=preloaded,
         panel_timeline=prepared.panel_timeline,
+        session_calendar=session_calendar,
         shared_cache=shared_cache, shared_cache_keys=frozenset(shared_keys),
     )
     for factor in factors:

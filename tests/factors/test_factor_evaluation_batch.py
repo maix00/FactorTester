@@ -80,7 +80,7 @@ class _BundleSignalFamily(FactorFamily):
 def test_evaluation_session_sends_single_auto_frequency_root_through_alpha_batch(
     monkeypatch,
 ):
-    from tools.factors.evaluation.session import FactorEvaluationSession
+    from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 
     product = _Product()
     factor = _AutoFrequencyFamily().get_factor(**{"$F": "1m"})
@@ -104,7 +104,7 @@ def test_evaluation_session_sends_single_auto_frequency_root_through_alpha_batch
 def test_evaluation_session_batches_roots_with_the_same_inferred_frequency(
     monkeypatch,
 ):
-    from tools.factors.evaluation.session import FactorEvaluationSession
+    from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 
     product = _Product()
     first = _AutoFrequencyFamily().get_factor(**{"$F": "1m"})
@@ -124,7 +124,7 @@ def test_evaluation_session_batches_roots_with_the_same_inferred_frequency(
 
 
 def test_evaluation_session_rejects_arbitrary_factor_like_objects():
-    from tools.factors.evaluation.session import FactorEvaluationSession
+    from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 
     tester = FactorEvaluationSession(products=[_Product()], alias="unsupported-like-object")
     fake = SimpleNamespace(evaluate=lambda *_args, **_kwargs: None)
@@ -136,7 +136,7 @@ def test_evaluation_session_rejects_arbitrary_factor_like_objects():
 def test_evaluation_session_auto_frequency_path_executes_through_alpha_rust_plan(
     monkeypatch,
 ):
-    from tools.factors.evaluation.session import FactorEvaluationSession
+    from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
     from tools.factors.runtime_context import _active_evaluation_session
 
     product = _DataProduct()

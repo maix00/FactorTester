@@ -42,7 +42,7 @@ from tools.factors.adapters.alpha.shift import ShiftOp
 from tools.factors.authoring import ColumnRef
 from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.FactorFamily import FactorFamily
-from tools.factors.evaluation.session import FactorEvaluationSession
+from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 from tools.factors.adapters.alpha.rolling.windows import _resolve_windows
 from tools.factors.adapters.alpha.refs import ConstExpr
 

@@ -36,7 +36,7 @@ from tools.data.types import DataFreq
 from tools.factors.authoring import ColumnRef
 from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.FactorFamily import FactorFamily
-from tools.factors.evaluation.session import FactorEvaluationSession
+from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 from tools.factors.adapters.alpha.refs import ConstExpr
 from tools.factors.adapters.alpha.rolling.op import HostRollingOp
 from tools.factors.adapters.alpha.rolling.windows import _resolve_windows

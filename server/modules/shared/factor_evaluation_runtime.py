@@ -52,7 +52,7 @@ def create_evaluation_session_for_run(
     """Create and register the session used by a concrete factor run."""
     start_dt, end_dt = require_run_window(start_dt, end_dt)
 
-    from tools.factors.evaluation.session import FactorEvaluationSession
+    from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 
     session = FactorEvaluationSession(
         products=selection.products,
@@ -86,7 +86,7 @@ def create_isolated_evaluation_session_for_run(
     """Create a worker-local session without registering PageRuntime."""
     start_dt, end_dt = require_run_window(start_dt, end_dt)
 
-    from tools.factors.evaluation.session import FactorEvaluationSession
+    from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 
     session = FactorEvaluationSession(
         products=selection.products,

@@ -40,7 +40,7 @@ def require_factor_data_coverage(
     allow_all_warmup_fallback: bool = False,
 ) -> dict[str, Any]:
     """Check eligible sources while keeping output and warm-up ranges distinct."""
-    from tools.factors.evaluation.source_frequency import resolve_source_frequency
+    from tools.factors.adapters.alpha.evaluation.source_frequency import resolve_source_frequency
     products = list(products)
     frequency = resolve_source_frequency(factor, products)
     source = None

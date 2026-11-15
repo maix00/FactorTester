@@ -1,6 +1,6 @@
 import pandas as pd
 
-from tools.factors.evaluation.time_alignment import align_timestamp_to_reference
+from tools.factors.adapters.alpha.evaluation.time_alignment import align_timestamp_to_reference
 
 
 def test_naive_timestamp_is_localized_to_reference_timezone():

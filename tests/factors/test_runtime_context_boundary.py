@@ -14,7 +14,7 @@ def test_factor_family_import_does_not_load_the_evaluation_runtime() -> None:
             (
                 "import sys; "
                 "from tools.factors.FactorFamily import FactorFamily; "
-                "assert 'tools.factors.evaluation.session' not in sys.modules"
+                "assert 'tools.factors.adapters.alpha.evaluation.session' not in sys.modules"
             ),
         ],
         cwd=repository_root,

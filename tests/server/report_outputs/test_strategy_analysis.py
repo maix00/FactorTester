@@ -31,7 +31,7 @@ def test_job_strategy_report_does_not_import_factortester_runtime() -> None:
             (
                 "import sys; "
                 "from server.jobs.report_outputs.strategy_analysis import detail, monotonicity; "
-                "assert 'tools.factors.evaluation.session' not in sys.modules"
+                "assert 'tools.factors.adapters.alpha.evaluation.session' not in sys.modules"
             ),
         ],
         cwd=repository_root,
