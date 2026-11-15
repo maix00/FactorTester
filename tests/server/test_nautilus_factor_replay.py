@@ -465,3 +465,94 @@ def test_precomputed_bridge_replays_alpha_daily_signal_align_in_rust(
     assert all(row["values"][0] is None for row in incremental[1][:-1])
     assert incremental[1][-1]["values"][0] == pytest.approx(float(expected_bar.close))
     assert precomputed[0]["precomputed_factor_rows"] == 8
+
+
+@pytest.mark.parametrize("basepoint", ["first", "last"])
+@pytest.mark.parametrize("include_current", [True, False])
+@pytest.mark.parametrize("partial", ["drop", "emit"])
+def test_bridge_replays_clock_anchored_signal_causally_in_both_rust_modes(
+    tmp_path, basepoint, include_current, partial,
+):
+    """A mid-session daily anchor cannot sample later Bars in either mode."""
+    from types import SimpleNamespace
+
+    import pandas as pd
+    from alpha.factor import TradingSession, scope_trading_day
+
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
+
+    require_nautilus()
+    (tmp_path / "clock-signal-source").mkdir()
+    source = _real_catalog(tmp_path / "clock-signal-source", count=8)
+    _folder, catalog, receipt, _instrument = _load_input(source)
+    source_bars = catalog.query_bars(identifiers=[receipt["bar_type"]])
+    anchor_index = 3
+    anchor_bar = source_bars[anchor_index]
+    anchor_clock = (
+        pd.Timestamp(int(anchor_bar.ts_event), unit="ns", tz="UTC")
+        .tz_convert("Asia/Shanghai")
+        .strftime("%H:%M:%S")
+    )
+    sessions = tuple(
+        TradingSession(
+            int(item["start_ns"]), int(item["end_ns"]), item["trading_day"],
+        )
+        for item in receipt["session_summaries"]
+    )
+    calendar = SimpleNamespace(sessions=sessions, timezone="Asia/Shanghai")
+    expression = SignalAlign(
+        CLOSE_RAW, "1D", scope=scope_trading_day(sessions),
+        basepoint=basepoint, scope_anchor=anchor_clock,
+        include_current=include_current, partial=partial,
+    )
+    eligible = [
+        bar for bar in source_bars
+        if int(bar.ts_event) < int(anchor_bar.ts_event)
+        or include_current and int(bar.ts_event) == int(anchor_bar.ts_event)
+    ]
+    expected_bar = eligible[0] if basepoint == "first" else eligible[-1]
+    outcomes = {}
+    for mode in ("incremental", "precomputed"):
+        trace = tmp_path / f"clock-signal-{mode}.jsonl"
+        result = run_strategy_family_replay(
+            inputs={"T": source}, factor_bindings={"signal": expression},
+            factor_refs={"signal": "factor:v2:" + "c" * 43},
+            family=ThresholdState(entry=0.0, exit=0.0, side_mode="long_only"),
+            output_dir=tmp_path / f"clock-signal-{mode}-reports",
+            max_bars=8, batch_minutes=3, factor_mode=mode,
+            session_calendar=calendar, trace_path=trace,
+        )
+        rows = [
+            json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines()
+        ]
+        outcomes[mode] = (result, rows)
+        assert result["factor_actors"] == 1
+        assert result["python_factor_bar_callbacks"] == 0
+        assert result["factor_precompute_passes"] == (1 if mode == "precomputed" else 0)
+
+    incremental, precomputed = outcomes["incremental"], outcomes["precomputed"]
+    assert incremental[1] == precomputed[1]
+    assert [row["timestamp_ns"] for row in incremental[1]] == [
+        int(bar.ts_event) for bar in source_bars
+    ]
+    assert all(row["values"][0] is None for row in incremental[1][:anchor_index])
+    assert incremental[1][anchor_index]["freshness"][0] == 1
+    assert incremental[1][anchor_index]["values"][0] == pytest.approx(
+        float(expected_bar.close),
+    )
+    final_row = incremental[1][-1]
+    assert final_row["freshness"][0] == int(partial == "emit")
+    if partial == "emit":
+        partial_index = (
+            anchor_index + 1 if basepoint == "first"
+            else len(source_bars) - 1 if include_current
+            else len(source_bars) - 2
+        )
+        assert final_row["values"][0] == pytest.approx(
+            float(source_bars[partial_index].close),
+        )
+    else:
+        assert final_row["values"][0] == pytest.approx(
+            float(expected_bar.close),
+        )
+    assert precomputed[0]["precomputed_factor_rows"] == 8
