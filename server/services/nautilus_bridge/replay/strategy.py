@@ -361,8 +361,12 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                     result.add_instrument(instrument)
                     existing_ids.add(str(instrument.id))
             return result, result_venue
+        from nautilus_trader.common import CacheConfig
+
+        from ..engine_factory import REPLAY_BAR_CACHE_CAPACITY
         result=BacktestEngine(config=BacktestEngineConfig(
             trader_id=TraderId.from_str('TR-STRATEGY-001'),
+            cache=CacheConfig(bar_capacity=REPLAY_BAR_CACHE_CAPACITY),
             # Historical replay is event-driven: a roll-adjusted stream must
             # not invent bars during gaps in its source catalog.
             data_engine=DataEngineConfig(time_bars_build_with_no_updates=False),
@@ -454,6 +458,6 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             strategy_factor_refs=role_refs,strategy_runtime_ids=dict(runtime.consumer_strategy_ids),
             execution_route_count=len(native_routes),execution_route_provenance=tuple(route_provenance),
             adjustment_input_metrics=dict(adjustment_input_metrics or {}),
-            orders=engine.get_result().total_orders,reports=reports)
+            orders=engine.cache.orders_total_count(),reports=reports)
     finally:
         engine.dispose()

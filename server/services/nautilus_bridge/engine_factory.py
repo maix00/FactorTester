@@ -16,6 +16,8 @@ from server.services.nautilus_bridge.config import (
     UnsupportedExecutionConfig,
 )
 
+REPLAY_BAR_CACHE_CAPACITY = 128
+
 
 def build_backtest_engine(
     plan: FrozenExecutionPlan,
@@ -123,7 +125,12 @@ def build_backtest_engine(
         )
 
     from nautilus_trader.backtest import BacktestEngine
-    from nautilus_trader.config import BacktestEngineConfig, DataEngineConfig, LoggerConfig
+    from nautilus_trader.common import CacheConfig
+    from nautilus_trader.config import (
+        BacktestEngineConfig,
+        DataEngineConfig,
+        LoggerConfig,
+    )
     from nautilus_trader.execution import (
         BestPriceFillModel,
         CappedOptionFeeModel,
@@ -178,6 +185,7 @@ def build_backtest_engine(
     )
     engine = BacktestEngine(config=BacktestEngineConfig(
         trader_id=TraderId.from_str(trader_id),
+        cache=CacheConfig(bar_capacity=REPLAY_BAR_CACHE_CAPACITY),
         exec_engine=execution_config,
         bypass_logging=bool(bypass_logging),
         logging=LoggerConfig(bypass_logging=bool(bypass_logging)),

@@ -96,6 +96,8 @@ def _install_nautilus_fakes(monkeypatch):
     root.__path__ = []
     backtest = ModuleType("nautilus_trader.backtest")
     backtest.BacktestEngine = _FakeEngine
+    common = ModuleType("nautilus_trader.common")
+    common.CacheConfig = lambda **kwargs: kwargs
     config = ModuleType("nautilus_trader.config")
     config.BacktestEngineConfig = lambda **kwargs: kwargs
     config.DataEngineConfig = lambda **kwargs: kwargs
@@ -151,6 +153,7 @@ def _install_nautilus_fakes(monkeypatch):
     model.LeveragedMarginModel = _MarginModel
     for name, module in {
         "nautilus_trader": root, "nautilus_trader.backtest": backtest,
+        "nautilus_trader.common": common,
         "nautilus_trader.config": config, "nautilus_trader.execution": execution,
         "nautilus_trader.model": model,
     }.items():
@@ -168,6 +171,7 @@ def test_factory_builds_one_engine_and_one_account_per_venue(monkeypatch):
 
     assert len(_FakeEngine.instances) == 1
     assert engine is _FakeEngine.instances[0]
+    assert engine.config["cache"] == {"bar_capacity": 128}
     assert {str(row["venue"]) for row in engine.venues} == {"CFFEX", "SHFE"}
     balances = {
         str(row["venue"]): row["starting_balances"][0].amount

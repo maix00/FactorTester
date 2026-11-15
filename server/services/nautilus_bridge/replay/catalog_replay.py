@@ -266,7 +266,7 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
             "native per-source replay counts differ from frozen receipts: "
             f"actual={list(source_counts)!r}, expected={expected_source_counts!r}"
         )
-    if total != expected or engine.get_result().iterations != expected + settlement_count + additional_count:
+    if total != expected or engine.iteration != expected + settlement_count + additional_count:
         raise ValueError("native catalog replay count differs from the frozen receipts")
     source_inputs = tuple({
         "bundle_id": str(receipt.get("bundle_id") or ""),

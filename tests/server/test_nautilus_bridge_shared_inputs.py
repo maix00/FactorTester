@@ -46,14 +46,23 @@ def test_catalog_handle_source_rejects_escape_and_missing_type(tmp_path):
 
 def test_source_counters_follow_native_config_order_with_two_settlements():
     from types import SimpleNamespace
-    from server.services.nautilus_bridge.replay.catalog_replay import replay_catalog_batches
+
+    from server.services.nautilus_bridge.replay.catalog_replay import (
+        replay_catalog_batches,
+    )
     rows = [(Path('/unused'),None,{'bar_type':f'{code}2403.CFFEX-1-MINUTE-LAST-EXTERNAL',
         'selected_count':8,'first_available_ns':1,'last_available_ns':8,
         'settlement_records':[{'event_ns':8}]},SimpleNamespace(id=f'{code}2403.CFFEX'))
         for code in ['T','TL']]
     engine = SimpleNamespace(run_catalogs=lambda **_: (18,4,8,[8,8,1,1]),
-                             get_result=lambda: SimpleNamespace(iterations=18))
-    result = replay_catalog_batches(engine,rows,max_input_bars=16)
+                             iteration=18,
+                             get_result=lambda: pytest.fail(
+                                 "replay validation must not materialize BacktestResult"
+                             ))
+    result = replay_catalog_batches(
+        engine, rows, max_input_bars=16,
+        daily_settlement_instrument_ids=("T2403.CFFEX", "TL2403.CFFEX"),
+    )
     assert result['bars'] == 16 and result['settlements'] == 2
 
 
