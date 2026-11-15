@@ -1089,3 +1089,15 @@ precomputed 的因子轨迹、规范化订单/成交语义及阈值目标 oracle
 `strategy_analysis_source` 元数据，文件大小分别为 107,977 和 105,831 字节；通过 7997 下载
 内容时仍收到 TLS EOF。未更改远端 Job/附件，也没有复制或恢复附件内容。Job 的历史逐因子、订单、
 成交和账本差分仍未验收，保持不可读状态。
+
+### 2026-11-15：Celery RSS 回收阈值接线
+
+公网部署已有 `GTHT_JOB_WORKER_RECYCLE_PEAK_RSS_BYTES` 配置，但 Celery 只读取
+`FACTORTESTER_WORKER_MAX_MEMORY_KB`，因此部署值此前没有进入 Nautilus worker 配置。
+现在 Celery 在未显式配置 KiB 值时会把部署的字节值向上换算为 KiB；显式 Celery
+配置仍优先。提交钩子映射到 Celery 配置、部署合同和选择器测试，聚焦运行 122 项通过。
+
+该值仅是 Celery 子进程完成任务后的回收阈值，不能限制正在运行的回测峰值。
+独立的容器/cgroup 内存上限仍决定 OOM 边界；若低于单个真实 Job 的工作集，任务可能在
+完成前被系统终止。已测完整 T/TL 窗口曾达到 3,838,509,056 字节 RSS，因此本次接线只修正
+worker 生命周期配置，不宣称修复了回测内存峰值，也没有更改或部署服务器资源上限。
