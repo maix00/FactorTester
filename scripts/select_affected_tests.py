@@ -1399,6 +1399,14 @@ EXACT_PATH_TESTS["tools/factors/adapters/alpha/evaluation/factor.py"] = (
     "tests/factors/test_factor_expr_contracts.py",
     "tests/server/test_factor_evaluation_frozen_input.py",
 )
+EXACT_PATH_TESTS["tools/factors/adapters/alpha/evaluation/batch.py"] = (
+    "tests/factors/test_factor_evaluation_batch.py",
+    "tests/factors/test_factor_evaluation_session.py",
+    "tests/factors/test_alpha_intermediate_queries.py",
+    "tests/factors/test_factor_source_frequency.py",
+    "tests/factors/test_bundle_data_column_refs.py",
+    "tests/server/test_factor_evaluation_frozen_input.py",
+)
 EXACT_PATH_TESTS["server/services/backtest_runs.py"] = (
     "tests/server/test_backtest_retirement.py",
     "tests/server/test_factor_evaluation_runtime.py",
