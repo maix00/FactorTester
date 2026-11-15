@@ -163,6 +163,26 @@ def test_declared_source_frequency_overrides_daily_window_and_signal():
     assert result[product].tolist() == [1.0, 5.0]
 
 
+def test_evaluation_session_passes_frozen_calendar_to_alpha_batch():
+    from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
+
+    factor = _DeclaredMinuteSourceDailySignal().get_factor(
+        SourceFrequencyWindow="1D",
+        **{"$F": "1D", "$Rev": "0"},
+    )
+    factor.clear()
+    start_dt, end_dt = _window()
+    product = _Product()
+    session = FactorEvaluationSession(
+        products=[product], start_dt=start_dt, end_dt=end_dt,
+        alias="daily-source-frequency-calendar",
+    )
+
+    session.calc_factor(factor, session_calendar=_session_calendar())
+
+    assert factor._data[product].tolist() == [1.0, 5.0]
+
+
 def test_explicit_source_frequency_normalizes_string_input():
     factor = _DeclaredMinuteSourceDailySignal().get_factor(
         SourceFrequencyWindow="1D",
