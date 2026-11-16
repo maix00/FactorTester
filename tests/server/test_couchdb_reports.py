@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+import hashlib
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from threading import Thread
+
 from server.jobs.storage.couchdb_reports import (
-    CouchDBObjectStore, ReportDocument, content_name, write_report,
+    CouchDBObjectStore, ReportDocument, content_name, publish_job_report, write_report,
 )
 
 
@@ -55,3 +60,59 @@ def test_conflict_resolution_deletes_non_winning_branches():
 def test_job_test_report_document_kind_is_explicit():
     from server.jobs.storage.couchdb_reports import JobTestReportDocument
     assert JobTestReportDocument("r", "j", "alice").to_doc()["kind"] == "job_test_report"
+
+
+def test_report_directory_upload_streams_file_with_fixed_length(tmp_path, monkeypatch):
+    report_path = tmp_path / "orders.csv"
+    report_path.write_bytes(b"client_order_id,status\n" + b"one,FILLED\n" * 150_000)
+    size = report_path.stat().st_size
+    with report_path.open("rb") as report:
+        expected = hashlib.file_digest(report, "sha256").hexdigest()
+
+    def no_read_bytes(_):
+        raise AssertionError("publication must read bounded blocks from report files")
+
+    monkeypatch.setattr(Path, "read_bytes", no_read_bytes)
+    monkeypatch.setattr("server.identity.auth_mode.keycloak_enabled", lambda: False)
+    received = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.reply(b'{"_rev":"1-a"}')
+
+        def do_PUT(self):
+            length = int(self.headers["Content-Length"])
+            digest = hashlib.sha256()
+            remaining = length
+            while remaining:
+                chunk = self.rfile.read(min(remaining, 8192))
+                if not chunk:
+                    break
+                digest.update(chunk)
+                remaining -= len(chunk)
+            received.append((
+                self.path, length, remaining, digest.hexdigest(),
+                self.headers.get("Transfer-Encoding"),
+            ))
+            self.reply(b'{"ok":true}')
+
+        def reply(self, body):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(body)
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+        thread.start()
+        try:
+            store = CouchDBObjectStore(f"http://127.0.0.1:{server.server_port}", "reports")
+            assert publish_job_report(
+                job_id="job-1", attempt=1, owner="alice", reports_dir=str(tmp_path), store=store,
+            ) == "report:job-1:1"
+        finally:
+            server.shutdown()
+            thread.join()
+    assert len(received) == 3
+    assert received[1] == (
+        f"/reports/report:job-1:1/{expected}.csv?rev=1-a", size, 0, expected, None,
+    )

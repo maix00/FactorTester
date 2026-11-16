@@ -14,7 +14,7 @@ class FakeStore(CouchDBObjectStore):
         self.docs[report.report_ref] = report
 
     def put_attachment(self, ref, name, data, content_type):
-        self.files[(ref, name)] = data
+        self.files[(ref, name)] = data.read()
 
     def get_attachment(self, ref, name):
         return self.files[(ref, name)]

@@ -10,9 +10,12 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import urllib.request
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any
+from pathlib import Path
+from typing import Any, BinaryIO, Iterator
 
 
 def content_name(data: bytes, suffix: str) -> str:
@@ -66,15 +69,17 @@ class CouchDBObjectStore:
         self.password = password
         self.timeout = timeout
 
-    def _request(self, method: str, path: str, body: bytes | None = None,
+    def _request(self, method: str, path: str, body: bytes | BinaryIO | None = None,
                  content_type: str = "application/json", *,
                  maximum_bytes: int | None = None) -> tuple[int, bytes]:
         if maximum_bytes is not None and (type(maximum_bytes) is not int or maximum_bytes < 0):
             raise ValueError('invalid CouchDB response byte limit')
+        headers = {"Content-Type": content_type, "Accept": "application/json"}
+        if body is not None and not isinstance(body, bytes):
+            headers["Content-Length"] = str(os.fstat(body.fileno()).st_size - body.tell())
         request = urllib.request.Request(
             f"{self.base_url}/{self.database}/{path.lstrip('/')}",
-            data=body, method=method,
-            headers={"Content-Type": content_type, "Accept": "application/json"},
+            data=body, method=method, headers=headers,
         )
         if self.username:
             token = base64.b64encode(
@@ -115,7 +120,7 @@ class CouchDBObjectStore:
                 return self.put_report(report, overwrite=True)
             raise
 
-    def put_attachment(self, report_ref: str, name: str, data: bytes,
+    def put_attachment(self, report_ref: str, name: str, data: bytes | BinaryIO,
                        content_type: str) -> None:
         _, raw = self._request("GET", report_ref)
         current = json.loads(raw)
@@ -170,19 +175,32 @@ class CouchDBObjectStore:
         }
 
 
+@contextmanager
+def _attachment(source: bytes | Path, suffix: str) -> Iterator[tuple[str, bytes | BinaryIO]]:
+    if isinstance(source, bytes):
+        yield content_name(source, suffix), source
+        return
+    # Hash and transfer from the same open file. Keep the full report on disk.
+    with source.open("rb") as handle:
+        digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        handle.seek(0)
+        yield f"{digest}.{suffix}", handle
+
+
 def write_report(store: CouchDBObjectStore, *, job_id: str, owner: str,
                  revision: int, metadata: dict[str, Any],
-                 files: dict[str, tuple[bytes, str]],
+                 files: dict[str, tuple[bytes | Path, str]],
                  owner_subject: str = "") -> JobTestReportDocument:
     report = JobTestReportDocument(
         report_ref=f"report:{job_id}:{int(revision)}", job_id=job_id,
         owner=owner, metadata=dict(metadata), owner_subject=owner_subject,
     )
     store.put_report(report)
-    for name, (data, content_type) in files.items():
-        stored = content_name(data, name.rsplit(".", 1)[-1] if "." in name else "bin")
+    for name, (source, content_type) in files.items():
+        suffix = name.rsplit(".", 1)[-1] if "." in name else "bin"
+        with _attachment(source, suffix) as (stored, body):
+            store.put_attachment(report.report_ref, stored, body, content_type)
         report.attachments[name] = stored
-        store.put_attachment(report.report_ref, stored, data, content_type)
     store.put_report(report, overwrite=True)
     return report
 
@@ -192,9 +210,6 @@ def publish_job_report(*, job_id: str, attempt: int, owner: str,
                        store: CouchDBObjectStore | None = None,
                        owner_subject: str = "") -> str | None:
     """Publish a completed Job report directory; None when CouchDB is not configured."""
-    import os
-    from pathlib import Path
-
     if store is None:
         url = os.environ.get("FACTORTESTER_COUCHDB_URL", "").strip()
         if not url:
@@ -208,7 +223,7 @@ def publish_job_report(*, job_id: str, attempt: int, owner: str,
     files = {}
     for path in sorted(root.iterdir()):
         if path.is_file() and path.name != "nautilus_receipt.json":
-            files[path.name] = (path.read_bytes(), "text/html" if path.suffix == ".html" else "text/csv")
+            files[path.name] = (path, "text/html" if path.suffix == ".html" else "text/csv")
     if not files:
         return None
     report = write_report(
