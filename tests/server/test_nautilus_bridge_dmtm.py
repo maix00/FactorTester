@@ -193,3 +193,83 @@ def test_live_source_change_between_runs_is_not_rejected(tmp_path):
     assert first_source["bundle_id"] == second_source["bundle_id"] == "Local"
     assert first_source["member_id"] == second_source["member_id"] == "LocalCNFuturesContractDAY1"
     assert first_source["source_sha256"] != second_source["source_sha256"]
+
+
+@pytest.mark.parametrize("product,month", [("T", "2403"), ("TL", "2406")])
+def test_real_minute_catalog_uses_distinct_daily_settlement_source(tmp_path, product, month):
+    from dataclasses import replace
+    from pathlib import Path
+    from zoneinfo import ZoneInfo
+
+    import pyarrow.dataset as ds
+
+    from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
+    from server.services.nautilus_bridge.market_data import DailySettlementRule, iter_minute_bars
+    from server.services.nautilus_bridge.settlement_input import SettlementCatalogInput
+    from sources.LocalCNFutures import TERM_STRUCTURE_PATH
+    from tests.server.test_nautilus_catalog_replay import ROOT
+
+    require_nautilus()
+    minute_path = ROOT / f"data_mink_product/CFFEX_F_{product}_{month}.parquet"
+    daily_path = Path(TERM_STRUCTURE_PATH)
+    if not minute_path.is_file() or not daily_path.is_file():
+        pytest.skip("read-only local T/TL minute or settlement source unavailable")
+    first_bar = next(iter_minute_bars(minute_path, batch_size=4))
+    uid = f"CFFEX|F|{product}|{month}"
+    day = first_bar.trading_day
+    zone = ZoneInfo("Asia/Shanghai")
+    close = datetime.combine(day, time(15), tzinfo=zone)
+    end_ns = int(close.timestamp()) * 1_000_000_000
+    daily = ds.dataset(daily_path)
+    rows = daily.to_table(
+        columns=["SETTLEMENT_PRICE"],
+        filter=(ds.field("CONTRACT_UID") == uid) & (ds.field("TRADING_DAY") == datetime.combine(day, time())),
+    ).column("SETTLEMENT_PRICE")
+    assert len(rows) == 1
+    expected_price = Decimal(str(rows[0].as_py()))
+    spec = FuturesContractSpec(
+        f"{product}{month}", "CFFEX", product, Decimal("0.005"), 3, Decimal("10000"),
+        "CNY", 1, 2_000_000_000_000_000_000, Decimal("0.02"),
+        Decimal("0.02"), "fixture instrument metadata", resolved_contract_minute_source(),
+    )
+    with daily_path.open("rb") as handle:
+        daily_sha = hashlib.file_digest(handle, "sha256").hexdigest()
+    rule = DailySettlementRule(
+        True, "settlement_price", time(15), "Asia/Shanghai",
+        "exchange_calendar", "fixture:CFFEX:session-close", "fixture:rules-v1",
+    )
+    official = SettlementCatalogInput(
+        source_path=daily_path, source_sha256=daily_sha, rule_set_ref=rule.rule_set_ref,
+        product_codes=frozenset({f"{product}.CFE"}),
+        trading_days=frozenset({day}),
+        rule_for_day=lambda uid, day: rule,
+        session_for_day=lambda uid, day: (datetime.combine(day, time(9, 30), tzinfo=zone), close),
+    )
+    options = dict(
+        contract_uid=uid, instrument_spec=spec, start_ns=first_bar.clock.interval_end_ns,
+        end_ns=end_ns, max_bars=300,
+    )
+    target = tmp_path / "with-official-settlement"
+    receipt = stage_contract_minute_catalog(
+        minute_path, target, settlement_input=official, **options,
+    )
+    assert receipt.source_sha256 != daily_sha
+    assert receipt.settlement_input == {"source_sha256": daily_sha, "rule_set_ref": rule.rule_set_ref}
+    record, = receipt.settlement_records
+    assert record["event_ns"] == end_ns
+    assert record["trading_day"] == day.isoformat()
+    assert Decimal(record["settlement_price"]) == expected_price
+    replay = run_small_catalog_replay(
+        (ReplayInput(target, uid),), tmp_path / "replay", max_input_bars=300,
+        daily_settlement_instrument_ids=(receipt.instrument_id,),
+    )
+    assert replay.native_settlements == 1
+    assert replay.native_iterations == receipt.selected_count + 1
+
+    invalid = tmp_path / "bad-rule"
+    with pytest.raises(ValueError, match="rule differs from its frozen reference"):
+        stage_contract_minute_catalog(
+            minute_path, invalid, settlement_input=replace(official, rule_set_ref="fixture:changed"),
+            **options,
+        )
+    assert not invalid.exists()

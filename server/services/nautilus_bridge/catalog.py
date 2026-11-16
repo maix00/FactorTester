@@ -31,6 +31,7 @@ from server.services.nautilus_bridge.market_data import (
     to_nautilus_daily_settlement,
     to_nautilus_instrument,
 )
+from server.services.nautilus_bridge.settlement_input import SettlementCatalogInput
 from server.services.nautilus_bridge.version import NAUTILUS_VERSION
 from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
 
@@ -101,6 +102,7 @@ class CatalogReceipt:
     max_batch_bars: int
     session_summaries: tuple[dict[str, str | int], ...] = ()
     settlement_records: tuple[dict[str, str | int], ...] = ()
+    settlement_input: dict[str, str] | None = None
     bundle_id: str = ""
     bundle_version: str = ""
     bundle_fingerprint: str = ""
@@ -185,6 +187,7 @@ def _stage_contract_catalog(
     bundle_id: str = "", bundle_version: str = "",
     bundle_fingerprint: str = "", member_id: str = "",
     source_row_ordinals: bool = False,
+    settlement_input: SettlementCatalogInput | None = None,
 ) -> CatalogReceipt:
     """Shared bounded NT writer for one source-owned Bar contract.
 
@@ -239,6 +242,17 @@ def _stage_contract_catalog(
             _assert_readback(catalog, bar_type, batch)
             batch.clear()
 
+        def append_settlement(record: DailySettlementRecord) -> None:
+            settlement_events.append(to_nautilus_daily_settlement(
+                record, instrument=instrument, instrument_spec=instrument_spec,
+            ))
+            settlement_records.append({
+                "contract_uid": record.contract_uid,
+                "trading_day": record.trading_day.isoformat(),
+                "event_ns": record.timestamp_ns,
+                "settlement_price": str(record.settlement_price),
+            })
+
         for bar in bars:
             if not isinstance(bar, MarketBar):
                 raise TypeError("continuous roll marker cannot enter contract catalog")
@@ -251,25 +265,16 @@ def _stage_contract_catalog(
                 raise ValueError("selected window exceeds explicit max_bars budget")
             selected_hash.update(_bar_digest_line(bar))
             selected_clock.update(int(bar.clock.interval_end_ns).to_bytes(8, 'big', signed=True))
-            if bar.settlement_price is not None:
-                settlement_records.append({
-                    "contract_uid": bar.contract_uid,
-                    "trading_day": bar.trading_day.isoformat(),
-                    "event_ns": bar.clock.interval_end_ns,
-                    "settlement_price": str(bar.settlement_price),
-                })
-                settlement_events.append(to_nautilus_daily_settlement(
-                    DailySettlementRecord(
-                        contract_uid=bar.contract_uid,
-                        instrument_id=str(instrument.id),
-                        trading_day=bar.trading_day,
-                        settlement_price=bar.settlement_price,
-                        timestamp_ns=bar.clock.interval_end_ns,
-                        rule_set_ref=instrument_spec.provenance,
-                        source_path=str(source),
-                        row_number=bar.row_number,
-                    ),
-                    instrument=instrument, instrument_spec=instrument_spec,
+            if settlement_input is None and bar.settlement_price is not None:
+                append_settlement(DailySettlementRecord(
+                    contract_uid=bar.contract_uid,
+                    instrument_id=str(instrument.id),
+                    trading_day=bar.trading_day,
+                    settlement_price=bar.settlement_price,
+                    timestamp_ns=bar.clock.interval_end_ns,
+                    rule_set_ref=instrument_spec.provenance,
+                    source_path=str(source),
+                    row_number=bar.row_number,
                 ))
             session_summary.add(bar.trading_day, bar.clock.interval_open_ns,
                                 bar.clock.interval_end_ns)
@@ -280,10 +285,16 @@ def _stage_contract_catalog(
             if len(batch) == batch_bars:
                 flush()
         flush()
-        if settlement_events:
-            catalog.write_instrument_closes(settlement_events)
         if first is None or last is None:
             raise ValueError("source contains no bars in selected window")
+        if settlement_input is not None:
+            for record in settlement_input.records(
+                contract_uid=contract_uid, instrument_id=str(instrument.id),
+                start_ns=start_ns, end_ns=end_ns,
+            ):
+                append_settlement(record)
+        if settlement_events:
+            catalog.write_instrument_closes(settlement_events)
         final_stat = source.stat()
         if (initial_stat.st_size, initial_stat.st_mtime_ns) != (
             final_stat.st_size, final_stat.st_mtime_ns
@@ -321,6 +332,7 @@ def _stage_contract_catalog(
                 "bar_count": item.bar_count,
             } for item in session_summary.sessions()),
             settlement_records=tuple(settlement_records),
+            settlement_input=settlement_input.manifest() if settlement_input else None,
             bundle_id=bundle_id, bundle_version=bundle_version,
             bundle_fingerprint=bundle_fingerprint, member_id=member_id,
         )
@@ -377,6 +389,7 @@ def stage_contract_minute_catalog(
     batch_bars: int = 4_096, max_bars: int = 100_000,
     bundle_id: str = "", bundle_version: str = "",
     bundle_fingerprint: str = "", member_id: str = "",
+    settlement_input: SettlementCatalogInput | None = None,
 ) -> CatalogReceipt:
     """Write one contract's unadjusted MIN1 bars in bounded NT batches."""
     return _stage_contract_catalog(
@@ -388,6 +401,7 @@ def stage_contract_minute_catalog(
         batch_bars=batch_bars, max_bars=max_bars,
         bundle_id=bundle_id, bundle_version=bundle_version,
         bundle_fingerprint=bundle_fingerprint, member_id=member_id,
+        settlement_input=settlement_input,
         source_row_ordinals=True,
     )
 
@@ -750,6 +764,7 @@ def stage_contract_daily_catalog(
     batch_bars: int = 4_096, max_bars: int = 100_000,
     bundle_id: str = "", bundle_version: str = "",
     bundle_fingerprint: str = "", member_id: str = "",
+    settlement_input: SettlementCatalogInput | None = None,
 ) -> CatalogReceipt:
     """Write one contract's date-labelled DAY1 bars in bounded NT batches.
 
@@ -769,4 +784,5 @@ def stage_contract_daily_catalog(
         batch_bars=batch_bars, max_bars=max_bars,
         bundle_id=bundle_id, bundle_version=bundle_version,
         bundle_fingerprint=bundle_fingerprint, member_id=member_id,
+        settlement_input=settlement_input,
     )

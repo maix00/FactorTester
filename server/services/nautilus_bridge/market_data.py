@@ -367,11 +367,12 @@ class DailySettlementRecord:
 
 def iter_daily_settlement_records(
     path: str | Path, *, instrument_ids_by_contract_uid: Mapping[str, str],
-    product_codes: set[str],
+    product_codes: set[str] | frozenset[str],
     rule_for_day: Callable[[str, date], DailySettlementRule],
     session_for_day: Callable[[str, date], tuple[datetime, datetime]],
     start_ns: int | None = None, end_ns: int | None = None,
     batch_size: int = 2048,
+    trading_days: frozenset[date] | None = None,
 ) -> Iterator[DailySettlementRecord]:
     """Read official settlement prices and timestamp them with frozen rules.
 
@@ -406,6 +407,8 @@ def iter_daily_settlement_records(
             row_number += 1
             raw_day = row["TRADING_DAY"]
             day = raw_day.date() if isinstance(raw_day, datetime) else raw_day
+            if trading_days is not None and day not in trading_days:
+                continue
             uid = str(row["CONTRACT_UID"] or "")
             instrument_id = instrument_ids_by_contract_uid.get(uid)
             if instrument_id is None:
