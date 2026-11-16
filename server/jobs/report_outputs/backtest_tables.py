@@ -19,6 +19,7 @@ def _table(
     bundle: str,
     order: int,
     retention: str = "summary",
+    historical_only: bool = False,
 ) -> dict[str, Any]:
     return {
         "label": label,
@@ -30,6 +31,7 @@ def _table(
         "rendition_artifacts": [f"{name}_csv"],
         "receipt_artifact": f"{name}_receipt",
         "before_run": True,
+        "historical_only": historical_only,
         "after_run": True,
         "requires": requires,
         "analyses": ["backtest"],
@@ -45,7 +47,7 @@ BACKTEST_TABLE_DEFINITIONS: dict[str, dict[str, Any]] = {
     "order_detail": _table(
         "订单明细", "order_detail", requires=["order_audit"],
         surface="execution_account", view="orders",
-        bundle="execution_account", order=10,
+        bundle="execution_account", order=10, historical_only=True,
     ),
     "fill_detail": _table(
         "成交与结算明细", "fill_detail", requires=["order_audit"],
@@ -71,7 +73,7 @@ BACKTEST_TABLE_DEFINITIONS: dict[str, dict[str, Any]] = {
     "turnover_detail": _table(
         "换手率", "turnover_detail", requires=["group_execution"],
         surface="time_series", view="turnover",
-        bundle="time_series", order=70,
+        bundle="time_series", order=70, historical_only=True,
     ),
     "drawdown_detail": _table(
         "回撤区间", "drawdown_detail", requires=["result"],

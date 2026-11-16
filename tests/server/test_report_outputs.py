@@ -81,7 +81,7 @@ def _sample():
 def test_output_capabilities_and_aliases_are_declared() -> None:
     names = {item["name"] for item in output_capabilities()}
     assert {
-        "equity_curve", "fee_detail", "margin_detail", "ratio_detail",
+        "fee_detail", "margin_detail", "ratio_detail",
         "ic_holding_half_life",
     } <= names
     assert normalize_output_requests(["equity", "fees_detail", {"name": "margin"}]) == [
@@ -106,7 +106,7 @@ def test_output_capabilities_and_aliases_are_declared() -> None:
         "result", "order_audit", "group_execution",
     }
     assert source_artifacts_for(["cash_detail"]) == {"group_execution", "order_audit"}
-    assert "group_research_detail" not in capabilities
+    assert {"group_research_detail", "equity_curve", "order_detail", "turnover_detail"}.isdisjoint(names)
     assert source_artifacts_for(["group_research_detail"]) == {
         "strategy_analysis_source",
     }
@@ -126,6 +126,14 @@ def test_output_capabilities_and_aliases_are_declared() -> None:
     assert declarations[0]["supplemental_bundle"] == "time_series"
     assert "equity_curve_data_receipt" not in declarations[0]["artifacts"]
     assert "fee_detail_data" in declarations[1]["artifacts"]
+
+
+def test_retired_backtest_requests_still_describe_frozen_artifacts() -> None:
+    historical = ["equity_curve", "order_detail", "turnover_detail"]
+    assert normalize_output_requests(historical) == historical
+    assert [item["canonical_artifact"] for item in output_declarations(historical)] == [
+        "equity_curve_data", "order_detail_data", "turnover_detail_data",
+    ]
 
 
 def test_every_test_page_output_picker_has_compatible_candidates() -> None:

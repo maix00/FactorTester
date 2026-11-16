@@ -304,6 +304,10 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_bridge_reports.py",
         "tests/server/test_nautilus_catalog_replay.py",
     ),
+    "server/jobs/report_outputs/backtest_tables.py": (
+        "tests/server/test_report_outputs.py",
+        "tests/server/test_job_supplemental_api.py",
+    ),
     "server/jobs/report_outputs/definitions.py": (
         "tests/server/test_report_outputs.py",
         "tests/server/test_job_supplemental_api.py",

@@ -44,6 +44,7 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
         "analyses": ["backtest"],
         "result_surface": "time_series", "result_view": "equity",
         "supplemental_bundle": "time_series", "result_order": 10,
+        "historical_only": True,
     },
     "returns_over_time": {
         "label": "收益率随时间变化", "formats": ["svg", "json"],
