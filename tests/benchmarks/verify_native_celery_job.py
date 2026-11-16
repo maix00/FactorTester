@@ -328,14 +328,13 @@ def main():
             if args.complex_match:
                 assert result['factor_plan_nodes']==5
                 assert {slots['signal'] for slots in result['strategy_output_slots'].values()}=={0}
+            execution_instruments = None
             if args.t_tl_window:
-                from tests.benchmarks.native_t_tl_job import T_TL_SIGNAL_PATHS
+                from tests.benchmarks.native_t_tl_job import verified_execution_instruments
 
-                routes = result["execution_route_provenance"]
-                assert {row["signal_series_ref"] for row in routes} == set(T_TL_SIGNAL_PATHS)
-                assert {row["product_ref"] for row in routes} == set(result["products"])
-                assert result["execution_route_count"] >= len(T_TL_SIGNAL_PATHS)
-                assert all(count > 0 for count in result["strategy_publications"])
+                execution_instruments = verified_execution_instruments(result, job_spec["execution_binding"])
+                publications = result["strategy_publications"]
+                assert len(publications) == len(ids) and all(count > 0 for count in publications)
             else:
                 assert result['strategy_publications']==[manifest['expected_slices']]*len(ids)
                 assert result['rank_passes']==(0 if args.family_mode=='threshold' else manifest['expected_slices'])
@@ -363,14 +362,23 @@ def main():
                 minimum_fill_ns=(
                     warmup["trading_start_ns"] if warmup.get("performance_eligible") else None
                 ),
-                strictly_after_ns=first_signal,
+                strictly_after_ns=first_signal, allowed_fill_instruments=execution_instruments,
                 receipt_sha256=repo.load_artifact(
                     job_id=job_id, name="nautilus_receipt.json", owner="alice",
                 )["content_hash"],
             )
             if budget:
                 cgroup_memory = budget.verify()
-            receipt={'data_start_utc':plan['run_window']['start'],'data_end_utc':plan['run_window']['end'],'signal_ref':frozen['ref'],'signal_alias':frozen['alias'],'complex_match':args.complex_match,'family_mode':args.family_mode,'job_id':job_id,'task_id':task.id,'status':current.status.value,'seconds':time.perf_counter()-started,
+            data_window = plan["run_window"]
+            if receipts:
+                import pandas as pd
+
+                data_window = {
+                    "start": pd.Timestamp(min(row["first_available_ns"] for row in receipts), tz="UTC").isoformat(),
+                    "end": pd.Timestamp(max(row["last_available_ns"] for row in receipts), tz="UTC").isoformat(),
+                }
+            receipt={'data_start_utc':data_window['start'],'data_end_utc':data_window['end'],
+                'input_kind':manifest.get('input_kind', 'catalog_fixture'),'signal_ref':frozen['ref'],'signal_alias':frozen['alias'],'complex_match':args.complex_match,'family_mode':args.family_mode,'job_id':job_id,'task_id':task.id,'status':current.status.value,'seconds':time.perf_counter()-started,
                 'sampled_worker_rss_max_bytes':max(sampled_rss,default=0),'worker_pid':worker.pid,'worker_pool':pool,'terminal_worker_pid':current.worker_pid,'result':result,
                 'closed_positions':closed_positions,'cgroup_memory':cgroup_memory,'couchdb_database':database,'verified_attachments':sorted(report['attachments']),
                 'limits':'local isolated execution of frozen plan; authoring/planning HTTP and production deployment not covered'}

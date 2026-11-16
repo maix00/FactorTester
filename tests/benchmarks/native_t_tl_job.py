@@ -46,3 +46,31 @@ def source_binding(deployment: str, *, start_ns: int, end_ns: int) -> tuple[dict
             "source_ref": offer.source_ref, "runtime_adapter": runtime,
         })
     return {"target": {"manager_id": deployment, "node_id": deployment}, "inputs": inputs}, runtime
+
+
+def verified_execution_instruments(result: dict, binding: dict) -> set[str]:
+    """Identify the explicitly routed physical contracts from the frozen source offer."""
+    expected = {
+        item["requirement"]["product_ref"]: BundleInstallation(**item["offer"]["installation"])
+        for item in binding["inputs"]
+    }
+    routes = result["execution_route_provenance"]
+    assert len(routes) == result["execution_route_count"], "route count differs from provenance"
+    assert {row["signal_series_ref"] for row in routes} == set(expected), "missing T/TL signal route"
+    assert {row["product_ref"] for row in routes} == set(result["products"]), "unknown result product"
+    instruments = set()
+    for route in routes:
+        installation = expected[route["signal_series_ref"]]
+        assert (
+            route["execution_installation_ref"] == installation.installation_ref
+            and route["execution_bundle_fingerprint"] == installation.bundle_fingerprint
+            and route["execution_manager_id"] == installation.authority
+            and route["execution_node_id"] == installation.node_id
+        ), "execution route differs from the frozen Bundle installation"
+        venue, kind, root, month = route["execution_contract_uid"].split("|")
+        symbol = route["signal_series_ref"].rsplit("/", 1)[-1].split(".", 1)[0]
+        instrument = route["execution_instrument_id"]
+        assert (venue, kind, root) == ("CFFEX", "F", symbol), "route must use a listed T/TL contract"
+        assert instrument == f"{root}{month}.{venue}", "execution instrument differs from contract identity"
+        instruments.add(instrument)
+    return instruments

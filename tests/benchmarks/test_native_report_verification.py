@@ -18,12 +18,13 @@ class _BoundedResponse(io.BytesIO):
         return super().readinto(buffer)
 
 
-@pytest.mark.parametrize("corrupt", [False, True])
-def test_receipt_and_gzip_ledgers_are_streamed_once(corrupt):
+@pytest.mark.parametrize("fault", [None, "hash", "signal_in_fill"])
+def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
+    instrument = "SIG.CFFEX" if fault == "signal_in_fill" else "T2403.CFFEX"
     payloads = {
         "tearsheet.html": b"html" * 100_000,
         "orders.csv": b"order_id\n1\n",
-        "fills.csv.gz": gzip.compress(b"ts_event\n2026-01-05T01:00:00Z\n"),
+        "fills.csv.gz": gzip.compress(f"instrument_id,ts_event\n{instrument},2026-01-05T01:00:00Z\n".encode()),
         "positions.csv.gz": gzip.compress(b"ts_closed\n2026-01-05T01:00:00Z\n"),
         "account.csv": b"account\nCFFEX\n",
         "nautilus_receipt.json": b"{}",
@@ -34,7 +35,7 @@ def test_receipt_and_gzip_ledgers_are_streamed_once(corrupt):
         {"name": name, "sha256": digest}
         for name, digest in hashes.items() if name != "nautilus_receipt.json"
     ]}}
-    if corrupt:
+    if fault == "hash":
         payloads["tearsheet.html"] += b"changed"
     by_hash = {stored: payloads[name] for name, stored in attachments.items()}
     seen = set()
@@ -48,9 +49,11 @@ def test_receipt_and_gzip_ledgers_are_streamed_once(corrupt):
         "expected_live_positions": 0,
         "minimum_fill_ns": pd.Timestamp("2026-01-05T01:00:00Z").value,
         "receipt_sha256": hashes["nautilus_receipt.json"],
+        "allowed_fill_instruments": {"T2403.CFFEX"},
     }
-    if corrupt:
-        with pytest.raises(AssertionError, match="tearsheet.html content hash changed"):
+    if fault:
+        expected = "tearsheet.html content hash changed" if fault == "hash" else "outside the frozen listed-contract"
+        with pytest.raises(AssertionError, match=expected):
             verify_report_attachments(attachments, result, open_attachment, **kwargs)
     else:
         assert verify_report_attachments(attachments, result, open_attachment, **kwargs) == 1

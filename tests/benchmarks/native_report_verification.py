@@ -34,6 +34,7 @@ class _HashingReader(io.RawIOBase):
 def verify_report_attachments(
     attachments, result, open_attachment, *, receipt_sha256,
     expected_live_positions=None, minimum_fill_ns=None, strictly_after_ns=None,
+    allowed_fill_instruments=None,
 ):
     import pandas as pd
 
@@ -65,13 +66,25 @@ def verify_report_attachments(
                     assert closed > 0, "target changes must close native HEDGING positions"
                     assert opened <= expected_live_positions
                     closed_positions = closed
-                elif logical == "fills.csv" and (minimum_fill_ns is not None or strictly_after_ns is not None):
+                elif logical == "fills.csv" and (
+                    minimum_fill_ns is not None or strictly_after_ns is not None
+                    or allowed_fill_instruments is not None
+                ):
                     decoded = gzip.GzipFile(fileobj=raw) if name.endswith(".gz") else raw
+                    count = 0
                     with io.TextIOWrapper(decoded, encoding="utf-8", newline="") as text:
                         for row in csv.DictReader(text):
-                            timestamp = pd.Timestamp(row["ts_event"]).value
-                            assert minimum_fill_ns is None or timestamp >= minimum_fill_ns
-                            assert strictly_after_ns is None or timestamp > strictly_after_ns
+                            count += 1
+                            if allowed_fill_instruments is not None:
+                                assert row.get("instrument_id") in allowed_fill_instruments, (
+                                    "fill instrument is outside the frozen listed-contract routes"
+                                )
+                            if minimum_fill_ns is not None or strictly_after_ns is not None:
+                                timestamp = pd.Timestamp(row["ts_event"]).value
+                                assert minimum_fill_ns is None or timestamp >= minimum_fill_ns
+                                assert strictly_after_ns is None or timestamp > strictly_after_ns
+                    if allowed_fill_instruments is not None:
+                        assert count > 0, "routed T/TL acceptance requires at least one fill"
                 else:
                     for _ in iter(lambda: raw.read(READ_BYTES), b""):
                         pass
