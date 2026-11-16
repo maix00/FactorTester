@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -16,7 +17,17 @@ def lower_alpha_host_expression(
     expression: "FactorExpr", ctx: EvaluateContext | None = None, *,
     preserve_adjustments: bool = False,
 ) -> "FactorExpr | None":
-    """Lower fixed host scope wrappers throughout an Alpha-compatible graph."""
+    """Lower one host expression in the given execution context."""
+    return lower_alpha_host_expressions(
+        (expression,), ctx, preserve_adjustments=preserve_adjustments,
+    )[0]
+
+
+def lower_alpha_host_expressions(
+    expressions: Sequence[FactorExpr], ctx: EvaluateContext | None = None, *,
+    preserve_adjustments: bool = False,
+) -> tuple[FactorExpr | None, ...]:
+    """Lower host scope wrappers once per node shared by these roots."""
     from alpha.factor import FactorExpr as AlphaFactorExpr
     from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
     from alpha.factor import ConstExpr as AlphaConstExpr, ShiftOp as AlphaShiftOp
@@ -513,4 +524,4 @@ def lower_alpha_host_expression(
         memo[identity] = result
         return result
 
-    return lower(expression)
+    return tuple(lower(expression) for expression in expressions)

@@ -15,7 +15,7 @@ from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.adapters.alpha.refs import ColumnRef, ConstExpr
 from tools.factors.adapters.alpha.planning import (
     alpha_batch_plan_context, alpha_batch_plan_eligible,
-    lower_alpha_host_expression,
+    lower_alpha_host_expression, lower_alpha_host_expressions,
 )
 
 
@@ -41,9 +41,7 @@ def evaluate_alpha_batch_plan(expressions: list[FactorExpr], ctx: EvaluateContex
         )
     if not expressions or any(isinstance(e, (ConstExpr, AlphaConstExpr)) for e in expressions):
         return None
-    alpha_expressions = [
-        lower_alpha_host_expression(expression, ctx) for expression in expressions
-    ]
+    alpha_expressions = lower_alpha_host_expressions(expressions, ctx)
     if all(
         expression is not None and alpha_batch_plan_eligible(expression)
         for expression in alpha_expressions
@@ -65,11 +63,11 @@ def try_evaluate_alpha_batch_plan(expression: FactorExpr, ctx: EvaluateContext) 
 
 
 def alpha_plan_identity(expressions: list[FactorExpr]) -> tuple[tuple, ...]:
-    from tools.factors.adapters.alpha.planning import lower_alpha_host_expression
     alpha_expressions = tuple(
-        lowered if (lowered := lower_alpha_host_expression(expression)) is not None
-        else expression
-        for expression in expressions
+        lowered if lowered is not None else expression
+        for expression, lowered in zip(
+            expressions, lower_alpha_host_expressions(expressions), strict=True,
+        )
     )
     return tuple(node._structural_key() for node in _walk(alpha_expressions))
 

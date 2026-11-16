@@ -34,7 +34,7 @@ def _compile_frozen_roots(
     from alpha.factor.compiler import native_bar_field
     from alpha.factor.compiler.spec import to_plan_spec
     from tools.factors.adapters.alpha.expression import EvaluateContext
-    from tools.factors.adapters.alpha.planning import lower_alpha_host_expression
+    from tools.factors.adapters.alpha.planning import lower_alpha_host_expressions
 
     roots = list(expressions.values())
     if not roots or any(not isinstance(expression, FactorExpr) for expression in roots):
@@ -43,10 +43,7 @@ def _compile_frozen_roots(
         products=tuple(products), freq=source_freq, panel_timeline=calendar,
         execution_mode="incremental",
     )
-    vendor_roots = [
-        lower_alpha_host_expression(root, context, preserve_adjustments=True)
-        for root in roots
-    ]
+    vendor_roots = lower_alpha_host_expressions(roots, context, preserve_adjustments=True)
     if any(root is None for root in vendor_roots):
         raise ValueError("Nautilus factor inputs cannot be bound to the frozen source grid")
     spec = to_plan_spec(

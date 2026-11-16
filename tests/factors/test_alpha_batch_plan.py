@@ -68,6 +68,20 @@ def test_shared_plan_executes_multiple_factors_and_cse_once(monkeypatch):
     assert calls == 1
 
 
+def test_lowering_reuses_one_native_node_across_roots():
+    from alpha.factor.operators.rolling import RollingOp
+    from tools.factors.adapters.alpha.planning.lowering import lower_alpha_host_expressions
+
+    shared = ColumnRef(DataColumn.CLOSE).rolling(2).semantics(min_periods=1).mean()
+    roots = (shared + 1, shared + 2, shared)
+    first, second, direct = lower_alpha_host_expressions(roots)
+    assert isinstance(direct, RollingOp)
+    assert direct is not shared
+    assert first.operands[0] is direct
+    assert second.operands[0] is direct
+    assert lower_alpha_host_expressions((shared,))[0] is not direct
+
+
 def test_valid_batch_plan_skips_diagnostic_replanning(monkeypatch):
     from tools.factors.adapters.alpha.planning import batch
 
