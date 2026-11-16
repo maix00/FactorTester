@@ -42,7 +42,6 @@ def _load_builtin_adapters() -> None:
     if _ADAPTERS:
         return
     from . import (  # noqa: F401
-        backtest_strategy_analysis,
         custom_python_analysis,
         report_output_generation,
     )

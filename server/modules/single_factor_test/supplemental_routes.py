@@ -50,6 +50,12 @@ def _supplemental_payload(job) -> dict:
 
 
 def _recoverable(job) -> bool:
+    from server.jobs.supplemental.registry import adapter
+
+    try:
+        adapter(job.supplemental_kind)
+    except ValueError:
+        return False
     if job.supplemental_kind != "custom_python_analysis":
         return True
     name = str(_supplemental_payload(job).get("source_artifact_name") or "")

@@ -20,11 +20,12 @@ def test_supplemental_adapters_are_owned_by_job_domain():
     from server.jobs.supplemental.registry import adapter
 
     for kind in (
-        "backtest_strategy_analysis",
         "custom_python_analysis",
         "report_output_generation",
     ):
         assert adapter(kind).kind == kind
+    with pytest.raises(ValueError, match="unsupported supplemental kind"):
+        adapter("backtest_strategy_analysis")
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module(
             "server.modules.single_factor_test.supplemental.backtest_strategy_analysis"
@@ -108,19 +109,19 @@ def _parent(repository: JobRepository, root) -> None:
 
 
 def test_supplemental_routes_create_single_flight_and_page(client):
-    request = {
-        "kind": "backtest_strategy_analysis",
-        "params": {"analysis_tab": "overview", "strategy_id": "strategy-1"},
-    }
-    created = client.post("/api/jobs/parent-1/supplementals", json=request)
-    duplicate = client.post("/api/jobs/parent-1/supplementals", json={
-        "kind": "backtest_strategy_analysis",
-        "params": {"analysis_tab": "rolling", "strategy_id": "strategy-1"},
-    })
-    listed = client.get(
-        "/api/jobs/parent-1/supplementals",
-        query_string={"search": "backtest_strategy", "limit": 10},
-    )
+    repository = JobRepository()
+    repository.create(JobRecord(
+        job_id="ic-parent", run_id="ic-run", owner="alice",
+        owner_issuer=ISSUER, owner_subject="alice-id", workspace_id="workspace-1",
+        kind="ic", status=JobStatus.RUNNING, deployment_id="test",
+        job_spec={"run_spec": {"schema_version": 1}},
+    ))
+    repository.transition("ic-parent", JobStatus.SUCCEEDED, result_summary={"success": True})
+    path = "/api/jobs/ic-parent/supplementals"
+    request = {"kind": "report_output_generation", "params": {"output_requests": ["ic_series"]}}
+    created = client.post(path, json=request)
+    duplicate = client.post(path, json=request)
+    listed = client.get(path, query_string={"search": "report_output", "limit": 10})
 
     assert created.status_code == 201, created.get_json()
     assert duplicate.status_code == 202
@@ -128,7 +129,49 @@ def test_supplemental_routes_create_single_flight_and_page(client):
     assert duplicate.get_json()["job"]["job_id"] == created.get_json()["job"]["job_id"]
     payload = listed.get_json()
     assert payload["total"] == 1
-    assert payload["jobs"][0]["supplemental_kind"] == "backtest_strategy_analysis"
+    assert payload["jobs"][0]["supplemental_kind"] == "report_output_generation"
+
+
+def test_retired_strategy_analysis_preserves_saved_results(client):
+    repository = JobRepository()
+    repository.create(JobRecord(
+        job_id="saved-analysis", run_id="run-1", owner="alice",
+        owner_issuer=ISSUER, owner_subject="alice-id", workspace_id="workspace-1",
+        kind="backtest", status=JobStatus.RUNNING, deployment_id="test",
+        job_role="supplemental", parent_job_id="parent-1",
+        supplemental_kind="backtest_strategy_analysis",
+        supplemental_identity="saved-strategy-identity",
+        job_spec={"supplemental_payload": {"analysis_tab": "overview", "strategy_id": "strategy-1"}},
+    ))
+    artifact_name = "strategy-analysis--strategy-strategy-1--overview"
+    repository.transition("saved-analysis", JobStatus.SUCCEEDED, result_summary={"artifact_name": artifact_name})
+    from server.jobs.artifacts import artifact_root, load_json_artifact
+
+    report = {"summary": {"Total Return": 0.01}}
+    raw = orjson.dumps(report)
+    relative = "parent-1/saved-strategy-overview.json"
+    (artifact_root() / relative).write_bytes(raw)
+    repository.record_derived_artifact(
+        job_id="parent-1", name=artifact_name, relative_path=relative,
+        content_type="application/json", content_hash=hashlib.sha256(raw).hexdigest(),
+        size_bytes=len(raw),
+    )
+    path = "/api/jobs/parent-1/supplementals"
+    saved = client.get(path + "/saved-analysis")
+    assert saved.status_code == 200, saved.get_json()
+    assert saved.get_json()["result_summary"]["artifact_name"] == (
+        "strategy-analysis--strategy-strategy-1--overview"
+    )
+    assert saved.get_json()["recoverable"] is False
+    assert client.get(path).get_json()["total"] == 1
+    artifacts = client.get("/api/jobs/parent-1/artifacts").get_json()["artifacts"]
+    stored, = (item for item in artifacts if item["name"] == artifact_name)
+    assert load_json_artifact(relative, stored["content_hash"]) == report
+    response = client.post(path, json={
+        "kind": "backtest_strategy_analysis", "params": {"strategy_id": "strategy-1"},
+    })
+    assert response.status_code == 400
+    assert client.get(path).get_json()["total"] == 1
 
 
 def test_visitor_cannot_submit_supplemental(client):
@@ -153,11 +196,7 @@ def test_report_output_supplemental_reports_missing_retained_sources(client):
     assert "group_execution" in response.get_json()["error"]
 
 
-@pytest.mark.parametrize(("kind", "params"), [
-    ("report_output_generation", {"output_requests": ["equity_curve"]}),
-    ("backtest_strategy_analysis", {"strategy_id": "strategy-1"}),
-])
-def test_native_backtest_does_not_enqueue_historical_report_builders(client, kind, params):
+def test_native_backtest_does_not_enqueue_historical_report_builders(client):
     from server.services.nautilus_bridge.job_executor import NAUTILUS_BACKTEST_RUNNER_PATH
     from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION
 
@@ -179,7 +218,7 @@ def test_native_backtest_does_not_enqueue_historical_report_builders(client, kin
     repository.transition(parent.job_id, JobStatus.SUCCEEDED, result_summary={"success": True})
 
     response = client.post(f"/api/jobs/{parent.job_id}/supplementals", json={
-        "kind": kind, "params": params,
+        "kind": "report_output_generation", "params": {"output_requests": ["equity_curve"]},
     })
 
     assert response.status_code == 400, response.get_json()
