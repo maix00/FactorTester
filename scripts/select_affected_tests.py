@@ -302,10 +302,24 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_bridge_reports.py",
     ),
     "server/jobs/report_outputs/grouped_research/projection.py": (
-        "tests/server/report_outputs/test_event_execution_projection.py",
+        "tests/server/test_grouped_research_package.py",
         "tests/server/test_nautilus_bridge_reports.py",
         "tests/server/test_nautilus_catalog_replay.py",
+        "tests/server/test_nautilus_strategy_family_replay.py",
         "tests/factors/test_quantile_portfolio_statistics.py",
+    ),
+    "server/jobs/report_outputs/grouped_research/__init__.py": (
+        "tests/server/test_grouped_research_package.py",
+    ),
+    "tests/server/report_outputs/test_event_execution_projection.py": (
+        "tests/server/test_nautilus_bridge_reports.py",
+        "tests/server/test_nautilus_strategy_family_replay.py",
+    ),
+    "tools/factors/tester_calc/single_factor_test/quantile_portfolio.py": (
+        "tests/factors/test_ic_semantic_diagnostics.py",
+        "tests/factors/test_quantile_portfolio_statistics.py",
+        "tests/server/test_report_outputs.py",
+        "tests/testers/ic_test/test_quantile_analysis_adapter.py",
     ),
     "server/services/nautilus_bridge/job_executor.py": (
         "tests/server/test_nautilus_job_executor.py",

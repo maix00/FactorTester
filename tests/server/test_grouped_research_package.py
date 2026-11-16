@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import importlib.util
+import pytest
 
 
-def test_retired_grouped_result_labels_are_not_a_second_report_catalog() -> None:
-    assert importlib.util.find_spec(
-        "server.jobs.report_outputs.grouped_research.metadata"
-    ) is None
-    assert importlib.util.find_spec("nautilus_trader.analysis") is not None
+def test_retired_grouped_result_writer_has_no_import_path() -> None:
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("server.jobs.report_outputs.grouped_research.projection")
+    assert importlib.util.find_spec("server.services.nautilus_bridge.reports") is not None
 
 
 def test_retired_grouped_research_planner_is_absent() -> None:

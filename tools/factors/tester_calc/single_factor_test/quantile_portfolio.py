@@ -418,12 +418,9 @@ def compare_quantile_portfolio_statistics(
 def formal_group_statistics(formal: Mapping[str, Any]) -> dict[str, Any]:
     """Normalize an event projection for metric-level quick-path comparison.
 
-    ``serialize_event_execution`` stores the formal group metrics under
-    ``serialized_execution`` when it is embedded in a Job result.  The
-    vectorized IC path deliberately does not depend on that module, so this
-    small adapter lives here and accepts either the embedded result or the
-    already-unwrapped projection.  It copies only scalar metric maps; event
-    curves, orders, fills, and audit traces are never duplicated.
+    Historical Job results can embed their group metrics under
+    ``serialized_execution``. The comparison accepts either that shape or
+    directly supplied metrics and copies only the scalar metric maps.
     """
     if not isinstance(formal, Mapping):
         return {"groups": []}
