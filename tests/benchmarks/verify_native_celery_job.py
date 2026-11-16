@@ -150,7 +150,22 @@ def main():
     parser.add_argument('--frozen-factors-file',type=Path,help='use actual frozen nested family records instead of the probe')
     parser.add_argument('--complex-match',action='store_true',help='exercise nested SignalAlign/Where and partitioned Rust search')
     parser.add_argument('--family-mode',choices=['mixed','group','threshold'],default='mixed')
-    args=parser.parse_args();args.root.mkdir(parents=True,exist_ok=False)
+    parser.add_argument("--cgroup-memory-mib", type=int, help="verify a Linux v2 cgroup hard limit")
+    parser.add_argument("--timeout-seconds", type=int, default=300)
+    args = parser.parse_args()
+    if args.timeout_seconds <= 0:
+        parser.error("--timeout-seconds must be positive")
+    budget = None
+    if args.cgroup_memory_mib is not None:
+        from tests.benchmarks.native_worker_cgroup import WorkerCgroupBudget
+
+        if args.cgroup_memory_mib <= 0:
+            parser.error("--cgroup-memory-mib must be positive")
+        try:
+            budget = WorkerCgroupBudget.start(args.cgroup_memory_mib * 1024**2)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+    args.root.mkdir(parents=True, exist_ok=False)
     credentials=json.loads(args.credentials_file.read_text())
     token = base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()
 
@@ -200,22 +215,28 @@ def main():
         worker=subprocess.Popen([sys.executable,'-m','celery','-A','server.jobs.dispatch.worker_app:app','worker',
             '--pool=solo','--concurrency=1','--loglevel=INFO','--without-gossip','--without-mingle','--without-heartbeat'],env=env,stdout=log,stderr=subprocess.STDOUT)
         try:
+            if budget:
+                budget.verify_worker(worker.pid)
             message=DispatchMessage(job_id,1,deployment,record.run_spec_hash,record.job_spec_hash,8000)
             task=app.send_task(TASK_NAME,args=[message.to_dict()])
-            deadline=time.monotonic()+90
+            deadline = time.monotonic() + args.timeout_seconds
             while time.monotonic()<deadline:
                 current=repo.require(job_id)
-                raw=subprocess.check_output(['ps','-o','rss=','-p',str(worker.pid)],text=True).strip()
-                if raw:sampled_rss.append(int(raw)*1024)
                 if current.status in {JobStatus.SUCCEEDED,JobStatus.FAILED,JobStatus.CANCELLED}:break
                 if worker.poll() is not None:raise RuntimeError('worker exited; inspect isolated worker.log')
+                sample = subprocess.run(
+                    ["ps", "-o", "rss=", "-p", str(worker.pid)], capture_output=True, text=True,
+                )
+                if sample.returncode == 0 and sample.stdout.strip():
+                    sampled_rss.append(int(sample.stdout.strip()) * 1024)
                 time.sleep(.2)
+            cgroup_memory = budget.verify() if budget else None
             if args.expect_warmup_failure:
                 assert current.status is JobStatus.FAILED and 'warmup' in str(current.error)
                 assert not (current.result_summary or {}).get('report_ref')
                 receipt={'status':current.status.value,'expected_failure':'insufficient_warmup',
                     'job_id':job_id,'error':current.error,'seconds':time.perf_counter()-started,
-                    'signal_ref':frozen['ref'],'no_formal_report':True}
+                    'signal_ref':frozen['ref'],'no_formal_report':True, 'cgroup_memory':cgroup_memory}
                 (args.root/'receipt.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt));return
             if current.status is not JobStatus.SUCCEEDED:raise AssertionError(f'Job {current.status}: {current.error}')
             result=current.result_summary
@@ -256,13 +277,15 @@ def main():
             )
             receipt={'data_start_utc':pd.Timestamp(min(x['first_available_ns'] for x in receipts),tz='UTC').isoformat(),'data_end_utc':pd.Timestamp(max(x['last_available_ns'] for x in receipts),tz='UTC').isoformat(),'signal_ref':frozen['ref'],'signal_alias':frozen['alias'],'complex_match':args.complex_match,'family_mode':args.family_mode,'job_id':job_id,'task_id':task.id,'status':current.status.value,'seconds':time.perf_counter()-started,
                 'sampled_worker_rss_max_bytes':max(sampled_rss,default=0),'worker_pid':worker.pid,'terminal_worker_pid':current.worker_pid,'result':result,
-                'closed_positions':closed_positions,'couchdb_database':database,'verified_attachments':sorted(report['attachments']),
+                'closed_positions':closed_positions,'cgroup_memory':cgroup_memory,'couchdb_database':database,'verified_attachments':sorted(report['attachments']),
                 'limits':'local isolated execution of frozen plan; authoring/planning HTTP and production deployment not covered'}
             (args.root/'receipt.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt))
         finally:
             worker.terminate()
             try:worker.wait(timeout=15)
             except subprocess.TimeoutExpired:worker.kill();worker.wait()
+            if budget:
+                (args.root / "cgroup-memory.json").write_text(json.dumps(budget.receipt(), indent=2))
             # Only this invocation's unique queue; keep Job DB/report receipts for inspection.
             app.amqp.queues.select([app.conf.task_default_queue])
             with app.connection_for_write() as connection:
