@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from types import SimpleNamespace
 
 
 from server.jobs.artifacts import resolve_artifact_path
@@ -110,3 +111,43 @@ def test_real_strategy_replay_runs_through_dispatch_worker(tmp_path, monkeypatch
         assert artifact["content_hash"] == item["sha256"]
         with resolve_artifact_path(artifact["relative_path"]).open("rb") as handle:
             assert hashlib.file_digest(handle, "sha256").hexdigest() == item["sha256"]
+
+
+def test_existing_bound_job_stages_the_frozen_product_instead_of_node_catalog(tmp_path, monkeypatch):
+    from server.services.nautilus_bridge.job_executor import _StrategyRunner
+
+    product = "Product/Futures/ContinuousSeries/_products/T.CFE::primary_raw"
+    run_spec = {"configuration": {
+        "shared": {"product_selections": {"scope": {"paths": [product]}}},
+        "analyses": {"backtest": {"groups": [{"id": "strategy", "product_scope_ref": "scope"}]}},
+    }}
+    binding = {"target": {"manager_id": "manager", "node_id": "node"}, "inputs": [{"ref": "frozen"}]}
+    record = SimpleNamespace(
+        job_id="old-plan", attempt=2, owner="owner",
+        job_spec={"execution_binding": binding, "run_spec": run_spec},
+        execution_plan={"resolved": {
+            "catalog_inputs": {"T": {"catalog_dir": "/outside/catalog-root"}},
+            "catalog_staging": [{"role": "execution", "paths": ["/obsolete"]}],
+        }},
+    )
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path))
+    captured = []
+
+    def replay(*, plan, **kwargs):
+        captured.append(plan)
+        return {"bars": 1}
+
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.replay.run_spec.run_strategy_family_run_spec", replay,
+    )
+    results = []
+    _StrategyRunner(record, SimpleNamespace(repository=object()))(
+        {}, SimpleNamespace(emit_result=results.append), None,
+    )
+    assert results == [{"bars": 1}]
+    plan, = captured
+    assert "catalog_inputs" not in plan
+    assert plan["execution_binding"] == binding
+    assert [(item["role"], item["paths"]) for item in plan["catalog_staging"]] == [
+        ("signal", [product]), ("execution", [product]),
+    ]

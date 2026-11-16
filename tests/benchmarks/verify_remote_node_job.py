@@ -97,20 +97,36 @@ def main():
     bundle=next(bundle for bundle in installed_bundles() if bundle.bundle_id=='Local')
     installation=BundleInstallation(manager,node,'local-fixture','Local',bundle.version,bundle_content_fingerprint(bundle),'platform')
     target=ServiceDeployment(manager,node,'native-backtest','candidate-v1',('backtest',))
-    offers=[];requirements=[];catalogs={}
+    coverage = {}
     for item in old_plan['catalog_inputs'].values():
-        receipt=json.loads((Path(item['catalog_dir'])/'factor_tester_catalog_receipt.json').read_text())
-        uid=item['contract_uid'];catalogs[uid]=item
-        req=BarRequirement(uid,'1-MINUTE-LAST-EXTERNAL','raw','interval-end-available-at-close',('open','high','low','close','volume'),receipt['first_available_ns'],receipt['last_available_ns'])
-        requirements.append(req)
-        offers.append(BarOffer(installation,'LocalCNFuturesContractMIN1',uid,req.bar_spec,req.price_basis,req.time_semantics,req.fields,req.start_ns,req.end_ns,True))
+        receipt = json.loads((Path(item['catalog_dir']) / 'factor_tester_catalog_receipt.json').read_text())
+        venue, kind, root_symbol, _ = item['contract_uid'].split('|')
+        if (venue, kind) != ("CFFEX", "F") or root_symbol not in {"T", "TL"}:
+            raise ValueError("the remote T/TL acceptance fixture must contain listed Treasury futures")
+        product = f"Product/Futures/ContinuousSeries/_products/{root_symbol}.CFE::primary_raw"
+        first, last = int(receipt["first_available_ns"]), int(receipt["last_available_ns"])
+        previous = coverage.get(product, (first, last))
+        coverage[product] = min(first, previous[0]), max(last, previous[1])
+
+    requirements = [
+        BarRequirement(
+            product, "1-MINUTE-LAST-EXTERNAL", "raw", "interval-end-available-at-close",
+            ("open", "high", "low", "close", "volume"), start, end,
+        )
+        for product, (start, end) in sorted(coverage.items())
+    ]
+    offers = [
+        BarOffer(
+            installation, "LocalCNFuturesContractMIN1", req.product_ref, req.bar_spec,
+            req.price_basis, req.time_semantics, req.fields, req.start_ns, req.end_ns, True,
+        )
+        for req in requirements
+    ]
     from tests.nautilus_source_fixture import resolved_contract_minute_source
     adapter=resolved_contract_minute_source().adapter
     runtime={key:getattr(adapter,key) for key in ('member_key','adapter_id','frequency','instrument_scope','clock_policy')}
     descriptor={'target':asdict(target),'service_port':8000,'offers':[asdict(x) for x in offers],
-        'runtime_adapters':{x.source_ref:runtime for x in offers},
-        # Staged source fixture is node-local only; never sent at registration.
-        'catalog_inputs':catalogs}
+        'runtime_adapters':{x.source_ref:runtime for x in offers}}
     descriptor_path=args.root/'node-descriptor.json';descriptor_path.write_text(json.dumps(descriptor))
     remote=RemoteJobRepository(client,descriptor);route=remote.register()
     service=ExecutionNodeService(repo,manager_id=manager)
@@ -135,8 +151,11 @@ def main():
         contract.update(scope_refs(contract))
         settings=contract['settings']
     settings['product_scope_refs']=[scope]
-    run_spec['configuration']['shared']['product_selections']={scope:{'paths':list(catalogs)}}
+    run_spec['configuration']['shared']['product_selections']={scope:{'paths':[req.product_ref for req in requirements]}}
     families=copy.deepcopy(old_plan['strategy_families'])
+    for family in families:
+        family.pop("products", None)
+        family["product_scope_ref"] = scope
     backtest['groups']=[{'id':family['strategy_id'],'product_path_selection_id':scope} for family in families]
     specs=[{**family,'template_kind':family['kind']} for family in families]
     if args.saved_plan:

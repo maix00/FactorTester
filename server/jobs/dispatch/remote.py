@@ -63,13 +63,6 @@ class RemoteJobRepository:
         return record_from_wire(self._rpc("terminal", job_id, target=JobStatus(target).value, **kwargs)["record"])
 
     def set_execution_plan(self, job_id, **kwargs):
-        catalogs = self.descriptor.get("catalog_inputs")
-        if catalogs:
-            record = self.load(job_id)
-            required = {item["product_ref"] for item in record.job_spec["run_spec"]["data_requirements"]}
-            if not required.issubset(catalogs):
-                raise ValueError("node-local catalog installation lacks requested products")
-            kwargs["plan"]["catalog_inputs"] = {key: catalogs[key] for key in sorted(required)}
         return record_from_wire(self._rpc("plan", job_id, **kwargs)["record"])
 
     def set_report_ref(self, job_id, report_ref):

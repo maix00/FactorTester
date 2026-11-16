@@ -115,6 +115,12 @@ class _StrategyRunner:
 
         frozen_plan = self.record.execution_plan or {}
         plan = {**frozen_plan, **(frozen_plan.get("resolved") or {})}
+        binding = self.record.job_spec.get("execution_binding") or {}
+        if binding.get("inputs"):
+            # Older node descriptors could persist a raw catalog mapping.
+            # Replay installed inputs from the immutable Manager binding.
+            plan.pop("catalog_inputs", None)
+            plan["execution_binding"] = binding
         root = Path(os.environ.get("FACTORTESTER_NAUTILUS_CATALOG_ROOT", "/data")).resolve()
         for value in (plan.get("catalog_inputs") or {}).values():
             folder = Path(str(value.get("catalog_dir") or "")).resolve()
@@ -130,8 +136,12 @@ class _StrategyRunner:
         )
         output.parent.mkdir(parents=True, exist_ok=True)
         try:
+            if binding.get("inputs"):
+                from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
+
+                plan["catalog_staging"] = catalog_staging_requests(self.record.job_spec["run_spec"])
             target = (
-                (self.record.job_spec.get("execution_binding") or {}).get("target")
+                binding.get("target")
                 or (plan.get("execution_binding") or {}).get("target")
                 or {}
             )

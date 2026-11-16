@@ -190,6 +190,12 @@ class ExecutionNodeService:
             plan = args["plan"]
             if not isinstance(plan, dict):
                 raise ValueError("plan must be an object")
+            resolved = plan.get("resolved")
+            if record.kind == "backtest" and (
+                "catalog_inputs" in plan
+                or (isinstance(resolved, dict) and "catalog_inputs" in resolved)
+            ):
+                raise ValueError("remote backtests stage catalogs from frozen Bundle inputs")
             plan["execution_binding"] = record.job_spec["execution_binding"]
             plan["run_spec"] = record.job_spec["run_spec"]
             plan["execution"] = record.job_spec.get("execution_selection") or {"mode":"manual","target":record.job_spec["execution_binding"]["target"]}

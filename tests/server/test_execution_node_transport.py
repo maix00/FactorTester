@@ -94,6 +94,32 @@ def test_signed_job_plan_claim_progress_and_terminal_share_one_authority(transpo
     assert not hasattr(remote, "db_path")
 
 
+def test_remote_plan_uses_frozen_sources_and_cannot_store_catalog_paths(transport):
+    repo, remote, _, binding, _ = transport
+    _job(repo, binding)
+    remote.attempts["node-test"] = 1
+    local_catalogs = {"T.CFE": {"catalog_dir": "/fixture/not-a-frozen-source"}}
+    for injected in ({"catalog_inputs": local_catalogs},
+                     {"resolved": {"catalog_inputs": local_catalogs}}):
+        with pytest.raises(urllib.error.HTTPError) as denied:
+            remote.set_execution_plan(
+                "node-test", plan={"kind": "nautilus_strategy_family", **injected},
+                notices=[], requires_confirmation=False,
+            )
+        assert denied.value.code == 409
+        assert b"stage catalogs from frozen Bundle inputs" in denied.value.read()
+        assert repo.require("node-test").status is JobStatus.PLANNING
+
+    remote.descriptor["catalog_inputs"] = local_catalogs
+    saved = remote.set_execution_plan(
+        "node-test", plan={"kind": "nautilus_strategy_family"},
+        notices=[], requires_confirmation=False,
+    )
+    assert "catalog_inputs" not in saved.execution_plan
+    assert saved.execution_plan["execution_binding"] == saved.job_spec["execution_binding"]
+    assert canonical_hash(saved.execution_plan["execution_binding"]) == canonical_hash(binding)
+
+
 def test_wrong_node_and_other_manager_are_rejected_before_job_access(transport, tmp_path):
     repo, remote, service, binding, _ = transport
     _job(repo, binding)
