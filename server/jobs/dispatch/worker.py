@@ -79,7 +79,7 @@ class DispatchWorker:
         owner = worker_id or f"{socket.gethostname()}:{pid}:{uuid.uuid4().hex[:12]}"
         if hasattr(self.repository, "validate_local_binding"):
             pending = self.repository.load(message.job_id)
-            if pending is None or (pending.deployment_id, pending.service_port, pending.run_spec_hash, pending.job_spec_hash) != (message.deployment_id, message.service_port, message.run_spec_hash, message.job_spec_hash):
+            if pending is None or not message.matches(pending):
                 return {"status": "invalid_dispatch", "job_id": message.job_id}
         record = self.repository.claim_attempt(
             message.job_id, message.attempt, worker_pid=pid, worker_id=owner,

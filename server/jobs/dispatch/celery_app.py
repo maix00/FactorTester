@@ -149,6 +149,8 @@ def execute_plan_payload(
     record = repo.load(message.job_id)
     if record is None or record.attempt != message.attempt:
         return {"status": "stale", "job_id": message.job_id}
+    if not message.matches(record):
+        return {"status": "invalid_dispatch", "job_id": message.job_id}
     if record.status is not JobStatus.PLANNING:
         return {"status": "duplicate", "job_id": message.job_id}
     if planner is None:

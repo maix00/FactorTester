@@ -36,13 +36,7 @@ class ProcessRunnerExecutor:
             })
         if context.cancel_requested():
             return ExecutionOutcome({}, cancelled=True)
-        if (
-            (record.job_id, record.attempt) != message.identity
-            or record.deployment_id != message.deployment_id
-            or record.service_port != message.service_port
-            or record.run_spec_hash != message.run_spec_hash
-            or record.job_spec_hash != message.job_spec_hash
-        ):
+        if not message.matches(record):
             return ExecutionOutcome({}, error={
                 "code": "dispatch_identity_mismatch",
                 "message": "dispatch does not match the frozen JobAttempt",

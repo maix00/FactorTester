@@ -9,7 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import re
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
+
+if TYPE_CHECKING:
+    from server.jobs.models import JobRecord
 
 SCHEMA_VERSION = 2
 RESEARCH_PROCESS_RUNNER_PATHS = {
@@ -76,6 +79,15 @@ class DispatchMessage:
     @property
     def identity(self) -> tuple[str, int]:
         return self.job_id, self.attempt
+
+    def matches(self, record: JobRecord) -> bool:
+        return (
+            self.identity == (record.job_id, record.attempt)
+            and self.deployment_id == record.deployment_id
+            and self.service_port == record.service_port
+            and self.run_spec_hash == record.run_spec_hash
+            and self.job_spec_hash == record.job_spec_hash
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
