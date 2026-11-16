@@ -20,7 +20,6 @@ import urllib.request
 import urllib.parse
 import uuid
 
-import orjson
 
 
 def localhost(url):
@@ -29,35 +28,7 @@ def localhost(url):
     return url
 
 
-def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--manifest',type=Path,required=True)
-    parser.add_argument('--root',type=Path,required=True)
-    parser.add_argument('--broker',type=localhost,required=True)
-    parser.add_argument('--couch-url',type=localhost,required=True)
-    parser.add_argument('--credentials-file',type=Path,required=True)
-    parser.add_argument('--expect-warmup-failure',action='store_true',help='verify insufficient history fails before producing reports')
-    parser.add_argument('--trading-start',help='formal start; earlier catalog Bars are warmup only')
-    parser.add_argument('--diagnostic-only',action='store_true',help='explicitly disable warmup; no formal performance')
-    parser.add_argument('--frozen-factors-file',type=Path,help='use actual frozen nested family records instead of the probe')
-    parser.add_argument('--complex-match',action='store_true',help='exercise nested SignalAlign/Where and partitioned Rust search')
-    parser.add_argument('--family-mode',choices=['mixed','group','threshold'],default='mixed')
-    args=parser.parse_args();args.root.mkdir(parents=True,exist_ok=False)
-    credentials=json.loads(args.credentials_file.read_text())
-    def request(method,path,data=None):
-        token=base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()
-        request=urllib.request.Request(args.couch_url.rstrip('/')+path,data=data,method=method,headers={'Authorization':'Basic '+token})
-        with urllib.request.urlopen(request,timeout=10) as response:return json.loads(response.read())
-    deployment='acceptance-'+uuid.uuid4().hex[:12];database=deployment.replace('-','_')
-    request('PUT','/'+database)
-    env={k:v for k,v in os.environ.items() if not k.startswith(('FACTORTESTER_','TRADERESEARCH_','GTHT_JOB_'))}
-    env.update(FACTORTESTER_BROKER_URL=args.broker,FACTORTESTER_JOB_QUEUE='tr.acceptance',
-        FACTORTESTER_DEPLOYMENT_ID=deployment,FACTORTESTER_SERVICE_PORT='8000',
-        FACTORTESTER_JOB_DB=str((args.root/'jobs.sqlite').resolve()),
-        FACTORTESTER_NAUTILUS_CATALOG_ROOT=str(args.manifest.parent.resolve()),
-        GTHT_JOB_ARTIFACT_ROOT=str((args.root/'artifacts').resolve()),
-        FACTORTESTER_COUCHDB_URL=args.couch_url,FACTORTESTER_COUCHDB_DB=database,
-        FACTORTESTER_COUCHDB_USER=credentials['username'],FACTORTESTER_COUCHDB_PASSWORD=credentials['password'])
+def build_strategy_job(args, deployment):
     # Resolve the actual embedded family, not a substituted expression/executor.
     from tests.server.test_factor_param_resolver import _frozen_probe
     source='''from tools.factors import FactorFamily
@@ -87,25 +58,121 @@ class VersionProbe(FactorFamily):
         catalogs[item['product']]={'catalog_dir':str(folder),'contract_uid':receipt['contract_uid']}
     from tests.server.test_nautilus_bridge_config import _minimal_frozen
     from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
+    from server.services.nautilus_bridge.version import NAUTILUS_BACKTEST_CONTRACT_VERSION
+    from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION
     import pandas as pd
-    ids=['Group-1','Group-2'] if args.family_mode=='group' else ['Threshold-1'] if args.family_mode=='threshold' else ['Group-1','Group-2','Threshold-1']
-    settings=_minimal_frozen(instrument_execution_policy=freeze_instrument_execution_policy(preset='basic').manifest(),
-        start_utc=args.trading_start or pd.Timestamp(min(x['first_available_ns'] for x in receipts),tz='UTC').isoformat(),
-        factor_warmup={'mode':'disabled','diagnostic_only':True} if args.diagnostic_only else {'mode':'auto'},
-        end_utc=pd.Timestamp(max(x['last_available_ns'] for x in receipts),tz='UTC').isoformat(),
-        venues=[dict(name='CFFEX',account_type='MARGIN',oms_type='HEDGING',starting_balances=['1000000 CNY'],base_currency='CNY')],
-        strategy_venue_bindings=[dict(strategy_id=s,venue_ids=['CFFEX'],product_scope_refs=['product-group:treasuries']) for s in ids])
-    run_spec={'run_spec_version':10,'configuration':{'shared':{'factors':factors,
-        'product_selections':{'product-group:treasuries':{'paths':[r['contract_uid'] for r in receipts]}}},
-        'analyses':{'backtest':{'execution':{'backend':'nautilus_trader','contract_version':4,
-            'nautilus_contract':{'settings':settings}}}}}}
-    families=[dict(strategy_id=f'Group-{i}',kind='cross_sectional_group',parameters=dict(split_count=2,group_index=i),
-                   factor_roles={'signal':{'ref':frozen['ref']}}) for i in (1,2)]
-    families.append(dict(strategy_id='Threshold-1',kind='threshold',parameters={'entry_threshold':1 if args.frozen_factors_file else 2 if args.complex_match else 100,'exit_threshold':0 if args.frozen_factors_file else 1 if args.complex_match else 99},factor_roles={'signal':{'ref':frozen['ref']}}))
-    families=[family for family in families if family['strategy_id'] in ids]
-    plan={'plan_version':1,'kind':'nautilus_strategy_family','strategy_families':families,
-          'catalog_inputs':catalogs,'max_input_bars':sum(int(receipt['selected_count']) for receipt in receipts)}
-    job_spec={'_owner':'alice','run_spec':run_spec}
+    ids = {
+        "group": ["Group-1", "Group-2"],
+        "threshold": ["Threshold-1"],
+        "mixed": ["Group-1", "Group-2", "Threshold-1"],
+    }[args.family_mode]
+    scope = "product-group:treasuries"
+    settings = _minimal_frozen(
+        instrument_execution_policy=freeze_instrument_execution_policy(preset="basic").manifest(),
+        start_utc=args.trading_start or pd.Timestamp(
+            min(item["first_available_ns"] for item in receipts), tz="UTC",
+        ).isoformat(),
+        end_utc=pd.Timestamp(
+            max(item["last_available_ns"] for item in receipts), tz="UTC",
+        ).isoformat(),
+        factor_warmup=(
+            {"mode": "disabled", "diagnostic_only": True}
+            if args.diagnostic_only else {"mode": "auto"}
+        ),
+        initial_capital_major="10000000",
+        venues=[{
+            "name": "CFFEX", "account_type": "MARGIN", "oms_type": "HEDGING",
+            "starting_balances": ["10000000 CNY"], "base_currency": "CNY",
+        }],
+        strategy_venue_bindings=[
+            {"strategy_id": identity, "venue_ids": ["CFFEX"], "product_scope_refs": [scope]}
+            for identity in ids
+        ],
+    )
+    run_spec = {
+        "run_spec_version": NAUTILUS_RUN_SPEC_VERSION,
+        "output_requests": [
+            "backtest_report", "backtest_orders", "backtest_fills",
+            "backtest_positions", "backtest_account",
+        ],
+        "configuration": {
+            "shared": {
+                "factors": factors,
+                "product_selections": {scope: {"paths": [
+                    item["contract_uid"] for item in receipts
+                ]}},
+            },
+            "analyses": {"backtest": {"execution": {
+                "backend": "nautilus_trader",
+                "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION,
+                "nautilus_contract": {"settings": settings},
+            }}},
+        },
+    }
+    roles = {"signal": {"ref": frozen["ref"]}}
+    families = [
+        {
+            "strategy_id": f"Group-{index}", "kind": "cross_sectional_group",
+            "parameters": {"split_count": 2, "group_index": index},
+            "factor_roles": roles,
+        }
+        for index in (1, 2)
+    ]
+    threshold = 1 if args.frozen_factors_file else 2 if args.complex_match else 100
+    families.append({
+        "strategy_id": "Threshold-1", "kind": "threshold",
+        "parameters": {"entry_threshold": threshold, "exit_threshold": threshold - 1},
+        "factor_roles": roles,
+    })
+    plan = {
+        "plan_version": 1,
+        "kind": "nautilus_strategy_family",
+        "strategy_families": [family for family in families if family["strategy_id"] in ids],
+        "run_window": {"start": settings["start_utc"], "end": settings["end_utc"]},
+        "catalog_inputs": catalogs,
+        "max_input_bars": sum(int(item["selected_count"]) for item in receipts),
+    }
+    job_spec = {
+        "_owner": "alice",
+        "run_spec": run_spec,
+        "execution_binding": {"target": {"manager_id": deployment, "node_id": deployment}},
+    }
+    return job_spec, plan, manifest, receipts, frozen, ids
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--manifest',type=Path,required=True)
+    parser.add_argument('--root',type=Path,required=True)
+    parser.add_argument('--broker',type=localhost,required=True)
+    parser.add_argument('--couch-url',type=localhost,required=True)
+    parser.add_argument('--credentials-file',type=Path,required=True)
+    parser.add_argument('--expect-warmup-failure',action='store_true',help='verify insufficient history fails before producing reports')
+    parser.add_argument('--trading-start',help='formal start; earlier catalog Bars are warmup only')
+    parser.add_argument('--diagnostic-only',action='store_true',help='explicitly disable warmup; no formal performance')
+    parser.add_argument('--frozen-factors-file',type=Path,help='use actual frozen nested family records instead of the probe')
+    parser.add_argument('--complex-match',action='store_true',help='exercise nested SignalAlign/Where and partitioned Rust search')
+    parser.add_argument('--family-mode',choices=['mixed','group','threshold'],default='mixed')
+    args=parser.parse_args();args.root.mkdir(parents=True,exist_ok=False)
+    credentials=json.loads(args.credentials_file.read_text())
+    def request(method,path,data=None):
+        token=base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()
+        request=urllib.request.Request(args.couch_url.rstrip('/')+path,data=data,method=method,headers={'Authorization':'Basic '+token})
+        with urllib.request.urlopen(request,timeout=10) as response:return json.loads(response.read())
+    deployment='acceptance-'+uuid.uuid4().hex[:12];database=deployment.replace('-','_')
+    job_spec, plan, manifest, receipts, frozen, ids = build_strategy_job(args, deployment)
+    request('PUT','/'+database)
+    env={k:v for k,v in os.environ.items() if not k.startswith(('FACTORTESTER_','TRADERESEARCH_','GTHT_JOB_','TR_'))}
+    env.update(FACTORTESTER_BROKER_URL=args.broker,FACTORTESTER_JOB_QUEUE='tr.acceptance',
+        FACTORTESTER_DEPLOYMENT_ID=deployment,FACTORTESTER_SERVICE_PORT='8000',
+        FACTORTESTER_JOB_DB=str((args.root/'jobs.sqlite').resolve()),
+        FACTORTESTER_NAUTILUS_CATALOG_ROOT=str(args.manifest.parent.resolve()),
+        GTHT_JOB_ARTIFACT_ROOT=str((args.root/'artifacts').resolve()),
+        FACTORTESTER_COUCHDB_URL=args.couch_url,FACTORTESTER_COUCHDB_DB=database,
+        FACTORTESTER_COUCHDB_USER=credentials['username'],FACTORTESTER_COUCHDB_PASSWORD=credentials['password'])
+    run_spec = job_spec["run_spec"]
+    import pandas as pd
+
     from server.jobs.models import JobRecord
     from server.jobs.states import JobStatus
     from server.jobs.repository.sqlite import JobRepository
@@ -116,10 +183,11 @@ class VersionProbe(FactorFamily):
     repo=JobRepository(env['FACTORTESTER_JOB_DB']);job_id=deployment+'-native'
     record=JobRecord(job_id=job_id,run_id=deployment+'-run',owner='alice',workspace_id=deployment,
         kind='backtest',status=JobStatus.SUBMITTED,deployment_id=deployment,service_port=8000,
+        owner_issuer='https://identity.invalid/realms/acceptance', owner_subject='alice-acceptance',
         runner_path='server.services.nautilus_bridge.job_executor:execute_nautilus_job',retention_mode='full',
         job_spec=job_spec,job_spec_hash=canonical_hash(job_spec),run_spec_hash=hash_run_spec(run_spec),
         execution_plan=plan,execution_plan_hash=canonical_hash(plan))
-    repo.create(record);repo.transition(job_id,JobStatus.PLANNING);repo.transition(job_id,JobStatus.QUEUED)
+    record=repo.create(record);repo.transition(job_id,JobStatus.PLANNING);repo.transition(job_id,JobStatus.QUEUED)
     app=create_app(broker_url=args.broker,queue='tr.acceptance',target_deployment=deployment,target_port=8000)
     started=time.perf_counter();sampled_rss=[]
     with (args.root/'worker.log').open('w') as log:

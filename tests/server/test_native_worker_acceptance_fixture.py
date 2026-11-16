@@ -1,0 +1,69 @@
+"""Exercise the frozen strategy used by the isolated real-worker verifier."""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+from server.jobs.dispatch import DispatchMessage, DispatchOutbox
+from server.jobs.dispatch.worker import DispatchWorker
+from server.jobs.models import JobRecord
+from server.jobs.repository.sqlite import JobRepository
+from server.jobs.states import JobStatus
+from server.services.nautilus_bridge.job_executor import (
+    NAUTILUS_BACKTEST_RUNNER_PATH,
+    NautilusJobExecutor,
+)
+from server.services.research_run_identity import hash_run_spec
+from tests.benchmarks.verify_native_celery_job import build_strategy_job
+from tests.nautilus_runtime import require_nautilus
+from tests.server.test_nautilus_catalog_replay import _real_catalog
+
+
+def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports(tmp_path, monkeypatch):
+    require_nautilus()
+    path = tmp_path / "manifest.json"
+    products = []
+    for code, month in (("T", "2403"), ("TL", "2406")):
+        folder = tmp_path / code
+        folder.mkdir()
+        catalog = _real_catalog(folder, code=code, month=month, count=64)
+        products.append({"product": code, "catalog_path": str(catalog.catalog_dir)})
+    path.write_text(json.dumps({"products": products}))
+    args = SimpleNamespace(
+        manifest=path, complex_match=False, frozen_factors_file=None,
+        family_mode="threshold", trading_start=None, diagnostic_only=True,
+    )
+    job_spec, plan, _, _, _, _ = build_strategy_job(args, "acceptance-unit")
+    monkeypatch.setenv("FACTORTESTER_NAUTILUS_CATALOG_ROOT", str(tmp_path))
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    monkeypatch.delenv("FACTORTESTER_COUCHDB_URL", raising=False)
+
+    repository = JobRepository(tmp_path / "jobs.sqlite")
+    record = repository.create(JobRecord(
+        job_id="acceptance-unit", run_id="acceptance-unit", owner="alice",
+        owner_issuer="https://identity.invalid/realms/acceptance",
+        owner_subject="alice-acceptance", workspace_id="acceptance-unit",
+        kind="backtest", status=JobStatus.SUBMITTED, deployment_id="acceptance-unit",
+        service_port=8000, runner_path=NAUTILUS_BACKTEST_RUNNER_PATH,
+        job_spec=job_spec, run_spec_hash=hash_run_spec(job_spec["run_spec"]),
+        execution_plan=plan,
+    ))
+    repository.transition(record.job_id, JobStatus.PLANNING)
+    repository.transition(record.job_id, JobStatus.QUEUED)
+    outbox = DispatchOutbox(repository.db_path)
+    message = outbox.get((record.job_id, record.attempt)).message
+
+    assert isinstance(message, DispatchMessage)
+    result = DispatchWorker(repository).execute(message, NautilusJobExecutor())
+    terminal = repository.require(record.job_id)
+    assert result["status"] == "succeeded", terminal.error
+    assert terminal.result_summary["bars"] == 128
+    assert terminal.result_summary["factor_actors"] == 1
+    artifacts = {
+        item["name"] for item in repository.list_artifacts(job_id=record.job_id, owner=record.owner)
+    }
+    assert artifacts == {
+        "tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv",
+        "nautilus_receipt.json",
+    }
