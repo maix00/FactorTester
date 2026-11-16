@@ -28,8 +28,8 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     evaluation_split_date=None):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
     report_format = str(report_format).strip().lower()
-    if report_format not in {"full", "execution"}:
-        raise ValueError("report_format must be 'full' or 'execution'")
+    if report_format not in {"full", "execution", "none"}:
+        raise ValueError("report_format must be 'full', 'execution', or 'none'")
     from nautilus_trader import _libnautilus as native
     attach_factor_family = native.attach_factor_family
     from nautilus_trader.backtest import BacktestEngine
@@ -433,6 +433,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             runtime.raise_if_failed();raise
         runtime.ensure_success()
         strategy_runtime_ids = dict(runtime.consumer_strategy_ids)
+        reports = None
         if report_format == "full":
             reports = export_backtest_reports(
                 engine, Path(output_dir), venue=venue,
@@ -440,7 +441,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                 evaluation_split_date=evaluation_split_date,
                 strategy_runtime_ids=strategy_runtime_ids,
             )
-        else:
+        elif report_format == "execution":
             diagnostics = {"cached_positions": engine.cache.positions_total_count()}
             reports = export_execution_reports(engine, Path(output_dir))
             reports = {**reports, **diagnostics}

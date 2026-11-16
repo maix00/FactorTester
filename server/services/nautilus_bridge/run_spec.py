@@ -177,6 +177,14 @@ def freeze_execution_contract(
                         f"可用类型：{', '.join(sorted(supported_book_types)) or '无'}",
                     )
 
+    report_enabled = settings.get("generate_backtest_report", False)
+    report_analysis: dict[str, Any] = {"enabled": report_enabled is True}
+    contract["report_analysis"] = report_analysis
+    if type(report_enabled) is bool:
+        mapped("generate_backtest_report", "按用户选择生成 Nautilus 回测报告和账本")
+    else:
+        blocked("generate_backtest_report", "生成回测报告必须是布尔值")
+
     window, window_reason = _utc_window(settings)
     if window is None:
         blocked("start_date/end_date", window_reason)
@@ -184,7 +192,9 @@ def freeze_execution_contract(
         target.update(window)
         mapped("start_date/end_date/timezone", "固定为带 UTC 偏移的回测边界")
         raw_split = settings.get("evaluation_split")
-        if raw_split not in (None, ""):
+        if raw_split not in (None, "") and report_enabled is not True:
+            fields.append({"path": "evaluation_split", "status": "not_applicable"})
+        elif raw_split not in (None, ""):
             try:
                 split = date.fromisoformat(str(raw_split))
                 if split.isoformat() != str(raw_split):
@@ -197,7 +207,7 @@ def freeze_execution_contract(
                 if not start_day <= split < end_day:
                     blocked("evaluation_split", "样本切分日必须在回测窗口内，并早于结束 UTC 日")
                 else:
-                    contract["report_analysis"] = {"evaluation_split_date": split.isoformat()}
+                    report_analysis["evaluation_split_date"] = split.isoformat()
                     mapped("evaluation_split", "按 Nautilus 的 UTC 日收益切分；切分日计入样本内")
 
     basis = str(settings.get("execution_price_basis") or "open").strip().lower()

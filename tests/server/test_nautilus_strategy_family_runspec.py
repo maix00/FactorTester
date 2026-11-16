@@ -19,13 +19,14 @@ def _semantic_fills(path):
         ]
 
 
-@pytest.mark.parametrize(("stage_inputs", "fail_report"), [
-    pytest.param(False, False, id="reuse"),
-    pytest.param(True, False, id="stage"),
-    pytest.param(True, True, id="report-error"),
+@pytest.mark.parametrize(("stage_inputs", "fail_report", "report_enabled"), [
+    pytest.param(False, False, True, id="reuse"),
+    pytest.param(True, False, True, id="stage"),
+    pytest.param(True, True, True, id="report-error"),
+    pytest.param(True, False, False, id="no-report"),
 ])
 def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
-    tmp_path, monkeypatch, stage_inputs, fail_report,
+    tmp_path, monkeypatch, stage_inputs, fail_report, report_enabled,
 ):
     """The formal Job path shares one factor root across Group and Threshold."""
     from server.services.nautilus_bridge.config import (
@@ -131,7 +132,10 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
             "run_spec": {"configuration": {
                 "shared": {"factors": [{"ref": factor_ref}]},
                 "analyses": {"backtest": {"execution": {
-                    "nautilus_contract": {"settings": execution_settings},
+                    "nautilus_contract": {
+                        "settings": execution_settings,
+                        **({"report_analysis": {"enabled": True}} if report_enabled else {}),
+                    },
                 }}},
             }},
         }
@@ -166,8 +170,13 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
             assert len(stage_roots) == 1 and not stage_roots[0].exists()
             return
         result = run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=output)
-        outcomes[mode] = (result, _semantic_fills(output / "fills.csv"))
-        assert (output / "nautilus_receipt.json").is_file()
+        if report_enabled:
+            outcomes[mode] = (result, _semantic_fills(output / "fills.csv"))
+            assert (output / "nautilus_receipt.json").is_file()
+        else:
+            assert result["reports"] is None
+            assert not output.exists()
+            outcomes[mode] = (result, None)
 
         assert result["factor_actors"] == 1
         assert result["factor_plan_nodes"] == 2

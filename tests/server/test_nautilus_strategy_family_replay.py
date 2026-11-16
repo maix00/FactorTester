@@ -1133,7 +1133,7 @@ def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
                         instrument_execution_policy=freeze_instrument_execution_policy(
                             preset="basic",
                         ).manifest(),
-                    )},
+                    ), "report_analysis": {"enabled": True}},
                 }}},
             }},
         }

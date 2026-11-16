@@ -458,12 +458,14 @@ def _run_strategy_family_run_spec(
             consumer['products']=list(dict.fromkeys(aliases[x] for x in selected))
     # A portable plan's node budget bounds the sum across all catalogs.
     # Do not multiply it by the number of selected products.
+    report_analysis = contract.get("report_analysis") or {}
     common=dict(inputs=inputs,output_dir=Path(output_dir),max_bars=8,
                 max_total_bars=plan.get('max_input_bars'),
                 execution_plan=execution_plan,session_calendar=plan.get('session_calendar'),
                 execution_inputs=execution_inputs,execution_routes=execution_routes,
                 term_curve_catalogs=term_curve_catalogs,
-                evaluation_split_date=(contract.get('report_analysis') or {}).get('evaluation_split_date'))
+                report_format='full' if report_analysis.get('enabled') is True else 'none',
+                evaluation_split_date=report_analysis.get('evaluation_split_date'))
     adjustment_ratio_overrides = {}
     adjustment_input_metrics = {
         "source_rows": 0, "source_bytes": 0,

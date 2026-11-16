@@ -336,12 +336,12 @@ class _StrategyRunner:
                 error_code="nautilus_strategy_failed",
             )
             return
-        report_ref = publish_native_job_report(
-            self.context.repository, self.record, output, result["reports"],
-            mode="strategy_family",
-        )
-        if report_ref:
-            result["report_ref"] = report_ref
+        if report := result.get("reports"):
+            report_ref = publish_native_job_report(
+                self.context.repository, self.record, output, report, mode="strategy_family",
+            )
+            if report_ref:
+                result["report_ref"] = report_ref
         sink.emit_result(result)
 
 
