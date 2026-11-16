@@ -384,6 +384,36 @@ def test_frozen_plan_rejects_ambiguous_legacy_contract(field, value):
         )
 
 
+@pytest.mark.parametrize("native_config", [
+    None,
+    {},
+    {"fee_model": {"type": "inherit"}},
+])
+def test_frozen_venue_never_inherits_draft_fee_or_capacity(native_config):
+    settings = _minimal_frozen(fee_mode="zero", nt_capacity_policy="bar_volume")
+    settings["venues"][0]["native_config"] = native_config
+    with pytest.raises(UnsupportedExecutionConfig, match="native_config") as error:
+        compile_frozen_execution_plan(
+            settings, feed_kind="bar",
+            adapter_capabilities=frozenset({"native_bar_open_market_orders", "daily_settlement"}),
+        )
+    assert error.value.field.endswith(
+        ".native_config" if native_config is None else ".native_config.fee_model",
+    )
+
+
+def test_frozen_native_venue_takes_precedence_over_historical_global_fields():
+    capabilities = frozenset({"native_bar_open_market_orders", "daily_settlement"})
+    explicit = _minimal_frozen(fee_model={"type": "per_contract", "commission": "3.5 CNY"})
+    duplicate_globals = {
+        **explicit, "fee_mode": "zero", "nt_capacity_policy": "bar_volume",
+        "nt_price_protection_points": 10,
+    }
+    canonical = compile_frozen_execution_plan(explicit, feed_kind="bar", adapter_capabilities=capabilities)
+    replay = compile_frozen_execution_plan(duplicate_globals, feed_kind="bar", adapter_capabilities=capabilities)
+    assert replay.manifest() == canonical.manifest()
+
+
 def test_historical_fee_requires_adapter():
     with pytest.raises(UnsupportedExecutionConfig, match="effective-time adapter"):
         compile_frozen_execution_plan(

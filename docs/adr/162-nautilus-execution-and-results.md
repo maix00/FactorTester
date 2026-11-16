@@ -425,6 +425,8 @@ ExecutionPlan v2 的部署选择指向 Manager、执行节点和 Bundle；它不
 | `accounting_mode`, `cost_basis_method`, `daily_mark_to_market_enabled`, `use_int_position`, `trading_rule_custom_product_fields`, `force_close_before_expiry`, `rollover_policy`, `rollover_before_expiry` | `cost_basis_method` 已冻结为版本化逐品种政策，并映射 Nautilus `ExecutionEngineConfig.position_cost_basis` / `position_cost_basis_by_instrument`；支持加权平均、FIFO、LIFO、HIFO 默认值及稀疏例外。DMTM 的 Auto/Custom 资格、默认和例外也冻结，但官方结算事件注入、期货变动保证金入账和成本重置尚未连通，`engine_factory` 会拒绝 DMTM 启用的运行；Basic 默认关闭。Nautilus 可处理 `InstrumentClose`，但 FactorTester 仍须从权威数据源提供对应合约、交易日和官方结算价。平今/平昨库存滚动是另一项未完成的持仓/撮合扩展，不能用 DMTM 成本基准替代；未接通时不得宣称该功能已覆盖。 |
 | `custom_product_fields`, `equity_compute_live` | 自定义合约/有效时段字段先归一化进 Instrument 与规则适配器；净值实时写入变成结果投影/保留选项，不改变最终权益。未知覆写字段拒绝。 |
 
+旧草稿中的全局容量、OHLC 分配及受支持的手续费选项，在配置冻结时转换到各 Venue。Job 执行只读取各 Venue 的冻结配置与明确的 FeeModel，历史 RunSpec 的同名全局字段不会覆盖已经冻结的参数。
+
 动态生成的 `fee_custom_product_fields`、`margin_custom_product_fields`、
 `trading_rule_custom_product_fields` 也必须校验。策略 Hook、附加源码和运行时输入
 须冻结；旧 Python 策略入口不能未经迁移就作为 NautilusTrader 策略运行。

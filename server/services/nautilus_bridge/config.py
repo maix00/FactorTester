@@ -821,7 +821,6 @@ def compile_frozen_execution_plan(
         settings.get("venues"),
         base_currency=settings.get("base_currency"),
         initial_capital=settings.get("initial_capital_major"),
-        legacy_settings=settings,
     )
     capacity, venue_capacity = _compile_venue_capacity(venues, feed_kind=feed_kind)
     try:
@@ -930,7 +929,6 @@ def compile_frozen_execution_plan(
 
 def _parse_native_venues(
     value: object, *, base_currency: object, initial_capital: object,
-    legacy_settings: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, Any], ...]:
     field = "venues"
     if not isinstance(value, list) or not value:
@@ -991,8 +989,11 @@ def _parse_native_venues(
         from server.services.nautilus_bridge.native_configuration import freeze_native_venue_config
 
         native_input = item.get("native_config")
-        if native_input is None:
-            native_input = _legacy_native_venue_config(legacy_settings or {}, base)
+        if not isinstance(native_input, Mapping):
+            raise UnsupportedExecutionConfig(
+                f"venues.{name}.native_config",
+                "frozen Nautilus Venue configuration is required",
+            )
 
         try:
             native_config = freeze_native_venue_config(native_input)
@@ -1000,10 +1001,6 @@ def _parse_native_venues(
             raise
         except ValueError as exc:
             raise UnsupportedExecutionConfig("venues.native_config", str(exc)) from exc
-        if native_config["fee_model"]["type"] in {"unconfigured", "inherit"}:
-            native_config["fee_model"] = _legacy_native_fee_model(
-                legacy_settings or {}, native_config["fee_model"], base,
-            )
         fee_model = native_config["fee_model"]
         if fee_model.get("type") in {"fixed", "per_contract"}:
             fee_currency = str(fee_model["commission"]).rsplit(" ", 1)[-1]
@@ -1023,43 +1020,6 @@ def _parse_native_venues(
             "venues.starting_balances", "Venue balances must sum to initial_capital_major; cash is not implicitly shared",
         )
     return tuple(sorted(result, key=lambda item: item["name"]))
-
-
-def _legacy_native_venue_config(settings: Mapping[str, Any], base_currency: str) -> dict[str, Any]:
-    """Translate only old draft defaults into the new per-Venue Nautilus contract."""
-    native: dict[str, Any] = {}
-    capacity = str(settings.get("nt_capacity_policy") or "unconstrained")
-    if capacity in {"bar_volume", "recorded_depth"}:
-        native["liquidity_consumption"] = True
-    if capacity == "recorded_depth":
-        native["book_type"] = "L2_MBP"
-    native["price_protection_points"] = settings.get("nt_price_protection_points", 0)
-    options = settings.get("nautilus_venue")
-    if isinstance(options, Mapping):
-        native["bar_volume_weights_bps"] = options.get("bar_volume_weights_bps")
-        native["bar_volume_remainder_to"] = options.get("bar_volume_remainder_to", "close")
-    native["fee_model"] = _legacy_native_fee_model(
-        settings, {"type": "unconfigured"}, base_currency,
-    )
-    return native
-
-
-def _legacy_native_fee_model(
-    settings: Mapping[str, Any], current: Mapping[str, Any], base_currency: str,
-) -> dict[str, Any]:
-    if current.get("type") not in {"unconfigured", "inherit"}:
-        return dict(current)
-    mode = str(settings.get("fee_mode") or "").strip().lower()
-    if mode == "zero":
-        return {"type": "zero"}
-    if mode == "per_contract":
-        amount = _nonnegative_decimal(settings.get("fee_per_contract"), "fee_per_contract")
-        currency = _nonempty_text(settings.get("fee_currency") or base_currency, "fee_currency").upper()
-        return {"type": "per_contract", "commission": f"{amount} {currency}"}
-    if mode == "historical_schedule":
-        schedule_ref = _nonempty_text(settings.get("fee_schedule_ref"), "fee_schedule_ref")
-        return {"type": "historical_schedule", "schedule_ref": schedule_ref}
-    return {"type": "unconfigured"}
 
 
 def _compile_venue_capacity(
