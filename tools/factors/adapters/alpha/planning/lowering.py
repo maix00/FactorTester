@@ -37,7 +37,9 @@ def lower_alpha_host_expression(
     from tools.factors.adapters.alpha.rolling.windows import (
         IntervalBarsExpr, WindowBarsExpr, _resolve_windows,
     )
-    from tools.factors.adapters.alpha.shift import ShiftOp as HostShiftOp
+    from tools.factors.adapters.alpha.shift import (
+        ShiftOp as HostShiftOp, resolve_static_shift_period,
+    )
     from alpha.factor.scope import (
         BarCountScope as AlphaBarCountScope,
         GroupByScopeExpr as AlphaGroupByScopeExpr,
@@ -203,9 +205,7 @@ def lower_alpha_host_expression(
             return result
 
         if isinstance(node, HostShiftOp):
-            period = node.periods
-            if isinstance(period, ConstExpr):
-                period = period.value
+            period = resolve_static_shift_period(node.periods)
             # Integer shifts are already source-independent.  Keep them
             # lowerable while serializing a bridge plan without an evaluation
             # context, including when nested under SignalAlign/bar-distance.

@@ -1,6 +1,9 @@
 """TradeResearch execution-context adapter for Alpha's ShiftOp."""
 
-from alpha.factor import ShiftOp as AlphaShiftOp
+import numpy as np
+import pandas as pd
+
+from alpha.factor import CompositeExpr, ConstExpr as AlphaConstExpr, ShiftOp as AlphaShiftOp
 
 from alpha.factor import FactorExpr
 from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
@@ -9,6 +12,25 @@ from alpha.factor.presentation.latex.time_series import (
     _is_zero_shift_period,
     _strip_latex_time_subscript,
 )
+
+
+def resolve_static_shift_period(period):
+    """Resolve signed calendar durations and bar counts in a bound shift."""
+    if isinstance(period, AlphaConstExpr):
+        value = period.value
+        if isinstance(value, (int, np.integer)) and not isinstance(value, (bool, np.bool_)):
+            return int(value)
+        return value
+    if isinstance(period, CompositeExpr):
+        if period.op == "neg":
+            value = resolve_static_shift_period(period.operands[0])
+            if isinstance(value, (int, pd.Timedelta)) and not isinstance(value, bool):
+                return -value
+        if period.op in {"add", "sub"}:
+            left, right = map(resolve_static_shift_period, period.operands)
+            if type(left) is type(right) and type(left) in {int, pd.Timedelta}:
+                return left + right if period.op == "add" else left - right
+    return period
 
 
 class ShiftOp(TradeResearchFactorExpr, AlphaShiftOp):

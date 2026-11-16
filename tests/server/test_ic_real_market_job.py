@@ -1,0 +1,108 @@
+"""Exercise the local IC worker against a bounded read-only futures window."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+
+@pytest.mark.parametrize("outputs", [[], ["ic_series", "ic_statistics"]], ids=["none", "selected"])
+def test_real_treasury_ic_job_plans_runs_and_reads_selected_artifacts(tmp_path, monkeypatch, outputs):
+    from sources.LocalCNFutures import SOURCE_DATA_DIR
+
+    names = ("T.CFE", "TL.CFE", "TF.CFE")
+    if not all((Path(SOURCE_DATA_DIR) / "main_mink" / f"{name}.parquet").is_file() for name in names):
+        pytest.skip("read-only local treasury futures minute sources unavailable")
+
+    from sources.LocalCNFutures.CNFutures import CNFutures
+    from server.jobs.artifacts import resolve_artifact_path
+    from server.jobs.dispatch.celery_app import execute_dispatch_payload, execute_plan_payload
+    from server.jobs.dispatch.contract import DispatchMessage, RESEARCH_PROCESS_RUNNER_PATHS
+    from server.jobs.dispatch.outbox import DispatchOutbox
+    from server.jobs.models import JobRecord
+    from server.jobs.repository.sqlite import JobRepository
+    from server.jobs.states import JobStatus
+    from server.services.research_run_identity import hash_run_spec
+    from tools.data.types import DataColumn
+    from tools.factors.FactorFamily import FactorFamily
+    from tools.factors.authoring import ColumnRef
+    from tools.factors.formula_identity import freeze_factor_identity
+
+    class AcceptanceFactor(FactorFamily):
+        source_freq = "1min"
+
+        @staticmethod
+        def factor_expr():
+            return ColumnRef(DataColumn.CLOSE)
+
+    factor = AcceptanceFactor().get_factor(**{"$F": "1min", "$Rev": "0"})
+    frozen = freeze_factor_identity(
+        owner_ref="fixture", family_alias="AcceptanceFactor", factor_alias=factor.alias,
+        family_formula_fingerprint="a" * 64, self_formula_fingerprint="b" * 64,
+    )
+    products = {name: CNFutures(name) for name in names}
+    # Keep the test's publication identity and selection independent of the
+    # user's mutable factor library and product-group definitions.
+    monkeypatch.setattr(
+        "tools.products.product_path_selection.resolve_products_from_paths",
+        lambda paths: (paths, [products[path] for path in paths]),
+    )
+    monkeypatch.setattr(
+        "server.modules.shared.factor_param_resolver.resolve_factor_param_value",
+        lambda value, **_: factor if value["ref"] == frozen["ref"] else None,
+    )
+    # The calculation uses bars only. Suppress unrelated current fee refresh.
+    monkeypatch.setattr("sources.LocalCNFutures.FeeData.load_latest", pd.DataFrame)
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    run_spec = {
+        "run_spec_version": 4,
+        "configuration": {"shared": {"factors": [frozen]}, "analyses": {"ic": {}}},
+        "output_requests": outputs,
+    }
+    spec = {
+        "_owner": "fixture", "run_id": "ic-market", "run_spec": run_spec,
+        "factors": [frozen], "product_path_selection_id": "treasuries",
+        "paths": list(names), "start_date": "2025-01-06", "end_date": "2025-01-07",
+        "forward_return_horizons": {"sampling": "explicit", "bases": ["2m"], "multipliers": [1]},
+        "ic_lags": [0], "ic_correlation": "rank", "return_price_basis": "next_open_to_open",
+    }
+    database = tmp_path / "jobs.sqlite"
+    repository = JobRepository(database)
+    job = repository.create(JobRecord(
+        job_id="ic-market", run_id="ic-market", kind="ic", owner="fixture",
+        owner_issuer="https://identity.invalid/realms/test", owner_subject="fixture-subject",
+        workspace_id="fixture-workspace", status=JobStatus.SUBMITTED, deployment_id="fixture",
+        service_port=8001, runner_path=RESEARCH_PROCESS_RUNNER_PATHS["ic"], job_spec=spec,
+        run_spec_hash=hash_run_spec(run_spec),
+    ))
+    planned = repository.claim_planning(job.job_id, job.attempt)
+    message = DispatchMessage(
+        job.job_id, job.attempt, job.deployment_id, job.run_spec_hash,
+        planned.job_spec_hash, job.service_port,
+    )
+    assert execute_plan_payload(message.to_dict(), repository=repository)["status"] == "planned"
+    queued = DispatchOutbox(database).get((job.job_id, job.attempt))
+    outcome = execute_dispatch_payload(queued.message.to_dict(), repository=repository)
+    completed = repository.require(job.job_id)
+    assert outcome["status"] == "succeeded", completed.error
+
+    artifacts = {item["name"]: item for item in repository.list_artifacts(job_id=job.job_id, owner=job.owner)}
+    if not outputs:
+        assert artifacts == {}
+        return
+    assert set(artifacts) == {
+        "ic_series_data", "ic_series_report", "ic_series_receipt",
+        "ic_statistics_data", "ic_statistics_csv", "ic_statistics_receipt",
+    }
+    metadata = artifacts["ic_statistics_data"]
+    table = json.loads(resolve_artifact_path(
+        metadata["relative_path"], expected_hash=metadata["content_hash"],
+    ).read_text())
+    assert len(table["rows"]) == 1
+    row = table["rows"][0]
+    assert row["factor_ref"] == frozen["ref"]
+    assert row["n_signal_observations"] > 100
+    assert -1 <= row["mean_ic"] <= 1
