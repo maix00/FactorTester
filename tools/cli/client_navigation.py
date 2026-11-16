@@ -40,7 +40,7 @@ class NavigationClientMixin(ClientMixinBase):
         return modules
 
     def home_modules(self) -> list[dict[str, Any]]:
-        data = self.session.get("/static/config/modules.json")
+        data = self._expect_success(self.session.get("/api/modules"))
         modules = data.get("modules")
         if not isinstance(modules, list):
             raise ValueError("服务器 home modules 响应格式错误")
@@ -51,8 +51,8 @@ class NavigationClientMixin(ClientMixinBase):
                 "kind": "module",
                 "path": module.get("path"),
                 "description": module.get("desc"),
-                "has_children": True,
+                "has_children": bool(module.get("children")) or module["id"] == "products",
             }
             for module in modules
-            if module.get("id")
+            if module.get("id") and (module.get("sidebarVisible") or module.get("homeVisible"))
         ]

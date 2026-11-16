@@ -24,10 +24,6 @@ def order_audit_server():
         session["username"] = "alice"
         return jsonify(success=True, username="alice")
 
-    @app.get("/static/config/modules.json")
-    def modules():
-        return jsonify(success=True, modules=[])
-
     raw = json.dumps({
         "run_id": "run-1",
         "strategies": {"A1": {"groups": [{

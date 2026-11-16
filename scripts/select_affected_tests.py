@@ -414,6 +414,15 @@ EXACT_PATH_TESTS = {
         "tests/server/test_asset_bundles.py",
         "tests/server/test_response_compression.py",
     ),
+    "tools/cli/client_navigation.py": (
+        "tests/cli/test_factortester_client.py",
+    ),
+    "tests/cli/test_factortester_client.py": (
+        "tests/cli/test_factortester_client.py",
+    ),
+    "tests/cli/test_order_audit_installed_e2e.py": (
+        "tests/cli/test_order_audit_installed_e2e.py",
+    ),
     "server/manager/http/core_get_routes.py": (
         "tests/server/test_asset_bundles.py",
         "tests/server/test_response_compression.py",

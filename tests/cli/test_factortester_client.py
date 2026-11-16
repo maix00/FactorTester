@@ -210,9 +210,13 @@ def fake_server() -> Iterator[str]:
             return jsonify(success=True, parent=parent, modules=[{"key": "single_factor_page/setting_template", "label": "模板", "kind": "tab"}])
         return jsonify(success=True, modules=[{"key": "single_factor_page", "label": "因子家族测试设置", "kind": "module", "has_children": True}])
 
-    @app.get("/static/config/modules.json")
+    @app.get("/api/modules")
     def home_modules():
-        return jsonify(success=True, modules=[{"id": "single_factor_test", "title": "单因子测试"}])
+        return jsonify(version=2, modules=[
+            {"id": "jobs", "title": "测试台", "sidebarVisible": True,
+             "children": [{"id": "jobs.types"}]},
+            {"id": "backtest", "title": "回测", "sidebarVisible": False, "homeVisible": False},
+        ])
 
     @app.get("/api/test-authoring/modules/<application>")
     def settings(application: str):
@@ -496,7 +500,7 @@ def test_client_uses_real_http_and_cookies(fake_server: str, tmp_path) -> None:
     assert client.job_order_audit("job-1")["strategies"]["A1"]["groups"][0][
         "order_group_id"
     ] == "G1"
-    assert client.list_modules()[0]["key"] == "single_factor_test"
+    assert [module["key"] for module in client.list_modules()] == ["jobs"]
     assert client.list_modules(parent="single_factor_page")[0]["kind"] == "tab"
     assert client.data_availability(
         products=["A.DCE"],
@@ -591,7 +595,7 @@ def test_client_discards_corrupt_cookie_jar_without_traceback(fake_server: str, 
 
     client = FactorTesterClient(HttpSession(fake_server, cookies=cookie_file))
 
-    assert client.list_modules()[0]["key"] == "single_factor_test"
+    assert [module["key"] for module in client.list_modules()] == ["jobs"]
     assert cookie_file.read_text(encoding="utf-8").startswith("#LWP-Cookies-2.0")
 
 
