@@ -14,7 +14,7 @@ from .historical_backtest.declarations import (
     BACKTEST_TABLE_DESCRIPTIONS,
     HISTORICAL_BACKTEST_OUTPUTS,
 )
-from .ic_definitions import IC_OUTPUT_DEFINITIONS
+from .ic_definitions import IC_FULL_RESULT, IC_OUTPUT_DEFINITIONS
 from .native_backtest import native_backtest_definitions
 
 # Each analysis opts in to its own output choices. Historical declarations
@@ -265,17 +265,20 @@ def output_requests_for_analysis(
 def output_requests_for_artifacts(artifacts: Iterable[str]) -> list[str]:
     """Recover viewer declarations for outputs generated after a Job run."""
     recovered: list[str] = []
+    # Historical retention mode can also write result.json. Its presence
+    # alone does not identify an explicit output request.
+    candidates = OUTPUT_DEFINITIONS.keys() - HISTORICAL_FACTOR_OUTPUTS.keys() - {IC_FULL_RESULT}
     for raw in artifacts:
         artifact = str(raw or "").strip()
         if not artifact:
             continue
         declared = next((
             name for name, definition in OUTPUT_DEFINITIONS.items()
-            if name not in HISTORICAL_FACTOR_OUTPUTS and artifact in (definition.get("artifacts") or ())
+            if name in candidates and artifact in (definition.get("artifacts") or ())
         ), "")
         owner = declared or max((
             name for name in OUTPUT_DEFINITIONS
-            if name not in HISTORICAL_FACTOR_OUTPUTS and (artifact == name or artifact.startswith(f"{name}_"))
+            if name in candidates and (artifact == name or artifact.startswith(f"{name}_"))
         ), key=len, default="")
         if owner and owner not in recovered:
             recovered.append(owner)

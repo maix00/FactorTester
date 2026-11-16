@@ -141,3 +141,25 @@ def test_optional_series_are_published_only_as_selected_artifacts(tmp_path, requ
     result = json.loads((tmp_path / "job-factor" / "result.json").read_bytes())
     assert result == {"success": True}
     assert output.queue[-1]["data"] == result
+
+
+@pytest.mark.parametrize(
+    ("requests", "expected"),
+    [
+        ([], set()),
+        (["ic_full_result"], {"result"}),
+        (["ic_statistics"], {"ic_statistics_csv", "ic_statistics_data", "ic_statistics_receipt"}),
+        (["ic_full_result", "ic_statistics"], {
+            "result", "ic_statistics_csv", "ic_statistics_data", "ic_statistics_receipt",
+        }),
+    ],
+)
+def test_full_ic_result_is_independent_of_derived_reports(tmp_path, requests, expected):
+    output = queue.Queue()
+    sink = _WorkerSink(
+        "job-ic", output, artifact_root=str(tmp_path), output_requests=requests,
+    )
+    sink.emit_result({"success": True, "factors": []})
+
+    assert {event["data"]["name"] for event in output.queue if event["event"] == "artifact"} == expected
+    assert output.queue[-1]["event"] == "result"

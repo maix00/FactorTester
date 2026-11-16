@@ -1,6 +1,15 @@
 """Output choices registered by the IC test."""
 
+IC_FULL_RESULT = "ic_full_result"
+
 IC_OUTPUT_DEFINITIONS = {
+    IC_FULL_RESULT: {
+        "label": "完整 IC 运行结果", "label_en": "Full IC run result",
+        "formats": ["json"], "presentation": "download", "viewer": "download",
+        "artifacts": ["result"], "result_retention_mode": "full",
+        "before_run": True, "after_run": False, "requires": [],
+        "analyses": ["ic"],
+    },
     "ic_series": {
         "label": "IC 序列", "formats": ["svg", "json"],
         "presentation": "chart", "viewer": "line_chart",

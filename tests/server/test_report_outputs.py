@@ -560,6 +560,9 @@ def test_new_runs_use_the_same_output_registration_as_the_picker() -> None:
     assert choices["factor_evaluation"] == factor_outputs
     assert choices["ic"] == factor_outputs | IC_OUTPUT_DEFINITIONS.keys()
     assert "factor_type_analysis" not in choices
+    assert result_retention_mode_for(["ic_full_result"]) == "full"
+    assert result_retention_mode_for(["ic_statistics"]) == "summary"
+    assert output_requests_for_artifacts(["result"]) == []
 
     for historical in ("equity_curve", "factor_series"):
         with pytest.raises(ValueError, match="unavailable for a new test"):

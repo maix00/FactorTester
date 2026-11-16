@@ -45,3 +45,13 @@ def test_factor_template_product_groups_share_the_execution_scope_projection(mon
     frozen=freeze_product_scope(configuration,owner='alice',analyses=['backtest'])
     assert frozen['payload']['shared']['product_selections']['inline:products']['paths']==['T','TL']
     assert _backtest_product_scope_refs(backtest)==('inline:products',)
+
+
+def test_omitted_retention_uses_summary_and_explicit_full_is_preserved():
+    plan = document(configuration())
+    assert plan["run_spec"]["retention_mode"] == "summary"
+    plan["run_spec"].pop("retention_mode")
+    assert document(encode(plan))["run_spec"]["retention_mode"] == "summary"
+
+    plan["run_spec"]["retention_mode"] = "full"
+    assert document(encode(plan))["run_spec"]["retention_mode"] == "full"

@@ -16,7 +16,7 @@ def document(payload):
     metadata=selection(payload)
     configuration.setdefault('ui',{}).pop(_META, None)
     analyses=metadata.get('analyses') or list(configuration.get('analyses') or {})[:1]
-    return {'plan_version':2,'run_spec':{'analyses':analyses,'retention_mode':metadata.get('retention_mode','full'),
+    return {'plan_version':2,'run_spec':{'analyses':analyses,'retention_mode':metadata.get('retention_mode','summary'),
         'output_requests':metadata.get('output_requests', []),
         'configuration':configuration},'execution':deepcopy(metadata.get('execution') or {'mode':'auto','manager_id':'','bundles':[]})}
 
@@ -32,7 +32,7 @@ def encode(value):
         raise ValueError('one test type is required')
     from server.jobs.report_outputs.definitions import validate_test_output_requests
     output_requests = validate_test_output_requests(spec.get('output_requests'), analyses)
-    retention=spec.get('retention_mode','full')
+    retention=spec.get('retention_mode','summary')
     if retention not in {'summary','full'}:raise ValueError('invalid result retention')
     if not isinstance(execution,dict) or set(execution)-{'mode','manager_id','target','bundles','resolved','resolved_ref'} or execution.get('mode') not in {'auto','manual'}:
         raise ValueError('invalid execution selection')

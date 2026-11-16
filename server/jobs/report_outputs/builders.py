@@ -31,7 +31,7 @@ from .ic_rolling import (
     rolling_stability_rows,
 )
 from .factor_evaluation_definitions import FACTOR_SERIES_OUTPUTS
-from .ic_definitions import IC_OUTPUT_DEFINITIONS
+from .ic_definitions import IC_FULL_RESULT, IC_OUTPUT_DEFINITIONS
 from .models import GeneratedReport
 from .plot_format import PLOT_RC, passive_svg
 from .render import csv_bytes, json_bytes
@@ -56,7 +56,8 @@ def build_report_artifacts(
     names = list(dict.fromkeys(str(item) for item in requested))
     if not names:
         return []
-    unsupported = set(names) - (FACTOR_SERIES_OUTPUTS | IC_OUTPUT_DEFINITIONS.keys())
+    derived_ic_outputs = IC_OUTPUT_DEFINITIONS.keys() - {IC_FULL_RESULT}
+    unsupported = set(names) - (FACTOR_SERIES_OUTPUTS | derived_ic_outputs)
     if unsupported:
         raise ValueError("unregistered derived outputs: " + ", ".join(sorted(unsupported)))
     completed: set[str] = set()
