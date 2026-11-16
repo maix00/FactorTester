@@ -15,6 +15,7 @@ def test_settlement_policy_uses_only_matching_pins_for_physical_instruments():
     )
     plan = SimpleNamespace(
         instrument_execution_policy=policy,
+        end_utc="2024-01-02T07:00:00Z",
         strategy_venue_bindings=[{"strategy_id": "native", "product_scope_refs": [scope]}],
     )
     routes = {"native": [instrument]}
@@ -39,6 +40,10 @@ def test_settlement_policy_uses_only_matching_pins_for_physical_instruments():
         resolve_settlement_instruments(plan, routes, rows, {})
     receipt["settlement_input"]["rule_set_ref"] = "changed"
     with pytest.raises(ValueError, match="differs from its frozen input"):
+        resolve_settlement_instruments(plan, routes, rows, pins)
+    receipt["settlement_input"]["rule_set_ref"] = rule_ref
+    receipt["settlement_records"][0]["event_ns"] = 1_704_178_800_000_000_001
+    with pytest.raises(ValueError, match="after the frozen run"):
         resolve_settlement_instruments(plan, routes, rows, pins)
     ineligible = resolve_settlement_instruments(plan, routes, [], {"T2403.CFFEX": None})
     assert ineligible.enabled_ids == ()

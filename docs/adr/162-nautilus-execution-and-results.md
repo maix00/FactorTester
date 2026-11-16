@@ -427,7 +427,7 @@ ExecutionPlan v2 的部署选择指向 Manager、执行节点和 Bundle；它不
 
 旧草稿中的全局容量、OHLC 分配及受支持的手续费选项，在配置冻结时转换到各 Venue。Job 执行只读取各 Venue 的冻结配置与明确的 FeeModel，历史 RunSpec 的同名全局字段不会覆盖已经冻结的参数。
 
-物理合约 Catalog 可以接收独立的结算价输入。写入前核对结算文件 SHA-256、规则快照引用和所需交易日，逐笔按规则和日历生成 Nautilus `InstrumentClose(DailySettlement)`。只在声明启用的合约上调度该流，并将结算来源哈希及规则引用写进 Catalog 回执。正式 Job 仍需从执行位置绑定的来源解析有版本的交易规则并冻结该输入。
+物理合约 Catalog 可以接收独立的结算价输入。写入前核对结算文件 SHA-256、规则快照引用和所需交易日，逐笔按规则和日历生成 Nautilus `InstrumentClose(DailySettlement)`。只在声明启用的合约上调度该流，并将结算来源哈希及规则引用写进 Catalog 回执。策略 Worker 可消费任务计划预先冻结的物理合约结算输入，校验价格来源哈希、规则引用和交易日。结算流仅进入策略的交易回放。Manager 自动从执行位置绑定的数据源丛解析和冻结这项输入的路径仍待接通。
 
 动态生成的 `fee_custom_product_fields`、`margin_custom_product_fields`、
 `trading_rule_custom_product_fields` 也必须校验。策略 Hook、附加源码和运行时输入

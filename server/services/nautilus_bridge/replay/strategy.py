@@ -26,7 +26,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     term_curve_events=(),term_curve_catalogs=(),adjustment_ratio_overrides=None,
     adjustment_input_metrics=None,query_memory_limit_bytes=None,input_transport="catalog",
     max_batch_bars=250_000,report_format=None,bypass_engine_logging=False,
-    evaluation_split_date=None, report_outputs=frozenset()):
+    evaluation_split_date=None, report_outputs=frozenset(), settlement_pins=None):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
     if report_format is None:
         report_format = "full" if report_outputs else "none"
@@ -344,6 +344,15 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             ]
     else:
         by_strategy={identity:[opened[p][3] for p in scope] for identity,scope in scopes.items()}
+    settlement = None
+    if execution_plan is not None:
+        from .settlement import resolve_settlement_instruments
+
+        settlement = resolve_settlement_instruments(
+            execution_plan, by_strategy, replay_rows, settlement_pins,
+        )
+    elif settlement_pins is not None:
+        raise ValueError("settlement pins require a frozen execution plan")
     signal_bar_types, bar_subscription_params_json, bar_input_streams_json, adjustment_instruments = factor_planning._native_signal_bar_inputs(
         opened, spec, execution_opened, execution_routes,
         adjustment_ratio_overrides=adjustment_ratio_overrides,
@@ -353,6 +362,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             result, result_venue = family_policy._build_strategy_family_engine(
                 execution_plan, instruments, by_strategy=by_strategy,
                 bypass_logging=bypass_engine_logging,
+                settlement_eligibility=settlement.eligibility if settlement else None,
             )
             execution_ids = {
                 str(instrument.id)
@@ -433,6 +443,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                 query_memory_limit_bytes=trading_memory_limit_bytes,
                 input_transport=input_transport,
                 max_batch_bars=max_batch_bars,
+                daily_settlement_instrument_ids=settlement.enabled_ids if settlement else (),
                 additional_catalogs=(
                     () if factor_mode == "precomputed" else additional_catalogs
                 ))

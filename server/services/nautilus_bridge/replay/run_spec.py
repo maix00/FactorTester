@@ -204,9 +204,15 @@ def _run_strategy_family_run_spec(
         NATIVE_BAR_REPLAY_CAPABILITIES,
         compile_frozen_execution_plan,
     )
+    settlement_pins = plan.get("settlement_inputs")
+    if settlement_pins is not None and not isinstance(settlement_pins, dict):
+        raise ValueError("frozen settlement inputs must map physical instrument identities")
+    capabilities = NATIVE_BAR_REPLAY_CAPABILITIES
+    if settlement_pins is not None:
+        capabilities = capabilities | {"daily_settlement"}
     execution_plan = compile_frozen_execution_plan(
         settings, feed_kind='bar',
-        adapter_capabilities=NATIVE_BAR_REPLAY_CAPABILITIES,
+        adapter_capabilities=capabilities,
     )
 
     templates=plan.get('strategy_families')
@@ -473,6 +479,8 @@ def _run_strategy_family_run_spec(
                 report_format='full' if report_outputs else 'none',
                 report_outputs=report_outputs,
                 evaluation_split_date=report_analysis.get('evaluation_split_date'))
+    if settlement_pins is not None:
+        common["settlement_pins"] = settlement_pins
     adjustment_ratio_overrides = {}
     adjustment_input_metrics = {
         "source_rows": 0, "source_bytes": 0,

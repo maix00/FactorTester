@@ -24,6 +24,7 @@ def build_backtest_engine(
     instruments_by_strategy: Mapping[str, Sequence[Any]],
     *,
     fee_models_by_venue: Mapping[str, Any] | None = None,
+    settlement_eligibility: Mapping[str, bool] | None = None,
     trader_id: str = "FT-BACKTEST",
     bypass_logging: bool = False,
 ) -> Any:
@@ -60,12 +61,6 @@ def build_backtest_engine(
         raise UnsupportedExecutionConfig(
             "fee_models_by_venue", "no Venue selects a historical FeeModel schedule",
         )
-    if plan.instrument_execution_policy.requires_daily_settlement_adapter:
-        raise UnsupportedExecutionConfig(
-            "instrument_execution_policy.daily_settlement",
-            "the engine factory requires the frozen official settlement-event stream before enabling DMTM",
-        )
-
     routes = {str(item["strategy_id"]): item for item in plan.strategy_venue_bindings}
     if set(instruments_by_strategy) != set(routes):
         raise UnsupportedExecutionConfig(
@@ -124,6 +119,16 @@ def build_backtest_engine(
             "venues", "configured Venues must exactly match the venues in resolved strategy instruments",
         )
 
+    if plan.instrument_execution_policy.requires_daily_settlement_adapter and (
+        settlement_eligibility is None
+        or set(settlement_eligibility) != set(resolved)
+        or any(type(eligible) is not bool for eligible in settlement_eligibility.values())
+    ):
+        raise UnsupportedExecutionConfig(
+            "instrument_execution_policy.daily_settlement",
+            "the engine factory requires frozen settlement eligibility for each physical instrument",
+        )
+
     from nautilus_trader.backtest import BacktestEngine
     from nautilus_trader.common import CacheConfig
     from nautilus_trader.config import (
@@ -176,6 +181,7 @@ def build_backtest_engine(
 
     overrides = _resolved_cost_basis_overrides(
         plan, instrument_scopes, InstrumentId, PositionCostBasis,
+        settlement_eligibility=settlement_eligibility or {},
     )
     execution_config = ExecutionEngineConfig(
         position_cost_basis=PositionCostBasis.from_str(
@@ -280,6 +286,8 @@ def _resolved_cost_basis_overrides(
     scopes_by_instrument: Mapping[str, set[tuple[str, ...]]],
     instrument_id_type: Any,
     basis_type: Any,
+    *,
+    settlement_eligibility: Mapping[str, bool],
 ) -> dict[Any, Any]:
     policy = plan.instrument_execution_policy
     if not (policy.cost_basis_scope_overrides or policy.cost_basis_instrument_overrides):
@@ -290,7 +298,7 @@ def _resolved_cost_basis_overrides(
             str(policy.resolve_for_instrument(
                 instrument_id,
                 product_scope_refs=scope,
-                daily_settlement_eligible=False,
+                daily_settlement_eligible=settlement_eligibility.get(instrument_id, False),
             )["position_cost_basis"])
             for scope in scopes
         }

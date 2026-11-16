@@ -679,7 +679,7 @@ def test_strategy_family_engine_uses_frozen_venue(monkeypatch):
     calls = {}
     monkeypatch.setattr(
         "server.services.nautilus_bridge.engine_factory.build_backtest_engine",
-        lambda plan, instruments, trader_id, bypass_logging=False: calls.update(
+        lambda plan, instruments, trader_id, bypass_logging=False, settlement_eligibility=None: calls.update(
             plan=plan, instruments=instruments, trader_id=trader_id,
             bypass_logging=bypass_logging,
         ) or "engine",

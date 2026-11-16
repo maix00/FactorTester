@@ -22,27 +22,53 @@ from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_catalog_replay import _real_catalog
 
 
-@pytest.mark.parametrize("liquidity_consumption", [False, True])
+@pytest.mark.parametrize("profile", ["baseline", "bar_volume", "settlement"])
 def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports(
-    tmp_path, monkeypatch, liquidity_consumption,
+    tmp_path, monkeypatch, profile,
 ):
     require_nautilus()
     path = tmp_path / "manifest.json"
     products = []
+    settlement_inputs = {}
+    expected_bars = 128
+    rule_ref = None
     for code, month in (("T", "2403"), ("TL", "2406")):
         folder = tmp_path / code
         folder.mkdir()
-        catalog = _real_catalog(folder, code=code, month=month, count=64)
-        products.append({"product": code, "catalog_path": str(catalog.catalog_dir)})
+        if profile == "settlement":
+            from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
+            from tests.server.test_nautilus_bridge_dmtm import _real_settlement_catalog_input
+
+            source, official, options, _price = _real_settlement_catalog_input(code, month)
+            catalog_dir = folder / "catalog"
+            receipt = stage_contract_minute_catalog(source, catalog_dir, settlement_input=official, **options)
+            settlement_inputs[receipt.instrument_id] = {
+                "contract_uid": receipt.contract_uid,
+                "source_sha256": official.source_sha256,
+                "trading_days": sorted(day.isoformat() for day in official.trading_days),
+            }
+            rule_ref = official.rule_set_ref
+        else:
+            catalog_dir = _real_catalog(folder, code=code, month=month, count=64).catalog_dir
+        products.append({"product": code, "catalog_path": str(catalog_dir)})
     path.write_text(json.dumps({"products": products}))
     args = SimpleNamespace(
         manifest=path, complex_match=False, frozen_factors_file=None,
         family_mode="threshold", trading_start=None, diagnostic_only=True,
     )
-    job_spec, plan, _, _, _, _ = build_strategy_job(args, "acceptance-unit")
+    job_spec, plan, _, catalog_receipts, _, _ = build_strategy_job(args, "acceptance-unit")
     backtest = job_spec["run_spec"]["configuration"]["analyses"]["backtest"]
-    venue_settings = backtest["execution"]["nautilus_contract"]["settings"]["venues"][0]
-    venue_settings["native_config"]["liquidity_consumption"] = liquidity_consumption
+    settings = backtest["execution"]["nautilus_contract"]["settings"]
+    settings["venues"][0]["native_config"]["liquidity_consumption"] = profile == "bar_volume"
+    if settlement_inputs:
+        from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
+
+        settings["instrument_execution_policy"] = freeze_instrument_execution_policy(
+            preset="custom", settlement_rule_set_ref=rule_ref,
+            cost_basis_instrument_overrides={"T2403.CFFEX": "FIFO"},
+        ).manifest()
+        plan["settlement_inputs"] = settlement_inputs
+        expected_bars = sum(receipt["selected_count"] for receipt in catalog_receipts)
     monkeypatch.setenv("FACTORTESTER_NAUTILUS_CATALOG_ROOT", str(tmp_path))
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
     monkeypatch.delenv("FACTORTESTER_COUCHDB_URL", raising=False)
@@ -66,7 +92,8 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     result = DispatchWorker(repository).execute(message, NautilusJobExecutor())
     terminal = repository.require(record.job_id)
     assert result["status"] == "succeeded", terminal.error
-    assert terminal.result_summary["bars"] == 128
+    assert terminal.result_summary["bars"] == expected_bars
+    assert terminal.result_summary["settlements"] == len(settlement_inputs)
     assert terminal.result_summary["factor_actors"] == 1
     artifacts = {
         item["name"] for item in repository.list_artifacts(job_id=record.job_id, owner=record.owner)

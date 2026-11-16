@@ -195,15 +195,12 @@ def test_live_source_change_between_runs_is_not_rejected(tmp_path):
     assert first_source["source_sha256"] != second_source["source_sha256"]
 
 
-@pytest.mark.parametrize("product,month", [("T", "2403"), ("TL", "2406")])
-def test_real_minute_catalog_uses_distinct_daily_settlement_source(tmp_path, product, month):
-    from dataclasses import replace
+def _real_settlement_catalog_input(product, month):
     from pathlib import Path
     from zoneinfo import ZoneInfo
 
     import pyarrow.dataset as ds
 
-    from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
     from server.services.nautilus_bridge.market_data import DailySettlementRule, iter_minute_bars
     from server.services.nautilus_bridge.settlement_input import SettlementCatalogInput
     from sources.LocalCNFutures import TERM_STRUCTURE_PATH
@@ -249,14 +246,26 @@ def test_real_minute_catalog_uses_distinct_daily_settlement_source(tmp_path, pro
         contract_uid=uid, instrument_spec=spec, start_ns=first_bar.clock.interval_end_ns,
         end_ns=end_ns, max_bars=300,
     )
+    return minute_path, official, options, expected_price
+
+
+@pytest.mark.parametrize("product,month", [("T", "2403"), ("TL", "2406")])
+def test_real_minute_catalog_uses_distinct_daily_settlement_source(tmp_path, product, month):
+    from dataclasses import replace
+
+    from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
+
+    minute_path, official, options, expected_price = _real_settlement_catalog_input(product, month)
+    uid = options["contract_uid"]
+    day, = official.trading_days
     target = tmp_path / "with-official-settlement"
     receipt = stage_contract_minute_catalog(
         minute_path, target, settlement_input=official, **options,
     )
-    assert receipt.source_sha256 != daily_sha
-    assert receipt.settlement_input == {"source_sha256": daily_sha, "rule_set_ref": rule.rule_set_ref}
+    assert receipt.source_sha256 != official.source_sha256
+    assert receipt.settlement_input == official.manifest()
     record, = receipt.settlement_records
-    assert record["event_ns"] == end_ns
+    assert record["event_ns"] == options["end_ns"]
     assert record["trading_day"] == day.isoformat()
     assert Decimal(record["settlement_price"]) == expected_price
     replay = run_small_catalog_replay(
