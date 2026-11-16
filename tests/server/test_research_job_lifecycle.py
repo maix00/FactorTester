@@ -2033,19 +2033,30 @@ def test_view_lifecycle_is_not_a_research_job_api(client) -> None:
     assert response.status_code == 404
 
 
-def test_nautilus_backtest_retry_copies_frozen_execution_plan(client):
+@pytest.mark.parametrize("plan_kind", (
+    "nautilus_strategy_family", "nautilus_catalog_replay", "backtest",
+))
+def test_nautilus_backtest_retry_copies_frozen_execution_plan(client, plan_kind):
+    from server.services.nautilus_bridge.job_executor import NAUTILUS_BACKTEST_RUNNER_PATH
+    from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION
     from tests.server.test_server_admission import ISSUER
+
     repository = JobRepository()
     job = repository.create(JobRecord(
         job_id="nautilus-retry-source", run_id="run-nautilus",
         owner="alice", workspace_id="workspace-nautilus", kind="backtest",
         owner_issuer=ISSUER, owner_subject="subject",
-        status=JobStatus.SUBMITTED, job_spec={"run_spec": {"run_spec_version": 10}},
-        runner_path="server.jobs.dispatch.executors:ProcessRunnerExecutor",
+        status=JobStatus.SUBMITTED, job_spec={"run_spec": {
+            "run_spec_version": NAUTILUS_RUN_SPEC_VERSION,
+            "configuration": {"analyses": {"backtest": {"execution": {
+                "backend": "nautilus_trader",
+            }}}},
+        }},
+        runner_path=NAUTILUS_BACKTEST_RUNNER_PATH,
     ))
     repository.transition(job.job_id, "planning", expected="submitted")
     repository.set_execution_plan(
-        job.job_id, plan={"kind": "nautilus_strategy_family", "jobs": []},
+        job.job_id, plan={"kind": plan_kind, "jobs": []},
         notices=[], requires_confirmation=False,
     )
     repository.transition(job.job_id, "running", expected="queued")
@@ -2054,4 +2065,5 @@ def test_nautilus_backtest_retry_copies_frozen_execution_plan(client):
     assert response.status_code == 202, response.get_data(as_text=True)
     retried = repository.require(response.get_json()["job_id"], owner="alice")
     assert retried.retry_of == job.job_id
-    assert retried.execution_plan["kind"] == "nautilus_strategy_family"
+    assert retried.execution_plan == {"kind": plan_kind, "jobs": []}
+    assert retried.runner_path == NAUTILUS_BACKTEST_RUNNER_PATH

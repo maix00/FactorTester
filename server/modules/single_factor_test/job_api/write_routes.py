@@ -35,6 +35,7 @@ from server.modules.single_factor_test.job_api.support import (
 from server.modules.single_factor_test.research_jobs import (
     _deployment_id,
 )
+from server.services.nautilus_bridge.job_executor import nautilus_backtest_plan_kind
 from server.services.session_runtime import require_user
 from server.services.transient_factor_sources import (
     cleanup_scope as cleanup_factor_source_scope,
@@ -305,14 +306,12 @@ def retry_test_job(job_id: str):
             "code": "legacy_backtest_option_removed",
             "fields": sorted(retired_options),
         }), 400
-    if old.kind == "backtest":
-        plan_kind = str((old.execution_plan or {}).get("kind") or "")
-        if plan_kind not in {"nautilus_catalog_replay", "nautilus_strategy_family"}:
-            return jsonify({
-                "success": False,
-                "error": "historical backtest Jobs are read-only and cannot be retried",
-                "code": "legacy_backtest_retry_unavailable",
-            }), 409
+    if old.kind == "backtest" and nautilus_backtest_plan_kind(old) is None:
+        return jsonify({
+            "success": False,
+            "error": "historical backtest Jobs are read-only and cannot be retried",
+            "code": "legacy_backtest_retry_unavailable",
+        }), 409
     if old.status not in TERMINAL_STATUSES:
         return jsonify({"success": False, "error": "only terminal jobs can be retried"}), 409
     factor_scope_id = str(

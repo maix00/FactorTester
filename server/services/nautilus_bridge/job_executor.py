@@ -35,6 +35,26 @@ class NautilusJobValidationError(ValueError):
     """A durable JobAttempt no longer matches its dispatched identity."""
 
 
+def nautilus_backtest_plan_kind(record: JobRecord) -> str | None:
+    """Resolve a frozen plan to one of the native backtest runner kinds."""
+    if record.kind != "backtest" or record.runner_path != NAUTILUS_BACKTEST_RUNNER_PATH:
+        return None
+    run_spec = record.job_spec.get("run_spec")
+    if not isinstance(run_spec, dict) or run_spec.get("run_spec_version") != NAUTILUS_RUN_SPEC_VERSION:
+        return None
+    plan_kind = (record.execution_plan or {}).get("kind")
+    if plan_kind in ("nautilus_catalog_replay", "nautilus_strategy_family"):
+        return plan_kind
+    if plan_kind == "backtest":
+        configuration = run_spec.get("configuration")
+        analyses = configuration.get("analyses") if isinstance(configuration, dict) else None
+        backtest = analyses.get("backtest") if isinstance(analyses, dict) else None
+        execution = backtest.get("execution") if isinstance(backtest, dict) else None
+        if isinstance(execution, dict) and execution.get("backend") == "nautilus_trader":
+            return "nautilus_strategy_family"
+    return None
+
+
 def _verify_dispatch(record: JobRecord, message: DispatchMessage) -> dict[str, Any]:
     if record.kind != "backtest":
         raise NautilusJobValidationError("Nautilus executor only accepts backtest Jobs")
@@ -367,20 +387,16 @@ class NautilusJobExecutor:
         runner_sink = _RunnerSinkAdapter(sink)
         runner = self._runner
         if runner is None:
-            plan_kind = str((record.execution_plan or {}).get("kind") or "")
+            plan_kind = nautilus_backtest_plan_kind(record)
             if plan_kind == "nautilus_catalog_replay":
                 runner = _ReplayRunner(record, context)
-            elif plan_kind == "nautilus_strategy_family" or (
-                plan_kind == "backtest"
-                and (((run_spec.get("configuration") or {}).get("analyses") or {})
-                     .get("backtest", {}).get("execution", {}).get("backend")
-                     == "nautilus_trader")
-            ):
+            elif plan_kind == "nautilus_strategy_family":
                 runner = _StrategyRunner(record, context)
             else:
+                unsupported_kind = (record.execution_plan or {}).get("kind") or "<empty>"
                 return ExecutionOutcome({}, error={
                     "code": "nautilus_execution_invalid_plan",
-                    "message": f"unsupported Nautilus execution plan kind: {plan_kind or '<empty>'}",
+                    "message": f"unsupported Nautilus execution plan kind: {unsupported_kind}",
                 })
         runner(payload, runner_sink, sink.cancel_event)
 
