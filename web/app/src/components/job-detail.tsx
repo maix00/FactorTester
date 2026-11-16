@@ -29,6 +29,27 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
   const [artifactPageSize, setArtifactPageSize] = useState(20);
   const [outputError, setOutputError] = useState("");
   const [artifactName, setArtifactName] = useState("");
+  const [approving, setApproving] = useState(false);
+  const [approvalError, setApprovalError] = useState("");
+  const approvalRequest = useRef<AbortController | null>(null);
+  const approve = async (): Promise<void> => {
+    if (approvalRequest.current) return;
+    const controller = new AbortController();
+    approvalRequest.current = controller;
+    setApproving(true);
+    setApprovalError("");
+    try {
+      await request(jobURL(job, "/approve"), { method: "POST", signal: controller.signal });
+      if (!controller.signal.aborted) setRefresh(value => value + 1);
+    } catch (reason) {
+      if (!controller.signal.aborted) setApprovalError(String((reason as Error).message));
+    } finally {
+      if (approvalRequest.current === controller) {
+        approvalRequest.current = null;
+        setApproving(false);
+      }
+    }
+  };
   useEffect(() => () => artifactRequest.current?.abort(), []);
   const downloadArtifact = async (name: string): Promise<void> => {
     artifactRequest.current?.abort(); const controller = new AbortController(); artifactRequest.current = controller;
@@ -42,6 +63,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
     if (instance.active === false || !job.job_id) return;
     const controller = new AbortController(); let stream: EventSource | undefined; let fallback: ReturnType<typeof setTimeout> | undefined;
     artifactRequest.current?.abort(); setArtifactName("");
+    setApproving(false); setApprovalError("");
     setDetail(null); setError(""); setOutputError(""); setArtifactPage(1); setResult(null); setArtifacts([]); setProgress(null);
     const loadOutputs = async (): Promise<void> => {
       const values = await Promise.allSettled([request(jobURL(job, "/result"), { signal: controller.signal }), request(jobURL(job, "/artifacts"), { signal: controller.signal })]);
@@ -80,11 +102,19 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
         fallback = setTimeout(poll, 3000);
       };
     }).catch((reason: Error) => { if (!controller.signal.aborted) setError(reason.message); });
-    return () => { controller.abort(); stream?.close(); clearTimeout(fallback); };
+    return () => {
+      controller.abort(); stream?.close(); clearTimeout(fallback);
+      approvalRequest.current?.abort(); approvalRequest.current = null;
+    };
   }, [job.job_id, job.server_id, job.service_port, job.execution_node_id, refresh, instance.active]);
   if (!job.job_id) return <Empty description={t("empty")} />;
   if (error) return <Alert type="error" showIcon message={error} action={<Button onClick={() => setRefresh((value) => value + 1)}>{t("retry")}</Button>} />;
   if (!detail) return <Spin />;
+  const awaitingApproval = detail.status === "awaiting_confirmation";
+  const confirmationMessages = awaitingApproval && Array.isArray(detail.plan_notices)
+    ? detail.plan_notices.filter(notice => notice?.severity === "confirmation_required" && typeof notice.message === "string")
+      .map(notice => notice.message)
+    : [];
   const percent = progressPercent(progress, detail.status);
   const retained = partitionJobArtifacts(artifacts.length ? artifacts : detail.artifacts || [], detail.input_artifacts || []);
   const artifactTable = (rows: Record<string, any>[]): React.ReactElement => <TRDataTable rows={rows} rowKey="name" columns={[
@@ -94,7 +124,10 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
   return <div className="tr-job-page-detail"><div className="tr-job-state"><Tag color={detail.status === "succeeded" ? "green" : detail.status === "failed" ? "red" : "blue"}>{t(`jobs.states.${detail.status}`, { defaultValue: detail.status })}</Tag>
     {percent !== undefined ? <Progress percent={percent} showInfo status={detail.status === "failed" ? "exception" : !terminalStatus(detail.status) ? "active" : "normal"} /> : null}
     {progress?.phase || progress?.message ? <span className="tr-job-phase">{String(progress.phase || progress.message)}</span> : null}
-    {!readOnly && !terminalStatus(detail.status) ? <Button danger onClick={() => { void request(jobURL(job, "/cancel"), { method: "POST" }).then(() => setRefresh((value) => value + 1)).catch((reason) => setError(reason.message)); }}>{t("jobs.cancel")}</Button> : null}</div>
+    {!readOnly && awaitingApproval ? <Button type="primary" loading={approving} onClick={() => void approve()}>{t("jobs.approve")}</Button> : null}
+    {!readOnly && !terminalStatus(detail.status) ? <Button danger disabled={approving} onClick={() => { void request(jobURL(job, "/cancel"), { method: "POST" }).then(() => setRefresh((value) => value + 1)).catch((reason) => setError(reason.message)); }}>{t("jobs.cancel")}</Button> : null}</div>
+    {confirmationMessages.length ? <Alert type="warning" showIcon message={confirmationMessages.join(" · ")} /> : null}
+    {awaitingApproval && approvalError ? <Alert type="error" showIcon message={approvalError} /> : null}
     {detail.error ? <Alert type="error" showIcon message={typeof detail.error === "string" ? detail.error : JSON.stringify(detail.error)} /> : null}
     {outputError ? <Alert type="error" showIcon message={outputError} action={<Button onClick={() => setRefresh(value => value + 1)}>{t("retry")}</Button>} /> : null}
     <Tabs activeKey={activeTab} destroyOnHidden onChange={(key) => { setActiveTab(key); setArtifactPage(1); }} items={[
