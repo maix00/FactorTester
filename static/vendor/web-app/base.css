@@ -20,48 +20,10 @@ button { cursor: pointer; }
 .ft-icon-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .symbol { width: 16px; height: 16px; display: inline-flex; flex: 0 0 16px; align-items: center; justify-content: center; color: currentColor; }
 main { min-width: 0; }
-:is(.topbar, .ft-page-header) { position: sticky; top: 0; z-index: 10; height: 88px; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 14px 28px; background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(18px); border-bottom: 1px solid var(--line); }
-/* Object-page authoring mode: view keeps the quiet header; edit and create
-   tint the header and show a small mode badge (page-mode.js drives the
-   documentElement data attribute from the active tab path). */
 .eyebrow-row { display: flex; align-items: center; gap: 8px; }
-.page-mode-badge {
-  font-size: 11px; line-height: 1; padding: 3px 8px; border-radius: 999px;
-  border: 1px solid transparent; white-space: nowrap;
-}
-:is(html[data-page-mode="edit"] .topbar, .ft-page-header[data-page-mode="edit"]) {
-  background: color-mix(in srgb, var(--accent, #4a90d9) 12%, var(--panel));
-  border-bottom-color: color-mix(in srgb, var(--accent, #4a90d9) 45%, var(--line));
-}
-:is(html[data-page-mode="edit"] .topbar, .ft-page-header[data-page-mode="edit"]) .page-mode-badge {
-  color: color-mix(in srgb, var(--accent, #4a90d9) 85%, #000);
-  border-color: color-mix(in srgb, var(--accent, #4a90d9) 55%, transparent);
-  background: color-mix(in srgb, var(--accent, #4a90d9) 14%, transparent);
-}
-:is(html[data-page-mode="create"] .topbar, .ft-page-header[data-page-mode="create"]) {
-  background: color-mix(in srgb, #3aa05a 14%, var(--panel));
-  border-bottom-color: color-mix(in srgb, #3aa05a 48%, var(--line));
-}
-:is(html[data-page-mode="create"] .topbar, .ft-page-header[data-page-mode="create"]) .page-mode-badge {
-  color: #2b7a45;
-  border-color: color-mix(in srgb, #3aa05a 55%, transparent);
-  background: color-mix(in srgb, #3aa05a 16%, transparent);
-}
-:is(.topbar, .ft-page-header) h1 { margin: 2px 0 0; font-size: 20px; }
 .eyebrow { font-size: 12px; color: var(--muted); }
 .toolbar { display: flex; align-items: center; gap: 4px; }
 .toolbar button, .toolbar select, .section-heading button { border: 0; border-radius: 8px; padding: 8px 11px; background: #e9e9ed; color: inherit; }
-/* Header actions are icon-only controls.  Keep them transparent so they
-   inherit the topbar surface, including the distinct edit/create tints. */
-:is(.topbar, .ft-page-header) .toolbar .icon-action-button {
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-  background: transparent;
-}
-:is(.topbar, .ft-page-header) .toolbar .icon-action-button:hover:not(:disabled) {
-  background: transparent;
-}
 .toolbar .danger-action { color: var(--danger); }
 .toolbar-search, .inline-setting { min-width: 220px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel); color: inherit; }
 .product-catalog-tabs { flex: 0 1 auto; max-width: min(100%, 430px); }
@@ -886,9 +848,6 @@ dialog::backdrop { background: #0004; backdrop-filter: blur(3px); }
 .profile-self-badge { display: inline-flex; align-items: center; width: fit-content; min-height: 20px; padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: 999px; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .profile-directory-note { white-space: pre-line; }
 @media (max-width: 720px) { .profile-agent-runtime-field { grid-template-columns: 1fr; gap: 5px; } .profile-agent-context-usage { align-items: flex-start; flex-direction: column; } .profile-agent-context-usage progress { width: 100%; } }
-.topbar .research-section-tabs { width: auto; max-width: min(520px, 48vw); flex: 0 1 auto; scrollbar-width: none; }
-.topbar .research-section-tabs::-webkit-scrollbar { display: none; }
-.topbar .research-section-tab { padding: 6px 11px; }
 .client-download { gap: 14px; padding: 20px; border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--soft) 72%, var(--panel)), var(--panel)); box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 7%, transparent); }
 .client-download-header { display: flex; align-items: center; gap: 12px; }
 .client-download-header h2 { margin: 0; font-size: 18px; }
