@@ -33,8 +33,9 @@ Manager、Worker 与 chart API 可共享同一缓存目录，但仍需各自通�
 
 - 复用 `SharedColumnarCache` 的键、不可变 IPC 文件、配额和 producer 锁；不增加第二份
   缓存索引或新的 Job/数据权威。
-- 同时请求数、单缓存块、请求帧和每请求块数均有上限。每个 Parquet row group 按
-  4096 行分块，避免读取整个 source 文件到堆内存。
+- 同时解码数由 `TR_DATA_QUERY_CONCURRENCY` 限制。打开的流数、单缓存块、请求帧和
+  每请求块数也有上限。每个 Parquet row group 按 4096 行分块，避免读取整个 source
+  文件到堆内存。
 - Data-I/O 只接受落在容器配置只读根目录中的真实文件；拒绝符号链接解析后逃逸、
   任意超大列清单、无效 row group 和不受支持的过滤器。
 - Unix socket 目录只挂载到被授权的本机服务容器；该接口不取代 Keycloak 的 Manager

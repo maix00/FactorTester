@@ -195,3 +195,18 @@ def test_execution_node_compose_keeps_arrow_cache_and_socket_on_one_host():
     assert any("TR_SHARED_CACHE_ROOT" in volume for volume in worker["volumes"])
     assert any("TR_SHARED_CACHE_ROOT" in volume for volume in data_io["volumes"])
 
+
+def test_service_process_honors_decode_concurrency(tmp_path, monkeypatch):
+    from server.data_io import service
+
+    monkeypatch.setenv("TR_DATA_IO_SOCKET_PATH", str(tmp_path / "data.sock"))
+    monkeypatch.setenv("TR_DATA_IO_ALLOWED_ROOTS", str(tmp_path))
+    monkeypatch.setenv("TR_DATA_QUERY_CONCURRENCY", "1")
+
+    def verify_slots(instance):
+        assert instance._decode_slots.acquire(blocking=False)
+        assert not instance._decode_slots.acquire(blocking=False)
+        instance._decode_slots.release()
+
+    monkeypatch.setattr(service.DataIOService, "serve_forever", verify_slots)
+    service.main()

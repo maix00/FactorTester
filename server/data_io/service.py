@@ -210,8 +210,11 @@ def main() -> None:
     roots = [item for item in os.environ.get("TR_DATA_IO_ALLOWED_ROOTS", "/data,/node-state").split(",") if item]
     from traderesearch_data.shared_cache import host_input_cache
 
-    DataIOService(socket_path=socket_path, allowed_roots=roots,
-                  cache_factory=host_input_cache).serve_forever()
+    max_requests = int(os.environ.get("TR_DATA_QUERY_CONCURRENCY", "4"))
+    DataIOService(
+        socket_path=socket_path, allowed_roots=roots,
+        cache_factory=host_input_cache, max_requests=max_requests,
+    ).serve_forever()
 
 
 if __name__ == "__main__":
