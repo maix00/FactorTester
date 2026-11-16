@@ -52,7 +52,13 @@ def _run_analysis(payload: dict[str, Any], sink: Any, cancel_event: Any, *, kind
         if kind == "factor_evaluation":
             from server.modules.single_factor_test.evaluation import FactorEvaluation
 
-            result = FactorEvaluation.from_run_spec(payload).run()
+            from server.jobs.report_outputs.factor_evaluation_definitions import FACTOR_SERIES_OUTPUTS
+
+            include_series = bool(FACTOR_SERIES_OUTPUTS.intersection(payload.get("output_requests") or ()))
+            result = FactorEvaluation.from_run_spec(payload).run(include_series=include_series)
+            if include_series:
+                result["factor_series"] = {"schema_version": 1, **result}
+                del result["series"], result["market"]
         else:
             from server.modules.single_factor_test.factor_type_analysis import (
                 FactorTypeAnalysisRun,

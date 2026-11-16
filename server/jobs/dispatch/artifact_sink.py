@@ -268,6 +268,10 @@ class _WorkerSink:
                 data, requested=requested,
                 job_id=self.job_id, progress=report_progress,
             )
+        # Optional factor series are builder inputs. Core result retention
+        # must not serialize them a second time or publish them via Job events.
+        if "factor_series" in data:
+            data = {key: value for key, value in data.items() if key != "factor_series"}
         retain_result = self.retention_mode == "full"
         report_names = {report.name for report in reports}
         bundles = [bundle for bundle in bundle_reports(reports) if bundle.receipt_name not in report_names]

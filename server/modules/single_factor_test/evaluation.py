@@ -123,7 +123,7 @@ class FactorEvaluation:
             external_factor_artifacts=self.external_factor_artifacts,
         ).resolve(factor_ref=self.factor_ref, alias=self.factor_alias)
 
-    def run(self) -> dict[str, Any]:
+    def run(self, *, include_series: bool = True) -> dict[str, Any]:
         started_at = time.time()
         start_dt, end_dt = self._run_window_datetimes()
         session = (
@@ -189,7 +189,8 @@ class FactorEvaluation:
         try:
             session.calc_factor(
                 factor,
-                warmup_window=warmup.evaluation_window(), intermediates="all",
+                warmup_window=warmup.evaluation_window(),
+                intermediates="all" if include_series else (),
             )
         finally:
             _active_evaluation_session.reset(token)
@@ -211,6 +212,7 @@ class FactorEvaluation:
 
         selected_products = sorted(session.products, key=lambda item: getattr(item, "name", str(item)))
         series_items = []
+        matched_products = 0
         for product in selected_products:
             name = str(getattr(product, "name", product))
             if self.product_name and name != self.product_name:
@@ -223,6 +225,11 @@ class FactorEvaluation:
                 continue
             series = clip_series_to_session_range(series, session)
             series = self._clip_series_by_run_window(series, start_dt, end_dt)
+            if series.empty:
+                continue
+            matched_products += 1
+            if not include_series:
+                continue
             dates_out, values = series_to_frontend(
                 series,
                 factor.freq is not None and factor.freq.is_day_multiple(),
@@ -284,7 +291,7 @@ class FactorEvaluation:
                     "nested_of": getattr(factor, "alias", self.factor_alias),
                 })
 
-        if not series_items:
+        if not matched_products:
             raise LookupError("所选产品没有该因子的可显示序列")
         from server.services.external_factor_artifacts import result_metadata
 
@@ -297,11 +304,11 @@ class FactorEvaluation:
                 "resolved_math_expr": resolved_math_expr,
             },
             "products": [product_attrs(product, "name", "desc") for product in selected_products],
-            "series": series_items,
-            "market": self._market_series(selected_products),
+            **({"series": series_items, "market": self._market_series(selected_products)}
+               if include_series else {}),
             "meta": {
                 "elapsed_ms": round((time.time() - started_at) * 1000),
-                "product_count": len(series_items),
+                "product_count": matched_products,
                 "warmup": warmup.as_dict(),
                 "data_coverage": coverage,
             },

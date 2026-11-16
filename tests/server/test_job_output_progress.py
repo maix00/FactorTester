@@ -1,4 +1,7 @@
+import json
 import queue
+
+import pytest
 
 from server.jobs.dispatch.artifact_sink import _WorkerSink
 
@@ -110,3 +113,31 @@ def test_summary_retention_generates_requested_ic_artifacts(tmp_path) -> None:
         "ic_statistics_csv", "ic_statistics_data",
         "ic_holding_half_life_report", "ic_holding_half_life_data",
     } <= names
+
+
+@pytest.mark.parametrize(
+    ("requested", "expected"),
+    [
+        ([], set()),
+        (["factor_series_summary"], {
+            "factor_series_summary_csv", "factor_series_summary_data", "factor_series_summary_receipt",
+        }),
+        (["factor_series_values"], {"factor_series_data", "factor_series_receipt"}),
+    ],
+)
+def test_optional_series_are_published_only_as_selected_artifacts(tmp_path, requested, expected):
+    output = queue.Queue()
+    sink = _WorkerSink(
+        "job-factor", output, artifact_root=str(tmp_path),
+        retention_mode="full", output_requests=requested,
+    )
+    sink.emit_result({
+        "success": True,
+        "factor_series": {"series": [{"product": "T", "dates": ["2024-01-02"], "values": [42]}]},
+    })
+    assert {item["data"]["name"] for item in output.queue if item["event"] == "artifact"} == {
+        "result", *expected,
+    }
+    result = json.loads((tmp_path / "job-factor" / "result.json").read_bytes())
+    assert result == {"success": True}
+    assert output.queue[-1]["data"] == result
