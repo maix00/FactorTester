@@ -189,10 +189,7 @@ def test_frozen_plan_records_data_and_execution_assumptions():
         "type": "per_contract", "commission": "3.5 CNY",
     }
     assert manifest["capacity"]["venue_options"]["liquidity_consumption"] is False
-    assert manifest["nautilus_venue"] == {
-        "bar_volume_weights_bps": None,
-        "bar_volume_remainder_to": "close",
-    }
+    assert "nautilus_venue" not in manifest
     assert manifest["timing"] == "next_bar_open"
     assert manifest["factor_mode"] == "precomputed"
     assert "allow_bundle_adjusted_data" not in manifest
@@ -535,3 +532,26 @@ def test_unmapped_legacy_effects_are_rejected_instead_of_dropped():
             _minimal_frozen(fee_custom_product_fields={"CloseTodayRatioByVolume": 3}),
             feed_kind="bar", adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
         )
+
+def test_frozen_legacy_ohlc_allocation_cannot_override_native_venue():
+    settings = _minimal_frozen(
+        instrument_execution_policy=freeze_instrument_execution_policy(preset="basic").manifest(),
+        nautilus_venue={
+            "bar_volume_weights_bps": [0, 10000, 0, 0],
+            "bar_volume_remainder_to": "high",
+        },
+    )
+    native = settings["venues"][0]["native_config"]
+    native.update(
+        liquidity_consumption=True, bar_volume_weights_bps=[4000, 2000, 2000, 2000],
+        bar_volume_remainder_to="open",
+    )
+    plan = compile_frozen_execution_plan(
+        settings, feed_kind="bar",
+        adapter_capabilities=frozenset({
+            "native_bar_open_market_orders", "native_bar_volume_consumption",
+        }),
+    )
+    assert plan.manifest()["venue_capacity"][0]["bar_volume_weights_bps"] == [4000, 2000, 2000, 2000]
+    assert plan.manifest()["venue_capacity"][0]["bar_volume_remainder_to"] == "open"
+    assert "nautilus_venue" not in plan.manifest()

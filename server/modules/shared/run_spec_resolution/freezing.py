@@ -103,7 +103,6 @@ def freeze_nautilus_execution_policy(
 
     from server.services.nautilus_bridge.config import (
         UnsupportedExecutionConfig,
-        freeze_nautilus_venue_settings,
         freeze_instrument_execution_policy,
         parse_frozen_instrument_execution_policy,
     )
@@ -231,12 +230,7 @@ def freeze_nautilus_execution_policy(
             settings["custom_product_fields"] = remaining
         else:
             settings.pop("custom_product_fields", None)
-    try:
-        settings["nautilus_venue"] = freeze_nautilus_venue_settings(
-            settings.get("nautilus_venue"),
-        )
-    except UnsupportedExecutionConfig as exc:
-        raise ValueError(str(exc)) from exc
+    settings.pop("nautilus_venue", None)
     if data_requirements:
         for key in ("data_source", "data_source_mode", "freq_fixed", "freq_mode"):
             settings.pop(key, None)

@@ -35,7 +35,7 @@ _FROZEN_EXECUTION_KEYS = frozenset({
     "signal_schedule",
     "liquidity_mode", "participation_rate", "matching_model",
     "nt_capacity_policy", "nt_matching_policy", "nt_price_protection_points",
-    "nautilus_venue",
+    "nautilus_venue",  # Read older frozen contracts. Execution uses per-Venue fields.
     "fund_transfers", "instrument_updates", "trading_day_inventory_roll",
 })
 
@@ -624,46 +624,6 @@ class CapacityPlan:
 
 
 @dataclass(frozen=True, slots=True)
-class NautilusVenueSettings:
-    """Serializable native venue kwargs currently exposed by the bridge."""
-
-    bar_volume_weights_bps: tuple[int, int, int, int] | None = None
-    bar_volume_remainder_to: Literal["open", "high", "low", "close"] = "close"
-
-    def manifest(self) -> dict[str, object]:
-        return {
-            "bar_volume_weights_bps": (
-                list(self.bar_volume_weights_bps)
-                if self.bar_volume_weights_bps is not None else None
-            ),
-            "bar_volume_remainder_to": self.bar_volume_remainder_to,
-        }
-
-
-def freeze_nautilus_venue_settings(value: object = None) -> dict[str, object]:
-    """Expand the current editor input to explicit Nautilus-named RunSpec fields."""
-    return parse_nautilus_venue_settings(value).manifest()
-
-
-def parse_nautilus_venue_settings(value: object) -> NautilusVenueSettings:
-    if value is None:
-        return NautilusVenueSettings()
-    if not isinstance(value, Mapping):
-        raise UnsupportedExecutionConfig(
-            "nautilus_venue", "must be an object of Nautilus venue options",
-        )
-    allowed = {"bar_volume_weights_bps", "bar_volume_remainder_to"}
-    unknown = set(value) - allowed
-    if unknown:
-        raise UnsupportedExecutionConfig(
-            "nautilus_venue",
-            "unmapped Nautilus venue options: " + ", ".join(sorted(map(str, unknown))),
-        )
-    weights, remainder = _nautilus_bar_volume_allocation(value)
-    return NautilusVenueSettings(weights, remainder)
-
-
-@dataclass(frozen=True, slots=True)
 class FrozenExecutionPlan:
     """Minimal immutable run contract before NT objects are constructed.
 
@@ -684,7 +644,6 @@ class FrozenExecutionPlan:
     timing: Literal["next_bar_open"]
     capacity: CapacityPlan
     venue_capacity: tuple[dict[str, object], ...]
-    nautilus_venue: NautilusVenueSettings
     instrument_execution_policy: FrozenInstrumentExecutionPolicy
     venues: tuple[dict[str, Any], ...]
     strategy_venue_bindings: tuple[dict[str, Any], ...]
@@ -743,7 +702,6 @@ class FrozenExecutionPlan:
                     for venue in self.venues
                 },
             },
-            "nautilus_venue": self.nautilus_venue.manifest(),
             "capacity": self.capacity.manifest(),
             "venue_capacity": list(self.venue_capacity),
             "instrument_execution_policy": self.instrument_execution_policy.manifest(),
@@ -825,10 +783,6 @@ def compile_frozen_execution_plan(
         initial_capital=settings.get("initial_capital_major"),
     )
     capacity, venue_capacity = _compile_venue_capacity(venues, feed_kind=feed_kind)
-    try:
-        nautilus_venue = parse_nautilus_venue_settings(settings.get("nautilus_venue"))
-    except UnsupportedExecutionConfig:
-        raise
     basis = str(settings.get("execution_price_basis", "") or "")
     if basis != "open":
         raise UnsupportedExecutionConfig(
@@ -917,7 +871,6 @@ def compile_frozen_execution_plan(
         timing="next_bar_open",
         capacity=capacity,
         venue_capacity=venue_capacity,
-        nautilus_venue=nautilus_venue,
         instrument_execution_policy=instrument_policy,
         venues=venues,
         strategy_venue_bindings=strategy_venue_bindings,
@@ -1230,47 +1183,3 @@ def _nonnegative_int(value: object, field: str) -> int:
     if str(value).strip() != str(parsed) or parsed < 0:
         raise UnsupportedExecutionConfig(field, "must be a nonnegative integer")
     return parsed
-
-
-def _nautilus_bar_volume_allocation(
-    value: object,
-) -> tuple[tuple[int, int, int, int] | None, Literal["open", "high", "low", "close"]]:
-    """Validate Nautilus' native OHLC volume kwargs; ``None`` preserves its defaults."""
-    if value is None:
-        return None, "close"
-    field = "nautilus_venue"
-    if not isinstance(value, Mapping):
-        raise UnsupportedExecutionConfig(
-            field, "must be an object of Nautilus venue options",
-        )
-    allowed = {"bar_volume_weights_bps", "bar_volume_remainder_to"}
-    unknown = set(value) - allowed
-    if unknown:
-        raise UnsupportedExecutionConfig(
-            field, "unmapped Nautilus venue options: " + ", ".join(sorted(map(str, unknown))),
-        )
-    raw_weights = value.get("bar_volume_weights_bps")
-    weights = None
-    if raw_weights is not None:
-        if not isinstance(raw_weights, (list, tuple)) or len(raw_weights) != 4:
-            raise UnsupportedExecutionConfig(
-                "nautilus_venue.bar_volume_weights_bps", "must contain O/H/L/C weights",
-            )
-        normalized: list[int] = []
-        for weight in raw_weights:
-            if isinstance(weight, bool) or not isinstance(weight, int) or weight < 0:
-                raise UnsupportedExecutionConfig(
-                    "nautilus_venue.bar_volume_weights_bps", "must contain nonnegative integers",
-                )
-            normalized.append(weight)
-        if sum(normalized) != 10_000:
-            raise UnsupportedExecutionConfig(
-                "nautilus_venue.bar_volume_weights_bps", "must sum to 10000 basis points",
-            )
-        weights = (normalized[0], normalized[1], normalized[2], normalized[3])
-    remainder = value.get("bar_volume_remainder_to", "close")
-    if remainder not in {"open", "high", "low", "close"}:
-        raise UnsupportedExecutionConfig(
-            "nautilus_venue.bar_volume_remainder_to", "must be open, high, low, or close",
-        )
-    return weights, remainder

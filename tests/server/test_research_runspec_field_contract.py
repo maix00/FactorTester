@@ -399,6 +399,7 @@ def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_ex
     assert "instrument_ids" not in settings
     assert "engine_mode" not in settings
     assert "generate_backtest_report" not in settings
+    assert "nautilus_venue" not in settings
     assert "accounting_mode" not in settings
     assert "daily_mark_to_market_enabled" not in settings
     assert "cost_basis_method" not in settings

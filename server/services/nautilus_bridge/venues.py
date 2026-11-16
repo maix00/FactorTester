@@ -41,6 +41,12 @@ def freeze_native_venues(
     initial_capital = _positive_decimal(
         settings.get("initial_capital_major"), "initial_capital_major",
     )
+    legacy_venue_options = settings.get("nautilus_venue")
+    if legacy_venue_options is not None and (
+        not isinstance(legacy_venue_options, Mapping)
+        or set(legacy_venue_options) - {"bar_volume_weights_bps", "bar_volume_remainder_to"}
+    ):
+        raise UnsupportedVenuePlan("nautilus_venue must contain only legacy OHLC allocation fields")
     venues: list[dict[str, Any]] = []
     by_name: dict[str, dict[str, Any]] = {}
     for raw in raw_venues:
@@ -76,15 +82,12 @@ def freeze_native_venues(
         # One-time authoring bridge for existing drafts. New UI state stores
         # these options on each Venue, where Nautilus actually applies them.
         if native_config is None:
-            legacy_venue_options = settings.get("nautilus_venue")
             capacity_policy = str(settings.get("nt_capacity_policy") or "unconstrained")
             inherited_capacity = {
                 "liquidity_consumption": capacity_policy in {"bar_volume", "recorded_depth"},
                 "price_protection_points": settings.get("nt_price_protection_points", 0),
             }
             if legacy_venue_options is not None:
-                if not isinstance(legacy_venue_options, Mapping):
-                    raise UnsupportedVenuePlan("nautilus_venue must be an object")
                 inherited_capacity.update({
                     "bar_volume_weights_bps": legacy_venue_options.get("bar_volume_weights_bps"),
                     "bar_volume_remainder_to": legacy_venue_options.get(
