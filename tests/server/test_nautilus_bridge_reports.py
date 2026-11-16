@@ -123,6 +123,10 @@ def _stub_visualization(monkeypatch, *, html: str = "<html>native</html>"):
 
     analysis.create_tearsheet = create_tearsheet
     monkeypatch.setattr(reports, "write_order_ledgers", write_order_ledgers)
+    monkeypatch.setattr(
+        reports, "write_account_ledger",
+        lambda engine, venue, account: engine.generate_account_report(venue=venue).to_csv(account),
+    )
     monkeypatch.setitem(sys.modules, "nautilus_trader", types.ModuleType("nautilus_trader"))
     monkeypatch.setitem(sys.modules, "nautilus_trader.analysis", analysis)
     monkeypatch.setattr(reports.metadata, "version", lambda _: NAUTILUS_VERSION)
