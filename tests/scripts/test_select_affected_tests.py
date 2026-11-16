@@ -969,11 +969,11 @@ def test_retired_legacy_frontend_contract_tests_select_retirement_guard():
 def test_real_t_tl_policy_benchmark_selects_its_window_contract_test():
     assert selector.select({
         "tests/benchmarks/bench_nautilus_real_t_tl_policy_matrix.py"
-    }) == ("SCOPED", ["tests/server/test_nautilus_policy_benchmark.py"])
+    }) == ("SCOPED", ["tests/benchmarks/test_nautilus_policy_benchmark.py"])
     assert selector.select({
         "tests/server/bench_nautilus_real_t_tl_policy_matrix.py",
         "tests/benchmarks/bench_nautilus_real_t_tl_policy_matrix.py",
-    }) == ("SCOPED", ["tests/server/test_nautilus_policy_benchmark.py"])
+    }) == ("SCOPED", ["tests/benchmarks/test_nautilus_policy_benchmark.py"])
 
 
 def test_alpha_rolling_adapter_selects_its_contract_tests():

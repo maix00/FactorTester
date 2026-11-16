@@ -229,10 +229,16 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_strategy_family_replay.py",
     ),
     "tests/benchmarks/bench_nautilus_real_t_tl_policy_matrix.py": (
-        "tests/server/test_nautilus_policy_benchmark.py",
+        "tests/benchmarks/test_nautilus_policy_benchmark.py",
+    ),
+    "tests/benchmarks/test_nautilus_policy_benchmark.py": (
+        "tests/benchmarks/test_nautilus_policy_benchmark.py",
+    ),
+    "tests/server/test_nautilus_policy_benchmark.py": (
+        "tests/benchmarks/test_nautilus_policy_benchmark.py",
     ),
     "tests/server/bench_nautilus_real_t_tl_policy_matrix.py": (
-        "tests/server/test_nautilus_policy_benchmark.py",
+        "tests/benchmarks/test_nautilus_policy_benchmark.py",
     ),
     "tests/benchmarks/bench_strategy_catalog_runtime.py": (
         "tests/server/test_nautilus_strategy_family_replay.py",
