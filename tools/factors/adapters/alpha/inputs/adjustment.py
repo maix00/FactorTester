@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import defaultdict
 
@@ -10,7 +11,7 @@ import pandas as pd
 from tools.data.types import DataColumn
 
 
-def prepare_roll_resolver(products, freq, timeline):
+def prepare_roll_resolver(products, freq, timeline, *, receipts):
     """Keep one immutable per-policy tape across chunks of the same source panel."""
     if not len(timeline.index):
         return None
@@ -46,6 +47,7 @@ def prepare_roll_resolver(products, freq, timeline):
         signature = json.dumps(operator, sort_keys=True, separators=(",", ":"))
         if signature not in cache:
             tape = dict(empty)
+            pending_receipts = []
             for source, group in groups.items():
                 rolls = source.read_adjustment_rolls(group, policy=operator)
                 if rolls is None:
@@ -53,9 +55,12 @@ def prepare_roll_resolver(products, freq, timeline):
                     return None
                 if set(rolls) != set(group):
                     raise ValueError("roll input reader returned a different product set")
-                for product in group:
+                member_events = []
+                window_rolls = 0
+                for product, (start, end) in group.items():
                     events = []
                     for day, old, new in rolls[product]:
+                        window_rolls += start <= day <= end
                         day = pd.Timestamp(day)
                         if day < first_day:
                             timestamp = int(times[0]) - (first_day - day).value
@@ -69,6 +74,21 @@ def prepare_roll_resolver(products, freq, timeline):
                             timestamp = int(times[row])
                         events.append((timestamp, old, new))
                     tape[product] = tuple(events)
+                    member_events.append((product.name, start.isoformat(), end.isoformat(), events))
+                member_events.sort(key=lambda item: item[0])
+                encoded = json.dumps(
+                    [source.key, operator, member_events], sort_keys=True,
+                    separators=(",", ":"), allow_nan=False,
+                ).encode()
+                pending_receipts.append({
+                    "source_member": source.key,
+                    "frequency": freq.name,
+                    "operator": operator,
+                    "product_count": len(member_events),
+                    "rolls_in_observed_windows": window_rolls,
+                    "inputs_sha256": hashlib.sha256(encoded).hexdigest(),
+                })
+            receipts.extend(pending_receipts)
             cache[signature] = tape
         return cache[signature]
 

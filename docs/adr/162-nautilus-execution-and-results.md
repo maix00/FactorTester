@@ -116,9 +116,11 @@ Bridge 在汇聚复权比例输入时保留连续序列身份：typed ref 带有
 当前桥接已接通 Alpha Rust 预计算、事件增量计划、因子 trace 消费和 Nautilus 撮合回放；
 `factor_warmup.mode=auto` 会在源数据暂存前由 Alpha 因子图推导所需历史，并把预热与正式
 绩效区间分开。复权算子自身及换月比例输入计划由 Alpha vendor 提供；Nautilus Rust
-运行时应用事件复权。LocalCNFutures 不经 Python 在每个 Bar 计算复权。历史矩阵兼容入口
-已不再识别 TradeResearch 私有复权节点；它只接受 Alpha 节点的精确预计算 Bundle 列复用，
-其他调整通过 Alpha/Nautilus 计划运行。仍需用已保存 Manager Job 核对完整冻结配置、费用、
+运行时应用事件复权。历史 IC 批计划从行情所选成员读取换月前后的价格输入，由
+Alpha Rust 在同一计算图中完成比例累乘与因子计算。LocalCNFutures 从 GenerateMain
+的换月清单读取旧合约末收盘与新合约前收盘，按交易日映射到分钟序列，对该批次共享
+已读取的换月输入。结果回执记录成员、策略、覆盖品种数和实际输入的 SHA-256。
+精确匹配且显式允许复用的已复权列可直接进入批计划。仍需用已保存 Manager Job 核对完整冻结配置、费用、
 资金、样本区间和报告；一份诊断策略的真实源验收不替代这些历史结果。
 
 `factor_warmup` 只约束数据源必须提供的历史范围，不改变因子表达式的窗口语义。Alpha

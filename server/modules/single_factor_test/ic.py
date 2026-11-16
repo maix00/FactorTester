@@ -200,6 +200,7 @@ class _ICComputeResult:
         # MultiIndex per horizon/delay series.
         self.series_index_cache: Dict[str, List[pd.DatetimeIndex]] = {}
         self.selected_product_names: List[str] = []
+        self.adjustment_input_receipts: list[dict] = []
         # Scalar quick grouped-return results keyed by factor/horizon/delay.
         # Store the compact result, not the FE/RE panels, so supporting all
         # requested horizons does not multiply the IC job's retained memory.
@@ -624,6 +625,9 @@ def _compute_ic_groups(
                     # partition metadata remains lightweight and is needed only to
                     # derive the next slice.
                     del roots, chunk
+                state.adjustment_input_receipts.extend(
+                    prepared.adjustment_input_receipts,
+                )
             finally:
                 prepared_batch = prepared
                 try:
@@ -842,6 +846,7 @@ def _run_ic_compute_to_sink(
         typed_ic = run_spec.get("typed_ic") or {}
         response["provenance"] = {
             "run_spec_hash": data.get("run_spec_hash") or "",
+            "continuous_adjustment_inputs": compute.adjustment_input_receipts,
             "group_provenance": deepcopy(
                 typed_ic.get("group_provenance") or typed_ic.get("groups") or []
             ),

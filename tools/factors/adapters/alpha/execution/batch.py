@@ -7,7 +7,7 @@ windows, source frequencies, or independent research runs.
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Iterable, Sequence
 
 import pandas as pd
@@ -41,6 +41,7 @@ class PreparedEvaluationBatch:
     panel_timeline: PanelTimeline
     session_calendar: Any = None
     resolve_adjustment_rolls: Any = None
+    adjustment_input_receipts: list[dict] = field(default_factory=list)
 
     def assert_compatible(
         self, *, products: Sequence[Any], freq: DataFreq, start_dt: Any,
@@ -170,6 +171,7 @@ def prepare_evaluation_batch(
     )
     timeline = build_panel_timeline(tuple(eligible), resolved_freq, preloaded)
     resolve_adjustment_rolls = None
+    receipts = []
     if any(
         isinstance(node, ContinuousAdjustmentExpr)
         for factor in factors
@@ -177,7 +179,9 @@ def prepare_evaluation_batch(
     ):
         from tools.factors.adapters.alpha.inputs.adjustment import prepare_roll_resolver
 
-        resolve_adjustment_rolls = prepare_roll_resolver(eligible, resolved_freq, timeline)
+        resolve_adjustment_rolls = prepare_roll_resolver(
+            eligible, resolved_freq, timeline, receipts=receipts,
+        )
     return PreparedEvaluationBatch(
         products=tuple(eligible),
         freq=resolved_freq,
@@ -187,6 +191,7 @@ def prepare_evaluation_batch(
         preloaded=preloaded if retain_preloaded else None,
         panel_timeline=timeline,
         resolve_adjustment_rolls=resolve_adjustment_rolls,
+        adjustment_input_receipts=receipts,
         session_calendar=session_calendar,
     )
 

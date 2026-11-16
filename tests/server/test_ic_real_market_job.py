@@ -93,6 +93,18 @@ def test_real_treasury_ic_job_plans_runs_and_reads_selected_artifacts(tmp_path, 
     completed = repository.require(job.job_id)
     assert outcome["status"] == "succeeded", completed.error
 
+    receipts = completed.result_summary["provenance"]["continuous_adjustment_inputs"]
+    if return_basis.endswith("_adjusted"):
+        (receipt,) = receipts
+        assert receipt["source_member"] == "LocalCNFuturesMIN1"
+        assert receipt["frequency"] == "MIN1"
+        assert receipt["operator"]["anchor"] == "latest_contract"
+        assert receipt["product_count"] == 3
+        assert receipt["rolls_in_observed_windows"] >= 2
+        assert len(receipt["inputs_sha256"]) == 64
+    else:
+        assert receipts == []
+
     artifacts = {item["name"]: item for item in repository.list_artifacts(job_id=job.job_id, owner=job.owner)}
     if not outputs:
         assert artifacts == {}

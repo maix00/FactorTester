@@ -11,7 +11,7 @@ from server.modules.single_factor_test import ic as ic_module
 
 @pytest.fixture(autouse=True)
 def _prepared_batch_boundary(monkeypatch):
-    prepared = object()
+    prepared = SimpleNamespace(adjustment_input_receipts=[])
     monkeypatch.setattr(
         "tools.factors.adapters.alpha.execution.batch.prepare_evaluation_batch",
         lambda *_args, **_kwargs: prepared,
