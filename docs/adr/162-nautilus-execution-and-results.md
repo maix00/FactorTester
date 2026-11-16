@@ -1373,3 +1373,38 @@ Linux 硬限制验收仍待完成。以上均为单轮本机 macOS 样本，OS �
 Nautilus Cache 变更触发了受限增量编译，构建进程树 RSS 高水位为 1,902 MiB，
 Cargo target 采样高水位为 2,841 MiB。后续重编只覆盖组合扩展。验证后回收
 两份内容与已安装扩展一致的链接产物，保留约 2,671 MiB 的可复用 Cargo 依赖。
+
+### 组合统计借用原生账本
+
+Nautilus 的组合分析通过借用读取账户、当前持仓和对应的持仓快照，分析器按原顺序
+保存一份持仓，供内置和自定义统计使用。测试核对自定义统计读取跨边界的
+520 条快照和当前持仓的完整成交事件。持仓历史首笔成交按开仓和平仓两笔预分配，
+更多成交按需扩容。
+
+在 macOS 26.5 arm64、Python 3.14、Nautilus 2.0.0rc8 上，用同一真实阈值案例、
+独立行情准备、Data I/O 和 256 MiB 查询预算各测一次。OS 页缓存未控制。
+
+| 完整报表测试 | 交易结束 RSS 高水位（字节） | 报表结束 RSS 高水位（字节） | 回放与导出（秒） |
+| --- | ---: | ---: | ---: |
+| 持仓预分配 | 2,324,905,984 | 2,441,756,672 | 83.889 |
+| 持仓预分配与借用式分析 | 1,865,678,848 | 1,988,837,376 | 84.476 |
+
+两次回放均处理 22 个物理合约和 1,154,130 根 Bar，因子轨迹、完整报表中的订单和成交
+语义摘要逐项一致。完整报表回执的每个文件通过大小和 SHA-256 校验。读回 148,278 笔订单、
+148,170 笔成交、80,580 条持仓和 313,531 条账户记录。借用式分析样本的报告目录约
+48.2 MiB，全部临时产物峰值约 179.3 MiB，退出时清理。
+
+```bash
+POLARS_MAX_THREADS=2 RAYON_NUM_THREADS=2 \
+  python -m tests.benchmarks.bench_nautilus_real_t_tl_policy_matrix \
+  --case-offset 60 --limit-cases 1 --factor-mode incremental \
+  --isolate-staging --input-transport data-io --query-memory-mib 256 --full-report
+```
+
+去掉 `--full-report` 可用按时间排序的精简账本核对阈值策略的独立订单预期。完整报表
+样本的 macOS 进程峰值为 1.85 GiB。Linux 容器验收仍需核对真实 Job、worker cgroup
+的 `memory.peak` 和 `memory.events`，以及独立 Data I/O 服务的资源占用。
+
+本次使用单作业增量构建。两次编译的进程树 RSS 峰值分别为 2,386 MiB 和 1,899 MiB，
+Cargo target 采样峰值分别为 2,991 MiB 和 2,841 MiB。完成后校验并回收安装扩展的
+重复链接产物，保留约 2,671 MiB 可复用 Cargo 缓存。
