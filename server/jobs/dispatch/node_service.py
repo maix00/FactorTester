@@ -102,15 +102,20 @@ class ExecutionNodeService:
             bound = bind_bar_input(requirement, parsed_target, test_type=test_type,
                                    offers=offers, selected_source_ref=source)
             adapter = capabilities["runtime_adapters"].get(bound.offer.source_ref)
-            if adapter is None:
-                raise ValueError("selected source has no executable adapter")
+            if adapter is None or adapter["member_key"] != bound.offer.member_id:
+                raise ValueError("selected source has no executable adapter for its member")
             bindings.append({**asdict(bound), "source_ref": source, "runtime_adapter": adapter})
         if len({b["requirement"]["product_ref"] for b in bindings}) != len(bindings):
             raise ValueError("duplicate product requirements")
-        # Current runner has one source staging request. Reject mixed adapters
-        # rather than selecting the first source and executing the wrong tape.
-        if len({canonical_hash(b["runtime_adapter"]) for b in bindings}) != 1:
-            raise ValueError("this service requires a common Bar adapter for this run")
+        # Catalog staging binds each tape independently. The merged replay
+        # still needs a common Bar contract and frequency across its inputs.
+        semantics = {
+            (item["requirement"]["bar_spec"], item["requirement"]["price_basis"],
+             item["requirement"]["time_semantics"], item["runtime_adapter"]["frequency"].upper())
+            for item in bindings
+        }
+        if len(semantics) != 1:
+            raise ValueError("this service requires common Bar semantics and frequency for this run")
         return {"target": asdict(parsed_target), "route_id": rows[0]["deployment_id"],
                 "service_port": rows[0]["service_port"], "test_type": test_type,
                 "inputs": bindings}
