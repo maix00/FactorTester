@@ -88,6 +88,39 @@ def test_reopened_physical_catalog_matches_typed_source_revision(tmp_path):
         _load_input(bound)
 
 
+@pytest.mark.parametrize(("change", "message"), [
+    ("unlisted", "inventory differs"),
+    ("duplicate", "duplicate Parquet path"),
+    ("missing", "inventory differs"),
+    ("symlink", "contains a symbolic link"),
+])
+def test_replay_rejects_a_catalog_outside_its_frozen_file_inventory(tmp_path, change, message):
+    import json
+    import shutil
+
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
+
+    require_nautilus()
+    physical = _real_catalog(tmp_path)
+    receipt_path = physical.catalog_dir / "factor_tester_catalog_receipt.json"
+    receipt = json.loads(receipt_path.read_text())
+    first = receipt["catalog_files"][0]
+    source = physical.catalog_dir / first["path"]
+    if change == "unlisted":
+        shutil.copyfile(source, source.with_name("unlisted.parquet"))
+    elif change == "duplicate":
+        receipt["catalog_files"].append(first)
+        receipt_path.write_text(json.dumps(receipt))
+    elif change == "symlink":
+        target = tmp_path / "outside.parquet"
+        source.rename(target)
+        source.symlink_to(target)
+    else:
+        source.rename(source.with_suffix(".unused"))
+    with pytest.raises(ValueError, match=message):
+        _load_input(physical)
+
+
 @pytest.mark.parametrize("code,month", [("T", "2403"), ("TL", "2406")])
 def test_real_small_window_market_replay_and_native_reports(tmp_path, code, month):
     require_nautilus()

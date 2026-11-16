@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import resource
 import re
 import sys
@@ -106,15 +107,38 @@ def verify_catalog_receipt_identity(receipt: dict, ref: CatalogMemberRef | Signa
 
 
 def _verify_catalog_files(folder: Path, receipt: dict) -> None:
-    for file in receipt.get("catalog_files", ()):
-        path = (folder / file["path"]).resolve(strict=True)
-        if not path.is_relative_to(folder):
-            raise ValueError("catalog receipt path escapes its directory")
-        if path.stat().st_size != file["bytes"]:
-            raise ValueError("catalog bytes differ from frozen receipt")
+    """Verify the exact Parquet inventory before the native directory scan."""
+    files = receipt.get("catalog_files")
+    if not isinstance(files, (list, tuple)) or not files:
+        raise ValueError("catalog receipt requires a frozen Parquet inventory")
+    inventory: dict[str, dict] = {}
+    for item in files:
+        relative = Path(item["path"])
+        if (relative.is_absolute() or ".." in relative.parts
+                or relative.suffix != ".parquet" or relative.as_posix() != item["path"]):
+            raise ValueError("invalid catalog receipt Parquet path")
+        if item["path"] in inventory:
+            raise ValueError("duplicate Parquet path in catalog receipt")
+        inventory[item["path"]] = item
+
+    published = set()
+    for directory, _subdirectories, filenames in folder.walk():
+        for name in filenames:
+            path = directory / name
+            if path.is_symlink():
+                raise ValueError("catalog inventory contains a symbolic link")
+            if path.suffix == ".parquet":
+                published.add(path.relative_to(folder).as_posix())
+    if published != inventory.keys():
+        raise ValueError("catalog Parquet inventory differs from frozen receipt")
+
+    for relative, item in inventory.items():
+        path = folder / relative
         with path.open("rb") as source:
+            if os.fstat(source.fileno()).st_size != item["bytes"]:
+                raise ValueError("catalog bytes differ from frozen receipt")
             digest = hashlib.file_digest(source, "sha256").hexdigest()
-        if digest != file["sha256"]:
+        if digest != item["sha256"]:
             raise ValueError("catalog hash differs from frozen receipt")
 
 
