@@ -1,4 +1,4 @@
-"""Minimal retained source and lazy strategy-analysis projections."""
+"""Analyze retained version-one strategy sources from historical Jobs."""
 
 from __future__ import annotations
 
@@ -43,60 +43,6 @@ STRATEGY_ANALYSIS_TABS = frozenset({
     *_DETAIL_KEYS,
     "robustness", "periods", "positive_runs", "intraday",
 })
-
-
-def _strategy_id(owner: dict[str, Any]) -> str:
-    return str(owner.get("strategy_id") or owner.get("group_id") or "")
-
-
-def build_strategy_analysis_source(
-    execution: dict[str, Any], serialized: dict[str, Any],
-) -> dict[str, Any]:
-    """Retain only primitives unavailable from the bounded result summary.
-
-    Analysis tables and charts are deliberately absent.  The source Manager
-    computes one requested tab on first access and returns only that payload.
-    """
-    engine_result = execution.get("engine_result") or {}
-    portfolios = engine_result.get("portfolios") or {}
-    groups = {
-        str(item.get("strategy_id") or item.get("group_id") or ""): dict(item)
-        for item in serialized.get("groups") or ()
-        if str(item.get("strategy_id") or item.get("group_id") or "")
-    }
-    strategies: dict[str, Any] = {}
-    for owner in execution.get("group_owner") or ():
-        strategy_id = _strategy_id(owner)
-        if not strategy_id:
-            continue
-        portfolio = portfolios.get(strategy_id) or {}
-        strategies[strategy_id] = {
-            "identity": dict(owner),
-            "result_group": groups.get(strategy_id) or {},
-            "position_curve": portfolio.get("position_curve") or {},
-            "notional_curve": portfolio.get("notional_curve") or {},
-            "margin_curve": portfolio.get("margin_curve") or {},
-            "fill_turnover": portfolio.get("fill_turnover") or {},
-        }
-    detail_context = execution.get("detail_context") or {}
-    return {
-        "artifact_version": ARTIFACT_VERSION,
-        "engine": str(engine_result.get("engine") or ""),
-        "strategies": strategies,
-        "metrics": dict(serialized.get("metrics") or {}),
-        "detail_context": {
-            "payload": dict(
-                execution.get("payload")
-                or detail_context.get("payload")
-                or {}
-            ),
-            "settings_by_strategy": dict(
-                execution.get("settings_by_strategy")
-                or detail_context.get("settings_by_strategy")
-                or {}
-            ),
-        },
-    }
 
 
 def _curve(row: dict[str, Any]) -> pd.Series:

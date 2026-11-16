@@ -1,4 +1,4 @@
-"""Lazy backtest strategy-analysis Adapter."""
+"""Supplemental analysis of retained historical backtest strategy sources."""
 
 from __future__ import annotations
 
@@ -7,7 +7,8 @@ from typing import Any
 
 from server.jobs.artifacts import load_json_artifact
 from server.jobs.supplemental.registry import SupplementalAdapter, register
-from server.jobs.report_outputs.strategy_analysis.strategy_analysis import (
+from server.jobs.report_outputs.strategy_analysis import (
+    ARTIFACT_VERSION,
     STRATEGY_ANALYSIS_TABS,
     build_strategy_analysis_bundle,
     build_strategy_analysis_tab,
@@ -30,7 +31,7 @@ def prepare(repository, parent, params: dict[str, Any]) -> dict[str, Any]:
     )
     if not source or source.get("state") != "active":
         raise LookupError(
-            "该任务未保存当前版本的策略分析基础生成物，请重新运行回测"
+            "该任务没有历史分组分析基础生成物"
         )
     strategy_id = str(params.get("strategy_id") or params.get("group_id") or "")
     configuration_id = str(params.get("strategy_configuration_id") or "")
@@ -92,7 +93,7 @@ def execute(payload: dict[str, Any], sink, cancel_event) -> None:
         str(payload["source_relative_path"]),
         str(payload["source_artifact_hash"]),
     )
-    if not isinstance(source, dict) or source.get("artifact_version") != 1:
+    if not isinstance(source, dict) or source.get("artifact_version") != ARTIFACT_VERSION:
         raise ValueError("策略分析基础生成物版本不兼容")
     sink.emit_progress(1, 3, phase="post_replay", message="已验证策略分析基础生成物")
     requested_tab = str(payload["analysis_tab"])

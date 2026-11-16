@@ -112,10 +112,9 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
     "group_research_detail": {
         "label": "分组研究详情", "formats": ["json"],
         "presentation": "detail", "viewer": "group_research_detail",
-        # The standard result UI reads a compact core artifact produced once
-        # during post_replay.  It never requires the full execution trace.
+        # Keep the wire declaration for frozen historical Jobs.
         "artifacts": [],
-        "before_run": True, "after_run": False,
+        "before_run": True, "after_run": False, "historical_only": True,
         "requires": ["strategy_analysis_source"],
         "analyses": ["backtest"],
     },
@@ -333,6 +332,8 @@ _ARTIFACT_DESCRIPTIONS.update(BACKTEST_TABLE_DESCRIPTIONS)
 def output_capabilities() -> list[dict[str, Any]]:
     capabilities: list[dict[str, Any]] = []
     for name, value in OUTPUT_DEFINITIONS.items():
+        if value.get("historical_only"):
+            continue
         definition = {"name": name, **dict(value)}
         definition["required_sources"] = [
             {

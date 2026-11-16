@@ -82,7 +82,7 @@ def test_output_capabilities_and_aliases_are_declared() -> None:
     names = {item["name"] for item in output_capabilities()}
     assert {
         "equity_curve", "fee_detail", "margin_detail", "ratio_detail",
-        "group_research_detail", "ic_holding_half_life",
+        "ic_holding_half_life",
     } <= names
     assert normalize_output_requests(["equity", "fees_detail", {"name": "margin"}]) == [
         "equity_curve", "fee_detail", "margin_detail",
@@ -106,12 +106,7 @@ def test_output_capabilities_and_aliases_are_declared() -> None:
         "result", "order_audit", "group_execution",
     }
     assert source_artifacts_for(["cash_detail"]) == {"group_execution", "order_audit"}
-    group_detail = capabilities["group_research_detail"]
-    assert group_detail["presentation"] == "detail"
-    assert group_detail["viewer"] == "group_research_detail"
-    assert group_detail["before_run"] is True
-    assert group_detail["after_run"] is False
-    assert "result_retention_mode" not in group_detail
+    assert "group_research_detail" not in capabilities
     assert source_artifacts_for(["group_research_detail"]) == {
         "strategy_analysis_source",
     }

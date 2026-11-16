@@ -5,11 +5,10 @@ import time
 
 import orjson
 import pytest
-from flask import Flask
+from flask import Flask, g, session
 
 import settings as Settings
 from server.jobs.models import JobRecord
-from server.jobs.report_outputs import build_report_artifacts
 from server.jobs.repository import JobRepository
 from server.jobs.states import JobStatus
 from server.modules.single_factor_test import sft_bp
@@ -32,17 +31,35 @@ def test_supplemental_adapters_are_owned_by_job_domain():
         )
 
 
-class _Daemon:
-    def __init__(self) -> None:
-        self.wakes = 0
+ISSUER = "https://identity.invalid/realms/traderesearch"
 
-    def wake(self) -> None:
-        self.wakes += 1
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    _parent(JobRepository(), tmp_path / "artifacts")
+    app = Flask(__name__)
+    app.secret_key = "supplemental"
+    app.register_blueprint(sft_bp)
+
+    @app.before_request
+    def bind_verified_session():
+        if session.get("manager_gateway_public_jobs"):
+            return
+        g.keycloak_user_session = {
+            "username": "alice", "keycloak_issuer": ISSUER, "keycloak_subject": "alice-id",
+        }
+        g.keycloak_access_token = "verified-test-token"
+        g.manager_admission_verified = True
+
+    return app.test_client()
 
 
 def _parent(repository: JobRepository, root) -> None:
     repository.create(JobRecord(
         job_id="parent-1", run_id="run-1", owner="alice",
+        owner_issuer=ISSUER, owner_subject="alice-id",
         workspace_id="workspace-1", kind="backtest",
         status=JobStatus.SUBMITTED, deployment_id="test",
         job_spec={"run_spec": {"schema_version": 1}},
@@ -90,18 +107,7 @@ def _parent(repository: JobRepository, root) -> None:
     )
 
 
-def test_supplemental_routes_create_single_flight_and_page(tmp_path, monkeypatch):
-    monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
-    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    repository = JobRepository()
-    _parent(repository, tmp_path / "artifacts")
-    app = Flask(__name__)
-    app.secret_key = "supplemental"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
-    with client.session_transaction() as session:
-        session["username"] = "alice"
-
+def test_supplemental_routes_create_single_flight_and_page(client):
     request = {
         "kind": "backtest_strategy_analysis",
         "params": {"analysis_tab": "overview", "strategy_id": "strategy-1"},
@@ -125,14 +131,7 @@ def test_supplemental_routes_create_single_flight_and_page(tmp_path, monkeypatch
     assert payload["jobs"][0]["supplemental_kind"] == "backtest_strategy_analysis"
 
 
-def test_visitor_cannot_submit_supplemental(tmp_path, monkeypatch):
-    monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
-    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    _parent(JobRepository(), tmp_path / "artifacts")
-    app = Flask(__name__)
-    app.secret_key = "supplemental"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+def test_visitor_cannot_submit_supplemental(client):
     with client.session_transaction() as session:
         session["username"] = "visitor:test"
         session["manager_gateway_public_jobs"] = True
@@ -144,20 +143,7 @@ def test_visitor_cannot_submit_supplemental(tmp_path, monkeypatch):
     assert response.status_code == 403
 
 
-def test_report_output_supplemental_reports_missing_retained_sources(
-    tmp_path, monkeypatch,
-):
-    monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
-    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    repository = JobRepository()
-    _parent(repository, tmp_path / "artifacts")
-    app = Flask(__name__)
-    app.secret_key = "supplemental"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
-    with client.session_transaction() as session:
-        session["username"] = "alice"
-
+def test_report_output_supplemental_reports_missing_retained_sources(client):
     response = client.post("/api/jobs/parent-1/supplementals", json={
         "kind": "report_output_generation",
         "params": {"output_requests": ["position_detail"]},
@@ -165,5 +151,3 @@ def test_report_output_supplemental_reports_missing_retained_sources(
 
     assert response.status_code == 409
     assert "group_execution" in response.get_json()["error"]
-
-

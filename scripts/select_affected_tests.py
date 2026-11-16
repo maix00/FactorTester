@@ -297,6 +297,22 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_bridge_reports.py",
         "tests/server/test_nautilus_catalog_replay.py",
     ),
+    "server/jobs/report_outputs/definitions.py": (
+        "tests/server/test_report_outputs.py",
+        "tests/server/test_job_supplemental_api.py",
+    ),
+    "server/jobs/report_outputs/strategy_analysis/__init__.py": (
+        "tests/server/report_outputs/test_strategy_analysis.py",
+        "tests/server/test_job_supplemental_api.py",
+    ),
+    "server/jobs/report_outputs/strategy_analysis/strategy_analysis.py": (
+        "tests/server/report_outputs/test_strategy_analysis.py",
+        "tests/server/test_job_supplemental_api.py",
+    ),
+    "server/jobs/supplemental/backtest_strategy_analysis.py": (
+        "tests/server/report_outputs/test_strategy_analysis.py",
+        "tests/server/test_job_supplemental_api.py",
+    ),
     "server/jobs/report_outputs/grouped_research/metadata.py": (
         "tests/server/test_grouped_research_package.py",
         "tests/server/test_nautilus_bridge_reports.py",
