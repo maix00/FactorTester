@@ -85,6 +85,7 @@ def test_synthetic_order_probe_is_labeled_and_never_claims_factor_result(tmp_pat
     from server.services.nautilus_bridge import reports
     from server.services.nautilus_bridge.account_ledger import write_account_ledger
     from server.services.nautilus_bridge.order_ledgers import write_order_ledgers
+    from server.services.nautilus_bridge.position_ledger import write_position_ledger
 
     require_nautilus()
     pytest.importorskip("pyarrow")
@@ -99,15 +100,39 @@ def test_synthetic_order_probe_is_labeled_and_never_claims_factor_result(tmp_pat
 
     def verify_account(engine, venue, sink):
         account = StringIO()
-        write_account_ledger(engine, venue, account, batch_size=1)
+        write_account_ledger(engine, venue, account)
         expected = StringIO(engine.generate_account_report(venue=venue).to_csv())
         actual = StringIO(account.getvalue())
         assert next(csv.reader(actual)) == next(csv.reader(expected))
         assert sorted(csv.reader(actual)) == sorted(csv.reader(expected))
         sink.write(account.getvalue())
 
+    def verify_positions(engine, sink):
+        positions = engine.cache.positions()
+        assert positions
+        # Exercise archived rows on both sides of the batch boundary.
+        # Nautilus assigns them IDs distinct from the current position.
+        for _ in range(520):
+            engine.cache.snapshot_position(positions[0])
+
+        from nautilus_trader.model import OrderFilled, Position
+
+        fill = positions[0].events()[0].to_dict()
+        fill["position_id"] = "P-ARCHIVE-ONLY"
+        fill["ts_event"] += 7
+        instrument = engine.cache.instrument(positions[0].instrument_id)
+        archived = Position(instrument, OrderFilled.from_dict(fill))
+        engine.cache.snapshot_position(archived)
+        assert engine.cache.position(archived.id) is None
+        expected = engine.generate_positions_report().to_csv()
+        result = StringIO()
+        write_position_ledger(engine, result)
+        assert result.getvalue() == expected
+        sink.write(result.getvalue())
+
     monkeypatch.setattr(reports, "write_order_ledgers", verify_ledgers)
     monkeypatch.setattr(reports, "write_account_ledger", verify_account)
+    monkeypatch.setattr(reports, "write_position_ledger", verify_positions)
     item = _real_catalog(tmp_path)
     result = run_small_catalog_replay(
         (item,), tmp_path / "reports", max_input_bars=8,

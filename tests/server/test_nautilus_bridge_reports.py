@@ -124,6 +124,10 @@ def _stub_visualization(monkeypatch, *, html: str = "<html>native</html>"):
     analysis.create_tearsheet = create_tearsheet
     monkeypatch.setattr(reports, "write_order_ledgers", write_order_ledgers)
     monkeypatch.setattr(
+        reports, "write_position_ledger",
+        lambda engine, positions: engine.generate_positions_report().to_csv(positions),
+    )
+    monkeypatch.setattr(
         reports, "write_account_ledger",
         lambda engine, venue, account: engine.generate_account_report(venue=venue).to_csv(account),
     )

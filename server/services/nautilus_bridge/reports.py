@@ -13,6 +13,7 @@ from typing import Any
 
 from .account_ledger import write_account_ledger
 from .order_ledgers import write_order_ledgers
+from .position_ledger import write_position_ledger
 from .report_files import BoundedTextWriter
 
 _EXECUTION_ORDER_FIELDS = (
@@ -102,7 +103,7 @@ def export_backtest_reports(
         ):
             write_order_ledgers(engine, orders, fills)
         with BoundedTextWriter(staging / "positions.csv", max_artifact_bytes, compress_on_limit=True) as positions:
-            engine.generate_positions_report().to_csv(positions)
+            write_position_ledger(engine, positions)
         with BoundedTextWriter(staging / "account.csv", max_artifact_bytes, compress_on_limit=True) as account:
             write_account_ledger(engine, venue, account)
         files = [html, orders.path, fills.path, positions.path, account.path]
