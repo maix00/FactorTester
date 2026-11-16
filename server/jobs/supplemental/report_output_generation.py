@@ -34,6 +34,10 @@ def _active_source(repository, parent, name: str) -> dict[str, Any] | None:
 
 
 def prepare(repository, parent, params: dict[str, Any]) -> dict[str, Any]:
+    from server.services.nautilus_bridge.job_executor import nautilus_backtest_plan_kind
+
+    if nautilus_backtest_plan_kind(parent) is not None:
+        raise ValueError("Nautilus 回测生成物由运行前所选项目决定，请在回测配置中选择所需生成物")
     analysis = _analysis(parent.kind)
     requested = validate_output_requests(
         normalize_output_requests(params.get("output_requests")), [analysis],

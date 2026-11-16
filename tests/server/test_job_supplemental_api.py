@@ -151,3 +151,37 @@ def test_report_output_supplemental_reports_missing_retained_sources(client):
 
     assert response.status_code == 409
     assert "group_execution" in response.get_json()["error"]
+
+
+@pytest.mark.parametrize(("kind", "params"), [
+    ("report_output_generation", {"output_requests": ["equity_curve"]}),
+    ("backtest_strategy_analysis", {"strategy_id": "strategy-1"}),
+])
+def test_native_backtest_does_not_enqueue_historical_report_builders(client, kind, params):
+    from server.services.nautilus_bridge.job_executor import NAUTILUS_BACKTEST_RUNNER_PATH
+    from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION
+
+    repository = JobRepository()
+    parent = repository.create(JobRecord(
+        job_id="native-parent", run_id="native-run", owner="alice",
+        owner_issuer=ISSUER, owner_subject="alice-id",
+        workspace_id="workspace-1", kind="backtest",
+        status=JobStatus.SUBMITTED, deployment_id="test",
+        runner_path=NAUTILUS_BACKTEST_RUNNER_PATH,
+        job_spec={"run_spec": {"run_spec_version": NAUTILUS_RUN_SPEC_VERSION}},
+    ))
+    repository.transition(parent.job_id, JobStatus.PLANNING)
+    repository.set_execution_plan(
+        parent.job_id, plan={"kind": "nautilus_strategy_family"}, notices=[],
+        requires_confirmation=False,
+    )
+    repository.transition(parent.job_id, JobStatus.RUNNING)
+    repository.transition(parent.job_id, JobStatus.SUCCEEDED, result_summary={"success": True})
+
+    response = client.post(f"/api/jobs/{parent.job_id}/supplementals", json={
+        "kind": kind, "params": params,
+    })
+
+    assert response.status_code == 400, response.get_json()
+    assert "回测配置中选择" in response.get_json()["error"]
+    assert client.get(f"/api/jobs/{parent.job_id}/supplementals").get_json()["total"] == 0

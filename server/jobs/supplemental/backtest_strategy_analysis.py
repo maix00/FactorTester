@@ -23,6 +23,10 @@ def _token(value: object) -> str:
 
 
 def prepare(repository, parent, params: dict[str, Any]) -> dict[str, Any]:
+    from server.services.nautilus_bridge.job_executor import nautilus_backtest_plan_kind
+
+    if nautilus_backtest_plan_kind(parent) is not None:
+        raise ValueError("Nautilus 回测生成物由运行前所选项目决定，请在回测配置中选择所需生成物")
     tab = str(params.get("analysis_tab") or "overview").strip()
     if tab not in TABS:
         raise ValueError(f"unsupported strategy-analysis tab: {tab}")
