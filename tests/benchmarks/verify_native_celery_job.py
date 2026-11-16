@@ -25,6 +25,15 @@ def localhost(url):
     return url
 
 
+def checked_data_io_socket(path: Path) -> Path:
+    from server.data_io.client import DataIOClient
+
+    socket_path = path.resolve(strict=True)
+    if not socket_path.is_socket() or not DataIOClient(socket_path, timeout=2).ping():
+        raise ValueError("acceptance Data I/O socket is not ready")
+    return socket_path
+
+
 def build_strategy_job(args, deployment):
     # Resolve the actual embedded family, not a substituted expression/executor.
     from tests.server.test_factor_param_resolver import _frozen_probe
@@ -65,6 +74,7 @@ class VersionProbe(FactorFamily):
     }[args.family_mode]
     scope = "product-group:treasuries"
     settings = _minimal_frozen(
+        factor_mode=args.factor_mode,
         instrument_execution_policy=freeze_instrument_execution_policy(preset="basic").manifest(),
         start_utc=args.trading_start or pd.Timestamp(
             min(item["first_available_ns"] for item in receipts), tz="UTC",
@@ -151,6 +161,8 @@ def main():
     parser.add_argument('--frozen-factors-file',type=Path,help='use actual frozen nested family records instead of the probe')
     parser.add_argument('--complex-match',action='store_true',help='exercise nested SignalAlign/Where and partitioned Rust search')
     parser.add_argument('--family-mode',choices=['mixed','group','threshold'],default='mixed')
+    parser.add_argument("--factor-mode", choices=("incremental", "precomputed"), default="precomputed")
+    parser.add_argument("--data-io-socket", type=Path, help="isolated host-local Data I/O socket")
     parser.add_argument("--cgroup-memory-mib", type=int, help="verify a Linux v2 cgroup hard limit")
     parser.add_argument("--timeout-seconds", type=int, default=300)
     args = parser.parse_args()
@@ -165,6 +177,12 @@ def main():
         try:
             budget = WorkerCgroupBudget.start(args.cgroup_memory_mib * 1024**2)
         except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+    socket_path = None
+    if args.data_io_socket is not None:
+        try:
+            socket_path = checked_data_io_socket(args.data_io_socket)
+        except (OSError, ValueError, RuntimeError) as exc:
             parser.error(str(exc))
     args.root.mkdir(parents=True, exist_ok=False)
     credentials=json.loads(args.credentials_file.read_text())
@@ -192,6 +210,8 @@ def main():
         GTHT_JOB_ARTIFACT_ROOT=str((args.root/'artifacts').resolve()),
         FACTORTESTER_COUCHDB_URL=args.couch_url,FACTORTESTER_COUCHDB_DB=database,
         FACTORTESTER_COUCHDB_USER=credentials['username'],FACTORTESTER_COUCHDB_PASSWORD=credentials['password'])
+    if socket_path is not None:
+        env["TR_DATA_IO_SOCKET_PATH"] = str(socket_path)
     run_spec = job_spec["run_spec"]
     import pandas as pd
 
@@ -247,6 +267,11 @@ def main():
             if current.status is not JobStatus.SUCCEEDED:raise AssertionError(f'Job {current.status}: {current.error}')
             result=current.result_summary
             assert result['factor_actors']==1 and result['python_factor_bar_callbacks']==0
+            assert result["factor_mode"] == args.factor_mode
+            expected_transport = "shared" if socket_path is not None else "catalog"
+            assert result["input_transport"] == expected_transport
+            if args.factor_mode == "precomputed":
+                assert result["factor_precompute_replay"]["input_transport"] == expected_transport
             if args.complex_match:
                 assert result['factor_plan_nodes']==5
                 assert {slots['signal'] for slots in result['strategy_output_slots'].values()}=={0}

@@ -103,6 +103,15 @@ their own cgroups. A process RSS measurement alone does not verify this limit.
 It validates frozen-plan execution, not HTTP authoring/planning or exchange rules.
 
 
+For the execution-node topology, mount the isolated Data I/O socket in the
+worker container and add `--data-io-socket /data-io/data.sock`. The verifier
+checks readiness before creating the Job and checks the input transport in
+the terminal result. Run once per factor mode with `--factor-mode incremental`
+and `--factor-mode precomputed`. Use a fresh worker cgroup and output root for
+each run so the recorded peak belongs to that mode. Give the Data I/O service
+read-only access to the staged Catalog paths at the same mount points.
+
+
 ### Partitioned-search acceptance
 
 Add `--complex-match` to the isolated worker command to exercise the compatibility

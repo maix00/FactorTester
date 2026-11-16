@@ -22,7 +22,7 @@ from server.services.nautilus_bridge.job_executor import (
     NautilusJobExecutor,
 )
 from server.services.research_run_identity import hash_run_spec
-from tests.benchmarks.verify_native_celery_job import build_strategy_job
+from tests.benchmarks.verify_native_celery_job import build_strategy_job, checked_data_io_socket
 from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_catalog_replay import _real_catalog
 
@@ -94,12 +94,11 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     path.write_text(json.dumps({"products": products}))
     args = SimpleNamespace(
         manifest=path, complex_match=False, frozen_factors_file=None,
-        family_mode="threshold", trading_start=None, diagnostic_only=True,
+        family_mode="threshold", factor_mode=mode, trading_start=None, diagnostic_only=True,
     )
     job_spec, plan, _, catalog_receipts, _, _ = build_strategy_job(args, "acceptance-unit")
     backtest = job_spec["run_spec"]["configuration"]["analyses"]["backtest"]
     settings = backtest["execution"]["nautilus_contract"]["settings"]
-    settings["factor_mode"] = mode
     settings["venues"][0]["native_config"]["liquidity_consumption"] = profile == "bar_volume"
     if settlement_inputs:
         from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
@@ -117,7 +116,8 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     data_io = None
     if transport == "socket":
         data_io = request.getfixturevalue("worker_data_io")
-        monkeypatch.setenv("TR_DATA_IO_SOCKET_PATH", str(data_io.socket_path))
+        socket_path = checked_data_io_socket(data_io.socket_path)
+        monkeypatch.setenv("TR_DATA_IO_SOCKET_PATH", str(socket_path))
     elif transport == "missing_socket":
         with TemporaryDirectory(prefix="tr-worker-missing-", dir="/tmp") as root:
             monkeypatch.setenv("TR_DATA_IO_SOCKET_PATH", str(Path(root) / "unserved.sock"))
@@ -152,6 +152,7 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     assert terminal.result_summary["bars"] == expected_bars
     assert terminal.result_summary["settlements"] == len(settlement_inputs)
     assert terminal.result_summary["factor_actors"] == 1
+    assert terminal.result_summary["factor_mode"] == mode
     assert terminal.result_summary["input_transport"] == ("shared" if data_io else "catalog")
     if mode == "precomputed":
         assert terminal.result_summary["factor_precompute_replay"]["input_transport"] == (
@@ -177,3 +178,11 @@ def test_market_inputs_digest_survives_result_projection():
     )
     assert summary["summary_truncated"]
     assert summary["market_inputs_sha256"] == digest
+
+def test_worker_verifier_requires_a_ready_data_io_socket(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        checked_data_io_socket(tmp_path / "missing.sock")
+    wrong = tmp_path / "not-a-socket"
+    wrong.touch()
+    with pytest.raises(ValueError, match="not ready"):
+        checked_data_io_socket(wrong)
