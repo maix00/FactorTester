@@ -19,6 +19,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
+from server.services.nautilus_bridge.catalog import validate_catalog_settlement_records
 from server.services.nautilus_bridge.reports import export_backtest_reports
 from server.services.nautilus_bridge.version import NAUTILUS_VERSION
 
@@ -218,24 +219,35 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
     ) for folder, _catalog, receipt, _instrument in rows]
     settlement_count = 0
     settlement_rows = []
+    scheduled_settlements: set[str] = set()
     for folder, _catalog, receipt, instrument in rows:
         # InstrumentClose(DailySettlement) changes Nautilus account and
         # position state. Catalog presence alone must never enable accounting.
         instrument_id = str(instrument.id) if instrument is not None else None
         if instrument_id not in settlement_instruments:
             continue
-        records = tuple(receipt.get("settlement_records") or ())
+        records = validate_catalog_settlement_records(receipt)
         if not records:
             continue
+        if instrument_id in scheduled_settlements:
+            raise ValueError(f"multiple settlement streams for {instrument_id}")
+        scheduled_settlements.add(instrument_id)
+        start = max(0, int(records[0]["event_ns"]) - 1)
+        end = int(records[-1]["event_ns"]) + 1
+        query_start = min(query_start, start)
+        query_end = max(query_end, end)
         settlement_count += len(records)
         settlement_rows.append((folder, _catalog, receipt, instrument))
         data.append(BacktestDataConfig(
             data_type=NautilusDataType.InstrumentClose, catalog_path=str(folder),
             instrument_id=InstrumentId.from_str(str(instrument.id)),
             optimize_file_loading=True,
-            start_time=max(0, min(int(item["event_ns"]) for item in records) - 1),
-            end_time=max(int(item["event_ns"]) for item in records) + 1,
+            start_time=start,
+            end_time=end,
         ))
+    missing = settlement_instruments - scheduled_settlements
+    if missing:
+        raise ValueError("enabled instruments missing a frozen settlement stream: " + ", ".join(sorted(missing)))
     chunk_size = min(batch_minutes * len(rows), max_batch_bars, 1_000_000)
     if input_transport == "shared":
         from .shared_inputs import replay_shared_catalogs

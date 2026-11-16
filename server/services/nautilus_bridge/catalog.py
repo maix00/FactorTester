@@ -16,7 +16,8 @@ import sys
 import tempfile
 import time
 from dataclasses import asdict, dataclass, field
-from decimal import Decimal
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Callable, Iterator
 
@@ -341,12 +342,31 @@ def load_catalog_settlement_records(
     receipt = json.loads((folder / "factor_tester_catalog_receipt.json").read_text())
     if receipt.get("contract_uid") != contract_uid:
         raise ValueError("catalog settlement identity differs from requested contract")
+    return validate_catalog_settlement_records(receipt)
+
+
+def validate_catalog_settlement_records(receipt: dict) -> tuple[dict[str, str | int], ...]:
+    """Validate ordered close-event metadata before opening its native stream."""
     records = receipt.get("settlement_records") or ()
+    if not isinstance(records, (list, tuple)):
+        raise ValueError("catalog settlement records must be an array")
+    contract_uid = receipt.get("contract_uid")
+    previous_day = date.min
+    previous_time = 0
     for item in records:
-        if item.get("contract_uid") != contract_uid:
+        if not isinstance(item, dict) or not contract_uid or item.get("contract_uid") != contract_uid:
             raise ValueError("settlement record belongs to another contract")
-        if not str(item.get("trading_day") or "") or not str(item.get("settlement_price") or ""):
-            raise ValueError("settlement record is incomplete")
+        try:
+            trading_day = date.fromisoformat(item["trading_day"])
+            price = Decimal(item["settlement_price"])
+        except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+            raise ValueError("settlement record has an invalid trading day or price") from exc
+        timestamp = item.get("event_ns")
+        if type(timestamp) is not int or timestamp <= previous_time or trading_day <= previous_day:
+            raise ValueError("settlement records must advance by event time and trading day")
+        if not price.is_finite() or price <= 0:
+            raise ValueError("settlement price must be finite and positive")
+        previous_day, previous_time = trading_day, timestamp
     return tuple(records)
 
 

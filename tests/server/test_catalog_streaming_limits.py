@@ -71,7 +71,11 @@ def test_replay_budget_counts_only_enabled_native_streams(monkeypatch, transport
 
     catalog = Catalog()
     folder, _, receipt, _ = opened(catalog)
-    receipt["settlement_records"] = [{"event_ns": catalog.bars[2].ts_init}]
+    receipt["contract_uid"] = "TEST|F|A|2403"
+    receipt["settlement_records"] = [{
+        "contract_uid": "TEST|F|A|2403", "trading_day": "2024-01-02",
+        "settlement_price": "103", "event_ns": catalog.bars[2].ts_init,
+    }]
     instrument = SimpleNamespace(id="A.TEST")
     settle_count = int(enable_settlement)
     expected_counts = [8, 1] if enable_settlement else [8]
@@ -96,6 +100,16 @@ def test_replay_budget_counts_only_enabled_native_streams(monkeypatch, transport
     )
     assert result["bars"] == 8
     assert result["settlements"] == settle_count
+
+
+def test_enabled_instrument_requires_a_frozen_settlement_stream():
+    catalog = Catalog()
+    folder, _, receipt, _ = opened(catalog)
+    with pytest.raises(ValueError, match="A.TEST"):
+        replay_catalog_batches(
+            SimpleNamespace(), [(folder, catalog, receipt, SimpleNamespace(id="A.TEST"))],
+            max_input_bars=8, daily_settlement_instrument_ids=("A.TEST",),
+        )
 
 
 def test_partial_native_shutdown_does_not_publish_a_complete_receipt():

@@ -52,9 +52,17 @@ def test_source_counters_follow_native_config_order_with_two_settlements():
     )
     rows = [(Path('/unused'),None,{'bar_type':f'{code}2403.CFFEX-1-MINUTE-LAST-EXTERNAL',
         'selected_count':8,'first_available_ns':1,'last_available_ns':8,
-        'settlement_records':[{'event_ns':8}]},SimpleNamespace(id=f'{code}2403.CFFEX'))
+        'contract_uid': f'CFFEX|F|{code}|2403',
+        'settlement_records':[{
+            'event_ns':9, 'contract_uid': f'CFFEX|F|{code}|2403',
+            'trading_day':'2024-01-02', 'settlement_price':'103',
+        }]},SimpleNamespace(id=f'{code}2403.CFFEX'))
         for code in ['T','TL']]
-    engine = SimpleNamespace(run_catalogs=lambda **_: (18,4,8,[8,8,1,1]),
+    def run_catalogs(**options):
+        assert options["end"] == 10
+        return 18, 4, 8, [8, 8, 1, 1]
+
+    engine = SimpleNamespace(run_catalogs=run_catalogs,
                              iteration=18,
                              get_result=lambda: pytest.fail(
                                  "replay validation must not materialize BacktestResult"
