@@ -11,7 +11,7 @@ import { JobDetail } from "../components/job-detail.tsx";
 import type { JobReference } from "../job-model.ts";
 import { TestInputs } from "../configuration/test-inputs.tsx";
 import { ExecutionTargetPicker } from "../configuration/execution-target.tsx";
-import { configurationDraft, replaceConfiguration, planFromConfiguration, planSchema, executionChoiceFromDocument, resolutionInputKey, applyResolution, type ExecutionChoice } from "../configuration/plan-document.ts";
+import { configurationDraft, replaceConfiguration, planFromConfiguration, planSchema, executionChoiceFromDocument, resolutionInputKey, applyResolution, type ExecutionChoice, type OutputChoice } from "../configuration/plan-document.ts";
 import { runRequest } from "../configuration/run.ts";
 import { request } from "../configuration/api.ts";
 import { PlusOutlined, ReloadOutlined, ArrowLeftOutlined, CodeOutlined, CalendarOutlined, BarChartOutlined, DatabaseOutlined } from "@ant-design/icons";
@@ -29,7 +29,6 @@ import "../configuration/editor.css";
 
 interface Workspace { workspace_id: string; title: string }
 interface Field { group_title?: string; scope_policy?: string; path: Path; key: string; analysis: string; group: string; title: string; description: string; value: unknown }
-interface OutputChoice { name: string; label: string; label_en?: string; before_run: boolean; analyses: string[] }
 interface Contract { outputs?: OutputChoice[]; input_schemas?: Record<string, JSONObject>; input_defaults?: Record<string, JSONObject>; schema: JSONObject; catalog: Field[] }
 interface Configuration { payload: JSONObject; execution_plan?: JSONObject; revision: number }
 
@@ -66,6 +65,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const [workspace, setWorkspace] = useState(() => instance.args.workspaceId || (instance.mobile && instance.active !== false ? history.state?.trWorkspaceID || "" : "") || (instance.id === "standalone" ? new URLSearchParams(appEntrySearch()).get("workspace_id") || "" : ""));
   const [contract, setContract] = useState<Contract | null>(null);
   const outputChoices = (contract?.outputs ?? []).filter(item => item.before_run && item.analyses.includes(analysis));
+  const documentSchema = useMemo(() => contract ? planSchema(contract.schema, contract.outputs ?? []) : null, [contract]);
   const selectedOutputs = readPath(planValue.value, ["run_spec", "output_requests"]);
   const changeOutputs = (value: string[]): void => setPlanDraft(current => current ? {
     ...current, text: writePath(current.text, ["run_spec", "output_requests"], value), source: "form",
@@ -105,11 +105,12 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
     return()=>{clearTimeout(timer);controller.abort();};
   },[workspace,resolutionKey,resolutionEpoch]);
   const parsed = useMemo(() => parseDraft(draft?.text ?? "{}"), [draft?.text]);
-  const deferredText = useDeferredValue(draft?.text ?? "{}");
+  const deferredText = useDeferredValue(planDraft?.text);
   const validationErrors = useMemo(() => {
+    if (!deferredText || !documentSchema) return [];
     const result = parseDraft(deferredText);
-    return result.value && contract ? validator.validateFormData(result.value, contract.schema as RJSFSchema).errors : [];
-  }, [deferredText, contract]);
+    return result.value ? validator.validateFormData(result.value, documentSchema as RJSFSchema).errors : [];
+  }, [deferredText, documentSchema]);
   const dirty = !!planDraft && planDraft.text !== planDraft.savedText;
 
   useEffect(() => {
@@ -186,8 +187,8 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
     finally { creating.current=false;setLoading(false); }
   };
   const save = async (): Promise<void> => {
-    if (!draft || !contract || !parsed.value || savingOperation.current || strategy.busy || strategy.invalid) return;
-    const errors = validator.validateFormData(planValue.value, planSchema(contract.schema) as RJSFSchema).errors;
+    if (!draft || !documentSchema || !parsed.value || savingOperation.current || strategy.busy || strategy.invalid) return;
+    const errors = validator.validateFormData(planValue.value, documentSchema as RJSFSchema).errors;
     if (errors.length) { notify({code:"configuration.validation",type:"error",message:t("configuration.fixErrors")}); return; }
     const submitted = planDraft!.text;
     const savingWorkspace = workspace;
@@ -313,7 +314,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
       </aside>
       <main className="tr-config-content" hidden={mobile && !detail}>
         {!mobile || detail ? <div className="tr-config-panel-heading"><h2>{panelTitle}</h2></div> : null}
-        {view.page === "json" ? <CodeView text={planDraft!.text} schema={planSchema(contract.schema)} path={view.path?["run_spec","configuration",...view.path]:undefined} onChange={text=>setPlanDraft(current=>current?{...current,text,source:"json"}:current)} applyExternal={planDraft!.source !== "json"} /> :
+        {view.page === "json" ? <CodeView text={planDraft!.text} schema={documentSchema!} path={view.path?["run_spec","configuration",...view.path]:undefined} onChange={text=>setPlanDraft(current=>current?{...current,text,source:"json"}:current)} applyExternal={planDraft!.source !== "json"} /> :
           parsed.error ? <Alert type="error" showIcon message={t("configuration.invalidJSON")} action={<Button onClick={() => navigate({ page: "json" })}>{t("configuration.json")}</Button>} /> :
           ["overview", "strategy", "strategies", "catalog"].includes(view.page) ? analysis === "backtest" ? strategy.content : <TestInputs schema={contract.input_schemas?.[analysis]} defaults={contract.input_defaults?.[analysis]} analysis={analysis} scopeKey={workspace} text={draft.text} onChange={change} /> : groupFields.length ? <div className="tr-config-field-editor">{groupFields.map(fieldRow)}</div> :
           <div className="tr-config-setting-catalog">{outputChoices.length ? <fieldset className="tr-output-choices">

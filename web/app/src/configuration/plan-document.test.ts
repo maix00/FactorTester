@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Validator, type Schema } from "@cfworker/json-schema";
 import {createDraft} from "./draft.ts";
-import {configurationDraft,replaceConfiguration,planFromConfiguration,executionChoiceFromDocument,resolutionInputKey,applyResolution} from "./plan-document.ts";
+import {configurationDraft,replaceConfiguration,planFromConfiguration,planSchema,executionChoiceFromDocument,resolutionInputKey,applyResolution} from "./plan-document.ts";
 test("form edits are a lens over the one ExecutionPlan JSON draft",()=>{
  const root=planFromConfiguration({schema_version:3,shared:{factors:[]},analyses:{backtest:{}},ui:{}});
  const draft=createDraft(root,2),view=configurationDraft(draft)!;
@@ -73,4 +74,29 @@ test("Manager initialization is explicit and never overwrites manual JSON choice
  assert.equal(selected.manager_id,'local');assert.equal(selected.bundles,value.bundles);assert.equal(value.manager_id,'');
  assert.equal(initializeManagerChoice({...value,manager_id:'remote'},['local'],true),undefined);
  assert.equal(initializeManagerChoice({...value,target:{manager_id:'remote'}},['local'],true),undefined);
+});
+
+test("output selections are explicit and scoped to the registered test type", () => {
+  const schema = planSchema({}, [
+    {name: "backtest_orders", label: "订单账本", before_run: true, analyses: ["backtest"]},
+    {name: "backtest_fills", label: "成交账本", before_run: true, analyses: ["backtest"]},
+    {name: "factor_series_values", label: "因子序列数据", before_run: true, analyses: ["ic", "factor_evaluation"]},
+    {name: "after_only", label: "事后生成", before_run: false, analyses: ["ic"]},
+  ]);
+  const validator = new Validator(schema as Schema, "7");
+  const plan = planFromConfiguration({analyses: {backtest: {}}});
+  const spec = plan.run_spec as Record<string, unknown>;
+  assert.deepEqual(spec.output_requests, []);
+  const accepts = (analysis: string, requests: string[]) => validator.validate({
+    ...plan, run_spec: {...spec, analyses: [analysis], output_requests: requests},
+  }).valid;
+  assert.equal(accepts("backtest", ["backtest_orders"]), true);
+  assert.equal(accepts("backtest", ["backtest_orders", "backtest_fills"]), true);
+  assert.equal(accepts("ic", ["factor_series_values"]), true);
+  assert.equal(accepts("factor_evaluation", ["factor_series_values"]), true);
+  assert.equal(accepts("factor_type_analysis", []), true);
+  assert.equal(accepts("backtest", ["backtest_orders", "factor_series_values"]), false);
+  assert.equal(accepts("backtest", ["backtest_orders", "backtest_orders"]), false);
+  assert.equal(accepts("ic", ["after_only"]), false);
+  assert.equal(accepts("factor_type_analysis", ["factor_series_values"]), false);
 });

@@ -1,4 +1,5 @@
 import { parseDraft, readPath, writePath, type Draft, type JSONObject } from "./draft.ts";
+export interface OutputChoice { name: string; label: string; label_en?: string; before_run: boolean; analyses: string[] }
 export interface BundleScope {bundle_id:string;owner:string}
 export interface ExecutionChoice extends JSONObject {mode:"auto"|"manual";manager_id:string;bundles:BundleScope[];target?:Record<string,any>;resolved?:Record<string,any>;resolved_ref?:string}
 export function planFromConfiguration(configuration: JSONObject): JSONObject {
@@ -14,9 +15,29 @@ export function replaceConfiguration(plan: Draft, value: Draft): Draft {
   text=writePath(text,["execution","resolved"],undefined);text=writePath(text,["execution","resolved_ref"],undefined);
   return {...plan,text,source:value.source};
 }
-export function planSchema(configurationSchema:JSONObject):JSONObject {
+export function planSchema(configurationSchema: JSONObject, choices: readonly OutputChoice[]): JSONObject {
+  const byAnalysis = new Map<string, string[]>();
+  for (const choice of choices) {
+    if (!choice.before_run) continue;
+    for (const analysis of choice.analyses) {
+      const names = byAnalysis.get(analysis) ?? [];
+      names.push(choice.name);
+      byAnalysis.set(analysis, names);
+    }
+  }
+  const outputSelection = {
+    if: { required: ["output_requests"], properties: { output_requests: { minItems: 1 } } },
+    then: byAnalysis.size ? {
+      anyOf: [...byAnalysis].map(([analysis, names]) => ({
+        properties: {
+          analyses: { items: { const: analysis } },
+          output_requests: { items: { enum: names } },
+        },
+      })),
+    } : false,
+  };
   return {type:"object",required:["plan_version","run_spec","execution"],additionalProperties:false,properties:{
-    plan_version:{const:2},run_spec:{type:"object",required:["configuration","analyses"],properties:{configuration:configurationSchema,analyses:{type:"array",minItems:1,maxItems:1,items:{type:"string"}},retention_mode:{enum:["summary","full"]},output_requests:{type:"array",uniqueItems:true,items:{type:"string"}}}},
+    plan_version:{const:2},run_spec:{type:"object",required:["configuration","analyses"],...outputSelection,properties:{configuration:configurationSchema,analyses:{type:"array",minItems:1,maxItems:1,items:{type:"string"}},retention_mode:{enum:["summary","full"]},output_requests:{type:"array",uniqueItems:true,items:{type:"string"}}}},
     execution:{type:"object",required:["mode","manager_id","bundles"],properties:{mode:{enum:["auto","manual"]},manager_id:{type:"string"},bundles:{type:"array",items:{type:"object",required:["bundle_id","owner"],properties:{bundle_id:{type:"string"},owner:{type:"string"}}}},target:{type:"object"},resolved:{type:"object",readOnly:true},resolved_ref:{type:"string",readOnly:true}}}}};
 }
 

@@ -186,27 +186,23 @@ _ARTIFACT_DESCRIPTIONS = {
 _ARTIFACT_DESCRIPTIONS.update(BACKTEST_TABLE_DESCRIPTIONS)
 
 
-def _registered_analyses(name: str) -> list[str]:
-    return [
-        analysis for analysis, outputs in _TEST_OUTPUTS.items() if name in outputs
-    ]
-
 def output_capabilities() -> list[dict[str, Any]]:
-    capabilities: list[dict[str, Any]] = []
-    for name, value in OUTPUT_DEFINITIONS.items():
-        analyses = _registered_analyses(name)
-        if not analyses:
-            continue
-        definition = {"name": name, **value, "analyses": analyses}
-        definition["required_sources"] = [
-            {
-                "name": source,
-                "label": _ARTIFACT_DESCRIPTIONS.get(source, source),
+    capabilities: dict[str, dict[str, Any]] = {}
+    for analysis, outputs in _TEST_OUTPUTS.items():
+        for name, value in outputs.items():
+            if name in capabilities:
+                capabilities[name]["analyses"].append(analysis)
+                continue
+            capabilities[name] = {
+                "name": name,
+                **value,
+                "analyses": [analysis],
+                "required_sources": [
+                    {"name": source, "label": _ARTIFACT_DESCRIPTIONS.get(source, source)}
+                    for source in value.get("requires") or ()
+                ],
             }
-            for source in value.get("requires") or ()
-        ]
-        capabilities.append(definition)
-    return capabilities
+    return list(capabilities.values())
 
 
 def _ic_result_tabs_for_requests(requests: Iterable[str]) -> list[dict[str, Any]]:
@@ -329,10 +325,14 @@ def validate_test_output_requests(value: Any, analyses: Iterable[str]) -> list[s
     """Require that each selected output is registered for a new test run."""
     selected = set(analyses)
     requested = validate_output_requests(value, selected)
+    available = {
+        name
+        for analysis in selected
+        for name, definition in _TEST_OUTPUTS.get(analysis, {}).items()
+        if definition.get("before_run")
+    }
     for name in requested:
-        if not OUTPUT_DEFINITIONS[name].get("before_run") or selected.isdisjoint(
-            _registered_analyses(name),
-        ):
+        if name not in available:
             raise ValueError(f"output request {name!r} is unavailable for a new test")
     return requested
 
