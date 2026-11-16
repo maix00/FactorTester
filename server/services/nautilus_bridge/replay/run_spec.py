@@ -12,7 +12,9 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from server.jobs.report_outputs.native_backtest import FACTOR_SERIES, FACTOR_SERIES_FILE, NATIVE_REPORT_FILES
-from server.services.nautilus_bridge.replay.catalog_replay import ReplayInput, SignalReplayInput
+from server.services.nautilus_bridge.replay.catalog_replay import (
+    ReplayInput, SignalReplayInput, catalog_receipt_identity, verify_catalog_receipt_identity,
+)
 from server.services.nautilus_bridge.replay import family_policy, factor_planning
 from server.services.nautilus_bridge.replay.strategy import (
     run_strategy_families_replay,
@@ -54,18 +56,18 @@ def _catalog_set_inputs(catalogs):
                     raise ValueError("term-curve catalog file hash differs from its frozen receipt")
                 if type_name != term.type_name:
                     raise ValueError("term-curve catalog file type differs from its frozen identity")
-        inputs[ref.product_ref] = SignalReplayInput(ref.catalog_dir, ref.product_ref)
+        inputs[ref.product_ref] = SignalReplayInput(ref.catalog_dir, ref.product_ref, frozen_ref=ref)
 
     execution_inputs = {}
-    path_to_contract = {}
+    path_to_identity = {}
     for ref in catalogs.refs:
         folder = Path(ref.catalog_dir).resolve()
         key = str(folder)
-        previous = path_to_contract.get(key)
-        if previous is not None and previous != ref.contract_uid:
-            raise ValueError("one physical catalog directory aliases multiple contract UIDs")
-        path_to_contract[key] = ref.contract_uid
-        execution_inputs.setdefault(key, ReplayInput(folder, ref.contract_uid))
+        identity = catalog_receipt_identity(ref)
+        if path_to_identity.setdefault(key, identity) != identity:
+            raise ValueError("one physical catalog directory aliases multiple frozen source identities")
+        execution_inputs.setdefault(key, ReplayInput(folder, ref.contract_uid, frozen_ref=ref))
+
 
     receipt_routes: dict[str, Counter[tuple[str, int, int, str]]] = {}
     for ref in catalogs.signal_refs:
@@ -73,10 +75,7 @@ def _catalog_set_inputs(catalogs):
         receipt = json.loads(
             (folder / "factor_tester_signal_catalog_receipt.json").read_text()
         )
-        if (receipt.get("signal_product_ref") != ref.product_ref
-                or receipt.get("series_ref") != ref.series_ref
-                or receipt.get("price_basis") != ref.price_basis):
-            raise ValueError("signal receipt differs from its typed catalog reference")
+        verify_catalog_receipt_identity(receipt, ref)
         if receipt.get("schema_version", 1) >= 2:
             if receipt.get("adjustment_policy") != ref.adjustment_policy.manifest():
                 raise ValueError(
@@ -133,18 +132,6 @@ def _catalog_set_inputs(catalogs):
                 f"signal receipt route observations differ from typed routes: {product_ref}"
             )
     return inputs, execution_inputs, tuple(route_rows), catalogs
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def _run_window_date(value: object) -> date:

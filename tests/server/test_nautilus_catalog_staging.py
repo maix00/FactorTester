@@ -228,6 +228,9 @@ def test_typed_signal_calendar_and_run_inputs_keep_series_and_physical_routes_di
         folder.mkdir()
         receipt = {
             "signal_product_ref": product_ref, "series_ref": series_ref,
+            "bundle_id": "Local", "member_id": "LocalCNFuturesMIN1",
+            "instrument_id": f"SIG-{variant}.CFFEX", "source_sha256": f"signal-{variant}",
+            "bar_type": f"SIG-{variant}.CFFEX-1-MINUTE-LAST-EXTERNAL",
             "price_basis": "raw" if variant.endswith("raw") else "causal_back_adjusted",
             "selected_count": 2, "selected_clock_sha256": "a" * 64,
             "session_summaries": [{"trading_day": "2024-01-02", "start_ns": 1,
@@ -266,7 +269,11 @@ def test_typed_signal_calendar_and_run_inputs_keep_series_and_physical_routes_di
     }
 
     altered = tmp_path / "primary_raw" / "factor_tester_signal_catalog_receipt.json"
-    bad_receipt = json.loads(altered.read_text())
+    original = json.loads(altered.read_text())
+    altered.write_text(json.dumps({**original, "source_sha256": "different-source"}))
+    with pytest.raises(ValueError, match="source_sha256 differs"):
+        _catalog_set_inputs(catalogs)
+    bad_receipt = original
     bad_receipt["route_observations"][0]["mapping_ref"] = "different"
     altered.write_text(json.dumps(bad_receipt), encoding="utf-8")
     with pytest.raises(ValueError, match="route observations differ"):

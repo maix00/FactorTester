@@ -357,8 +357,10 @@ def test_frozen_node_bar_budget_is_total_across_products(monkeypatch, tmp_path):
     from server.services.nautilus_bridge.strategy_families import ThresholdState
 
     monkeypatch.setattr(_libnautilus, "attach_factor_family", lambda **kwargs: None, raising=False)
-    monkeypatch.setattr(strategy_replay, "_load_input", lambda _: (
-        None, None, {"selected_count": 6, "first_available_ns": 1, "last_available_ns": 2}, None,
+    monkeypatch.setattr(strategy_replay, "_load_input", lambda product: (
+        tmp_path / product, None,
+        {"selected_count": 6, "first_available_ns": 1, "last_available_ns": 2},
+        SimpleNamespace(id=f"{product}.CFFEX"),
     ))
     monkeypatch.setattr(factor_planning, "_compile_frozen_roots",
                         lambda *args, **kwargs: pytest.fail("budget must be checked before compilation"))
@@ -367,7 +369,7 @@ def test_frozen_node_bar_budget_is_total_across_products(monkeypatch, tmp_path):
                    "family": ThresholdState(1, 0)}]
     with pytest.raises(ValueError, match="exceed the explicit replay bar cap"):
         strategy_replay.run_strategy_families_replay(
-            inputs={"T": object(), "TL": object()}, strategies=strategies,
+            inputs={"T": "T", "TL": "TL"}, strategies=strategies,
             output_dir=tmp_path, max_bars=10, max_total_bars=10,
         )
 

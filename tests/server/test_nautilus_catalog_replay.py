@@ -61,6 +61,33 @@ def _real_catalog(tmp_path, code="T", month="2403", count=8, *, batch_bars=3):
     return ReplayInput(catalog, receipt.contract_uid)
 
 
+def test_reopened_physical_catalog_matches_typed_source_revision(tmp_path):
+    import json
+    from dataclasses import replace
+
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
+    from traderesearch_data.nautilus import CatalogMemberRef
+
+    require_nautilus()
+    physical = _real_catalog(tmp_path)
+    receipt_path = physical.catalog_dir / "factor_tester_catalog_receipt.json"
+    receipt = json.loads(receipt_path.read_text())
+    receipt.update(bundle_id="fixture-bundle", member_id="fixture-minute")
+    receipt_path.write_text(json.dumps(receipt))
+    ref = CatalogMemberRef(
+        authority="fixture", bundle_id="fixture-bundle", member_id="fixture-minute",
+        product_ref="fixture/T", source_product_ref="T",
+        contract_uid=physical.expected_contract_uid, catalog_dir=physical.catalog_dir,
+        bar_type=receipt["bar_type"], source_revision=receipt["source_sha256"],
+    )
+    bound = replace(physical, frozen_ref=ref)
+    assert str(_load_input(bound)[3].id) == "T2403.CFFEX"
+    receipt["source_sha256"] = "0" * 64
+    receipt_path.write_text(json.dumps(receipt))
+    with pytest.raises(ValueError, match="source_sha256 differs"):
+        _load_input(bound)
+
+
 @pytest.mark.parametrize("code,month", [("T", "2403"), ("TL", "2406")])
 def test_real_small_window_market_replay_and_native_reports(tmp_path, code, month):
     require_nautilus()

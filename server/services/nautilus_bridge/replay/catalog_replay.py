@@ -22,6 +22,7 @@ from typing import Literal
 from server.services.nautilus_bridge.catalog import validate_catalog_settlement_records
 from server.services.nautilus_bridge.reports import export_backtest_reports
 from server.services.nautilus_bridge.version import NAUTILUS_VERSION
+from traderesearch_data.nautilus import CatalogMemberRef, SignalCatalogRef
 
 MINUTE_NS = 60_000_000_000
 
@@ -35,12 +36,14 @@ def _rss_bytes() -> int:
 class ReplayInput:
     catalog_dir: Path
     expected_contract_uid: str
+    frozen_ref: CatalogMemberRef | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class SignalReplayInput:
     catalog_dir: Path
     expected_product_ref: str
+    frozen_ref: SignalCatalogRef | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +73,36 @@ class ReplayReceipt:
     probe_fill_prices: tuple[str, ...]
     execution_assumptions: tuple[str, ...]
     reports: dict[str, object]
+
+
+def catalog_receipt_identity(ref: CatalogMemberRef | SignalCatalogRef) -> dict[str, object]:
+    identity = {"bundle_id": ref.bundle_id, "member_id": ref.member_id, "bar_type": ref.bar_type}
+    if ref.source_revision is not None:
+        identity["source_sha256"] = ref.source_revision
+    if isinstance(ref, SignalCatalogRef):
+        identity.update({
+            "signal_product_ref": ref.product_ref,
+            "series_ref": ref.series_ref,
+            "instrument_id": ref.instrument_id,
+            "price_basis": ref.price_basis,
+        })
+        identity.update({
+            field: value for field in (
+                "bundle_version", "bundle_fingerprint", "source_manager_id",
+                "source_node_id", "source_installation_ref",
+            ) if (value := getattr(ref, field))
+        })
+        if ref.source_installation_ref:
+            identity["source_product_ref"] = ref.source_product_ref
+    else:
+        identity["contract_uid"] = ref.contract_uid
+    return identity
+
+
+def verify_catalog_receipt_identity(receipt: dict, ref: CatalogMemberRef | SignalCatalogRef) -> None:
+    for field, expected in catalog_receipt_identity(ref).items():
+        if receipt.get(field) != expected:
+            raise ValueError(f"catalog receipt {field} differs from its frozen source reference")
 
 
 def _verify_catalog_files(folder: Path, receipt: dict) -> None:
@@ -128,6 +161,8 @@ def _load_input(item: ReplayInput | SignalReplayInput):
             raise ValueError("catalog contract UID does not match the requested identity")
         if "|F|" not in str(item.expected_contract_uid):
             raise ValueError("replay accepts futures contracts only")
+    if item.frozen_ref is not None:
+        verify_catalog_receipt_identity(receipt, item.frozen_ref)
     _verify_catalog_files(folder, receipt)
     catalog = ParquetDataCatalog(str(folder))
     instruments = catalog.instruments(instrument_ids=[receipt["instrument_id"]])
