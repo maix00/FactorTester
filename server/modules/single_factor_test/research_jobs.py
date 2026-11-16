@@ -526,10 +526,7 @@ def _prepare_local_research_run_request(
                 + ", ".join(sorted(missing_refs))
             )
     if strategy_plan:
-        # ``strategy_plan`` is the canonical frozen RunSpec field.  Older
-        # workers can still read their explicit job-payload compatibility
-        # projection below, but the durable RunSpec must not store the same
-        # plan twice under two names.
+        # This is the only strategy plan stored with a new Job.
         run_spec["strategy_plan"] = deepcopy(strategy_plan)
     if strategy_bindings:
         run_spec["strategy_bindings"] = deepcopy(strategy_bindings)
@@ -819,8 +816,6 @@ def _capability_plans(prepared: dict, *, owner: str) -> list[dict[str, object]]:
                 ),
                 "workspace_id": prepared["workspace_id"],
                 "output_requests": output_requests,
-                "strategy_specs": list(prepared.get("strategy_specs") or []),
-                "strategy_plan": list(prepared.get("strategy_plan") or []),
                 "strategy_bindings": list(prepared.get("strategy_bindings") or []),
                 "custom_strategy_scope": deepcopy(
                     prepared.get("custom_strategy_scope") or {}
@@ -1347,8 +1342,6 @@ def submit_research_run():
                     (plan for plan in (_plans or ()) if plan.get("kind") == kind),
                     {},
                 )),
-                "strategy_specs": list(prepared.get("strategy_specs") or []),
-                "strategy_plan": list(prepared.get("strategy_plan") or []),
                 "strategy_bindings": list(prepared.get("strategy_bindings") or []),
                 "custom_strategy_scope": deepcopy(
                     prepared.get("custom_strategy_scope") or {}

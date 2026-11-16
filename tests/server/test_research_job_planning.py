@@ -192,6 +192,30 @@ def test_backtest_plan_does_not_emit_an_inert_plan_for_an_unbound_strategy(monke
         build_execution_plan("backtest", {"run_spec": run_spec})
 
 
+def test_cli_strategy_plan_uses_only_the_frozen_plan_and_factor_role(monkeypatch):
+    _install_compiler_mocks(monkeypatch)
+    run_spec = _run_spec()
+    backtest = run_spec["configuration"]["analyses"]["backtest"]
+    del backtest["factor_strategy_bindings"]
+    signal = run_spec["configuration"]["shared"]["factors"][0]["ref"]
+    frozen = {
+        "strategy_id": "strategy:t", "strategy_kind": "threshold",
+        "parameters": {"entry_threshold": 0.6},
+        "requirements": {"factor_bindings": {"signal": signal}},
+    }
+    outside = {**frozen, "parameters": {"entry_threshold": 0.9}}
+    payload = {"run_spec": run_spec, "strategy_specs": [outside], "strategy_plan": [outside]}
+    with pytest.raises(ValueError, match="strategy bindings do not match"):
+        build_execution_plan("backtest", payload)
+
+    run_spec["strategy_plan"] = [frozen]
+    plan = build_execution_plan("backtest", payload)
+    strategy, = plan["strategy_families"]
+    assert strategy["parameters"]["entry_threshold"] == 0.6
+    assert strategy["factor_roles"]["signal"]["ref"] == signal
+    verify_execution_plan("backtest", {**payload, "execution_plan": plan})
+
+
 @pytest.mark.parametrize("run_spec", [None, {
     "run_spec_version": 4,
     "configuration": {"shared": {"factors": []}},

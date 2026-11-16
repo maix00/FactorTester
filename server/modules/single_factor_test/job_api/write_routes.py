@@ -367,10 +367,13 @@ def retry_test_job(job_id: str):
                 ),
                 "code": "retained_job_input_unavailable",
             }), 409
-    strategy_specs = (
-        list(job_spec.get("strategy_specs") or [])
-        if old.kind == "backtest" else []
-    )
+    strategy_specs = []
+    if old.kind == "backtest":
+        frozen_strategies = run_spec.get("strategy_plan") if isinstance(run_spec, dict) else None
+        if frozen_strategies is None:
+            # Read the input-artifact projection on older Jobs.
+            frozen_strategies = job_spec.get("strategy_specs")
+        strategy_specs = list(frozen_strategies or ())
     dependency_policy = (
         run_spec.get("run_input_dependency_policy")
         if isinstance(run_spec, dict) else {}

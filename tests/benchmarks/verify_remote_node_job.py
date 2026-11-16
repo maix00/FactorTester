@@ -171,7 +171,8 @@ def main():
             revision_ref=templates[family['kind']]['revision_ref'],product_group_ref=scope,
             factor_bindings={role:value['ref'] for role,value in family['factor_roles'].items()},
             parameters={**{item['key']:item['default'] for item in templates[family['kind']]['parameters'] if 'default' in item},**family['parameters']}) for family in families]
-    spec={'_owner':'alice','run_spec':run_spec,'execution_binding':binding,'strategy_specs':specs}
+    run_spec['strategy_plan'] = specs
+    spec={'_owner':'alice','run_spec':run_spec,'execution_binding':binding}
     job_id='remote-'+uuid.uuid4().hex[:12]
     if args.federated:
         from server.services.research_run_context import create_manager_run_context,MANAGER_RUN_CONTEXT_KEY

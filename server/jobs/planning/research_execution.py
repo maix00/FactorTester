@@ -238,7 +238,7 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
     from .nautilus_strategy_families import freeze_strategy_families
 
     families = freeze_strategy_families(
-        frozen_families or data.get("strategy_specs") or data.get("strategy_plan") or [], shared,
+        frozen_families or run_spec.get("strategy_plan") or [], shared,
     )
     strategy_ids = {item["strategy_id"] for item in strategies}
     consumer_ids = {item["strategy_id"] for item in families}

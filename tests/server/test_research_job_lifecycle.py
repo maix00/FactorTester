@@ -2089,6 +2089,13 @@ def test_nautilus_retry_after_cancellation_waits_for_approval_and_dispatches(
 
     job_spec, plan = strategy_job_inputs(tmp_path, monkeypatch)
     run_spec = job_spec["run_spec"]
+    strategy = {
+        "strategy_id": "threshold-treasury", "strategy_kind": "threshold",
+        "requirements": {"factor_bindings": {
+            "signal": run_spec["configuration"]["shared"]["factors"][0]["ref"],
+        }},
+    }
+    run_spec["strategy_plan"] = [strategy]
     repository = JobRepository()
     outbox = DispatchOutbox(repository.db_path)
     old = repository.create(JobRecord(
@@ -2112,6 +2119,13 @@ def test_nautilus_retry_after_cancellation_waits_for_approval_and_dispatches(
     retried = repository.require(response.get_json()["job_id"], owner="alice")
     assert retried.status is JobStatus.AWAITING_CONFIRMATION
     assert retried.execution_plan == plan
+    assert "strategy_specs" not in retried.job_spec
+    from server.jobs.input_artifacts import canonical_strategy_spec_content, strategy_spec_artifact_name
+
+    artifact_name = strategy_spec_artifact_name(canonical_strategy_spec_content(strategy))
+    assert repository.load_artifact(
+        job_id=retried.job_id, name=artifact_name, owner=retried.owner,
+    )["artifact_role"] == "input"
     identity = (retried.job_id, retried.attempt)
     assert outbox.get(identity) is None
 
@@ -2163,7 +2177,10 @@ def test_nautilus_retry_after_cancellation_waits_for_approval_and_dispatches(
     assert DispatchWorker(repository).execute(message, NautilusJobExecutor())["status"] == "failed"
     failed = repository.require(changed_job.job_id, owner="alice")
     assert "native market inputs differ" in failed.error["message"]
-    assert not repository.list_artifacts(job_id=failed.job_id, owner=failed.owner)
+    assert all(
+        item["artifact_role"] == "input"
+        for item in repository.list_artifacts(job_id=failed.job_id, owner=failed.owner)
+    )
     response = client.post(f"/api/jobs/{failed.job_id}/retry", base_url=server_url)
     assert response.status_code == 202
     pending = repository.require(response.get_json()["job_id"], owner="alice")
