@@ -26,7 +26,7 @@ from server.jobs.report_outputs import (
     output_capabilities,
     output_requests_for_analysis,
     result_retention_mode_for,
-    validate_output_requests,
+    validate_test_output_requests,
 )
 from server.jobs.repository import JobRepository
 from server.jobs.run_input_dependencies import (
@@ -294,7 +294,7 @@ def _prepare_local_research_run_request(
         retention_mode = document_metadata["retention_mode"]
         data = {**data, "execution_selection": document_metadata["execution"]}
     try:
-        output_requests = validate_output_requests(
+        output_requests = validate_test_output_requests(
             document_metadata.get("output_requests", data.get("output_requests")), analyses,
         )
     except (TypeError, ValueError) as exc:

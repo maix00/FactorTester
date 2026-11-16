@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from .backtest_tables import BACKTEST_TABLE_DEFINITIONS, BACKTEST_TABLE_DESCRIPTIONS
+from .ic_definitions import IC_OUTPUT_DEFINITIONS
 from .native_backtest import native_backtest_definitions
 
 OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
@@ -120,125 +121,9 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
         "requires": ["strategy_analysis_source"],
         "analyses": ["backtest"],
     },
-    "ic_series": {
-        "label": "IC 序列", "formats": ["svg", "json"],
-        "presentation": "chart", "viewer": "line_chart",
-        "artifacts": [
-            "ic_series_report", "ic_series_data",
-            "ic_series_receipt",
-        ],
-        "canonical_artifact": "ic_series_data",
-        "rendition_artifacts": ["ic_series_report"],
-        "receipt_artifact": "ic_series_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-    },
-    "ic_statistics": {
-        "label": "IC 统计表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_statistics_csv", "ic_statistics_data",
-            "ic_statistics_receipt",
-        ],
-        "canonical_artifact": "ic_statistics_data",
-        "rendition_artifacts": ["ic_statistics_csv"],
-        "receipt_artifact": "ic_statistics_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-    },
-    "ic_statistics_summary": {
-        "label": "IC 统计摘要表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_statistics_summary_csv", "ic_statistics_summary_data",
-            "ic_statistics_summary_receipt",
-        ],
-        "canonical_artifact": "ic_statistics_summary_data",
-        "rendition_artifacts": ["ic_statistics_summary_csv"],
-        "receipt_artifact": "ic_statistics_summary_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-    },
-    "ic_rolling_stability": {
-        "label": "滚动 IC 稳定性表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_rolling_stability_csv", "ic_rolling_stability_data",
-            "ic_rolling_stability_receipt",
-        ],
-        "canonical_artifact": "ic_rolling_stability_data",
-        "rendition_artifacts": ["ic_rolling_stability_csv"],
-        "receipt_artifact": "ic_rolling_stability_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-    },
-    "ic_period_diagnostics": {
-        "label": "IC 周期诊断表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_period_diagnostics_csv", "ic_period_diagnostics_data",
-            "ic_period_diagnostics_receipt",
-        ],
-        "canonical_artifact": "ic_period_diagnostics_data",
-        "rendition_artifacts": ["ic_period_diagnostics_csv"],
-        "receipt_artifact": "ic_period_diagnostics_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-    },
-    "ic_quantile_portfolio_statistics": {
-        "label": "IC 分组组合统计表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_quantile_portfolio_statistics_csv", "ic_quantile_portfolio_statistics_data",
-            "ic_quantile_portfolio_statistics_receipt",
-        ],
-        "canonical_artifact": "ic_quantile_portfolio_statistics_data",
-        "rendition_artifacts": ["ic_quantile_portfolio_statistics_csv"],
-        "receipt_artifact": "ic_quantile_portfolio_statistics_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-    },
-    "ic_holding_half_life": {
-        "label": "真实持有期 IC 半衰期图", "formats": ["svg", "json"],
-        "presentation": "chart", "viewer": "line_chart",
-        "artifacts": [
-            "ic_holding_half_life_report", "ic_holding_half_life_data",
-            "ic_holding_half_life_receipt",
-        ],
-        "canonical_artifact": "ic_holding_half_life_data",
-        "rendition_artifacts": ["ic_holding_half_life_report"],
-        "receipt_artifact": "ic_holding_half_life_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-    },
-    "ic_resample_stability": {
-        "label": "IC 重采样稳定性表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_resample_stability_csv", "ic_resample_stability_data",
-            "ic_resample_stability_receipt",
-        ],
-        "canonical_artifact": "ic_resample_stability_data",
-        "rendition_artifacts": ["ic_resample_stability_csv"],
-        "receipt_artifact": "ic_resample_stability_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-    },
-    "ic_autocorrelation": {
-        "label": "IC 自相关表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_autocorrelation_csv", "ic_autocorrelation_data",
-            "ic_autocorrelation_receipt",
-        ],
-        "canonical_artifact": "ic_autocorrelation_data",
-        "rendition_artifacts": ["ic_autocorrelation_csv"],
-        "receipt_artifact": "ic_autocorrelation_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-    },
 }
 
+OUTPUT_DEFINITIONS.update(IC_OUTPUT_DEFINITIONS)
 OUTPUT_DEFINITIONS.update(BACKTEST_TABLE_DEFINITIONS)
 _NATIVE_BACKTEST = native_backtest_definitions()
 OUTPUT_DEFINITIONS.update(_NATIVE_BACKTEST)
@@ -306,16 +191,23 @@ _ARTIFACT_DESCRIPTIONS = {
 _ARTIFACT_DESCRIPTIONS.update(BACKTEST_TABLE_DESCRIPTIONS)
 
 
+def _registered_analyses(name: str) -> list[str]:
+    definition = OUTPUT_DEFINITIONS[name]
+    if definition.get("historical_only"):
+        return []
+    return [
+        analysis for analysis in definition.get("analyses", ())
+        if analysis != "backtest" or name in _NATIVE_BACKTEST
+    ]
+
+
 def output_capabilities() -> list[dict[str, Any]]:
     capabilities: list[dict[str, Any]] = []
     for name, value in OUTPUT_DEFINITIONS.items():
-        if value.get("historical_only"):
+        analyses = _registered_analyses(name)
+        if not analyses:
             continue
-        definition = {"name": name, **dict(value)}
-        if name not in _NATIVE_BACKTEST and "backtest" in definition.get("analyses", ()):
-            definition["analyses"] = [item for item in definition["analyses"] if item != "backtest"]
-            if not definition["analyses"]:
-                continue
+        definition = {"name": name, **value, "analyses": analyses}
         definition["required_sources"] = [
             {
                 "name": source,
@@ -441,6 +333,18 @@ def validate_output_requests(value: Any, analyses: Iterable[str]) -> list[str]:
                 + ", ".join(sorted(supported))
             )
     return normalized
+
+
+def validate_test_output_requests(value: Any, analyses: Iterable[str]) -> list[str]:
+    """Require that each selected output is registered for a new test run."""
+    selected = set(analyses)
+    requested = validate_output_requests(value, selected)
+    for name in requested:
+        if not OUTPUT_DEFINITIONS[name].get("before_run") or selected.isdisjoint(
+            _registered_analyses(name),
+        ):
+            raise ValueError(f"output request {name!r} is unavailable for a new test")
+    return requested
 
 
 def output_requests_for_analysis(

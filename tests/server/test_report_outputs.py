@@ -14,6 +14,7 @@ from server.jobs.report_outputs import (
     result_retention_mode_for,
     source_artifacts_for,
     validate_output_requests,
+    validate_test_output_requests,
 )
 from server.jobs.report_outputs.series import metrics_rows
 from server.jobs.report_outputs.execution_tables import order_rows
@@ -843,7 +844,7 @@ def test_holding_period_numbers_are_inside_ic_statistics_table() -> None:
 def test_omitted_output_requests_opt_out_for_every_analysis() -> None:
     capabilities = output_capabilities()
     for analysis in {analysis for item in capabilities for analysis in item["analyses"]}:
-        assert validate_output_requests(None, [analysis]) == []
+        assert validate_test_output_requests(None, [analysis]) == []
     assert all(not item.get("default") for item in capabilities)
 
 
@@ -857,6 +858,17 @@ def test_output_requests_are_validated_against_selected_analyses() -> None:
     assert output_requests_for_analysis([
         "equity_curve", "ic_statistics",
     ], "ic") == ["ic_statistics"]
+
+
+def test_new_runs_use_the_same_output_registration_as_the_picker() -> None:
+    for item in output_capabilities():
+        if item["before_run"]:
+            for analysis in item["analyses"]:
+                assert validate_test_output_requests([item["name"]], [analysis]) == [item["name"]]
+    with pytest.raises(ValueError, match="unavailable for a new test"):
+        validate_test_output_requests(["equity_curve"], ["backtest"])
+    with pytest.raises(ValueError, match="requires one of analyses: ic"):
+        validate_test_output_requests(["ic_series"], ["backtest"])
 
 
 def test_metrics_rows_keep_historical_max_drawdown_and_cumulative_metrics() -> None:

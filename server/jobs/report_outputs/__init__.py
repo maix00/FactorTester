@@ -12,6 +12,7 @@ from .definitions import (
     result_retention_mode_for,
     source_artifacts_for,
     validate_output_requests,
+    validate_test_output_requests,
 )
 from .models import GeneratedReport
 
@@ -24,6 +25,7 @@ __all__ = [
     "output_requests_for_artifacts",
     "result_retention_mode_for",
     "validate_output_requests",
+    "validate_test_output_requests",
 ]
 
 

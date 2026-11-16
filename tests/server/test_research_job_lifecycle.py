@@ -1430,7 +1430,6 @@ def test_legacy_backtest_rejects_run_dependency_without_retention(
         "workspace_id": workspace["workspace_id"],
         "configuration_revision": workspace["configuration"]["revision"],
         "analyses": ["backtest"],
-        "output_requests": ["group_research_detail"],
         "run_input_dependencies": [dependency],
     })
 

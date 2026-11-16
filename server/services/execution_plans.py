@@ -27,8 +27,8 @@ def encode(value):
     analyses=spec.get('analyses')
     if not isinstance(analyses,list) or len(analyses)!=1 or not isinstance(analyses[0],str):
         raise ValueError('one test type is required')
-    from server.jobs.report_outputs.definitions import validate_output_requests
-    output_requests = validate_output_requests(spec.get('output_requests'), analyses)
+    from server.jobs.report_outputs.definitions import validate_test_output_requests
+    output_requests = validate_test_output_requests(spec.get('output_requests'), analyses)
     retention=spec.get('retention_mode','full')
     if retention not in {'summary','full'}:raise ValueError('invalid result retention')
     if not isinstance(execution,dict) or set(execution)-{'mode','manager_id','target','bundles','resolved','resolved_ref'} or execution.get('mode') not in {'auto','manual'}:
