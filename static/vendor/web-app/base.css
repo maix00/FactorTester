@@ -818,7 +818,6 @@ dialog::backdrop { background: #0004; backdrop-filter: blur(3px); }
 .agent-model-test-status.checking { color: var(--accent); }
 .agent-model-test-status.success { color: var(--success, #25844f); }
 .agent-model-test-status.failure { color: var(--danger, #c23b3b); }
-.agent-model-dialog .settings-row { grid-template-columns: minmax(180px, 1fr) minmax(260px, 1.4fr); }
 .agent-model-protocol-control { display: grid; gap: 5px; }
 .agent-model-model-control { display: grid; }
 .agent-model-protocol-control small { color: var(--muted); }
@@ -962,19 +961,6 @@ dialog::backdrop { background: #0004; backdrop-filter: blur(3px); }
 .result-section { border-bottom: 1px solid var(--line); padding: 5px 0 12px; }
 .result-section summary { cursor: pointer; font-weight: 650; padding: 8px 0; }
 form[hidden] { display: none !important; }
-.settings-hub { min-height: calc(100vh - 145px); display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 28px; }
-.settings-sidebar { display: grid; align-content: start; gap: 4px; border-right: 1px solid var(--line); padding-right: 18px; }
-.settings-sidebar button { border: 0; border-radius: 8px; background: transparent; color: inherit; display: flex; gap: 9px; padding: 9px 10px; text-align: left; }
-.settings-sidebar-icon { width: 16px; height: 16px; display: inline-flex; flex: 0 0 16px; align-items: center; justify-content: center; }
-.settings-sidebar button.active { color: white; background: var(--accent); }
-.settings-content { width: 100%; max-width: none; min-width: 0; display: grid; align-content: start; gap: 22px; }
-.settings-page-header { display: flex; gap: 14px; align-items: center; }
-.settings-page-header h2, .settings-page-header p, .settings-section h3 { margin: 0; }
-.settings-page-header p { margin-top: 4px; color: var(--muted); }
-.settings-icon { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 12px; color: var(--accent); background: var(--soft); }
-.settings-icon .ft-icon { width: 28px; height: 28px; flex-basis: 28px; }
-.settings-section h3 { margin: 0 0 8px 8px; font-size: 14px; }
-.settings-rows { border: 1px solid var(--line); border-radius: 12px; padding: 0 16px; background: var(--panel); }
 .quota-segments { display: flex; height: 12px; margin-top: 10px; overflow: hidden; border-radius: 999px; background: var(--line); }
 .quota-segments span { height: 100%; flex: 0 0 auto; }
 .quota-overview { display: grid; gap: 10px; }
@@ -989,11 +975,6 @@ form[hidden] { display: none !important; }
 .quota-category-label { display: inline-flex; align-items: center; gap: 7px; }
 .quota-category-label i { width: 10px; height: 10px; border-radius: 3px; flex: 0 0 auto; }
 .quota-item-pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; }
-.settings-row { min-height: 62px; display: grid; grid-template-columns: minmax(230px, 1fr) minmax(180px, auto); align-items: center; gap: 20px; border-bottom: 1px solid var(--line); }
-.settings-row:last-child { border-bottom: 0; }
-.settings-row > div:first-child { display: grid; gap: 3px; }
-.settings-row small { color: var(--muted); }
-.settings-value { text-align: right; color: var(--muted); overflow-wrap: anywhere; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .row-actions button { border: 0; border-radius: 7px; padding: 6px 9px; background: #e9e9ed; color: inherit; }
 .manager-page { width: 100%; max-width: none; min-width: 0; }
@@ -1170,10 +1151,6 @@ button.reference-item { cursor: pointer; }
   .job-user-picker label { align-items: stretch; flex-direction: column; }
   .job-user-picker select { min-width: 0; }
   .jobs-page .job-list-table { height: calc(100vh - 220px); }
-  .settings-hub { grid-template-columns: 58px minmax(0, 1fr); gap: 14px; }
-  .settings-sidebar button > span:last-child { display: none; }
-  .settings-row { grid-template-columns: 1fr; gap: 7px; padding: 12px 0; }
-  .settings-value { text-align: left; }
   .client-download-grid { grid-template-columns: 1fr; }
   .test-inline-creator, .test-factor-source-grid,
   .test-factor-parameters { grid-template-columns: 1fr; }
