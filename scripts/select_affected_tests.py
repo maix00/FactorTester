@@ -426,6 +426,17 @@ EXACT_PATH_TESTS = {
     "server/manager/http/core_get_routes.py": (
         "tests/server/test_asset_bundles.py",
         "tests/server/test_response_compression.py",
+        "tests/scripts/test_worktree_manager_client_app.py::test_manager_retires_static_module_manifest",
+        "tests/scripts/test_worktree_manager_client_app.py::test_manager_navigation_is_role_filtered_and_nests_profiles_under_research",
+    ),
+    "static/config/modules.json": (
+        "tests/scripts/test_worktree_manager_client_app.py::test_manager_retires_static_module_manifest",
+    ),
+    "tests/server/test_server_operations_api.py": (
+        "tests/server/test_server_operations_api.py",
+    ),
+    "tests/scripts/test_worktree_manager_client_app.py": (
+        "tests/scripts/test_worktree_manager_client_app.py",
     ),
     "server/manager/http/request_security.py": (
         "tests/server/test_asset_bundles.py",

@@ -439,6 +439,8 @@ def test_react_and_agent_bridge_changes_select_migration_contract_tests():
         "tests/server/test_public_client_access_policy.py",
         "tests/server/test_agent_skills.py",
         "tests/scripts/test_xpert_chatkit.py",
+        "tests/scripts/test_worktree_manager_client_app.py::test_manager_retires_static_module_manifest",
+        "tests/scripts/test_worktree_manager_client_app.py::test_manager_navigation_is_role_filtered_and_nests_profiles_under_research",
     }
 
 

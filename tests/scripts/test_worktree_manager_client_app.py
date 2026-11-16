@@ -1924,29 +1924,17 @@ def test_legacy_profiles_entry_redirects_to_research_tab(tmp_path) -> None:
 
 
 
-def test_manager_module_manifest_is_public_and_keeps_manager_only_entries(tmp_path) -> None:
+def test_manager_retires_static_module_manifest(tmp_path) -> None:
     state = authenticated_state(tmp_path)
     with running_manager(state) as base_url:
-        with urlopen(f"{base_url}/static/config/modules.json") as response:
-            manifest = json.loads(response.read())
-
-    modules = {item["id"]: item for item in manifest["modules"]}
-    assert modules["home"]["title"] == "主页"
-    assert modules["home"]["sidebarVisible"] is True
-    assert modules["home"]["homeVisible"] is False
-    assert modules["jobs"]["title"] == "测试"
-    assert modules["jobs"]["path"] == "/jobs?section=types"
-    assert "ic-test" not in modules
-    assert "backtest" not in modules
-    assert modules["sqlite_web"]["title"] == "数据库"
-    assert modules["sqlite_web"]["managerOnly"] is True
-    assert modules["sqlite_web"]["homeOnly"] is True
-    assert modules["docs"]["managerOnly"] is True
-    assert modules["docs"]["homeOnly"] is True
-    assert modules["server_operations"]["managerOnly"] is True
-    assert modules["server_operations"]["homeOnly"] is True
-
-
+        with pytest.raises(HTTPError) as error:
+            urlopen(f"{base_url}/static/config/modules.json")
+        assert error.value.code == 404
+        with urlopen(f"{base_url}/api/modules") as response:
+            assert response.headers["Cache-Control"] == "private, no-store"
+            modules = {item["id"] for item in json.loads(response.read())["modules"]}
+    assert {"home", "jobs", "docs"} <= modules
+    assert not {"manager", "sqlite_web"} & modules
 
 
 def test_manager_serves_docs_shell_without_a_service_login(
@@ -2298,7 +2286,7 @@ def test_product_catalog_lazy_page_forwards_search_and_paging(
         lambda _query: ("Synthetic",),
     )
     monkeypatch.setattr(
-        state.client_state, "product_names", lambda *_: [
+        state.client_state, "product_records", lambda *_: [
             {"name": "ALPHA.X", "desc": "Alpha", "source_ids": ["Synthetic"]},
             {"name": "BETA.X", "desc": "Beta", "source_ids": ["Synthetic"]},
         ],

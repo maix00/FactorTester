@@ -350,27 +350,6 @@ class CoreGetRoutesMixin:
         if parsed.path.startswith(("/research-static/", "/compat-static/")):
             self.send_error(404)
             return True
-        if parsed.path == "/static/config/modules.json":
-            try:
-                body = (
-                    self.state.runtime_source_root
-                    / "static/config/modules.json"
-                ).read_bytes()
-                json.loads(body.decode("utf-8"))
-            except (OSError, ValueError, json.JSONDecodeError):
-                json_response(
-                    self,
-                    {"success": False, "error": "module manifest is unavailable"},
-                    503,
-                )
-                return True
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return True
         if self._serve_client_release(parsed.path):
             return True
         if parsed.path == "/api/modules":
@@ -378,7 +357,7 @@ class CoreGetRoutesMixin:
             json_response(self, {
                 "version": 2,
                 "modules": navigation_modules(session),
-            })
+            }, headers={"Cache-Control": "private, no-store"})
             return True
         return False
 
