@@ -131,6 +131,40 @@ def test_run_spec_freezes_one_native_account_per_venue_and_one_engine():
     assert "account_hierarchy" not in plan.manifest()
 
 
+def test_legacy_draft_freezes_the_same_plan_as_explicit_venue_settings():
+    weights = [4000, 2000, 2000, 2000]
+    draft = _settings(
+        nt_capacity_policy="bar_volume",
+        nt_price_protection_points=3,
+        nautilus_venue={"bar_volume_weights_bps": weights, "bar_volume_remainder_to": "open"},
+        fee_mode="per_contract", fee_per_contract="3.5", fee_currency="CNY",
+    )
+    explicit = _backtest()
+    explicit["venues"][0]["native_config"] = {
+        "liquidity_consumption": True,
+        "price_protection_points": 3,
+        "bar_volume_weights_bps": weights,
+        "bar_volume_remainder_to": "open",
+        "fee_model": {"type": "per_contract", "commission": "3.5 CNY"},
+    }
+    migrated = _compile(draft)
+    configured = _compile(_settings(), explicit)
+
+    assert not migrated["blockers"]
+    assert not configured["blockers"]
+    assert migrated["settings"] == configured["settings"]
+    plan = compile_frozen_execution_plan(
+        migrated["settings"], feed_kind="bar",
+        adapter_capabilities=frozenset({
+            "native_bar_open_market_orders", "native_bar_volume_consumption",
+        }),
+    )
+    assert plan.capacity.kind == "bar_volume"
+    assert plan.venues[0]["native_config"]["fee_model"] == {
+        "type": "per_contract", "commission": "3.5 CNY",
+    }
+
+
 def test_factor_timing_run_spec_does_not_freeze_adjustment_source_policy():
     for mode in ("precomputed", "incremental"):
         contract = _compile(_settings(factor_mode=mode))

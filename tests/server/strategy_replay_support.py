@@ -40,7 +40,6 @@ def sizing_execution_plan(
             "bar_end_timestamps": True,
             "execution_price_basis": "open",
             "execution_timing": "next_bar_open",
-            "fee_mode": "zero",
             "initial_capital_major": amount,
             "base_currency": "CNY",
             "account_model": "one_account_per_venue",
@@ -49,6 +48,7 @@ def sizing_execution_plan(
             "venues": [{
                 "name": "CFFEX", "account_type": "MARGIN", "oms_type": oms_type,
                 "starting_balances": [f"{amount} CNY"], "base_currency": "CNY",
+                "native_config": {"fee_model": {"type": "zero"}},
             }],
             "strategy_venue_bindings": [
                 {

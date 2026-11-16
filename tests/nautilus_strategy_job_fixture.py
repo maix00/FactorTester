@@ -44,6 +44,7 @@ def strategy_job_inputs(tmp_path, monkeypatch):
         venues=[{
             "name": "CFFEX", "account_type": "MARGIN", "oms_type": "NETTING",
             "starting_balances": ["10000000 CNY"], "base_currency": "CNY",
+            "native_config": {"fee_model": {"type": "zero"}},
         }],
         factor_warmup={"mode": "disabled", "diagnostic_only": True},
         instrument_execution_policy=freeze_instrument_execution_policy(

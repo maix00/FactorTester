@@ -112,7 +112,6 @@ def _execution_plan(strategy_id: str, factor_mode: str):
             "bar_end_timestamps": True,
             "execution_price_basis": "open",
             "execution_timing": "next_bar_open",
-            "fee_mode": "zero",
             "initial_capital_major": capital,
             "base_currency": "CNY",
             "account_model": "one_account_per_venue",
@@ -121,6 +120,7 @@ def _execution_plan(strategy_id: str, factor_mode: str):
             "venues": [{
                 "name": "CFFEX", "account_type": "MARGIN", "oms_type": "HEDGING",
                 "starting_balances": [f"{capital} CNY"], "base_currency": "CNY",
+                "native_config": {"fee_model": {"type": "zero"}},
             }],
             "strategy_venue_bindings": [{
                 "strategy_id": strategy_id,

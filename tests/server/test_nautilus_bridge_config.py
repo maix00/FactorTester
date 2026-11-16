@@ -143,7 +143,7 @@ def _policy(**overrides):
     ).manifest()
 
 
-def _minimal_frozen(**overrides):
+def _minimal_frozen(*, fee_model=None, **overrides):
     return {
         "factor_mode": "precomputed",
         "data_source_ref": "LocalCNFuturesMIN1@revision-1",
@@ -155,7 +155,6 @@ def _minimal_frozen(**overrides):
         "bar_end_timestamps": True,
         "execution_price_basis": "open",
         "execution_timing": "next_bar_open",
-        "fee_mode": "zero",
         "initial_capital_major": "1000000",
         "base_currency": "CNY",
         "account_model": "one_account_per_venue",
@@ -164,6 +163,7 @@ def _minimal_frozen(**overrides):
         "venues": [{
             "name": "CFFEX", "account_type": "MARGIN", "oms_type": "NETTING",
             "starting_balances": ["1000000 CNY"], "base_currency": "CNY",
+            "native_config": {"fee_model": fee_model if fee_model is not None else {"type": "zero"}},
         }],
         "strategy_venue_bindings": [{
             "strategy_id": "strategy:treasuries", "venue_ids": ["CFFEX"],
@@ -175,7 +175,7 @@ def _minimal_frozen(**overrides):
 
 def test_frozen_plan_records_data_and_execution_assumptions():
     plan = compile_frozen_execution_plan(
-        _minimal_frozen(fee_mode="per_contract", fee_per_contract="3.5", fee_currency="CNY"),
+        _minimal_frozen(fee_model={"type": "per_contract", "commission": "3.5 CNY"}),
         feed_kind="bar",
         adapter_capabilities=frozenset({"native_bar_open_market_orders", "daily_settlement"}),
     )
@@ -257,9 +257,11 @@ def test_native_venue_accounts_split_run_capital_explicitly():
         _minimal_frozen(
             venues=[
                 {"name": "CFFEX", "account_type": "MARGIN", "oms_type": "NETTING",
-                 "starting_balances": ["700000 CNY"], "base_currency": "CNY"},
+                 "starting_balances": ["700000 CNY"], "base_currency": "CNY",
+                 "native_config": {"fee_model": {"type": "zero"}}},
                 {"name": "SHFE", "account_type": "MARGIN", "oms_type": "NETTING",
-                 "starting_balances": ["300000 CNY"], "base_currency": "CNY"},
+                 "starting_balances": ["300000 CNY"], "base_currency": "CNY",
+                 "native_config": {"fee_model": {"type": "zero"}}},
             ],
             strategy_venue_bindings=[{
                 "strategy_id": "strategy:treasuries", "venue_ids": ["CFFEX", "SHFE"],
@@ -289,6 +291,7 @@ def test_invalid_frozen_venue_balances_are_rejected(venue_funding, error):
                     "base_currency": "CNY", "starting_balances": [
                         f"{row['starting_balance']} {row['currency']}" for row in venue_funding
                     ],
+                    "native_config": {"fee_model": {"type": "zero"}},
                 }],
                 instrument_execution_policy=_policy(preset="basic"),
             ),
@@ -371,7 +374,6 @@ def test_next_bar_open_requires_ohlc_bars():
     ("start_utc", "2025-04-01"),
     ("bar_end_timestamps", False),
     ("product_scope_refs", []),
-    ("fee_mode", "auto"),
     ("strategy_book_mode", "independent"),
 ])
 def test_frozen_plan_rejects_ambiguous_legacy_contract(field, value):
@@ -385,7 +387,7 @@ def test_frozen_plan_rejects_ambiguous_legacy_contract(field, value):
 def test_historical_fee_requires_adapter():
     with pytest.raises(UnsupportedExecutionConfig, match="effective-time adapter"):
         compile_frozen_execution_plan(
-            _minimal_frozen(fee_mode="historical_schedule", fee_schedule_ref="fees@v1"),
+            _minimal_frozen(fee_model={"type": "historical_schedule", "schedule_ref": "fees@v1"}),
             feed_kind="bar", adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
         )
 

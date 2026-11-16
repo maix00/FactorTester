@@ -121,6 +121,7 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
                 "account_type": "MARGIN",
                 "oms_type": "HEDGING",
                 "starting_balances": ["1000000 CNY"],
+                "native_config": {"fee_model": {"type": "zero"}},
                 "base_currency": "CNY",
             }],
             strategy_venue_bindings=[

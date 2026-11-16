@@ -80,6 +80,7 @@ class VersionProbe(FactorFamily):
         venues=[{
             "name": "CFFEX", "account_type": "MARGIN", "oms_type": "HEDGING",
             "starting_balances": ["10000000 CNY"], "base_currency": "CNY",
+            "native_config": {"fee_model": {"type": "zero"}},
         }],
         strategy_venue_bindings=[
             {"strategy_id": identity, "venue_ids": ["CFFEX"], "product_scope_refs": [scope]}
