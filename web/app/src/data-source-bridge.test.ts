@@ -33,7 +33,7 @@ test("an external device connector receives only the configured account fields",
 test("accounts retain their installation and are selected by mode across sources", () => {
   const account = {attached: true, connection: "reachable", accountMask: "", quotePermissions: []};
   const snapshot: SourceSnapshot = {
-    runtime_available: true, import_modes: [], deviceID: "device",
+    deviceID: "device",
     connections: [
       {id: "a", provider: "tiger", name: "Tiger", accounts: [
         {...account, id: "a.paper", mode: "paper"},

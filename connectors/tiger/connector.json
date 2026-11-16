@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "external.tiger",
+  "name": "Tiger Brokers",
+  "bundle_id": "TigerOpenAPI",
+  "bundle_version": "1",
+  "port": 18731,
+  "account_modes": ["paper", "live"],
+  "operations": ["quote", "account_snapshot"],
+  "credential_fields": [{"id": "token", "label": "Connector token", "secret": true}],
+  "members": [
+    {
+      "id": "tiger.quote_snapshot",
+      "kind": "market_data",
+      "data_type": "quote_snapshot",
+      "frequency": null,
+      "sampling_mode": "on_demand",
+      "delivery_mode": "request_response",
+      "market_depth": "level_1"
+    }
+  ]
+}

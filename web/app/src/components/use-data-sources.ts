@@ -2,9 +2,9 @@ import {useCallback, useEffect, useSyncExternalStore} from "react";
 import {useAuth} from "../auth.tsx";
 import {DataSourceBridge, SOURCE_BRIDGE_VERSION, dataSourceTransport, type SourceSnapshot} from "../data-source-bridge.ts";
 
-type State = {snapshot: SourceSnapshot | null; error: string; loading: boolean};
-const empty: State = {snapshot: null, error: "", loading: false};
-const metadataActions = new Set(["list", "save", "import_existing", "probe", "attach", "detach", "remove"]);
+type State = {snapshot: SourceSnapshot | null; error: string; loading: boolean; canInstall: boolean};
+const empty: State = {snapshot: null, error: "", loading: false, canInstall: false};
+const metadataActions = new Set(["list", "save", "probe", "attach", "detach", "remove", "install_connector"]);
 const listeners = new Set<() => void>();
 let state = empty;
 let identityKey = "";
@@ -53,7 +53,7 @@ function initialize(identity: string, force = false): Promise<void> {
       const value = await current.request("list");
       if (active !== generation) return;
       client = current;
-      publish({snapshot: value as SourceSnapshot, error: "", loading: false});
+      publish({snapshot: value as SourceSnapshot, error: "", loading: false, canInstall: capabilities.install_connector === true});
     } catch (reason) {
       if (active === generation) {
         publish({...empty, error: reason instanceof Error ? reason.message : "source_request_failed"});
@@ -76,7 +76,7 @@ async function perform(identity: string, action: string, payload: Record<string,
       const value = await current.request(action, payload);
       if (active !== generation) throw new Error("source_session_changed");
       if (metadata && Array.isArray(value.connections)) {
-        publish({snapshot: value as SourceSnapshot, error: "", loading: false});
+        publish({...state, snapshot: value as SourceSnapshot, error: "", loading: false});
       }
       return value;
     } catch (reason) {

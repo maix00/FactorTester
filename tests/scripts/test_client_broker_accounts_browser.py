@@ -36,7 +36,7 @@ const accounts = [
 window.trCalls = [];
 window.tradeResearchClient = {dataSources:{async request(message){
   window.trCalls.push(message);
-  if(message.action === 'capabilities') return {schema_version:1};
+  if(message.action === 'capabilities') return {schema_version:1,install_connector:true};
   if(message.action === 'attach') accounts.forEach(account => {
     if(message.account_ids.includes(account.id)) account.attached = true;
   });
@@ -77,6 +77,13 @@ createRoot(document.getElementById('root')).render(<AuthGate><TradingPage/></Aut
                 page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
                 page.evaluate("history.replaceState(null, '', '/app')")
                 page.add_script_tag(path=str(bundle))
+                page.get_by_role("button", name="Data sources", exact=True).click()
+                settings = page.get_by_role("dialog", name="Data sources")
+                settings.get_by_role("button", name="Install connector").click()
+                assert page.evaluate("trCalls.find(m => m.action === 'install_connector')") == {
+                    "action": "install_connector",
+                }
+                settings.get_by_role("button", name="Close").click()
                 page.get_by_role("button", name="Add account").click()
                 picker = page.get_by_role("dialog", name="Select accounts")
                 picker.get_by_text("P••01").wait_for()

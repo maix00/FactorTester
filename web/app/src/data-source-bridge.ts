@@ -8,8 +8,9 @@ export type SourcePreset = {
   name: string;
   account_modes?: BrokerMode[];
   credential_fields?: SourceCredentialField[];
+  operations?: ("quote" | "account_snapshot")[];
 };
-export type SourceSnapshot = {connections:SourceConnection[];bundle_installations?:ClientBundleInstallation[];runtime_available:boolean;import_modes:BrokerMode[];deviceID:string;presets?:SourcePreset[]};
+export type SourceSnapshot = {connections:SourceConnection[];bundle_installations?:ClientBundleInstallation[];deviceID:string;presets?:SourcePreset[]};
 
 export function brokerAccountRows(snapshot: SourceSnapshot | null, mode: BrokerMode) {
   const installations = new Map(
@@ -20,6 +21,7 @@ export function brokerAccountRows(snapshot: SourceSnapshot | null, mode: BrokerM
     .map(account => ({
       ...account,
       sourceName: source.name,
+      provider: source.provider,
       bundle: installations.get(account.id),
     })));
 }

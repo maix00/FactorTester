@@ -23,32 +23,94 @@ final class ClientDataSourceStore {
         let data = try? handle?.read(upToCount: 262145)
         try? handle?.close()
         if let data = data ?? nil, data.count <= 262144,
-           let value = try? JSONDecoder().decode(ClientDataSourceDocument.self, from: data),
-           value.isValid {
+           var value = try? JSONDecoder().decode(ClientDataSourceDocument.self, from: data) {
+            // Legacy broker-specific rows require registration of a connector before reuse.
+            value.connections.removeAll { !$0.provider.hasPrefix("external.") }
             document = value
+            invalidDocument = !value.isValid
         } else {
             invalidDocument = FileManager.default.fileExists(atPath: path.path)
             document = ClientDataSourceDocument()
         }
     }
 
-    private func key(_ accountID: String) -> String { "data-source.tiger." + accountID }
+    private func key(_ accountID: String) -> String { "data-source.connector." + accountID }
+
+    private var connectorRoot: URL { root.appendingPathComponent("connectors", isDirectory: true) }
+
+    private func readConnector(_ path: URL) throws -> (ClientExternalSource, Data) {
+        guard ClientDataSourcePaths.isProtectedConfig(path) else {
+            throw ClientDataSourceError.invalidConfiguration
+        }
+        let handle = try FileHandle(forReadingFrom: path)
+        defer { try? handle.close() }
+        let data = try handle.read(upToCount: 16385) ?? Data()
+        return (try ClientExternalSource.decode(data), data)
+    }
+
+    private func connector(_ provider: String) throws -> (ClientExternalSource, Data) {
+        guard provider.hasPrefix("external."), ClientExternalSource.identifier(provider) else {
+            throw ClientDataSourceError.invalidRequest
+        }
+        let entry = try readConnector(connectorRoot.appendingPathComponent(provider + ".json"))
+        guard entry.0.id == provider else { throw ClientDataSourceError.invalidConfiguration }
+        return entry
+    }
+
+    func installConnector(from url: URL) throws -> [String: Any] {
+        guard !invalidDocument, url.isFileURL, url.pathExtension.lowercased() == "json",
+              try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]).isRegularFile == true,
+              try url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false else {
+            throw ClientDataSourceError.invalidRequest
+        }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let data = try handle.read(upToCount: 16385) ?? Data()
+        let manifest = try ClientExternalSource.decode(data)
+        try FileManager.default.createDirectory(at: connectorRoot, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        let path = connectorRoot.appendingPathComponent(manifest.id + ".json")
+        if FileManager.default.fileExists(atPath: path.path) {
+            guard try connector(manifest.id).1 == data else { throw ClientDataSourceError.invalidConfiguration }
+            return try projection()
+        }
+        let entries = try FileManager.default.contentsOfDirectory(atPath: connectorRoot.path)
+        guard entries.count < 32 else { throw ClientDataSourceError.invalidConfiguration }
+        try data.write(to: path, options: [.withoutOverwriting])
+        do {
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path.path)
+        } catch {
+            try? FileManager.default.removeItem(at: path)
+            throw error
+        }
+        return try projection()
+    }
 
     func projection() throws -> [String: Any] {
         guard !invalidDocument else { throw ClientDataSourceError.invalidConfiguration }
         let data = try JSONEncoder().encode(document)
         var result = try JSONSerialization.jsonObject(with: data) as! [String: Any]
         result["success"] = true
-        result["presets"] = [["id": "tiger", "name": "Tiger Brokers"]]
+        let entries = FileManager.default.fileExists(atPath: connectorRoot.path)
+            ? try FileManager.default.contentsOfDirectory(atPath: connectorRoot.path).sorted() : []
+        guard entries.count <= 32 else { throw ClientDataSourceError.invalidConfiguration }
+        var registered: [String: (ClientExternalSource, Data)] = [:]
+        var presets: [[String: Any]] = []
+        for filename in entries where filename.hasPrefix("external.") && filename.hasSuffix(".json") {
+            let provider = String(filename.dropLast(5))
+            let entry = try connector(provider)
+            registered[provider] = entry
+            presets.append(entry.0.preset)
+        }
+        result["presets"] = presets
         result["bundle_installations"] = try document.connections.flatMap { source in
             try source.accounts.map { account in
-                try ClientTigerBundle.installation(deviceID: document.deviceID, source: source, account: account)
+                guard let (manifest, bytes) = registered[source.provider] else {
+                    throw ClientDataSourceError.invalidConfiguration
+                }
+                return try manifest.installation(deviceID: document.deviceID, source: source, account: account, bytes: bytes)
             }
         }
-        result["runtime_available"] = FileManager.default.isExecutableFile(atPath: ClientDataSourcePaths.tigerRuntime.path)
-        result["import_modes"] = ClientBrokerMode.allCases.filter {
-            ClientDataSourcePaths.isProtectedConfig(ClientDataSourcePaths.protectedTigerConfig($0))
-        }.map(\.rawValue)
         return result
     }
 
@@ -65,12 +127,15 @@ final class ClientDataSourceStore {
         document = value
     }
 
-    func save(_ body: [String: Any], importExisting: Bool = false) throws -> [String: Any] {
+    func save(_ body: [String: Any]) throws -> [String: Any] {
         guard !invalidDocument else { throw ClientDataSourceError.invalidConfiguration }
-        let name = (body["name"] as? String ?? "Tiger Brokers").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let provider = body["provider"] as? String else { throw ClientDataSourceError.invalidRequest }
+        let manifest = try connector(provider).0
+        let name = (body["name"] as? String ?? manifest.name).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 64,
-              !(name.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }),
-              (body["provider"] as? String ?? "tiger") == "tiger" else { throw ClientDataSourceError.invalidRequest }
+              !name.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
+            throw ClientDataSourceError.invalidRequest
+        }
         let suppliedID = body["id"] as? String
         guard suppliedID == nil || document.connections.contains(where: { $0.id == suppliedID }) else {
             throw ClientDataSourceError.invalidRequest
@@ -78,6 +143,7 @@ final class ClientDataSourceStore {
         let id = suppliedID ?? UUID().uuidString.lowercased()
         guard !busy.contains(id) else { throw ClientDataSourceError.invalidRequest }
         let old = document.connections.first { $0.id == id }
+        guard old?.provider == nil || old?.provider == provider else { throw ClientDataSourceError.invalidRequest }
         var credentials: [String: String] = [:]
         var accounts: [ClientBrokerAccount] = []
         let modes = body["modes"] as? [String] ?? []
@@ -85,26 +151,19 @@ final class ClientDataSourceStore {
             throw ClientDataSourceError.invalidRequest
         }
         for raw in modes {
-            guard let mode = ClientBrokerMode(rawValue: raw) else { throw ClientDataSourceError.invalidRequest }
+            guard let mode = ClientBrokerMode(rawValue: raw),
+                  manifest.account_modes.contains(mode) else { throw ClientDataSourceError.invalidRequest }
             let accountID = id + "." + raw
-            var credential: [String: String]
-            if importExisting {
-                let path = ClientDataSourcePaths.protectedTigerConfig(mode)
-                guard ClientDataSourcePaths.isProtectedConfig(path) else { throw ClientDataSourceError.invalidConfiguration }
-                credential = ["properties_path": path.path, "properties_sha256": try ClientDataSourcePaths.configFingerprint(path)]
-            } else {
-                let values = body["credentials"] as? [String: [String: String]] ?? [:]
-                credential = values[raw] ?? [:]
-                if credential.values.allSatisfy({ $0.isEmpty }), old?.accounts.contains(where: { $0.id == accountID }) == true,
-                   let saved = secretRead(key(accountID)), let data = saved.data(using: .utf8),
-                   let stored = try? JSONDecoder().decode([String: String].self, from: data) {
-                    credential = stored
-                } else {
-                    guard Set(credential.keys) == ["tiger_id", "private_key", "account"],
-                          credential.values.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf8.count <= 16384 }) else {
-                        throw ClientDataSourceError.invalidConfiguration
-                    }
-                }
+            let values = body["credentials"] as? [String: [String: String]] ?? [:]
+            var credential = values[raw] ?? [:]
+            if credential.isEmpty, old?.accounts.contains(where: { $0.id == accountID }) == true,
+               let saved = secretRead(key(accountID)), let data = saved.data(using: .utf8),
+               let stored = try? JSONDecoder().decode([String: String].self, from: data) {
+                credential = stored
+            }
+            guard Set(credential.keys) == Set(manifest.credential_fields.map(\.id)),
+                  credential.values.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 4096 }) else {
+                throw ClientDataSourceError.invalidConfiguration
             }
             credentials[accountID] = String(data: try JSONEncoder().encode(credential), encoding: .utf8)!
             var account = old?.accounts.first { $0.id == accountID } ?? ClientBrokerAccount(id: accountID, mode: mode)
@@ -122,7 +181,7 @@ final class ClientDataSourceStore {
         guard !removed.contains(where: \.attached) else { throw ClientDataSourceError.accountAttached }
         var next = document
         next.connections.removeAll { $0.id == id }
-        next.connections.append(ClientDataSourceConnection(id: id, name: name, accounts: accounts))
+        next.connections.append(ClientDataSourceConnection(id: id, name: name, provider: provider, accounts: accounts))
         let previous = Dictionary(uniqueKeysWithValues: credentials.keys.map { ($0, secretRead(key($0))) })
         do {
             for (account, value) in credentials { try secretSave(key(account), value) }
@@ -169,73 +228,36 @@ final class ClientDataSourceStore {
     func requestAccount(_ body: [String: Any], operation: String) async throws -> [String: Any] {
         guard let accountID = body["account_id"] as? String,
               let sourceIndex = document.connections.firstIndex(where: { $0.accounts.contains { $0.id == accountID } }),
-              let account = document.connections[sourceIndex].accounts.first(where: { $0.id == accountID }),
-              let script = Bundle.main.url(forResource: "TigerDataSourceProbe", withExtension: "py"),
-              FileManager.default.isExecutableFile(atPath: ClientDataSourcePaths.tigerRuntime.path) else {
-            throw ClientDataSourceError.runtimeUnavailable
-        }
-        let sourceID = document.connections[sourceIndex].id
-        guard !busy.contains(sourceID) else { throw ClientDataSourceError.invalidRequest }
-        busy.insert(sourceID); defer { busy.remove(sourceID) }
-        let kind = body["kind"] as? String ?? "stock", market = body["market"] as? String ?? "HK"
-        guard ["stock", "future"].contains(kind), market.utf8.count <= 12,
-              !market.isEmpty, market.allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber) }) else {
+              let account = document.connections[sourceIndex].accounts.first(where: { $0.id == accountID }) else {
             throw ClientDataSourceError.invalidRequest
         }
-        let cache = root.appendingPathComponent("catalogs/\(sourceID)/\(account.mode.rawValue)-\(account.credentialRevision)/\(kind)-\(market)/catalog.sqlite")
-        var request: [String: Any] = ["operation": operation, "mode": account.mode.rawValue,
-            "cache_path": cache.path, "kind": kind, "market": market,
-            "cache_root": root.appendingPathComponent("catalogs", isDirectory: true).path,
-            "page": body["page"] as? Int ?? 1, "limit": [20,50].contains(body["limit"] as? Int ?? 50) ? (body["limit"] as? Int ?? 50) : 50, "query": body["query"] as? String ?? ""]
-        if let product = body["product_ref"] as? String, product.utf8.count <= 512 { request["product_ref"] = product }
-        if operation != "catalog_page" {
-            guard let secret = secretRead(key(accountID)), let data = secret.data(using: .utf8),
-                  let credential = try JSONSerialization.jsonObject(with: data) as? [String: String] else {
-                throw ClientDataSourceError.missingCredential
-            }
-            request["credential"] = credential
+        let source = document.connections[sourceIndex]
+        let sourceID = source.id
+        guard busy.insert(sourceID).inserted else { throw ClientDataSourceError.invalidRequest }
+        defer { busy.remove(sourceID) }
+        let (manifest, _) = try connector(source.provider)
+        guard let secret = secretRead(key(accountID)), let data = secret.data(using: .utf8),
+              let credential = try JSONSerialization.jsonObject(with: data) as? [String: String] else {
+            throw ClientDataSourceError.missingCredential
         }
-        guard try JSONSerialization.data(withJSONObject: request).count <= 65536 else { throw ClientDataSourceError.invalidRequest }
-        let result = try await ReleaseCommand.runObject(["-I", script.path],
-            executable: ClientDataSourcePaths.tigerRuntime.path, stdinJSON: request, timeout: .seconds(25))
-        if operation == "probe", let currentSource = document.connections.firstIndex(where: { $0.id == sourceID }),
-           let currentAccount = document.connections[currentSource].accounts.firstIndex(where: { $0.id == accountID }) {
-            var next = document
-            next.connections[currentSource].accounts[currentAccount].connection = result["connection"] as? String ?? "failed"
-            next.connections[currentSource].accounts[currentAccount].accountMask = result["account_mask"] as? String ?? ""
-            next.connections[currentSource].accounts[currentAccount].quotePermissions = result["quote_permissions"] as? [String] ?? []
-            next.connections[currentSource].accounts[currentAccount].checkedAt = result["checked_at"] as? Double
-            next.connections[currentSource].accounts[currentAccount].errorCode = result["code"] as? String
-            try persist(next)
-            return try projection()
-        }
-        guard let currentSource = document.connections.first(where: { $0.id == sourceID }) else {
+        let result = try await manifest.request(operation: operation, mode: account.mode, credential: credential,
+                                                instrument: body["instrument"] as? String)
+        return operation == "probe" ? try storeProbeResult(result, sourceID: sourceID, accountID: accountID) : result
+    }
+
+    private func storeProbeResult(_ result: [String: Any], sourceID: String,
+                                  accountID: String) throws -> [String: Any] {
+        guard let source = document.connections.firstIndex(where: { $0.id == sourceID }),
+              let account = document.connections[source].accounts.firstIndex(where: { $0.id == accountID }) else {
             throw ClientDataSourceError.invalidConfiguration
         }
-        guard let currentAccount = currentSource.accounts.first(where: { $0.id == accountID }) else {
-            throw ClientDataSourceError.invalidConfiguration
-        }
-        var projected = result
-        let installation = try ClientTigerBundle.installation(
-            deviceID: document.deviceID, source: currentSource, account: currentAccount)
-        projected["bundle_installation"] = installation
-        if operation == "catalog_page", var products = projected["products"] as? [[String: Any]] {
-            products = products.map { row in
-                var item = row
-                let productRef = String(row["source_product_ref"] as? String ?? row["product_ref"] as? String ?? "")
-                item["source_ids"] = [sourceID]
-                item["source_bindings"] = [ClientTigerBundle.sourceBinding(
-                    sourceID: sourceID, memberID: ClientTigerBundle.catalogMemberID,
-                    productRef: productRef, installation: installation)]
-                return item
-            }
-            projected["products"] = products
-        } else if operation == "quote_probe",
-                  let productRef = body["product_ref"] as? String {
-            projected["source_binding"] = ClientTigerBundle.sourceBinding(
-                sourceID: sourceID, memberID: ClientTigerBundle.quoteMemberID,
-                productRef: productRef, installation: installation)
-        }
-        return projected
+        var next = document
+        next.connections[source].accounts[account].connection = result["connection"] as? String ?? "failed"
+        next.connections[source].accounts[account].accountMask = result["account_mask"] as? String ?? ""
+        next.connections[source].accounts[account].quotePermissions = result["quote_permissions"] as? [String] ?? []
+        next.connections[source].accounts[account].checkedAt = result["checked_at"] as? Double
+        next.connections[source].accounts[account].errorCode = result["code"] as? String
+        try persist(next)
+        return try projection()
     }
 }

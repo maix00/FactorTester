@@ -1,5 +1,7 @@
 #if os(macOS)
 import Foundation
+import AppKit
+import UniformTypeIdentifiers
 import WebKit
 
 @MainActor
@@ -46,7 +48,8 @@ final class ClientDataSourceBridge: NSObject, WKScriptMessageHandlerWithReply {
                         replyHandler(["success": false, "code": "source_login_required"], nil); return
                     }
                     self.identity = identity
-                    replyHandler(["success": true, "schema_version": 1, "credential_store": "keychain"], nil); return
+                    replyHandler(["success": true, "schema_version": 1, "credential_store": "keychain",
+                                  "install_connector": true], nil); return
                 }
                 guard let identity = self.identity, session.user?.localResearchIdentity == identity,
                       ManagerConfig.shared.baseURL == self.endpoint else {
@@ -56,15 +59,29 @@ final class ClientDataSourceBridge: NSObject, WKScriptMessageHandlerWithReply {
                 let result: [String: Any]
                 switch action {
                 case "list": result = try store.projection()
+                case "install_connector":
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [.json]
+                    panel.canChooseDirectories = false
+                    panel.allowsMultipleSelection = false
+                    guard await panel.begin() == .OK, let url = panel.url else {
+                        replyHandler(["success": true, "cancelled": true], nil)
+                        return
+                    }
+                    guard handshake == self.handshakeGeneration, self.identity == identity,
+                          session.user?.localResearchIdentity == identity,
+                          ManagerConfig.shared.baseURL == self.endpoint else {
+                        throw ClientDataSourceError.invalidRequest
+                    }
+                    result = try store.installConnector(from: url)
                 case "save": result = try store.save(body)
-                case "import_existing": result = try store.save(body, importExisting: true)
                 case "attach", "detach":
                     guard let accounts = body["account_ids"] as? [String] else { throw ClientDataSourceError.invalidRequest }
                     result = try store.setAttached(accountIDs: accounts, attached: action == "attach")
                 case "remove":
                     guard let id = body["id"] as? String else { throw ClientDataSourceError.invalidRequest }
                     result = try store.remove(id: id)
-                case "probe", "catalog_refresh", "catalog_page", "catalog_scopes", "quote_probe":
+                case "probe", "quote", "account_snapshot":
                     result = try await store.requestAccount(body, operation: action)
                 default: throw ClientDataSourceError.invalidRequest
                 }

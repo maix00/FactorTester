@@ -1020,7 +1020,23 @@ _NAUTILUS_FACTOR_PLANNING_TESTS = (
     "tests/server/test_nautilus_strategy_family_replay.py",
     "tests/server/test_nautilus_strategy_runspec.py",
 )
+DEVICE_CONNECTOR_TESTS = (
+    "tests/cli/test_tiger_data_source_probe.py",
+    "tests/scripts/test_client_broker_accounts_browser.py",
+)
+for _path in (
+    "apple/Sources/Features/Web/ClientDataSourceBridge.swift",
+    "apple/Sources/Services/ClientDataSourceModels.swift",
+    "apple/Sources/Services/ClientDataSourceStore.swift",
+    "apple/Sources/Services/ClientExternalSource.swift",
+    "apple/Resources/Shared/TigerDataSourceProbe.py",
+    "apple/Tests/ClientExternalSourceTests.swift",
+    "apple/Tests/ClientTigerRealAcceptanceTests.swift",
+):
+    EXACT_PATH_TESTS[_path] = DEVICE_CONNECTOR_TESTS
+
 PREFIX_PATH_TESTS = {
+    "connectors/": DEVICE_CONNECTOR_TESTS,
     "tools/testers/backtest/": (
         "tests/server/test_backtest_retirement.py",
         "tests/server/test_nautilus_job_executor.py",
