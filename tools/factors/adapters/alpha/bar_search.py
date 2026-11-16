@@ -201,6 +201,7 @@ def bar_distance(
     lookback: Any = None,
     select: str = "nearest",
     default: Any = SCOPE_LENGTH,
+    include_current: bool = False,
     nan_policy: NanPolicy = DEFAULT_NAN_POLICY,
 ) -> BarDistanceOp:
     if scope is None and lookback is None:
@@ -208,5 +209,5 @@ def bar_distance(
     return BarDistanceOp(
         _to_expr(value), _to_expr(condition), scope,
         lookback=lookback, select=select, default=default,
-        nan_policy=nan_policy,
+        include_current=include_current, nan_policy=nan_policy,
     )

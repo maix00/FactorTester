@@ -381,6 +381,49 @@ def test_bar_search_identity_and_latex_include_scope_and_selection():
     assert r"\underset" not in nearest.to_latex()
 
 
+def test_bar_distance_current_bar_choice_has_distinct_identity_and_native_output():
+    import json
+
+    from alpha import FactorPlanState
+    from alpha.factor.semantics import NanPolicy
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
+    from tools.factors.authoring import bar_distance
+
+    condition = CANDIDATE <= CURRENT
+    scope = scope_bars(4)
+    past = CLOSE_RAW.bar_distance(condition, scope=scope, default=9)
+    current = bar_distance(
+        CLOSE_RAW, condition, scope=scope, default=9, include_current=True,
+    )
+    assert past._structural_key() == (
+        "BarDistanceOp", "bar_distance",
+        (CLOSE_RAW._structural_key(), condition._structural_key(), past.default._structural_key()),
+        "partition-search:v2", scope.structural_key(), None, "nearest", "propagate",
+    )
+    assert past.semantic_fingerprint() != current.semantic_fingerprint()
+    assert current._structural_key() == CLOSE_RAW.bar_distance(
+        condition, scope=scope, default=9, include_current=True,
+    )._structural_key()
+    assert past.semantic_fingerprint() != CLOSE_RAW.bar_distance(
+        condition, scope=scope, default=9, nan_policy=NanPolicy.SKIP,
+    ).semantic_fingerprint()
+
+    index = pd.date_range("2026-01-01 09:01", periods=4, freq="min")
+    values = [1.0, 2.0, 3.0, 4.0]
+    context = _ctx(values=pd.DataFrame({"A": values}, index=index))._replace(
+        shared_cache_keys=frozenset((past._structural_key(), current._structural_key())),
+    )
+    for expression, expected in ((past, [9, 1, 1, 1]), (current, [0, 0, 0, 0])):
+        np.testing.assert_array_equal(expression.evaluate(ctx=context)["A"], expected)
+        spec = alpha_plan_spec(expression, source_freq=DataFreq.MIN1, products=("A",))
+        state = FactorPlanState(json.dumps({k: v for k, v in spec.items() if k != "key_tuples"}), 1)
+        result = [
+            state.update_at(stamp.value, np.array([value]))[0]
+            for stamp, value in zip(index, values, strict=True)
+        ]
+        np.testing.assert_array_equal(result, expected)
+
+
 def test_bar_search_latex_formats_selection_parentheses_and_resolved_scope():
     maximum = FactorParam("K", default_value=3)
     expr = CLOSE_RAW.bar_distance(

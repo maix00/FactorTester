@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from alpha.factor import FactorExpr as AlphaFactorExpr
 from alpha.factor.identity import semantic_structural_key
+from alpha.factor.semantics import DEFAULT_NAN_POLICY, NanPolicy
 
 from tools.data.types import DataFreq
 from tools.decorators import factor_workspace
@@ -193,6 +194,8 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
         lookback: Any = None,
         select: str = "nearest",
         default: Any = None,
+        include_current: bool = False,
+        nan_policy: NanPolicy = DEFAULT_NAN_POLICY,
     ) -> "AlphaFactorExpr":
         """Distance to a matching historical value, scoped to this run."""
         from tools.factors.adapters.alpha.bar_search import SCOPE_LENGTH, bar_distance
@@ -204,6 +207,8 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
             lookback=lookback,
             select=select,
             default=SCOPE_LENGTH if default is None else default,
+            include_current=include_current,
+            nan_policy=nan_policy,
         )
 
     @factor_workspace
