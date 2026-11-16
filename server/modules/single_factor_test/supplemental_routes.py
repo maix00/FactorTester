@@ -53,8 +53,10 @@ def _recoverable(job) -> bool:
     from server.jobs.supplemental.registry import adapter
 
     try:
-        adapter(job.supplemental_kind)
+        selected = adapter(job.supplemental_kind)
     except ValueError:
+        return False
+    if selected.parent_kinds and job.kind not in selected.parent_kinds:
         return False
     if job.supplemental_kind != "custom_python_analysis":
         return True

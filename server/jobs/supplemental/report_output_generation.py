@@ -12,18 +12,19 @@ from server.jobs.report_outputs import (
     OUTPUT_DEFINITIONS,
     build_report_artifacts,
     bundle_reports,
-    normalize_output_requests,
     source_artifacts_for,
-    validate_output_requests,
+    validate_test_output_requests,
 )
 from server.jobs.supplemental.registry import SupplementalAdapter, register
 
 KIND = "report_output_generation"
 
 
-def _analysis(parent_kind: str) -> str:
-    value = str(parent_kind).lower().replace("-", "_")
-    return "ic" if value in {"ic", "ic_test"} else "backtest"
+def _ic_output_requests(value: Any) -> list[str]:
+    requested = validate_test_output_requests(value, ["ic"])
+    if not requested or any(not OUTPUT_DEFINITIONS[name].get("after_run") for name in requested):
+        raise ValueError("output_requests must contain only post-run IC outputs")
+    return requested
 
 
 def _active_source(repository, parent, name: str) -> dict[str, Any] | None:
@@ -34,20 +35,7 @@ def _active_source(repository, parent, name: str) -> dict[str, Any] | None:
 
 
 def prepare(repository, parent, params: dict[str, Any]) -> dict[str, Any]:
-    from server.services.nautilus_bridge.job_executor import nautilus_backtest_plan_kind
-
-    if nautilus_backtest_plan_kind(parent) is not None:
-        raise ValueError("Nautilus 回测生成物由运行前所选项目决定，请在回测配置中选择所需生成物")
-    analysis = _analysis(parent.kind)
-    requested = validate_output_requests(
-        normalize_output_requests(params.get("output_requests")), [analysis],
-    )
-    requested = [
-        name for name in requested
-        if OUTPUT_DEFINITIONS.get(name, {}).get("after_run")
-    ]
-    if not requested:
-        raise ValueError(f"output_requests must contain a post-run {analysis} output")
+    requested = _ic_output_requests(params.get("output_requests"))
 
     required = source_artifacts_for(requested)
     sources: dict[str, dict[str, Any]] = {}
@@ -74,7 +62,7 @@ def prepare(repository, parent, params: dict[str, Any]) -> dict[str, Any]:
             "content_hash": str(result_artifact["content_hash"]),
         }
     elif "result" in required and not result_summary:
-        raise LookupError("所选结果缺少可用的回测结果基础数据")
+        raise LookupError("所选结果缺少可用的 IC 基础数据")
 
     source_identity = {
         name: value["content_hash"] for name, value in sources.items()
@@ -118,7 +106,7 @@ def prepare(repository, parent, params: dict[str, Any]) -> dict[str, Any]:
 
 
 def execute(payload: dict[str, Any], sink, cancel_event) -> None:
-    requested = list(payload.get("output_requests") or ())
+    requested = _ic_output_requests(payload.get("output_requests"))
     source = {}
     for name, metadata in (payload.get("sources") or {}).items():
         if cancel_event.is_set():
@@ -131,7 +119,7 @@ def execute(payload: dict[str, Any], sink, cancel_event) -> None:
     if not isinstance(result, dict):
         result = dict(payload.get("result_summary") or {})
     source.pop("result", None)
-    sink.emit_progress(1, 3, phase="post_replay", message="已加载回测基础生成物")
+    sink.emit_progress(1, 3, phase="post_replay", message="已加载 IC 基础生成物")
     reports = build_report_artifacts(
         result, source=source, requested=requested,
         job_id=str(payload.get("parent_job_id") or "") or None,
@@ -141,7 +129,7 @@ def execute(payload: dict[str, Any], sink, cancel_event) -> None:
         ),
     )
     if not reports:
-        raise ValueError("保留的回测数据无法生成所选结果")
+        raise ValueError("保留的 IC 数据无法生成所选结果")
     sink.emit_progress(2, 3, phase="post_replay", message="已完成结果计算")
     names = []
     for report in reports:
@@ -173,7 +161,7 @@ def execute(payload: dict[str, Any], sink, cancel_event) -> None:
 
 register(SupplementalAdapter(
     kind=KIND,
-    parent_kinds=frozenset({"backtest", "ic", "ic_test"}),
+    parent_kinds=frozenset({"ic", "ic_test"}),
     prepare=prepare,
     execute=execute,
 ))

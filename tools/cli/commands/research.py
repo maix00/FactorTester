@@ -1329,7 +1329,7 @@ def job_artifacts(job_id: str, as_json: bool) -> None:
 
 @job.command("generate")
 @click.argument("job_id")
-@click.option("--output", "output_requests", multiple=True, required=True, help="事后生成的输出名，可重复。")
+@click.option("--output", "output_requests", multiple=True, required=True, help="可事后生成的 IC 输出名，可重复。")
 @friendly_errors
 def job_generate(job_id: str, output_requests: tuple[str, ...]) -> None:
     click.echo(_json(client_from_config().generate_job_artifacts(

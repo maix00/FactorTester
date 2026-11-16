@@ -132,6 +132,16 @@ def test_supplemental_routes_create_single_flight_and_page(client):
     assert payload["jobs"][0]["supplemental_kind"] == "report_output_generation"
 
 
+def test_queued_report_payload_validates_before_reading_legacy_backtest_source():
+    from types import SimpleNamespace
+
+    from server.jobs.supplemental.report_output_generation import execute
+
+    cancel = SimpleNamespace(is_set=lambda: False)
+    with pytest.raises(ValueError, match="requires one of analyses: backtest"):
+        execute({"output_requests": ["equity_curve"], "sources": {"result": {}}}, None, cancel)
+
+
 def test_retired_strategy_analysis_preserves_saved_results(client):
     repository = JobRepository()
     repository.create(JobRecord(
@@ -186,14 +196,27 @@ def test_visitor_cannot_submit_supplemental(client):
     assert response.status_code == 403
 
 
-def test_report_output_supplemental_reports_missing_retained_sources(client):
+def test_old_backtest_report_can_be_read_but_cannot_be_regenerated(client):
+    from server.jobs.artifacts import artifact_root, load_json_artifact
+
+    raw = orjson.dumps({"series": [{"values": [1, 2, 3]}]})
+    relative = "parent-1/equity-curve-data.json"
+    (artifact_root() / relative).write_bytes(raw)
+    JobRepository().record_derived_artifact(
+        job_id="parent-1", name="equity_curve_data", relative_path=relative,
+        content_type="application/json", content_hash=hashlib.sha256(raw).hexdigest(),
+        size_bytes=len(raw),
+    )
     response = client.post("/api/jobs/parent-1/supplementals", json={
         "kind": "report_output_generation",
-        "params": {"output_requests": ["position_detail"]},
+        "params": {"output_requests": ["equity_curve"]},
     })
-
-    assert response.status_code == 409
-    assert "group_execution" in response.get_json()["error"]
+    assert response.status_code == 400
+    assert "unavailable for parent kind backtest" in response.get_json()["error"]
+    assert client.get("/api/jobs/parent-1/supplementals").get_json()["total"] == 0
+    artifacts = client.get("/api/jobs/parent-1/artifacts").get_json()["artifacts"]
+    saved, = (item for item in artifacts if item["name"] == "equity_curve_data")
+    assert load_json_artifact(relative, saved["content_hash"]) == {"series": [{"values": [1, 2, 3]}]}
 
 
 def test_native_backtest_does_not_enqueue_historical_report_builders(client):
@@ -222,5 +245,5 @@ def test_native_backtest_does_not_enqueue_historical_report_builders(client):
     })
 
     assert response.status_code == 400, response.get_json()
-    assert "回测配置中选择" in response.get_json()["error"]
+    assert "unavailable for parent kind backtest" in response.get_json()["error"]
     assert client.get(f"/api/jobs/{parent.job_id}/supplementals").get_json()["total"] == 0
