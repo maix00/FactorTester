@@ -1,32 +1,13 @@
 from __future__ import annotations
 
 import importlib.util
-import subprocess
-import sys
-from pathlib import Path
 
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-
-
-def test_grouped_result_metadata_is_owned_by_job_reports() -> None:
-    probe = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            (
-                "import sys; "
-                "from server.jobs.report_outputs.grouped_research import metadata; "
-                "assert 'Total Return' in metadata.GROUP_TEST_METRICS_META['cn']; "
-                "assert 'tools.testers.backtest.modules.catalog' not in sys.modules"
-            ),
-        ],
-        cwd=REPOSITORY_ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert probe.returncode == 0, probe.stderr
+def test_retired_grouped_result_labels_are_not_a_second_report_catalog() -> None:
+    assert importlib.util.find_spec(
+        "server.jobs.report_outputs.grouped_research.metadata"
+    ) is None
+    assert importlib.util.find_spec("nautilus_trader.analysis") is not None
 
 
 def test_retired_grouped_research_planner_is_absent() -> None:
