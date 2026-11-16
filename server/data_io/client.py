@@ -74,14 +74,17 @@ class DataIOClient:
                         actual_size = os.fstat(descriptor).st_size
                         if actual_size != response["size_bytes"]:
                             raise DataIOProtocolError("Arrow handle size changed in transit")
-                        yield os.fdopen(descriptor, "rb", closefd=True)
-                        expected_index += 1
+                        handle = os.fdopen(descriptor, "rb", closefd=True)
                     except BaseException:
                         try:
                             os.close(descriptor)
                         except OSError:
                             pass
                         raise
+                    # The file owns this descriptor after fdopen. Cancelling
+                    # the reader must never close the raw fd a second time.
+                    yield handle
+                    expected_index += 1
             finally:
                 local_path.unlink(missing_ok=True)
 

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
+from types import SimpleNamespace
 import threading
 import time
 import uuid
@@ -73,6 +75,27 @@ def test_mmap_ready_handles_are_sent_without_arrow_payload_copy(data_io, tmp_pat
     assert first == second == [[4096], [4096], [808]]
     assert len(published) == 3
     assert {item.name: item.stat().st_ino for item in cache.root.glob("*.arrow")} == published
+
+
+def test_cancelling_reader_does_not_close_a_transferred_descriptor(data_io, monkeypatch):
+    from server.data_io import client as client_module
+
+    source_root, _cache, client = data_io
+    path = source_root / "bars.parquet"
+    _write_source(path, rows=3)
+    raw_closes = []
+    monkeypatch.setattr(client_module, "os", SimpleNamespace(
+        name=os.name, fstat=os.fstat, fdopen=os.fdopen, close=raw_closes.append,
+    ))
+
+    stream = client.iter_parquet_handles(path)
+    try:
+        with next(stream) as handle:
+            assert not handle.closed
+        stream.close()
+        assert raw_closes == []
+    finally:
+        stream.close()
 
 
 def test_source_root_is_enforced_after_symlink_resolution(data_io, tmp_path):
