@@ -261,6 +261,7 @@ def test_execution_plan_freezes_and_submits_current_nautilus_contract(client, mo
         "run_spec": {
             "analyses": ["backtest"],
             "retention_mode": "full",
+            "output_requests": ["backtest_orders"],
             "configuration": configuration,
         },
         "execution": {
@@ -286,6 +287,16 @@ def test_execution_plan_freezes_and_submits_current_nautilus_contract(client, mo
     }, owner="alice")
 
     run_spec = prepared["run_spec"]
+    assert run_spec["output_requests"] == ["backtest_orders"]
+
+    request = {
+        "workspace_id": workspace["workspace_id"],
+        "configuration_revision": workspace["configuration"]["revision"],
+        "analyses": ["backtest"],
+        "output_requests": [],
+    }
+    cleared = research_jobs._prepare_local_research_run_request(request, owner="alice")
+    assert cleared["run_spec"]["output_requests"] == []
     execution = run_spec["configuration"]["analyses"]["backtest"]["execution"]
     from server.services.nautilus_bridge.version import (
         NAUTILUS_BACKTEST_CONTRACT_VERSION,
@@ -315,15 +326,18 @@ def test_execution_plan_freezes_and_submits_current_nautilus_contract(client, mo
         "workspace_id": workspace["workspace_id"],
         "configuration_revision": workspace["configuration"]["revision"],
         "analyses": ["backtest"],
+        "output_requests": ["backtest_fills"],
     })
     assert submitted.status_code == 202, submitted.get_data(as_text=True)
     result = submitted.get_json()
     assert result["run"]["run_spec_version"] == 10
+    assert result["run"]["run_spec"]["output_requests"] == ["backtest_fills"]
     assert result["jobs"][0]["kind"] == "backtest"
     from server.jobs.repository import JobRepository
     job = JobRepository().list(
         owner="alice", run_id=result["run_id"], limit=5,
     )[0]
+    assert job.job_spec["run_spec"]["output_requests"] == ["backtest_fills"]
     assert job.job_spec["run_spec"]["configuration"]["analyses"][
         "backtest"]["execution"]["nautilus_contract"]["contract_version"] == (
             NAUTILUS_BRIDGE_CONTRACT_VERSION

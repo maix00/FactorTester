@@ -535,7 +535,7 @@ def _requested_run_service_port() -> int | None:
     "backtest", "ic", "factor_evaluation", "factor_type_analysis",
 ]), required=True)
 @click.option("--retain-full", is_flag=True, help="预览完整结果保留模式。")
-@click.option("--output", "output_requests", multiple=True, help="预先生成的 Job 输出名，可重复；先用 job output-capabilities 查看。")
+@click.option("--output", "output_requests", multiple=True, help="本次生成的 Job 输出名，可重复；提供时替换已保存的选择。用 job output-capabilities 查看可选项。")
 @click.option("--configuration-snapshot-id", default="")
 @click.option(
     "--configuration-snapshot-revision",
@@ -620,7 +620,7 @@ def run_preview(
     "backtest", "ic", "factor_evaluation", "factor_type_analysis",
 ]), required=True)
 @click.option("--retain-full", is_flag=True, help="在服务器配额内保留完整曲线和明细。")
-@click.option("--output", "output_requests", multiple=True, help="预先生成的 Job 输出名，可重复；先用 job output-capabilities 查看。")
+@click.option("--output", "output_requests", multiple=True, help="本次生成的 Job 输出名，可重复；提供时替换已保存的选择。用 job output-capabilities 查看可选项。")
 @click.option("--configuration-snapshot-id", default="")
 @click.option(
     "--configuration-snapshot-revision",

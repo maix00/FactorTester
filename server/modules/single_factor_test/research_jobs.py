@@ -281,7 +281,9 @@ def _prepare_local_research_run_request(
                 status_code=409,
                 details={"current_revision": configuration["revision"]},
             )
-    # The saved ResearchConfiguration is authoritative.  When it contains
+    # The saved ResearchConfiguration supplies the execution inputs and default
+    # output selection. An explicit per-run request can replace that selection.
+    # When it contains
     # canonical strategy bindings, compile those bindings once into the
     # legacy worker input bundle.  This keeps library revisions and inline
     # configuration sources out of the worker-specific request format.
@@ -295,7 +297,7 @@ def _prepare_local_research_run_request(
         data = {**data, "execution_selection": document_metadata["execution"]}
     try:
         output_requests = validate_test_output_requests(
-            document_metadata.get("output_requests", data.get("output_requests")), analyses,
+            data.get("output_requests", document_metadata.get("output_requests")), analyses,
         )
     except (TypeError, ValueError) as exc:
         raise _RunRequestError(str(exc)) from exc

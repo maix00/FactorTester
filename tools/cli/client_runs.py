@@ -73,7 +73,7 @@ class RunsClientMixin(ClientMixinBase):
             "analyses": analyses,
             "retention_mode": retention_mode,
         }
-        if output_requests:
+        if output_requests is not None:
             payload["output_requests"] = list(output_requests)
         if configuration_snapshot_id:
             payload["configuration_snapshot_id"] = configuration_snapshot_id
