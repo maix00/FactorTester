@@ -157,7 +157,6 @@ def main():
     if args.federated:
         from server.services.research_run_context import create_manager_run_context,MANAGER_RUN_CONTEXT_KEY
         from server.services.research_configurations import validate_payload
-        from server.jobs.report_outputs import default_output_requests
         from server.manager.domain.federation import ServiceRoute
         from server.manager.domain.federation.gateway import FederatedGateway
         import hashlib,orjson
@@ -181,7 +180,7 @@ def main():
             configuration=dict(configuration_id=run_spec['configuration_id'],revision=1,fingerprint=fingerprint,payload=configuration),
             frozen_configuration=dict(configuration_id=run_spec['configuration_id'],revision=1,fingerprint=fingerprint,payload=configuration),run_spec=run_spec,task_name='federated native acceptance',
             acting_profile_ref='',acting_profile_name='',retention_mode='full',
-            output_requests=default_output_requests(['backtest']),
+            output_requests=list(run_spec.get('output_requests', [])),
             strategy_specs=specs)
         from server.services.federated_factor_sources import portable_source_path
         portable = {}

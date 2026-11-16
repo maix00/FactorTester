@@ -132,7 +132,6 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
         "receipt_artifact": "ic_series_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
         "analyses": ["ic"],
-        "default": True,
     },
     "ic_statistics": {
         "label": "IC 统计表", "formats": ["csv", "json"],
@@ -146,7 +145,6 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
         "receipt_artifact": "ic_statistics_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
         "analyses": ["ic"],
-        "default": True,
     },
     "ic_statistics_summary": {
         "label": "IC 统计摘要表", "formats": ["csv", "json"],
@@ -212,10 +210,6 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
         "receipt_artifact": "ic_holding_half_life_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
         "analyses": ["ic"],
-        # The IC result already contains the horizon-level means needed for
-        # this O(H) diagnostic.  Keep it in the default IC report whitelist;
-        # callers can still omit it by explicitly supplying output_requests.
-        "default": True,
     },
     "ic_resample_stability": {
         "label": "IC 重采样稳定性表", "formats": ["csv", "json"],
@@ -447,16 +441,6 @@ def validate_output_requests(value: Any, analyses: Iterable[str]) -> list[str]:
                 + ", ".join(sorted(supported))
             )
     return normalized
-
-
-def default_output_requests(analyses: Iterable[str]) -> list[str]:
-    selected = {str(item).strip() for item in analyses}
-    return [
-        name
-        for name, definition in OUTPUT_DEFINITIONS.items()
-        if definition.get("default")
-        and not selected.isdisjoint(definition.get("analyses") or ())
-    ]
 
 
 def output_requests_for_analysis(

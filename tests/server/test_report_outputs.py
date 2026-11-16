@@ -6,7 +6,6 @@ import pytest
 
 from server.jobs.report_outputs import (
     build_report_artifacts,
-    default_output_requests,
     normalize_output_requests,
     output_capabilities,
     output_declarations,
@@ -841,6 +840,13 @@ def test_holding_period_numbers_are_inside_ic_statistics_table() -> None:
     assert rows[0]["forward_ic_half_life_crossing_seconds"] == 60.0
 
 
+def test_omitted_output_requests_opt_out_for_every_analysis() -> None:
+    capabilities = output_capabilities()
+    for analysis in {analysis for item in capabilities for analysis in item["analyses"]}:
+        assert validate_output_requests(None, [analysis]) == []
+    assert all(not item.get("default") for item in capabilities)
+
+
 def test_output_requests_are_validated_against_selected_analyses() -> None:
     assert validate_output_requests(["ic_series"], ["ic"]) == ["ic_series"]
     assert validate_output_requests(["equity_curve", "ic_statistics"], [
@@ -848,10 +854,6 @@ def test_output_requests_are_validated_against_selected_analyses() -> None:
     ]) == ["equity_curve", "ic_statistics"]
     with pytest.raises(ValueError, match="requires one of analyses: ic"):
         validate_output_requests(["ic_series"], ["backtest"])
-    assert default_output_requests(["ic"]) == [
-        "ic_series", "ic_statistics", "ic_holding_half_life",
-    ]
-    assert default_output_requests(["backtest"]) == []
     assert output_requests_for_analysis([
         "equity_curve", "ic_statistics",
     ], "ic") == ["ic_statistics"]

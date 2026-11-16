@@ -4,7 +4,6 @@ from .bundles import ReportBundle, bundle_reports
 from .definitions import (
     OUTPUT_DEFINITIONS,
     artifact_description,
-    default_output_requests,
     output_declarations,
     normalize_output_requests,
     output_capabilities,
@@ -19,7 +18,6 @@ from .models import GeneratedReport
 __all__ = [
     "GeneratedReport", "ReportBundle", "bundle_reports", "OUTPUT_DEFINITIONS",
     "artifact_description",
-    "default_output_requests",
     "build_report_artifacts", "normalize_output_requests",
     "output_capabilities", "output_declarations", "source_artifacts_for",
     "output_requests_for_analysis",
