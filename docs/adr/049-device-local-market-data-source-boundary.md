@@ -38,3 +38,30 @@
 - 服务器无法列举 Tiger，也不知道用户是否安装、授权或正在连接 Tiger。
 - 同一套 Web 产品目录仍可复用；只有 Swift 外壳增加本地 CLI transport。
 - 本机来源损坏会产生明确错误，不会被静默忽略或回落为服务器来源。
+
+## 客户端连接器接口 v1
+
+数据源丛及其账户由用户在本机的 Web 页面配置。页面使用设备提供的
+`window.tradeResearchClient.dataSources.request(message)` 接口；macOS 的
+`tradeResearchDataSources` 消息处理器也是这一合同的 transport。其他客户端可实现同一
+接口，直接复用设置页和交易台。Manager 不接收这些账户凭据，也不代理设备连接器。
+
+| 操作 | 输入与返回 |
+| --- | --- |
+| `capabilities` | 返回 `schema_version: 1`。成功握手后才能调用其他操作。 |
+| `list` | 返回当前设备的连接、账户、丛安装身份。可提供 `presets`，每项含 `id`、`name`、可选 `account_modes` 和 `credential_fields`。字段描述含 `id`、`label`、可选 `secret`，默认按秘密输入。 |
+| `save` | 接收 `provider`、`name`、`modes`，编辑时带连接 `id`。通用凭据形状为 `credentials[mode][field_id]`。设备适配器验证字段、保存凭据并返回最新列表。 |
+| `probe` | 接收设备内的 `account_id`，只读检查券商连接并返回最新列表。 |
+| `attach`、`detach` | 接收 `account_ids` 并返回最新列表，管理本机交易台的选用关系。 |
+| `remove` | 接收连接 `id`，清除当前设备的连接和凭据，返回最新列表。 |
+
+设备负责将请求绑定到受信页面、当前身份和当前设备，并对参数、凭据、网络目标与
+运行权限作最终校验。`list`、探测结果和错误不得返回凭据。设备丛安装身份必须保留
+设备、来源、账户模式和丛版本。已挂接或可读的账户与可执行交易是不同状态，交易执行
+能力由相应账户的实际适配器独立提供。
+
+Tiger Brokers 是当前 macOS 内置参考连接器，支持同一配置选择纸面和实盘账户。
+现有 Tiger 保护配置可通过 `import_existing` 导入，Tiger 的手工表单继续支持原凭据形状。
+通用 Web 接口可以消费客户端提供的其他连接器描述。当前 macOS 外壳只注册 Tiger，
+尚未提供任意用户连接器的安装和注册入口。任何新增适配器都需在用户选择的设备运行，
+由设备隔离其凭据和账户状态。
