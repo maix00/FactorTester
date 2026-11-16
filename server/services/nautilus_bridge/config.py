@@ -20,6 +20,11 @@ CapacityKind = Literal[
 ]
 DailySettlementPolicy = Literal["eligible_products", "disabled"]
 PositionCostBasis = Literal["WEIGHTED_AVERAGE", "FIFO", "LIFO", "HIFO"]
+# Backed by the native strategy Bar replay and shared by preview, planning
+# and the worker. Source-dependent abilities need their own bound input.
+NATIVE_BAR_REPLAY_CAPABILITIES = frozenset({
+    "native_bar_open_market_orders", "native_bar_volume_consumption",
+})
 _FROZEN_EXECUTION_KEYS = frozenset({
     "factor_mode", "factor_warmup", "data_requirement_ref", "data_source_ref", "source_version", "product_scope_refs", "start_utc", "end_utc",
     "bar_end_timestamps", "execution_price_basis", "execution_timing",

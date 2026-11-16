@@ -23,6 +23,16 @@ CLOSE = adjust_column(
 )
 
 
+def _strategy_frozen_settings(**overrides):
+    from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
+    from tests.server.test_nautilus_bridge_config import _minimal_frozen
+
+    return _minimal_frozen(
+        instrument_execution_policy=freeze_instrument_execution_policy(preset="basic").manifest(),
+        **overrides,
+    )
+
+
 def test_factor_planning_uses_package_path_without_flat_compat_module():
     assert callable(factor_planning._compile_frozen_roots)
     assert callable(factor_planning._required_adjustment_input_plans)
@@ -363,7 +373,6 @@ def test_frozen_node_bar_budget_is_total_across_products(monkeypatch, tmp_path):
 
 
 def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
-    from tests.server.test_nautilus_bridge_config import _minimal_frozen
     class Resolver:
         def __init__(self, **kwargs):
             self.kwargs = kwargs
@@ -383,7 +392,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
     job_spec = {
         "_owner": "alice",
         "run_spec": {"configuration": {"shared": {"factors": [{"ref": "a"}]},
-            "analyses": {"backtest": {"execution": {"nautilus_contract": {"settings": _minimal_frozen()}}}}}},
+            "analyses": {"backtest": {"execution": {"nautilus_contract": {"settings": _strategy_frozen_settings()}}}}}},
     }
     plan = {
         "strategy": {
@@ -422,7 +431,6 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
 
 
 def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tmp_path):
-    from tests.server.test_nautilus_bridge_config import _minimal_frozen
 
     class Resolver:
         def __init__(self, **kwargs):
@@ -449,7 +457,7 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
         "run_spec": {"configuration": {"shared": {
             "factors": [{"ref": ref} for ref in refs.values()],
         }, "analyses": {"backtest": {"execution": {
-            "nautilus_contract": {"settings": _minimal_frozen()},
+            "nautilus_contract": {"settings": _strategy_frozen_settings()},
         }}}}},
     }
     plan = {
@@ -481,7 +489,6 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
 
 
 def test_threshold_run_spec_requires_primary_signal_role(monkeypatch, tmp_path):
-    from tests.server.test_nautilus_bridge_config import _minimal_frozen
 
     class Resolver:
         def __init__(self, **kwargs):
@@ -499,7 +506,7 @@ def test_threshold_run_spec_requires_primary_signal_role(monkeypatch, tmp_path):
         "_owner": "alice",
         "run_spec": {"configuration": {"shared": {"factors": [{"ref": ref}]},
             "analyses": {"backtest": {"execution": {
-                "nautilus_contract": {"settings": _minimal_frozen()},
+                "nautilus_contract": {"settings": _strategy_frozen_settings()},
             }}}}},
     }
     plan = {
@@ -526,7 +533,6 @@ def test_threshold_run_spec_requires_primary_signal_role(monkeypatch, tmp_path):
 def test_strategy_family_compiles_run_spec_execution_plan(
     monkeypatch, tmp_path, requested, expected_format,
 ):
-    from tests.server.test_nautilus_bridge_config import _minimal_frozen
 
     class Resolver:
         def __init__(self, **kwargs): pass
@@ -541,7 +547,7 @@ def test_strategy_family_compiles_run_spec_execution_plan(
         run_spec_replay, "run_strategy_families_replay",
         lambda **kwargs: captured.update(kwargs) or {"ok": True},
     )
-    settings = _minimal_frozen()
+    settings = _strategy_frozen_settings()
     job_spec = {
         "run_spec": {"configuration": {
             "shared": {"factors": [{"ref": "a"}]},
@@ -577,7 +583,6 @@ def test_strategy_family_compiles_run_spec_execution_plan(
     ({"mode": "custom", "data_start_utc": "2025-04-02T01:00:00Z"}, None),
 ])
 def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, expected_start):
-    from tests.server.test_nautilus_bridge_config import _minimal_frozen
 
     class Resolver:
         def __init__(self, **kwargs): pass
@@ -594,7 +599,7 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
         },
     )
     monkeypatch.setattr(run_spec_replay, "run_strategy_families_replay", lambda **kwargs: kwargs)
-    settings = _minimal_frozen(factor_warmup=warmup)
+    settings = _strategy_frozen_settings(factor_warmup=warmup)
     job_spec = {"run_spec": {"configuration": {
         "shared": {"factors": []},
         "analyses": {"backtest": {"execution": {"nautilus_contract": {"settings": settings}}}},
@@ -632,7 +637,6 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
 
 
 def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_path):
-    from tests.server.test_nautilus_bridge_config import _minimal_frozen
 
     class Resolver:
         def __init__(self, **kwargs): pass
@@ -647,7 +651,7 @@ def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_p
         },
     )
     monkeypatch.setattr(run_spec_replay, "run_strategy_families_replay", lambda **kwargs: kwargs)
-    settings = _minimal_frozen(factor_warmup={"mode": "custom", "data_start_utc": "2024-01-02T01:30:00Z"})
+    settings = _strategy_frozen_settings(factor_warmup={"mode": "custom", "data_start_utc": "2024-01-02T01:30:00Z"})
     job_spec = {"run_spec": {"configuration": {
         "shared": {"factors": []},
         "analyses": {"backtest": {"execution": {"nautilus_contract": {"settings": settings}}}},
@@ -688,7 +692,6 @@ def test_strategy_family_engine_uses_frozen_venue(monkeypatch):
 
 
 def test_multiple_strategy_run_spec_resolves_same_frozen_factor_once(monkeypatch,tmp_path):
-    from tests.server.test_nautilus_bridge_config import _minimal_frozen
     calls=[];captured={}
     class Resolver:
         def __init__(self,**kwargs):pass
@@ -700,7 +703,7 @@ def test_multiple_strategy_run_spec_resolves_same_frozen_factor_once(monkeypatch
         parameters={'split_count':2,'group_index':i},factor_roles={'signal':{'ref':ref}}) for i in (1,2)],
         'catalog_inputs':{'T':{'catalog_dir':str(tmp_path),'contract_uid':'CFFEX|F|T|2403'}},'max_input_bars':8}
     job_spec={'_owner':'alice','run_spec':{'configuration':{'shared':{'factors':[{'ref':ref}]},
-        'analyses':{'backtest':{'execution':{'nautilus_contract':{'settings':_minimal_frozen()}}}}}}}
+        'analyses':{'backtest':{'execution':{'nautilus_contract':{'settings':_strategy_frozen_settings()}}}}}}}
     result=run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec,plan=plan,output_dir=tmp_path/'out')
     assert result=={'ok':True} and len(calls)==1
     assert len(captured['strategies'])==2

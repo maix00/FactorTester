@@ -112,6 +112,7 @@ def create_run(
         ):
             raise ValueError("NautilusTrader RunSpec requires backtest contract version 4")
         from server.services.nautilus_bridge.config import (
+            NATIVE_BAR_REPLAY_CAPABILITIES,
             UnsupportedExecutionConfig,
             compile_frozen_execution_plan,
         )
@@ -154,7 +155,7 @@ def create_run(
         try:
             compile_frozen_execution_plan(
                 canonical, feed_kind="bar",
-                adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+                adapter_capabilities=NATIVE_BAR_REPLAY_CAPABILITIES,
             )
         except UnsupportedExecutionConfig as exc:
             raise ValueError(f"invalid NautilusTrader execution contract: {exc}") from exc

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from server.jobs.dispatch import DispatchMessage, DispatchOutbox
 from server.jobs.dispatch.worker import DispatchWorker
 from server.jobs.models import JobRecord
@@ -20,7 +22,10 @@ from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_catalog_replay import _real_catalog
 
 
-def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports(tmp_path, monkeypatch):
+@pytest.mark.parametrize("liquidity_consumption", [False, True])
+def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports(
+    tmp_path, monkeypatch, liquidity_consumption,
+):
     require_nautilus()
     path = tmp_path / "manifest.json"
     products = []
@@ -35,6 +40,9 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         family_mode="threshold", trading_start=None, diagnostic_only=True,
     )
     job_spec, plan, _, _, _, _ = build_strategy_job(args, "acceptance-unit")
+    backtest = job_spec["run_spec"]["configuration"]["analyses"]["backtest"]
+    venue_settings = backtest["execution"]["nautilus_contract"]["settings"]["venues"][0]
+    venue_settings["native_config"]["liquidity_consumption"] = liquidity_consumption
     monkeypatch.setenv("FACTORTESTER_NAUTILUS_CATALOG_ROOT", str(tmp_path))
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
     monkeypatch.delenv("FACTORTESTER_COUCHDB_URL", raising=False)

@@ -11,6 +11,7 @@ from server.services.nautilus_bridge.capabilities import (
     nautilus_backtest_submission_capability,
 )
 from server.services.nautilus_bridge.config import (
+    NATIVE_BAR_REPLAY_CAPABILITIES,
     UnsupportedExecutionConfig,
     compile_frozen_execution_plan,
 )
@@ -106,7 +107,7 @@ def preview_configuration():
             # Client values cannot promote an adapter to supported.
             plan = compile_frozen_execution_plan(
                 canonical, feed_kind="bar",
-                adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+                adapter_capabilities=NATIVE_BAR_REPLAY_CAPABILITIES,
             )
             manifest = plan.manifest()
         except UnsupportedExecutionConfig as exc:

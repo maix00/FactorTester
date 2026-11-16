@@ -147,6 +147,42 @@ def test_backtest_plan_uses_only_immutable_nautilus_runspec(monkeypatch):
         verify_execution_plan("backtest", payload)
 
 
+def test_native_bar_volume_reaches_run_creation_and_job_planning(tmp_path, monkeypatch):
+    import settings
+    from server.services import research_runs
+    from server.services.nautilus_bridge import config
+    from tests.server.test_nautilus_bridge_config import _minimal_frozen
+
+    compiler = config.compile_frozen_execution_plan
+    _install_compiler_mocks(monkeypatch)
+    monkeypatch.setattr(config, "compile_frozen_execution_plan", compiler)
+    monkeypatch.setattr(settings, "CACHE_DB_PATH", tmp_path / "research-runs.sqlite")
+
+    run_spec = _run_spec()
+    run_spec["analyses"] = ["backtest"]
+    execution = run_spec["configuration"]["analyses"]["backtest"]["execution"]
+    frozen = _minimal_frozen(
+        data_source_ref="LocalCNFuturesContractMIN1",
+        product_scope_refs=["scope:t"],
+        instrument_execution_policy=config.freeze_instrument_execution_policy(preset="basic").manifest(),
+        strategy_venue_bindings=[{
+            "strategy_id": "strategy:t", "venue_ids": ["CFFEX"],
+            "product_scope_refs": ["scope:t"],
+        }],
+    )
+    frozen["venues"][0]["native_config"]["liquidity_consumption"] = True
+    execution["settings"]["product_scope_refs"] = ["scope:t"]
+    execution["nautilus_contract"]["settings"] = frozen
+
+    research_runs.create_run(
+        owner="alice", workspace_id="workspace", configuration_id="configuration",
+        configuration_revision=1, run_spec=run_spec,
+    )
+    plan = build_execution_plan("backtest", {"_owner": "alice", "run_spec": run_spec})
+    assert plan["resolved"]["execution"]["capacity"]["capacity_kind"] == "bar_volume"
+    assert plan["resolved"]["execution"]["venues"][0]["native_config"]["liquidity_consumption"] is True
+
+
 def test_backtest_plan_does_not_emit_an_inert_plan_for_an_unbound_strategy(monkeypatch):
     _install_compiler_mocks(monkeypatch)
     run_spec = _run_spec()

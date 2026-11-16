@@ -37,6 +37,7 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
     """
     from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
     from server.services.nautilus_bridge.config import (
+        NATIVE_BAR_REPLAY_CAPABILITIES,
         UnsupportedExecutionConfig,
         compile_frozen_execution_plan,
     )
@@ -115,15 +116,11 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
                 or source.get("feed_kind") != "bar"):
             raise ValueError("frozen Nautilus source adapter differs from the registered adapter")
 
-    # Capability names here are earned by real engine tests and are identical
-    # to the capabilities accepted when a ResearchRun is created. Optional
-    # volume consumption, daily settlement and historical fees stay blocked
-    # until their Job adapters pass their own end-to-end contracts.
     try:
         compiled = compile_frozen_execution_plan(
             settings,
             feed_kind="bar",
-            adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+            adapter_capabilities=NATIVE_BAR_REPLAY_CAPABILITIES,
         )
     except UnsupportedExecutionConfig as exc:
         raise ValueError(f"invalid NautilusTrader execution contract: {exc}") from exc

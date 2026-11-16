@@ -200,14 +200,13 @@ def _run_strategy_family_run_spec(
     settings = contract.get('settings') if isinstance(contract, dict) else None
     if not isinstance(settings, dict):
         raise ValueError('strategy Job requires frozen Nautilus execution settings')
-    from server.services.nautilus_bridge.config import compile_frozen_execution_plan
+    from server.services.nautilus_bridge.config import (
+        NATIVE_BAR_REPLAY_CAPABILITIES,
+        compile_frozen_execution_plan,
+    )
     execution_plan = compile_frozen_execution_plan(
         settings, feed_kind='bar',
-        adapter_capabilities=frozenset({
-            'native_bar_open_market_orders',
-            'native_bar_volume_consumption',
-            'daily_settlement',
-        }),
+        adapter_capabilities=NATIVE_BAR_REPLAY_CAPABILITIES,
     )
 
     templates=plan.get('strategy_families')
