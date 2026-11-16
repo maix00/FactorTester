@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from alpha.factor import SignalAlign as AlphaSignalAlign
 from alpha.factor import walk_expression
 
 from tools.factors.adapters.alpha.errors import UnsupportedStreamingFactor
@@ -18,6 +19,21 @@ from alpha.factor.compiler.plan_spec import PlanSpecMergeError, merge_plan_specs
 
 class UnsupportedByAlphaPlan(UnsupportedStreamingFactor):
     pass
+
+
+def _is_daily_signal(expression: Any) -> bool:
+    """Identify Alpha's calendar-day signals for a useful fail-closed error."""
+    if not isinstance(expression, AlphaSignalAlign):
+        return False
+    frequency = str(expression.signal_freq).strip().lower()
+    if frequency in {"daily", "1day"}:
+        return True
+    try:
+        interval_ns = int(pd.Timedelta(frequency).value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    day_ns = int(pd.Timedelta(days=1).value)
+    return interval_ns >= day_ns and interval_ns % day_ns == 0
 
 
 def _realtime_input_blockers(expressions: Mapping[str, Any]) -> tuple[str, ...]:
@@ -80,8 +96,10 @@ def shared_factor_plan_spec(
             session_calendar=session_calendar, factor_mode=factor_mode,
         )
         if spec is None:
-            if type(expression).__name__ == "SignalAlign" and str(expression.signal_freq).lower() in {"1d", "1day", "daily"}:
-                raise UnsupportedByAlphaPlan("daily SignalAlign requires a session-calendar close compiler")
+            if _is_daily_signal(expression):
+                raise UnsupportedByAlphaPlan(
+                    "daily SignalAlign requires a frozen session calendar and close boundary"
+                )
             raise UnsupportedByAlphaPlan(f"{alias} is not representable by the Alpha plan")
         specs.append(spec)
 
