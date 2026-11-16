@@ -124,10 +124,19 @@ def freeze_execution_contract(
                 'status':'mapped','review_section':'data'})
     except ValueError as error:blocked('factor_warmup',str(error))
 
-    target["venues"] = _resolve_venue_fee_models(
-        target["venues"], settings, mapped=mapped, blocked=blocked,
-    )
-    settings["venues"] = target["venues"]
+    unresolved_fees = [
+        venue["name"] for venue in target["venues"]
+        if (venue.get("native_config") or {}).get("fee_model", {}).get("type")
+        in {None, "unconfigured", "inherit"}
+    ]
+    if unresolved_fees:
+        blocked(
+            "venues.native_config.fee_model",
+            "Nautilus 要求每个 Venue 明确指定 FeeModel；未配置：" + ", ".join(unresolved_fees),
+        )
+    else:
+        mapped("venues.native_config.fee_model", "每个 Venue 均冻结为明确的 Nautilus FeeModel")
+    settings = {**settings, "venues": target["venues"]}
 
     source_adapter = None
     if data_requirements:
@@ -276,55 +285,6 @@ def freeze_execution_contract(
     )
 
     return contract
-
-
-def _resolve_venue_fee_models(
-    venues: list[dict[str, Any]], settings: dict[str, Any], *, mapped, blocked,
-) -> list[dict[str, Any]]:
-    """Freeze one explicit Nautilus FeeModel per Venue.
-
-    A legacy global fee choice is used only to fill venues whose editor model
-    remains unset. Explicit Venue FeeModels always take precedence.
-    """
-    mode = str(settings.get("fee_mode") or "").strip().lower()
-    normalized: list[dict[str, Any]] = []
-    unresolved: list[str] = []
-    for original in venues:
-        venue = dict(original)
-        native = dict(venue.get("native_config") or {})
-        fee = dict(native.get("fee_model") or {"type": "unconfigured"})
-        if fee.get("type") in {"unconfigured", "inherit"}:
-            if mode == "zero":
-                fee = {"type": "zero"}
-            elif mode == "per_contract":
-                try:
-                    amount = Decimal(str(settings.get("fee_per_contract")))
-                except (InvalidOperation, ValueError):
-                    amount = Decimal("NaN")
-                currency = str(settings.get("fee_currency") or venue.get("base_currency") or "").upper()
-                if amount.is_finite() and amount >= 0 and currency:
-                    fee = {"type": "per_contract", "commission": f"{amount} {currency}"}
-            elif mode == "historical_schedule" and settings.get("fee_schedule_ref"):
-                fee = {
-                    "type": "historical_schedule",
-                    "schedule_ref": str(settings["fee_schedule_ref"]),
-                }
-        if fee.get("type") in {"unconfigured", "inherit"}:
-            unresolved.append(str(venue.get("name") or "(unknown)"))
-        native["fee_model"] = fee
-        venue["native_config"] = native
-        normalized.append(venue)
-    if unresolved:
-        blocked(
-            "venues.native_config.fee_model",
-            "Nautilus 要求每个 Venue 明确指定 FeeModel；未配置：" + ", ".join(unresolved),
-        )
-    else:
-        mapped(
-            "venues.native_config.fee_model",
-            "每个 Venue 均冻结为明确的 Nautilus FeeModel",
-        )
-    return normalized
 
 
 def _append_native_venue_fields(

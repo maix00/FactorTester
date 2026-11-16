@@ -215,7 +215,7 @@ def freeze_nautilus_execution_policy(
     for key in (
         "engine_mode", "accounting_mode", "daily_mark_to_market_enabled",
         "cost_basis_method", "settlement_rule_set_ref",
-        "strategy_book_mode",
+        "strategy_book_mode", "fee_mode", "fee_per_contract", "fee_currency", "fee_schedule_ref",
     ):
         settings.pop(key, None)
     custom_fields = settings.get("custom_product_fields")

@@ -1496,3 +1496,11 @@ Nautilus 组合日收益计算，写入回执的 `return_segments`。同一 Venu
 峰值为 2,110,373,888 字节，包含前一轮进程的内存高水位。采样记录的临时产物峰值
 188,053,381 字节，退出时清理。macOS arm64、Python 3.14，OS 页缓存未控制，每种模式
 一个样本。Linux 仍需在禁用 swap 的独立 cgroup 中复测，并采集内存峰值和 OOM 事件。
+
+
+### Venue 设置的旧草稿转换
+
+保存过的全局 OHLC 分配和手续费可在草稿冻结时转换为各 Venue 的原生参数。
+每个 Venue 已指定的 FeeModel 优先。新 RunSpec 不再保存全局 OHLC 分配及旧费用模式、
+金额、币种和规则集设置。原生回放从 `venues[].native_config` 读取撮合与费用参数，
+历史 Job 的冻结输入与报表仍可读取。

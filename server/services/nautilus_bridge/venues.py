@@ -97,6 +97,13 @@ def freeze_native_venues(
             native_config = inherited_capacity
         if isinstance(native_config, Mapping):
             native_config = _map_legacy_capacity(native_config, settings)
+            fee = native_config.get("fee_model", {"type": "unconfigured"})
+            if (
+                isinstance(fee, Mapping) and set(fee) == {"type"}
+                and str(fee["type"]).strip().lower() in {"unconfigured", "inherit"}
+                and (migrated_fee := _draft_fee_model(settings, base_currency)) is not None
+            ):
+                native_config["fee_model"] = migrated_fee
         try:
             frozen_native_config = freeze_native_venue_config(native_config)
         except ValueError as exc:
@@ -185,6 +192,24 @@ def freeze_native_venues(
         "execution_model": "one_backtest_engine_per_run",
         "shared_market_data": True,
     }
+
+
+def _draft_fee_model(settings: Mapping[str, Any], base_currency: str) -> dict[str, str] | None:
+    """Translate only supported saved global fees before validating the Venue."""
+    mode = str(settings.get("fee_mode") or "").strip().lower()
+    if mode == "zero":
+        return {"type": "zero"}
+    if mode == "per_contract":
+        try:
+            amount = Decimal(str(settings.get("fee_per_contract")))
+        except (InvalidOperation, TypeError, ValueError):
+            return None
+        if amount.is_finite() and amount >= 0:
+            currency = str(settings.get("fee_currency") or base_currency).strip().upper()
+            return {"type": "per_contract", "commission": f"{amount} {currency}"}
+    if mode == "historical_schedule" and settings.get("fee_schedule_ref"):
+        return {"type": "historical_schedule", "schedule_ref": str(settings["fee_schedule_ref"])}
+    return None
 
 
 def _map_legacy_capacity(

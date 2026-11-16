@@ -162,6 +162,24 @@ def test_legacy_draft_freezes_the_same_plan_as_explicit_venue_settings():
     }
 
 
+def test_authoring_freezes_native_fee_models_before_compiling_execution():
+    backtest = _backtest()
+    backtest["venues"][0]["native_config"] = {"fee_model": {"type": "inherit"}}
+    settings = _settings(fee_mode="historical_schedule", fee_schedule_ref="schedule:v1:example")
+    venues = freeze_native_venues(backtest, settings)
+    assert venues["venues"][0]["native_config"]["fee_model"] == {
+        "type": "historical_schedule", "schedule_ref": "schedule:v1:example",
+    }
+    backtest["venues"][0]["native_config"]["fee_model"] = {
+        "type": "per_contract", "commission": "2 CNY",
+    }
+    venues = freeze_native_venues(backtest, settings)
+    assert venues["venues"][0]["native_config"]["fee_model"] == {
+        "type": "per_contract", "commission": "2 CNY",
+    }
+    assert _compile(settings, backtest)["blockers"] == []
+
+
 def test_factor_timing_run_spec_does_not_freeze_adjustment_source_policy():
     for mode in ("precomputed", "incremental"):
         contract = _compile(_settings(factor_mode=mode))

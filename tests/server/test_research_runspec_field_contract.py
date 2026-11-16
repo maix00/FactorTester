@@ -349,6 +349,9 @@ def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_ex
                 "settings": {
                     "engine_mode": "custom",
                     "generate_backtest_report": True,
+                    "fee_mode": "per_contract",
+                    "fee_per_contract": "2",
+                    "fee_currency": "CNY",
                     "accounting_mode": "Custom",
                     "initial_capital_major": "1000000",
                     "base_currency": "CNY",
@@ -400,6 +403,11 @@ def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_ex
     assert "engine_mode" not in settings
     assert "generate_backtest_report" not in settings
     assert "nautilus_venue" not in settings
+    assert {"fee_mode", "fee_per_contract", "fee_currency", "fee_schedule_ref"}.isdisjoint(settings)
+    assert [venue["native_config"]["fee_model"] for venue in settings["venues"]] == [
+        {"type": "per_contract", "commission": "2 CNY"},
+        {"type": "per_contract", "commission": "2 CNY"},
+    ]
     assert "accounting_mode" not in settings
     assert "daily_mark_to_market_enabled" not in settings
     assert "cost_basis_method" not in settings
