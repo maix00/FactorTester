@@ -12,6 +12,13 @@ def _catalog_digest(receipt):
     }
     identity = {key: value for key, value in receipt.items() if key not in volatile}
     identity["catalog_files"] = sorted(receipt["catalog_files"], key=lambda item: item["path"])
+    if "route_observations" in identity:
+        # The resolved routes already hash availability_basis. Keep an older
+        # receipt and its explicit first-Bar equivalent identical on retry.
+        identity["route_observations"] = [
+            {key: value for key, value in row.items() if key != "availability_basis"}
+            for row in receipt["route_observations"]
+        ]
     return canonical_hash(identity)
 
 

@@ -273,11 +273,30 @@ def test_typed_signal_calendar_and_run_inputs_keep_series_and_physical_routes_di
     altered.write_text(json.dumps({**original, "source_sha256": "different-source"}))
     with pytest.raises(ValueError, match="source_sha256 differs"):
         _catalog_set_inputs(catalogs)
-    bad_receipt = original
-    bad_receipt["route_observations"][0]["mapping_ref"] = "different"
-    altered.write_text(json.dumps(bad_receipt), encoding="utf-8")
-    with pytest.raises(ValueError, match="route observations differ"):
-        _catalog_set_inputs(catalogs)
+    from server.services.nautilus_bridge.replay.input_identity import _catalog_digest
+
+    receipt_with_basis = {
+        **original,
+        "route_observations": [{
+            **original["route_observations"][0], "availability_basis": "first_bar_observation",
+        }],
+    }
+    altered.write_text(json.dumps(receipt_with_basis), encoding="utf-8")
+    _catalog_set_inputs(catalogs)
+    assert _catalog_digest({**original, "catalog_files": []}) == _catalog_digest({
+        **receipt_with_basis, "catalog_files": [],
+    })
+    for field, replacement in (
+        ("mapping_ref", "different"),
+        ("availability_basis", "source_timestamp"),
+    ):
+        bad_receipt = {
+            **original,
+            "route_observations": [{**original["route_observations"][0], field: replacement}],
+        }
+        altered.write_text(json.dumps(bad_receipt), encoding="utf-8")
+        with pytest.raises(ValueError, match="route observations differ"):
+            _catalog_set_inputs(catalogs)
 
 
 def test_catalog_window_timestamp_is_utc():

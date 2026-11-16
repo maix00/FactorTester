@@ -1256,7 +1256,7 @@ def _stage_signal_execution_catalogs(request: CatalogLoadRequest) -> CatalogSet:
                 effective_at_ns=int(observation["effective_at_ns"]),
                 observed_at_ns=int(observation["observed_at_ns"]),
                 mapping_ref=str(observation["mapping_ref"]),
-                availability_basis="first_bar_observation",
+                availability_basis=observation.get("availability_basis", "first_bar_observation"),
             ))
         return CatalogSet(
             tuple(physical_refs), tuple(staged_signals), tuple(routes),

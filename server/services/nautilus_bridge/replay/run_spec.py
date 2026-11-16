@@ -52,7 +52,7 @@ def _catalog_set_inputs(catalogs):
         execution_inputs.setdefault(key, ReplayInput(folder, ref.contract_uid, frozen_ref=ref))
 
 
-    receipt_routes: dict[str, Counter[tuple[str, int, int, str]]] = {}
+    receipt_routes: dict[str, Counter[tuple[str, int, int, str, str]]] = {}
     for ref in catalogs.signal_refs:
         folder = Path(ref.catalog_dir).resolve(strict=True)
         receipt = json.loads(
@@ -66,7 +66,8 @@ def _catalog_set_inputs(catalogs):
                 )
         receipt_routes[ref.product_ref] = Counter(
             (str(row["contract_uid"]), int(row["effective_at_ns"]),
-             int(row["observed_at_ns"]), str(row["mapping_ref"]))
+             int(row["observed_at_ns"]), str(row["mapping_ref"]),
+             str(row.get("availability_basis", "first_bar_observation")))
             for row in receipt.get("route_observations", ())
         )
 
@@ -106,11 +107,11 @@ def _catalog_set_inputs(catalogs):
     if not route_rows:
         raise ValueError("typed catalog set has no point-in-time execution routes")
 
-    by_product: dict[str, Counter[tuple[str, int, int, str]]] = {}
+    by_product: dict[str, Counter[tuple[str, int, int, str, str]]] = {}
     for route in catalogs.execution_routes:
         by_product.setdefault(route.product_ref, Counter())[(
             route.contract_uid, route.effective_at_ns, route.observed_at_ns,
-            route.mapping_ref,
+            route.mapping_ref, route.availability_basis,
         )] += 1
     if set(by_product) != set(receipt_routes):
         raise ValueError("signal receipt and typed execution route product sets differ")

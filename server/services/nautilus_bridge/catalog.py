@@ -664,6 +664,7 @@ def stage_signal_minute_catalog_group(
                         "effective_at_ns": bar.clock.interval_open_ns,
                         "observed_at_ns": bar.clock.available_at_ns + 1,
                         "mapping_ref": "first-bar:" + hashlib.sha256(proof).hexdigest(),
+                        "availability_basis": "first_bar_observation",
                     }
                     previous_uid = sink["previous_uid"]
                     previous_code = sink["previous_instrument_code"]

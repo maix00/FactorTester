@@ -1447,6 +1447,11 @@ Cargo target 采样峰值分别为 2,991 MiB 和 2,841 MiB。完成后校验并�
 隔离 SQLite 中执行带安装绑定及本机来源两类 Job。两者均重新准备了四条上市合约
 路由，各生成 6 笔订单。旧的预制目录及错误频率投影未参与执行。
 
+RunSpec 和 Catalog 窗口在 UTC 纳秒精度下解析。连续信号回执记录换月观察的
+`availability_basis`，回放时和冻结的实物路由核对。较早的首根 Bar 观察回执
+按同一含义解读，行情摘要在路由部分记录该字段一次。
+
+
 CLI 内置阈值和分组策略通过 `requirements.factor_bindings.signal` 指定已冻结的
 `factor:v2` 引用，Web 策略绑定通过 `factor_bindings.signal` 指定同一身份。
 因子别名只用于显示。规划器只读取 RunSpec 内冻结的策略声明和因子角色。
