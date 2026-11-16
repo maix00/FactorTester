@@ -209,6 +209,10 @@ class _ICComputeResult:
         ] = {}
 
 
+class _ICAdjustmentInputsChanged(ValueError):
+    code = "ic_adjustment_inputs_changed"
+
+
 class _ICCancelled(RuntimeError):
     """Raised when an async IC job has been cancelled."""
 
@@ -822,6 +826,14 @@ def _run_ic_compute_to_sink(
         )
         if cancel_event is not None and cancel_event.is_set():
             raise _ICCancelled("IC test job cancelled")
+        adjustment_hashes = sorted(
+            receipt["inputs_sha256"] for receipt in compute.adjustment_input_receipts
+        )
+        expected_hashes = data.get("_expected_ic_adjustment_input_hashes")
+        if expected_hashes is not None and expected_hashes != adjustment_hashes:
+            raise _ICAdjustmentInputsChanged(
+                "IC roll inputs differ from the previous attempt; submit a new Run to use the updated data"
+            )
         response = _build_ic_response(
             session, display_columns, all_products, compute,
             paths_hash, ic_lags, primary_ic_lag, ic_decay_lags, rolling_window,
@@ -844,6 +856,7 @@ def _run_ic_compute_to_sink(
         )
         run_spec = data.get("run_spec") or {}
         typed_ic = run_spec.get("typed_ic") or {}
+        response["continuous_adjustment_input_hashes"] = adjustment_hashes
         response["provenance"] = {
             "run_spec_hash": data.get("run_spec_hash") or "",
             "continuous_adjustment_inputs": compute.adjustment_input_receipts,

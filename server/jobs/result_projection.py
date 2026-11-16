@@ -284,7 +284,10 @@ def persisted_result_summary(
         # downstream report builders know which fields were intentionally
         # omitted by the RunSpec.
         projected["ic_metric_selection"] = data["ic_metric_selection"]
-    for key in ("rolling_ic_schema", "rolling_window_specs", "rolling_stability_semantics"):
+    for key in (
+        "rolling_ic_schema", "rolling_window_specs", "rolling_stability_semantics",
+        "continuous_adjustment_input_hashes",
+    ):
         if key in data:
             projected[key] = data[key]
     factors = data.get("factors")

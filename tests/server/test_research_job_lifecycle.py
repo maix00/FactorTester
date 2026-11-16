@@ -2135,3 +2135,38 @@ def test_nautilus_retry_after_cancellation_waits_for_approval_and_dispatches(
     completed = repository.require(retried.job_id, owner="alice")
     assert completed.result_summary["native_iterations"] == 8
     assert completed.approved_at is not None
+
+
+def test_ic_retry_keeps_previous_roll_input_hashes(client):
+    from tests.server.test_server_admission import ISSUER
+    from server.jobs.dispatch.contract import RESEARCH_PROCESS_RUNNER_PATHS
+    from server.jobs.models import JobRecord
+    from server.jobs.repository.sqlite import JobRepository
+    from server.jobs.states import JobStatus
+
+    repository = JobRepository()
+    hashes = ["a" * 64]
+    original = repository.create(JobRecord(
+        job_id="ic-retry-roll-inputs", run_id="ic-retry-roll-inputs", kind="ic",
+        owner="alice", workspace_id="ic-roll-inputs",
+        owner_issuer=ISSUER, owner_subject="subject",
+        status=JobStatus.SUBMITTED, job_spec={"run_spec": {"run_spec_version": 4}},
+        runner_path=RESEARCH_PROCESS_RUNNER_PATHS["ic"],
+    ))
+    repository.transition(original.job_id, "planning", expected="submitted")
+    repository.set_execution_plan(
+        original.job_id, plan={"kind": "ic", "jobs": []},
+        notices=[], requires_confirmation=False,
+    )
+    repository.transition(original.job_id, "running", expected="queued")
+    repository.transition(
+        original.job_id, "succeeded", expected="running",
+        result_summary={"continuous_adjustment_input_hashes": hashes},
+    )
+
+    response = client.post(f"/api/jobs/{original.job_id}/retry")
+
+    assert response.status_code == 202, response.get_data(as_text=True)
+    retried = repository.require(response.get_json()["job_id"], owner="alice")
+    assert retried.job_spec["_expected_ic_adjustment_input_hashes"] == hashes
+    assert retried.run_spec_hash == original.run_spec_hash

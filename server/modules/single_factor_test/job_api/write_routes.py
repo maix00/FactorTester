@@ -321,6 +321,10 @@ def retry_test_job(job_id: str):
         old.job_spec.get("transient_strategy_source_scope_id") or ""
     )
     job_spec = deepcopy(old.job_spec)
+    if old.kind == "ic" and "continuous_adjustment_input_hashes" in (old.result_summary or {}):
+        job_spec["_expected_ic_adjustment_input_hashes"] = deepcopy(
+            old.result_summary["continuous_adjustment_input_hashes"]
+        )
     run_spec = job_spec.get("run_spec") if isinstance(job_spec, dict) else {}
     factor_policy = (
         run_spec.get("factor_source_policy")

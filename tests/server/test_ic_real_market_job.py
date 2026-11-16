@@ -122,3 +122,38 @@ def test_real_treasury_ic_job_plans_runs_and_reads_selected_artifacts(tmp_path, 
     assert row["factor_ref"] == frozen["ref"]
     assert row["n_signal_observations"] > 100
     assert -1 <= row["mean_ic"] <= 1
+
+    if return_basis.endswith("_adjusted"):
+        # A retry supplies the previous input hashes. Change one of the
+        # provider's actual roll inputs while leaving the RunSpec intact.
+        from dataclasses import replace
+
+        source = products[names[0]].MIN1.get_current_source()
+        original_reader = source.read_adjustment_rolls
+
+        def changed_rolls(windows, *, policy):
+            result = original_reader(windows, policy=policy)
+            product = products[names[0]]
+            first, *remaining = result[product]
+            return {**result, product: ((first[0], first[1] * 1.01, first[2]), *remaining)}
+
+        monkeypatch.setattr(source, "read_adjustment_rolls", changed_rolls)
+        retry = repository.create(replace(
+            job, job_id="ic-market-retry", retry_of=job.job_id, attempt=2, job_spec={
+                **spec,
+                "_expected_ic_adjustment_input_hashes": completed.result_summary[
+                    "continuous_adjustment_input_hashes"
+                ],
+            }, job_spec_hash="",
+        ))
+        planned = repository.claim_planning(retry.job_id, retry.attempt)
+        message = DispatchMessage(
+            retry.job_id, retry.attempt, retry.deployment_id, retry.run_spec_hash,
+            planned.job_spec_hash, retry.service_port,
+        )
+        assert execute_plan_payload(message.to_dict(), repository=repository)["status"] == "planned"
+        queued = DispatchOutbox(database).get((retry.job_id, retry.attempt))
+        retried = execute_dispatch_payload(queued.message.to_dict(), repository=repository)
+        assert retried["status"] == "failed"
+        assert repository.require(retry.job_id).error["code"] == "ic_adjustment_inputs_changed"
+        assert repository.list_artifacts(job_id=retry.job_id, owner=retry.owner) == []
