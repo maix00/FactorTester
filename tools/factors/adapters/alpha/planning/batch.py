@@ -127,7 +127,7 @@ def unsupported_alpha_plan_nodes(
                     and not callable(getattr(source, 'resolve_data_column_ref', None))
                 ):
                     unsupported.append("source-bound Bundle DataColumnRef")
-            else:
+            elif not callable(getattr(ctx, "resolve_adjustment_rolls", None)):
                 if getattr(ctx, "execution_mode", "backtest") in {"paper", "live"}:
                     unsupported.append(
                         "precomputed adjusted Bundle columns are backtest-only; "

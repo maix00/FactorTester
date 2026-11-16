@@ -39,6 +39,7 @@ class EvaluateContext(NamedTuple):
     shared_cache_keys: Optional[frozenset[Tuple[Any, ...]]] = None
     execution_mode: str = "backtest"
     session_calendar: Any = None
+    resolve_adjustment_rolls: Any = None
 
 
 _LAZY = None

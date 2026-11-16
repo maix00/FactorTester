@@ -186,6 +186,7 @@ def evaluate_factor_batch(
             shared_cache_keys=shared_cache_keys,
             execution_mode=execution_mode,
             session_calendar=session_calendar,
+            resolve_adjustment_rolls=getattr(evaluation_context, "resolve_adjustment_rolls", None),
         )
         planned = evaluate_alpha_batch_plan(planned_nodes, plan_context)
         if planned is None:

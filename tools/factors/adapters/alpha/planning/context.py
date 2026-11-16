@@ -29,4 +29,5 @@ def alpha_batch_plan_context(ctx: EvaluateContext, expressions=()):
         shared_cache_keys=ctx.shared_cache_keys,
         term_curves=term_curves,
         session_calendar=ctx.session_calendar,
+        resolve_adjustment_rolls=ctx.resolve_adjustment_rolls,
     )

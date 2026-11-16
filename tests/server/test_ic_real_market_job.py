@@ -10,7 +10,11 @@ import pytest
 
 
 @pytest.mark.parametrize("outputs", [[], ["ic_series", "ic_statistics"]], ids=["none", "selected"])
-def test_real_treasury_ic_job_plans_runs_and_reads_selected_artifacts(tmp_path, monkeypatch, outputs):
+@pytest.mark.parametrize(
+    "return_basis", ["next_open_to_open", "next_open_to_open_adjusted"],
+    ids=["raw", "adjusted"],
+)
+def test_real_treasury_ic_job_plans_runs_and_reads_selected_artifacts(tmp_path, monkeypatch, outputs, return_basis):
     from sources.LocalCNFutures import SOURCE_DATA_DIR
 
     names = ("T.CFE", "TL.CFE", "TF.CFE")
@@ -65,9 +69,9 @@ def test_real_treasury_ic_job_plans_runs_and_reads_selected_artifacts(tmp_path, 
     spec = {
         "_owner": "fixture", "run_id": "ic-market", "run_spec": run_spec,
         "factors": [frozen], "product_path_selection_id": "treasuries",
-        "paths": list(names), "start_date": "2025-01-06", "end_date": "2025-01-07",
+        "paths": list(names), "start_date": "2025-05-19", "end_date": "2025-05-22",
         "forward_return_horizons": {"sampling": "explicit", "bases": ["2m"], "multipliers": [1]},
-        "ic_lags": [0], "ic_correlation": "rank", "return_price_basis": "next_open_to_open",
+        "ic_lags": [0], "ic_correlation": "rank", "return_price_basis": return_basis,
     }
     database = tmp_path / "jobs.sqlite"
     repository = JobRepository(database)

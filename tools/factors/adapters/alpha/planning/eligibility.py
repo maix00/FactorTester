@@ -61,7 +61,9 @@ def alpha_batch_plan_eligible(expression: "FactorExpr") -> bool:
                     return False
                 if not np.isfinite(quantile) or not 0.0 <= quantile <= 1.0:
                     return False
-        if isinstance(node, (HostGroupByScopeOp, ContinuousAdjustmentExpr)):
+        if isinstance(node, ContinuousAdjustmentExpr):
+            return visit(node.operand)
+        if isinstance(node, HostGroupByScopeOp):
             return False
         return all(visit(child) for child in expression_children(node))
 

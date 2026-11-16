@@ -137,7 +137,15 @@ def lower_alpha_host_expression(
             if ctx is None and not preserve_adjustments:
                 memo[identity] = node
                 return node
-            if preserve_adjustments:
+            from tools.factors.adapters.alpha.planning.batch import (
+                _matches_precomputed_adjustment,
+            )
+
+            if not preserve_adjustments and _matches_precomputed_adjustment(node, ctx):
+                result = lower(node.bundle_adjusted_data)
+                memo[identity] = result
+                return result
+            if preserve_adjustments or callable(getattr(ctx, "resolve_adjustment_rolls", None)):
                 values = {
                     name: lower_value(getattr(node, name))
                     for name in (
@@ -166,16 +174,8 @@ def lower_alpha_host_expression(
                 )
                 memo[identity] = result
                 return result
-            from tools.factors.adapters.alpha.planning.batch import (
-                _matches_precomputed_adjustment,
-            )
-
-            if not _matches_precomputed_adjustment(node, ctx):
-                memo[identity] = None
-                return None
-            result = lower(node.bundle_adjusted_data)
-            memo[identity] = result
-            return result
+            memo[identity] = None
+            return None
 
         if isinstance(node, WindowBarsExpr):
             if ctx is None:

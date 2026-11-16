@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable, Sequence
 
 import pandas as pd
-from alpha.factor import walk_expression
+from alpha.factor import ContinuousAdjustmentExpr, walk_expression
 
 from tools.data.types import DataFreq
 from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline, build_panel_timeline
@@ -40,6 +40,7 @@ class PreparedEvaluationBatch:
     preloaded: dict[Any, pd.DataFrame] | None
     panel_timeline: PanelTimeline
     session_calendar: Any = None
+    resolve_adjustment_rolls: Any = None
 
     def assert_compatible(
         self, *, products: Sequence[Any], freq: DataFreq, start_dt: Any,
@@ -69,6 +70,7 @@ class EvaluationBatchContext:
     session_calendar: Any
     shared_cache: dict[tuple, pd.DataFrame]
     shared_cache_keys: frozenset[tuple]
+    resolve_adjustment_rolls: Any = None
 
     def assert_compatible(
         self,
@@ -166,6 +168,16 @@ def prepare_evaluation_batch(
     preloaded = _preload(
         factors, eligible, resolved_freq, start_dt, end_dt, warmup_window,
     )
+    timeline = build_panel_timeline(tuple(eligible), resolved_freq, preloaded)
+    resolve_adjustment_rolls = None
+    if any(
+        isinstance(node, ContinuousAdjustmentExpr)
+        for factor in factors
+        for node in walk_expression(factor._expr)
+    ):
+        from tools.factors.adapters.alpha.inputs.adjustment import prepare_roll_resolver
+
+        resolve_adjustment_rolls = prepare_roll_resolver(eligible, resolved_freq, timeline)
     return PreparedEvaluationBatch(
         products=tuple(eligible),
         freq=resolved_freq,
@@ -173,7 +185,8 @@ def prepare_evaluation_batch(
         end_dt=end_dt,
         warmup_window=warmup_window,
         preloaded=preloaded if retain_preloaded else None,
-        panel_timeline=build_panel_timeline(eligible, resolved_freq, preloaded),
+        panel_timeline=timeline,
+        resolve_adjustment_rolls=resolve_adjustment_rolls,
         session_calendar=session_calendar,
     )
 
@@ -270,6 +283,7 @@ def evaluate_factors(
         preloaded=preloaded, cache={},
         start_dt=start_dt, end_dt=end_dt, warmup_window=warmup_window,
         panel_timeline=prepared.panel_timeline,
+        resolve_adjustment_rolls=prepared.resolve_adjustment_rolls,
         shared_cache_keys=frozenset(shared_keys),
         session_calendar=session_calendar,
     )
@@ -282,6 +296,7 @@ def evaluate_factors(
         products=prepared.products, freq=resolved_freq, start_dt=start_dt, end_dt=end_dt,
         warmup_window=warmup_window, preloaded=preloaded,
         panel_timeline=prepared.panel_timeline,
+        resolve_adjustment_rolls=prepared.resolve_adjustment_rolls,
         session_calendar=session_calendar,
         shared_cache=shared_cache, shared_cache_keys=frozenset(shared_keys),
     )
