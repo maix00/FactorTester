@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -125,7 +126,7 @@ def _ref(*, bundle: str, node: str, install: str) -> DataColumnRef:
     )
 
 
-def _manager_reader_for(references, monkeypatch):
+def _manager_reader_for(references, monkeypatch, *, missing_day_node=None):
     from server.manager.services import execution_adjustments
     from traderesearch_data.execution import BarOffer, BundleInstallation
 
@@ -192,10 +193,16 @@ def _manager_reader_for(references, monkeypatch):
             reference, source_ref, values = by_endpoint[self.endpoint]
             assert payload["column_ref"] == reference
             calls.append((self.endpoint, reference, payload["start_date"], payload["end_date"]))
+            missing_contract = OLD if self.endpoint == "https://node-a.internal" else NEW
             rows = [
                 {"contract_uid": uid, "trading_day": day, "value": str(value)}
                 for uid, prices in values.items()
                 for day, value in zip(("2024-01-02", "2024-01-03"), prices)
+                if not (
+                    missing_day_node == self.endpoint
+                    and day == "2024-01-03"
+                    and uid == missing_contract
+                )
             ]
             return {
                 "column_ref": reference,
@@ -230,13 +237,17 @@ def _manager_reader_for(references, monkeypatch):
 
 
 @pytest.mark.parametrize("night_session", [False, True])
+@pytest.mark.parametrize(("missing_side", "has_session"), [
+    (None, True), ("node-a", True), ("node-b", True), ("node-b", False),
+])
 def test_roll_ratio_aggregates_two_bundle_nodes_and_evaluates_composite_in_alpha_rust(
-    tmp_path: Path, monkeypatch, night_session,
+    tmp_path: Path, monkeypatch, night_session, missing_side, has_session,
 ):
     numerator = _ref(bundle="BundleA", node="node-a", install="install-a")
     denominator = _ref(bundle="BundleB", node="node-b", install="install-b")
     (numerator, denominator), reader, calls, bound = _manager_reader_for(
         (numerator, denominator), monkeypatch,
+        missing_day_node=f"https://{missing_side}.internal" if missing_side else None,
     )
     policy = ContinuousAdjustmentOperator()
     expression = adjust_column(
@@ -265,6 +276,10 @@ def test_roll_ratio_aggregates_two_bundle_nodes_and_evaluates_composite_in_alpha
     receipt_dir.mkdir()
     (receipt_dir / "factor_tester_signal_catalog_receipt.json").write_text(
         json.dumps({
+            "session_summaries": [{
+                "trading_day": "2024-01-03",
+                "end_ns": int(datetime(2024, 1, 3, 7, tzinfo=UTC).timestamp() * 1e9),
+            }] if has_session else [],
             "route_observations": [{
                 "pre_contract_uid": OLD, "contract_uid": NEW,
                 "effective_at_ns": effective_ns,
@@ -277,11 +292,21 @@ def test_roll_ratio_aggregates_two_bundle_nodes_and_evaluates_composite_in_alpha
         product_ref=PRODUCT, series_ref=SERIES,
         source_product_ref=SOURCE_PRODUCT, catalog_dir=receipt_dir,
     )
-    overrides, metrics = build_adjustment_ratio_overrides(
+    options = dict(
         signal_refs=(signal,), operators=operators, plans=plans,
         data_columns=data_columns, bound_inputs=bound, reader=reader,
     )
 
+    if missing_side:
+        missing_contract = OLD if missing_side == "node-a" else NEW
+        error = (
+            f"{re.escape(missing_contract)}/2024-01-03.*missing the frozen trading day"
+            if has_session else "ratio inputs use different trading days"
+        )
+        with pytest.raises(ValueError, match=error):
+            build_adjustment_ratio_overrides(**options)
+        return
+    overrides, metrics = build_adjustment_ratio_overrides(**options)
     selector = f"{operators[0]['ratio_numerator']}|{operators[0]['ratio_denominator']}"
     assert len(overrides[PRODUCT]) == 1  # inputs are frozen once per observed roll
     assert overrides[PRODUCT][(NEW, effective_ns, selector)] == ("200.0", "50")

@@ -53,25 +53,54 @@ def _panel_cache_key(reference, binding, contract_uids, start, end) -> str:
     })
 
 
-def _previous_value(panel: dict, contract_uid: str, asof: date) -> str:
+def _previous_value(
+    panel: dict, contract_uid: str, asof: date, *, exact_day: bool,
+) -> tuple[str, date]:
     values = panel["by_contract"].get(contract_uid) or {}
+    if exact_day:
+        if asof not in values:
+            raise ValueError(f"{contract_uid}/{asof}: adjustment source is missing the frozen trading day")
+        return values[asof], asof
     days = panel["days_by_contract"].get(contract_uid) or ()
     index = bisect_right(days, asof) - 1
     if index < 0:
         raise ValueError(
             f"{contract_uid}/{asof}: adjustment source has no prior trading-day value"
         )
-    return values[days[index]]
+    return values[days[index]], days[index]
 
 
 def _roll_asof_day(route: dict) -> date:
     event_day = datetime.fromtimestamp(
-        int(route["effective_at_ns"]) / 1_000_000_000, ZoneInfo("Asia/Shanghai"),
+        int(route["effective_at_ns"]) // 1_000_000_000, ZoneInfo("Asia/Shanghai"),
     ).date()
     # Older staged receipts only carried the event clock. A new receipt binds
     # the trading-day label of the first Bar, including night sessions.
     trading_day = date.fromisoformat(route["trading_day"]) if "trading_day" in route else event_day
     return min(event_day, trading_day - timedelta(days=1))
+
+
+def _roll_input_days(receipt: dict) -> list[tuple[dict, date, bool]]:
+    """Anchor each roll to a completed observed session when the receipt has one."""
+    close_by_day = {
+        date.fromisoformat(item["trading_day"]): int(item["end_ns"])
+        for item in receipt.get("session_summaries") or ()
+    }
+    observed_days = sorted(close_by_day)
+    transitions = []
+    for route in receipt.get("route_observations") or ():
+        if not route.get("pre_contract_uid"):
+            continue
+        cutoff = _roll_asof_day(route)
+        index = bisect_right(observed_days, cutoff) - 1
+        if index < 0:
+            transitions.append((route, cutoff, False))
+            continue
+        trading_day = observed_days[index]
+        if close_by_day[trading_day] > int(route["effective_at_ns"]):
+            raise ValueError("roll adjustment trading day has not closed at the transition")
+        transitions.append((route, trading_day, True))
+    return transitions
 
 
 def _history_rows(plan: dict) -> int:
@@ -160,7 +189,9 @@ def _load_panel(reader, reference, *, contract_uids, start, end, remaining_rows)
     }
 
 
-def _evaluate_plan(definition, contract_uid, asof, panels, native_refs, signal_ref, *, history_rows):
+def _evaluate_plan(
+    definition, contract_uid, asof, panels, native_refs, signal_ref, *, history_rows, exact_day,
+):
     import numpy as np
     from alpha.factor.operators.adjustment import evaluate_adjustment_factor_plan
 
@@ -194,6 +225,8 @@ def _evaluate_plan(definition, contract_uid, asof, panels, native_refs, signal_r
         )
     if not available_days:
         raise ValueError(f"{contract_uid}/{asof}: ratio input plan has no source history")
+    if exact_day and asof not in available_days:
+        raise ValueError(f"{contract_uid}/{asof}: adjustment source is missing the frozen trading day")
     ordered_days = sorted(available_days)
     selected_days = ordered_days[-history_rows:]
     timestamps = np.asarray([
@@ -218,7 +251,7 @@ def _evaluate_plan(definition, contract_uid, asof, panels, native_refs, signal_r
     value = Decimal(str(result))
     if not value.is_finite():
         raise ValueError("Alpha Rust adjustment plan returned a non-finite value")
-    return str(value)
+    return str(value), selected_days[-1]
 
 
 def _native_selector_column(role: str, operator: dict) -> str | None:
@@ -294,7 +327,7 @@ def build_adjustment_ratio_overrides(
                 "adjustment input source ref has duplicate frozen bindings"
             )
         binding_by_ref[key] = item
-    transitions_by_product: dict[str, list[tuple[dict, date]]] = {}
+    transitions_by_product: dict[str, list[tuple[dict, date, bool]]] = {}
     history_rows_by_plan: dict[int, int] = {}
     panels_by_product: dict[str, dict[str, dict]] = {}
     native_by_product: dict[str, list[dict]] = {}
@@ -319,14 +352,13 @@ def build_adjustment_ratio_overrides(
             (signal_ref.catalog_dir / "factor_tester_signal_catalog_receipt.json")
             .read_text(encoding="utf-8"),
         )
-        routes = list(receipt.get("route_observations") or ())
-        transitions = [(row, _roll_asof_day(row)) for row in routes if row.get("pre_contract_uid")]
+        transitions = _roll_input_days(receipt)
         if not transitions:
             continue
         transitions_by_product[signal_ref.product_ref] = transitions
         route_uids = sorted({
             str(uid)
-            for row, _asof in transitions
+            for row, _asof, _exact in transitions
             for uid in (row.get("pre_contract_uid"), row.get("contract_uid"))
             if uid
         })
@@ -345,7 +377,7 @@ def build_adjustment_ratio_overrides(
                     history_rows_by_plan[id(plan)] = _history_rows(plan)
                 history_rows = max(history_rows, history_rows_by_plan[id(plan)])
         history_days = max(45, history_rows * 5 + 30)
-        asof_days = [asof for _row, asof in transitions]
+        asof_days = [asof for _row, asof, _exact in transitions]
         source_start = min(asof_days) - timedelta(days=history_days)
         source_end = max(asof_days)
         panels = {}
@@ -414,7 +446,7 @@ def build_adjustment_ratio_overrides(
             for reference in direct_refs.values()
         ):
             raise ValueError("roll adjustment source history was not staged")
-        for route, asof_day in transitions_by_product.get(signal_ref.product_ref, ()):
+        for route, asof_day, exact_day in transitions_by_product.get(signal_ref.product_ref, ()):
             old_uid = str(route["pre_contract_uid"])
             new_uid = str(route["contract_uid"])
             route_prices = route.get("adjustment_inputs") or {}
@@ -422,6 +454,7 @@ def build_adjustment_ratio_overrides(
                 selector = f"{operator.get('ratio_numerator')}|{operator.get('ratio_denominator')}"
                 existing = route_prices.get(selector)
                 pair = list(existing) if isinstance(existing, (list, tuple)) else [None, None]
+                evaluation_days = [None, None]
                 for side, role, uid in (
                     (0, "ratio_numerator", old_uid),
                     (1, "ratio_denominator", new_uid),
@@ -433,7 +466,9 @@ def build_adjustment_ratio_overrides(
                         panel = panels.get(key)
                         if panel is None:
                             raise ValueError("direct adjustment source column has no history panel")
-                        pair[side] = _previous_value(panel, uid, asof_day)
+                        pair[side], evaluation_days[side] = _previous_value(
+                            panel, uid, asof_day, exact_day=exact_day,
+                        )
                         continue
                     definition = next((
                         item for item in plans
@@ -448,18 +483,19 @@ def build_adjustment_ratio_overrides(
                         plan = definition["plan"]
                         plan_key = _canonical({
                             "plan": plan, "contract_uid": uid,
-                            "asof_day": asof_day.isoformat(),
+                            "asof_day": asof_day.isoformat(), "exact_day": exact_day,
                             "product_ref": signal_ref.product_ref,
                         })
-                        value = evaluation_cache.get(plan_key)
-                        if value is None:
-                            value = _evaluate_plan(
+                        evaluated = evaluation_cache.get(plan_key)
+                        if evaluated is None:
+                            evaluated = _evaluate_plan(
                                 definition, uid, asof_day, panels, native_refs,
                                 signal_ref, history_rows=history_rows_by_plan[id(plan)],
+                                exact_day=exact_day,
                             )
-                            evaluation_cache[plan_key] = value
+                            evaluation_cache[plan_key] = evaluated
                             rust_evaluations += 1
-                        pair[side] = value
+                        pair[side], evaluation_days[side] = evaluated
                         continue
                     native_column = _native_selector_column(role, operator)
                     if native_column is not None:
@@ -478,18 +514,18 @@ def build_adjustment_ratio_overrides(
                                 raise ValueError(
                                     f"native {role} selector has no staged history panel"
                                 )
-                            pair[side] = _previous_value(panel, uid, asof_day)
+                            pair[side], evaluation_days[side] = _previous_value(
+                                panel, uid, asof_day, exact_day=exact_day,
+                            )
                             continue
-                    if operator.get(f"{role}_source_ref"):
-                        raise ValueError(
-                            f"bound {role} source is missing its exact roll input value"
-                        )
-                    if definition is not None:
-                        raise ValueError(
-                            f"composite {role} input is missing its Rust-evaluated value"
-                        )
                 if any(value is None for value in pair):
                     continue
+                first_day, second_day = evaluation_days
+                if first_day is not None and second_day is not None and first_day != second_day:
+                    raise ValueError(
+                        f"{old_uid} to {new_uid}: ratio inputs use different trading days "
+                        f"({first_day}, {second_day})"
+                    )
                 numerator, denominator = (Decimal(str(value)) for value in pair)
                 if (not numerator.is_finite() or not denominator.is_finite()
                         or denominator == 0):
