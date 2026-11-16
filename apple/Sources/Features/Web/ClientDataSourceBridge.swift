@@ -10,6 +10,7 @@ final class ClientDataSourceBridge: NSObject, WKScriptMessageHandlerWithReply {
     private weak var session: SessionStore?
     private let endpoint: URL
     private var identity: LocalResearchIdentity?
+    private var store: ClientDataSourceStore?
     private var handshakeGeneration: UInt64 = 0
 
     init(session: SessionStore, endpoint: URL) {
@@ -30,6 +31,7 @@ final class ClientDataSourceBridge: NSObject, WKScriptMessageHandlerWithReply {
         if action == "capabilities" {
             handshakeGeneration &+= 1
             identity = nil
+            store = nil
         }
         let handshake = handshakeGeneration
         Task { @MainActor [weak self] in
@@ -48,14 +50,14 @@ final class ClientDataSourceBridge: NSObject, WKScriptMessageHandlerWithReply {
                         replyHandler(["success": false, "code": "source_login_required"], nil); return
                     }
                     self.identity = identity
+                    self.store = ClientDataSourceStore.deviceStore(for: identity)
                     replyHandler(["success": true, "schema_version": 1, "credential_store": "keychain",
                                   "install_connector": true], nil); return
                 }
                 guard let identity = self.identity, session.user?.localResearchIdentity == identity,
-                      ManagerConfig.shared.baseURL == self.endpoint else {
+                      let store = self.store, ManagerConfig.shared.baseURL == self.endpoint else {
                     replyHandler(["success": false, "code": "source_session_changed"], nil); return
                 }
-                let store = ClientDataSourceStore.shared
                 let result: [String: Any]
                 switch action {
                 case "list": result = try store.projection()

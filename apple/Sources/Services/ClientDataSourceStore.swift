@@ -1,10 +1,28 @@
+import CryptoKit
 import Foundation
 
 /// Only non-secret connection and account projections enter this document.
 /// SDK credentials are never returned by the WebKit bridge or sent to Manager.
 @MainActor
 final class ClientDataSourceStore {
-    static let shared = ClientDataSourceStore()
+    private final class WeakStore {
+        weak var value: ClientDataSourceStore?
+        init(_ value: ClientDataSourceStore) { self.value = value }
+    }
+    private static var stores: [String: WeakStore] = [:]
+
+    static func deviceStore(for identity: LocalResearchIdentity) -> ClientDataSourceStore {
+        let issuer = identity.issuer.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let key = SHA256.hash(data: Data("\(issuer)\u{0}\(identity.subject)".utf8))
+            .map { String(format: "%02x", $0) }.joined()
+        if let store = stores[key]?.value { return store }
+        stores = stores.filter { $0.value.value != nil }
+        let store = ClientDataSourceStore(root: ClientDataSourcePaths.root
+            .appendingPathComponent("principals", isDirectory: true)
+            .appendingPathComponent(key, isDirectory: true))
+        stores[key] = WeakStore(store)
+        return store
+    }
     private let root: URL
     private let secretRead: (String) -> String?
     private let secretSave: (String, String) throws -> Void
@@ -23,9 +41,7 @@ final class ClientDataSourceStore {
         let data = try? handle?.read(upToCount: 262145)
         try? handle?.close()
         if let data = data ?? nil, data.count <= 262144,
-           var value = try? JSONDecoder().decode(ClientDataSourceDocument.self, from: data) {
-            // Legacy broker-specific rows require registration of a connector before reuse.
-            value.connections.removeAll { !$0.provider.hasPrefix("external.") }
+           let value = try? JSONDecoder().decode(ClientDataSourceDocument.self, from: data) {
             document = value
             invalidDocument = !value.isValid
         } else {

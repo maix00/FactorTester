@@ -65,7 +65,13 @@ export class DataSourceBridge {
     if(new TextEncoder().encode(JSON.stringify(message)).length>65536)throw new Error("source_invalid_configuration");
     let timer:ReturnType<typeof setTimeout>|undefined;
     try {
-      const result=await Promise.race([this.transport.request(message),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error("source_request_timeout")),30000);})]);
+      const pending = this.transport.request(message);
+      const result = action === "install_connector" ? await pending : await Promise.race([
+        pending,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("source_request_timeout")), 30000);
+        }),
+      ]);
       if(!result || typeof result!=="object" || result.success===false || result.status==="error")throw new Error(result?.code||"source_request_failed");
       return result;
     } finally {if(timer)clearTimeout(timer);}
