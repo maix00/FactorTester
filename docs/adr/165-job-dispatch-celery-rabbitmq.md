@@ -95,10 +95,15 @@ without a false failure.
 
 ## Worker boundary
 
-Celery worker configuration starts with `prefetch_multiplier=1`, one process,
-`task_acks_late=True` only after the duplicate-delivery path is tested, and a
-container memory/CPU hard limit. Worker process recycling is not a substitute
-for the container limit.
+Celery worker configuration starts with `prefetch_multiplier=1`, one execution
+child, `task_acks_late=True` only after the duplicate-delivery path is tested,
+and a container memory/CPU hard limit. The Linux execution-node uses the
+prefork pool so `worker_max_tasks_per_child` and `worker_max_memory_per_child`
+recycle that child after a task; execution-node defaults its per-child RSS
+threshold to 1 GiB. These settings do not cap the peak of an
+active task; the cgroup limit remains the hard boundary. The worker target
+heartbeat starts on Celery `worker_ready`, after its pool has started, so it
+does not leave a background thread across a fork.
 
 RabbitMQ deployment is private-network only, persistent queue/messages with
 publisher confirms. A single-node broker is not described as quorum

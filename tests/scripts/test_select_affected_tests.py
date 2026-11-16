@@ -41,6 +41,9 @@ def test_worker_app_changes_select_celery_dispatch_contract():
     assert selector.select({"deploy/docker/execution-node/compose.yaml"}) == (
         "SCOPED", ["tests/scripts/test_public_container_deployment.py"],
     )
+    assert selector.select({"deploy/docker/execution-node/README.md"}) == (
+        "SCOPED", ["tests/scripts/test_public_container_deployment.py"],
+    )
 
 
 def _git(repo: Path, *args: str) -> str:

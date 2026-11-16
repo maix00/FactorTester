@@ -297,6 +297,9 @@ EXACT_PATH_TESTS = {
     "deploy/docker/execution-node/compose.yaml": (
         "tests/scripts/test_public_container_deployment.py",
     ),
+    "deploy/docker/execution-node/README.md": (
+        "tests/scripts/test_public_container_deployment.py",
+    ),
     "server/services/nautilus_bridge/historical_fees.py": (
         "tests/server/test_nautilus_bridge_historical_fees.py",
         "tests/server/test_nautilus_bridge_historical_rule_events.py",

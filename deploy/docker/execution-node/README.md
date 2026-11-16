@@ -51,9 +51,14 @@ Do not place credentials in the descriptor, source tree or browser payloads.
 Same-kernel containers can mount the same source files/cache directory and use
 the same `TR_SHARED_STORAGE_ID`. Their installation/source identities remain
 different. Separate machines and Docker Desktop/native macOS cannot share
-physical pages. Memory limits (2 GiB worker + 512 MiB market by default) do not
-replace aggregate host capacity admission; budget Manager, broker, identity,
-databases and OS headroom separately before enabling more nodes.
+physical pages. The worker uses one prefork child so Celery can recycle its
+process after a task; its default 1 GiB RSS threshold is not a hard limit. The
+container limit remains 2 GiB by default (plus 512 MiB for the market service),
+and the measured full T/TL replay reached about 3.84 GB RSS. That workload
+cannot fit under the default worker limit; do not raise it without checking
+host capacity and aggregate Manager, broker, identity, database and OS
+headroom. Recycling controls memory retained between tasks, not a single task's
+peak.
 
 The desktop user's local runtime is a different, private execution option. It
 is started by the signed-in desktop user on that user's computer; it does not

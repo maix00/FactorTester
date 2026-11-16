@@ -29,6 +29,9 @@ def _execution_node_compose() -> dict:
 
 def test_execution_node_worker_uses_single_recyclable_child_with_hard_limit() -> None:
     worker = _execution_node_compose()["services"]["worker"]
+    operator_docs = (EXECUTION_NODE_DEPLOYMENT / "README.md").read_text(
+        encoding="utf-8"
+    )
 
     assert worker["command"] == [
         "python", "-m", "server.jobs.dispatch.node_cli", "worker",
@@ -39,6 +42,9 @@ def test_execution_node_worker_uses_single_recyclable_child_with_hard_limit() ->
     assert worker["environment"]["GTHT_JOB_WORKER_RECYCLE_PEAK_RSS_BYTES"] == (
         "${TR_WORKER_RECYCLE_PEAK_RSS_BYTES:-1073741824}"
     )
+    assert "default 1 GiB RSS threshold is not a hard limit" in operator_docs
+    assert "3.84 GB RSS" in operator_docs
+    assert "cannot fit under the default worker limit" in operator_docs
 
 
 def _published_container_ports(service: dict) -> set[int]:
