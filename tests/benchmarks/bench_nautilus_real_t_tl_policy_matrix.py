@@ -22,11 +22,12 @@ import platform
 import resource
 import shutil
 import statistics
+import subprocess
 import sys
 import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -471,6 +472,41 @@ def _stage_catalogs(root: Path, start_utc: str, end_utc: str):
     return refs, time.perf_counter() - started, _peak_rss_bytes()
 
 
+@contextmanager
+def _local_data_io(root: Path):
+    from server.data_io.client import DataIOClient
+
+    socket_path = root / "data.sock"
+    with patch.dict(os.environ, {
+        "TR_DATA_IO_SOCKET_PATH": str(socket_path),
+        "TR_DATA_IO_ALLOWED_ROOTS": str(root / "catalogs"),
+        "TR_DATA_QUERY_CONCURRENCY": "2",
+    }):
+        (root / "catalogs").mkdir()
+        process = subprocess.Popen([sys.executable, "-m", "server.data_io.service"])
+        try:
+            client = DataIOClient(socket_path, timeout=0.1)
+            deadline = time.monotonic() + 5
+            while process.poll() is None and time.monotonic() < deadline:
+                try:
+                    if client.ping():
+                        break
+                except OSError:
+                    pass
+                time.sleep(0.05)
+            else:
+                raise RuntimeError("local Data I/O service did not start")
+            yield
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit-cases", type=int, default=61)
@@ -490,8 +526,8 @@ def main() -> None:
         help="stage in a separate process that exits before trading",
     )
     parser.add_argument(
-        "--input-transport", choices=("catalog", "shared"), default="catalog",
-        help="compare the native Catalog with a private 96 MiB shared Arrow cache",
+        "--input-transport", choices=("catalog", "shared", "data-io"), default="catalog",
+        help="compare the native Catalog, direct Arrow, or Arrow over a private Data I/O process",
     )
     args = parser.parse_args()
     if not 1 <= args.query_memory_mib <= 256:
@@ -514,13 +550,15 @@ def main() -> None:
         root = Path(scope.enter_context(tempfile.TemporaryDirectory(
             prefix="nautilus-443-tt-policy-", dir="/tmp",
         )))
-        if args.input_transport == "shared":
+        if args.input_transport != "catalog":
             scope.enter_context(patch.dict(os.environ, {
                 "TR_DATA_IO_SOCKET_PATH": "",
                 "TR_SHARED_DATA_CACHE_ROOT": str(root / "arrow-cache"),
                 "TR_SHARED_DATA_CACHE_BYTES": str(96 * 1024**2),
                 "TR_SHARED_DATA_ENTRY_BYTES": str(2 * 1024**2),
             }))
+        if args.input_transport == "data-io":
+            scope.enter_context(_local_data_io(root))
         stage_args = (root / "catalogs", args.start_utc, args.end_utc)
         if args.isolate_staging:
             with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
@@ -605,7 +643,7 @@ def main() -> None:
                     factor_mode=mode,
                     trace_path=trace_path,
                     query_memory_limit_bytes=args.query_memory_mib * 1024 * 1024,
-                    input_transport=args.input_transport,
+                    input_transport="catalog" if args.input_transport == "catalog" else "shared",
                     report_format="execution",
                     bypass_engine_logging=True,
                 )

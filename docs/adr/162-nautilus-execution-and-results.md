@@ -1284,3 +1284,23 @@ anchorer 才会登记对应帧。事件流中有 `PositionClosed` 不能证明�
 
 正式 RunSpec 的行情暂存与报告发布使用同一 Job 下的独立目录。暂存目录在成功或
 异常退出时清理，报告由现有的原子发布流程完成。
+
+### 通过独立 Data I/O 进程的完整 T/TL 回放
+
+Data I/O 改为每流按需请求批次，生产者限制同时解码的批次数，worker 保持
+整次回放的准入。24 条流在同一缓存根、单批处理槽条件下交错推进的回归测试通过。
+同一主机以下列参数运行完整真实 T/TL 阈值案例：
+
+```bash
+python -m tests.benchmarks.bench_nautilus_real_t_tl_policy_matrix \
+  --case-offset 60 --limit-cases 1 --factor-mode incremental \
+  --isolate-staging --input-transport data-io --query-memory-mib 256
+```
+
+独立进程通过同主机 Unix socket 提供 24 路冻结输入。22 个上市合约、1,154,130 根 Bar，
+148,278 笔订单及 148,170 笔成交通过独立阈值对照。因子、订单、成交摘要与原生
+Catalog 基准逐项一致。交易进程结束回放时 RSS 高水位 2,323,808,256 字节，最终
+峰值 2,374,942,720 字节（2.21 GiB），回放和导出用时 74.169 秒。
+该 RSS 只覆盖交易进程。临时产物含 96 MiB 上限的缓存，合计峰值 202,717,022 字节，
+退出后清理。该轮为一个 macOS 样本，OS 页缓存未控制。Linux 容器的 2 GiB
+限制与完整正式 Job 报告仍需独立验收。
