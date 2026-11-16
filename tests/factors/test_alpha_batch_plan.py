@@ -68,6 +68,20 @@ def test_shared_plan_executes_multiple_factors_and_cse_once(monkeypatch):
     assert calls == 1
 
 
+def test_valid_batch_plan_skips_diagnostic_replanning(monkeypatch):
+    from tools.factors.adapters.alpha.planning import batch
+
+    def diagnostics(*_args):
+        pytest.fail("eligible roots must not need a diagnostic lowering pass")
+
+    monkeypatch.setattr(batch, "unsupported_alpha_plan_nodes", diagnostics)
+    close = ColumnRef(DataColumn.CLOSE)
+    outputs = batch.evaluate_alpha_batch_plan([close + 1, close + 2], _ctx(np.array([1.0, 2.0])))
+    assert len(outputs) == 2
+    np.testing.assert_equal(outputs[0]["A"].to_numpy(), [2.0, 3.0])
+    np.testing.assert_equal(outputs[1]["A"].to_numpy(), [3.0, 4.0])
+
+
 def test_host_factor_evaluation_executes_alpha_native_batch_plan(monkeypatch):
     from alpha import BatchPlan
 

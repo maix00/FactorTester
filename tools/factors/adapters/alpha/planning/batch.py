@@ -48,20 +48,7 @@ def evaluate_alpha_batch_plan(expressions: list[FactorExpr], ctx: EvaluateContex
         expression is not None and alpha_batch_plan_eligible(expression)
         for expression in alpha_expressions
     ):
-        # Eligibility is Alpha's semantic node check. Keep only source and
-        # adjustment blockers that affect input binding.
-        alpha_input_blockers = {
-            "source-bound Bundle DataColumnRef",
-            "precomputed adjusted Bundle columns are backtest-only; "
-            "paper/live execution uses the Alpha/Nautilus native stream",
-            "Alpha batch plan cannot execute this adjustment expression; "
-            "use the Alpha/Nautilus plan or an exact precomputed backtest column",
-        }
-        if any(
-            blocker in alpha_input_blockers
-            for expression in alpha_expressions
-            for blocker in unsupported_alpha_plan_nodes(expression, ctx)
-        ):
+        if any(_input_binding_blockers(expression, ctx) for expression in alpha_expressions):
             return None
         from alpha.factor.compiler import compile_plan
 
@@ -105,9 +92,8 @@ def _matches_precomputed_adjustment(
     return bundle_adjustment_policy_matches(operator, source.column)
 
 
-def unsupported_alpha_plan_nodes(
-    expression: FactorExpr,
-    ctx: EvaluateContext | None = None,
+def _input_binding_blockers(
+    expression: FactorExpr, ctx: EvaluateContext | None,
 ) -> tuple[str, ...]:
     unsupported: list[str] = []
     source = getattr(ctx, 'source', None)
@@ -141,8 +127,15 @@ def unsupported_alpha_plan_nodes(
         elif isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef):
             if not callable(getattr(source, 'resolve_data_column_ref', None)):
                 unsupported.append("source-bound Bundle DataColumnRef")
-    if unsupported:
-        return tuple(dict.fromkeys(unsupported))
+    return tuple(dict.fromkeys(unsupported))
+
+
+def unsupported_alpha_plan_nodes(
+    expression: FactorExpr,
+    ctx: EvaluateContext | None = None,
+) -> tuple[str, ...]:
+    if unsupported := _input_binding_blockers(expression, ctx):
+        return unsupported
 
     # Alpha owns the canonical expression graph and its executable node set.
     # Lower only TradeResearch's source/window adapters before asking Alpha;
