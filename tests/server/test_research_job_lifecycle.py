@@ -2031,7 +2031,7 @@ def test_view_lifecycle_is_not_a_research_job_api(client) -> None:
 
 
 @pytest.mark.parametrize("plan_kind", (
-    "nautilus_strategy_family", "nautilus_catalog_replay", "backtest",
+    "nautilus_strategy_family", "backtest",
 ))
 def test_nautilus_backtest_retry_copies_frozen_execution_plan(client, plan_kind):
     from server.services.nautilus_bridge.job_executor import NAUTILUS_BACKTEST_RUNNER_PATH
@@ -2075,35 +2075,22 @@ def test_nautilus_retry_after_cancellation_waits_for_approval_and_dispatches(
         NAUTILUS_BACKTEST_RUNNER_PATH,
         NautilusJobExecutor,
     )
-    from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION, hash_run_spec
-    from tests.nautilus_runtime import require_nautilus
-    from tests.server.test_nautilus_catalog_replay import _real_catalog
+    from server.services.research_run_identity import hash_run_spec
+    from tests.nautilus_strategy_job_fixture import strategy_job_inputs
     from tests.server.test_server_admission import ISSUER
 
-    require_nautilus()
-    catalog = _real_catalog(tmp_path)
-    monkeypatch.setenv("FACTORTESTER_NAUTILUS_CATALOG_ROOT", str(tmp_path))
-    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    run_spec = {"run_spec_version": NAUTILUS_RUN_SPEC_VERSION}
+    job_spec, plan = strategy_job_inputs(tmp_path, monkeypatch)
+    run_spec = job_spec["run_spec"]
     repository = JobRepository()
     outbox = DispatchOutbox(repository.db_path)
     old = repository.create(JobRecord(
         job_id="nautilus-awaiting-retry", run_id="run-nautilus",
         owner="alice", workspace_id="workspace-nautilus", kind="backtest",
         owner_issuer=ISSUER, owner_subject="subject", service_port=8001,
-        status=JobStatus.SUBMITTED, job_spec={"run_spec": run_spec},
+        status=JobStatus.SUBMITTED, job_spec={"owner": "alice", **job_spec},
         run_spec_hash=hash_run_spec(run_spec), runner_path=NAUTILUS_BACKTEST_RUNNER_PATH,
     ))
     repository.transition(old.job_id, JobStatus.PLANNING)
-    plan = {
-        "kind": "nautilus_catalog_replay",
-        "catalog_inputs": [{
-            "catalog_dir": str(catalog.catalog_dir),
-            "contract_uid": catalog.expected_contract_uid,
-        }],
-        "max_input_bars": 8,
-        "batch_minutes": 3,
-    }
     repository.set_execution_plan(
         old.job_id, plan=plan, notices=[{"severity": "confirmation_required"}],
         requires_confirmation=True,
@@ -2133,7 +2120,7 @@ def test_nautilus_retry_after_cancellation_waits_for_approval_and_dispatches(
     result = DispatchWorker(repository).execute(message, NautilusJobExecutor())
     assert result["status"] == "succeeded"
     completed = repository.require(retried.job_id, owner="alice")
-    assert completed.result_summary["native_iterations"] == 8
+    assert completed.result_summary["bars"] == 8
     assert completed.approved_at is not None
 
 

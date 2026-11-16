@@ -60,28 +60,11 @@ def test_queued_job_runs_through_nautilus_executor_adapter(tmp_path):
     assert repository.progress(record.job_id, 1)["percent"] == 100.0
 
 
-def test_real_nautilus_catalog_replay_runs_through_dispatch_worker(tmp_path, monkeypatch):
-    pytest = __import__("pytest")
-    pytest.importorskip("pyarrow")
-    from tests.nautilus_runtime import require_nautilus
-    from tests.server.test_nautilus_catalog_replay import _real_catalog
+def test_real_strategy_replay_runs_through_dispatch_worker(tmp_path, monkeypatch):
+    from tests.nautilus_strategy_job_fixture import strategy_job_inputs
 
-    require_nautilus()
-    catalog = _real_catalog(tmp_path, count=8)
-    monkeypatch.setenv("FACTORTESTER_NAUTILUS_CATALOG_ROOT", str(tmp_path))
-    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    monkeypatch.delenv("FACTORTESTER_COUCHDB_URL", raising=False)
-    run_spec = {"run_spec_version": 10}
-    plan = {
-        "plan_version": 1,
-        "kind": "nautilus_catalog_replay",
-        "catalog_inputs": [{
-            "catalog_dir": str(catalog.catalog_dir),
-            "contract_uid": catalog.expected_contract_uid,
-        }],
-        "max_input_bars": 8,
-        "batch_minutes": 3,
-    }
+    job_spec, plan = strategy_job_inputs(tmp_path, monkeypatch)
+    run_spec = job_spec["run_spec"]
     repository = JobRepository(tmp_path / "jobs.db")
     record = JobRecord(
         job_id="job-nautilus-replay", run_id="run-nautilus-replay",
@@ -91,7 +74,7 @@ def test_real_nautilus_catalog_replay_runs_through_dispatch_worker(tmp_path, mon
         owner_subject="owner-subject", deployment_id="local-feature",
         service_port=8001,
         runner_path="server.services.nautilus_bridge.job_executor:execute_nautilus_job",
-        job_spec={"owner": "owner", "run_spec": run_spec},
+        job_spec={"owner": "owner", **job_spec},
         run_spec_hash=hash_run_spec(run_spec),
         execution_plan=plan, execution_plan_hash=canonical_hash(plan),
     )
@@ -104,8 +87,8 @@ def test_real_nautilus_catalog_replay_runs_through_dispatch_worker(tmp_path, mon
     terminal = repository.require(record.job_id)
     assert result["status"] == "succeeded", terminal.error
     assert terminal.status is JobStatus.SUCCEEDED
-    assert terminal.result_summary["input_bars"] == 8
-    assert terminal.result_summary["native_iterations"] == 8
+    assert terminal.result_summary["bars"] == 8
+    assert terminal.result_summary["orders"] > 0
     assert "reports_dir" not in terminal.result_summary
     artifacts = {
         item["name"]: item for item in repository.list_artifacts(
@@ -119,6 +102,7 @@ def test_real_nautilus_catalog_replay_runs_through_dispatch_worker(tmp_path, mon
     )
     receipt = json.loads(receipt_path.read_text())
     assert receipt == terminal.result_summary["reports"]
+    assert set(artifacts) == {"orders.csv", "fills.csv"}
     assert set(artifacts) == {item["name"] for item in receipt["artifacts"]}
     for item in receipt["artifacts"]:
         artifact = artifacts[item["name"]]
