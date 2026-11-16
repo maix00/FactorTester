@@ -23,7 +23,7 @@ from tests.nautilus_source_fixture import resolved_contract_minute_source
 ROOT = Path("/Users/maxdeux/Documents/GTHT/data/sources/LocalCNFutures")
 
 
-def _real_catalog(tmp_path, code="T", month="2403", count=8, *, batch_bars=3):
+def _real_catalog(tmp_path, code="T", month="2403", count=8, *, batch_bars=3, **source_identity):
     source = ROOT / f"data_mink_product/CFFEX_F_{code}_{month}.parquet"
     if not source.is_file():
         pytest.skip("read-only local T/TL source unavailable")
@@ -56,12 +56,15 @@ def _real_catalog(tmp_path, code="T", month="2403", count=8, *, batch_bars=3):
         instrument_spec=spec,
         start_ns=original[0].clock.interval_end_ns,
         end_ns=original[-1].clock.interval_end_ns,
-        batch_bars=batch_bars, max_bars=count,
+        batch_bars=batch_bars, max_bars=count, **source_identity,
     )
     return ReplayInput(catalog, receipt.contract_uid)
 
 
-def test_reopened_physical_catalog_matches_typed_source_revision(tmp_path):
+@pytest.mark.parametrize("changed_field", [
+    "source_sha256", "bundle_version", "bundle_fingerprint", "source_node_id",
+])
+def test_reopened_physical_catalog_matches_typed_source_identity(tmp_path, changed_field):
     import json
     from dataclasses import replace
 
@@ -69,22 +72,27 @@ def test_reopened_physical_catalog_matches_typed_source_revision(tmp_path):
     from traderesearch_data.nautilus import CatalogMemberRef
 
     require_nautilus()
-    physical = _real_catalog(tmp_path)
+    identity = {
+        "bundle_id": "fixture-bundle", "member_id": "fixture-minute",
+        "bundle_version": "1", "bundle_fingerprint": "sha256:" + "a" * 64,
+        "source_manager_id": "manager-a", "source_node_id": "node-a",
+        "source_installation_ref": "fixture-installation",
+    }
+    physical = _real_catalog(tmp_path, **identity)
     receipt_path = physical.catalog_dir / "factor_tester_catalog_receipt.json"
     receipt = json.loads(receipt_path.read_text())
-    receipt.update(bundle_id="fixture-bundle", member_id="fixture-minute")
-    receipt_path.write_text(json.dumps(receipt))
+    assert {name: receipt[name] for name in identity} == identity
     ref = CatalogMemberRef(
-        authority="fixture", bundle_id="fixture-bundle", member_id="fixture-minute",
-        product_ref="fixture/T", source_product_ref="T",
+        authority="fixture-installation", product_ref="fixture/T", source_product_ref="T",
         contract_uid=physical.expected_contract_uid, catalog_dir=physical.catalog_dir,
         bar_type=receipt["bar_type"], source_revision=receipt["source_sha256"],
+        **identity,
     )
     bound = replace(physical, frozen_ref=ref)
     assert str(_load_input(bound)[3].id) == "T2403.CFFEX"
-    receipt["source_sha256"] = "0" * 64
+    receipt[changed_field] = "different"
     receipt_path.write_text(json.dumps(receipt))
-    with pytest.raises(ValueError, match="source_sha256 differs"):
+    with pytest.raises(ValueError, match=f"{changed_field} differs"):
         _load_input(bound)
 
 

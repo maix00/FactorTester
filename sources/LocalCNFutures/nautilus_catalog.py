@@ -1236,6 +1236,11 @@ def _stage_signal_execution_catalogs(request: CatalogLoadRequest) -> CatalogSet:
                     source_product_ref=source_product_ref, contract_uid=uid,
                     catalog_dir=directory, bar_type=str(receipt["bar_type"]),
                     source_revision=str(receipt["source_sha256"]),
+                    bundle_version=request.bundle_version,
+                    bundle_fingerprint=request.bundle_fingerprint,
+                    source_manager_id=request.source_manager_id,
+                    source_node_id=request.source_node_id,
+                    source_installation_ref=request.source_installation_ref,
                 )
                 physical_refs.append(physical_ref)
                 physical_by_source_and_uid[(source_product_ref, uid)] = physical_ref
@@ -1414,6 +1419,8 @@ def _stage_contract_catalogs(
     bundle_identity = dict(
         bundle_id=request.bundle_id, bundle_version=request.bundle_version,
         bundle_fingerprint=request.bundle_fingerprint, member_id=request.member_id,
+        source_manager_id=request.source_manager_id, source_node_id=request.source_node_id,
+        source_installation_ref=request.source_installation_ref,
     )
     if frequency not in {"MIN1", "DAY1"}:
         raise ValueError(f"{frequency}: unsupported source-owned catalog frequency")

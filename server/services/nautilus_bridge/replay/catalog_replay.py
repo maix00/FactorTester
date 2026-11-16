@@ -80,18 +80,18 @@ def catalog_receipt_identity(ref: CatalogMemberRef | SignalCatalogRef) -> dict[s
     identity = {"bundle_id": ref.bundle_id, "member_id": ref.member_id, "bar_type": ref.bar_type}
     if ref.source_revision is not None:
         identity["source_sha256"] = ref.source_revision
+    identity.update({
+        field: value for field in (
+            "bundle_version", "bundle_fingerprint", "source_manager_id",
+            "source_node_id", "source_installation_ref",
+        ) if (value := getattr(ref, field))
+    })
     if isinstance(ref, SignalCatalogRef):
         identity.update({
             "signal_product_ref": ref.product_ref,
             "series_ref": ref.series_ref,
             "instrument_id": ref.instrument_id,
             "price_basis": ref.price_basis,
-        })
-        identity.update({
-            field: value for field in (
-                "bundle_version", "bundle_fingerprint", "source_manager_id",
-                "source_node_id", "source_installation_ref",
-            ) if (value := getattr(ref, field))
         })
         if ref.source_installation_ref:
             identity["source_product_ref"] = ref.source_product_ref

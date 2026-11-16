@@ -55,6 +55,11 @@ class CatalogMemberRef:
     catalog_dir: Path
     bar_type: str
     source_revision: str | None = None
+    bundle_version: str = ""
+    bundle_fingerprint: str = ""
+    source_manager_id: str = ""
+    source_node_id: str = ""
+    source_installation_ref: str = ""
 
     def __post_init__(self) -> None:
         for name in (
@@ -66,6 +71,12 @@ class CatalogMemberRef:
                 raise ValueError(f"catalog member {name} must be a non-empty string")
         if not isinstance(self.catalog_dir, Path):
             raise TypeError("catalog_dir must be a Path")
+        for name in (
+            "bundle_version", "bundle_fingerprint", "source_manager_id",
+            "source_node_id", "source_installation_ref",
+        ):
+            if not isinstance(getattr(self, name), str):
+                raise TypeError(f"catalog member {name} must be a string")
         revision = self.source_revision
         if revision is not None and (
             not isinstance(revision, str) or not revision.strip()

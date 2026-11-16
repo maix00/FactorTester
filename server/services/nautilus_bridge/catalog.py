@@ -107,6 +107,9 @@ class CatalogReceipt:
     bundle_version: str = ""
     bundle_fingerprint: str = ""
     member_id: str = ""
+    source_manager_id: str = ""
+    source_node_id: str = ""
+    source_installation_ref: str = ""
     source_ordinal_start: int | None = None
     selected_clock_sha256: str = ""
 
@@ -186,6 +189,8 @@ def _stage_contract_catalog(
     batch_bars: int = 4_096, max_bars: int = 100_000,
     bundle_id: str = "", bundle_version: str = "",
     bundle_fingerprint: str = "", member_id: str = "",
+    source_manager_id: str = "", source_node_id: str = "",
+    source_installation_ref: str = "",
     source_row_ordinals: bool = False,
     settlement_input: SettlementCatalogInput | None = None,
 ) -> CatalogReceipt:
@@ -335,6 +340,8 @@ def _stage_contract_catalog(
             settlement_input=settlement_input.manifest() if settlement_input else None,
             bundle_id=bundle_id, bundle_version=bundle_version,
             bundle_fingerprint=bundle_fingerprint, member_id=member_id,
+            source_manager_id=source_manager_id, source_node_id=source_node_id,
+            source_installation_ref=source_installation_ref,
         )
         receipt_path = staged / "factor_tester_catalog_receipt.json"
         receipt_path.write_text(json.dumps(asdict(receipt), ensure_ascii=False,
@@ -424,6 +431,8 @@ def stage_contract_minute_catalog(
     batch_bars: int = 4_096, max_bars: int = 100_000,
     bundle_id: str = "", bundle_version: str = "",
     bundle_fingerprint: str = "", member_id: str = "",
+    source_manager_id: str = "", source_node_id: str = "",
+    source_installation_ref: str = "",
     settlement_input: SettlementCatalogInput | None = None,
 ) -> CatalogReceipt:
     """Write one contract's unadjusted MIN1 bars in bounded NT batches."""
@@ -436,6 +445,8 @@ def stage_contract_minute_catalog(
         batch_bars=batch_bars, max_bars=max_bars,
         bundle_id=bundle_id, bundle_version=bundle_version,
         bundle_fingerprint=bundle_fingerprint, member_id=member_id,
+        source_manager_id=source_manager_id, source_node_id=source_node_id,
+        source_installation_ref=source_installation_ref,
         settlement_input=settlement_input,
         source_row_ordinals=True,
     )
@@ -799,6 +810,8 @@ def stage_contract_daily_catalog(
     batch_bars: int = 4_096, max_bars: int = 100_000,
     bundle_id: str = "", bundle_version: str = "",
     bundle_fingerprint: str = "", member_id: str = "",
+    source_manager_id: str = "", source_node_id: str = "",
+    source_installation_ref: str = "",
     settlement_input: SettlementCatalogInput | None = None,
 ) -> CatalogReceipt:
     """Write one contract's date-labelled DAY1 bars in bounded NT batches.
@@ -819,5 +832,7 @@ def stage_contract_daily_catalog(
         batch_bars=batch_bars, max_bars=max_bars,
         bundle_id=bundle_id, bundle_version=bundle_version,
         bundle_fingerprint=bundle_fingerprint, member_id=member_id,
+        source_manager_id=source_manager_id, source_node_id=source_node_id,
+        source_installation_ref=source_installation_ref,
         settlement_input=settlement_input,
     )
