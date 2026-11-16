@@ -1,11 +1,18 @@
 """The legacy DSL's observed-bar sampling must agree across Rust entrances."""
 import json
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from alpha import FactorPlanState
+from alpha.factor import TradingSession
 from tools.data.types import DataColumn, DataFreq, finest_index
+from tools.factors.adapters.alpha.planning.incremental import (
+    UnsupportedByAlphaPlan,
+    shared_factor_plan_spec,
+)
 from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
 from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.authoring import SignalAlign
@@ -44,3 +51,36 @@ def test_catalog_ordinal_keeps_suffix_replay_on_the_same_sampling_phase():
     expected = [full.update_at(int(stamp), np.array([float(i)]))[0] for i, stamp in enumerate(times)]
     actual = [suffix.update_at(int(stamp), np.array([float(i)]))[0] for i, stamp in enumerate(times) if i >= 3]
     np.testing.assert_equal(actual, expected[3:])
+
+
+def test_trade_research_daily_signal_uses_alpha_bridge_calendar_close():
+    times = pd.date_range("2026-01-05 09:30", periods=3, freq="min")
+    session = TradingSession(
+        int(times[0].value), int(times[-1].value), "2026-01-05",
+    )
+    expression = SignalAlign(ColumnRef(DataColumn.CLOSE), "1d")
+
+    plan, _ = shared_factor_plan_spec(
+        {"daily": expression},
+        ("A",),
+        source_freq=DataFreq.MIN1,
+        session_calendar=SimpleNamespace(sessions=(session,), timezone=None),
+    )
+
+    output = plan["outputs"][0]
+    assert plan["nodes"][output]["kind"] == "signal"
+    assert plan["nodes"][output]["sessions"] == [[
+        int(times[0].value), int(times[-1].value), int(times[-1].value),
+    ]]
+
+
+@pytest.mark.parametrize("frequency", ["1d", "1day", "24h", "2d", "daily"])
+def test_daily_signal_without_frozen_calendar_fails_closed(frequency):
+    expression = SignalAlign(ColumnRef(DataColumn.CLOSE), frequency)
+
+    with pytest.raises(UnsupportedByAlphaPlan, match="frozen session calendar"):
+        shared_factor_plan_spec(
+            {"daily": expression},
+            ("A",),
+            source_freq=DataFreq.MIN1,
+        )
