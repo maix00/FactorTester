@@ -82,7 +82,7 @@ def test_executor_projects_frozen_job_to_runner_and_persists_progress(monkeypatc
         pytest.fail("Native Nautilus results must bypass the legacy report builder")
 
     monkeypatch.setattr(
-        "server.jobs.dispatch.artifact_sink.build_report_artifacts", unexpected_legacy_build,
+        "server.jobs.report_outputs.builders.build_report_artifacts", unexpected_legacy_build,
     )
     record, message = _job()
     context = _Context()

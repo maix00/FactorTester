@@ -68,6 +68,7 @@ def test_summary_retention_keeps_complete_interactive_curve_not_full_result(
         output,
         artifact_root=str(tmp_path),
         retention_mode="summary",
+        output_requests=["equity_curve"],
     )
 
     sink.emit_result({
@@ -179,6 +180,7 @@ def test_summary_retention_does_not_downsample_interactive_curve(tmp_path) -> No
         output,
         artifact_root=str(tmp_path),
         retention_mode="summary",
+        output_requests=["equity_curve"],
     )
     points = 3_000
     sink.emit_result({
@@ -232,7 +234,7 @@ def test_declared_outputs_retain_only_required_sources_and_generate_reports(tmp_
         if item.get("event") == "artifact"
     }
     assert {"group_execution", "order_audit", "fee_detail_csv", "margin_detail_csv"} <= names
-    assert (tmp_path / "job-declared" / "result.json").exists()
+    assert not (tmp_path / "job-declared" / "result.json").exists()
 
 
 def test_group_research_detail_uses_compact_core_artifact_without_full_sources(
@@ -269,13 +271,14 @@ def test_group_research_detail_uses_compact_core_artifact_without_full_sources(
     assert not any(name.endswith("_report") for name in names)
 
 
-def test_summary_retention_generates_default_ic_artifacts(tmp_path) -> None:
+def test_summary_retention_generates_requested_ic_artifacts(tmp_path) -> None:
     output = queue.Queue()
     sink = _WorkerSink(
         "job-ic",
         output,
         artifact_root=str(tmp_path),
         retention_mode="summary",
+        output_requests=["ic_series", "ic_statistics", "ic_holding_half_life"],
     )
 
     sink.emit_result({

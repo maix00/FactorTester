@@ -8,6 +8,8 @@ from server.jobs.states import JobStatus
 
 
 class _Context:
+    job_id = "job-executor"
+
     def __init__(self):
         self.values = []
         self.cancelled = False
@@ -76,3 +78,56 @@ def test_executor_app_router_is_resolvable(monkeypatch):
         "server.jobs.dispatch.executor_app:executor",
     )
     assert isinstance(resolve_executor(), JobExecutorRouter)
+
+
+def test_ic_worker_publishes_only_frozen_report_requests(tmp_path, monkeypatch):
+    import hashlib
+
+    from server.jobs.artifacts import resolve_artifact_path
+    from server.jobs.assurance import canonical_hash
+    from server.jobs.dispatch.worker import DispatchWorker
+    from server.jobs.repository.sqlite import JobRepository
+    from tests.server.test_ic_result_semantic_tabs import _result_with_cached_ic_categories
+
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    db = tmp_path / "jobs.db"
+    repository = JobRepository(db)
+    result = _result_with_cached_ic_categories()
+
+    for job_id, requests in (
+        ("no-outputs", []),
+        ("raw-only", ["ic_statistics"]),
+        ("diagnostics", ["ic_resample_stability", "ic_autocorrelation"]),
+    ):
+        spec = {"output_requests": requests}
+        job = JobRecord(
+            job_id=job_id, run_id=job_id, kind="ic", owner="alice", workspace_id="workspace",
+            owner_issuer="https://identity.invalid/realms/test", owner_subject="alice-subject",
+            status=JobStatus.SUBMITTED, deployment_id="local", service_port=8001,
+            retention_mode="summary", run_spec_hash=canonical_hash(spec),
+            job_spec={"run_spec": spec, "output_requests": ["ic_statistics_summary"]},
+        )
+        repository.create(job)
+        repository.transition(job_id, JobStatus.PLANNING)
+        repository.transition(job_id, JobStatus.QUEUED)
+        queued = repository.require(job_id)
+        message = DispatchMessage(
+            job_id, queued.attempt, queued.deployment_id, queued.run_spec_hash,
+            queued.job_spec_hash, queued.service_port,
+        )
+
+        def runner(payload, sink, cancel):
+            assert payload["output_requests"] == requests
+            sink.emit_result(result)
+
+        outcome = DispatchWorker(repository).execute(message, ProcessRunnerExecutor({"ic": runner}))
+        assert outcome["status"] == "succeeded", repository.require(job_id).error
+        rows = repository.list_artifacts(job_id=job_id, owner=job.owner)
+        assert {item["name"] for item in rows} == {
+            f"{request}_{suffix}" for request in requests for suffix in ("csv", "data", "receipt")
+        }
+        for item in rows:
+            path = resolve_artifact_path(item["relative_path"])
+            assert path.stat().st_size == item["size_bytes"]
+            with path.open("rb") as stream:
+                assert hashlib.file_digest(stream, "sha256").hexdigest() == item["content_hash"]

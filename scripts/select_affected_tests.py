@@ -370,6 +370,15 @@ EXACT_PATH_TESTS = {
         "tests/server/test_report_outputs.py",
         "tests/testers/ic_test/test_quantile_analysis_adapter.py",
     ),
+    "server/jobs/dispatch/artifact_events.py": (
+        "tests/server/test_job_dispatch_executors.py",
+        "tests/server/test_job_dispatch_nautilus_executor.py",
+        "tests/server/test_nautilus_job_executor.py",
+    ),
+    "server/jobs/dispatch/executors.py": (
+        "tests/server/test_job_dispatch_executors.py",
+        "tests/server/test_job_dispatch_celery.py",
+    ),
     "server/jobs/dispatch/artifact_sink.py": (
         "tests/server/test_equity_curve_artifact.py",
         "tests/server/test_nautilus_job_executor.py",

@@ -24,9 +24,7 @@ from server.jobs.json_artifact_writer import (
 )
 from server.jobs.report_outputs import (
     OUTPUT_DEFINITIONS,
-    build_report_artifacts,
     bundle_reports,
-    default_output_requests,
     normalize_output_requests,
     source_artifacts_for,
 )
@@ -139,7 +137,7 @@ class _WorkerSink:
             self._last_live_emit_at[event] = time.monotonic()
             self._emit(event, data)
 
-    def emit_start(self, *, total: int, groups: int, phase: str = "init", phases=None, **extra) -> None:
+    def emit_start(self, *, total: int = 1, groups: int = 1, phase: str = "init", phases=None, **extra) -> None:
         data: dict[str, Any] = {"total": total, "groups": groups, "phase": phase}
         if phases:
             data["phases"] = phases
@@ -239,21 +237,7 @@ class _WorkerSink:
         self._emit("runtime_info", data)
 
     def emit_result(self, data: dict[str, Any], *, source: dict[str, Any] | None = None) -> None:
-        # Keep the legacy equity report automatic, while allowing a RunSpec to
-        # request additional reports without retaining the complete result.
-        implicit_default = not self.output_requests
-        implicit_ic = implicit_default and any(
-            isinstance(item, dict)
-            and (
-                item.get("ic_series_by_forward_horizon")
-                or item.get("ic_series")
-            )
-            for item in (data.get("factors") or ())
-        )
-        requested = list(self.output_requests) or (
-            default_output_requests(["ic"])
-            if implicit_ic else ["equity_curve"]
-        )
+        requested = self.output_requests
         merged_source = dict(self._source_payloads)
         merged_source.update(source or {})
         self.emit_activity(
@@ -283,16 +267,18 @@ class _WorkerSink:
                 message=f"已构建 {completed}/{total} 项结果：{label}",
             )
 
-        reports = build_report_artifacts(
-            data,
-            source=merged_source,
-            requested=requested,
-            job_id=self.job_id,
-            progress=report_progress,
-        )
+        reports = []
+        if requested:
+            from server.jobs.report_outputs.builders import build_report_artifacts
+
+            reports = build_report_artifacts(
+                data, source=merged_source, requested=requested,
+                job_id=self.job_id, progress=report_progress,
+            )
         has_equity_curve = any(report.name == "equity_curve_report" for report in reports)
-        retain_result = self.retention_mode == "full" or "result" in self._source_artifacts
-        bundles = bundle_reports(reports)
+        retain_result = self.retention_mode == "full"
+        report_names = {report.name for report in reports}
+        bundles = [bundle for bundle in bundle_reports(reports) if bundle.receipt_name not in report_names]
         publish_total = len(reports) + len(bundles) + int(retain_result)
         self.emit_activity(
             phase="post_replay",
@@ -358,6 +344,8 @@ class _WorkerSink:
             )
         self._flush_live_events()
         summary = _bounded_summary(data)
+        if summary.get("summary_truncated") and isinstance(data.get("factors"), list):
+            summary = persisted_result_summary(data)
         if has_equity_curve:
             summary["equity_curve_artifact_available"] = True
         self._emit("result", summary)
@@ -373,7 +361,7 @@ class _WorkerSink:
 
     def emit_error(self, error: str, traceback: str = "", **extra) -> None:
         self._flush_live_events()
-        code = str(extra.pop("code", "") or "job_execution_failed")
+        code = str(extra.pop("code", "") or extra.pop("error_code", "") or "job_execution_failed")
         self._emit("error", {
             "success": False,
             "code": code,
