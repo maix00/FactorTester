@@ -2852,6 +2852,7 @@ version = "0.1.0"
 dependencies = [
  "alpha-algo",
  "anyhow",
+ "flate2",
  "nautilus-backtest",
  "nautilus-common",
  "nautilus-core",

@@ -1248,6 +1248,7 @@ def test_unsupported_python_family_cannot_register_a_callback(tmp_path):
 
 
 def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
+    import gzip
     import pandas as pd
     from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     require_nautilus()
@@ -1261,14 +1262,14 @@ def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
     outcomes={}
     for mode in ('incremental','precomputed'):
         report_dir=tmp_path/f'{mode}-reports'
-        trace_path=tmp_path/f'{mode}-factors.jsonl'
+        trace_path=tmp_path/f'{mode}-factors.jsonl.gz'
         execution_plan=_sizing_execution_plan(
             10_000_000, ('Group-1','Group-2'), factor_mode=mode,
         )
         result=run_strategy_families_replay(
             inputs=inputs,strategies=strategies,output_dir=report_dir,
             max_bars=32,batch_minutes=8,execution_plan=execution_plan,
-            factor_mode=mode,trace_path=trace_path,
+            factor_mode=mode,trace_path=trace_path,trace_max_bytes=64*1024,
         )
         assert result['factor_actors']==1 and result['factor_plan_nodes']==2
         assert result['strategy_publications']==[32,32]
@@ -1293,7 +1294,7 @@ def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
         assert set(zip(fills['strategy_id'], fills['instrument_id'])) == {
             ('Group-1', 'T2403.CFFEX'), ('Group-2', 'TL2406.CFFEX'),
         }
-        outcomes[mode]=(result,trace_path.read_text(encoding='utf-8'),fills)
+        outcomes[mode]=(result,gzip.decompress(trace_path.read_bytes()),fills)
 
     incremental,precomputed=outcomes['incremental'],outcomes['precomputed']
     assert incremental[1]==precomputed[1]
@@ -1301,6 +1302,25 @@ def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
         incremental[2].reset_index(drop=True),
         precomputed[2].reset_index(drop=True),
     )
+
+
+def test_rust_factor_trace_stops_before_exceeding_disk_budget(tmp_path):
+    from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
+
+    require_nautilus()
+    trace = tmp_path / "bounded.jsonl.gz"
+    with pytest.raises(RuntimeError, match="factor output|byte budget"):
+        run_strategy_families_replay(
+            inputs={"T": _real_catalog(tmp_path, count=8)},
+            strategies=[{
+                "strategy_id": "Bounded-1", "family": ThresholdState(entry=1, exit=0),
+                "factor_bindings": {"signal": CLOSE},
+                "factor_refs": {"signal": "factor:v2:" + "a" * 43},
+            }],
+            output_dir=tmp_path / "unused", report_format="none",
+            trace_path=trace, trace_max_bytes=32,
+        )
+    assert trace.stat().st_size <= 32
 
 
 def test_real_consumers_cannot_trade_outside_their_frozen_product_scope(tmp_path):

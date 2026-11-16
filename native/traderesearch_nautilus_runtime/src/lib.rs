@@ -193,7 +193,7 @@ impl PrecomputedFactorSeriesHandle {
 }
 
 #[pyfunction]
-#[pyo3(signature=(engine,plan_json,products,bar_types,consumers_json,calendar_json="[]",trace_path=None,execution_routes_json="[]",precomputed=None,bar_subscription_params_json="[]",bar_input_streams_json="null"))]
+#[pyo3(signature=(engine,plan_json,products,bar_types,consumers_json,calendar_json="[]",trace_path=None,execution_routes_json="[]",precomputed=None,bar_subscription_params_json="[]",bar_input_streams_json="null",trace_max_bytes=None))]
 fn attach_factor_family(
     mut engine: PyRefMut<'_, PyBacktestEngine>,
     plan_json: &str,
@@ -206,6 +206,7 @@ fn attach_factor_family(
     mut precomputed: Option<PyRefMut<'_, PrecomputedFactorSeriesHandle>>,
     bar_subscription_params_json: &str,
     bar_input_streams_json: &str,
+    trace_max_bytes: Option<u64>,
 ) -> PyResult<FactorRuntimeHandle> {
     let types = bar_types
         .iter()
@@ -243,6 +244,7 @@ fn attach_factor_family(
         execution_routes,
         calendar,
         trace_path,
+        trace_max_bytes,
         precomputed,
     )
     .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;

@@ -20,6 +20,7 @@ from . import factor_planning
 
 def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execution_plan=None,
     max_total_bars=None,session_calendar=None,batch_minutes=20,trace_path=None,
+    trace_max_bytes=None,
     inspect_outputs=False,execution_inputs=None,execution_routes=(),factor_mode=None,
     signal_schedule=None,
     term_curve_events=(),term_curve_catalogs=(),adjustment_ratio_overrides=None,
@@ -412,6 +413,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             bar_types=signal_bar_types,consumers_json=json.dumps(consumers),
             calendar_json=json.dumps([(x.start_ns,x.end_ns) for x in session_calendar.sessions] if session_calendar else []),
             trace_path=None if trace_path is None else str(trace_path),
+            trace_max_bytes=trace_max_bytes,
             execution_routes_json=json.dumps(native_routes),precomputed=precomputed_series,
             bar_subscription_params_json=bar_subscription_params_json,
             bar_input_streams_json=bar_input_streams_json)
