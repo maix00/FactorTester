@@ -841,6 +841,8 @@ Alpha/Nautilus Job。新页面序列化使用 `evaluation_session_serial`；模�
 `factor_tester_serial` 仅为已保存快照兼容，不再生成旧字段。没有调用方的通用分发、筛选、
 同步标记和辅助查询已删除；现存图表/IC 数据读取继续由会话提供，不另造一套缓存协议。
 
+历史分组策略分析的补充任务入口和 Python 报告计算已退役。历史任务仍可列出，已保存的分析结果与生成物继续按原身份读取。当前回测的生成物由用户逐项选择，随 Nautilus Job 执行生成。
+
 ### 2026-11-12：移除旧设置解析路径
 
 设置清单直接由 `ApplicationSettings` 和 `ApplicationSettingsRegistry` 生成。旧

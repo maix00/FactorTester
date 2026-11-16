@@ -334,16 +334,8 @@ EXACT_PATH_TESTS = {
         "tests/server/test_report_outputs.py",
         "tests/server/test_job_supplemental_api.py",
     ),
-    "server/jobs/report_outputs/strategy_analysis/__init__.py": (
-        "tests/server/report_outputs/test_strategy_analysis.py",
-        "tests/server/test_job_supplemental_api.py",
-    ),
-    "server/jobs/report_outputs/strategy_analysis/strategy_analysis.py": (
-        "tests/server/report_outputs/test_strategy_analysis.py",
-        "tests/server/test_job_supplemental_api.py",
-    ),
     "server/jobs/supplemental/backtest_strategy_analysis.py": (
-        "tests/server/report_outputs/test_strategy_analysis.py",
+        "tests/server/test_backtest_retirement.py",
         "tests/server/test_job_supplemental_api.py",
     ),
     "server/jobs/report_outputs/grouped_research/metadata.py": (
@@ -1216,6 +1208,10 @@ for _path in (
     EXACT_PATH_TESTS[_path] = DEVICE_CONNECTOR_TESTS
 
 PREFIX_PATH_TESTS = {
+    "server/jobs/report_outputs/strategy_analysis/": (
+        "tests/server/test_backtest_retirement.py",
+        "tests/server/test_job_supplemental_api.py",
+    ),
     "server/jobs/report_outputs/historical_backtest/": (
         "tests/server/test_report_outputs.py",
         "tests/server/test_job_supplemental_api.py",
@@ -1567,7 +1563,6 @@ EXACT_PATH_TESTS["server/modules/single_factor_test/ic.py"] = (
 )
 EXACT_PATH_TESTS["server/modules/single_factor_test/ic_response.py"] = (
     "tests/server/test_ic_multi_family_execution.py",
-    "tests/server/report_outputs/test_strategy_analysis.py",
 )
 EXACT_PATH_TESTS["server/modules/single_factor_test/ic_params.py"] = (
     "tests/testers/settings/test_registry.py",

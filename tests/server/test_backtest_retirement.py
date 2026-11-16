@@ -21,6 +21,17 @@ def test_python_backtest_framework_and_unwired_projector_are_retired() -> None:
     ).exists()
 
 
+def test_historical_strategy_analysis_has_no_executable_module() -> None:
+    for name in (
+        "server.jobs.report_outputs.strategy_analysis",
+        "server.jobs.supplemental.backtest_strategy_analysis",
+        "server.modules.single_factor_test.group",
+        "tools.factors.tester_calc.single_factor_test.group",
+    ):
+        spec = find_spec(name)
+        assert spec is None or spec.loader is None
+
+
 def test_external_backtest_framework_bootstrap_and_environments_are_retired() -> None:
     assert not (ROOT / "scripts" / "setup_backtest_envs.py").exists()
     assert all(
