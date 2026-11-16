@@ -252,12 +252,17 @@ final class ClientDataSourceStore {
         guard busy.insert(sourceID).inserted else { throw ClientDataSourceError.invalidRequest }
         defer { busy.remove(sourceID) }
         let (manifest, _) = try connector(source.provider)
+        let isPaperOperation = operation.hasPrefix("paper_")
+        if isPaperOperation {
+            guard account.mode == .paper, account.attached else { throw ClientDataSourceError.invalidRequest }
+        }
+        let paper = isPaperOperation ? try ClientPaperOrderRequest(operation: operation, body: body) : nil
         guard let secret = secretRead(key(accountID)), let data = secret.data(using: .utf8),
               let credential = try JSONSerialization.jsonObject(with: data) as? [String: String] else {
             throw ClientDataSourceError.missingCredential
         }
         let result = try await manifest.request(operation: operation, mode: account.mode, credential: credential,
-                                                instrument: body["instrument"] as? String)
+                                                instrument: body["instrument"] as? String, paper: paper)
         return operation == "probe" ? try storeProbeResult(result, sourceID: sourceID, accountID: accountID) : result
     }
 

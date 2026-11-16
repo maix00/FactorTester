@@ -51,8 +51,11 @@ struct ClientExternalSource: Decodable {
               source.credential_fields.count <= 16,
               Set(source.credential_fields.map(\.id)).count == source.credential_fields.count,
               source.credential_fields.allSatisfy({ identifier($0.id) && (1...64).contains($0.label.count) }),
-              (source.operations ?? []).allSatisfy({ ["quote", "account_snapshot"].contains($0) }),
-              (source.operations ?? []).count <= 2,
+              Set(source.operations ?? []).count == (source.operations ?? []).count,
+              (source.operations ?? []).allSatisfy({
+                  ["quote", "account_snapshot", "account_reconcile",
+                   "paper_submit", "paper_order", "paper_cancel"].contains($0)
+              }),
               (1...32).contains(source.members.count),
               Set(source.members.map(\.id)).count == source.members.count,
               source.members.allSatisfy({ member in
@@ -84,9 +87,12 @@ struct ClientExternalSource: Decodable {
     }
 
     func request(operation: String, mode: ClientBrokerMode, credential: [String: String],
-                 instrument: String?) async throws -> [String: Any] {
+                 instrument: String?, paper: ClientPaperOrderRequest?) async throws -> [String: Any] {
         guard operation == "probe" || operations?.contains(operation) == true else {
             throw ClientDataSourceError.invalidRequest
+        }
+        if operation.hasPrefix("paper_") {
+            guard mode == .paper, paper != nil else { throw ClientDataSourceError.invalidRequest }
         }
         let config = URLSessionConfiguration.ephemeral
         config.connectionProxyDictionary = [:]
@@ -105,6 +111,9 @@ struct ClientExternalSource: Decodable {
         if operation == "quote" {
             guard let instrument, Self.identifier(instrument) else { throw ClientDataSourceError.invalidRequest }
             message["instrument"] = instrument
+        }
+        if let paper {
+            for (key, value) in paper.parameters { message[key] = value }
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: message)
         guard (request.httpBody?.count ?? 0) <= 65536 else { throw ClientDataSourceError.invalidRequest }
@@ -134,9 +143,54 @@ struct ClientExternalSource: Decodable {
                (0...50).contains(orders), (0...100000).contains(positions) {
                 return ["orders_sample": orders, "stock_positions": positions]
             }
+        case "account_reconcile":
+            if let checked = value["orders_checked"] as? Int, let missing = value["missing_details"] as? Int,
+               let changed = value["changed_since_listing"] as? Int,
+               (0...3).contains(checked), (0...3).contains(missing), checked + missing <= 3,
+               (0...checked).contains(changed) {
+                return ["orders_checked": checked, "missing_details": missing, "changed_since_listing": changed]
+            }
+        case "paper_submit", "paper_order", "paper_cancel":
+            guard let paper, value["request_id"] as? String == paper.id,
+                  let status = value["status"] as? String,
+                  ["uncertain", "submitted", "partially_filled", "filled", "cancelled", "rejected", "expired"].contains(status),
+                  let filled = value["filled_quantity"] as? String,
+                  filled.range(of: #"^[0-9]{1,3}(\.[0-9]{1,8})?$"#, options: .regularExpression) != nil else {
+                throw ClientDataSourceError.invalidConfiguration
+            }
+            return ["request_id": paper.id, "status": status, "filled_quantity": filled]
         default: break
         }
         throw ClientDataSourceError.invalidConfiguration
+    }
+}
+
+struct ClientPaperOrderRequest {
+    let id: String
+    let parameters: [String: Any]
+
+    init(operation: String, body: [String: Any]) throws {
+        guard let id = body["request_id"] as? String,
+              UUID(uuidString: id)?.uuidString.lowercased() == id else {
+            throw ClientDataSourceError.invalidRequest
+        }
+        self.id = id
+        if operation != "paper_submit" {
+            parameters = ["request_id": id]
+            return
+        }
+        guard let instrument = body["instrument"] as? String,
+              instrument.range(of: #"^[A-Z][A-Z0-9.]{0,11}$"#, options: .regularExpression) != nil,
+              let side = body["side"] as? String, ["BUY", "SELL"].contains(side),
+              let quantity = body["quantity"] as? Int, (1...100).contains(quantity),
+              let price = body["limit_price"] as? String,
+              price.range(of: #"^[0-9]{1,5}(\.[0-9]{1,4})?$"#, options: .regularExpression) != nil,
+              let amount = Decimal(string: price, locale: Locale(identifier: "en_US_POSIX")),
+              amount >= Decimal(1) / 100, amount * Decimal(quantity) <= 10000 else {
+            throw ClientDataSourceError.invalidRequest
+        }
+        parameters = ["request_id": id, "instrument": instrument, "side": side,
+                      "quantity": quantity, "limit_price": price]
     }
 }
 

@@ -43,9 +43,12 @@ window.tradeResearchClient = {dataSources:{async request(message){
   if(message.action === 'probe') {
     accounts.find(account => account.id === message.account_id).connection = 'reachable';
   }
+  if(message.action === 'paper_submit') {
+    return {request_id:message.request_id,status:'submitted',filled_quantity:'0'};
+  }
   return {connections:[{id:'demo',provider:'demo',name:'User connector',accounts}],
     runtime_available:true,import_modes:[],deviceID:'fixture-device',
-    presets:[{id:'demo',name:'User connector'}]};
+    presets:[{id:'demo',name:'User connector',operations:['paper_submit','paper_order','paper_cancel']}]};
 }}};
 createRoot(document.getElementById('root')).render(<AuthGate><TradingPage/></AuthGate>);
 """
@@ -92,7 +95,18 @@ createRoot(document.getElementById('root')).render(<AuthGate><TradingPage/></Aut
                 picker.get_by_role("button", name="OK").click()
                 page.get_by_role("button", name="Check connection").click()
                 page.get_by_text("Connected", exact=True).wait_for()
+                page.get_by_role("button", name="Paper limit order").click()
+                order = page.get_by_role("dialog", name="Paper limit order")
+                order.get_by_role("textbox", name="Symbol").fill("AAPL")
+                order.get_by_role("textbox", name="Limit price (USD)").fill("1.00")
+                order.get_by_role("button", name="OK").click()
+                page.get_by_text("Submitted", exact=True).wait_for()
+                submitted = page.evaluate("trCalls.find(m => m.action === 'paper_submit')")
+                assert submitted["account_id"] == "demo.paper"
+                assert submitted["quantity"] == 1
+                assert submitted["limit_price"] == "1.00"
                 page.get_by_role("tab", name="Live trading", exact=True).click()
+                assert page.get_by_role("button", name="Paper limit order").count() == 0
                 page.get_by_role("button", name="Add account").click()
                 picker.get_by_text("L••02").wait_for()
                 assert picker.get_by_text("P••01").count() == 0

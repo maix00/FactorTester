@@ -5,6 +5,7 @@ import {brokerAccountRows, hasDataSourceBridge, type BrokerMode, type ClientBund
 import {DataSourceSettings} from "./data-source-settings.tsx";
 import {useDataSources} from "./use-data-sources.ts";
 import {TRDataTable} from "./data-table.tsx";
+import {PaperOrderPanel} from "./paper-order-panel.tsx";
 
 export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactElement {
   const {t} = useTranslation();
@@ -43,8 +44,13 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
           orders: result.orders_sample, positions: result.stock_positions,
         })});
       }
+      if (action === "account_reconcile") {
+        setReadback({error: Number(result.missing_details) > 0, message: t("dataSources.reconciliationCounts", {
+          checked: result.orders_checked, missing: result.missing_details, changed: result.changed_since_listing,
+        })});
+      }
     } catch {
-      if (action === "quote" || action === "account_snapshot") {
+      if (["quote", "account_snapshot", "account_reconcile"].includes(action)) {
         setReadback({error: true, message: t("dataSources.requestFailed")});
         setQuoteAccount(null);
       }
@@ -83,10 +89,17 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
           onClick={() => {setInstrument(""); setQuoteAccount(row.id);}}>{t("dataSources.checkQuote")}</Button> : null}
         {operations.get(row.provider)?.includes("account_snapshot") ? <Button size="small" disabled={!!busy}
           onClick={() => void perform("account_snapshot", {account_id: row.id}, "account_snapshot")}>{t("dataSources.accountSnapshot")}</Button> : null}
+        {operations.get(row.provider)?.includes("account_reconcile") ? <Button size="small" disabled={!!busy}
+          onClick={() => void perform("account_reconcile", {account_id: row.id}, "account_reconcile")}>{t("dataSources.checkBrokerOrders")}</Button> : null}
         <Button type="text" size="small" disabled={!!busy}
           onClick={() => void perform("detach", {account_ids: [row.id]}, "detach")}>{t("dataSources.detach")}</Button>
       </Space>},
     ]}/> : <Empty description={t("dataSources.noAttachedAccounts")}/>}
+    {mode === "paper" ? <PaperOrderPanel request={sources.perform} accounts={attached
+      .filter(row => operations.get(row.provider)?.includes("paper_submit") &&
+                     operations.get(row.provider)?.includes("paper_order"))
+      .map(row => ({id: row.id, label: [row.sourceName, row.accountMask].filter(Boolean).join(" · "),
+        canCancel: operations.get(row.provider)?.includes("paper_cancel") === true}))}/> : null}
     <Modal open={open} title={t("dataSources.selectAccount")} onCancel={() => {setOpen(false); setSelected([]);}}
       onOk={() => void perform("attach", {account_ids: selectedIDs}, "attach")}
       okButtonProps={{disabled: !selectedIDs.length || Boolean(busy), loading: busy === "attach"}} destroyOnHidden>

@@ -83,7 +83,25 @@ final class ClientDataSourceBridge: NSObject, WKScriptMessageHandlerWithReply {
                 case "remove":
                     guard let id = body["id"] as? String else { throw ClientDataSourceError.invalidRequest }
                     result = try store.remove(id: id)
-                case "probe", "quote", "account_snapshot":
+                case "probe", "quote", "account_snapshot", "account_reconcile", "paper_order", "paper_cancel":
+                    result = try await store.requestAccount(body, operation: action)
+                case "paper_submit":
+                    let order = try ClientPaperOrderRequest(operation: action, body: body)
+                    let confirmation = NSAlert()
+                    confirmation.messageText = L10n.text("提交纸面限价单？")
+                    let values = order.parameters
+                    confirmation.informativeText = [
+                        values["instrument"], values["side"], values["quantity"], values["limit_price"],
+                    ].compactMap { $0 }.map { String(describing: $0) }.joined(separator: " · ")
+                    confirmation.addButton(withTitle: L10n.text("取消"))
+                    confirmation.addButton(withTitle: L10n.text("提交"))
+                    guard confirmation.runModal() == .alertSecondButtonReturn,
+                          handshake == self.handshakeGeneration, self.identity == identity,
+                          session.user?.localResearchIdentity == identity,
+                          ManagerConfig.shared.baseURL == self.endpoint else {
+                        replyHandler(["success": true, "cancelled": true], nil)
+                        return
+                    }
                     result = try await store.requestAccount(body, operation: action)
                 default: throw ClientDataSourceError.invalidRequest
                 }

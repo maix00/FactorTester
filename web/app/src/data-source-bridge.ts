@@ -8,7 +8,7 @@ export type SourcePreset = {
   name: string;
   account_modes?: BrokerMode[];
   credential_fields?: SourceCredentialField[];
-  operations?: ("quote" | "account_snapshot")[];
+  operations?: ("quote" | "account_snapshot" | "account_reconcile" | "paper_submit" | "paper_order" | "paper_cancel")[];
 };
 export type SourceSnapshot = {connections:SourceConnection[];bundle_installations?:ClientBundleInstallation[];deviceID:string;presets?:SourcePreset[]};
 
@@ -66,7 +66,8 @@ export class DataSourceBridge {
     let timer:ReturnType<typeof setTimeout>|undefined;
     try {
       const pending = this.transport.request(message);
-      const result = action === "install_connector" ? await pending : await Promise.race([
+      const nativeConfirmation = action === "install_connector" || action === "paper_submit";
+      const result = nativeConfirmation ? await pending : await Promise.race([
         pending,
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new Error("source_request_timeout")), 30000);
