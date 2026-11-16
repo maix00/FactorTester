@@ -26,8 +26,9 @@ export function TradingPage(): React.ReactElement {
   ];
   return <FunctionPage title={t("nav.trading")} actions={<Space>{hasDesktopClientBridge(window) ? <LocalNodeAccess /> : null}<Button loading={loading} onClick={() => setRevision((value) => value + 1)}>{t("configuration.reload")}</Button></Space>}>
     <Tabs activeKey={mode} onChange={(value) => setMode(value as TradingMode)} items={[{ key: "paper", label: t("trading.paper") }, { key: "live", label: t("trading.live") }]} />
+    <ClientBrokerAccounts key={mode} mode={mode}/>
     {error ? <Alert type="error" message={error} /> : null}<Spin spinning={loading}><div className="tr-trading-grid">
-      <Card title={t("trading.runtime")} extra={<Tag color={snapshot.available ? "blue" : "default"}>{error ? t("loadFailed") : t(`trading.${snapshot.available ? "readOnly" : snapshot.reported ? "unavailable" : "unreported"}`)}</Tag>}>
+      <Card title={t("dataSources.managerExecution")} extra={<Tag color={snapshot.available ? "blue" : "default"}>{error ? t("loadFailed") : t(`trading.${snapshot.available ? "readOnly" : snapshot.reported ? "unavailable" : "unreported"}`)}</Tag>}>
         <Descriptions column={1} items={[{ key: "engine", label: t("trading.engine"), children: !error && capabilities ? snapshot.installed ? `NautilusTrader ${snapshot.version}`.trim() : t("trading.notInstalled") : "—" }, { key: "mode", label: t("trading.mode"), children: t(mode === "paper" ? "trading.paper" : "trading.live") }]} />
       </Card>
       <Card title={t("trading.connections")}><TRDataTable rows={connectionRows} rowKey="name" pagination={{ page: 1, pageSize: 10, total: 3, hideOnSinglePage: true, onChange: () => undefined }} columns={[
@@ -35,7 +36,6 @@ export function TradingPage(): React.ReactElement {
         { title: t("jobs.status"), dataIndex: "status", render: (value) => <Tag>{t(`trading.${value}`)}</Tag> },
         { title: t("library.description"), dataIndex: "reason", render: (value) => value ? t(`trading.reasons.${value}`, { defaultValue: value }) : "—" },
       ]} /></Card>
-      <ClientBrokerAccounts/>
     </div></Spin>
     {capabilities && !error ? <Collapse ghost items={[{ key: "capabilities", label: t("trading.capabilities"), children: <ResultView value={capabilities} /> }]} /> : null}
   </FunctionPage>;

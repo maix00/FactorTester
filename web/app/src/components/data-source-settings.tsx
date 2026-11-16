@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from "react";
 import {Alert,Button,Checkbox,Drawer,Empty,Form,Input,Modal,Radio,Select,Space,Spin,Tag,Tooltip} from "antd";
 import {PlusOutlined,ReloadOutlined} from "@ant-design/icons";
 import {useTranslation} from "react-i18next";
-import {hasDataSourceBridge,type BrokerMode,type ClientBundleInstallation,type SourceConnection} from "../data-source-bridge.ts";
+import {hasDataSourceBridge,sourceCredentialPayload,type BrokerMode,type ClientBundleInstallation,type SourceConnection,type SourcePreset} from "../data-source-bridge.ts";
 import {buildTigerCredentials,tigerCredentialModes} from "../data-source-credentials.ts";
 import {useDataSources} from "./use-data-sources.ts";
 import {SettingsFields} from "./settings-fields.tsx";
@@ -11,6 +11,11 @@ import {TRDataTable} from "./data-table.tsx";
 export function DataSourceSettings():React.ReactElement {
  const {t}=useTranslation(),sources=useDataSources();const [editor,setEditor]=useState<SourceConnection|null|false>(false),[saving,setSaving]=useState(false),[busy,setBusy]=useState("");
  const [entry,setEntry]=useState("existing"),[form]=Form.useForm(),modes=Form.useWatch("modes",form)||[];
+ const provider=Form.useWatch("provider",form) as string|undefined;
+ const presets:SourcePreset[]=sources.snapshot?.presets ?? [{id:"tiger",name:"Tiger Brokers"}];
+ const preset=presets.find(item=>item.id===provider);
+ const allowedModes=preset?.account_modes ?? ["paper","live"];
+ const canImport=provider==="tiger"&&Boolean(sources.snapshot?.import_modes.length);
  const [products,setProducts]=useState<SourceConnection|null>(null);
  const existingModes=new Set<BrokerMode>(editor?editor.accounts.map(account=>account.mode):[]);
  const credentialRule={validator:async(_:unknown,value:unknown)=>{
@@ -23,11 +28,21 @@ export function DataSourceSettings():React.ReactElement {
   if(required&&!(typeof value==="string"&&value.trim()))throw new Error(t("dataSources.credentialsRequired"));
  }});
  if(!hasDataSourceBridge(window))return <></>;
- const open=(value:SourceConnection|null)=>{setEntry(value||!sources.snapshot?.import_modes.length?"manual":"existing");form.resetFields();form.setFieldsValue({provider:"tiger",name:value?.name||"Tiger Brokers",modes:value?.accounts.map(a=>a.mode)||["paper"]});setEditor(value);};
+ const open=(value:SourceConnection|null)=>{
+  const chosen=presets.find(item=>item.id===value?.provider)??presets[0];
+  if(!chosen)return;
+  setEntry(!value&&chosen.id==="tiger"&&sources.snapshot?.import_modes.length?"existing":"manual");
+  form.resetFields();form.setFieldsValue({provider:value?.provider??chosen.id,name:value?.name??chosen.name,
+    modes:value?.accounts.map(a=>a.mode)??[chosen.account_modes?.[0]??"paper"]});setEditor(value);
+ };
  const failure=(code:string)=>t(`dataSources.errors.${code}`,{defaultValue:t("dataSources.requestFailed")});
  const bundleFor=(accountID:string)=> (sources.snapshot?.bundle_installations||[]).find(item=>item.account_id===accountID);
  const save=async(values:Record<string,any>)=>{setSaving(true);try{
-  const credentials=buildTigerCredentials(values.modes as BrokerMode[],values,existingModes);
+  const chosen=presets.find(item=>item.id===values.provider);
+  if(!chosen)return;
+  const credentials=chosen.id==="tiger"
+    ?buildTigerCredentials(values.modes as BrokerMode[],values,existingModes)
+    :sourceCredentialPayload(chosen,values.modes,values.adapter_credentials??{});
   await sources.perform(entry==="existing"?"import_existing":"save",{name:values.name,provider:values.provider,modes:values.modes,...(editor?{id:editor.id}:{}),...(entry==="manual"?{credentials}:{})});
   form.resetFields();setEditor(false);
  }catch{}finally{setSaving(false);}};
@@ -48,15 +63,28 @@ export function DataSourceSettings():React.ReactElement {
   <Drawer open={editor!==false} onClose={()=>{if(!saving){setEditor(false);form.resetFields();}}} destroyOnHidden width="min(520px,100vw)" title={t(editor?"dataSources.edit":"dataSources.add")} extra={<Button type="primary" loading={saving} onClick={()=>form.submit()}>{t("dataSources.save")}</Button>}>
    {sources.error?<Alert type="error" message={failure(sources.error)}/>:null}
    <Form form={form} layout="vertical" onFinish={save} autoComplete="off" preserve={false}>
-    <Form.Item name="provider" label={t("dataSources.type")}><Select options={[{value:"tiger",label:"Tiger Brokers"}]}/></Form.Item>
+    <Form.Item name="provider" label={t("dataSources.type")} rules={[{required:true}]}><Select
+      disabled={Boolean(editor)} options={presets.map(item=>({value:item.id,label:item.name}))}
+      onChange={id=>{
+        const chosen=presets.find(item=>item.id===id);
+        setEntry("manual");
+        form.resetFields(["adapter_credentials","tiger_id","private_key","paper","live"]);
+        form.setFieldsValue({name:chosen?.name??"",modes:[chosen?.account_modes?.[0]??"paper"]});
+      }}/></Form.Item>
     <Form.Item name="name" label={t("dataSources.name")} rules={[{required:true,max:64}]}><Input/></Form.Item>
-    <Radio.Group value={entry} onChange={event=>setEntry(event.target.value)} options={[{value:"existing",label:t("dataSources.existing"),disabled:!sources.snapshot?.import_modes.length},{value:"manual",label:t("dataSources.manual")}]} />
-    <Form.Item name="modes" label={t("dataSources.accounts")} rules={[{required:true}]}><Checkbox.Group options={(["paper","live"] as BrokerMode[]).map(value=>({value,label:t(`dataSources.${value}`),disabled:entry==="existing"&&!sources.snapshot?.import_modes.includes(value)}))}/></Form.Item>
-    {entry==="manual"?<>
+    {canImport?<Radio.Group value={entry} onChange={event=>setEntry(event.target.value)} options={[{value:"existing",label:t("dataSources.existing")},{value:"manual",label:t("dataSources.manual")}]} />:null}
+    <Form.Item name="modes" label={t("dataSources.accounts")} rules={[{required:true}]}><Checkbox.Group options={allowedModes.map(value=>({value,label:t(`dataSources.${value}`),disabled:entry==="existing"&&!sources.snapshot?.import_modes.includes(value)}))}/></Form.Item>
+    {provider==="tiger"&&entry==="manual"?<>
      <Form.Item name="tiger_id" label={t("dataSources.developer")} rules={[credentialRule]}><Input.Password autoComplete="new-password" placeholder={editor?t("dataSources.keep"):undefined}/></Form.Item>
      <Form.Item name="private_key" label={t("dataSources.key")} rules={[credentialRule]}><Input.TextArea rows={4} spellCheck={false} autoComplete="off" placeholder={editor?t("dataSources.keep"):undefined}/></Form.Item>
      {modes.map((mode:BrokerMode)=><Form.Item key={mode} name={mode} label={t(`dataSources.${mode}Account`)} rules={[accountRule(mode)]}><Input.Password autoComplete="new-password" placeholder={editor?t("dataSources.keep"):undefined}/></Form.Item>)}
     </>:null}
+    {provider!=="tiger"?modes.flatMap((mode:BrokerMode)=>(preset?.credential_fields??[]).map(field=>
+      <Form.Item key={`${mode}:${field.id}`} name={["adapter_credentials",mode,field.id]}
+        label={`${t(`dataSources.${mode}`)} · ${field.label}`}>
+        {field.secret===false?<Input autoComplete="off"/>:<Input.Password autoComplete="new-password"/>}
+      </Form.Item>
+    )):null}
    </Form>
   </Drawer>
   {products?<DataSourceProducts source={products} installations={sources.snapshot?.bundle_installations||[]} perform={sources.perform} onClose={()=>setProducts(null)}/>:null}

@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useSyncExternalStore} from "react";
 import {useAuth} from "../auth.tsx";
-import {DataSourceBridge, dataSourceTransport, type SourceSnapshot} from "../data-source-bridge.ts";
+import {DataSourceBridge, SOURCE_BRIDGE_VERSION, dataSourceTransport, type SourceSnapshot} from "../data-source-bridge.ts";
 
 type State = {snapshot: SourceSnapshot | null; error: string; loading: boolean};
 const empty: State = {snapshot: null, error: "", loading: false};
@@ -45,7 +45,10 @@ function initialize(identity: string, force = false): Promise<void> {
   publish({...empty, loading: true});
   initializing = (async () => {
     try {
-      await current.request("capabilities");
+      const capabilities = await current.request("capabilities");
+      if (capabilities.schema_version !== SOURCE_BRIDGE_VERSION) {
+        throw new Error("source_bridge_version_unsupported");
+      }
       if (active !== generation) return;
       const value = await current.request("list");
       if (active !== generation) return;
