@@ -75,20 +75,16 @@ def precompute_factor_series(
             bar_subscription_params_json=bar_subscription_params_json,
             bar_input_streams_json=bar_input_streams_json,
         )
-        try:
-            replay = replay_catalog_batches(
-                pre_engine,
-                precompute_rows,
-                max_input_bars=precompute_bar_cap,
-                batch_minutes=batch_minutes,
-                query_memory_limit_bytes=memory_limit_bytes,
-                input_transport=input_transport,
-                max_batch_bars=max_batch_bars,
-                additional_catalogs=additional_catalogs,
-            )
-        except Exception:
-            runtime.ensure_success()
-            raise
+        replay = replay_catalog_batches(
+            pre_engine,
+            precompute_rows,
+            max_input_bars=precompute_bar_cap,
+            batch_minutes=batch_minutes,
+            query_memory_limit_bytes=memory_limit_bytes,
+            input_transport=input_transport,
+            max_batch_bars=max_batch_bars,
+            additional_catalogs=additional_catalogs,
+        )
         runtime.ensure_success()
         series = runtime.take_precomputed_series()
         return FactorPrecomputeResult(

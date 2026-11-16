@@ -458,6 +458,7 @@ def _run_strategy_family_run_spec(
                 max_total_bars=plan.get('max_input_bars'),
                 execution_plan=execution_plan,session_calendar=plan.get('session_calendar'),
                 execution_inputs=execution_inputs,execution_routes=execution_routes,
+                input_transport="shared" if os.environ.get("TR_DATA_IO_SOCKET_PATH") else "catalog",
                 term_curve_catalogs=term_curve_catalogs,
                 report_format='full' if report_outputs else 'none',
                 report_outputs=report_outputs,

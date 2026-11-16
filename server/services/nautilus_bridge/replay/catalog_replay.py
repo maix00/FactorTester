@@ -353,6 +353,7 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
         "source_sha256": str(receipt.get("source_sha256") or ""),
     } for _folder, _catalog, receipt, _instrument in rows)
     return {"bars": total, "settlements": settlement_count,
+            "input_transport": input_transport,
             "additional_events": additional_count,
             "additional_inputs": tuple({
                 "type_name": str(item["type_name"]),

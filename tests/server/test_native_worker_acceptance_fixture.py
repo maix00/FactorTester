@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
 from types import SimpleNamespace
 
 import pytest
@@ -23,9 +27,44 @@ from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_catalog_replay import _real_catalog
 
 
-@pytest.mark.parametrize("profile", ["baseline", "bar_volume", "settlement"])
+@dataclass
+class WorkerDataIO:
+    socket_path: Path
+    cache: object
+
+
+@pytest.fixture
+def worker_data_io(tmp_path):
+    from server.data_io.service import DataIOService
+    from traderesearch_data.shared_cache import CacheScope, SharedColumnarCache
+
+    with TemporaryDirectory(prefix="tr-worker-io-", dir="/tmp") as socket_root:
+        path = Path(socket_root) / "data.sock"
+        cache = SharedColumnarCache(
+            tmp_path / "shared-cache", CacheScope("server", "test", "platform", "local"),
+        )
+        service = DataIOService(socket_path=path, allowed_roots=[tmp_path], cache_factory=lambda: cache)
+        server = service.bind()
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield WorkerDataIO(path, cache)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+
+@pytest.mark.parametrize(("profile", "mode", "transport"), [
+    ("baseline", "precomputed", "catalog"),
+    ("bar_volume", "precomputed", "catalog"),
+    ("settlement", "precomputed", "socket"),
+    ("baseline", "incremental", "socket"),
+    ("baseline", "precomputed", "socket"),
+    ("baseline", "precomputed", "missing_socket"),
+])
 def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports(
-    tmp_path, monkeypatch, profile,
+    tmp_path, monkeypatch, request, profile, mode, transport,
 ):
     require_nautilus()
     path = tmp_path / "manifest.json"
@@ -60,6 +99,7 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     job_spec, plan, _, catalog_receipts, _, _ = build_strategy_job(args, "acceptance-unit")
     backtest = job_spec["run_spec"]["configuration"]["analyses"]["backtest"]
     settings = backtest["execution"]["nautilus_contract"]["settings"]
+    settings["factor_mode"] = mode
     settings["venues"][0]["native_config"]["liquidity_consumption"] = profile == "bar_volume"
     if settlement_inputs:
         from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
@@ -74,6 +114,15 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
     monkeypatch.delenv("FACTORTESTER_COUCHDB_URL", raising=False)
 
+    data_io = None
+    if transport == "socket":
+        data_io = request.getfixturevalue("worker_data_io")
+        monkeypatch.setenv("TR_DATA_IO_SOCKET_PATH", str(data_io.socket_path))
+    elif transport == "missing_socket":
+        with TemporaryDirectory(prefix="tr-worker-missing-", dir="/tmp") as root:
+            monkeypatch.setenv("TR_DATA_IO_SOCKET_PATH", str(Path(root) / "unserved.sock"))
+    else:
+        monkeypatch.delenv("TR_DATA_IO_SOCKET_PATH", raising=False)
     repository = JobRepository(tmp_path / "jobs.sqlite")
     record = repository.create(JobRecord(
         job_id="acceptance-unit", run_id="acceptance-unit", owner="alice",
@@ -92,11 +141,24 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     assert isinstance(message, DispatchMessage)
     result = DispatchWorker(repository).execute(message, NautilusJobExecutor())
     terminal = repository.require(record.job_id)
+    if transport == "missing_socket":
+        assert result["status"] == "failed", terminal.error
+        assert terminal.error["code"] == "nautilus_strategy_failed"
+        assert "No such file" in terminal.error["message"]
+        assert not repository.list_artifacts(job_id=record.job_id, owner=record.owner)
+        return
     assert result["status"] == "succeeded", terminal.error
     assert terminal.worker_pid == os.getpid()
     assert terminal.result_summary["bars"] == expected_bars
     assert terminal.result_summary["settlements"] == len(settlement_inputs)
     assert terminal.result_summary["factor_actors"] == 1
+    assert terminal.result_summary["input_transport"] == ("shared" if data_io else "catalog")
+    if mode == "precomputed":
+        assert terminal.result_summary["factor_precompute_replay"]["input_transport"] == (
+            "shared" if data_io else "catalog"
+        )
+    if data_io:
+        assert len(list(data_io.cache.root.glob("*.arrow"))) >= 2
     assert len(terminal.result_summary["market_inputs_sha256"]) == 64
     artifacts = {
         item["name"] for item in repository.list_artifacts(job_id=record.job_id, owner=record.owner)

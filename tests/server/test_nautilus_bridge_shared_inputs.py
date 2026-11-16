@@ -106,6 +106,7 @@ def test_actual_shared_replay_matches_catalog_engine(tmp_path, monkeypatch):
                         'kind':'cross_sectional_group','split_count':2,'group_index':1}}]))
             result = replay_catalog_batches(engine,rows,max_input_bars=16,batch_minutes=1,
                                             input_transport=transport)
+            assert result.pop("input_transport") == transport
             # Process high-water RSS accumulates across runs and is not a replay result.
             rss_high_water.append(result.pop("process_peak_rss_bytes"))
             runtime.ensure_success()
