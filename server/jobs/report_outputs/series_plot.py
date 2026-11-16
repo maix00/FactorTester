@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import math
 import re
 import textwrap
 from typing import Any
@@ -12,31 +11,19 @@ from matplotlib import dates as mdates
 from matplotlib import rc_context
 from matplotlib.backends.backend_svg import FigureCanvasSVG
 from matplotlib.figure import Figure
+from matplotlib.ticker import FuncFormatter
 
 from server.jobs.report_outputs.plot_format import (
     PLOT_RC,
     date_values,
     format_value,
     passive_svg,
-    value_formatter,
 )
 
 
-def render_series_svg(
-    title: str,
-    series: list[dict[str, Any]],
-    *,
-    value_kind: str = "number",
-    currency: str = "",
-    reference_value: float | None = None,
-    reference_label: str = "",
-) -> bytes:
+def render_ic_series_svg(series: list[dict[str, Any]]) -> bytes:
     with rc_context(PLOT_RC):
-        return _render_series_svg(
-            title, series, value_kind=value_kind, currency=currency,
-            reference_value=reference_value, reference_label=reference_label,
-        )
-
+        return _render_ic_series_svg(series)
 
 def render_holding_half_life_svg(
     title: str,
@@ -169,22 +156,14 @@ def render_holding_half_life_svg(
         return passive_svg(output.getvalue())
 
 
-def _render_series_svg(
-    title: str,
-    series: list[dict[str, Any]],
-    *,
-    value_kind: str,
-    currency: str,
-    reference_value: float | None,
-    reference_label: str,
-) -> bytes:
+def _render_ic_series_svg(series: list[dict[str, Any]]) -> bytes:
     values = [float(value) for item in series for value in item["values"]]
     if not values:
         return b""
     figure = Figure(figsize=(10.4, 5.2), dpi=100, layout="constrained")
     canvas = FigureCanvasSVG(figure)
     axis = figure.subplots()
-    axis.set_title(title, loc="left", fontsize=16, fontweight="semibold", pad=14)
+    axis.set_title("IC 序列", loc="left", fontsize=16, fontweight="semibold", pad=14)
     axis.set_facecolor("#ffffff")
     figure.patch.set_facecolor("#ffffff")
     axis.grid(axis="y", color="#e5e7eb", linewidth=0.8)
@@ -211,18 +190,9 @@ def _render_series_svg(
         locator = mdates.AutoDateLocator(minticks=4, maxticks=7)
         axis.xaxis.set_major_locator(locator)
         axis.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
-    axis.yaxis.set_major_formatter(value_formatter(value_kind, currency))
-    if value_kind == "number" and min(values) < 0 < max(values):
+    axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _position: format_value(value)))
+    if min(values) < 0 < max(values):
         axis.axhline(0.0, color="#9ca3af", linewidth=0.9, linestyle="--")
-    if reference_value is not None and min(values) <= reference_value <= max(values):
-        axis.axhline(reference_value, color="#6b7280", linewidth=1.0, linestyle="--")
-        label = reference_label or "参考值"
-        axis.annotate(
-            f"{label} {format_value(reference_value, value_kind, currency)}",
-            xy=(1.0, reference_value), xycoords=("axes fraction", "data"),
-            xytext=(-4, 5), textcoords="offset points", ha="right",
-            color="#4b5563", fontsize=9,
-        )
     axis.margins(x=0.01, y=0.08)
     if len(series) > 1:
         axis.legend(

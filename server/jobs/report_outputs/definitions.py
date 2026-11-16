@@ -9,98 +9,13 @@ from .factor_evaluation_definitions import (
     FACTOR_EVALUATION_OUTPUT_DEFINITIONS,
     HISTORICAL_FACTOR_OUTPUTS,
 )
-from .historical_backtest.declarations import BACKTEST_TABLE_DEFINITIONS, BACKTEST_TABLE_DESCRIPTIONS
+from .historical_backtest.declarations import (
+    BACKTEST_TABLE_DEFINITIONS,
+    BACKTEST_TABLE_DESCRIPTIONS,
+    HISTORICAL_BACKTEST_OUTPUTS,
+)
 from .ic_definitions import IC_OUTPUT_DEFINITIONS
 from .native_backtest import native_backtest_definitions
-
-_HISTORICAL_BACKTEST: dict[str, dict[str, Any]] = {
-    "equity_curve": {
-        "label": "净值曲线与回撤", "formats": ["svg", "json"],
-        "presentation": "chart", "viewer": "equity_curve",
-        "artifacts": ["equity_curve_report", "equity_curve_data", "equity_curve_receipt"],
-        "canonical_artifact": "equity_curve_data",
-        "rendition_artifacts": ["equity_curve_report"],
-        "receipt_artifact": "equity_curve_receipt",
-        "before_run": False, "after_run": False, "requires": ["result"],
-        "analyses": ["backtest"],
-        "result_surface": "time_series", "result_view": "equity",
-        "supplemental_bundle": "time_series", "result_order": 10,
-        "historical_only": True,
-    },
-    "returns_over_time": {
-        "label": "收益率随时间变化", "formats": ["svg", "json"],
-        "presentation": "chart", "viewer": "line_chart",
-        "artifacts": ["returns_over_time_report", "returns_over_time_data", "returns_over_time_receipt"],
-        "canonical_artifact": "returns_over_time_data",
-        "rendition_artifacts": ["returns_over_time_report"],
-        "receipt_artifact": "returns_over_time_receipt",
-        "before_run": False, "after_run": False, "requires": ["result"],
-        "analyses": ["backtest"],
-        "result_surface": "time_series", "result_view": "returns",
-        "supplemental_bundle": "time_series", "result_order": 20,
-    },
-    "metrics_over_time": {
-        "label": "指标随时间变化", "formats": ["svg", "json"],
-        "presentation": "chart", "viewer": "metrics_chart",
-        "artifacts": ["metrics_over_time_report", "metrics_over_time_data", "metrics_over_time_receipt"],
-        "canonical_artifact": "metrics_over_time_data",
-        "rendition_artifacts": ["metrics_over_time_report"],
-        "receipt_artifact": "metrics_over_time_receipt",
-        "before_run": False, "after_run": False,
-        "requires": ["result", "group_execution"], "analyses": ["backtest"],
-        "result_retention_mode": "full",
-        "result_surface": "time_series", "result_view": "metrics",
-        "supplemental_bundle": "time_series", "result_order": 30,
-    },
-    "fee_detail": {
-        "label": "手续费明细", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": ["fee_detail_csv", "fee_detail_data", "fee_detail_receipt"],
-        "canonical_artifact": "fee_detail_data",
-        "rendition_artifacts": ["fee_detail_csv"],
-        "receipt_artifact": "fee_detail_receipt",
-        "before_run": False, "after_run": False, "requires": ["order_audit"],
-        "analyses": ["backtest"],
-        "result_surface": "execution_account", "result_view": "fees",
-        "supplemental_bundle": "execution_account", "result_order": 60,
-    },
-    "margin_detail": {
-        "label": "保证金明细", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": ["margin_detail_csv", "margin_detail_data", "margin_detail_receipt"],
-        "canonical_artifact": "margin_detail_data",
-        "rendition_artifacts": ["margin_detail_csv"],
-        "receipt_artifact": "margin_detail_receipt",
-        "before_run": False, "after_run": False,
-        "requires": ["result", "group_execution"], "analyses": ["backtest"],
-        "result_retention_mode": "full",
-        "result_surface": "execution_account", "result_view": "margin",
-        "supplemental_bundle": "execution_account", "result_order": 50,
-    },
-    "ratio_detail": {
-        "label": "收益、手续费、保证金占比", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": ["ratio_detail_csv", "ratio_detail_data", "ratio_detail_receipt"],
-        "canonical_artifact": "ratio_detail_data",
-        "rendition_artifacts": ["ratio_detail_csv"],
-        "receipt_artifact": "ratio_detail_receipt",
-        "before_run": False, "after_run": False,
-        "requires": ["result", "group_execution", "order_audit"],
-        "analyses": ["backtest"],
-        "result_retention_mode": "full",
-        "result_surface": "return_analysis", "result_view": "cost_ratios",
-        "supplemental_bundle": "return_risk", "result_order": 10,
-    },
-    "group_research_detail": {
-        "label": "分组研究详情", "formats": ["json"],
-        "presentation": "detail", "viewer": "group_research_detail",
-        # Keep the wire declaration for frozen historical Jobs.
-        "artifacts": [],
-        "before_run": False, "after_run": False, "historical_only": True,
-        "requires": ["strategy_analysis_source"],
-        "analyses": ["backtest"],
-    },
-}
 
 # Each analysis opts in to its own output choices. Historical declarations
 # remain available to interpret and render previously frozen Job outputs.
@@ -110,7 +25,7 @@ _TEST_OUTPUTS = {
     "backtest": native_backtest_definitions(),
 }
 OUTPUT_DEFINITIONS = {
-    **_HISTORICAL_BACKTEST,
+    **HISTORICAL_BACKTEST_OUTPUTS,
     **BACKTEST_TABLE_DEFINITIONS,
     **HISTORICAL_FACTOR_OUTPUTS,
 }

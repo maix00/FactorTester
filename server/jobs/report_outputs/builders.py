@@ -41,7 +41,7 @@ from .series_overview import (
 )
 from .series_plot import (
     render_holding_half_life_svg,
-    render_series_svg,
+    render_ic_series_svg,
 )
 
 
@@ -105,7 +105,7 @@ def build_report_artifacts(
             if name in series_requests:
                 done(name)
     if "ic_series" in names:
-        output.extend(series_reports("ic_series", ic_series(result), "IC 序列"))
+        output.extend(ic_series_reports(result))
         done("ic_series")
     ic_builders = {
         "ic_statistics": lambda: ic_statistics_reports(result),
@@ -195,61 +195,23 @@ def _bar_row(label: str, product: str, bars: list[dict[str, Any]], field: str) -
         "最小": round(min(values), 6) if values else "",
         "最大": round(max(values), 6) if values else "",
     }
-def series_reports(name, series, title):
-    receipt = {"schema_version": 1, "artifact_kind": name,
-               "series": [{"label": item["label"], "points": len(item["values"])} for item in series]}
-    payload_series = series
-    if name == "equity_curve":
-        payload_series = []
-        for item in series:
-            peak = float("-inf")
-            historical_max = 0.0
-            current_drawdowns = []
-            historical_drawdowns = []
-            for value in item["values"]:
-                peak = max(peak, value)
-                current = value / peak - 1.0 if peak else 0.0
-                historical_max = min(historical_max, current)
-                current_drawdowns.append(round(current, 12))
-                historical_drawdowns.append(round(historical_max, 12))
-            payload_series.append({
-                **item,
-                "drawdown": current_drawdowns,
-                "max_drawdown": historical_drawdowns,
-            })
-        receipt["drawdown_definition"] = "current_value_relative_to_running_peak"
-        receipt["max_drawdown_definition"] = "historical_maximum_drawdown_through_each_point"
-    payload = {"schema_version": 1, "artifact_kind": name, "series": payload_series}
-    initial_value = (
-        series[0]["values"][0] if series and series[0].get("values") else None
-    ) if name == "equity_curve" else None
-    value_kind = {
-        "equity_curve": "currency",
-        "returns_over_time": "percent",
-        "ic_series": "number",
-    }.get(name, "number")
-    currency = str(
-        next((item.get("currency") for item in series if item.get("currency")), "")
-    )
-    display_series = _display_series(series)
+
+
+def ic_series_reports(result):
+    series = ic_series(result)
+    receipt = {
+        "schema_version": 1,
+        "artifact_kind": "ic_series",
+        "series": [{"label": item["label"], "points": len(item["values"])} for item in series],
+    }
+    payload = {"schema_version": 1, "artifact_kind": "ic_series", "series": series}
     return [
         GeneratedReport(
-            f"{name}_report",
-            render_series_svg(
-                title,
-                display_series,
-                value_kind=value_kind,
-                currency=currency,
-                reference_value=initial_value,
-                reference_label="初始金额" if initial_value is not None else "",
-            ),
-            "svg",
-            "image/svg+xml",
-            receipt,
+            "ic_series_report", render_ic_series_svg(_display_series(series)),
+            "svg", "image/svg+xml", receipt,
         ),
-        GeneratedReport(f"{name}_data", json_bytes(payload), "json", "application/json", receipt),
+        GeneratedReport("ic_series_data", json_bytes(payload), "json", "application/json", receipt),
     ]
-
 
 def _display_series(
     series: list[dict[str, Any]], *, maximum: int = 1200,
