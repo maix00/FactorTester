@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import date
 from types import SimpleNamespace
+
+import pytest
 
 from server.manager.services import execution_adjustments
 from traderesearch_data.execution import BarOffer, BundleInstallation
@@ -111,3 +114,46 @@ def test_manager_forwards_each_exact_ratio_ref_to_its_bound_node(monkeypatch):
     ]
     assert [item["rows"][0]["value"] for item in results] == ["100.25", "100.25"]
     assert [item["node_id"] for item in results] == ["node-a", "node-b"]
+
+def test_local_adjustment_column_never_substitutes_native_vwap(tmp_path, monkeypatch):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    import sources.LocalCNFutures as bundle
+    from sources.LocalCNFutures import nautilus_catalog
+
+    uid = "CFFEX|F|T|2403"
+    term, roller = tmp_path / "daily.parquet", tmp_path / "roller.parquet"
+    pq.write_table(pa.table({
+        "PRODUCT": ["T.CFE"], "CONTRACT_UID": [uid],
+        "TRADING_DAY": [date(2024, 1, 3)],
+        "VWAP": [102.0], "AUCTION_VWAP": [101.0],
+    }), term)
+    pq.write_table(pa.table({
+        "PRODUCT": ["T.CFE"], "CONTRACT_UID": [uid],
+        "STARTDATE": [date(2023, 12, 1)], "ENDDATE": [date(2024, 3, 8)],
+    }), roller)
+    monkeypatch.setattr(bundle, "TERM_STRUCTURE_PATH", term)
+    monkeypatch.setattr(bundle, "ROLLER_INFO_PATH", roller)
+    monkeypatch.setattr(nautilus_catalog, "_signal_selection", lambda _: {
+        "backing_product_name": "T.CFE",
+    })
+    offer = SimpleNamespace(product_ref=PRODUCT, member_id="daily")
+    options = {
+        "offer": offer, "contract_uids": [uid], "max_rows": 2,
+        "start_date": "2024-01-03", "end_date": "2024-01-03",
+    }
+    column_ref = {
+        "product_ref": PRODUCT, "member_id": "daily",
+        "source_column": "AUCTION_VWAP", "native_column": "VWAP",
+    }
+    explicit = nautilus_catalog.read_adjustment_inputs(column_ref=column_ref, **options)
+    native = nautilus_catalog.read_adjustment_inputs(
+        column_ref={"kind": "native_column", "column": "VWAP", "product_ref": PRODUCT},
+        **options,
+    )
+    assert explicit["rows"][0]["value"] == "101.0"
+    assert native["rows"][0]["value"] == "102.0"
+    with pytest.raises(ValueError, match="adjustment source column.*MISSING_AUCTION.*missing"):
+        nautilus_catalog.read_adjustment_inputs(
+            column_ref={**column_ref, "source_column": "MISSING_AUCTION"}, **options,
+        )

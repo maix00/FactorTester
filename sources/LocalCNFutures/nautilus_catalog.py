@@ -1301,6 +1301,23 @@ def read_adjustment_inputs(
     }
     selected_uids = set(contract_uids)
 
+    term = ds.dataset(TERM_STRUCTURE_PATH, format="parquet")
+    if native_column:
+        native_fields = {
+            "OPEN", "HIGH", "LOW", "CLOSE", "VWAP",
+            "SETTLEMENT_PRICE", "PRE_SETTLEMENT_PRICE",
+        }
+        column = column_ref.get("column")
+        if not isinstance(column, str) or column not in native_fields:
+            raise ValueError(f"LocalCNFutures has no native adjustment column {column!r}")
+    else:
+        # A Bundle column can have its own price semantics even when its
+        # presentation maps to a native column such as VWAP.
+        column = column_ref.get("source_column")
+    if not isinstance(column, str) or column not in term.schema.names:
+        raise ValueError(f"LocalCNFutures adjustment source column {column!r} is missing")
+    physical = column
+
     roller = ds.dataset(ROLLER_INFO_PATH, format="parquet")
     required = {"PRODUCT", "CONTRACT_UID", "STARTDATE", "ENDDATE"}
     if missing := required - set(roller.schema.names):
@@ -1335,26 +1352,6 @@ def read_adjustment_inputs(
             + ", ".join(missing_uids[:8])
         )
 
-    term = ds.dataset(TERM_STRUCTURE_PATH, format="parquet")
-    if native_column:
-        native_fields = {
-            "OPEN": "OPEN", "HIGH": "HIGH", "LOW": "LOW", "CLOSE": "CLOSE",
-            "VWAP": "VWAP", "SETTLEMENT_PRICE": "SETTLEMENT_PRICE",
-            "PRE_SETTLEMENT_PRICE": "PRE_SETTLEMENT_PRICE",
-        }
-        physical = native_fields.get(str(column_ref.get("column") or ""), "")
-        if physical not in term.schema.names:
-            physical = ""
-    else:
-        physical = str(column_ref.get("source_column") or "")
-        if physical not in term.schema.names:
-            fallback = str(column_ref.get("native_column") or "")
-            physical = fallback if fallback in term.schema.names else ""
-    if not physical:
-        raise ValueError(
-            f"LocalCNFutures has no listed-contract daily data for "
-            f"Bundle column {column_ref.get('column_key')!r}"
-        )
     term_required = {"PRODUCT", "TRADING_DAY", "CONTRACT_UID", physical}
     if missing := term_required - set(term.schema.names):
         raise ValueError(f"term structure lacks adjustment fields: {sorted(missing)}")
