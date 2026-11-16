@@ -461,6 +461,7 @@ def _run_strategy_family_run_spec(
                 term_curve_catalogs=term_curve_catalogs,
                 report_format='full' if report_outputs else 'none',
                 report_outputs=report_outputs,
+                expected_market_inputs_sha256=job_spec.get("_expected_native_market_inputs_sha256"),
                 evaluation_split_date=report_analysis.get('evaluation_split_date'))
     if settlement_pins is not None:
         common["settlement_pins"] = settlement_pins

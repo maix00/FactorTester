@@ -95,6 +95,7 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     assert terminal.result_summary["bars"] == expected_bars
     assert terminal.result_summary["settlements"] == len(settlement_inputs)
     assert terminal.result_summary["factor_actors"] == 1
+    assert len(terminal.result_summary["market_inputs_sha256"]) == 64
     artifacts = {
         item["name"] for item in repository.list_artifacts(job_id=record.job_id, owner=record.owner)
     }
@@ -102,3 +103,13 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         "tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv",
         "nautilus_receipt.json",
     }
+
+def test_market_inputs_digest_survives_result_projection():
+    from server.jobs.result_projection import _bounded_summary
+
+    digest = "b" * 64
+    summary = _bounded_summary(
+        {"other": "x" * 150, "market_inputs_sha256": digest}, max_bytes=225,
+    )
+    assert summary["summary_truncated"]
+    assert summary["market_inputs_sha256"] == digest

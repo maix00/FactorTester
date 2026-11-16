@@ -188,6 +188,8 @@ def main() -> None:
                 raise AssertionError("trades changed between replay modes")
             results = {mode: replay["result"] for mode, replay in replays.items()}
             result = results["precomputed"]
+            if result["market_inputs_sha256"] != results["incremental"]["market_inputs_sha256"]:
+                raise AssertionError("market inputs changed between replay modes")
 
             signal_ids = {ref.instrument_id for ref in typed.signal_refs}
             execution_ids = {

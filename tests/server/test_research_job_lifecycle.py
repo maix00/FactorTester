@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+from pathlib import Path
 
 import pytest
 from flask import Flask
@@ -2129,6 +2130,45 @@ def test_nautilus_retry_after_cancellation_waits_for_approval_and_dispatches(
     completed = repository.require(retried.job_id, owner="alice")
     assert completed.result_summary["bars"] == 8
     assert completed.approved_at is not None
+    digest = completed.result_summary["market_inputs_sha256"]
+    assert len(digest) == 64
+
+    catalog = next(iter(plan["catalog_inputs"].values()))
+    receipt_path = Path(catalog["catalog_dir"]) / "factor_tester_catalog_receipt.json"
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    receipt["source_path"] = "/unstaged/provider/location"
+    receipt["elapsed_ms"] += 25
+    receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+    unchanged = client.post(f"/api/jobs/{completed.job_id}/retry", base_url=server_url)
+    assert unchanged.status_code == 202
+    unchanged_job = repository.require(unchanged.get_json()["job_id"], owner="alice")
+    assert unchanged_job.status is JobStatus.QUEUED
+    assert unchanged_job.job_spec["_expected_native_market_inputs_sha256"] == digest
+    message = outbox.get((unchanged_job.job_id, unchanged_job.attempt)).message
+    assert DispatchWorker(repository).execute(message, NautilusJobExecutor())["status"] == "succeeded"
+
+    # A linked attempt must fail before writing reports if the provider's
+    # receipt declares a different source revision.
+    receipt["source_sha256"] = "a" * 64
+    receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+    changed = client.post(f"/api/jobs/{unchanged_job.job_id}/retry", base_url=server_url)
+    assert changed.status_code == 202
+    changed_job = repository.require(changed.get_json()["job_id"], owner="alice")
+    assert changed_job.job_spec["_expected_native_market_inputs_sha256"] == digest
+    assert changed_job.status is JobStatus.AWAITING_CONFIRMATION
+    assert client.post(
+        f"/api/jobs/{changed_job.job_id}/approve", base_url=server_url,
+    ).status_code == 200
+    message = outbox.get((changed_job.job_id, changed_job.attempt)).message
+    assert DispatchWorker(repository).execute(message, NautilusJobExecutor())["status"] == "failed"
+    failed = repository.require(changed_job.job_id, owner="alice")
+    assert "native market inputs differ" in failed.error["message"]
+    assert not repository.list_artifacts(job_id=failed.job_id, owner=failed.owner)
+    response = client.post(f"/api/jobs/{failed.job_id}/retry", base_url=server_url)
+    assert response.status_code == 202
+    pending = repository.require(response.get_json()["job_id"], owner="alice")
+    assert pending.job_spec["_expected_native_market_inputs_sha256"] == digest
+
 
 
 def test_ic_retry_keeps_previous_roll_input_hashes(client):

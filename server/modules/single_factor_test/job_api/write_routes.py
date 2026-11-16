@@ -325,6 +325,8 @@ def retry_test_job(job_id: str):
         job_spec["_expected_ic_adjustment_input_hashes"] = deepcopy(
             old.result_summary["continuous_adjustment_input_hashes"]
         )
+    if old.kind == "backtest" and (market_digest := (old.result_summary or {}).get("market_inputs_sha256")):
+        job_spec["_expected_native_market_inputs_sha256"] = market_digest
     run_spec = job_spec.get("run_spec") if isinstance(job_spec, dict) else {}
     factor_policy = (
         run_spec.get("factor_source_policy")

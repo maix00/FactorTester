@@ -16,6 +16,7 @@ from server.services.nautilus_bridge.reports import (
 )
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup, ThresholdState
 from .budgets import MAX_PRECOMPUTED_FACTOR_BYTES, catalog_query_memory_budget
+from .input_identity import market_input_digest
 from . import family_policy
 from . import factor_planning
 
@@ -27,7 +28,8 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     term_curve_events=(),term_curve_catalogs=(),adjustment_ratio_overrides=None,
     adjustment_input_metrics=None,query_memory_limit_bytes=None,input_transport="catalog",
     max_batch_bars=250_000,report_format=None,bypass_engine_logging=False,
-    evaluation_split_date=None, report_outputs=frozenset(), settlement_pins=None):
+    evaluation_split_date=None, report_outputs=frozenset(), settlement_pins=None,
+    expected_market_inputs_sha256=None):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
     if report_format is None:
         report_format = "full" if report_outputs else "none"
@@ -142,7 +144,8 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         consumer["quantity_rounding_policy"] = strategy['family'].quantity_rounding_policy
         consumers.append(consumer)
     opened={product:_load_input(item) for product,item in inputs.items()}
-    physical_inputs = inputs if execution_inputs is None else execution_inputs
+    execution_routes = tuple(execution_routes)
+    execution_opened = opened
     if execution_inputs is not None:
         used_products = {
             str(product) for strategy_scope in scopes.values()
@@ -164,13 +167,10 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         used_catalog_keys = {
             str(route["execution_catalog_key"]) for route in execution_routes
         }
-        physical_inputs = {
-            key: value for key, value in execution_inputs.items()
+        execution_opened = {
+            key: _load_input(item) for key, item in execution_inputs.items()
             if str(key) in used_catalog_keys
         }
-    execution_opened = {
-        key: _load_input(item) for key, item in physical_inputs.items()
-    }
     engine_opened = {}
     for row in (*opened.values(), *execution_opened.values()):
         folder, _catalog, receipt, instrument = row
@@ -359,6 +359,17 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         opened, spec, execution_opened, execution_routes,
         adjustment_ratio_overrides=adjustment_ratio_overrides,
     )
+    market_inputs_sha256 = market_input_digest(
+        opened, execution_opened, execution_routes, route_provenance, additional_catalogs,
+        bar_types=signal_bar_types, subscription_params=bar_subscription_params_json,
+        field_streams=bar_input_streams_json,
+    )
+    if (
+        expected_market_inputs_sha256 is not None
+        and expected_market_inputs_sha256 != market_inputs_sha256
+    ):
+        raise ValueError("native market inputs differ from the previous Job attempt")
+
     def build_engine():
         if execution_plan is not None:
             result, result_venue = family_policy._build_strategy_family_engine(
@@ -491,7 +502,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                     for identity, outputs in public_strategy_slots.items()
                 },
             }
-        return dict(factor_layout=factor_layout,warmup=warmup,latest_outputs=latest,engine='nautilus_trader',products=sorted(map(str,products)),**replay,slices=runtime.slice_count,
+        return dict(market_inputs_sha256=market_inputs_sha256,factor_layout=factor_layout,warmup=warmup,latest_outputs=latest,engine='nautilus_trader',products=sorted(map(str,products)),**replay,slices=runtime.slice_count,
             factor_plan_nodes=runtime.node_count,factor_actors=1,strategy_publications=runtime.consumer_counts,
             python_factor_bar_callbacks=0,rank_passes=runtime.rank_passes,
             factor_mode=factor_mode,factor_precompute_passes=precomputed.passes,
