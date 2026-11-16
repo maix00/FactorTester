@@ -125,7 +125,6 @@ def test_comparison_accepts_actual_serialized_event_execution() -> None:
             }
             for owner in owners
         },
-        evaluation_split=None,
     )
     assert len(formal_group_statistics({"serialized_execution": serialized})["groups"]) == 2
     comparison = compare_quantile_portfolio_statistics(

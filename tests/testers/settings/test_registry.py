@@ -27,6 +27,8 @@ def test_group_run_configuration_fields_are_owned_by_the_run_spec() -> None:
     assert application.application == "group_test"
     assert application.settings["factor_mode"].default == "precomputed"
     assert application.settings["warmup_mode"].default == "auto"
+    split = application.settings["evaluation_split"]
+    assert split.default is None and "UTC" in split.help_text
     assert application.settings["venues"].serialization["kind"] == "nautilus_venue_configs"
     assert "engine_mode" not in application.settings
     assert "strategy_editor" not in application.manifest()

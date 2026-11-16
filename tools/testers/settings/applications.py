@@ -191,7 +191,6 @@ def register_run_window_base(
     *,
     tab: str = "time",
     scope_policy: ScopePolicy = ScopePolicy.LOCAL_ONLY,
-    include_evaluation_split: bool = True,
 ) -> None:
     tab_kwargs = {
         "tab_label": "时间范围",
@@ -250,13 +249,13 @@ def register_run_window_base(
         serialization={"display_order": 60},
         **tab_kwargs,
     ))
-    if include_evaluation_split:
-        app.register_setting(SettingDefinition(
-            "evaluation_split", "样本切分", tab, "date", None, scope_policy,
-            module="run_window", chip_template="样本切分: {value}",
-            serialization={"display_order": 70},
-            **tab_kwargs,
-        ))
+    app.register_setting(SettingDefinition(
+        "evaluation_split", "样本切分", tab, "date", None, scope_policy,
+        module="run_window", chip_template="样本切分: {value}",
+        help_text="按 UTC 日收益切分，所选日期计入样本内。",
+        serialization={"display_order": 70},
+        **tab_kwargs,
+    ))
 
 
 # ── 分类(Category)：与 factor / product_path 同构的三元组，驱动 by_group IC ──────
@@ -384,7 +383,7 @@ def nautilus_configuration_settings() -> ApplicationSettings:
         SettingModule("nautilus_execution", "Nautilus 执行配置", "execution", 50),
     ):
         app.register_module(module)
-    register_run_window_base(app, include_evaluation_split=False)
+    register_run_window_base(app)
     register_factor_execution_base(app, default_mode="precomputed")
     register_market_data_base(app, include_price_type=False)
     for key, label, editor, default, options in (

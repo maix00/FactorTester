@@ -167,7 +167,6 @@ def serialize_event_execution(
     execution: dict[str, Any],
     *,
     settings_by_group: dict[str, dict[str, Any]],
-    evaluation_split: str | None,
     registry: Any | None = None,
     group_result: Any = None,
     include_execution_trace_checksums: bool = True,
@@ -179,7 +178,6 @@ def serialize_event_execution(
     diagnostics = engine_result.get("strategy_diagnostics") or {}
     groups = []
     metrics = {}
-    metrics_by_segment = {}
     comparison_strategies = []
     display_name_counts = Counter(
         str(
@@ -226,8 +224,6 @@ def serialize_event_execution(
             else strategy_id
         )
         settings = settings_by_group[strategy_id]
-        strategy_split = settings.get("evaluation_split", evaluation_split)
-        split = pd.Timestamp(strategy_split) if strategy_split else None
         configuration_id = str(
             owner.get("strategy_configuration_id")
             or strategy_configuration_id(owner, settings)
@@ -308,25 +304,6 @@ def serialize_event_execution(
             index_like=index,
             avg_turnover=turnover["average"],
         )
-        if split is not None:
-            comparable_split = split
-            if index.tz is not None and split.tzinfo is None:
-                comparable_split = split.tz_localize(index.tz)
-            elif index.tz is None and split.tzinfo is not None:
-                comparable_split = split.tz_localize(None)
-            in_sample = returns[index <= comparable_split]
-            out_of_sample = returns[index > comparable_split]
-            metrics_by_segment[metrics_key] = {
-                "in_sample": _compute_return_metrics(
-                    in_sample.to_numpy(),
-                    index_like=in_sample.index,
-                ),
-                "out_of_sample": _compute_return_metrics(
-                    out_of_sample.to_numpy(),
-                    index_like=out_of_sample.index,
-                ),
-                "full": metrics[metrics_key],
-            }
     initial_values = [
         float(value.get("initial_value") or 0.0)
         for value in portfolios.values()
@@ -347,7 +324,6 @@ def serialize_event_execution(
     return {
         "groups": groups,
         "metrics": metrics,
-        "metrics_by_segment": metrics_by_segment,
         "initial_capital": initial_values[0] if initial_values else None,
         "base_currency": "CNY",
         "market_rule_approximation_count": approximation_count,

@@ -54,7 +54,6 @@ def test_serialize_event_execution_accepts_orderflow_trace_list():
                 "position_policy": "rebalance_to_target",
             },
         },
-        evaluation_split=None,
     )
 
     strategy = serialized["engine_result"]["comparison"]["strategies"][0]
@@ -67,23 +66,6 @@ def test_serialize_event_execution_accepts_orderflow_trace_list():
     assert "key" not in serialized["groups"][0]
     assert "name" not in serialized["groups"][0]
 
-    segmented = serialize_event_execution(
-        execution,
-        settings_by_group={
-            "g1": {
-                "allocation_policy": "equal_notional",
-                "rebalance_trigger": "on_factor_signal",
-                "position_policy": "rebalance_to_target",
-                "evaluation_split": "2026-01-01T09:01:00+08:00",
-            },
-        },
-        evaluation_split=None,
-    )
-    assert serialized["metrics_by_segment"] == {}
-    assert set(segmented["metrics_by_segment"]["A1"]) == {
-        "in_sample", "out_of_sample", "full",
-    }
-    assert segmented["metrics_by_segment"]["A1"]["full"] == segmented["metrics"]["A1"]
 
 def test_serialize_event_execution_reports_event_notional_turnover():
     execution = {
@@ -122,7 +104,6 @@ def test_serialize_event_execution_reports_event_notional_turnover():
             "rebalance_trigger": "on_factor_signal",
             "position_policy": "rebalance_to_target",
         }},
-        evaluation_split=None,
     )
     assert serialized["metrics"]["A1"]["Avg Turnover"] == 1.0
     assert serialized["groups"][0]["turnover_source"] == "event_notional_curve"
@@ -160,7 +141,6 @@ def test_serialize_event_execution_prefers_fill_audit_turnover():
             "rebalance_trigger": "on_factor_signal",
             "position_policy": "rebalance_to_target",
         }},
-        evaluation_split=None,
     )
     assert serialized["metrics"]["A1"]["Avg Turnover"] == 0.25
     assert serialized["groups"][0]["turnover_source"] == "fill_audit"
@@ -198,7 +178,6 @@ def test_serialize_event_execution_can_omit_summary_trace_checksum():
             "rebalance_trigger": "on_factor_signal",
             "position_policy": "rebalance_to_target",
         }},
-        evaluation_split=None,
         include_execution_trace_checksums=False,
     )
     strategy = serialized["engine_result"]["comparison"]["strategies"][0]
@@ -251,7 +230,6 @@ def test_serialize_event_execution_keeps_duplicate_display_metrics_distinct():
             },
         },
         settings_by_group=settings,
-        evaluation_split=None,
     )
 
     assert set(serialized["metrics"]) == {"factor-a-a1", "factor-b-a1"}

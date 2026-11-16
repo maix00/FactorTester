@@ -301,6 +301,12 @@ EXACT_PATH_TESTS = {
         "tests/server/test_grouped_research_package.py",
         "tests/server/test_nautilus_bridge_reports.py",
     ),
+    "server/jobs/report_outputs/grouped_research/projection.py": (
+        "tests/server/report_outputs/test_event_execution_projection.py",
+        "tests/server/test_nautilus_bridge_reports.py",
+        "tests/server/test_nautilus_catalog_replay.py",
+        "tests/factors/test_quantile_portfolio_statistics.py",
+    ),
     "server/services/nautilus_bridge/job_executor.py": (
         "tests/server/test_nautilus_job_executor.py",
     ),
