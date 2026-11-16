@@ -1139,12 +1139,12 @@ def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
             }},
         }
         plan = {
-            "strategy": {
+            "strategy_families": [{
                 "strategy_id": "strategy:treasuries",
                 "kind": "threshold",
                 "parameters": {"entry_threshold": 1, "exit_threshold": 0},
                 "factor_roles": {"signal": {"ref": factor_ref}},
-            },
+            }],
             "catalog_inputs": {"T": {
                 "catalog_dir": str(source.catalog_dir),
                 "contract_uid": source.expected_contract_uid,

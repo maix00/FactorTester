@@ -185,9 +185,6 @@ def _run_strategy_family_run_spec(
     )
 
     templates=plan.get('strategy_families')
-    if templates is None:
-        # Read earlier frozen, singleton plans by their original shape.
-        templates = [plan.get('strategy')]
     if not isinstance(templates,list) or not templates or any(not isinstance(x,dict) for x in templates):
         raise ValueError('strategy plan is missing')
     shared=((job_spec.get('run_spec') or {}).get('configuration') or {}).get('shared') or {}

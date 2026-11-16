@@ -397,7 +397,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
             "analyses": {"backtest": {"execution": {"nautilus_contract": {"settings": _strategy_frozen_settings()}}}}}},
     }
     plan = {
-        "strategy": {
+        "strategy_families": [{
             "kind": "cross_sectional_group",
             "parameters": {
                 "split_count": 2, "group_index": 1,
@@ -408,7 +408,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
                 "signal": {"ref": "factor:v2:" + "a" * 43},
                 "screen": {"ref": "factor:v2:" + "c" * 43},
             },
-        },
+        }],
         "catalog_inputs": {
             "T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"},
         },
@@ -463,7 +463,7 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
         }}}}},
     }
     plan = {
-        "strategy": {
+        "strategy_families": [{
             "kind": "threshold",
             "parameters": {
                 "threshold_mode": "cross_section_quantile",
@@ -473,7 +473,7 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
             "factor_roles": {
                 role: {"ref": ref} for role, ref in refs.items()
             },
-        },
+        }],
         "catalog_inputs": {
             "T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"},
         },
@@ -516,11 +516,11 @@ def test_run_spec_requires_explicit_signal_role(monkeypatch, tmp_path, kind, rol
             }}}}},
     }
     plan = {
-        "strategy": {
+        "strategy_families": [{
             "kind": kind,
             "parameters": parameters,
             "factor_roles": {role: {"ref": ref}},
-        },
+        }],
         "catalog_inputs": {
             "T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"},
         },
@@ -568,10 +568,10 @@ def test_strategy_family_compiles_run_spec_execution_plan(
     if requested is not None:
         job_spec["run_spec"]["output_requests"] = requested
     plan = {
-        "strategy": {
+        "strategy_families": [{
             "kind": "threshold", "parameters": {"entry_threshold": 1, "exit_threshold": 0},
             "factor_roles": {"signal": {"ref": "factor:v2:" + "a" * 43}},
-        },
+        }],
         "catalog_inputs": {"T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"}},
         "max_input_bars": 8,
     }
@@ -612,8 +612,8 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
     }}}
     source_binding = {"target": {"manager_id": "manager-a", "node_id": "node-a"}, "inputs": []}
     plan = {
-        "strategy": {"kind": "threshold", "parameters": {},
-                     "factor_roles": {"signal": {"ref": "factor:v2:" + "a" * 43}}},
+        "strategy_families": [{"kind": "threshold", "parameters": {},
+                     "factor_roles": {"signal": {"ref": "factor:v2:" + "a" * 43}}}],
         "source_adapter": {"member_key": "source", "frequency": "MIN1"},
         "run_window": {"start": settings["start_utc"], "end": settings["end_utc"]},
         "catalog_staging": [{"paths": ["CFFEX|F|T|2403"]}],
@@ -663,8 +663,8 @@ def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_p
         "analyses": {"backtest": {"execution": {"nautilus_contract": {"settings": settings}}}},
     }}}
     plan = {
-        "strategy": {"kind": "threshold", "parameters": {},
-                     "factor_roles": {"signal": {"ref": "factor:v2:" + "a" * 43}}},
+        "strategy_families": [{"kind": "threshold", "parameters": {},
+                     "factor_roles": {"signal": {"ref": "factor:v2:" + "a" * 43}}}],
         "source_adapter": {"member_key": "source", "frequency": "MIN1"},
         "run_window": {"start": "2023-11-01T00:00:00Z", "end": settings["end_utc"]},
         "catalog_staging": [{"paths": ["CFFEX|F|T|2403"]}],

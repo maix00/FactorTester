@@ -4,6 +4,8 @@ import hashlib
 import json
 from types import SimpleNamespace
 
+import pytest
+
 
 from server.jobs.artifacts import resolve_artifact_path
 from server.jobs.assurance import canonical_hash
@@ -61,10 +63,13 @@ def test_queued_job_runs_through_nautilus_executor_adapter(tmp_path):
     assert repository.progress(record.job_id, 1)["percent"] == 100.0
 
 
-def test_real_strategy_replay_runs_through_dispatch_worker(tmp_path, monkeypatch):
+@pytest.mark.parametrize("historical_singleton", [False, True])
+def test_real_strategy_replay_runs_through_dispatch_worker(tmp_path, monkeypatch, historical_singleton):
     from tests.nautilus_strategy_job_fixture import strategy_job_inputs
 
     job_spec, plan = strategy_job_inputs(tmp_path, monkeypatch)
+    if historical_singleton:
+        plan["strategy"], = plan.pop("strategy_families")
     run_spec = job_spec["run_spec"]
     repository = JobRepository(tmp_path / "jobs.db")
     record = JobRecord(
@@ -88,6 +93,7 @@ def test_real_strategy_replay_runs_through_dispatch_worker(tmp_path, monkeypatch
     terminal = repository.require(record.job_id)
     assert result["status"] == "succeeded", terminal.error
     assert terminal.status is JobStatus.SUCCEEDED
+    assert terminal.execution_plan == plan
     assert terminal.result_summary["bars"] == 8
     assert terminal.result_summary["orders"] > 0
     assert "reports_dir" not in terminal.result_summary

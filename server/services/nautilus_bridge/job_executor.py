@@ -115,6 +115,10 @@ class _StrategyRunner:
 
         frozen_plan = self.record.execution_plan or {}
         plan = {**frozen_plan, **(frozen_plan.get("resolved") or {})}
+        if "strategy_families" not in plan and isinstance(plan.get("strategy"), dict):
+            # Adapt earlier native Job snapshots after dispatch hash validation.
+            # All current replay inputs use the same strategy family list.
+            plan["strategy_families"] = [plan.pop("strategy")]
         binding = self.record.job_spec.get("execution_binding") or {}
         if binding.get("inputs"):
             # Older node descriptors could persist a raw catalog mapping.

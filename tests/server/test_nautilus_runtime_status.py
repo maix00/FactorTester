@@ -25,7 +25,7 @@ def test_strategy_family_fails_fast_without_runtime(monkeypatch):
     )
     try:
         strategy_run_spec.run_strategy_family_run_spec(
-            job_spec={}, plan={"strategy": {"kind": "threshold", "parameters": {}}},
+            job_spec={}, plan={"strategy_families": [{"kind": "threshold", "parameters": {}}]},
             output_dir=__import__("pathlib").Path("."),
         )
     except ValueError as exc:
