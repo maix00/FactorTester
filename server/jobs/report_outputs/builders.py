@@ -56,7 +56,9 @@ def build_report_artifacts(
 ):
     result = result if isinstance(result, dict) else {}
     source = source if isinstance(source, dict) else {}
-    names = list(dict.fromkeys(str(item) for item in requested)) or ["equity_curve"]
+    names = list(dict.fromkeys(str(item) for item in requested))
+    if not names:
+        return []
     dataset = ReportDataset(result, source)
     completed: set[str] = set()
 
@@ -149,32 +151,22 @@ def build_report_artifacts(
     if "ic_series" in names:
         output.extend(series_reports("ic_series", ic_series(result), "IC 序列"))
         done("ic_series")
-    if "ic_statistics" in names:
-        output.extend(ic_statistics_reports(result, job_id=job_id))
-        done("ic_statistics")
-    elif "ic_statistics_summary" in names:
-        output.extend(ic_statistics_summary_reports(result, job_id=job_id))
-        done("ic_statistics_summary")
-    elif "ic_quantile_portfolio_statistics" in names:
-        output.extend(ic_quantile_portfolio_statistics_reports(result, job_id=job_id))
-        done("ic_quantile_portfolio_statistics")
-    if "ic_resample_stability" in names and "ic_statistics" not in names:
-        output.extend(ic_resample_stability_reports(result))
-        done("ic_resample_stability")
-    if "ic_autocorrelation" in names and "ic_statistics" not in names:
-        output.extend(ic_autocorrelation_reports(result))
-        done("ic_autocorrelation")
-    if "ic_rolling_stability" in names or "ic_statistics" in names:
-        output.extend(ic_rolling_stability_reports(result, job_id=job_id))
-        if "ic_rolling_stability" in names:
-            done("ic_rolling_stability")
-    if "ic_period_diagnostics" in names or "ic_statistics" in names:
-        output.extend(ic_period_diagnostics_reports(result, job_id=job_id))
-        if "ic_period_diagnostics" in names:
-            done("ic_period_diagnostics")
-    if "ic_holding_half_life" in names:
-        output.extend(ic_holding_half_life_plot(result))
-        done("ic_holding_half_life")
+    ic_builders = {
+        "ic_statistics": lambda: ic_statistics_reports(result),
+        "ic_statistics_summary": lambda: ic_statistics_summary_reports(
+            result, job_id=job_id, include_raw_link="ic_statistics" in names,
+        ),
+        "ic_quantile_portfolio_statistics": lambda: ic_quantile_portfolio_statistics_reports(result),
+        "ic_resample_stability": lambda: ic_resample_stability_reports(result),
+        "ic_autocorrelation": lambda: ic_autocorrelation_reports(result),
+        "ic_rolling_stability": lambda: ic_rolling_stability_reports(result, job_id=job_id),
+        "ic_period_diagnostics": lambda: ic_period_diagnostics_reports(result, job_id=job_id),
+        "ic_holding_half_life": lambda: ic_holding_half_life_plot(result),
+    }
+    for name in names:
+        if build := ic_builders.get(name):
+            output.extend(build())
+            done(name)
     for name in names:
         if name not in completed:
             done(name)
@@ -437,7 +429,7 @@ def _first_present(rows: list[dict[str, Any]], key: str) -> Any:
 
 
 def ic_statistics_summary_rows(
-    result: dict[str, Any], *, job_id: str | None = None,
+    result: dict[str, Any], *, job_id: str | None = None, include_raw_link: bool = False,
 ) -> list[dict[str, Any]]:
     """Project the full IC diagnostics into the single report-facing table.
 
@@ -450,7 +442,7 @@ def ic_statistics_summary_rows(
     """
     rows: list[dict[str, Any]] = []
     job_ref = f"job:{job_id}" if job_id else ""
-    raw_ref = f"job-artifact:{job_id}:ic_statistics_data" if job_id else ""
+    raw_ref = f"job-artifact:{job_id}:ic_statistics_data" if job_id and include_raw_link else ""
     factor_metadata: dict[tuple[str, str], dict[str, Any]] = {}
     for factor in result.get("factors") or ():
         if not isinstance(factor, dict):
@@ -538,21 +530,20 @@ def ic_statistics_summary_rows(
                     kind="artifact", target_ref=raw_ref,
                     label="原始 IC 统计 artifact",
                 )
-                if raw_ref else ""
+                if raw_ref else _summary_link(kind="job", target_ref=job_ref, label=f"Job {job_id}")
+                if job_ref else ""
             ),
         }
         rows.append(row)
     return rows
 
 
-def ic_statistics_summary_reports(result, *, job_id=None):
+def ic_statistics_summary_reports(result, *, job_id=None, include_raw_link=False):
     """Build the one curated report-table artifact for IC statistics."""
-    rows = ic_statistics_summary_rows(result, job_id=job_id)
+    rows = ic_statistics_summary_rows(result, job_id=job_id, include_raw_link=include_raw_link)
     payload_extra = {
         "artifact_role": "report_table",
-        "source_artifacts": [
-            "ic_statistics_csv", "ic_statistics_data",
-        ],
+        "source_artifacts": ["ic_statistics_csv", "ic_statistics_data"] if include_raw_link else [],
         "column_semantics": {
             "factor": "factor identity link",
             "experiment": "Job identity link",
@@ -574,7 +565,7 @@ def ic_statistics_summary_reports(result, *, job_id=None):
             "ic_series_acf1_primary": "lag-one IC-series autocorrelation at the primary horizon",
             "forward_ic_half_life_status": "forward-horizon half-life fit status",
             "forward_ic_half_life_exponential_seconds": "estimated forward-horizon IC half-life in seconds",
-            "source": "link to the complete raw IC statistics artifact",
+            "source": "link to the raw IC statistics artifact when selected, otherwise to the Job",
         },
         "aggregation": {
             "row_key": ["factor_ref", "factor_alias", "ic_method", "entry_delay_bars"],
@@ -593,11 +584,11 @@ def ic_statistics_summary_reports(result, *, job_id=None):
     )
 
 
-def ic_statistics_reports(result, *, job_id=None):
-    """Build full IC diagnostics plus the single curated report table."""
+def ic_statistics_reports(result):
+    """Build the raw IC diagnostics table."""
 
     full_rows = ic_statistics_rows(result)
-    reports = table_reports(
+    return table_reports(
         "ic_statistics",
         full_rows,
         payload_extra={
@@ -609,38 +600,6 @@ def ic_statistics_reports(result, *, job_id=None):
         },
         columns=ordered_ic_statistics_columns(full_rows),
     )
-    reports.extend(ic_statistics_summary_reports(result, job_id=job_id))
-    reports.extend(ic_resample_stability_reports(result))
-    reports.extend(ic_autocorrelation_reports(result))
-    quick_rows = quantile_portfolio_statistics_rows(result)
-    if quick_rows:
-        reports.extend(table_reports(
-            "ic_quantile_portfolio_statistics",
-            quick_rows,
-            payload_extra={
-                "artifact_role": "ic_statistics_category",
-                "category": "quantile_portfolio_statistics",
-                "source_artifacts": ["ic_statistics_data"],
-                "column_semantics": {
-                    "portfolio_mode": "no_fee or fee_margin_target",
-                    "portfolio_kind": "one quantile group or equal-weight top-minus-bottom",
-                    "total_return": "canonical grouped-backtest metric, percent",
-                    "max_drawdown": "canonical grouped-backtest metric, percent",
-                    "sharpe_ratio": "canonical grouped-backtest metric",
-                    "monotonic_period_ratio": "fraction of comparable periods whose group returns are monotonic",
-                    "initial_capital": "normalized decimal unit equity, not currency",
-                    "source_scope": "primary row uses the factor-declared forward-return panel; non-primary rows identify their realized horizon/delay panel",
-                    "fee_semantics": "proportional open/close fee rates; fixed-currency fees omitted",
-                    "margin_semantics": "non-margin products use margin rate 1.0; no event hard-cap enforcement",
-                    "target_margin_utilization": "fixed normalized margin budget used only by fee_margin_target mode",
-                    "avg_turnover": "mean absolute target notional-weight change per period, decimal proxy",
-                    "turnover_proxy": "mean group target-weight turnover proxy across groups",
-                    "long_short_turnover_proxy": "top-minus-bottom target-weight turnover proxy",
-                    "turnover_semantics": "explicit proxy semantics; excludes fills, lots, liquidity and fixed fees",
-                },
-            },
-        ))
-    return reports
 
 
 def ic_resample_stability_reports(result):
@@ -677,7 +636,7 @@ def ic_autocorrelation_reports(result):
     )
 
 
-def ic_quantile_portfolio_statistics_reports(result, *, job_id=None):
+def ic_quantile_portfolio_statistics_reports(result):
     """Build only the vectorized portfolio category on a later request."""
     rows = quantile_portfolio_statistics_rows(result)
     if not rows:
@@ -688,7 +647,7 @@ def ic_quantile_portfolio_statistics_reports(result, *, job_id=None):
         payload_extra={
             "artifact_role": "ic_statistics_category",
             "category": "quantile_portfolio_statistics",
-            "source_artifacts": ["ic_statistics_data"],
+            "source_artifacts": ["result"],
             "column_semantics": {
                 "portfolio_mode": "no_fee or fee_margin_target",
                 "portfolio_kind": "one quantile group or equal-weight top-minus-bottom",

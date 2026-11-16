@@ -319,6 +319,17 @@ EXACT_PATH_TESTS = {
     "server/services/nautilus_bridge/replay/factor_artifacts.py": (
         "tests/server/test_nautilus_strategy_family_runspec.py",
     ),
+    "server/jobs/report_outputs/builders.py": (
+        "tests/server/test_report_outputs.py",
+        "tests/server/test_report_outputs_return_contract.py",
+        "tests/server/test_ic_result_semantic_tabs.py",
+        "tests/server/test_ic_rolling_windows.py",
+        "tests/server/test_job_artifact_api.py",
+    ),
+    "tools/testers/ic_test/result_projection_contract.py": (
+        "tests/server/test_ic_result_semantic_tabs.py",
+        "tests/testers/settings/test_registry.py",
+    ),
     "server/jobs/report_outputs/definitions.py": (
         "tests/server/test_report_outputs.py",
         "tests/server/test_job_supplemental_api.py",

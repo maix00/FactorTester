@@ -140,18 +140,6 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
         "artifacts": [
             "ic_statistics_csv", "ic_statistics_data",
             "ic_statistics_receipt",
-            "ic_statistics_summary_csv", "ic_statistics_summary_data",
-            "ic_statistics_summary_receipt",
-            "ic_rolling_stability_csv", "ic_rolling_stability_data",
-            "ic_rolling_stability_receipt",
-            "ic_period_diagnostics_csv", "ic_period_diagnostics_data",
-            "ic_period_diagnostics_receipt",
-            "ic_quantile_portfolio_statistics_csv", "ic_quantile_portfolio_statistics_data",
-            "ic_quantile_portfolio_statistics_receipt",
-            "ic_resample_stability_csv", "ic_resample_stability_data",
-            "ic_resample_stability_receipt",
-            "ic_autocorrelation_csv", "ic_autocorrelation_data",
-            "ic_autocorrelation_receipt",
         ],
         "canonical_artifact": "ic_statistics_data",
         "rendition_artifacts": ["ic_statistics_csv"],
@@ -171,10 +159,7 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
         "rendition_artifacts": ["ic_statistics_summary_csv"],
         "receipt_artifact": "ic_statistics_summary_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"], "auto_when": "ic_statistics",
-        # This category is emitted by the aggregate IC statistics builder;
-        # artifact recovery should retain the historical aggregate owner.
-        "artifact_owner": "ic_statistics",
+        "analyses": ["ic"],
     },
     "ic_rolling_stability": {
         "label": "滚动 IC 稳定性表", "formats": ["csv", "json"],
@@ -188,10 +173,6 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
         "receipt_artifact": "ic_rolling_stability_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
         "analyses": ["ic"],
-        # IC statistics auto-emits this artifact when rolling summaries exist;
-        # keep the standalone request opt-in so legacy default declarations
-        # remain stable and empty tables are never created.
-        "auto_when": "ic_statistics",
     },
     "ic_period_diagnostics": {
         "label": "IC 周期诊断表", "formats": ["csv", "json"],
@@ -205,7 +186,6 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
         "receipt_artifact": "ic_period_diagnostics_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
         "analyses": ["ic"],
-        "auto_when": "ic_statistics",
     },
     "ic_quantile_portfolio_statistics": {
         "label": "IC 分组组合统计表", "formats": ["csv", "json"],
@@ -219,7 +199,6 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
         "receipt_artifact": "ic_quantile_portfolio_statistics_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
         "analyses": ["ic"],
-        "auto_when": "ic_statistics",
     },
     "ic_holding_half_life": {
         "label": "真实持有期 IC 半衰期图", "formats": ["svg", "json"],
@@ -354,26 +333,6 @@ def output_capabilities() -> list[dict[str, Any]]:
     return capabilities
 
 
-def _expanded_output_names(requests: Iterable[str]) -> list[str]:
-    """Expand aggregate requests using the output definition registry.
-
-    Derived IC tables used to be appended by a second procedural list in
-    ``output_declarations``.  ``auto_when`` keeps the relationship beside the
-    canonical definition so capabilities, declarations, and artifact lookup
-    cannot silently drift apart.
-    """
-
-    normalized = normalize_output_requests(list(requests))
-    expanded: list[str] = []
-    for name in normalized:
-        if name not in expanded:
-            expanded.append(name)
-        for candidate, definition in OUTPUT_DEFINITIONS.items():
-            if definition.get("auto_when") == name and candidate not in expanded:
-                expanded.append(candidate)
-    return expanded
-
-
 def _ic_result_tabs_for_requests(requests: Iterable[str]) -> list[dict[str, Any]]:
     # Import lazily: the tester settings package composes its application
     # registries at import time, so importing its IC registration slice from
@@ -399,8 +358,8 @@ def _ic_result_tabs_for_requests(requests: Iterable[str]) -> list[dict[str, Any]
 def output_declarations(requests: Iterable[str]) -> list[dict[str, Any]]:
     """Return the viewer contract stored with a Job detail response."""
     declarations = []
-    expanded_names = _expanded_output_names(requests)
-    for name in expanded_names:
+    requested_names = normalize_output_requests(list(requests))
+    for name in requested_names:
         definition = OUTPUT_DEFINITIONS[name]
         declaration = {
             "name": name,
@@ -438,7 +397,7 @@ def output_declarations(requests: Iterable[str]) -> list[dict[str, Any]]:
                 declaration[key] = definition[key]
         declarations.append(declaration)
     ic_names = [
-        name for name in expanded_names
+        name for name in requested_names
         if "ic" in (OUTPUT_DEFINITIONS[name].get("analyses") or ())
     ]
     result_tabs = _ic_result_tabs_for_requests(ic_names)
@@ -517,25 +476,14 @@ def output_requests_for_artifacts(artifacts: Iterable[str]) -> list[str]:
         artifact = str(raw or "").strip()
         if not artifact:
             continue
-        # Prefer the most specific output-name prefix.  This matters for
-        # ic_statistics versus its derived category declarations,
-        # whose derived artifacts are also declared by the aggregate request.
-        prefixed = [
-            name for name in OUTPUT_DEFINITIONS
-            if artifact == name or artifact.startswith(f"{name}_")
-        ]
-        explicit_owner = next(
-            (
-                OUTPUT_DEFINITIONS[name].get("artifact_owner")
-                for name in prefixed
-                if OUTPUT_DEFINITIONS[name].get("artifact_owner")
-            ),
-            "",
-        )
-        owner = explicit_owner or (max(prefixed, key=len) if prefixed else next((
+        declared = next((
             name for name, definition in OUTPUT_DEFINITIONS.items()
             if artifact in (definition.get("artifacts") or ())
-        ), ""))
+        ), "")
+        owner = declared or max((
+            name for name in OUTPUT_DEFINITIONS
+            if artifact == name or artifact.startswith(f"{name}_")
+        ), key=len, default="")
         if owner and owner not in recovered:
             recovered.append(owner)
     return recovered

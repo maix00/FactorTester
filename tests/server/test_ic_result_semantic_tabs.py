@@ -127,16 +127,26 @@ def test_ic_output_declarations_carry_the_same_projection() -> None:
     assert len(keys) == len(set(keys))
 
 
-def test_ic_statistics_builder_persists_cached_analysis_categories() -> None:
+def test_ic_builder_exports_only_selected_cached_analysis_categories() -> None:
+    result = _result_with_cached_ic_categories()
+    assert build_report_artifacts(result, requested=[]) == []
+    assert {item.name for item in build_report_artifacts(result, requested=["ic_statistics"])} == {
+        "ic_statistics_data", "ic_statistics_csv",
+    }
     artifacts = build_report_artifacts(
-        _result_with_cached_ic_categories(), requested=("ic_statistics",),
+        result, requested=("ic_statistics_summary", "ic_resample_stability", "ic_autocorrelation"),
+        job_id="ic-job",
     )
     payloads = {
         item.name: json.loads(item.raw)
         for item in artifacts if item.name.endswith("_data")
     }
-    assert "ic_statistics_data" in payloads
-    assert "ic_statistics_summary_data" in payloads
+    assert set(payloads) == {
+        "ic_statistics_summary_data", "ic_resample_stability_data", "ic_autocorrelation_data",
+    }
+    summary = payloads["ic_statistics_summary_data"]
+    assert summary["source_artifacts"] == []
+    assert "factortester://job/" in summary["rows"][0]["source"]
     assert payloads["ic_resample_stability_data"]["rows"] == [{
         "factor_alias": "ROC", "factor_ref": "factor:v1:roc",
         "ic_method": "rank", "lag": 5, "mean": 0.1, "n": 2,

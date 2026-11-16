@@ -96,8 +96,9 @@ def test_output_capabilities_and_aliases_are_declared() -> None:
     }
     assert capabilities["ic_holding_half_life"]["formats"] == ["svg", "json"]
     assert "ic_holding_half_life_data" in capabilities["ic_holding_half_life"]["artifacts"]
-    assert "ic_statistics_summary_data" in capabilities["ic_statistics"]["artifacts"]
-    assert "ic_quantile_portfolio_statistics_data" in capabilities["ic_statistics"]["artifacts"]
+    assert capabilities["ic_statistics"]["artifacts"] == [
+        "ic_statistics_csv", "ic_statistics_data", "ic_statistics_receipt",
+    ]
     assert capabilities["backtest_orders"]["artifacts"] == ["orders.csv", "orders.csv.gz"]
     assert source_artifacts_for(["fee_detail", "margin_detail"]) == {
         "result", "order_audit", "group_execution",
@@ -202,10 +203,9 @@ def test_backtest_series_outputs_preserve_strategy_identity() -> None:
         ],
         "result_retention_mode": "summary",
     }
-    ic_declarations = output_declarations(["ic_statistics"])
+    ic_declarations = output_declarations(["ic_statistics", "ic_statistics_summary"])
     assert [item["name"] for item in ic_declarations] == [
-        "ic_statistics", "ic_statistics_summary", "ic_rolling_stability",
-        "ic_period_diagnostics", "ic_quantile_portfolio_statistics",
+        "ic_statistics", "ic_statistics_summary",
     ]
     assert ic_declarations[1]["artifacts"][0] == "ic_statistics_summary_csv"
     assert output_requests_for_artifacts([
@@ -213,7 +213,7 @@ def test_backtest_series_outputs_preserve_strategy_identity() -> None:
         "ic_period_diagnostics_data", "ic_quantile_portfolio_statistics_data",
         "equity_curve_report",
     ]) == [
-        "ic_statistics", "ic_rolling_stability", "ic_period_diagnostics",
+        "ic_statistics_summary", "ic_rolling_stability", "ic_period_diagnostics",
         "ic_quantile_portfolio_statistics", "equity_curve",
     ]
 
@@ -598,7 +598,8 @@ def test_requested_ic_outputs_include_series_and_statistics() -> None:
 
     artifacts = build_report_artifacts(
         result,
-        requested=["ic_series", "ic_statistics"], job_id="job-123",
+        requested=["ic_series", "ic_statistics", "ic_statistics_summary", "ic_period_diagnostics"],
+        job_id="job-123",
     )
 
     names = {item.name for item in artifacts}

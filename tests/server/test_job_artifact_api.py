@@ -5,7 +5,7 @@ import os
 import time
 from pathlib import Path
 
-from flask import Flask
+from flask import Flask, g, session
 import orjson
 
 import settings as Settings
@@ -15,6 +15,27 @@ from server.jobs.repository import JobRepository
 from server.jobs.states import JobStatus
 from server.modules.single_factor_test import sft_bp
 from server.modules.single_factor_test.job_api.read_routes import _public_job_spec
+
+
+ISSUER = "https://identity.invalid/realms/traderesearch"
+
+
+def _artifact_test_client():
+    app = Flask(__name__)
+    app.secret_key = "test"
+    app.register_blueprint(sft_bp)
+
+    @app.before_request
+    def bind_verified_session():
+        if username := session.get("username"):
+            g.keycloak_user_session = {
+                "username": username, "keycloak_issuer": ISSUER,
+                "keycloak_subject": f"{username}-id",
+            }
+            g.keycloak_access_token = "verified-test-token"
+            g.manager_admission_verified = True
+
+    return app.test_client()
 
 
 def _create_job(
@@ -30,7 +51,7 @@ def _create_job(
     repository.create(JobRecord(
         job_id=job_id,
         run_id=f"run-{job_id}",
-        owner=owner,
+        owner=owner, owner_issuer=ISSUER, owner_subject=f"{owner}-id",
         workspace_id=workspace_id,
         kind=kind,
         status=JobStatus.SUBMITTED,
@@ -74,10 +95,7 @@ def _create_job(
 def test_user_can_read_and_clear_full_result_without_deleting_job(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
 
@@ -146,10 +164,7 @@ def test_user_can_delete_one_output_without_deleting_other_artifacts(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
 
@@ -192,10 +207,7 @@ def test_storage_page_lists_only_owners_artifacts_and_reconciles_total(
     tmp_path, monkeypatch,
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -221,10 +233,7 @@ def test_one_click_cleanup_only_removes_previewed_terminal_outputs(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -272,10 +281,7 @@ def test_one_click_cleanup_only_removes_previewed_terminal_outputs(
 def test_business_groups_and_whole_job_cleanup_preserve_inputs(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -332,10 +338,7 @@ def test_business_groups_and_whole_job_cleanup_preserve_inputs(tmp_path, monkeyp
 
 def test_cleanup_rejects_same_size_replaced_artifact(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -370,10 +373,7 @@ def test_artifact_manifest_preserves_distinct_input_logical_paths(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
 
@@ -419,10 +419,7 @@ def test_service_port_never_serves_public_artifact_bytes(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["manager_gateway_public_jobs"] = True
 
@@ -460,10 +457,7 @@ def test_public_gateway_cannot_discover_or_preview_job_input_source(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["manager_gateway_public_jobs"] = True
 
@@ -508,10 +502,7 @@ def test_job_detail_declares_outputs_generated_after_the_run(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     job_repository = JobRepository()
@@ -533,10 +524,8 @@ def test_job_detail_declares_outputs_generated_after_the_run(
 
     assert response.status_code == 200
     detail = response.get_json()["task_detail"]
-    assert detail["generated_output_requests"] == ["ic_statistics"]
-    assert {item["name"] for item in detail["output_declarations"]} >= {
-        "ic_statistics", "ic_statistics_summary",
-    }
+    assert detail["generated_output_requests"] == ["ic_statistics_summary"]
+    assert {item["name"] for item in detail["output_declarations"]} == {"ic_statistics_summary"}
 
 
 def test_public_job_projection_redacts_nested_private_fields() -> None:
@@ -562,10 +551,7 @@ def test_public_job_projection_redacts_nested_private_fields() -> None:
 def test_user_can_bulk_clear_retained_results_by_workspace(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
 
@@ -611,10 +597,7 @@ def test_user_can_delete_terminal_job_history_without_touching_active_or_other_j
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
 
@@ -695,10 +678,7 @@ def test_artifact_cleanup_only_removes_expired_staging_files(tmp_path) -> None:
 def test_preview_cleanup_reports_failed_unlink_and_can_retry(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -741,10 +721,7 @@ def test_retry_cleanup_preserves_path_still_referenced_by_active_artifact(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -771,10 +748,7 @@ def test_retry_cleanup_preserves_path_still_referenced_by_active_artifact(
 
 def test_terminal_job_stream_replays_durable_terminal_state(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
