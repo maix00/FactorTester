@@ -612,87 +612,6 @@ def _intermediate_series(factor: Any, *, result=None, limit: int = 12):
             yielded+=1
 
 
-def factor_series_for_run_spec(data: dict[str, Any]) -> dict[str, Any]:
-    """Evaluate the frozen root factors through the factor-series runtime.
-
-    IC and backtest call this only when ``factor_series`` was requested.  This
-    keeps factor reconstruction, coverage, warm-up and value serialization on
-    the same path as the dedicated 查看因子序列 test instead of growing a third
-    module-specific evaluator.
-    """
-    records = list(data.get("factors") or (
-        ((data.get("run_spec") or {}).get("configuration") or {})
-        .get("shared", {}).get("factors") or []
-    ))
-    combined: list[dict[str, Any]] = []
-    factors: list[dict[str, str]] = []
-    markets: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    requested_refs = _requested_factor_refs(data)
-    series_scope = {}
-    if not any(data.get(key) for key in (
-        "product_path_selection", "product_path_selection_id", "selection_id",
-        "selected_paths", "paths",
-    )):
-        # Backtest stores scopes on its groups, not as one top-level selection.
-        # These are already the used, exact members frozen at submission.
-        # Merge them for the shared series viewer without rereading the library.
-        selections = data.get("product_selections") or (
-            ((data.get("run_spec") or {}).get("configuration") or {})
-            .get("shared", {}).get("product_selections") or {}
-        )
-        paths = sorted({path for value in selections.values()
-                        for path in value.get("paths", [])})
-        if paths:
-            series_scope = {"selected_paths": paths, "label": "运行涉及产品"}
-    for raw in records:
-        try:
-            record = require_frozen_factor(raw)
-        except (TypeError, ValueError):
-            continue
-        ref = str(record["ref"])
-        if requested_refs and ref not in requested_refs:
-            continue
-        if ref in seen:
-            continue
-        seen.add(ref)
-        identity = record.get("identity") or {}
-        request = {
-            **data,
-            **series_scope,
-            "factor_ref": ref,
-            "factor_alias": str(record.get("alias") or ""),
-            "factor_family_alias": str(identity.get("family_alias") or ""),
-        }
-        result = FactorEvaluation.from_run_spec(request).run()
-        descriptor = {
-            "ref": ref, "alias": str(record.get("alias") or ""),
-            "family_alias": str(identity.get("family_alias") or ""),
-            "freq": str((result.get("factor") or {}).get("freq") or ""),
-            "resolved_math_expr": str((result.get("factor") or {}).get("resolved_math_expr") or ""),
-        }
-        factors.append(descriptor)
-        for item in result.get("series") or ():
-            combined.append({
-                **item, "factor_ref": ref,
-                "factor_alias": descriptor["alias"], "factor": descriptor,
-            })
-        # The per-factor evaluation already loaded the traded product's bars for
-        # the K线/成交量/持仓量 panels; dropping them here is why an IC/backtest
-        # run that requested factor_series mounted charts with no market at all.
-        for market in result.get("market") or ():
-            if isinstance(market, dict) and market not in markets:
-                markets.append(market)
-    if not combined:
-        raise ValueError("所选运行配置没有可生成的因子序列")
-    payload: dict[str, Any] = {
-        "schema_version": 1, "factors": factors, "series": combined,
-    }
-    if markets:
-        payload["market"] = markets
-    return payload
-
-
 def factor_series_from_session(
     session: Any, factors: list[Any], *, start_dt: DataTime | None = None,
     end_dt: DataTime | None = None,
@@ -760,9 +679,8 @@ def factor_series_from_session(
                 )
                 item[key] = {"dates": rank_dates, "values": rank_values}
             items.append(item)
-    # IC/backtest serialize tables the session already computed, so the market
-    # bars have to be loaded here too or an auto-mounted section shows factor
-    # layers with no K线/成交量/持仓量 at all.
+    # IC reuses the computed factor tables. Read market bars separately for
+    # the candlestick, volume and open-interest panels.
     markets = [
         entry for entry in (
             FactorEvaluation._market_entry(product, True, start_dt, end_dt)
@@ -778,25 +696,3 @@ def factor_series_from_session(
     if markets:
         payload["market"] = markets
     return payload
-
-
-def _requested_factor_refs(data: dict[str, Any]) -> set[str]:
-    refs: set[str] = set()
-
-    def visit(value: Any, key: str = "") -> None:
-        if key in {"factors", "external_factor_artifacts"}:
-            return
-        if isinstance(value, dict):
-            for child_key, child in value.items():
-                if child_key == "factor_ref" and isinstance(child, str):
-                    refs.add(child)
-                elif child_key in {"factor_refs", "factor_candidate_refs"} and isinstance(child, list):
-                    refs.update(str(item) for item in child if str(item).startswith("factor:"))
-                else:
-                    visit(child, child_key)
-        elif isinstance(value, list):
-            for child in value:
-                visit(child, key)
-
-    visit(data)
-    return refs

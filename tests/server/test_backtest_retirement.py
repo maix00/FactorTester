@@ -136,3 +136,10 @@ def test_unreferenced_legacy_backtest_frontend_fixtures_are_retired() -> None:
     )
 
     assert all(not (ROOT / path).exists() for path in retired_fixtures)
+
+
+def test_python_backtest_factor_series_reevaluator_is_retired() -> None:
+    from server.modules.single_factor_test import evaluation
+
+    assert not hasattr(evaluation, "factor_series_for_run_spec")
+    assert callable(evaluation.factor_series_from_session)
