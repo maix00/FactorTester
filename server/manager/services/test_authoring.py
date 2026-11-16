@@ -266,21 +266,28 @@ class TestAuthoringService:
                 "job_id": job.job_id,
                 "status": job.status.value,
             })
-        if suffix not in {"", "/result", "/artifacts"}:
-            raise ValueError("unsupported node Job operation")
         from flask import Flask, session
-        from server.modules.single_factor_test.job_api.read_routes import (
-            get_test_job, get_test_job_result, list_test_job_artifacts,
-        )
-        actions = {"": get_test_job, "/result": get_test_job_result,
-                   "/artifacts": list_test_job_artifacts}
+        if suffix == "/approve":
+            from server.modules.single_factor_test.job_api.write_routes import approve_test_job
+
+            action, method = approve_test_job, "POST"
+        else:
+            if suffix not in {"", "/result", "/artifacts"}:
+                raise ValueError("unsupported node Job operation")
+            from server.modules.single_factor_test.job_api.read_routes import (
+                get_test_job, get_test_job_result, list_test_job_artifacts,
+            )
+
+            actions = {"": get_test_job, "/result": get_test_job_result,
+                       "/artifacts": list_test_job_artifacts}
+            action, method = actions[suffix], "GET"
         app = Flask("traderesearch-job-control")
         import secrets
         app.secret_key = secrets.token_bytes(32)
-        with app.test_request_context("/api/jobs/" + job_id + suffix, method="POST" if suffix == "/cancel" else "GET"):
+        with app.test_request_context("/api/jobs/" + job_id + suffix, method=method):
             _bind_flask_identity(verified)
             session["username"] = owner
-            response = app.make_response(actions[suffix](job_id))
+            response = app.make_response(action(job_id))
             return TestAuthoringResponse(response.get_json(), response.status_code)
 
     def write(

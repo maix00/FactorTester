@@ -51,7 +51,7 @@ class FederationPublicDataRoutesMixin:
                 if not isinstance(payload, dict):
                     raise TypeError("federated execution payload must be an object")
                 write_operation = kind == 'execution' and (operation == 'submit' or
-                    (operation == 'job' and payload.get('suffix') == '/cancel'))
+                    (operation == 'job' and payload.get('suffix') in {'/approve', '/cancel'}))
                 scope = 'write' if write_operation else 'read'
                 delegated = accept_from_peer(self.state, bound_peer(self.state, node.node_id),
                     assertion=str(request.get("delegation_assertion") or ""),

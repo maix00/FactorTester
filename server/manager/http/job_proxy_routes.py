@@ -59,7 +59,10 @@ class JobProxyRoutesMixin:
         query = parse_qs(parsed.query)
         if query.get("node_execution") != ["1"]:
             return False
-        match = re.fullmatch(r"/api/jobs/([A-Za-z0-9._-]{1,128})(/result|/artifacts|/cancel|/stream)?", parsed.path)
+        match = re.fullmatch(
+            r"/api/jobs/([A-Za-z0-9._-]{1,128})(/result|/artifacts|/approve|/cancel|/stream)?",
+            parsed.path,
+        )
         if match is None:
             return False
         suffix = match.group(2) or ""
@@ -72,7 +75,7 @@ class JobProxyRoutesMixin:
             # fallback until a node-safe shared notification stream exists.
             json_response(self, {"success": False, "error": "use Job polling"}, 501)
             return True
-        if method != ("POST" if suffix == "/cancel" else "GET"):
+        if method != ("POST" if suffix in {"/approve", "/cancel"} else "GET"):
             return False
         owner = str(session["username"])
         manager = query.get("server_id", [self.state.server_id])[0]
