@@ -278,6 +278,9 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_bridge_rule_transition.py",
         "tests/server/test_nautilus_bridge_historical_rule_events.py",
     ),
+    "server/services/nautilus_bridge/report_files.py": (
+        "tests/server/test_nautilus_bridge_reports.py",
+    ),
     "server/services/nautilus_bridge/reports.py": (
         "tests/server/test_nautilus_bridge_reports.py",
         "tests/server/test_nautilus_catalog_replay.py",

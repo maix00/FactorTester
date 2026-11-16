@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import csv
-import gzip
 import hashlib
 import json
 import os
-import shutil
 import tempfile
 from importlib import metadata
 from pathlib import Path
 from typing import Any
+
+from .report_files import BoundedTextWriter
 
 _REPORT_METHODS = {
     "orders.csv": "generate_orders_report",
@@ -28,97 +28,6 @@ _EXECUTION_FILL_FIELDS = (
     "order_side", "order_type", "last_qty", "last_px", "position_id",
     "ts_event", "ts_init", "commission",
 )
-
-
-class _ReportByteLimit(ValueError):
-    pass
-
-
-class _BoundedFile:
-    def __init__(self, path: Path, max_bytes: int):
-        self.path = path
-        self.file = path.open("wb")
-        self.max_bytes = max_bytes
-        self.written = 0
-
-    def write(self, data: bytes) -> int:
-        if self.written + len(data) > self.max_bytes:
-            raise _ReportByteLimit(
-                f"Nautilus execution report {self.path.name} exceeds {self.max_bytes} bytes"
-            )
-        self.file.write(data)
-        self.written += len(data)
-        return len(data)
-
-    def flush(self) -> None:
-        self.file.flush()
-
-
-class _BoundedTextWriter:
-    """Write UTF-8 CSV, optionally rolling over to a bounded gzip artifact."""
-
-    encoding = "utf-8"
-
-    def __init__(self, path: Path, max_bytes: int, *, compress_on_limit: bool = False):
-        self._target = _BoundedFile(path, max_bytes)
-        self._compress_on_limit = compress_on_limit
-        self._compressed: gzip.GzipFile | None = None
-
-    @property
-    def path(self) -> Path:
-        return self._target.path
-
-    @property
-    def closed(self) -> bool:
-        return self._target.file.closed
-
-    def writable(self) -> bool:
-        return not self.closed
-
-    def write(self, value: str) -> int:
-        if not isinstance(value, str):
-            raise TypeError("report writer accepts text only")
-        encoded = value.encode(self.encoding)
-        if self._compressed is not None:
-            self._compressed.write(encoded)
-        else:
-            try:
-                self._target.write(encoded)
-            except _ReportByteLimit:
-                if not self._compress_on_limit:
-                    raise
-                self._rollover()
-                self._compressed.write(encoded)
-        return len(value)
-
-    def _rollover(self) -> None:
-        raw_path = self.path
-        self._target.file.close()
-        self._target = _BoundedFile(raw_path.with_suffix(".csv.gz"), self._target.max_bytes)
-        self._compressed = gzip.GzipFile(
-            filename="", mode="wb", fileobj=self._target, mtime=0, compresslevel=1,
-        )
-        with raw_path.open("rb") as source:
-            shutil.copyfileobj(source, self._compressed, length=1024 * 1024)
-        raw_path.unlink()
-
-    def flush(self) -> None:
-        if self._compressed is not None:
-            self._compressed.flush()
-        self._target.file.flush()
-
-    def close(self) -> None:
-        try:
-            if self._compressed is not None and not self._compressed.closed:
-                self._compressed.close()
-        finally:
-            self._target.file.close()
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc, traceback) -> None:
-        self.close()
 
 
 def _record(path: Path) -> dict[str, object]:
@@ -192,10 +101,10 @@ def export_backtest_reports(
 
         files = [html]
         for name, method_name in _REPORT_METHODS.items():
-            with _BoundedTextWriter(staging / name, max_artifact_bytes, compress_on_limit=True) as sink:
+            with BoundedTextWriter(staging / name, max_artifact_bytes, compress_on_limit=True) as sink:
                 getattr(engine, method_name)().to_csv(sink)
             files.append(sink.path)
-        with _BoundedTextWriter(staging / "account.csv", max_artifact_bytes, compress_on_limit=True) as sink:
+        with BoundedTextWriter(staging / "account.csv", max_artifact_bytes, compress_on_limit=True) as sink:
             engine.generate_account_report(venue=venue).to_csv(sink)
         files.append(sink.path)
 
@@ -249,10 +158,10 @@ def export_execution_reports(
         order_index = _ordered_execution_orders(cache)
         order_event_count = 0
         with (
-            _BoundedTextWriter(
+            BoundedTextWriter(
                 staging / "orders.csv", max_artifact_bytes,
             ) as order_output,
-            _BoundedTextWriter(
+            BoundedTextWriter(
                 staging / "fills.csv", max_artifact_bytes,
             ) as fill_output,
         ):
