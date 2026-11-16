@@ -234,7 +234,7 @@ def test_signal_alignment_operator_lives_in_adapter_layer() -> None:
     assert SignalAlign.__module__ == "tools.factors.adapters.alpha.signal_align"
     assert issubclass(SignalAlign, AlphaSignalAlign)
     assert _find_spec("tools.factors.expr") is None
-    assert importlib.util.find_spec("tools.factors.evaluation.signal_alignment") is None
+    assert importlib.util.find_spec("tools.factors.evaluation") is None
 
 
 def _find_spec(module_name: str):

@@ -24,7 +24,7 @@ def test_factor_runtime_imports_do_not_load_legacy_expression_reexport():
                 "assert callable(batch.evaluate_factors); "
                 "assert callable(coerce_factor_param_expr); "
                 "assert importlib.util.find_spec('tools.factors.FactorExpr') is None; "
-                "assert importlib.util.find_spec('tools.factors.evaluation.batch') is None; "
+                "assert importlib.util.find_spec('tools.factors.evaluation') is None; "
                 "assert 'tools.factors.FactorExpr' not in sys.modules"
             ),
         ],
