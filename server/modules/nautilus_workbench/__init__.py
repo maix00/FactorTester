@@ -62,6 +62,13 @@ def preview_configuration():
             "code": "unsupported_execution_contract_version",
         }), 400
 
+    from server.jobs.report_outputs import validate_test_output_requests
+
+    try:
+        output_requests = validate_test_output_requests(body.get("output_requests"), ("backtest",))
+    except (TypeError, ValueError) as exc:
+        return jsonify({"error": str(exc)}), 400
+
     blockers: list[dict[str, str]] = []
     fields: list[dict[str, Any]] = []
     manifest: dict[str, object] = {}
@@ -75,7 +82,9 @@ def preview_configuration():
                 freeze_nautilus_execution_policy,
             )
 
-            frozen = freeze_nautilus_execution_policy({"payload": configuration})
+            frozen = freeze_nautilus_execution_policy(
+                {"payload": configuration}, report_requested="backtest_report" in output_requests,
+            )
             frozen_backtest = frozen["payload"]["analyses"]["backtest"]
             compiled_contract = frozen_backtest["execution"].get("nautilus_contract")
             if not isinstance(compiled_contract, dict):

@@ -34,7 +34,7 @@ def freeze_run_spec_inputs(
 
 def freeze_nautilus_execution_policy(
     configuration: dict[str, Any], *, data_requirements: list[dict] | None = None,
-    report_requested: bool | None = None,
+    report_requested: bool = False,
 ) -> dict[str, Any]:
     """Replace Nautilus editor presets with a compact immutable policy.
 
@@ -57,6 +57,8 @@ def freeze_nautilus_execution_policy(
     settings = execution.get("settings")
     if not isinstance(settings, dict):
         raise ValueError("NautilusTrader execution.settings must be an object")
+    # New RunSpecs select artifacts through output_requests.
+    settings.pop("generate_backtest_report", None)
     if "instrument_ids" in settings:
         raise ValueError(
             "NautilusTrader RunSpec must use frozen product-scope references, not an expanded instrument_ids list"

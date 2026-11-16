@@ -34,7 +34,7 @@ def freeze_execution_contract(
     settings: dict[str, Any], *, product_scope_refs: list[str],
     native_venue_plan: dict[str, Any], instrument_execution_policy: dict[str, Any],
     data_requirements: list[dict[str, Any]] | None = None,
-    report_requested: bool | None = None,
+    report_requested: bool = False,
 ) -> dict[str, Any]:
     """Freeze the exact subset currently expressible by the Nautilus adapter.
 
@@ -178,18 +178,7 @@ def freeze_execution_contract(
                         f"可用类型：{', '.join(sorted(supported_book_types)) or '无'}",
                     )
 
-    report_enabled = settings.get("generate_backtest_report", False)
-    if report_requested is None:
-        if type(report_enabled) is bool:
-            mapped("generate_backtest_report", "已冻结的旧版回测报告组合")
-        else:
-            blocked("generate_backtest_report", "生成回测报告必须是布尔值")
-        report_analysis: dict[str, Any] = {"enabled": report_enabled is True}
-    else:
-        report_enabled = report_requested
-        report_analysis = {"selection": "explicit"}
-        if "generate_backtest_report" in settings:
-            fields.append({"path": "generate_backtest_report", "status": "not_applicable"})
+    report_analysis: dict[str, Any] = {"selection": "explicit"}
     contract["report_analysis"] = report_analysis
 
     window, window_reason = _utc_window(settings)
@@ -199,7 +188,7 @@ def freeze_execution_contract(
         target.update(window)
         mapped("start_date/end_date/timezone", "固定为带 UTC 偏移的回测边界")
         raw_split = settings.get("evaluation_split")
-        if raw_split not in (None, "") and report_enabled is not True:
+        if raw_split not in (None, "") and not report_requested:
             fields.append({"path": "evaluation_split", "status": "not_applicable"})
         elif raw_split not in (None, ""):
             try:

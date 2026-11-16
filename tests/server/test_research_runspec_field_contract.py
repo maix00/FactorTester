@@ -348,6 +348,7 @@ def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_ex
                 "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION,
                 "settings": {
                     "engine_mode": "custom",
+                    "generate_backtest_report": True,
                     "accounting_mode": "Custom",
                     "initial_capital_major": "1000000",
                     "base_currency": "CNY",
@@ -397,6 +398,7 @@ def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_ex
     assert settings["product_scope_refs"] == ["selection-a", "selection-b"]
     assert "instrument_ids" not in settings
     assert "engine_mode" not in settings
+    assert "generate_backtest_report" not in settings
     assert "accounting_mode" not in settings
     assert "daily_mark_to_market_enabled" not in settings
     assert "cost_basis_method" not in settings

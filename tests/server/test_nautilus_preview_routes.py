@@ -90,6 +90,46 @@ def test_preview_does_not_add_unconditional_runner_blocker(monkeypatch):
     assert not any(item["path"] == "execution.engine" for item in response.json["blockers"])
 
 
+def test_authoring_preview_uses_the_registered_backtest_outputs(monkeypatch):
+    import server.modules.nautilus_workbench as workbench
+    from server.modules.shared.run_spec_resolution import freezing
+
+    monkeypatch.setattr(workbench, "current_user", lambda: "tester")
+    monkeypatch.setattr(workbench, "nautilus_backtest_submission_capability", lambda: {
+        "available": True, "reason": "",
+    })
+    calls = []
+
+    def freeze(_configuration, *, report_requested):
+        calls.append(report_requested)
+        return {"payload": {"analyses": {"backtest": {"execution": {
+            "nautilus_contract": {"settings": {}},
+        }}}}}
+
+    monkeypatch.setattr(freezing, "freeze_nautilus_execution_policy", freeze)
+    monkeypatch.setattr(
+        workbench, "compile_frozen_execution_plan",
+        lambda *_args, **_kwargs: SimpleNamespace(manifest=dict),
+    )
+    body = {
+        "analysis_kind": "backtest",
+        "configuration": {"analyses": {"backtest": {"execution": {
+            "backend": "nautilus_trader",
+            "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION,
+            "settings": {"generate_backtest_report": True},
+        }}}},
+    }
+    client = _client()
+    for requested in (["backtest_fills"], ["backtest_report"]):
+        response = client.post("/api/nautilus/config/preview", json={**body, "output_requests": requested})
+        assert response.status_code == 200
+        assert response.json["ready"] is True
+    assert calls == [False, True]
+    response = client.post("/api/nautilus/config/preview", json={**body, "output_requests": ["ic_statistics"]})
+    assert response.status_code == 400
+    assert calls == [False, True]
+
+
 def test_frozen_nautilus_backend_is_admitted_only_when_runner_is_ready(monkeypatch):
     from server.services.nautilus_bridge import capabilities
 

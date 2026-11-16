@@ -52,12 +52,15 @@ def _backtest(*, venues=None, routes=None, groups=None) -> dict:
     }
 
 
-def _compile(settings=None, backtest=None, instrument_execution_policy=None) -> dict:
+def _compile(
+    settings=None, backtest=None, instrument_execution_policy=None, *, report_requested=False,
+) -> dict:
     settings = settings or _settings()
     backtest = backtest or _backtest()
     venue_plan = freeze_native_venues(backtest, settings)
     return freeze_execution_contract(
         settings, product_scope_refs=["scope:a"], native_venue_plan=venue_plan,
+        report_requested=report_requested,
         instrument_execution_policy=instrument_execution_policy or freeze_instrument_execution_policy(
             preset="basic",
         ).manifest(),
@@ -70,32 +73,26 @@ def _execution_settings(contract: dict) -> dict:
 
 def test_evaluation_split_is_optional_report_metadata_separate_from_execution():
     baseline = _compile()
-    contract = _compile(_settings(evaluation_split="2025-04-01", generate_backtest_report=True))
+    contract = _compile(_settings(evaluation_split="2025-04-01"), report_requested=True)
 
-    assert baseline["report_analysis"] == {"enabled": False}
+    assert baseline["report_analysis"] == {"selection": "explicit"}
     assert not contract["blockers"]
-    assert contract["report_analysis"] == {"enabled": True, "evaluation_split_date": "2025-04-01"}
+    assert contract["report_analysis"] == {"selection": "explicit", "evaluation_split_date": "2025-04-01"}
     assert contract["settings"] == baseline["settings"]
 
 
 @pytest.mark.parametrize("split", ["2025-04-02", "2025-03-31", "20250401"])
 def test_invalid_evaluation_split_blocks_the_run(split):
-    contract = _compile(_settings(evaluation_split=split, generate_backtest_report=True))
+    contract = _compile(_settings(evaluation_split=split), report_requested=True)
 
-    assert contract["report_analysis"] == {"enabled": True}
+    assert contract["report_analysis"] == {"selection": "explicit"}
     assert [row["path"] for row in contract["blockers"]] == ["evaluation_split"]
 
 
 def test_unselected_report_ignores_a_retained_split_date():
-    contract = _compile(_settings(generate_backtest_report=False, evaluation_split="2025-03-31"))
-    assert contract["report_analysis"] == {"enabled": False}
+    contract = _compile(_settings(evaluation_split="2025-03-31"))
+    assert contract["report_analysis"] == {"selection": "explicit"}
     assert not contract["blockers"]
-
-
-def test_report_selection_requires_a_real_boolean():
-    contract = _compile(_settings(generate_backtest_report="false"))
-    assert contract["report_analysis"] == {"enabled": False}
-    assert [row["path"] for row in contract["blockers"]] == ["generate_backtest_report"]
 
 
 def test_run_spec_freezes_one_native_account_per_venue_and_one_engine():
