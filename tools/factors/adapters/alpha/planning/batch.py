@@ -39,7 +39,7 @@ def evaluate_alpha_batch_plan(expressions: list[FactorExpr], ctx: EvaluateContex
             f"Rust panel plans are historical batch computations and cannot calculate "
             f"{execution_mode} signals; use the incremental Rust factor runtime"
         )
-    if not expressions or any(isinstance(e, (ConstExpr, AlphaConstExpr)) for e in expressions) or (len(expressions)==1 and isinstance(expressions[0],ColumnRef)):
+    if not expressions or any(isinstance(e, (ConstExpr, AlphaConstExpr)) for e in expressions):
         return None
     alpha_expressions = [
         lower_alpha_host_expression(expression, ctx) for expression in expressions

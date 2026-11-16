@@ -28,6 +28,13 @@ def _ctx(values: np.ndarray) -> EvaluateContext:
     )
 
 
+def test_column_only_plan_passes_the_input_through_alpha():
+    values = np.array([2.0, np.nan, 5.0])
+    (output,) = evaluate_alpha_batch_plan([ColumnRef(DataColumn.CLOSE)], _ctx(values))
+
+    np.testing.assert_equal(output["A"].to_numpy(), values)
+
+
 def test_shared_plan_executes_multiple_factors_and_cse_once(monkeypatch):
     from alpha import BatchPlan
 

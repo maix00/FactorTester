@@ -67,12 +67,6 @@ def evaluate_column_input(column_ref: Any, ctx: Any) -> pd.DataFrame:
             if preloaded_df is not None and column_name in preloaded_df.columns:
                 series_dict[p] = preloaded_df[column_name]
                 continue
-            if preloaded_df is not None:
-                from tools.data.views.ProductDataView import ProductDataView
-                raw_col = ProductDataView._get_nonadjusted_col_name(column_name)
-                if ProductDataView._check_is_adjusted(column_name) and raw_col in preloaded_df.columns:
-                    series_dict[p] = preloaded_df[raw_col]
-                    continue
 
         dm: ProductDataView = getattr(p, freq.name)
         if source is not None:
