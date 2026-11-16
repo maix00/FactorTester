@@ -235,8 +235,10 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
     })
     from server.services.factor_strategy_templates import compile_factor_strategy_bindings
     frozen_families = compile_factor_strategy_bindings(configuration)
-    families = _strategy_execution_blocks(
-        {"strategy_specs": frozen_families} if frozen_families else data, shared,
+    from .nautilus_strategy_families import freeze_strategy_families
+
+    families = freeze_strategy_families(
+        frozen_families or data.get("strategy_specs") or data.get("strategy_plan") or [], shared,
     )
     strategy_ids = {item["strategy_id"] for item in strategies}
     consumer_ids = {item["strategy_id"] for item in families}
@@ -284,82 +286,6 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
         resolved["strategy"] = strategy
     return resolved, []
 
-
-
-def _strategy_execution_blocks(data,shared):
-    specs=data.get('strategy_specs') or data.get('strategy_plan') or []
-    families=[];seen=set()
-    for i,spec in enumerate(specs):
-        block=_strategy_execution_block({'strategy_specs':[spec]},shared)
-        if block is None:
-            raise ValueError('strategy has no supported native factor family execution')
-        identity=str(spec.get('strategy_id') or spec.get('id') or f'FactorFamily-{i:03}')
-        if identity in seen:raise ValueError('duplicate strategy family id')
-        seen.add(identity);families.append({**block,'strategy_id':identity})
-    return families
-
-
-def _strategy_execution_block(data: dict[str, Any], shared: Any) -> dict[str, Any] | None:
-    """Freeze the TradeResearch strategy family choice into the execution plan."""
-    specs = data.get("strategy_specs") or data.get("strategy_plan")
-    if not isinstance(specs, list) or not specs or not isinstance(specs[0], dict):
-        return None
-    spec = specs[0]
-    kind = str(spec.get("template_kind") or spec.get("strategy_kind") or spec.get("source_name") or "").strip()
-    parameters = spec.get("parameters") if isinstance(spec.get("parameters"), dict) else {}
-    if kind == "threshold":
-        family = {
-            "threshold_mode": parameters.get("threshold_mode", "absolute"),
-            "entry_threshold": parameters.get("entry_threshold", parameters.get("entry", 0)),
-            "exit_threshold": parameters.get("exit_threshold", parameters.get("exit", 0)),
-            "quantile_entry": parameters.get("quantile_entry", 0.8),
-            "quantile_exit": parameters.get("quantile_exit", 0.6),
-            "side_mode": parameters.get("side_mode", "long_short"),
-            "quantity_rounding_policy": parameters.get("quantity_rounding_policy", "floor_to_lot"),
-        }
-    elif kind in {"cross_sectional_group", "group_quantile"}:
-        family = {
-            "split_count": parameters.get("split_count", 0),
-            "group_index": parameters.get("group_index", 0),
-            "screen_rule": parameters.get("screen_rule", "disabled"),
-            "screen_lower": parameters.get("screen_lower", 0.0),
-            "screen_upper": parameters.get("screen_upper", 0.0),
-            "position_policy": parameters.get("position_policy", "rebalance_to_target"),
-            "rebalance_trigger": parameters.get("rebalance_trigger", "on_factor_signal"),
-            "allocation_policy": parameters.get("allocation_policy", "equal_notional"),
-            "sizing_transform": parameters.get("sizing_transform", "proportional"),
-            "volatility_lookback": parameters.get("volatility_lookback", 20),
-            "volatility_warmup": parameters.get("volatility_warmup", "equal_notional"),
-            "quantity_rounding_policy": parameters.get("quantity_rounding_policy", "floor_to_lot"),
-        }
-        kind = "cross_sectional_group"
-    else:
-        return None
-    roles = spec.get("factor_roles")
-    if not roles and spec.get("factor_bindings"):
-        records={str(x.get("ref")):x for x in (shared or {}).get("factors",[]) if isinstance(x,dict)}
-        roles={role:{"ref":ref,"alias":records.get(ref,{}).get("alias","")} for role,ref in spec["factor_bindings"].items()}
-    if not isinstance(roles, dict) or not roles:
-        role = str(spec.get("factor_role") or "factor")
-        alias = str((spec.get("data") or {}).get("factor") or "").strip()
-        factors = (shared or {}).get("factors") if isinstance(shared, dict) else None
-        binding = None
-        if isinstance(factors, list):
-            for item in factors:
-                if isinstance(item, dict) and (not alias or item.get("alias") == alias):
-                    binding = {"ref": item.get("ref"), "alias": item.get("alias")}
-                    break
-        if binding and binding.get("ref"):
-            roles = {role: binding}
-        else:
-            return None
-    return {
-        "kind": kind,
-        "family_id": kind,
-        "parameters": family,
-        "factor_roles": roles,
-        "products": list((spec.get("data") or {}).get("products") or ()),
-    }
 
 
 def _analysis_plan(kind: str, data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:

@@ -1,9 +1,12 @@
-from server.jobs.planning.research_execution import _strategy_execution_block
+import pytest
+
+from server.jobs.planning.nautilus_strategy_families import freeze_strategy_families
 
 
 def test_threshold_family_is_frozen_into_trade_research_plan():
     data = {
         "strategy_specs": [{
+            "strategy_id": "test-strategy",
             "strategy_kind": "threshold",
             "parameters": {"entry": 0.5, "exit": 0.5},
             "data": {
@@ -13,9 +16,10 @@ def test_threshold_family_is_frozen_into_trade_research_plan():
         }],
     }
     shared = {"factors": [{"alias": "momentum", "ref": "factor:v2:abc"}]}
-    block = _strategy_execution_block(data, shared)
+    block = freeze_strategy_families(data["strategy_specs"], shared)[0]
     assert block == {
         "kind": "threshold",
+        "strategy_id": "test-strategy",
         "family_id": "threshold",
         "parameters": {
             "threshold_mode": "absolute",
@@ -27,7 +31,7 @@ def test_threshold_family_is_frozen_into_trade_research_plan():
             "quantity_rounding_policy": "floor_to_lot",
         },
         "factor_roles": {
-            "factor": {"alias": "momentum", "ref": "factor:v2:abc"},
+            "signal": {"alias": "momentum", "ref": "factor:v2:abc"},
         },
         "products": ["AL.SHF"],
     }
@@ -36,13 +40,14 @@ def test_threshold_family_is_frozen_into_trade_research_plan():
 def test_group_family_is_frozen_into_trade_research_plan():
     data = {
         "strategy_specs": [{
+            "strategy_id": "test-strategy",
             "strategy_kind": "cross_sectional_group",
             "parameters": {"split_count": 5, "group_index": 1},
             "data": {"factor": "momentum", "products": ["AL.SHF"]},
         }],
     }
     shared = {"factors": [{"alias": "momentum", "ref": "factor:v2:abc"}]}
-    block = _strategy_execution_block(data, shared)
+    block = freeze_strategy_families(data["strategy_specs"], shared)[0]
     assert block["kind"] == "cross_sectional_group"
     assert block["parameters"] == {
         "split_count": 5,
@@ -61,11 +66,32 @@ def test_group_family_is_frozen_into_trade_research_plan():
 
 
 def test_all_frozen_public_factor_families_are_preserved():
-    from server.jobs.planning.research_execution import _strategy_execution_blocks
     ref='factor:v2:'+'a'*43
     specs=[dict(strategy_id=f'Group-{i}',strategy_kind='factor_template',template_kind='cross_sectional_group',
                 parameters={'split_count':2,'group_index':i},factor_bindings={'signal':ref}) for i in (1,2)]
-    result=_strategy_execution_blocks({'strategy_specs':specs},{'factors':[{'ref':ref,'alias':'mean'}]})
+    result=freeze_strategy_families(specs,{'factors':[{'ref':ref,'alias':'mean'}]})
     assert [x['strategy_id'] for x in result]==['Group-1','Group-2']
     assert [x['parameters']['group_index'] for x in result]==[1,2]
     assert all(x['factor_roles']=={'signal':{'ref':ref,'alias':'mean'}} for x in result)
+
+
+@pytest.mark.parametrize("alias", ["", "missing", "duplicate"])
+def test_legacy_strategy_never_guesses_signal_from_frozen_factor_order(alias):
+    specs = [{
+        "strategy_id": "threshold", "strategy_kind": "threshold", "data": {"factor": alias},
+    }]
+    factors = [
+        {"ref": "factor:v2:first", "alias": "duplicate"},
+        {"ref": "factor:v2:second", "alias": "duplicate"},
+    ]
+    with pytest.raises(ValueError, match="name exactly one frozen factor"):
+        freeze_strategy_families(specs, {"factors": factors})
+
+
+def test_explicit_factor_binding_must_belong_to_the_frozen_run():
+    specs = [{
+        "strategy_id": "threshold", "strategy_kind": "threshold",
+        "factor_roles": {"signal": {"ref": "factor:v2:from-another-run"}},
+    }]
+    with pytest.raises(ValueError, match="in this RunSpec"):
+        freeze_strategy_families(specs, {"factors": [{"ref": "factor:v2:own", "alias": "own"}]})

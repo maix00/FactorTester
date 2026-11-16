@@ -65,36 +65,35 @@ def test_retired_long_short_spread_policy_name_is_rejected():
 
 
 def test_group_screen_parameters_survive_formal_execution_plan_freezing():
-    from server.jobs.planning.research_execution import _strategy_execution_block
+    from server.jobs.planning.nautilus_strategy_families import freeze_strategy_families
 
-    block = _strategy_execution_block(
-        {
-            "strategy_specs": [{
-                "template_kind": "cross_sectional_group",
-                "parameters": {
-                    "split_count": 4,
-                    "group_index": 2,
-                    "screen_rule": "between",
-                    "screen_lower": -0.5,
-                    "screen_upper": 1.25,
-                    "position_policy": "incremental_buy_and_hold_fixed_leverage",
-                    "rebalance_trigger": "membership_change",
-                    "allocation_policy": "equal_notional",
-                    "sizing_transform": "inverse",
-                    "quantity_rounding_policy": "floor_to_lot",
-                    "volatility_lookback": 32,
-                    "volatility_warmup": "error",
-                },
-                "factor_roles": {
-                    "signal": {"ref": "factor:v2:" + "a" * 43},
-                    "ranking": {"ref": "factor:v2:" + "c" * 43},
-                    "screen": {"ref": "factor:v2:" + "b" * 43},
-                    "sizing": {"ref": "factor:v2:" + "d" * 43},
-                },
-            }],
-        },
-        {},
-    )
+    block = freeze_strategy_families(
+        [{
+            "strategy_id": "screen",
+            "template_kind": "cross_sectional_group",
+            "parameters": {
+                "split_count": 4,
+                "group_index": 2,
+                "screen_rule": "between",
+                "screen_lower": -0.5,
+                "screen_upper": 1.25,
+                "position_policy": "incremental_buy_and_hold_fixed_leverage",
+                "rebalance_trigger": "membership_change",
+                "allocation_policy": "equal_notional",
+                "sizing_transform": "inverse",
+                "quantity_rounding_policy": "floor_to_lot",
+                "volatility_lookback": 32,
+                "volatility_warmup": "error",
+            },
+            "factor_roles": {
+                "signal": {"ref": "factor:v2:" + "a" * 43},
+                "ranking": {"ref": "factor:v2:" + "c" * 43},
+                "screen": {"ref": "factor:v2:" + "b" * 43},
+                "sizing": {"ref": "factor:v2:" + "d" * 43},
+            },
+        }],
+        {"factors": [{"ref": "factor:v2:" + token * 43} for token in "abcd"]},
+    )[0]
 
     assert block["parameters"] == {
         "split_count": 4,

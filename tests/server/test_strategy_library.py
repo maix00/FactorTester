@@ -557,7 +557,7 @@ def test_group_strategy_v3_freezes_strategy_policies_and_conditional_factor_role
 
 
 def test_strategy_family_policy_values_compile_under_the_strategy_not_global_runspec() -> None:
-    from server.jobs.planning.research_execution import _strategy_execution_block
+    from server.jobs.planning.nautilus_strategy_families import freeze_strategy_families
     from server.services.factor_strategy_templates import compile_factor_strategy_bindings
 
     factor_ref = f"factor:v2:{'A' * 43}"
@@ -577,10 +577,10 @@ def test_strategy_family_policy_values_compile_under_the_strategy_not_global_run
             },
         }]}},
     })
-    block = _strategy_execution_block(
-        {"strategy_specs": bindings},
+    block = freeze_strategy_families(
+        bindings,
         {"factors": [{"ref": factor_ref, "alias": "signal"}]},
-    )
+    )[0]
     assert block["parameters"]["position_policy"] == "buy_and_hold"
     assert block["parameters"]["rebalance_trigger"] == "membership_change"
     assert block["parameters"]["allocation_policy"] == "equal_notional"

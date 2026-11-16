@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from server.jobs.planning.research_execution import _strategy_execution_block
+from server.jobs.planning.nautilus_strategy_families import freeze_strategy_families
 from server.services.factor_strategy_templates import (
     factor_strategy_catalog,
     normalize_factor_strategy_binding,
@@ -43,9 +43,9 @@ def test_historical_template_keeps_its_frozen_parameters_and_runtime_default() -
     })
 
     assert "quantity_rounding_policy" not in binding["parameters"]
-    strategy = _strategy_execution_block(
-        {"strategy_specs": [binding]}, {"factors": [{"ref": signal, "alias": "signal"}]},
-    )
+    strategy = freeze_strategy_families(
+        [binding], {"factors": [{"ref": signal, "alias": "signal"}]},
+    )[0]
     assert strategy["parameters"]["quantity_rounding_policy"] == "floor_to_lot"
 
 
@@ -64,9 +64,9 @@ def test_strategy_rounding_policy_survives_freeze_and_family_validation() -> Non
         },
         "product_group_ref": "products:rates",
     })
-    strategy = _strategy_execution_block(
-        {"strategy_specs": [binding]}, {"factors": [{"ref": signal, "alias": "signal"}]},
-    )
+    strategy = freeze_strategy_families(
+        [binding], {"factors": [{"ref": signal, "alias": "signal"}]},
+    )[0]
     assert strategy["parameters"]["quantity_rounding_policy"] == "nearest_lot"
     assert CrossSectionalGroup(4, 2, quantity_rounding_policy="nearest_lot").quantity_rounding_policy == "nearest_lot"
     assert ThresholdState(1, 0, quantity_rounding_policy="nearest_lot").quantity_rounding_policy == "nearest_lot"

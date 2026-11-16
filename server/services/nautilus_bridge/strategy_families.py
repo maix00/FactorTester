@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 import math
 
@@ -9,6 +10,20 @@ from tools.strategies.parameter_contract import (
     STRATEGY_PARAMETER_DEFAULTS,
     STRATEGY_PARAMETER_OPTIONS,
 )
+
+
+_FACTOR_ROLES = {
+    "cross_sectional_group": frozenset({"signal", "ranking", "screen", "sizing"}),
+    "threshold": frozenset({"signal", "entry", "exit"}),
+}
+
+
+def validate_factor_roles(kind: str, roles: object) -> None:
+    if not isinstance(roles, Mapping) or "signal" not in roles:
+        raise ValueError("strategy family requires an explicit signal factor role")
+    unknown = roles.keys() - _FACTOR_ROLES[kind]
+    if unknown:
+        raise ValueError("strategy family has unconsumed factor roles: " + ", ".join(sorted(map(str, unknown))))
 
 
 @dataclass(frozen=True, slots=True)
