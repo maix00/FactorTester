@@ -638,15 +638,16 @@ def test_portable_catalog_binding_selects_one_exact_offer_for_a_shared_product_p
         }],
     }
 
-    assert catalog_staging.stage_run_spec_catalogs(
-        staging_requests=[
-            {"role": "signal", "paths": [product_path]},
-            {"role": "execution", "paths": [product_path]},
-        ],
-        source_key=member.id, frequency="MIN1",
-        start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
-        target_root=tmp_path, execution_binding=binding,
-    ) == "staged"
+    with pytest.raises(ValueError, match="signal staging requires typed"):
+        catalog_staging.stage_run_spec_catalogs(
+            staging_requests=[
+                {"role": "signal", "paths": [product_path]},
+                {"role": "execution", "paths": [product_path]},
+            ],
+            source_key=member.id, frequency="MIN1",
+            start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
+            target_root=tmp_path, execution_binding=binding,
+        )
     assert len(captured) == 1
     assert captured[0].bundle_id == installation.bundle_id
     assert captured[0].source_authority == installation.installation_ref
@@ -865,31 +866,41 @@ def test_portable_staging_groups_multiple_bundle_sources_and_shares_bar_budget(
             "runtime_adapter": {"member_key": members[group].id, "frequency": "MIN1"},
         } for path, group in zip(paths, (0, 0, 1, 1), strict=True)],
     }
-    def stage_all():
+    def stage_paths(selected_paths, budget):
         return catalog_staging.stage_run_spec_catalogs(
             staging_requests=[
-                {"role": "signal", "paths": paths},
-                {"role": "execution", "paths": paths},
+                {"role": "signal", "paths": selected_paths},
+                {"role": "execution", "paths": selected_paths},
             ],
             # The frozen per-path adapter identity is authoritative for portable runs.
             source_key=member_a.id, frequency="MIN1",
             start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
-            target_root=tmp_path, max_input_bars=25, execution_binding=binding, job_owner="alice",
+            target_root=tmp_path, max_input_bars=budget,
+            execution_binding={**binding, "inputs": [
+                item for item in binding["inputs"]
+                if item["requirement"]["product_ref"] in selected_paths
+            ]}, job_owner="alice",
         )
+
+    with pytest.raises(ValueError, match="exceeded the remaining total Bar budget"):
+        stage_paths(paths[:2], 9)
+    assert len(calls) == 1
+    assert not list(tmp_path.glob("source-*"))
+    calls.clear()
 
     if duplicate_contract == "conflicting":
         with pytest.raises(ValueError, match="same physical contract"):
-            stage_all()
+            stage_paths(paths, 25)
         assert not list(tmp_path.glob("source-*"))
         return
 
     wrong_installation = True
     with pytest.raises(ValueError, match="differs from the bound Bundle installation"):
-        stage_all()
+        stage_paths(paths, 25)
     assert not list(tmp_path.glob("source-*"))
     calls.clear()
     wrong_installation = False
-    result = stage_all()
+    result = stage_paths(paths, 25)
     assert isinstance(result, CatalogSet)
     assert len(calls) == 2  # two Bundles, each loaded once for two paths
     assert {call.source_key for call in calls} == {member_a.id, member_b.id}
@@ -1059,18 +1070,18 @@ def test_stage_run_spec_resolves_signal_member_from_the_same_bundle(monkeypatch,
         return real_import(name)
     monkeypatch.setattr(catalog_staging, "import_module", activate)
 
-    result = catalog_staging.stage_run_spec_catalogs(
-        staging_requests=[
-            {"role": "signal", "paths": [
-                "Product/Futures/CNFutures/_products/T.CFE/_series/primary_raw",
-            ]},
-            {"role": "execution", "paths": ["CFFEX|F|T|2403"]},
-        ],
-        source_key="LocalCNFuturesContractMIN1", frequency="MIN1",
-        start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
-        target_root=tmp_path,
-    )
-    assert result == "staged"
+    with pytest.raises(ValueError, match="signal staging requires typed"):
+        catalog_staging.stage_run_spec_catalogs(
+            staging_requests=[
+                {"role": "signal", "paths": [
+                    "Product/Futures/CNFutures/_products/T.CFE/_series/primary_raw",
+                ]},
+                {"role": "execution", "paths": ["CFFEX|F|T|2403"]},
+            ],
+            source_key="LocalCNFuturesContractMIN1", frequency="MIN1",
+            start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
+            target_root=tmp_path,
+        )
     assert len(captured) == 1
     assert captured[0].signal_member_id == "LocalCNFuturesMIN1"
     assert not hasattr(captured[0], "continuous_adjustment_policy")

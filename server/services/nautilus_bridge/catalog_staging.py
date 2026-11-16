@@ -241,6 +241,13 @@ def _load_bundle_catalogs(
         history_requirement=history_requirement,
     )
     result = load_catalog(request)
+    if signal_member_id is not None and (
+        not isinstance(result, CatalogSet)
+        or not result.signal_refs or not result.refs or not result.execution_routes
+    ):
+        raise ValueError(
+            "signal staging requires typed signal and physical catalogs with execution routes"
+        )
     if installation is not None and isinstance(result, CatalogSet):
         _verify_bound_catalog_set(result, request)
     return result
@@ -443,7 +450,7 @@ def stage_run_spec_catalogs(
                 performance_start_ns=performance_start_ns,
                 history_requirement=typed_history,
             )
-            if remaining is not None and len(source_groups) > 1:
+            if remaining is not None and (isinstance(result, CatalogSet) or len(source_groups) > 1):
                 consumed = _group_bar_count(result)
                 if consumed > remaining:
                     raise ValueError("catalog source exceeded the remaining total Bar budget")
