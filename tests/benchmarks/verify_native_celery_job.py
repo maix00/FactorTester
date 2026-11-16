@@ -7,9 +7,6 @@ registry writes. Broker/CouchDB must be dedicated test instances, not production
 from __future__ import annotations
 import argparse
 import base64
-import hashlib
-import csv
-import io
 import json
 import os
 from pathlib import Path
@@ -155,10 +152,19 @@ def main():
     parser.add_argument('--family-mode',choices=['mixed','group','threshold'],default='mixed')
     args=parser.parse_args();args.root.mkdir(parents=True,exist_ok=False)
     credentials=json.loads(args.credentials_file.read_text())
-    def request(method,path,data=None):
-        token=base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()
-        request=urllib.request.Request(args.couch_url.rstrip('/')+path,data=data,method=method,headers={'Authorization':'Basic '+token})
-        with urllib.request.urlopen(request,timeout=10) as response:return json.loads(response.read())
+    token = base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()
+
+    def open_response(method, path, data=None):
+        request = urllib.request.Request(
+            args.couch_url.rstrip("/") + path,
+            data=data, method=method, headers={"Authorization": "Basic " + token},
+        )
+        return urllib.request.urlopen(request, timeout=10)
+
+    def request(method, path, data=None):
+        with open_response(method, path, data) as response:
+            return json.load(response)
+
     deployment='acceptance-'+uuid.uuid4().hex[:12];database=deployment.replace('-','_')
     job_spec, plan, manifest, receipts, frozen, ids = build_strategy_job(args, deployment)
     request('PUT','/'+database)
@@ -224,28 +230,30 @@ def main():
             report=request('GET','/'+database+'/'+urllib.parse.quote(ref,safe=':'))
             (args.root/'couch-report.json').write_text(json.dumps(report,indent=2))
             assert report['job_id']==job_id and report['owner']=='alice'
-            assert set(report['attachments']) >= {'tearsheet.html','orders.csv','fills.csv','positions.csv','account.csv'}
-            closed_positions=None
-            for name,stored in report['attachments'].items():
-                from server.jobs.storage.couchdb_reports import CouchDBObjectStore
-                store=CouchDBObjectStore(args.couch_url,database,username=credentials['username'],password=credentials['password'])
-                data=store.get_attachment(ref,stored)
-                assert hashlib.sha256(data).hexdigest()==stored.split('.')[0]
-                if (args.complex_match or args.frozen_factors_file) and name=='positions.csv':
-                    rows=list(csv.DictReader(io.StringIO(data.decode())))
-                    closed_positions=sum(bool(row['ts_closed']) for row in rows)
-                    assert closed_positions>0,'target changes must close native HEDGING positions'
-                    assert sum(not row['ts_closed'] for row in rows)<=len(ids)*len(receipts)
-                if args.complex_match and name=='fills.csv':
-                    fills=list(csv.DictReader(io.StringIO(data.decode())))
-                    first=min(int(r['first_available_ns']) for r in receipts)
-                    first_signal=-(-first//1800000000000)*1800000000000
-                    assert all(pd.Timestamp(row['ts_event']).value>first_signal for row in fills)
+            from tests.benchmarks.native_report_verification import verify_report_attachments
 
-            if result.get('warmup') and result['warmup']['performance_eligible']:
-                store=CouchDBObjectStore(args.couch_url,database,username=credentials['username'],password=credentials['password'])
-                fills=list(csv.DictReader(io.StringIO(store.get_attachment(ref,report['attachments']['fills.csv']).decode())))
-                assert all(pd.Timestamp(row['ts_event']).value>=result['warmup']['trading_start_ns'] for row in fills)
+            report_path = "/" + database + "/" + urllib.parse.quote(ref, safe=":")
+            def open_attachment(stored):
+                return open_response("GET", report_path + "/" + urllib.parse.quote(stored, safe=""))
+
+            warmup = result.get("warmup") or {}
+            first_signal = None
+            if args.complex_match:
+                first = min(int(item["first_available_ns"]) for item in receipts)
+                first_signal = -(-first // 1800000000000) * 1800000000000
+            closed_positions = verify_report_attachments(
+                report["attachments"], result, open_attachment,
+                expected_live_positions=(
+                    len(ids) * len(receipts) if args.complex_match or args.frozen_factors_file else None
+                ),
+                minimum_fill_ns=(
+                    warmup["trading_start_ns"] if warmup.get("performance_eligible") else None
+                ),
+                strictly_after_ns=first_signal,
+                receipt_sha256=repo.load_artifact(
+                    job_id=job_id, name="nautilus_receipt.json", owner="alice",
+                )["content_hash"],
+            )
             receipt={'data_start_utc':pd.Timestamp(min(x['first_available_ns'] for x in receipts),tz='UTC').isoformat(),'data_end_utc':pd.Timestamp(max(x['last_available_ns'] for x in receipts),tz='UTC').isoformat(),'signal_ref':frozen['ref'],'signal_alias':frozen['alias'],'complex_match':args.complex_match,'family_mode':args.family_mode,'job_id':job_id,'task_id':task.id,'status':current.status.value,'seconds':time.perf_counter()-started,
                 'sampled_worker_rss_max_bytes':max(sampled_rss,default=0),'worker_pid':worker.pid,'terminal_worker_pid':current.worker_pid,'result':result,
                 'closed_positions':closed_positions,'couchdb_database':database,'verified_attachments':sorted(report['attachments']),

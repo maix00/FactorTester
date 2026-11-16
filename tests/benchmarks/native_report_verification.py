@@ -1,0 +1,79 @@
+"""Bounded streaming checks for the native worker's CouchDB attachments."""
+
+from __future__ import annotations
+
+import csv
+import gzip
+import hashlib
+import io
+
+
+READ_BYTES = 64 * 1024
+
+REPORT_FILES = frozenset({
+    "tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv",
+})
+
+
+class _HashingReader(io.RawIOBase):
+    def __init__(self, source):
+        self.source = source
+        self.digest = hashlib.sha256()
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        limited = memoryview(buffer)[:READ_BYTES]
+        size = self.source.readinto(limited)
+        if size:
+            self.digest.update(limited[:size])
+        return size
+
+
+def verify_report_attachments(
+    attachments, result, open_attachment, *, receipt_sha256,
+    expected_live_positions=None, minimum_fill_ns=None, strictly_after_ns=None,
+):
+    import pandas as pd
+
+    files = {name.removesuffix(".gz"): name for name in attachments}
+    expected_hashes = {
+        item["name"]: item["sha256"] for item in result["reports"]["artifacts"]
+    }
+    expected_hashes["nautilus_receipt.json"] = receipt_sha256
+    assert attachments.keys() == expected_hashes.keys(), "CouchDB attachments differ from the Job receipt"
+    assert REPORT_FILES <= files.keys(), "CouchDB report is missing selected outputs"
+
+    closed_positions = None
+    for name, stored in attachments.items():
+        expected_hash = expected_hashes[name]
+        assert stored.split(".", 1)[0] == expected_hash, f"{name} has a different Job hash"
+        with open_attachment(stored) as response:
+            reader = _HashingReader(response)
+            with io.BufferedReader(reader) as raw:
+                logical = name.removesuffix(".gz")
+                if logical == "positions.csv" and expected_live_positions is not None:
+                    closed, opened = 0, 0
+                    decoded = gzip.GzipFile(fileobj=raw) if name.endswith(".gz") else raw
+                    with io.TextIOWrapper(decoded, encoding="utf-8", newline="") as text:
+                        for row in csv.DictReader(text):
+                            if row["ts_closed"]:
+                                closed += 1
+                            else:
+                                opened += 1
+                    assert closed > 0, "target changes must close native HEDGING positions"
+                    assert opened <= expected_live_positions
+                    closed_positions = closed
+                elif logical == "fills.csv" and (minimum_fill_ns is not None or strictly_after_ns is not None):
+                    decoded = gzip.GzipFile(fileobj=raw) if name.endswith(".gz") else raw
+                    with io.TextIOWrapper(decoded, encoding="utf-8", newline="") as text:
+                        for row in csv.DictReader(text):
+                            timestamp = pd.Timestamp(row["ts_event"]).value
+                            assert minimum_fill_ns is None or timestamp >= minimum_fill_ns
+                            assert strictly_after_ns is None or timestamp > strictly_after_ns
+                else:
+                    for _ in iter(lambda: raw.read(READ_BYTES), b""):
+                        pass
+            assert reader.digest.hexdigest() == expected_hash, f"{name} content hash changed"
+    return closed_positions
