@@ -16,6 +16,7 @@ from server.jobs.report_outputs import (
     validate_output_requests,
     validate_test_output_requests,
 )
+from server.jobs.report_outputs.ic_definitions import IC_OUTPUT_DEFINITIONS
 from server.jobs.report_outputs.series import metrics_rows
 from server.jobs.report_outputs.historical_backtest.execution_tables import order_rows
 
@@ -872,12 +873,24 @@ def test_output_requests_are_validated_against_selected_analyses() -> None:
 
 
 def test_new_runs_use_the_same_output_registration_as_the_picker() -> None:
+    choices: dict[str, set[str]] = {}
     for item in output_capabilities():
         if item["before_run"]:
             for analysis in item["analyses"]:
+                choices.setdefault(analysis, set()).add(item["name"])
                 assert validate_test_output_requests([item["name"]], [analysis]) == [item["name"]]
-    with pytest.raises(ValueError, match="unavailable for a new test"):
-        validate_test_output_requests(["equity_curve"], ["backtest"])
+    assert choices["backtest"] == {
+        "backtest_report", "backtest_orders", "backtest_fills", "backtest_positions",
+        "backtest_account", "backtest_turnover", "backtest_factor_series",
+    }
+    assert choices["factor_evaluation"] == {"factor_series"}
+    assert choices["ic"] == {"factor_series", *IC_OUTPUT_DEFINITIONS}
+    assert "factor_type_analysis" not in choices
+
+    for historical in ("equity_curve", "factor_series"):
+        with pytest.raises(ValueError, match="unavailable for a new test"):
+            validate_test_output_requests([historical], ["backtest"])
+        assert output_requests_for_analysis([historical], "backtest") == [historical]
     with pytest.raises(ValueError, match="requires one of analyses: ic"):
         validate_test_output_requests(["ic_series"], ["backtest"])
 

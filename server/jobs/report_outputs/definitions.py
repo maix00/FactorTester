@@ -5,36 +5,12 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+from .factor_evaluation_definitions import FACTOR_EVALUATION_OUTPUT_DEFINITIONS
 from .historical_backtest.declarations import BACKTEST_TABLE_DEFINITIONS, BACKTEST_TABLE_DESCRIPTIONS
 from .ic_definitions import IC_OUTPUT_DEFINITIONS
 from .native_backtest import native_backtest_definitions
 
-OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
-    "factor_series": {
-        # The rendered series is a real report figure: list it as a rendition so
-        # the job's special section can mount it (a JSON-only output left the
-        # auto-mounted section with nothing to show).
-        "label": "因子序列", "formats": ["svg", "json"],
-        "presentation": "chart", "viewer": "factor_series",
-        "artifacts": [
-            "factor_series_data", "factor_series_receipt",
-            "factor_series_overview_full", "factor_series_overview_intraday",
-            "factor_series_overview_hourly", "factor_series_summary_csv",
-            "factor_series_summary_data",
-        ],
-        "canonical_artifact": "factor_series_data",
-        "rendition_artifacts": [
-            "factor_series_overview_full", "factor_series_overview_intraday",
-            "factor_series_overview_hourly",
-        ],
-        "receipt_artifact": "factor_series_receipt",
-        # IC/backtest only retain these values when the primary run requests
-        # them; the report supplemental builder cannot recreate tester state.
-        "before_run": True, "after_run": False, "requires": [],
-        "analyses": ["factor_evaluation", "ic", "backtest"],
-        "result_surface": "factor_series", "result_view": "factor_series",
-        "result_order": 5,
-    },
+_HISTORICAL_BACKTEST: dict[str, dict[str, Any]] = {
     "equity_curve": {
         "label": "净值曲线与回撤", "formats": ["svg", "json"],
         "presentation": "chart", "viewer": "equity_curve",
@@ -123,10 +99,25 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
     },
 }
 
-OUTPUT_DEFINITIONS.update(IC_OUTPUT_DEFINITIONS)
-OUTPUT_DEFINITIONS.update(BACKTEST_TABLE_DEFINITIONS)
-_NATIVE_BACKTEST = native_backtest_definitions()
-OUTPUT_DEFINITIONS.update(_NATIVE_BACKTEST)
+# Each analysis opts in to its own output choices. Historical declarations
+# remain available to interpret and render previously frozen Job outputs.
+_TEST_OUTPUTS = {
+    "factor_evaluation": FACTOR_EVALUATION_OUTPUT_DEFINITIONS,
+    "ic": {**FACTOR_EVALUATION_OUTPUT_DEFINITIONS, **IC_OUTPUT_DEFINITIONS},
+    "backtest": native_backtest_definitions(),
+}
+OUTPUT_DEFINITIONS = {
+    **_HISTORICAL_BACKTEST,
+    **BACKTEST_TABLE_DEFINITIONS,
+}
+for _analysis_outputs in _TEST_OUTPUTS.values():
+    OUTPUT_DEFINITIONS.update(_analysis_outputs)
+# Old backtests could request the legacy factor series through a different
+# builder. Preserve their stored viewer contract and artifact identities.
+OUTPUT_DEFINITIONS["factor_series"] = {
+    **OUTPUT_DEFINITIONS["factor_series"],
+    "analyses": ["factor_evaluation", "ic", "backtest"],
+}
 
 _ALIASES = {
     "equity": "equity_curve", "equity_curve_report": "equity_curve",
@@ -192,14 +183,9 @@ _ARTIFACT_DESCRIPTIONS.update(BACKTEST_TABLE_DESCRIPTIONS)
 
 
 def _registered_analyses(name: str) -> list[str]:
-    definition = OUTPUT_DEFINITIONS[name]
-    if definition.get("historical_only"):
-        return []
     return [
-        analysis for analysis in definition.get("analyses", ())
-        if analysis != "backtest" or name in _NATIVE_BACKTEST
+        analysis for analysis, outputs in _TEST_OUTPUTS.items() if name in outputs
     ]
-
 
 def output_capabilities() -> list[dict[str, Any]]:
     capabilities: list[dict[str, Any]] = []
