@@ -155,7 +155,8 @@ class _StrategyRunner:
                     request=request,
                 )
             result = run_strategy_family_run_spec(
-                job_spec=self.record.job_spec, plan=plan, output_dir=output,
+                job_spec={**self.record.job_spec, "_owner": self.record.owner},
+                plan=plan, output_dir=output,
                 adjustment_reader=adjustment_reader,
             )
         except Exception as exc:

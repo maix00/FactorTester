@@ -677,7 +677,7 @@ def test_portable_catalog_binding_rejects_cross_node_source_mix():
 
 
 def test_portable_catalog_binding_rejects_installations_from_different_owners():
-    from dataclasses import asdict
+    from dataclasses import asdict, replace
     from server.services.nautilus_bridge.catalog_staging import _bound_source_inputs
     from traderesearch_data.execution import BundleInstallation
 
@@ -700,6 +700,13 @@ def test_portable_catalog_binding_rejects_installations_from_different_owners():
     }
     with pytest.raises(ValueError, match="different owners"):
         _bound_source_inputs(binding, frequency="MIN1")
+    platform = replace(installations[0], owner="platform")
+    first = binding["inputs"][0]
+    first["offer"]["installation"] = asdict(platform)
+    first["source_ref"] = platform.source_ref("LocalCNFuturesContractMIN1")
+    assert len(_bound_source_inputs(binding, frequency="MIN1", job_owner="bob")) == 2
+    with pytest.raises(ValueError, match="different owners"):
+        _bound_source_inputs(binding, frequency="MIN1", job_owner="alice")
 
 
 @pytest.mark.parametrize("duplicate_contract", [False, True])
@@ -813,7 +820,7 @@ def test_portable_staging_groups_multiple_bundle_sources_and_shares_bar_budget(
         BundleInstallation(
             authority="manager-a", node_id="node-a", installation_id="install-a",
             bundle_id=bundle_a.bundle_id, bundle_version=bundle_a.version,
-            bundle_fingerprint=bundle_content_fingerprint(bundle_a), owner="alice",
+            bundle_fingerprint=bundle_content_fingerprint(bundle_a), owner="platform",
         ),
         BundleInstallation(
             authority="manager-a", node_id="node-a", installation_id="install-b",
@@ -840,7 +847,7 @@ def test_portable_staging_groups_multiple_bundle_sources_and_shares_bar_budget(
             # The frozen per-path adapter identity is authoritative for portable runs.
             source_key=member_a.id, frequency="MIN1",
             start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
-            target_root=tmp_path, max_input_bars=25, execution_binding=binding,
+            target_root=tmp_path, max_input_bars=25, execution_binding=binding, job_owner="alice",
         )
 
     if duplicate_contract:

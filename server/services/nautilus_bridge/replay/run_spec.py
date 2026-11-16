@@ -374,6 +374,7 @@ def _run_strategy_family_run_spec(
             target_root=catalog_root,
             max_input_bars=plan.get('max_input_bars'),
             execution_binding=plan.get("execution_binding"),
+            job_owner=str(job_spec.get("_owner") or job_spec.get("owner") or ""),
             term_columns=term_columns,
             performance_start_utc=performance_start,
             history_requirement=history_requirement,

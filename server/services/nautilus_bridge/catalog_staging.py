@@ -113,7 +113,7 @@ class _BoundSource:
 
 
 def _bound_source_inputs(
-    execution_binding: dict[str, Any] | None, *, frequency: str,
+    execution_binding: dict[str, Any] | None, *, frequency: str, job_owner: str = "",
 ) -> dict[str, _BoundSource] | None:
     """Resolve each frozen product path to its exact node-local Bundle source."""
     if execution_binding is None:
@@ -125,7 +125,7 @@ def _bound_source_inputs(
     if not isinstance(target, dict) or not isinstance(inputs, list) or not inputs:
         raise ValueError("portable catalog staging needs a frozen node and source binding")
     by_product: dict[str, _BoundSource] = {}
-    owner: str | None = None
+    private_owner = job_owner or None
     for item in inputs:
         if not isinstance(item, dict):
             raise ValueError("execution binding contains an invalid input")
@@ -150,10 +150,10 @@ def _bound_source_inputs(
             raise ValueError("selected source adapter frequency differs from the frozen RunSpec")
         if selected_source_ref != installation.source_ref(member_key):
             raise ValueError("selected source ref differs from its Bundle installation")
-        if owner is None:
-            owner = installation.owner
-        elif owner != installation.owner:
-            raise ValueError("selected Bundle installations belong to different owners")
+        if installation.owner != "platform":
+            if private_owner is not None and private_owner != installation.owner:
+                raise ValueError("selected Bundle installations belong to different owners")
+            private_owner = installation.owner
         product_ref = requirement["product_ref"]
         if product_ref in by_product:
             raise ValueError("execution binding repeats a frozen product path")
@@ -300,6 +300,7 @@ def stage_run_spec_catalogs(
     *, staging_requests: list[dict[str, Any]], source_key: str, frequency: str,
     start_utc: str, end_utc: str, target_root: Path, max_input_bars: int | None = None,
     execution_binding: dict[str, Any] | None = None,
+    job_owner: str = "",
     term_columns: tuple[str, ...] = (),
     performance_start_utc: str | None = None,
     history_requirement: dict[str, Any] | None = None,
@@ -326,7 +327,7 @@ def stage_run_spec_catalogs(
     except (AttributeError, TypeError, ValueError) as exc:
         raise ValueError("invalid catalog staging request") from exc
 
-    bound_sources = _bound_source_inputs(execution_binding, frequency=frequency)
+    bound_sources = _bound_source_inputs(execution_binding, frequency=frequency, job_owner=job_owner)
     groups: dict[tuple[str, str], dict[str, Any]] = {}
     if bound_sources is None:
         groups[("", source_key)] = {
