@@ -187,12 +187,15 @@ def _strategies(products: tuple[str, ...], screen_prices: dict[str, float]) -> l
         raise AssertionError(
             f"T/TL screen reference prices must be positive and distinct: {screen_prices}"
         )
-    midpoint = low + (high - low) / 2.0
+    half_gap = (high - low) / 2.0
+    midpoint = low + half_gap
     for position in positions:
         for rule, lower, upper in (
             ("gte", midpoint, 0.0),
             ("lte", 0.0, midpoint),
-            ("between", midpoint, high),
+            # Center the bounded test interval on the higher reference
+            # price so the first daily signal has room to move either way.
+            ("between", midpoint, high + half_gap),
         ):
             result.append({
                 "strategy_id": f"{position}-screen-{rule}",
@@ -767,7 +770,9 @@ def main() -> None:
             "physical_contracts": len(typed.refs),
             "routed_contract_uids": sorted(all_routes),
             "strategy_policy_cases": case_summaries,
-            "screening_policy_cases_with_orders": len(screened_orders),
+            "screening_policy_cases_with_orders": sum(
+                count > 0 for count in screened_orders.values()
+            ),
             "case_offset": args.case_offset,
             "cases_executed": len(strategy_cases),
             "factor_mode_selection": args.factor_mode or "both",

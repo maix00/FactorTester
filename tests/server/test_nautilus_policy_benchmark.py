@@ -30,3 +30,17 @@ def test_latency_summary_reports_median_nearest_rank_p95_and_sample_count():
         "p95_seconds": 4.0,
         "max_seconds": 4.0,
     }
+
+
+def test_between_screen_is_bounded_around_the_higher_reference_price():
+    strategies = benchmark._strategies(("T", "TL"), {"T": 100.0, "TL": 110.0})
+    families = [
+        strategy["family"] for strategy in strategies
+        if strategy["family"].screen_rule == "between"
+    ]
+
+    assert len(families) == 3
+    assert all(
+        (family.screen_lower, family.screen_upper) == (105.0, 115.0)
+        for family in families
+    )
