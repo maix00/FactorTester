@@ -231,6 +231,11 @@ def main():
                 if sample.returncode == 0 and sample.stdout.strip():
                     sampled_rss.append(int(sample.stdout.strip()) * 1024)
                 time.sleep(.2)
+            if current.status in {JobStatus.SUCCEEDED, JobStatus.FAILED}:
+                if current.worker_pid != worker.pid:
+                    raise AssertionError("terminal Job did not run in the isolated solo worker")
+                if budget:
+                    budget.verify_worker(current.worker_pid)
             cgroup_memory = budget.verify() if budget else None
             if args.expect_warmup_failure:
                 assert current.status is JobStatus.FAILED and 'warmup' in str(current.error)
@@ -276,6 +281,8 @@ def main():
                     job_id=job_id, name="nautilus_receipt.json", owner="alice",
                 )["content_hash"],
             )
+            if budget:
+                cgroup_memory = budget.verify()
             receipt={'data_start_utc':pd.Timestamp(min(x['first_available_ns'] for x in receipts),tz='UTC').isoformat(),'data_end_utc':pd.Timestamp(max(x['last_available_ns'] for x in receipts),tz='UTC').isoformat(),'signal_ref':frozen['ref'],'signal_alias':frozen['alias'],'complex_match':args.complex_match,'family_mode':args.family_mode,'job_id':job_id,'task_id':task.id,'status':current.status.value,'seconds':time.perf_counter()-started,
                 'sampled_worker_rss_max_bytes':max(sampled_rss,default=0),'worker_pid':worker.pid,'terminal_worker_pid':current.worker_pid,'result':result,
                 'closed_positions':closed_positions,'cgroup_memory':cgroup_memory,'couchdb_database':database,'verified_attachments':sorted(report['attachments']),

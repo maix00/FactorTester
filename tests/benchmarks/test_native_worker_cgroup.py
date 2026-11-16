@@ -16,17 +16,29 @@ def test_validates_hard_limit_peak_and_oom_events(tmp_path, monkeypatch):
     node.mkdir(parents=True)
     (node / "memory.peak").write_text("100\n")
     (node / "memory.events").write_text("oom 4\noom_kill 2\nmax 4\n")
+    swap_limit = node / "memory.swap.max"
+    swap_limit.write_text("max\n")
+    swap_current = node / "memory.swap.current"
+    swap_current.write_text("0\n")
     limit = node / "memory.max"
     limit.write_text("max\n")
     with pytest.raises(ValueError, match="no hard limit"):
         cgroup.WorkerCgroupBudget.start(1024, proc=proc, root=root)
 
     limit.write_text("1024\n")
+    with pytest.raises(ValueError, match="requires a cgroup without swap"):
+        cgroup.WorkerCgroupBudget.start(1024, proc=proc, root=root)
+    swap_limit.write_text("0\n")
     budget = cgroup.WorkerCgroupBudget.start(1024, proc=proc, root=root)
     budget.verify_worker(17, proc=proc)
     (node / "memory.events").write_text("oom 4\noom_kill 2\nmax 5\n")
     (node / "memory.peak").write_text("1024\n")
     assert budget.verify()["events_delta"] == {"oom": 0, "oom_kill": 0, "max": 1}
+    assert budget.verify()["swap_limit_bytes"] == 0
+    swap_current.write_text("128\n")
+    with pytest.raises(ValueError, match="enabled or used swap"):
+        budget.verify()
+    swap_current.write_text("0\n")
 
     (node / "memory.peak").write_text("1025\n")
     with pytest.raises(ValueError, match="exceeded"):

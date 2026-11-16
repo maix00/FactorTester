@@ -91,11 +91,13 @@ hashes. RabbitMQ/CouchDB lifetime remains the caller's responsibility. It uses
 normal broker delivery and the real default executor, not eager Celery or mocks.
 
 For the Linux memory acceptance, run the same command in the isolated worker
-container with a cgroup v2 hard memory limit and add
-`--cgroup-memory-mib 2048 --timeout-seconds 300`. The verifier first checks
-the configured hard limit and worker membership, then records `memory.peak`
-and the deltas in `memory.events`. It fails if the limit changes, the peak
-exceeds it, or the OOM counters increase. The cgroup measurement includes the
+container with a fresh cgroup v2 hard memory limit and add
+`--cgroup-memory-mib 2048 --timeout-seconds 300`. Use a 2 GiB hard limit
+with swap disabled, for example Docker `--memory 2g --memory-swap 2g`.
+The verifier checks the configured limit and worker membership, confirms the
+terminal Job ran in that worker, then records `memory.peak` and the deltas in
+`memory.events`. It fails if the limit changes, swap is enabled or used, the
+peak exceeds the limit, or the OOM counters increase. The cgroup measurement includes the
 verifier and other processes in that group. Measure separate data services in
 their own cgroups. A process RSS measurement alone does not verify this limit.
 It validates frozen-plan execution, not HTTP authoring/planning or exchange rules.

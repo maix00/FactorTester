@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -92,6 +93,7 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     result = DispatchWorker(repository).execute(message, NautilusJobExecutor())
     terminal = repository.require(record.job_id)
     assert result["status"] == "succeeded", terminal.error
+    assert terminal.worker_pid == os.getpid()
     assert terminal.result_summary["bars"] == expected_bars
     assert terminal.result_summary["settlements"] == len(settlement_inputs)
     assert terminal.result_summary["factor_actors"] == 1
