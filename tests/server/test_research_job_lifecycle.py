@@ -2030,10 +2030,12 @@ def test_view_lifecycle_is_not_a_research_job_api(client) -> None:
     assert response.status_code == 404
 
 
-@pytest.mark.parametrize("plan_kind", (
-    "nautilus_strategy_family", "backtest",
+@pytest.mark.parametrize(("plan_kind", "can_retry"), (
+    ("nautilus_strategy_family", True),
+    ("nautilus_catalog_replay", False),
+    ("backtest", False),
 ))
-def test_nautilus_backtest_retry_copies_frozen_execution_plan(client, plan_kind):
+def test_nautilus_backtest_retry_copies_only_the_canonical_plan(client, plan_kind, can_retry):
     from server.services.nautilus_bridge.job_executor import NAUTILUS_BACKTEST_RUNNER_PATH
     from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION
     from tests.server.test_server_admission import ISSUER
@@ -2059,6 +2061,11 @@ def test_nautilus_backtest_retry_copies_frozen_execution_plan(client, plan_kind)
     repository.transition(job.job_id, "running", expected="queued")
     repository.transition(job.job_id, "failed", expected="running")
     response = client.post(f"/api/jobs/{job.job_id}/retry")
+    if not can_retry:
+        assert response.status_code == 409
+        assert response.get_json()["code"] == "legacy_backtest_retry_unavailable"
+        assert client.get(f"/api/jobs/{job.job_id}").status_code == 200
+        return
     assert response.status_code == 202, response.get_data(as_text=True)
     retried = repository.require(response.get_json()["job_id"], owner="alice")
     assert retried.retry_of == job.job_id

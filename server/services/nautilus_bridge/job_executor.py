@@ -46,16 +46,7 @@ def nautilus_backtest_plan_kind(record: JobRecord) -> str | None:
     if not isinstance(run_spec, dict) or run_spec.get("run_spec_version") != NAUTILUS_RUN_SPEC_VERSION:
         return None
     plan_kind = (record.execution_plan or {}).get("kind")
-    if plan_kind == "nautilus_strategy_family":
-        return plan_kind
-    if plan_kind == "backtest":
-        configuration = run_spec.get("configuration")
-        analyses = configuration.get("analyses") if isinstance(configuration, dict) else None
-        backtest = analyses.get("backtest") if isinstance(analyses, dict) else None
-        execution = backtest.get("execution") if isinstance(backtest, dict) else None
-        if isinstance(execution, dict) and execution.get("backend") == "nautilus_trader":
-            return "nautilus_strategy_family"
-    return None
+    return plan_kind if plan_kind == "nautilus_strategy_family" else None
 
 
 def _verify_dispatch(record: JobRecord, message: DispatchMessage) -> dict[str, Any]:
