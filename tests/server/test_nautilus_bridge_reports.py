@@ -141,7 +141,13 @@ def test_native_reports_are_published_with_verified_receipt(tmp_path, monkeypatc
     _stub_visualization(monkeypatch)
     output = tmp_path / "job" / "nautilus"
 
-    receipt = reports.export_backtest_reports(_Engine(), output, venue="CFFEX")
+    receipt = reports.export_backtest_reports(
+        _Engine(), output, venue="CFFEX",
+        output_requests=frozenset({
+            "backtest_report", "backtest_orders", "backtest_fills",
+            "backtest_positions", "backtest_account",
+        }),
+    )
 
     assert receipt["engine_version"] == NAUTILUS_VERSION
     assert {item["name"] for item in receipt["artifacts"]} == {
@@ -224,6 +230,10 @@ def test_full_receipt_publishes_sample_analysis_alongside_unfiltered_ledgers(tmp
     receipt = reports.export_backtest_reports(
         _Engine(), output, venue="CFFEX", performance_window={},
         evaluation_split_date="2026-01-03",
+        output_requests=frozenset({
+            "backtest_report", "backtest_orders", "backtest_fills",
+            "backtest_positions", "backtest_account",
+        }),
     )
 
     assert receipt["return_segments"] == segments
@@ -241,7 +251,10 @@ def test_failed_export_does_not_expose_partial_results(tmp_path, monkeypatch):
     engine = _Engine()
     monkeypatch.setattr(engine, "generate_orders_report", lambda: pytest.fail("oversize HTML must stop export"))
     with pytest.raises(ValueError, match="per-artifact limit"):
-        reports.export_backtest_reports(engine, output, venue="CFFEX", max_artifact_bytes=20)
+        reports.export_backtest_reports(
+            engine, output, venue="CFFEX", max_artifact_bytes=20,
+            output_requests=frozenset({"backtest_report"}),
+        )
 
     assert not output.exists()
 
@@ -256,7 +269,10 @@ def test_full_export_stops_when_compressed_csv_exceeds_limit(tmp_path, monkeypat
     monkeypatch.setattr(engine, "generate_positions_report", lambda: pytest.fail("do not export later reports"))
     output = tmp_path / "nautilus"
     with pytest.raises(ValueError, match=r"orders\.csv\.gz exceeds 64 bytes"):
-        reports.export_backtest_reports(engine, output, venue="CFFEX", max_artifact_bytes=64)
+        reports.export_backtest_reports(
+            engine, output, venue="CFFEX", max_artifact_bytes=64,
+            output_requests=frozenset({"backtest_orders", "backtest_fills", "backtest_positions"}),
+        )
     assert not output.exists()
     assert list(tmp_path.iterdir()) == []
 
@@ -270,7 +286,10 @@ def test_full_export_compresses_large_csv_without_changing_rows(tmp_path, monkey
     monkeypatch.setattr(engine, "generate_orders_report", lambda: orders)
     output = tmp_path / "nautilus"
 
-    receipt = reports.export_backtest_reports(engine, output, venue="CFFEX", max_artifact_bytes=8192)
+    receipt = reports.export_backtest_reports(
+        engine, output, venue="CFFEX", max_artifact_bytes=8192,
+        output_requests=frozenset({"backtest_orders", "backtest_fills"}),
+    )
 
     compressed = output / "orders.csv.gz"
     assert not (output / "orders.csv").exists()
@@ -368,10 +387,16 @@ def test_account_scope_and_existing_destination_are_rejected(tmp_path, monkeypat
     _stub_visualization(monkeypatch)
     output = tmp_path / "nautilus"
     with pytest.raises(ValueError, match="venue is required"):
-        reports.export_backtest_reports(_Engine(), output, venue=None)
+        reports.export_backtest_reports(
+            _Engine(), output, venue=None,
+            output_requests=frozenset({"backtest_account"}),
+        )
     output.mkdir()
     with pytest.raises(FileExistsError):
-        reports.export_backtest_reports(_Engine(), output, venue="CFFEX")
+        reports.export_backtest_reports(
+            _Engine(), output, venue="CFFEX",
+            output_requests=frozenset({"backtest_account"}),
+        )
 
 
 def test_capability_endpoint_requires_session_and_does_not_claim_live_support(monkeypatch):

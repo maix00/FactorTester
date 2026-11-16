@@ -68,7 +68,13 @@ def test_real_engine_exports_execution_and_margin_history(tmp_path):
         engine.run()
 
         destination = tmp_path / "native"
-        receipt = export_backtest_reports(engine, destination, venue=venue)
+        receipt = export_backtest_reports(
+            engine, destination, venue=venue,
+            output_requests=frozenset({
+                "backtest_report", "backtest_orders", "backtest_fills",
+                "backtest_positions", "backtest_account",
+            }),
+        )
         assert len((destination / "fills.csv").read_text().splitlines()) == 3
         assert "MarginBalance" in (destination / "account.csv").read_text()
         assert (destination / "tearsheet.html").stat().st_size > 1000

@@ -308,6 +308,7 @@ def run_small_catalog_replay(
     position_cost_basis: str = "WEIGHTED_AVERAGE",
     position_cost_basis_by_instrument: Mapping[str, str] | None = None,
     write_replay_receipt: bool = True,
+    report_outputs: frozenset[str] = frozenset(),
 ) -> ReplayReceipt:
     """Replay a tiny, receipt-checked window with bounded native data batches.
 
@@ -477,7 +478,11 @@ def run_small_catalog_replay(
                     raise RuntimeError(
                         f"next-open fill {actual} differs from opening quote {expected_price}"
                     )
-        reports = export_backtest_reports(engine, Path(output_dir), venue=venue)
+        reports = {}
+        if report_outputs:
+            reports = export_backtest_reports(
+                engine, Path(output_dir), venue=venue, output_requests=report_outputs,
+            )
         receipt = ReplayReceipt(
             schema_version=3, engine=f"NautilusTrader {nt_version}",
             mode="synthetic_order_probe" if synthetic_order_probe else "market_only",
@@ -513,6 +518,8 @@ def run_small_catalog_replay(
             reports=reports,
         )
         if write_replay_receipt:
+            if not report_outputs:
+                Path(output_dir).mkdir(parents=True)
             (Path(output_dir) / "replay_receipt.json").write_text(
                 json.dumps(asdict(receipt), ensure_ascii=False, sort_keys=True, indent=2) + "\n",
                 encoding="utf-8",

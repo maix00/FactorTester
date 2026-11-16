@@ -687,6 +687,10 @@ def main() -> None:
                     query_memory_limit_bytes=args.query_memory_mib * 1024 * 1024,
                     input_transport="catalog" if args.input_transport == "catalog" else "shared",
                     report_format="full" if args.full_report else "execution",
+                    report_outputs=frozenset({
+                        "backtest_report", "backtest_orders", "backtest_fills",
+                        "backtest_positions", "backtest_account", "backtest_turnover",
+                    }) if args.full_report else frozenset(),
                     bypass_engine_logging=True,
                 )
                 elapsed = time.perf_counter() - replay_started

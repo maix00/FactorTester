@@ -25,12 +25,17 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     signal_schedule=None,
     term_curve_events=(),term_curve_catalogs=(),adjustment_ratio_overrides=None,
     adjustment_input_metrics=None,query_memory_limit_bytes=None,input_transport="catalog",
-    max_batch_bars=250_000,report_format="full",bypass_engine_logging=False,
-    evaluation_split_date=None, report_outputs=None):
+    max_batch_bars=250_000,report_format=None,bypass_engine_logging=False,
+    evaluation_split_date=None, report_outputs=frozenset()):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
-    report_format = str(report_format).strip().lower()
+    if report_format is None:
+        report_format = "full" if report_outputs else "none"
+    else:
+        report_format = str(report_format).strip().lower()
     if report_format not in {"full", "execution", "none"}:
         raise ValueError("report_format must be 'full', 'execution', or 'none'")
+    if (report_format == "full") != bool(report_outputs):
+        raise ValueError("native report export requires explicit output requests")
     from nautilus_trader import _libnautilus as native
     attach_factor_family = native.attach_factor_family
     from nautilus_trader.backtest import BacktestEngine

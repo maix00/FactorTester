@@ -233,6 +233,7 @@ def test_native_replay_closes_old_contract_before_opening_new_route(
         execution_routes=routes,
         factor_mode=factor_mode,
         execution_plan=_execution_plan("Roll-Route", factor_mode),
+        report_outputs=frozenset({"backtest_fills"}),
     )
 
     with (tmp_path / "reports" / "fills.csv").open(
@@ -349,6 +350,7 @@ def test_bundle_adjusted_data_column_reaches_native_precompute_and_trading_engin
             execution_inputs={str(contract_dir): ReplayInput(contract_dir, uid)},
             execution_routes=routes, factor_mode=factor_mode, trace_path=trace_path,
             execution_plan=_execution_plan("Bundle-Adjusted-Column", factor_mode),
+            report_outputs=frozenset({"backtest_fills"}),
         )
         with (reports / "fills.csv").open(newline="", encoding="utf-8") as stream:
             fills = [tuple(row[field] for field in (
@@ -443,6 +445,7 @@ def test_native_precompute_keeps_same_product_bundle_columns_bound_to_their_node
             }],
             output_dir=reports, max_bars=8, max_total_bars=16,
             batch_minutes=2, factor_mode=factor_mode, trace_path=trace,
+            report_outputs=frozenset({"backtest_fills"}),
         )
         with (reports / "fills.csv").open(newline="", encoding="utf-8") as stream:
             fills = [row["instrument_id"] for row in csv.DictReader(stream)]
@@ -704,6 +707,7 @@ def test_bridge_factor_modes_consume_nautilus_adjusted_continuous_bars(
                 factor_mode=factor_mode, trace_path=trace_path,
                 adjustment_ratio_overrides=ratio_overrides,
                 execution_plan=_execution_plan("Adjusted-Signal", factor_mode),
+                report_outputs=frozenset({"backtest_fills"}),
             )
             trace = trace_path.read_text(encoding="utf-8")
             rows = [json.loads(line) for line in trace.splitlines()]

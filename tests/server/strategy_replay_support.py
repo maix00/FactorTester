@@ -71,7 +71,7 @@ def run_strategy_family_replay(
     factor_mode=None, signal_schedule=None, term_curve_events=(),
     term_curve_catalogs=(), adjustment_ratio_overrides=None,
     adjustment_input_metrics=None, query_memory_limit_bytes=None,
-    max_batch_bars=250_000,
+    max_batch_bars=250_000, report_outputs=frozenset({"backtest_fills"}),
 ):
     """Adapt one test family to the canonical multi-strategy runner."""
     strategy_id = (
@@ -87,6 +87,7 @@ def run_strategy_family_replay(
             "family": family,
         }],
         output_dir=output_dir,
+        report_outputs=report_outputs,
         max_bars=max_bars,
         max_total_bars=max_total_bars,
         execution_plan=execution_plan,

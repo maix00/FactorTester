@@ -164,6 +164,7 @@ def _run_case(bundle, case: dict) -> dict:
                 start_utc=case["start_utc"],
                 end_utc=case["end_utc"],
             ),
+            report_outputs=frozenset({"backtest_fills"}),
         )
         replay_seconds = time.perf_counter() - replay_started
         with (root / "reports" / "fills.csv").open(

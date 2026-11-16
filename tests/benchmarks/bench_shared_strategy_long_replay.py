@@ -92,7 +92,7 @@ def replay(root,out,complex_match=False):
     strategies=[dict(strategy_id=f'Group-{i}',factor_bindings={'signal':mean,'confirm':median},factor_refs=refs,family=CrossSectionalGroup(2,i)) for i in (1,2)]
     out.mkdir(exist_ok=False,parents=True);started=time.perf_counter()
     result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=out/'reports',max_bars=rows,
-        batch_minutes=1024,inspect_outputs=True)
+        batch_minutes=1024,inspect_outputs=True, report_outputs=frozenset({"backtest_positions"}))
     elapsed=time.perf_counter()-started
     assert result['factor_actors']==1
     assert result['factor_plan_nodes']==(5 if complex_match else 3)

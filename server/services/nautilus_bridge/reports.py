@@ -59,12 +59,10 @@ def _ordered_execution_orders(cache: Any) -> list[tuple[int, Any]]:
     return order_index
 
 
-def _write_turnover_report(engine: Any, directory: Path, limit: int, *, include_empty: bool = False):
+def _write_turnover_report(engine: Any, directory: Path, limit: int):
     from nautilus_trader._libnautilus import backtest_turnover_report
 
     report = json.loads(backtest_turnover_report(engine))
-    if not report["rows"] and not include_empty:
-        return None
     with BoundedTextWriter(directory / "turnover.csv", limit, compress_on_limit=True) as output:
         writer = csv.DictWriter(output, fieldnames=(
             "account_id", "utc_date", "fills", "currency", "opening_equity",
@@ -87,7 +85,7 @@ def export_backtest_reports(
     performance_window: dict | None = None,
     evaluation_split_date: str | None = None,
     strategy_runtime_ids: dict[str, str] | None = None,
-    output_requests: frozenset[str] | None = None,
+    output_requests: frozenset[str],
 ) -> dict[str, object]:
     """Write a native tearsheet and reports after a completed backtest.
 
@@ -98,7 +96,7 @@ def export_backtest_reports(
     report requires a venue or account ID.
     This does not turn NautilusTrader's HTML into trusted Manager UI code.
     """
-    selected = frozenset(NATIVE_REPORT_FILES) if output_requests is None else output_requests
+    selected = output_requests
     if not selected or not selected.issubset(NATIVE_REPORT_FILES):
         raise ValueError("native report export requires registered output requests")
     if max_artifact_bytes <= 0:
@@ -150,7 +148,7 @@ def export_backtest_reports(
         files.extend(ledger.path for ledger in ledgers.values())
         turnover = (
             _write_turnover_report(
-                engine, staging, max_artifact_bytes, include_empty=output_requests is not None,
+                engine, staging, max_artifact_bytes,
             ) if "backtest_turnover" in selected else None
         )
         if turnover is not None:

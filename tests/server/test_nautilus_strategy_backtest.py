@@ -18,6 +18,7 @@ def test_real_nautilus_strategy_run(tmp_path):
         factor_refs={"signal": "factor:v2:" + "a" * 43},
         family=ThresholdState(entry=1, exit=0),
         output_dir=tmp_path / "factor-reports",
+        report_outputs=frozenset({"backtest_report", "backtest_orders"}),
         max_bars=8, batch_minutes=3,
     )
     assert result["bars"] == 8

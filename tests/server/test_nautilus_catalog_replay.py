@@ -67,7 +67,10 @@ def test_real_small_window_market_replay_and_native_reports(tmp_path, code, mont
     pytest.importorskip("pyarrow")
     item = _real_catalog(tmp_path, code, month)
     out = tmp_path / "reports"
-    result = run_small_catalog_replay((item,), out, max_input_bars=8, batch_minutes=3)
+    result = run_small_catalog_replay(
+        (item,), out, max_input_bars=8, batch_minutes=3,
+        report_outputs=frozenset({"backtest_report", "backtest_account"}),
+    )
     assert result.input_bars == 8
     assert result.batch_count >= 2
     assert result.max_batch_bars <= 3
@@ -76,7 +79,9 @@ def test_real_small_window_market_replay_and_native_reports(tmp_path, code, mont
     assert result.factor_claim.startswith("none")
     assert (out / "tearsheet.html").stat().st_size > 100
     assert (out / "account.csv").is_file()
-    assert not (out / "turnover.csv").exists()
+    assert {path.name for path in out.iterdir()} == {
+        "tearsheet.html", "account.csv", "nautilus_receipt.json", "replay_receipt.json",
+    }
 
 
 def test_real_t_catalog_reports_native_returns_on_both_sides_of_sample_split(
@@ -94,14 +99,15 @@ def test_real_t_catalog_reports_native_returns_on_both_sides_of_sample_split(
     cutoff = pd.Timestamp("2024-01-04", tz="UTC")
     observations = {}
 
-    def export(engine, output, *, venue):
+    def export(engine, output, *, venue, output_requests):
         daily = _resolve_tearsheet_returns(engine)
         observations.update({
             "in_sample": daily.loc[daily.index < cutoff],
             "out_of_sample": daily.loc[daily.index >= cutoff],
         })
         return export_backtest_reports(
-            engine, output, venue=venue, evaluation_split_date=split_date,
+            engine, output, venue=venue, output_requests=output_requests,
+            evaluation_split_date=split_date,
             performance_window={
                 "performance_eligible": True, "settings": {"mode": "auto"},
                 "performance_start_ns": pd.Timestamp("2024-01-02", tz="UTC").value,
@@ -114,6 +120,7 @@ def test_real_t_catalog_reports_native_returns_on_both_sides_of_sample_split(
     replay = run_small_catalog_replay(
         (item,), output, max_input_bars=720, max_replay_days=3,
         batch_minutes=64, synthetic_order_probe=True,
+        report_outputs=frozenset({"backtest_report", "backtest_fills"}),
     )
 
     assert replay.native_iterations == 720
@@ -138,6 +145,7 @@ def test_real_t_turnover_counts_native_fills_and_uses_opening_equity(tmp_path):
     destination = tmp_path / "turnover-reports"
     replay = run_small_catalog_replay(
         (item,), destination, max_input_bars=8, synthetic_order_probe=True,
+        report_outputs=frozenset({"backtest_fills", "backtest_turnover"}),
     )
     with (destination / "fills.csv").open(newline="") as stream:
         fills = list(csv.DictReader(stream))
@@ -232,7 +240,11 @@ def test_synthetic_order_probe_is_labeled_and_never_claims_factor_result(tmp_pat
     item = _real_catalog(tmp_path)
     result = run_small_catalog_replay(
         (item,), tmp_path / "reports", max_input_bars=8,
-        batch_minutes=3, synthetic_order_probe=True)
+        batch_minutes=3, synthetic_order_probe=True,
+        report_outputs=frozenset({
+            "backtest_orders", "backtest_fills", "backtest_account", "backtest_positions",
+        }),
+    )
     assert result.mode == "synthetic_order_probe"
     assert result.native_orders >= 1
     assert result.factor_claim.startswith("none")
@@ -262,6 +274,8 @@ def test_t_and_tl_share_one_native_replay_clock_without_second_panel(tmp_path):
     assert len(result.instrument_ids) == 2
     assert result.max_batch_bars <= 6
     assert result.native_orders == 0
+    assert result.reports == {}
+    assert {path.name for path in (tmp_path / "reports").iterdir()} == {"replay_receipt.json"}
     assert result.position_cost_basis == "WEIGHTED_AVERAGE"
     assert result.position_cost_basis_by_instrument == {
         "T2403.CFFEX": "FIFO", "TL2406.CFFEX": "HIFO",

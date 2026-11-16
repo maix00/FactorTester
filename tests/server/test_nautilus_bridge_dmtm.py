@@ -114,6 +114,7 @@ def test_daily_settlement_posts_pnl_and_revalues_margin_on_open_position(tmp_pat
         (ReplayInput(target, "CFFEX|F|T|2403"),), output,
         max_input_bars=6, max_replay_days=6, synthetic_order_probe=True,
         daily_settlement_instrument_ids=("T2403.CFFEX",),
+        report_outputs=frozenset({"backtest_positions", "backtest_account"}),
     )
     assert receipt.native_settlements == 6
     positions = pd.read_csv(output / "positions.csv")

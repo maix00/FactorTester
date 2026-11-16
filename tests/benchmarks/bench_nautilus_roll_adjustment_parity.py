@@ -330,6 +330,7 @@ def _run_case(
                     trace_path=trace_path,
                     adjustment_ratio_overrides=adjustment_overrides,
                     adjustment_input_metrics=input_metrics,
+                    report_outputs=frozenset({"backtest_fills"}),
                 )
                 samples[mode].append(time.perf_counter() - replay_started)
                 trace_bytes = trace_path.read_bytes()

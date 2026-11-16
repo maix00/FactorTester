@@ -159,6 +159,7 @@ def main() -> None:
                     execution_routes=routes,
                     factor_mode=factor_mode,
                     trace_path=root / f"{factor_mode}-factors.jsonl",
+                    report_outputs=frozenset({"backtest_fills"}),
                 )
                 replays[factor_mode] = {
                     "result": result,

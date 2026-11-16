@@ -497,6 +497,7 @@ def test_real_group_strategy_runs_across_two_products(tmp_path):
             factor_refs={"signal": "factor:v2:" + "a" * 43},
             family=CrossSectionalGroup(split_count=2, group_index=1),
             output_dir=output_dir, max_bars=8, batch_minutes=3,
+            report_outputs=frozenset({"backtest_report", "backtest_fills"}),
             factor_mode=factor_mode, execution_plan=execution_plan,
             trace_path=trace_path,
         )
@@ -1045,6 +1046,7 @@ def test_native_quantile_threshold_replay_matches_precomputed_and_incremental_t_
                 quantile_exit=0.6,
             ),
             output_dir=output_dir,
+            report_outputs=frozenset({"backtest_report", "backtest_orders", "backtest_fills"}),
             max_bars=64,
             batch_minutes=3,
             factor_mode=mode,
@@ -1270,6 +1272,7 @@ def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
             inputs=inputs,strategies=strategies,output_dir=report_dir,
             max_bars=32,batch_minutes=8,execution_plan=execution_plan,
             factor_mode=mode,trace_path=trace_path,trace_max_bytes=64*1024,
+            report_outputs=frozenset({"backtest_fills"}),
         )
         assert result['factor_actors']==1 and result['factor_plan_nodes']==2
         assert result['strategy_publications']==[32,32]
@@ -1334,7 +1337,8 @@ def test_real_consumers_cannot_trade_outside_their_frozen_product_scope(tmp_path
         factor_refs={'signal':'factor:v2:'+'a'*43},family=ThresholdState(1,0),products=[p])
         for i,p in enumerate(('T','TL'))]
     execution_plan=_sizing_execution_plan(10_000_000, ('Scope-0','Scope-1'))
-    result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=tmp_path/'reports',max_bars=8,execution_plan=execution_plan)
+    result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=tmp_path/'reports',max_bars=8,execution_plan=execution_plan,
+        report_outputs=frozenset({"backtest_fills"}))
     assert result['strategy_publications']==[8,8] and result['orders']>=2
     fills=pd.read_csv(tmp_path/'reports/fills.csv')
     assert set(fills['strategy_id']) == {'Scope-0', 'Scope-1'}
@@ -1368,7 +1372,8 @@ def test_real_cross_factor_uses_each_strategy_universe(tmp_path):
         factor_refs={'signal':'factor:v2:'+'a'*43},family=ThresholdState(.25,0))
         for i,p in enumerate(('T','TL'))]
     execution_plan=_sizing_execution_plan(10_000_000, ('Cross-0','Cross-1'))
-    result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=tmp_path/'reports',max_bars=8,inspect_outputs=True,execution_plan=execution_plan)
+    result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=tmp_path/'reports',max_bars=8,inspect_outputs=True,execution_plan=execution_plan,
+        report_outputs=frozenset({"backtest_fills"}))
     assert result['orders']>=2  # both singleton ranks are .5; a global rank would trade only one
     fills=pd.read_csv(tmp_path/'reports'/'fills.csv')
     assert set(zip(fills['strategy_id'], fills['instrument_id'])) == {
@@ -1407,7 +1412,8 @@ def test_group_and_threshold_with_same_suffix_have_traceable_unique_runtime_ids(
                 factor_refs={'signal':'factor:v2:'+'a'*43}) for name,family in
            [('Group-1',CrossSectionalGroup(2,1)),('Group-2',CrossSectionalGroup(2,2)),('Threshold-1',ThresholdState(1,0))]]
     execution_plan=_sizing_execution_plan(10_000_000, ('Group-1','Group-2','Threshold-1'))
-    result=run_strategy_families_replay(inputs=inputs,strategies=specs,output_dir=tmp_path/'reports',max_bars=8,execution_plan=execution_plan)
+    result=run_strategy_families_replay(inputs=inputs,strategies=specs,output_dir=tmp_path/'reports',max_bars=8,execution_plan=execution_plan,
+        report_outputs=frozenset({"backtest_orders", "backtest_fills"}))
     assert result['factor_actors']==1 and result['factor_plan_nodes']==1
     assert result['strategy_publications']==[8,8,8] and result['orders']>=4
     fills=pd.read_csv(tmp_path/'reports'/'fills.csv')
@@ -1440,7 +1446,8 @@ def test_hedging_target_reversals_close_existing_native_position(tmp_path):
         factor_refs={'signal':'factor:v2:'+'a'*43},family=ThresholdState(entry=1,exit=0)) for i in (1,2)]
     execution_plan=_sizing_execution_plan(10_000_000, ('Reverse-1','Reverse-2'))
     result=run_strategy_families_replay(inputs={'T':_real_catalog(tmp_path,count=32)},
-        strategies=strategies,output_dir=output,max_bars=32,batch_minutes=8,execution_plan=execution_plan)
+        strategies=strategies,output_dir=output,max_bars=32,batch_minutes=8,execution_plan=execution_plan,
+        report_outputs=frozenset({"backtest_positions"}))
     positions=pd.read_csv(output/'positions.csv')
     assert result['orders']>=10
     assert positions['ts_closed'].notna().sum()>=10
