@@ -873,7 +873,9 @@ def _run_ic_compute_to_sink(
             ),
         }
         response["runtime_info_rows"] = data.get("runtime_info_rows", [])
-        if "factor_series" in set(data.get("output_requests") or ()):
+        from server.jobs.report_outputs.factor_evaluation_definitions import FACTOR_SERIES_OUTPUTS
+
+        if FACTOR_SERIES_OUTPUTS.intersection(data.get("output_requests") or ()):
             from server.modules.single_factor_test.evaluation import (
                 factor_series_from_session,
             )

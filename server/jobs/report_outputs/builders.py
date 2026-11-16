@@ -30,6 +30,7 @@ from .ic_rolling import (
     rolling_stability_payload_extra,
     rolling_stability_rows,
 )
+from .factor_evaluation_definitions import FACTOR_SERIES_OUTPUTS
 from .ic_definitions import IC_OUTPUT_DEFINITIONS
 from .models import GeneratedReport
 from .plot_format import PLOT_RC, passive_svg
@@ -55,7 +56,7 @@ def build_report_artifacts(
     names = list(dict.fromkeys(str(item) for item in requested))
     if not names:
         return []
-    unsupported = set(names) - {"factor_series", *IC_OUTPUT_DEFINITIONS}
+    unsupported = set(names) - (FACTOR_SERIES_OUTPUTS | IC_OUTPUT_DEFINITIONS.keys())
     if unsupported:
         raise ValueError("unregistered derived outputs: " + ", ".join(sorted(unsupported)))
     completed: set[str] = set()
@@ -66,25 +67,16 @@ def build_report_artifacts(
             progress(len(completed), len(names), name)
 
     output = []
-    if "factor_series" in names:
+    series_requests = FACTOR_SERIES_OUTPUTS.intersection(names)
+    if series_requests:
         payload = result.get("factor_series")
         if not isinstance(payload, dict) and isinstance(result.get("series"), list):
             payload = result
         if not isinstance(payload, dict) or not isinstance(payload.get("series"), list):
             payload = {"schema_version": 1, "factors": [], "series": []}
-        if isinstance(payload, dict):
-            receipt = {
-                "schema_version": 1, "artifact_kind": "factor_series",
-                "factor_count": len({
-                    str(item.get("factor_ref") or item.get("factor_alias") or "")
-                    for item in payload["series"] if isinstance(item, dict)
-                }),
-                "product_count": len({
-                    str(item.get("product") or "")
-                    for item in payload["series"] if isinstance(item, dict)
-                }),
-            }
-            summary_rows = _series_summary_rows(payload)
+        legacy = "factor_series" in series_requests
+        if legacy or "factor_series_values" in series_requests:
+            receipt = _factor_series_receipt(payload, "factor_series")
             output.extend([
                 GeneratedReport(
                     "factor_series_data", json_bytes(payload), "json",
@@ -95,10 +87,13 @@ def build_report_artifacts(
                     "application/json", receipt,
                 ),
             ])
-            if summary_rows:
-                output.extend(table_reports("factor_series_summary", summary_rows))
-            # PNG panel stacks (K线 + 每层因子值 + 成交量 + 持仓量) per time window;
-            # PNG keeps the mounted assets small and readable.
+        if legacy or "factor_series_summary" in series_requests:
+            rows = _series_summary_rows(payload)
+            if rows or not legacy:
+                output.extend(table_reports("factor_series_summary", rows))
+        if legacy or "factor_series_overview" in series_requests:
+            kind = "factor_series" if legacy else "factor_series_overview"
+            receipt = _factor_series_receipt(payload, kind)
             for window in overview_windows(payload):
                 panel = render_overview_png(payload, window=window)
                 if panel:
@@ -106,7 +101,9 @@ def build_report_artifacts(
                         f"factor_series_overview_{window}", panel, "png",
                         "image/png", receipt,
                     ))
-        done("factor_series")
+        for name in names:
+            if name in series_requests:
+                done(name)
     if "ic_series" in names:
         output.extend(series_reports("ic_series", ic_series(result), "IC 序列"))
         done("ic_series")
@@ -130,6 +127,20 @@ def build_report_artifacts(
         if name not in completed:
             done(name)
     return output
+
+def _factor_series_receipt(payload: dict[str, Any], kind: str) -> dict[str, Any]:
+    return {
+        "schema_version": 1, "artifact_kind": kind,
+        "factor_count": len({
+            str(item.get("factor_ref") or item.get("factor_alias") or "")
+            for item in payload["series"] if isinstance(item, dict)
+        }),
+        "product_count": len({
+            str(item.get("product") or "")
+            for item in payload["series"] if isinstance(item, dict)
+        }),
+    }
+
 
 def _series_summary_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
     """Summarise the result area: every factor layer plus the traded market."""

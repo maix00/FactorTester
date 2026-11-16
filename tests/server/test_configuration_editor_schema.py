@@ -112,3 +112,15 @@ def test_editable_plan_round_trips_explicit_outputs_for_its_test_type():
     plan["run_spec"]["output_requests"] = ["ic_series"]
     with pytest.raises(ValueError, match="requires one of analyses"):
         encode(plan)
+
+
+def test_saved_factor_series_group_expands_to_explicit_outputs():
+    from server.services.execution_plans import document, selection
+
+    payload = {"ui": {"_execution_plan": {
+        "analyses": ["ic"], "output_requests": ["ic_series", "factor_series"],
+    }}}
+    expected = ["ic_series", "factor_series_values", "factor_series_overview", "factor_series_summary"]
+    assert document(payload)["run_spec"]["output_requests"] == expected
+    assert selection(payload)["output_requests"] == expected
+    assert payload["ui"]["_execution_plan"]["output_requests"] == ["ic_series", "factor_series"]

@@ -5,7 +5,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from .factor_evaluation_definitions import FACTOR_EVALUATION_OUTPUT_DEFINITIONS
+from .factor_evaluation_definitions import (
+    FACTOR_EVALUATION_OUTPUT_DEFINITIONS,
+    HISTORICAL_FACTOR_OUTPUTS,
+)
 from .historical_backtest.declarations import BACKTEST_TABLE_DEFINITIONS, BACKTEST_TABLE_DESCRIPTIONS
 from .ic_definitions import IC_OUTPUT_DEFINITIONS
 from .native_backtest import native_backtest_definitions
@@ -109,6 +112,7 @@ _TEST_OUTPUTS = {
 OUTPUT_DEFINITIONS = {
     **_HISTORICAL_BACKTEST,
     **BACKTEST_TABLE_DEFINITIONS,
+    **HISTORICAL_FACTOR_OUTPUTS,
 }
 for _analysis_outputs in _TEST_OUTPUTS.values():
     OUTPUT_DEFINITIONS.update(_analysis_outputs)
@@ -352,11 +356,11 @@ def output_requests_for_artifacts(artifacts: Iterable[str]) -> list[str]:
             continue
         declared = next((
             name for name, definition in OUTPUT_DEFINITIONS.items()
-            if artifact in (definition.get("artifacts") or ())
+            if name not in HISTORICAL_FACTOR_OUTPUTS and artifact in (definition.get("artifacts") or ())
         ), "")
         owner = declared or max((
             name for name in OUTPUT_DEFINITIONS
-            if artifact == name or artifact.startswith(f"{name}_")
+            if name not in HISTORICAL_FACTOR_OUTPUTS and (artifact == name or artifact.startswith(f"{name}_"))
         ), key=len, default="")
         if owner and owner not in recovered:
             recovered.append(owner)

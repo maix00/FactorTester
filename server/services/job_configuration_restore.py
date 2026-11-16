@@ -57,15 +57,19 @@ def restore_payload(record, identity, *, owner: str) -> dict:
     if selection is None:
         selection = {"mode": "auto", "manager_id": "", "bundles": []}
     from server.jobs.report_outputs.definitions import output_requests_for_analysis
+    from server.jobs.report_outputs.factor_evaluation_definitions import expand_saved_factor_series
 
+    output_requests = output_requests_for_analysis(
+        run_spec.get("output_requests") or (), record.kind,
+    )
+    if record.kind in {"ic", "factor_evaluation"}:
+        output_requests = expand_saved_factor_series(output_requests)
     plan = {
         "plan_version": 2,
         "run_spec": {
             "analyses": [record.kind],
             "retention_mode": job_spec.get("retention_mode", record.retention_mode),
-            "output_requests": output_requests_for_analysis(
-                run_spec.get("output_requests") or (), record.kind,
-            ),
+            "output_requests": output_requests,
             "configuration": deepcopy(configuration),
         },
         "execution": deepcopy(selection),

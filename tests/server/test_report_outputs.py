@@ -28,9 +28,9 @@ def test_output_capabilities_and_aliases_are_declared() -> None:
     ]
     assert normalize_output_requests(["holding_half_life"]) == ["ic_holding_half_life"]
     capabilities = {item["name"]: item for item in output_capabilities()}
-    assert capabilities["factor_series"]["before_run"] is True
-    assert capabilities["factor_series"]["after_run"] is False
-    assert set(capabilities["factor_series"]["analyses"]) == {
+    assert capabilities["factor_series_values"]["before_run"] is True
+    assert capabilities["factor_series_values"]["after_run"] is False
+    assert set(capabilities["factor_series_values"]["analyses"]) == {
         "factor_evaluation", "ic",
     }
     assert capabilities["ic_holding_half_life"]["formats"] == ["svg", "json"]
@@ -556,8 +556,9 @@ def test_new_runs_use_the_same_output_registration_as_the_picker() -> None:
         "backtest_report", "backtest_orders", "backtest_fills", "backtest_positions",
         "backtest_account", "backtest_turnover", "backtest_factor_series",
     }
-    assert choices["factor_evaluation"] == {"factor_series"}
-    assert choices["ic"] == {"factor_series", *IC_OUTPUT_DEFINITIONS}
+    factor_outputs = {"factor_series_values", "factor_series_overview", "factor_series_summary"}
+    assert choices["factor_evaluation"] == factor_outputs
+    assert choices["ic"] == factor_outputs | IC_OUTPUT_DEFINITIONS.keys()
     assert "factor_type_analysis" not in choices
 
     for historical in ("equity_curve", "factor_series"):

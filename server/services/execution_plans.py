@@ -6,15 +6,18 @@ are not duplicated. Frozen RunSpecs exclude this deployment-only metadata.
 """
 from copy import deepcopy
 
+from server.jobs.report_outputs.factor_evaluation_definitions import expand_saved_factor_series
+
 _META = '_execution_plan'
 
 
 def document(payload):
     configuration=deepcopy(payload)
-    metadata=configuration.setdefault('ui',{}).pop(_META,{})
+    metadata=selection(payload)
+    configuration.setdefault('ui',{}).pop(_META, None)
     analyses=metadata.get('analyses') or list(configuration.get('analyses') or {})[:1]
     return {'plan_version':2,'run_spec':{'analyses':analyses,'retention_mode':metadata.get('retention_mode','full'),
-        'output_requests':deepcopy(metadata.get('output_requests', [])),
+        'output_requests':metadata.get('output_requests', []),
         'configuration':configuration},'execution':deepcopy(metadata.get('execution') or {'mode':'auto','manager_id':'','bundles':[]})}
 
 
@@ -50,7 +53,10 @@ def encode(value):
 
 
 def selection(payload):
-    return deepcopy((payload.get('ui') or {}).get(_META) or {})
+    metadata = deepcopy((payload.get("ui") or {}).get(_META) or {})
+    if set(metadata.get("analyses") or ()).intersection({"ic", "factor_evaluation"}):
+        metadata["output_requests"] = expand_saved_factor_series(metadata.get("output_requests") or ())
+    return metadata
 
 
 def strip_selection(payload):
