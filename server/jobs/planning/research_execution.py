@@ -248,7 +248,6 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
             f"(missing: {sorted(strategy_ids - consumer_ids)}, "
             f"unscoped: {sorted(consumer_ids - strategy_ids)})"
         )
-    strategy = families[0] if len(families) == 1 else None
     resolved = {
         "kind": "nautilus_strategy_family",
         "strategy_families": families,
@@ -282,8 +281,6 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
             "start": pd.Timestamp(min(item["start_ns"] for item in requirements), tz="UTC").isoformat(),
             "end": pd.Timestamp(max(item["end_ns"] for item in requirements), tz="UTC").isoformat(),
         }
-    if strategy:
-        resolved["strategy"] = strategy
     return resolved, []
 
 
@@ -465,7 +462,6 @@ def build_execution_plan(kind: str, data: dict[str, Any]) -> dict[str, Any]:
         "plan_version": 1,
         "kind": resolved.get("kind") or kind,
         **({"max_input_bars": resolved["max_input_bars"]} if "max_input_bars" in resolved else {}),
-        "strategy": resolved.get("strategy"),
         **({"strategy_families": resolved["strategy_families"]} if "strategy_families" in resolved else {}),
         **({"execution_binding": resolved["execution_binding"]} if "execution_binding" in resolved else {}),
         "catalog_staging": resolved.get("catalog_staging"),

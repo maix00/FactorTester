@@ -398,6 +398,10 @@ ExecutionPlan v2 的部署选择指向 Manager、执行节点和 Bundle；它不
 
 策略政策现在只由版本化策略模板及各自 binding 冻结。旧顶层 `factor_role_bindings` 和策略参数别名不再是另一种 authoring API：默认值标记为不参与执行，非默认值指向对应模板的 binding。当前活动模板覆盖横截面分组与阈值策略。旧 Term Carry 策略设置没有活动模板或执行消费者，因而不作为本次必须迁移的产品能力；历史配置/Job 仍按只读合同处理，通用期限结构数据和因子算子继续保留。
 
+执行计划为每个策略实例冻结明确的 `signal` 因子引用，并独立保留排名、筛选、仓位、入场和退出角色。
+旧草稿只在提供的因子别名唯一匹配本次冻结因子时转换；Worker 在解析因子与读取行情之前校验角色。
+新计划统一使用 `strategy_families`。早期含有规范角色的单策略计划仍可按原格式回放。
+
 `BacktestEngine.add_venue` 是 Venue 配置能力面；执行语义另列能力映射。当前 RunSpec 的 `execution_timing=next_bar_open` 由 FactorTester Bar 回调适配为 Nautilus `TimeInForce.AT_THE_OPEN`，并有真实引擎合成成交测试；Nautilus `ExecutionEngineConfig.position_cost_basis` 与 `position_cost_basis_by_instrument` 承载全局 FIFO/LIFO/HIFO/加权平均及稀疏 Instrument 例外。DMTM 的默认、适用产品和例外仍冻结在 RunSpec，但官方结算事件注入与账户入账路径未接通，执行器会拒绝启用。能力目录、RunSpec 审查字段和前端都应显示各自状态，不能把“字段已冻结”当成“执行已支持”。契约测试对照固定 submodule 的 Python stub、RunSpec 映射及执行器构造调用；Rust 配置结构里存在、但 Python 执行入口未暴露的字段不自动算作可用能力。其余 Nautilus 配置类型仍须按同一流向逐项盘点。
 
 现有 `group_test` 表单不能只更换数据源。下表逐一覆盖

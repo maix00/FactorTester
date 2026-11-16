@@ -97,6 +97,19 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         family_mode="threshold", factor_mode=mode, trading_start=None, diagnostic_only=True,
     )
     job_spec, plan, _, catalog_receipts, _, _ = build_strategy_job(args, "acceptance-unit")
+    if mode == "incremental":
+        from server.jobs.planning.nautilus_strategy_families import freeze_strategy_families
+
+        shared = job_spec["run_spec"]["configuration"]["shared"]
+        strategy = plan["strategy_families"][0]
+        plan["strategy_families"] = freeze_strategy_families([{
+            "strategy_id": strategy["strategy_id"],
+            "strategy_kind": strategy["kind"],
+            "parameters": strategy["parameters"],
+            "factor_role": "factor",
+            "data": {"factor": shared["factors"][0]["alias"]},
+        }], shared)
+
     backtest = job_spec["run_spec"]["configuration"]["analyses"]["backtest"]
     settings = backtest["execution"]["nautilus_contract"]["settings"]
     settings["venues"][0]["native_config"]["liquidity_consumption"] = profile == "bar_volume"

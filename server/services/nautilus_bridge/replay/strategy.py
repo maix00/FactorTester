@@ -14,7 +14,9 @@ from server.services.nautilus_bridge.replay.catalog_replay import (
 from server.services.nautilus_bridge.reports import (
     export_backtest_reports, export_execution_reports,
 )
-from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup, ThresholdState
+from server.services.nautilus_bridge.strategy_families import (
+    CrossSectionalGroup, ThresholdState, validate_factor_roles,
+)
 from .budgets import MAX_PRECOMPUTED_FACTOR_BYTES, catalog_query_memory_budget
 from .input_identity import market_input_digest
 from . import family_policy
@@ -74,19 +76,15 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         if native_id in native_ids:raise ValueError('strategy ids collide after Nautilus normalization')
         native_ids.add(native_id)
         bindings=strategy['factor_bindings'];refs=strategy['factor_refs']
-        if set(bindings)!=set(refs) or 'signal' not in refs:raise ValueError('factor roles must exactly bind frozen refs and include signal')
-        if isinstance(strategy['family'], CrossSectionalGroup):
-            allowed_roles = {"signal", "ranking", "screen", "sizing"}
-        elif isinstance(strategy['family'], ThresholdState):
-            allowed_roles = {"signal", "entry", "exit"}
+        if set(bindings) != set(refs):
+            raise ValueError("factor roles must exactly bind frozen refs")
+        if isinstance(strategy["family"], CrossSectionalGroup):
+            kind = "cross_sectional_group"
+        elif isinstance(strategy["family"], ThresholdState):
+            kind = "threshold"
         else:
-            allowed_roles = {"signal"}
-        unknown_roles = set(bindings) - allowed_roles
-        if unknown_roles:
-            raise ValueError(
-                "strategy family has unconsumed factor roles: "
-                + ", ".join(sorted(unknown_roles))
-            )
+            raise ValueError("unsupported native strategy family")
+        validate_factor_roles(kind, bindings)
         for role,expr in bindings.items():
             ref=str(refs[role])
             if not ref.startswith('factor:v2:'):raise ValueError('factor roles must use frozen factor:v2 refs')

@@ -154,7 +154,7 @@ def _run_strategy_family_run_spec(
     from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
     from server.services.nautilus_bridge.runtime_status import nautilus_runtime_status
     from server.services.nautilus_bridge.strategy_families import (
-        CrossSectionalGroup, ThresholdState,
+        CrossSectionalGroup, ThresholdState, validate_factor_roles,
     )
 
     runtime = nautilus_runtime_status()
@@ -198,7 +198,9 @@ def _run_strategy_family_run_spec(
     )
 
     templates=plan.get('strategy_families')
-    if templates is None:templates=[plan.get('strategy')]
+    if templates is None:
+        # Read earlier frozen, singleton plans by their original shape.
+        templates = [plan.get('strategy')]
     if not isinstance(templates,list) or not templates or any(not isinstance(x,dict) for x in templates):
         raise ValueError('strategy plan is missing')
     shared=((job_spec.get('run_spec') or {}).get('configuration') or {}).get('shared') or {}
@@ -238,20 +240,8 @@ def _run_strategy_family_run_spec(
                 float(parameters.get('quantile_exit', 0.6)),
             )
         else:raise ValueError(f'unsupported strategy family: {kind}')
-        roles=template.get('factor_roles')
-        if not isinstance(roles,dict) or not roles:raise ValueError('strategy has no factor role bindings')
-        if kind == "cross_sectional_group":
-            allowed_roles = {"signal", "ranking", "screen", "sizing"}
-        elif kind == "threshold":
-            allowed_roles = {"signal", "entry", "exit"}
-        else:
-            allowed_roles = {"signal"}
-        unknown_roles = set(map(str, roles)) - allowed_roles
-        if unknown_roles:
-            raise ValueError(
-                "strategy family has unconsumed factor roles: "
-                + ", ".join(sorted(unknown_roles))
-            )
+        roles = template.get("factor_roles")
+        validate_factor_roles(kind, roles)
         bindings={};factor_refs={}
         for role,binding in roles.items():
             if not isinstance(binding,dict):raise ValueError(f'factor role {role!r} has an invalid binding')
@@ -263,13 +253,6 @@ def _run_strategy_family_run_spec(
                 if expression is None:raise ValueError(f'factor role {role!r} has no FactorExpr')
                 resolved_factors[ref]=expression
             bindings[str(role)]=resolved_factors[ref];factor_refs[str(role)]=ref
-        if "signal" not in bindings and len(bindings) == 1:
-            role = next(iter(bindings))
-            if not (kind == "threshold" and role in {"entry", "exit"}):
-                bindings = {"signal": bindings[role]}
-                factor_refs = {"signal": factor_refs[role]}
-        if kind == "threshold" and "signal" not in bindings:
-            raise ValueError("threshold strategies require a signal factor role")
         consumers.append(dict(strategy_id=str(template.get('strategy_id') or f'FactorFamily-{i:03}'),
             family=family,factor_bindings=bindings,factor_refs=factor_refs,products=template.get('products') or None))
     term_columns = factor_planning._required_term_curve_columns(

@@ -490,14 +490,18 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
     assert consumer["family"].quantile_exit == 0.4
 
 
-def test_threshold_run_spec_requires_primary_signal_role(monkeypatch, tmp_path):
+@pytest.mark.parametrize(("kind", "role", "parameters"), [
+    ("threshold", "entry", {}),
+    ("cross_sectional_group", "ranking", {"split_count": 2, "group_index": 1}),
+])
+def test_run_spec_requires_explicit_signal_role(monkeypatch, tmp_path, kind, role, parameters):
 
     class Resolver:
         def __init__(self, **kwargs):
             pass
 
         def resolve(self, *, factor_ref="", alias=""):
-            return SimpleNamespace(expr=CLOSE)
+            pytest.fail("an invalid strategy must fail before resolving the factor")
 
     monkeypatch.setattr(
         "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
@@ -513,9 +517,9 @@ def test_threshold_run_spec_requires_primary_signal_role(monkeypatch, tmp_path):
     }
     plan = {
         "strategy": {
-            "kind": "threshold",
-            "parameters": {},
-            "factor_roles": {"entry": {"ref": ref}},
+            "kind": kind,
+            "parameters": parameters,
+            "factor_roles": {role: {"ref": ref}},
         },
         "catalog_inputs": {
             "T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"},
@@ -523,9 +527,9 @@ def test_threshold_run_spec_requires_primary_signal_role(monkeypatch, tmp_path):
         "max_input_bars": 8,
     }
 
-    with pytest.raises(ValueError, match="require a signal factor role"):
+    with pytest.raises(ValueError, match="explicit signal factor role"):
         run_spec_replay.run_strategy_family_run_spec(
-            job_spec=job_spec, plan=plan, output_dir=tmp_path / "threshold-no-signal",
+            job_spec=job_spec, plan=plan, output_dir=tmp_path / "no-signal",
         )
 
 
