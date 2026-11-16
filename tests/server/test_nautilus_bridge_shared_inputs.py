@@ -129,8 +129,10 @@ def test_actual_nautilus_replay_consumes_data_io_socket_handles(tmp_path, monkey
 
     if not callable(getattr(native, 'replay_shared_inputs', None)):
         pytest.skip('requires the locally rebuilt composed Nautilus extension')
-    cache = SharedColumnarCache(tmp_path/'cache', CacheScope('server','test','platform','local'))
-    monkeypatch.setattr(shared_inputs, 'host_input_cache', lambda: cache)
+    cache = SharedColumnarCache(
+        tmp_path / "cache", CacheScope("server", "test", "platform", "local"), consumers=2,
+    )
+    monkeypatch.setattr("traderesearch_data.shared_cache.host_input_cache", lambda: cache)
     rows = []
     for code, month in [('T','2403'),('TL','2406')]:
         folder = tmp_path/code; folder.mkdir()
@@ -138,7 +140,7 @@ def test_actual_nautilus_replay_consumes_data_io_socket_handles(tmp_path, monkey
 
     socket_path = Path('/tmp') / f"ft-dataio-{uuid4().hex[:8]}.sock"
     service = DataIOService(socket_path=socket_path, allowed_roots=[tmp_path],
-                            cache_factory=lambda: cache, max_requests=2)
+                            cache_factory=lambda: cache, max_requests=1)
     server = service.bind()
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

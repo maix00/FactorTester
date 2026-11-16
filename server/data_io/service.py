@@ -1,7 +1,7 @@
 """Sole host-local producer for bounded, mmap-friendly Arrow cache chunks."""
 from __future__ import annotations
 
-from contextlib import nullcontext
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -11,7 +11,7 @@ import stat
 import threading
 from typing import Callable, Iterable
 
-from .protocol import MAX_FRAME_BYTES, DataIOProtocolError, receive_frame, send_frame
+from .protocol import MAX_FRAME_BYTES, STREAM_VERSION, DataIOProtocolError, receive_frame, send_frame
 
 
 MAX_COLUMNS = 256
@@ -22,6 +22,8 @@ MAX_FILTERS = 16
 def _validate_request(value: object) -> dict:
     if not isinstance(value, dict) or value.get("operation") != "parquet_handles":
         raise ValueError("unsupported data I/O operation")
+    if value.get("stream_version") != STREAM_VERSION:
+        raise ValueError("incompatible local Data I/O stream version")
     path = value.get("path")
     if not isinstance(path, str) or not path or len(path) > 4096:
         raise ValueError("a bounded source path is required")
@@ -59,8 +61,9 @@ def _validate_request(value: object) -> dict:
 class DataIOService:
     def __init__(self, *, socket_path: str | Path, allowed_roots: Iterable[str | Path],
                  cache_factory: Callable[[], object], max_requests: int = 4,
-                 max_chunks_per_request: int = 100_000):
-        if not 1 <= max_requests <= 64 or not 1 <= max_chunks_per_request <= 1_000_000:
+                 max_chunks_per_request: int = 100_000, max_streams: int = 128):
+        if (not 1 <= max_requests <= 64 or not max_requests <= max_streams <= 512
+                or not 1 <= max_chunks_per_request <= 1_000_000):
             raise ValueError("invalid data I/O service limits")
         self.socket_path = Path(socket_path)
         roots = tuple(Path(item).resolve(strict=True) for item in allowed_roots)
@@ -69,7 +72,8 @@ class DataIOService:
         self.allowed_roots = roots
         self.cache_factory = cache_factory
         self.max_chunks_per_request = max_chunks_per_request
-        self._slots = threading.BoundedSemaphore(max_requests)
+        self._decode_slots = threading.BoundedSemaphore(max_requests)
+        self._open_streams = threading.BoundedSemaphore(max_streams)
 
     def resolve_path(self, value: str) -> Path:
         path = Path(value).resolve(strict=True)
@@ -81,27 +85,50 @@ class DataIOService:
         args = _validate_request(request)
         path = self.resolve_path(args["path"])
         cache = self.cache_factory()
-        admission = getattr(cache, "consumer", None)
-        context = admission(interactive=False, timeout=30) if admission else nullcontext()
-        count = 0
-        with context:
+        producer, consumer = socket.socketpair(type=socket.SOCK_DGRAM)
+        with producer, consumer:
+            producer.settimeout(300.0)
+            send_frame(connection, {"state": "stream", "stream_version": STREAM_VERSION},
+                       consumer.fileno(), address)
+            consumer.close()
             handles = cache.iter_parquet_handles(
                 path, columns=args["columns"], row_groups=args["row_groups"],
                 revision=args["revision"],
             )
             try:
-                for handle in handles:
-                    count += 1
-                    if count > self.max_chunks_per_request:
-                        raise ValueError("data I/O chunk budget exceeded")
-                    size = os.fstat(handle.fileno()).st_size
-                    send_frame(connection, {"state": "chunk", "index": count - 1,
-                                           "size_bytes": size}, handle.fileno(), address)
-                send_frame(connection, {"state": "done", "chunks": count}, address=address)
+                with closing(handles):
+                    self._produce_chunks(producer, handles)
+            except (BrokenPipeError, ConnectionResetError, ConnectionRefusedError, TimeoutError):
+                return
+            except (ValueError, TypeError, KeyError, OSError, RuntimeError) as exc:
+                send_frame(producer, {"state": "error", "message": str(exc)[:512]})
+
+    def _produce_chunks(self, producer: socket.socket, handles) -> None:
+        count = 0
+        while True:
+            command = producer.recv(16)
+            if command in (b"close", b""):
+                return
+            if command != b"next":
+                raise DataIOProtocolError("invalid data I/O stream command")
+            # Query admission is owned by the worker for the whole replay.
+            # This service only bounds simultaneous chunk decodes.
+            if not self._decode_slots.acquire(timeout=30):
+                raise DataIOProtocolError("data I/O decode concurrency limit reached")
+            try:
+                handle = next(handles, None)
             finally:
-                close = getattr(handles, "close", None)
-                if close:
-                    close()
+                self._decode_slots.release()
+            if handle is None:
+                send_frame(producer, {"state": "done", "chunks": count})
+                return
+            with handle:
+                if count >= self.max_chunks_per_request:
+                    raise ValueError("data I/O chunk budget exceeded")
+                size = os.fstat(handle.fileno()).st_size
+                send_frame(producer, {"state": "chunk", "index": count, "size_bytes": size},
+                           handle.fileno())
+            count += 1
 
     def bind(self):
         self.socket_path.parent.mkdir(parents=True, exist_ok=True, mode=0o770)
@@ -143,10 +170,10 @@ class DataIOService:
                         pass
                     return
                 if isinstance(request, dict) and request.get("operation") == "ping":
-                    send_frame(listener, {"state": "ready"}, address=address)
+                    send_frame(listener, {"state": "ready", "stream_version": STREAM_VERSION}, address=address)
                     return
-                if not service._slots.acquire(blocking=False):
-                    send_frame(listener, {"state": "error", "message": "data I/O concurrency limit reached"}, address=address)
+                if not service._open_streams.acquire(blocking=False):
+                    send_frame(listener, {"state": "error", "message": "data I/O open stream limit reached"}, address=address)
                     return
                 try:
                     service.stream_handles(listener, address, request)
@@ -159,7 +186,7 @@ class DataIOService:
                     except OSError:
                         pass
                 finally:
-                    service._slots.release()
+                    service._open_streams.release()
 
         class UnixServer(socketserver.ThreadingUnixDatagramServer):
             daemon_threads = True

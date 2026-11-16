@@ -14,6 +14,7 @@ import socket
 
 MAX_FRAME_BYTES = 64 * 1024
 MAX_RIGHTS = 1
+STREAM_VERSION = 2
 
 
 class DataIOProtocolError(RuntimeError):

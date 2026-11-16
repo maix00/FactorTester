@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from array import array
+from contextlib import ExitStack, closing
 import errno
 from pathlib import Path
 import os
@@ -31,6 +32,7 @@ def data_io(tmp_path):
     cache = SharedColumnarCache(
         tmp_path / "cache", CacheScope("server", "test-manager", "platform", "test-device"),
         max_bytes=8 * 1024 * 1024, max_entry_bytes=1024 * 1024, max_entries=64,
+        consumers=2,
     )
     socket_path = Path("/tmp") / f"trdio-{uuid.uuid4().hex}.sock"
     service = DataIOService(socket_path=socket_path, allowed_roots=[source_root],
@@ -78,6 +80,22 @@ def test_mmap_ready_handles_are_sent_without_arrow_payload_copy(data_io, tmp_pat
     assert first == second == [[4096], [4096], [808]]
     assert len(published) == 3
     assert {item.name: item.stat().st_ino for item in cache.root.glob("*.arrow")} == published
+
+
+def test_interleaved_streams_progress_under_one_worker_batch_slot(data_io):
+    source_root, cache, client = data_io
+    paths = [source_root / f"bars-{index}.parquet" for index in range(24)]
+    for path in paths:
+        _write_source(path, rows=4097)
+
+    with cache.consumer(interactive=False, timeout=0), ExitStack() as readers:
+        streams = [readers.enter_context(closing(client.iter_parquet_handles(path))) for path in paths]
+        assert [_read_handle(next(stream)) for stream in streams] == [[4096]] * len(paths)
+        # Paused streams have produced exactly the requested first chunk.
+        assert len(list(cache.root.glob("*.arrow"))) == len(paths)
+        assert [_read_handle(next(stream)) for stream in reversed(streams)] == [[1]] * len(paths)
+        assert all(next(stream, None) is None for stream in streams)
+    assert len(list(cache.root.glob("*.arrow"))) == 2 * len(paths)
 
 
 @pytest.mark.parametrize(("raw", "flags"), [
