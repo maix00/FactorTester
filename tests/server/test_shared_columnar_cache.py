@@ -1,4 +1,5 @@
 """Small isolated checks; no production data, jobs or server traffic."""
+from contextlib import closing
 from pathlib import Path
 import multiprocessing
 import os
@@ -106,6 +107,25 @@ def test_source_inode_aliases_share_publication_but_distinct_files_do_not(tmp_pa
     assert len(list(cache.root.glob('*.arrow'))) == 2
 
 
+def test_interleaved_parquet_handles_can_advance_the_same_row_group(tmp_path):
+    source = tmp_path / "source.parquet"
+    _file(source, 8193)
+    cache = SharedColumnarCache(tmp_path / "cache", _scope(), timeout=0)
+    with (
+        closing(cache.iter_parquet_handles(source)) as first,
+        closing(cache.iter_parquet_handles(source)) as second,
+    ):
+        for stream, start, stop in (
+            (first, 0, 4096), (second, 0, 4096), (second, 4096, 8192),
+            (first, 4096, 8192), (first, 8192, 8193), (second, 8192, 8193),
+        ):
+            with pa.ipc.open_file(next(stream)) as reader:
+                assert reader.read_all().column("value").to_pylist() == list(range(start, stop))
+        assert next(first, None) is None
+        assert next(second, None) is None
+    assert len(list(cache.root.glob("*.arrow"))) == 3
+
+
 def test_borrowed_chunk_uses_open_inode_and_validates_identity(tmp_path):
     source = tmp_path/'source.parquet'; _file(source, 10)
     cache = SharedColumnarCache(tmp_path/'cache', _scope())
@@ -138,7 +158,7 @@ def _worker(root, source, event, queue):
         queue.put(('error',repr(exc)))
 
 
-def test_spawned_processes_decode_one_shared_input_once(tmp_path):
+def test_spawned_processes_share_each_published_chunk(tmp_path):
     source=tmp_path/'source.parquet'; _file(source, 10000)
     root=tmp_path/'cache'; root.mkdir()
     ctx=multiprocessing.get_context('spawn'); event=ctx.Event();queue=ctx.Queue()
@@ -150,8 +170,10 @@ def test_spawned_processes_decode_one_shared_input_once(tmp_path):
         assert results == [('ok',10000)]*4
         for worker in workers:
             worker.join(10);assert worker.exitcode == 0
-        assert (root/'decodes.log').read_text().splitlines() == ['decode']
         assert len(list(root.glob('*/*.arrow'))) == 3
+        # Each new chunk opens at most one decoder. A worker that wins a
+        # later chunk can traverse earlier rows to reach it with its decoder.
+        assert 1 <= len((root/'decodes.log').read_text().splitlines()) <= 3
     finally:
         for worker in workers:
             if worker.is_alive(): worker.terminate();worker.join(5)

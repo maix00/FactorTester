@@ -499,6 +499,14 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_source_declarations.py",
         "tests/server/test_bundle_data_column_declarations.py",
     ),
+    "traderesearch_data/shared_cache.py": (
+        "tests/server/test_shared_columnar_cache.py",
+        "tests/server/test_shared_cache_compose.py",
+        "tests/server/test_nautilus_bridge_shared_inputs.py",
+    ),
+    "tests/server/test_shared_columnar_cache.py": (
+        "tests/server/test_shared_columnar_cache.py",
+    ),
     "traderesearch_data/bundles.py": (
         "tests/server/test_bundle_data_column_declarations.py",
         "tests/server/test_source_bundle_manifests.py",
