@@ -26,7 +26,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     term_curve_events=(),term_curve_catalogs=(),adjustment_ratio_overrides=None,
     adjustment_input_metrics=None,query_memory_limit_bytes=None,input_transport="catalog",
     max_batch_bars=250_000,report_format="full",bypass_engine_logging=False,
-    evaluation_split_date=None):
+    evaluation_split_date=None, report_outputs=None):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
     report_format = str(report_format).strip().lower()
     if report_format not in {"full", "execution", "none"}:
@@ -442,6 +442,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                 performance_window=warmup,
                 evaluation_split_date=evaluation_split_date,
                 strategy_runtime_ids=strategy_runtime_ids,
+                output_requests=report_outputs,
             )
         elif report_format == "execution":
             diagnostics = {"cached_positions": engine.cache.positions_total_count()}
@@ -455,7 +456,24 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             for identity, outputs in strategy_slots.items()
         }
         latest={identity:{role:runtime.latest_output(slot) for role,slot in outputs.items()} for identity,outputs in public_strategy_slots.items()} if inspect_outputs else {}
-        return dict(warmup=warmup,latest_outputs=latest,engine='nautilus_trader',products=sorted(map(str,products)),**replay,slices=runtime.slice_count,
+        factor_layout = None
+        if trace_path is not None and trace_max_bytes is not None:
+            factor_layout = {
+                "rows": runtime.slice_count,
+                "products": list(map(str, products)),
+                "output_count": len(spec["outputs"]),
+                "strategy_outputs": {
+                    identity: {
+                        "products": list(map(str, scopes[identity])),
+                        "roles": {
+                            role: {"slot": slot, "factor_ref": role_refs[identity][role]}
+                            for role, slot in outputs.items()
+                        },
+                    }
+                    for identity, outputs in public_strategy_slots.items()
+                },
+            }
+        return dict(factor_layout=factor_layout,warmup=warmup,latest_outputs=latest,engine='nautilus_trader',products=sorted(map(str,products)),**replay,slices=runtime.slice_count,
             factor_plan_nodes=runtime.node_count,factor_actors=1,strategy_publications=runtime.consumer_counts,
             python_factor_bar_callbacks=0,rank_passes=runtime.rank_passes,
             factor_mode=factor_mode,factor_precompute_passes=precomputed.passes,

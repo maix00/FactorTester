@@ -34,6 +34,7 @@ def freeze_run_spec_inputs(
 
 def freeze_nautilus_execution_policy(
     configuration: dict[str, Any], *, data_requirements: list[dict] | None = None,
+    report_requested: bool | None = None,
 ) -> dict[str, Any]:
     """Replace Nautilus editor presets with a compact immutable policy.
 
@@ -205,6 +206,7 @@ def freeze_nautilus_execution_policy(
         native_venue_plan=native_venue_plan,
         instrument_execution_policy=policy_manifest,
         data_requirements=data_requirements,
+        report_requested=report_requested,
     )
 
     # Presets and their UI knobs are intent, not the effective RunSpec

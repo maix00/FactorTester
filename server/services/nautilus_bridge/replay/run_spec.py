@@ -5,15 +5,20 @@ from contextlib import ExitStack
 from datetime import date, datetime, timezone
 import hashlib
 import json
+import os
 from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from server.jobs.report_outputs.native_backtest import FACTOR_SERIES, FACTOR_SERIES_FILE, NATIVE_REPORT_FILES
 from server.services.nautilus_bridge.replay.catalog_replay import ReplayInput, SignalReplayInput
 from server.services.nautilus_bridge.replay import family_policy, factor_planning
 from server.services.nautilus_bridge.replay.strategy import (
     run_strategy_families_replay,
+)
+from .factor_artifacts import (
+    MAX_FACTOR_ARTIFACT_BYTES, factor_artifact_directory, write_factor_manifest,
 )
 from tools.data.types.time_freq import DataFreq
 from traderesearch_data.nautilus import CatalogSet
@@ -459,12 +464,19 @@ def _run_strategy_family_run_spec(
     # A portable plan's node budget bounds the sum across all catalogs.
     # Do not multiply it by the number of selected products.
     report_analysis = contract.get("report_analysis") or {}
+    selected_outputs = frozenset(run_spec_value.get("output_requests") or ())
+    report_outputs = selected_outputs.intersection(NATIVE_REPORT_FILES)
+    legacy_report = (
+        not report_outputs and report_analysis.get("selection") != "explicit"
+        and report_analysis.get("enabled") is True
+    )
     common=dict(inputs=inputs,output_dir=Path(output_dir),max_bars=8,
                 max_total_bars=plan.get('max_input_bars'),
                 execution_plan=execution_plan,session_calendar=plan.get('session_calendar'),
                 execution_inputs=execution_inputs,execution_routes=execution_routes,
                 term_curve_catalogs=term_curve_catalogs,
-                report_format='full' if report_analysis.get('enabled') is True else 'none',
+                report_format='full' if report_outputs or legacy_report else 'none',
+                report_outputs=report_outputs or None,
                 evaluation_split_date=report_analysis.get('evaluation_split_date'))
     adjustment_ratio_overrides = {}
     adjustment_input_metrics = {
@@ -489,7 +501,21 @@ def _run_strategy_family_run_spec(
         raise ValueError("frozen adjustment columns require typed signal and source bindings")
     common["adjustment_ratio_overrides"] = adjustment_ratio_overrides
     common["adjustment_input_metrics"] = adjustment_input_metrics
+    factor_staging = None
+    if FACTOR_SERIES in selected_outputs:
+        output_dir.parent.mkdir(parents=True, exist_ok=True)
+        factor_staging = Path(staging_scope.enter_context(TemporaryDirectory(
+            prefix=".nautilus-factors-", dir=output_dir.parent,
+        )))
+        common["trace_path"] = factor_staging / FACTOR_SERIES_FILE
+        common["trace_max_bytes"] = MAX_FACTOR_ARTIFACT_BYTES
     result = run_strategy_families_replay(**common, strategies=consumers)
+    layout = result.pop("factor_layout", None)
+    if factor_staging is not None:
+        if layout is None:
+            raise RuntimeError("native replay did not return the factor series layout")
+        result["factor_series"] = write_factor_manifest(factor_staging, layout)
+        os.replace(factor_staging, factor_artifact_directory(output_dir))
     if len(consumers) == 1 and isinstance(
         result.get("strategy_output_slots"), dict,
     ):

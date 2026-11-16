@@ -8,6 +8,7 @@ from typing import Any
 
 from server.jobs.artifacts import artifact_root
 from server.jobs.models import JobRecord
+from server.jobs.report_outputs.native_backtest import FACTOR_SERIES_FILE, FACTOR_SERIES_MANIFEST
 
 _RECEIPT = "nautilus_receipt.json"
 _CONTENT_TYPES = {
@@ -65,3 +66,18 @@ def publish_native_job_report(
     for artifact in metadata:
         repository.record_artifact(job_id=record.job_id, **artifact)
     return ref
+
+
+def register_factor_artifacts(repository: Any, job_id: str, directory: Path) -> None:
+    root = artifact_root()
+    for name, content_type in (
+        (FACTOR_SERIES_FILE, "application/gzip"),
+        (FACTOR_SERIES_MANIFEST, "application/json"),
+    ):
+        path = directory / name
+        with path.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        repository.record_artifact(
+            job_id=job_id, name=name, relative_path=path.relative_to(root).as_posix(),
+            content_type=content_type, content_hash=digest, size_bytes=path.stat().st_size,
+        )

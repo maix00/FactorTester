@@ -34,6 +34,7 @@ def freeze_execution_contract(
     settings: dict[str, Any], *, product_scope_refs: list[str],
     native_venue_plan: dict[str, Any], instrument_execution_policy: dict[str, Any],
     data_requirements: list[dict[str, Any]] | None = None,
+    report_requested: bool | None = None,
 ) -> dict[str, Any]:
     """Freeze the exact subset currently expressible by the Nautilus adapter.
 
@@ -178,12 +179,18 @@ def freeze_execution_contract(
                     )
 
     report_enabled = settings.get("generate_backtest_report", False)
-    report_analysis: dict[str, Any] = {"enabled": report_enabled is True}
-    contract["report_analysis"] = report_analysis
-    if type(report_enabled) is bool:
-        mapped("generate_backtest_report", "按用户选择生成 Nautilus 回测报告和账本")
+    if report_requested is None:
+        if type(report_enabled) is bool:
+            mapped("generate_backtest_report", "已冻结的旧版回测报告组合")
+        else:
+            blocked("generate_backtest_report", "生成回测报告必须是布尔值")
+        report_analysis: dict[str, Any] = {"enabled": report_enabled is True}
     else:
-        blocked("generate_backtest_report", "生成回测报告必须是布尔值")
+        report_enabled = report_requested
+        report_analysis = {"selection": "explicit"}
+        if "generate_backtest_report" in settings:
+            fields.append({"path": "generate_backtest_report", "status": "not_applicable"})
+    contract["report_analysis"] = report_analysis
 
     window, window_reason = _utc_window(settings)
     if window is None:

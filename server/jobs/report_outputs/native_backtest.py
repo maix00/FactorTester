@@ -1,0 +1,33 @@
+"""Output choices registered by the Nautilus backtest runner."""
+
+NATIVE_REPORT_FILES = {
+    "backtest_report": ("回测报告", "Backtest report", "tearsheet.html"),
+    "backtest_orders": ("订单账本", "Order ledger", "orders.csv"),
+    "backtest_fills": ("成交账本", "Fill ledger", "fills.csv"),
+    "backtest_positions": ("持仓账本", "Position ledger", "positions.csv"),
+    "backtest_account": ("账户账本", "Account ledger", "account.csv"),
+    "backtest_turnover": ("换手率", "Turnover", "turnover.csv"),
+}
+FACTOR_SERIES = "backtest_factor_series"
+FACTOR_SERIES_FILE = "factor_series.jsonl.gz"
+FACTOR_SERIES_MANIFEST = "factor_series_manifest.json"
+
+
+def native_backtest_definitions():
+    descriptors = {
+        **NATIVE_REPORT_FILES,
+        FACTOR_SERIES: ("因子序列", "Factor series", FACTOR_SERIES_FILE),
+    }
+    return {
+        name: {
+            "label": label, "label_en": label_en, "analyses": ["backtest"],
+            "formats": [file.partition(".")[2]], "presentation": "download",
+            "viewer": "download", "before_run": True, "after_run": False,
+            "artifacts": (
+                [file, FACTOR_SERIES_MANIFEST] if name == FACTOR_SERIES
+                else [file, f"{file}.gz"] if file.endswith(".csv") else [file]
+            ),
+            "receipt_artifact": "nautilus_receipt.json" if name != FACTOR_SERIES else FACTOR_SERIES_MANIFEST,
+        }
+        for name, (label, label_en, file) in descriptors.items()
+    }

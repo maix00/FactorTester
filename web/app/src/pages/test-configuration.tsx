@@ -1,6 +1,6 @@
 import {appEntrySearch} from "../app-route.ts";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Button, Empty, Input, Modal, Pagination, Select, Switch, Tabs } from "antd";
+import { Alert, Button, Checkbox, Empty, Input, Modal, Pagination, Select, Switch, Tabs } from "antd";
 import Form from "@rjsf/antd";
 import validator from "../configuration/validator.ts";
 import type { RJSFSchema } from "@rjsf/utils";
@@ -29,7 +29,8 @@ import "../configuration/editor.css";
 
 interface Workspace { workspace_id: string; title: string }
 interface Field { group_title?: string; scope_policy?: string; path: Path; key: string; analysis: string; group: string; title: string; description: string; value: unknown }
-interface Contract { input_schemas?: Record<string, JSONObject>; input_defaults?: Record<string, JSONObject>; schema: JSONObject; catalog: Field[] }
+interface OutputChoice { name: string; label: string; label_en?: string; before_run: boolean; analyses: string[] }
+interface Contract { outputs?: OutputChoice[]; input_schemas?: Record<string, JSONObject>; input_defaults?: Record<string, JSONObject>; schema: JSONObject; catalog: Field[] }
 interface Configuration { payload: JSONObject; execution_plan?: JSONObject; revision: number }
 
 
@@ -52,7 +53,11 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const [availableTypes,setAvailableTypes]=useState<string[]>([]);
   const changeCapabilities=useCallback((types:string[])=>setAvailableTypes(types),[]);
   const analysis=String(readPath(planValue.value,["run_spec","analyses","0"])||"backtest");
-  const setAnalysis=(value:string):void=>setPlanDraft(current=>current?{...current,text:writePath(current.text,["run_spec","analyses"],[value]),source:"form"}:current);
+  const setAnalysis = (value: string): void => setPlanDraft(current => {
+    if (!current) return current;
+    const text = writePath(current.text, ["run_spec", "analyses"], [value]);
+    return {...current, text: writePath(text, ["run_spec", "output_requests"], []), source: "form"};
+  });
   const [tab, setTab] = useState("execution");
   const [jobs, setJobs] = useState<JobReference[]>([]);
   const [selectedJob, setSelectedJob] = useState(0);
@@ -60,6 +65,11 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const [loadedWorkspaceId,setLoadedWorkspaceId]=useState("");
   const [workspace, setWorkspace] = useState(() => instance.args.workspaceId || (instance.mobile && instance.active !== false ? history.state?.trWorkspaceID || "" : "") || (instance.id === "standalone" ? new URLSearchParams(appEntrySearch()).get("workspace_id") || "" : ""));
   const [contract, setContract] = useState<Contract | null>(null);
+  const outputChoices = (contract?.outputs ?? []).filter(item => item.before_run && item.analyses.includes(analysis));
+  const selectedOutputs = readPath(planValue.value, ["run_spec", "output_requests"]);
+  const changeOutputs = (value: string[]): void => setPlanDraft(current => current ? {
+    ...current, text: writePath(current.text, ["run_spec", "output_requests"], value), source: "form",
+  } : current);
   const mobile = useCompactLayout();
   const { view, navigate, back } = useConfigurationNavigation();
   const lastFormView = useRef<ConfigurationView>({ page: "overview" });
@@ -306,7 +316,13 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
         {view.page === "json" ? <CodeView text={planDraft!.text} schema={planSchema(contract.schema)} path={view.path?["run_spec","configuration",...view.path]:undefined} onChange={text=>setPlanDraft(current=>current?{...current,text,source:"json"}:current)} applyExternal={planDraft!.source !== "json"} /> :
           parsed.error ? <Alert type="error" showIcon message={t("configuration.invalidJSON")} action={<Button onClick={() => navigate({ page: "json" })}>{t("configuration.json")}</Button>} /> :
           ["overview", "strategy", "strategies", "catalog"].includes(view.page) ? analysis === "backtest" ? strategy.content : <TestInputs schema={contract.input_schemas?.[analysis]} defaults={contract.input_defaults?.[analysis]} analysis={analysis} scopeKey={workspace} text={draft.text} onChange={change} /> : groupFields.length ? <div className="tr-config-field-editor">{groupFields.map(fieldRow)}</div> :
-          <div className="tr-config-setting-catalog"><Input.Search aria-label={t("configuration.search")} placeholder={t("configuration.search")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} allowClear />
+          <div className="tr-config-setting-catalog">{outputChoices.length ? <fieldset className="tr-output-choices">
+            <legend>{t("configuration.outputs")}</legend>
+            <Checkbox.Group value={Array.isArray(selectedOutputs) ? selectedOutputs : []} onChange={changeOutputs}
+              options={outputChoices.map(item => ({
+                value: item.name, label: i18n.language.startsWith("en") ? item.label_en || item.label : item.label,
+              }))} />
+          </fieldset> : null}<Input.Search aria-label={t("configuration.search")} placeholder={t("configuration.search")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} allowClear />
             <div className="tr-config-choice-list">{runtimeCatalog.slice((page - 1) * 12, page * 12).map((field) => <button type="button" key={field.path.join(".")} onClick={() => openField(field)}><span>{field.title}</span><span className="tr-config-chevron">{readPath(parsed.value, field.path) === undefined ? "＋" : "›"}</span></button>)}</div>
             <Pagination simple size="small" current={page} total={runtimeCatalog.length} pageSize={12} onChange={setPage} hideOnSinglePage /></div>}
         {validationErrors.length ? <div className="tr-config-validation" role="status"><strong>{t("configuration.validation", { count: validationErrors.length })}</strong>

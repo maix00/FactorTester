@@ -1421,8 +1421,10 @@ Cargo target 采样峰值分别为 2,991 MiB 和 2,841 MiB。完成后校验并�
 
 ### 样本切分报表
 
-回测编辑器的“生成回测报告”默认关闭。用户启用后，RunSpec 在
-`nautilus_contract.report_analysis.enabled` 冻结选择，执行节点才生成报告和账本。
+回测在“生成物”中独立登记报告、订单、成交、持仓、账户、换手率和因子序列。
+默认空选。RunSpec 的 `output_requests` 冻结所选生成物，执行节点只调用对应写入器。
+回执记录实际写出的文件及其摘要。因子序列由 Alpha Rust 以 gzip JSONL 流式写入，
+单文件上限 32 MiB。其清单记录产品顺序、输出槽位、策略和因子引用。
 “样本切分”默认留空。生成报告且选择日期时，RunSpec 在
 `nautilus_contract.report_analysis.evaluation_split_date` 冻结 UTC 报表日期。
 报表将切分日计入样本内，随后日期计入样本外。三组统计都从正式窗口内的

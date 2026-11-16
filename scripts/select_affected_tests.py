@@ -308,6 +308,17 @@ EXACT_PATH_TESTS = {
         "tests/server/test_report_outputs.py",
         "tests/server/test_job_supplemental_api.py",
     ),
+    "server/jobs/report_outputs/native_backtest.py": (
+        "tests/server/test_report_outputs.py",
+        "tests/server/test_nautilus_strategy_family_runspec.py",
+    ),
+    "server/services/execution_plans.py": (
+        "tests/server/test_configuration_editor_schema.py",
+        "tests/server/test_research_job_lifecycle.py",
+    ),
+    "server/services/nautilus_bridge/replay/factor_artifacts.py": (
+        "tests/server/test_nautilus_strategy_family_runspec.py",
+    ),
     "server/jobs/report_outputs/definitions.py": (
         "tests/server/test_report_outputs.py",
         "tests/server/test_job_supplemental_api.py",

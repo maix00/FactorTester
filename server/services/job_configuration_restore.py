@@ -56,11 +56,16 @@ def restore_payload(record, identity, *, owner: str) -> dict:
     # test inputs, but explicitly require a new execution-location resolution.
     if selection is None:
         selection = {"mode": "auto", "manager_id": "", "bundles": []}
+    from server.jobs.report_outputs.definitions import output_requests_for_analysis
+
     plan = {
         "plan_version": 2,
         "run_spec": {
             "analyses": [record.kind],
             "retention_mode": job_spec.get("retention_mode", record.retention_mode),
+            "output_requests": output_requests_for_analysis(
+                run_spec.get("output_requests") or (), record.kind,
+            ),
             "configuration": deepcopy(configuration),
         },
         "execution": deepcopy(selection),

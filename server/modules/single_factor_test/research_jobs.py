@@ -23,7 +23,6 @@ from server.jobs.input_artifacts import (
 from server.jobs.models import JobRecord
 from server.jobs.ports import detect_port
 from server.jobs.report_outputs import (
-    default_output_requests,
     output_capabilities,
     output_requests_for_analysis,
     result_retention_mode_for,
@@ -184,17 +183,6 @@ def _prepare_local_research_run_request(
         )
     except ValueError as exc:
         raise _RunRequestError(str(exc)) from exc
-    output_requests_supplied = (
-        "output_requests" in data and data.get("output_requests") is not None
-    )
-    try:
-        output_requests = validate_output_requests(
-            data.get("output_requests"), analyses,
-        )
-    except ValueError as exc:
-        raise _RunRequestError(str(exc)) from exc
-    if not output_requests_supplied:
-        output_requests = default_output_requests(analyses)
     try:
         transient_sources = validate_entries(data.get("transient_factor_sources"))
     except ValueError as exc:
@@ -305,6 +293,12 @@ def _prepare_local_research_run_request(
             raise _RunRequestError("test type differs from the saved ExecutionPlan", status_code=409)
         retention_mode = document_metadata["retention_mode"]
         data = {**data, "execution_selection": document_metadata["execution"]}
+    try:
+        output_requests = validate_output_requests(
+            document_metadata.get("output_requests", data.get("output_requests")), analyses,
+        )
+    except (TypeError, ValueError) as exc:
+        raise _RunRequestError(str(exc)) from exc
     backtest_configuration = (
         configuration_payload.get("analyses", {}).get("backtest")
         if isinstance(configuration_payload, dict)
@@ -415,6 +409,7 @@ def _prepare_local_research_run_request(
                 data = {**data, "data_requirements": requirements_for_configuration(frozen_configuration, data["execution_selection"], directory)}
             frozen_configuration = freeze_nautilus_execution_policy(
                 frozen_configuration, data_requirements=data.get("data_requirements"),
+                report_requested="backtest_report" in output_requests,
             )
         except ValueError as exc:
             raise _RunRequestError(str(exc)) from exc

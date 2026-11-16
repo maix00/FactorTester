@@ -14,6 +14,7 @@ def document(payload):
     metadata=configuration.setdefault('ui',{}).pop(_META,{})
     analyses=metadata.get('analyses') or list(configuration.get('analyses') or {})[:1]
     return {'plan_version':2,'run_spec':{'analyses':analyses,'retention_mode':metadata.get('retention_mode','full'),
+        'output_requests':deepcopy(metadata.get('output_requests', [])),
         'configuration':configuration},'execution':deepcopy(metadata.get('execution') or {'mode':'auto','manager_id':'','bundles':[]})}
 
 
@@ -21,11 +22,13 @@ def encode(value):
     if not isinstance(value,dict) or set(value)!={'plan_version','run_spec','execution'} or value['plan_version']!=2:
         raise ValueError('ExecutionPlan v2 with run_spec and execution is required')
     spec=value['run_spec'];execution=value['execution']
-    if not isinstance(spec,dict) or set(spec)-{'analyses','retention_mode','configuration'}:
+    if not isinstance(spec,dict) or set(spec)-{'analyses','retention_mode','configuration','output_requests'}:
         raise ValueError('unsupported editable RunSpec fields')
     analyses=spec.get('analyses')
     if not isinstance(analyses,list) or len(analyses)!=1 or not isinstance(analyses[0],str):
         raise ValueError('one test type is required')
+    from server.jobs.report_outputs.definitions import validate_output_requests
+    output_requests = validate_output_requests(spec.get('output_requests'), analyses)
     retention=spec.get('retention_mode','full')
     if retention not in {'summary','full'}:raise ValueError('invalid result retention')
     if not isinstance(execution,dict) or set(execution)-{'mode','manager_id','target','bundles','resolved','resolved_ref'} or execution.get('mode') not in {'auto','manual'}:
@@ -42,7 +45,7 @@ def encode(value):
     from server.services.research_configurations import validate_payload
     payload=validate_payload(spec.get('configuration'))
     if analyses[0] not in payload['analyses']:raise ValueError('selected test type has no configuration')
-    payload.setdefault('ui',{})[_META]={'analyses':analyses,'retention_mode':retention,'execution':deepcopy(execution)}
+    payload.setdefault('ui',{})[_META]={'analyses':analyses,'retention_mode':retention,'output_requests':output_requests,'execution':deepcopy(execution)}
     return payload
 
 

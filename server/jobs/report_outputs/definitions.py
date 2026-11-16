@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from .backtest_tables import BACKTEST_TABLE_DEFINITIONS, BACKTEST_TABLE_DESCRIPTIONS
+from .native_backtest import native_backtest_definitions
 
 OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
     "factor_series": {
@@ -266,6 +267,8 @@ OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
 }
 
 OUTPUT_DEFINITIONS.update(BACKTEST_TABLE_DEFINITIONS)
+_NATIVE_BACKTEST = native_backtest_definitions()
+OUTPUT_DEFINITIONS.update(_NATIVE_BACKTEST)
 
 _ALIASES = {
     "equity": "equity_curve", "equity_curve_report": "equity_curve",
@@ -336,6 +339,10 @@ def output_capabilities() -> list[dict[str, Any]]:
         if value.get("historical_only"):
             continue
         definition = {"name": name, **dict(value)}
+        if name not in _NATIVE_BACKTEST and "backtest" in definition.get("analyses", ()):
+            definition["analyses"] = [item for item in definition["analyses"] if item != "backtest"]
+            if not definition["analyses"]:
+                continue
         definition["required_sources"] = [
             {
                 "name": source,
@@ -415,13 +422,14 @@ def output_declarations(requests: Iterable[str]) -> list[dict[str, Any]]:
                 definition.get("result_retention_mode") or "summary"
             ),
         }
+        if definition.get("receipt_artifact"):
+            declaration["receipt_artifact"] = definition["receipt_artifact"]
         if definition.get("canonical_artifact"):
             declaration.update({
                 "canonical_artifact": definition["canonical_artifact"],
                 "rendition_artifacts": list(
                     definition.get("rendition_artifacts") or ()
                 ),
-                "receipt_artifact": definition["receipt_artifact"],
             })
         for key in (
             "result_surface", "result_view", "supplemental_bundle", "result_order",

@@ -26,7 +26,8 @@ from server.services.research_run_identity import (
     hash_run_spec,
 )
 
-from .job_reports import publish_native_job_report
+from .job_reports import publish_native_job_report, register_factor_artifacts
+from .replay.factor_artifacts import factor_artifact_directory
 
 NAUTILUS_BACKTEST_RUNNER_PATH = (
     "server.services.nautilus_bridge.job_executor:execute_nautilus_job"
@@ -342,6 +343,10 @@ class _StrategyRunner:
             )
             if report_ref:
                 result["report_ref"] = report_ref
+        if result.get("factor_series") is not None:
+            register_factor_artifacts(
+                self.context.repository, self.record.job_id, factor_artifact_directory(output),
+            )
         sink.emit_result(result)
 
 

@@ -165,8 +165,13 @@ class TestAuthoringService:
         if path == "/api/test-authoring/configuration-schema":
             from tools.testers.settings.json_schema import configuration_editor_contract
 
+            from server.jobs.report_outputs.definitions import output_capabilities
+
             locale = str((query or {}).get("locale", ["zh"])[0])
-            return TestAuthoringResponse({"success": True, **configuration_editor_contract(locale=locale)})
+            return TestAuthoringResponse({
+                "success": True, **configuration_editor_contract(locale=locale),
+                "outputs": output_capabilities(),
+            })
         if path == "/api/product-library/data-source-categories":
             from server.modules.single_factor_test.category_routes import (
                 list_data_source_categories,
@@ -433,6 +438,8 @@ class TestAuthoringService:
                     raise TestAuthoringError(str(exc), 403) from exc
                 except KeyError as exc:
                     raise TestAuthoringError(str(exc), 404) from exc
+                except (TypeError, ValueError) as exc:
+                    raise TestAuthoringError(str(exc), 400) from exc
                 try:
                     value = research_configurations.update_workspace_configuration(
                         workspace_id=unquote(match.group(1)), owner=owner,

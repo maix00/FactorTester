@@ -81,7 +81,7 @@ def _sample():
 def test_output_capabilities_and_aliases_are_declared() -> None:
     names = {item["name"] for item in output_capabilities()}
     assert {
-        "fee_detail", "margin_detail", "ratio_detail",
+        "backtest_fills", "backtest_account", "backtest_factor_series",
         "ic_holding_half_life",
     } <= names
     assert normalize_output_requests(["equity", "fees_detail", {"name": "margin"}]) == [
@@ -92,16 +92,13 @@ def test_output_capabilities_and_aliases_are_declared() -> None:
     assert capabilities["factor_series"]["before_run"] is True
     assert capabilities["factor_series"]["after_run"] is False
     assert set(capabilities["factor_series"]["analyses"]) == {
-        "factor_evaluation", "ic", "backtest",
+        "factor_evaluation", "ic",
     }
     assert capabilities["ic_holding_half_life"]["formats"] == ["svg", "json"]
     assert "ic_holding_half_life_data" in capabilities["ic_holding_half_life"]["artifacts"]
     assert "ic_statistics_summary_data" in capabilities["ic_statistics"]["artifacts"]
     assert "ic_quantile_portfolio_statistics_data" in capabilities["ic_statistics"]["artifacts"]
-    assert capabilities["fee_detail"]["required_sources"] == [{
-        "name": "order_audit",
-        "label": "订单、成交和结算手续费审计明细",
-    }]
+    assert capabilities["backtest_orders"]["artifacts"] == ["orders.csv", "orders.csv.gz"]
     assert source_artifacts_for(["fee_detail", "margin_detail"]) == {
         "result", "order_audit", "group_execution",
     }

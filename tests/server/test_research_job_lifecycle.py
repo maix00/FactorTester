@@ -956,7 +956,7 @@ def test_manager_run_context_rejects_tampered_runspec(client) -> None:
     assert response.get_json()["code"] == "invalid_manager_run_context"
 
 
-def test_explicit_empty_outputs_do_not_restore_ic_defaults(client) -> None:
+def test_missing_or_empty_outputs_do_not_generate_ic_defaults(client) -> None:
     workspace = _create_workspace(client)
     _update(client, workspace, _payload(workspace))
     request_payload = {
@@ -971,9 +971,7 @@ def test_explicit_empty_outputs_do_not_restore_ic_defaults(client) -> None:
     })
 
     assert implicit.status_code == 200
-    assert implicit.get_json()["output_requests"] == [
-        "ic_series", "ic_statistics", "ic_holding_half_life",
-    ]
+    assert implicit.get_json()["output_requests"] == []
     assert explicit.status_code == 200
     assert explicit.get_json()["output_requests"] == []
 

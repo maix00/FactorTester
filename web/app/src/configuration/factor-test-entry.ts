@@ -14,6 +14,7 @@ export function seedFactorTestPlan(text: string, factorRef: string, defaults: JS
   if (analyses && typeof analyses === "object" && !Array.isArray(analyses) && Object.keys(analyses).length) return null;
 
   let seeded = writePath(text, ["run_spec", "analyses"], ["ic"]);
+  seeded = writePath(seeded, ["run_spec", "output_requests"], []);
   seeded = writePath(seeded, ["run_spec", "configuration", "analyses", "ic"], {
     schema_version: 2,
     configuration_groups: [{

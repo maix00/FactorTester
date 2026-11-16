@@ -8,9 +8,12 @@ import json
 import math
 import os
 import tempfile
+from contextlib import ExitStack
 from importlib import metadata
 from pathlib import Path
 from typing import Any
+
+from server.jobs.report_outputs.native_backtest import NATIVE_REPORT_FILES
 
 from .account_ledger import write_account_ledger
 from .order_ledgers import write_order_ledgers
@@ -56,11 +59,11 @@ def _ordered_execution_orders(cache: Any) -> list[tuple[int, Any]]:
     return order_index
 
 
-def _write_turnover_report(engine: Any, directory: Path, limit: int):
+def _write_turnover_report(engine: Any, directory: Path, limit: int, *, include_empty: bool = False):
     from nautilus_trader._libnautilus import backtest_turnover_report
 
     report = json.loads(backtest_turnover_report(engine))
-    if not report["rows"]:
+    if not report["rows"] and not include_empty:
         return None
     with BoundedTextWriter(directory / "turnover.csv", limit, compress_on_limit=True) as output:
         writer = csv.DictWriter(output, fieldnames=(
@@ -84,6 +87,7 @@ def export_backtest_reports(
     performance_window: dict | None = None,
     evaluation_split_date: str | None = None,
     strategy_runtime_ids: dict[str, str] | None = None,
+    output_requests: frozenset[str] | None = None,
 ) -> dict[str, object]:
     """Write a native tearsheet and reports after a completed backtest.
 
@@ -94,6 +98,9 @@ def export_backtest_reports(
     report requires a venue or account ID.
     This does not turn NautilusTrader's HTML into trusted Manager UI code.
     """
+    selected = frozenset(NATIVE_REPORT_FILES) if output_requests is None else output_requests
+    if not selected or not selected.issubset(NATIVE_REPORT_FILES):
+        raise ValueError("native report export requires registered output requests")
     if max_artifact_bytes <= 0:
         raise ValueError("max_artifact_bytes must be positive")
     if venue is None:
@@ -105,36 +112,47 @@ def export_backtest_reports(
         raise FileExistsError("Nautilus report destination already exists")
     destination.parent.mkdir(parents=True, exist_ok=True)
 
-    # Lazily importing the optional visualization dependency keeps ordinary
-    # Manager and business-port startup independent of pandas/Plotly.
-    from nautilus_trader.analysis import create_tearsheet
-
     with tempfile.TemporaryDirectory(prefix=".nautilus-", dir=destination.parent) as raw:
         staging = Path(raw)
-        html = staging / "tearsheet.html"
+        files = []
         return_segments = None
-        if performance_window is None:
-            create_tearsheet(engine=engine, output_path=str(html))
-        else:
-            return_segments = _create_windowed_tearsheet(
-                engine, html, performance_window, evaluation_split_date=evaluation_split_date,
-            )
-        if not html.is_file() or html.stat().st_size == 0:
-            raise RuntimeError("NautilusTrader did not produce a tearsheet")
-        if html.stat().st_size > max_artifact_bytes:
-            raise ValueError("Nautilus tearsheet exceeds the per-artifact limit")
+        if "backtest_report" in selected:
+            from nautilus_trader.analysis import create_tearsheet
 
-        with (
-            BoundedTextWriter(staging / "orders.csv", max_artifact_bytes, compress_on_limit=True) as orders,
-            BoundedTextWriter(staging / "fills.csv", max_artifact_bytes, compress_on_limit=True) as fills,
-        ):
-            write_order_ledgers(engine, orders, fills)
-        with BoundedTextWriter(staging / "positions.csv", max_artifact_bytes, compress_on_limit=True) as positions:
-            write_position_ledger(engine, positions)
-        with BoundedTextWriter(staging / "account.csv", max_artifact_bytes, compress_on_limit=True) as account:
-            write_account_ledger(engine, venue, account)
-        files = [html, orders.path, fills.path, positions.path, account.path]
-        turnover = _write_turnover_report(engine, staging, max_artifact_bytes)
+            html = staging / "tearsheet.html"
+            if performance_window is None:
+                create_tearsheet(engine=engine, output_path=str(html))
+            else:
+                return_segments = _create_windowed_tearsheet(
+                    engine, html, performance_window, evaluation_split_date=evaluation_split_date,
+                )
+            if not html.is_file() or html.stat().st_size == 0:
+                raise RuntimeError("NautilusTrader did not produce a tearsheet")
+            if html.stat().st_size > max_artifact_bytes:
+                raise ValueError("Nautilus tearsheet exceeds the per-artifact limit")
+            files.append(html)
+
+        with ExitStack() as stack:
+            ledgers = {
+                name: stack.enter_context(BoundedTextWriter(
+                    staging / NATIVE_REPORT_FILES[name][2], max_artifact_bytes,
+                    compress_on_limit=True,
+                ))
+                for name in ("backtest_orders", "backtest_fills", "backtest_positions", "backtest_account")
+                if name in selected
+            }
+            if "backtest_orders" in ledgers or "backtest_fills" in ledgers:
+                write_order_ledgers(engine, ledgers.get("backtest_orders"), ledgers.get("backtest_fills"))
+            if positions := ledgers.get("backtest_positions"):
+                write_position_ledger(engine, positions)
+            if account := ledgers.get("backtest_account"):
+                write_account_ledger(engine, venue, account)
+        files.extend(ledger.path for ledger in ledgers.values())
+        turnover = (
+            _write_turnover_report(
+                engine, staging, max_artifact_bytes, include_empty=output_requests is not None,
+            ) if "backtest_turnover" in selected else None
+        )
         if turnover is not None:
             files.append(turnover[0])
 
@@ -147,8 +165,9 @@ def export_backtest_reports(
             "engine_version": metadata.version("nautilus_trader"),
             "performance_window": performance_window,
             "artifacts": [_record(path) for path in files],
+            "output_requests": sorted(selected),
         }
-        if evaluation_split_date is not None:
+        if evaluation_split_date is not None and "backtest_report" in selected:
             receipt["evaluation_split_date"] = evaluation_split_date
         if strategy_runtime_ids:
             receipt["strategy_runtime_ids"] = strategy_runtime_ids

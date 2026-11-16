@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import csv
+import gzip
+import hashlib
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -19,14 +22,16 @@ def _semantic_fills(path):
         ]
 
 
-@pytest.mark.parametrize(("stage_inputs", "fail_report", "report_enabled"), [
-    pytest.param(False, False, True, id="reuse"),
-    pytest.param(True, False, True, id="stage"),
-    pytest.param(True, True, True, id="report-error"),
-    pytest.param(True, False, False, id="no-report"),
+@pytest.mark.parametrize(("stage_inputs", "fail_report", "report_enabled", "outputs"), [
+    pytest.param(False, False, True, (), id="reuse"),
+    pytest.param(True, False, True, (), id="stage"),
+    pytest.param(True, True, True, (), id="report-error"),
+    pytest.param(True, False, False, (), id="no-report"),
+    pytest.param(False, False, False, ("backtest_factor_series",), id="factor-only"),
+    pytest.param(False, False, False, ("backtest_fills", "backtest_factor_series"), id="fills-and-factor"),
 ])
 def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
-    tmp_path, monkeypatch, stage_inputs, fail_report, report_enabled,
+    tmp_path, monkeypatch, stage_inputs, fail_report, report_enabled, outputs,
 ):
     """The formal Job path shares one factor root across Group and Threshold."""
     from server.services.nautilus_bridge.config import (
@@ -129,7 +134,7 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
         )
         job_spec = {
             "_owner": "alice",
-            "run_spec": {"configuration": {
+            "run_spec": {"output_requests": list(outputs), "configuration": {
                 "shared": {"factors": [{"ref": factor_ref}]},
                 "analyses": {"backtest": {"execution": {
                     "nautilus_contract": {
@@ -170,13 +175,30 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
             assert len(stage_roots) == 1 and not stage_roots[0].exists()
             return
         result = run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=output)
-        if report_enabled:
-            outcomes[mode] = (result, _semantic_fills(output / "fills.csv"))
+        fills = None
+        if report_enabled or "backtest_fills" in outputs:
+            fills = _semantic_fills(output / "fills.csv")
             assert (output / "nautilus_receipt.json").is_file()
+            if not report_enabled:
+                assert {item.name for item in output.iterdir()} == {"fills.csv", "nautilus_receipt.json"}
         else:
             assert result["reports"] is None
             assert not output.exists()
-            outcomes[mode] = (result, None)
+        trace = None
+        if "backtest_factor_series" in outputs:
+            directory = output.with_name(f"{output.name}-factors")
+            manifest = json.loads((directory / "factor_series_manifest.json").read_text())
+            data = (directory / "factor_series.jsonl.gz").read_bytes()
+            assert hashlib.sha256(data).hexdigest() == manifest["file"]["sha256"]
+            assert manifest["products"] == ["T", "TL"]
+            assert manifest["strategy_outputs"][group_id]["roles"]["signal"]["factor_ref"] == factor_ref
+            trace = [json.loads(line) for line in gzip.decompress(data).splitlines()]
+            assert len(trace) == manifest["rows"] == 8
+            assert len(trace[-1]["values"]) == 2 * manifest["output_count"]
+        else:
+            assert "factor_series" not in result
+            assert not output.with_name(f"{output.name}-factors").exists()
+        outcomes[mode] = (result, fills, trace)
 
         assert result["factor_actors"] == 1
         assert result["factor_plan_nodes"] == 2
@@ -205,4 +227,4 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
     assert all(resolver.resolutions == 1 for resolver in resolver_instances)
     incremental, precomputed = outcomes["incremental"], outcomes["precomputed"]
     assert incremental[0]["orders"] == precomputed[0]["orders"]
-    assert incremental[1] == precomputed[1]
+    assert incremental[1:] == precomputed[1:]

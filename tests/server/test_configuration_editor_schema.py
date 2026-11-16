@@ -18,10 +18,7 @@ def test_registry_projection_preserves_each_registered_execution_field():
                 if setting.execution_policy == "include" and not setting.adapter_managed}
     assert set(fields) == expected
     assert fields["factor_mode"]["default"] == "precomputed"
-    report = fields["generate_backtest_report"]
-    assert report["type"] == "boolean" and report["default"] is False
-    assert [item["analysis"] for item in contract["catalog"]
-            if item["key"] == "generate_backtest_report"] == ["backtest"]
+    assert "generate_backtest_report" not in fields
     assert "allow_bundle_adjusted_data" not in fields
     for row in contract["catalog"]:
         if row["analysis"] == "backtest":
@@ -47,6 +44,10 @@ def test_authenticated_authoring_dispatch_exposes_schema_without_workspace_reads
     value = AuthoringService().get(path, owner="alice", query={"locale": ["en"]}).payload
     assert value["success"] is True
     assert value["schema"]["properties"]["schema_version"]["const"] == 3
+    assert {item["name"] for item in value["outputs"] if "backtest" in item["analyses"]} == {
+        "backtest_report", "backtest_orders", "backtest_fills", "backtest_positions",
+        "backtest_account", "backtest_turnover", "backtest_factor_series",
+    }
 
 
 def test_suggested_defaults_are_copies_of_the_registered_values():
@@ -66,14 +67,10 @@ def test_existing_save_api_preserves_extensions_owner_scope_and_revision():
     original = service.get(path, owner=owner).payload["configuration"]
     candidate = deepcopy(original["payload"])
     candidate["extension"] = {"unknown": [0, False, None]}
-    settings = candidate["analyses"].setdefault("backtest", {}).setdefault("execution", {}).setdefault("settings", {})
-    settings["generate_backtest_report"] = True
     saved = service.write("PUT", path, owner=owner, payload={
         "expected_revision": original["revision"], "payload": candidate,
     }).payload["configuration"]
     assert saved["payload"]["extension"] == candidate["extension"]
-    saved_settings = saved["payload"]["analyses"]["backtest"]["execution"]["settings"]
-    assert saved_settings["generate_backtest_report"] is True
     assert saved["revision"] > original["revision"]
     with pytest.raises(AuthoringError) as conflict:
         service.write("PUT", path, owner=owner, payload={
@@ -100,3 +97,18 @@ def test_ic_input_defaults_match_the_typed_group_authoring_contract():
     schema = contract["input_schemas"]["ic"]
     assert schema["properties"]["entry_delay_bars"]["minimum"] == 0
     assert schema["properties"]["horizon"]["required"] == ["sampling"]
+
+
+def test_editable_plan_round_trips_explicit_outputs_for_its_test_type():
+    from server.services.execution_plans import document, encode
+
+    configuration = {"schema_version": 3, "shared": {}, "analyses": {"backtest": {}}, "ui": {}}
+    plan = document(configuration)
+    assert plan["run_spec"]["output_requests"] == []
+    plan["run_spec"]["output_requests"] = ["backtest_orders", "backtest_factor_series"]
+    assert document(encode(plan))["run_spec"]["output_requests"] == [
+        "backtest_orders", "backtest_factor_series",
+    ]
+    plan["run_spec"]["output_requests"] = ["ic_series"]
+    with pytest.raises(ValueError, match="requires one of analyses"):
+        encode(plan)
