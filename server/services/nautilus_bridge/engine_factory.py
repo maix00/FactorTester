@@ -224,7 +224,7 @@ def build_backtest_engine(
                     VolumeParticipationFillModel=VolumeParticipationFillModel,
                 ),
                 fee_model=_venue_fee_model(
-                    plan, config, fee_models_by_venue, Money,
+                    config, fee_models_by_venue, Money,
                     FixedFeeModel, PerContractFeeModel,
                     MakerTakerFeeModel, ProbabilityPriceFeeModel,
                     CappedOptionFeeModel, TieredNotionalOptionFeeModel, InstrumentId,
@@ -305,29 +305,7 @@ def _resolved_cost_basis_overrides(
     return result
 
 
-def _fee_model_for_venue(
-    plan: FrozenExecutionPlan, venue_id: str,
-    fee_models_by_venue: Mapping[str, Any] | None,
-    maker_taker_fee_model: Any, per_contract_fee_model: Any, money_type: Any,
-) -> Any:
-    if plan.fee == "historical_schedule":
-        model = (fee_models_by_venue or {}).get(venue_id)
-        if model is None:
-            raise UnsupportedExecutionConfig(
-                "fee_models_by_venue", f"Venue {venue_id} has no compiled historical Nautilus FeeModel",
-            )
-        return model
-    if plan.fee == "zero":
-        return maker_taker_fee_model(Decimal(0), Decimal(0))
-    if plan.fee == "per_contract":
-        values = dict(plan.fee_details)
-        commission = money_type.from_str(f"{values['amount']} {values['currency']}")
-        return per_contract_fee_model(commission)
-    raise UnsupportedExecutionConfig("fee_mode", f"unsupported compiled fee mode {plan.fee!r}")
-
-
 def _venue_fee_model(
-    plan: FrozenExecutionPlan,
     venue: Mapping[str, Any],
     fee_models_by_venue: Mapping[str, Any] | None,
     money_type: Any,
@@ -342,15 +320,10 @@ def _venue_fee_model(
     spec = venue["native_config"]["fee_model"]
     model_type = spec["type"]
     venue_id = str(venue["name"])
-    if model_type == "unconfigured":
+    if model_type in {"unconfigured", "inherit"}:
         raise UnsupportedExecutionConfig(
             f"venues.{venue_id}.native_config.fee_model",
             "Nautilus requires an explicit FeeModel for every simulated Venue",
-        )
-    if model_type == "inherit":
-        return _fee_model_for_venue(
-            plan, venue_id, fee_models_by_venue,
-            maker_taker_fee_model, per_contract_fee_model, money_type,
         )
     if model_type == "historical_schedule":
         model = (fee_models_by_venue or {}).get(venue_id)

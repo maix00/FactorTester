@@ -677,8 +677,6 @@ class FrozenExecutionPlan:
     bar_end_timestamps: bool
     factor_mode: Literal["precomputed", "incremental"]
     timing: Literal["next_bar_open"]
-    fee: Literal["per_venue"]
-    fee_details: tuple[tuple[str, str], ...]
     capacity: CapacityPlan
     venue_capacity: tuple[dict[str, object], ...]
     nautilus_venue: NautilusVenueSettings
@@ -734,12 +732,11 @@ class FrozenExecutionPlan:
             ),
             "timing": self.timing,
             "fee": {
-                "mode": self.fee,
+                "mode": "per_venue",
                 "venue_models": {
                     str(venue["name"]): str(venue["native_config"]["fee_model"]["type"])
                     for venue in self.venues
                 },
-                **dict(self.fee_details),
             },
             "nautilus_venue": self.nautilus_venue.manifest(),
             "capacity": self.capacity.manifest(),
@@ -866,7 +863,6 @@ def compile_frozen_execution_plan(
             "venues.native_config.fee_model.schedule_ref",
                 "historical fee changes require a registered effective-time adapter for a Nautilus FeeModel",
         )
-    fee_details: tuple[tuple[str, str], ...] = ()
 
     instrument_policy = parse_frozen_instrument_execution_policy(
         settings.get("instrument_execution_policy"),
@@ -914,8 +910,6 @@ def compile_frozen_execution_plan(
         bar_end_timestamps=True,
         factor_mode=factor_mode,  # type: ignore[arg-type]
         timing="next_bar_open",
-        fee="per_venue",
-        fee_details=fee_details,
         capacity=capacity,
         venue_capacity=venue_capacity,
         nautilus_venue=nautilus_venue,
