@@ -19,6 +19,8 @@ from traderesearch_data.nautilus import (
     NautilusCatalogLoader,
 )
 
+from .catalog_identity import read_signal_catalog_receipt
+
 
 def _ns(value: str) -> int:
     from pandas import Timestamp, isna
@@ -45,20 +47,7 @@ def build_run_spec_session_calendar(
             raise ValueError("typed catalog set has no frozen signal calendars")
         clock_identities = set()
         for value in catalogs.signal_refs:
-            folder = Path(value.catalog_dir).resolve(strict=True)
-            if folder in seen:
-                continue
-            seen.add(folder)
-            receipt = json.loads(
-                (folder / "factor_tester_signal_catalog_receipt.json").read_text()
-            )
-            if (receipt.get("signal_product_ref") != value.product_ref
-                    or receipt.get("series_ref") != value.series_ref
-                    or receipt.get("price_basis") != value.price_basis):
-                raise ValueError("calendar signal identity differs from frozen input")
-            if receipt.get("schema_version", 1) >= 2:
-                if receipt.get("adjustment_policy") != value.adjustment_policy.manifest():
-                    raise ValueError("calendar adjustment policy differs from frozen input")
+            receipt = read_signal_catalog_receipt(value)
             count = receipt.get("selected_count")
             clock = receipt.get("selected_clock_sha256")
             if (type(count) is not int or count < 1 or not isinstance(clock, str)

@@ -273,6 +273,16 @@ def test_typed_signal_calendar_and_run_inputs_keep_series_and_physical_routes_di
     altered.write_text(json.dumps({**original, "source_sha256": "different-source"}))
     with pytest.raises(ValueError, match="source_sha256 differs"):
         _catalog_set_inputs(catalogs)
+    with pytest.raises(ValueError, match="source_sha256 differs"):
+        build_run_spec_session_calendar(catalogs=catalogs)
+
+    from dataclasses import replace
+
+    aliased = replace(signals[1], catalog_dir=signals[0].catalog_dir)
+    aliased_catalogs = CatalogSet((physical,), (signals[0], aliased), ())
+    altered.write_text(json.dumps(original), encoding="utf-8")
+    with pytest.raises(ValueError, match="differs from its frozen source reference"):
+        build_run_spec_session_calendar(catalogs=aliased_catalogs)
     from server.services.nautilus_bridge.replay.input_identity import _catalog_digest
 
     receipt_with_basis = {

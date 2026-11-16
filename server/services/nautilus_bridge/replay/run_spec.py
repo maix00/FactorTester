@@ -2,19 +2,21 @@
 from __future__ import annotations
 
 from contextlib import ExitStack
-import json
 import os
 from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from server.services.nautilus_bridge.catalog_identity import (
+    catalog_receipt_identity, read_signal_catalog_receipt,
+)
 from server.jobs.report_outputs.definitions import validate_test_output_requests
 from server.jobs.report_outputs.native_backtest import (
     FACTOR_SERIES, FACTOR_SERIES_FILE, NATIVE_REPORT_FILES,
 )
 from server.services.nautilus_bridge.replay.catalog_replay import (
-    ReplayInput, SignalReplayInput, catalog_receipt_identity, verify_catalog_receipt_identity,
+    ReplayInput, SignalReplayInput,
 )
 from server.services.nautilus_bridge.replay import family_policy, factor_planning
 from server.services.nautilus_bridge.replay.strategy import (
@@ -54,16 +56,7 @@ def _catalog_set_inputs(catalogs):
 
     receipt_routes: dict[str, Counter[tuple[str, int, int, str, str]]] = {}
     for ref in catalogs.signal_refs:
-        folder = Path(ref.catalog_dir).resolve(strict=True)
-        receipt = json.loads(
-            (folder / "factor_tester_signal_catalog_receipt.json").read_text()
-        )
-        verify_catalog_receipt_identity(receipt, ref)
-        if receipt.get("schema_version", 1) >= 2:
-            if receipt.get("adjustment_policy") != ref.adjustment_policy.manifest():
-                raise ValueError(
-                    "signal adjustment policy differs from its typed catalog reference"
-                )
+        receipt = read_signal_catalog_receipt(ref)
         receipt_routes[ref.product_ref] = Counter(
             (str(row["contract_uid"]), int(row["effective_at_ns"]),
              int(row["observed_at_ns"]), str(row["mapping_ref"]),
