@@ -179,6 +179,9 @@ class _RunnerSinkAdapter:
     def __getattr__(self, name: str) -> Any:
         return getattr(self._sink, name)
 
+    def emit_result(self, data: dict[str, Any]) -> None:
+        self._sink.emit_result_summary(data)
+
     def emit_error(self, error: str, traceback: str = "", **extra: Any) -> None:
         code = extra.pop("error_code", None)
         self._sink.emit_error(error, traceback, code=code, **extra)

@@ -77,7 +77,13 @@ def test_celery_default_executor_resolves_to_nautilus_job_adapter(monkeypatch):
     assert isinstance(executor, NautilusJobExecutor)
 
 
-def test_executor_projects_frozen_job_to_runner_and_persists_progress():
+def test_executor_projects_frozen_job_to_runner_and_persists_progress(monkeypatch):
+    def unexpected_legacy_build(*args, **kwargs):
+        pytest.fail("Native Nautilus results must bypass the legacy report builder")
+
+    monkeypatch.setattr(
+        "server.jobs.dispatch.artifact_sink.build_report_artifacts", unexpected_legacy_build,
+    )
     record, message = _job()
     context = _Context()
     called = []

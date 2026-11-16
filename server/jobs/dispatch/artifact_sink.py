@@ -363,7 +363,11 @@ class _WorkerSink:
         self._emit("result", summary)
 
     def emit_plan(self, data: dict[str, Any]) -> None:
-        """Return a planning result without invoking execution artifact builders."""
+        """Return the planner result."""
+        self.emit_result_summary(data)
+
+    def emit_result_summary(self, data: dict[str, Any]) -> None:
+        """Publish a result whose artifacts are managed by the caller."""
         self._flush_live_events()
         self._emit("result", _bounded_summary(data))
 
