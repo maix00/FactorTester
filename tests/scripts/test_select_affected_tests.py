@@ -750,7 +750,9 @@ def test_nautilus_factor_plan_selects_only_its_input_and_replay_tests():
         "server/services/nautilus_bridge/replay/factor_plan.py",
         "server/services/nautilus_bridge/replay/factor_planning/compiler.py",
         "server/services/nautilus_bridge/replay/run_spec.py",
-    }) == ("SCOPED", sorted(targets))
+    }) == ("SCOPED", sorted(targets + [
+        "tests/server/test_nautilus_strategy_family_runspec.py",
+    ]))
     assert all((selector.ROOT / path).is_file() for path in targets)
 
 

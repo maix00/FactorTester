@@ -5,6 +5,8 @@ from __future__ import annotations
 import csv
 from types import SimpleNamespace
 
+import pytest
+
 from tests.nautilus_runtime import require_nautilus
 from tests.server.test_nautilus_catalog_replay import _real_catalog
 
@@ -17,8 +19,13 @@ def _semantic_fills(path):
         ]
 
 
+@pytest.mark.parametrize(("stage_inputs", "fail_report"), [
+    pytest.param(False, False, id="reuse"),
+    pytest.param(True, False, id="stage"),
+    pytest.param(True, True, id="report-error"),
+])
 def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, stage_inputs, fail_report,
 ):
     """The formal Job path shares one factor root across Group and Threshold."""
     from server.services.nautilus_bridge.config import (
@@ -30,16 +37,31 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
     from tests.server.test_nautilus_bridge_config import _minimal_frozen
 
     require_nautilus()
-    catalogs = {}
-    for product, month in (("T", "2403"), ("TL", "2406")):
-        (tmp_path / product).mkdir()
-        catalog = _real_catalog(
-            tmp_path / product, code=product, month=month, count=8,
+
+    def make_catalogs(root):
+        catalogs = {}
+        for product, month in (("T", "2403"), ("TL", "2406")):
+            folder = root / product
+            folder.mkdir(parents=True)
+            catalog = _real_catalog(folder, code=product, month=month, count=8)
+            catalogs[product] = {
+                "catalog_dir": str(catalog.catalog_dir),
+                "contract_uid": catalog.expected_contract_uid,
+            }
+        return catalogs
+
+    stage_roots = []
+    if stage_inputs:
+        def stage(**kwargs):
+            stage_roots.append(kwargs["target_root"])
+            return make_catalogs(stage_roots[-1])
+
+        monkeypatch.setattr(
+            "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs", stage,
         )
-        catalogs[product] = {
-            "catalog_dir": str(catalog.catalog_dir),
-            "contract_uid": catalog.expected_contract_uid,
-        }
+        catalogs = {}
+    else:
+        catalogs = make_catalogs(tmp_path / "frozen")
 
     factor_ref = "factor:v2:" + "e" * 43
     group_id = "strategy:group-treasuries"
@@ -69,6 +91,16 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
         "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
         resolver_factory,
     )
+
+    if fail_report:
+        def fail_export(_engine, destination, **_):
+            assert not destination.exists()
+            assert stage_roots[-1].is_dir()
+            raise RuntimeError("injected report export failure")
+
+        monkeypatch.setattr(
+            "server.services.nautilus_bridge.replay.strategy.export_backtest_reports", fail_export,
+        )
 
     outcomes = {}
     for mode in ("incremental", "precomputed"):
@@ -122,16 +154,20 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
             ],
             "catalog_inputs": catalogs,
             "max_input_bars": 16,
+            "catalog_staging": [{"paths": ["CFFEX|F|T|2403", "CFFEX|F|TL|2406"]}],
+            "run_window": {"start": execution_settings["start_utc"], "end": execution_settings["end_utc"]},
         }
 
-        result = run_strategy_family_run_spec(
-            job_spec=job_spec,
-            plan=plan,
-            output_dir=tmp_path / f"runspec-{mode}",
-        )
-        outcomes[mode] = (result, _semantic_fills(
-            tmp_path / f"runspec-{mode}" / "fills.csv",
-        ))
+        output = tmp_path / f"runspec-{mode}"
+        if fail_report:
+            with pytest.raises(RuntimeError, match="injected report export failure"):
+                run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=output)
+            assert not output.exists()
+            assert len(stage_roots) == 1 and not stage_roots[0].exists()
+            return
+        result = run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=output)
+        outcomes[mode] = (result, _semantic_fills(output / "fills.csv"))
+        assert (output / "nautilus_receipt.json").is_file()
 
         assert result["factor_actors"] == 1
         assert result["factor_plan_nodes"] == 2
@@ -151,6 +187,11 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
         slots = result["strategy_output_slots"]
         assert slots[group_id]["signal"] == slots[threshold_id]["signal"]
 
+    if stage_inputs:
+        assert len(stage_roots) == 2
+        assert all(not path.exists() for path in stage_roots)
+    else:
+        assert (tmp_path / "frozen" / "T" / "catalog").is_dir()
     assert len(resolver_instances) == 2
     assert all(resolver.resolutions == 1 for resolver in resolver_instances)
     incremental, precomputed = outcomes["incremental"], outcomes["precomputed"]

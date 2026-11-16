@@ -1266,7 +1266,10 @@ EXACT_PATH_TESTS["server/services/nautilus_bridge/warmup.py"] = FACTOR_WARMUP_TE
 EXACT_PATH_TESTS["server/services/nautilus_bridge/replay/strategy.py"] = (*SHARED_STRATEGY_TESTS, *FACTOR_WARMUP_TESTS)
 # Keep deleted-path selection focused during the move into the package.
 EXACT_PATH_TESTS["server/services/nautilus_bridge/replay/factor_plan.py"] = _NAUTILUS_FACTOR_PLANNING_TESTS
-EXACT_PATH_TESTS["server/services/nautilus_bridge/replay/run_spec.py"] = _NAUTILUS_FACTOR_PLANNING_TESTS
+EXACT_PATH_TESTS["server/services/nautilus_bridge/replay/run_spec.py"] = (
+    *_NAUTILUS_FACTOR_PLANNING_TESTS,
+    "tests/server/test_nautilus_strategy_family_runspec.py",
+)
 EXACT_PATH_TESTS["server/services/nautilus_bridge/replay/family_policy.py"] = (
     "tests/server/test_nautilus_strategy_families.py",
     "tests/server/test_nautilus_strategy_family_replay.py",

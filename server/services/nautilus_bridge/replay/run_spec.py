@@ -1,11 +1,13 @@
 """Resolve frozen RunSpec inputs into the native replay boundary."""
 from __future__ import annotations
 
+from contextlib import ExitStack
 from datetime import date, datetime, timezone
 import hashlib
 import json
 from collections import Counter
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from server.services.nautilus_bridge.replay.catalog_replay import ReplayInput, SignalReplayInput
@@ -157,6 +159,17 @@ def run_strategy_family_run_spec(
     adjustment_reader=None,
 ) -> dict[str, Any]:
     """Resolve frozen factor roles and product catalogs from one Job RunSpec."""
+    with ExitStack() as staging_scope:
+        return _run_strategy_family_run_spec(
+            job_spec=job_spec, plan=plan, output_dir=Path(output_dir),
+            adjustment_reader=adjustment_reader, staging_scope=staging_scope,
+        )
+
+
+def _run_strategy_family_run_spec(
+    *, job_spec: dict[str, Any], plan: dict[str, Any], output_dir: Path,
+    adjustment_reader, staging_scope: ExitStack,
+) -> dict[str, Any]:
     from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
     from server.services.nautilus_bridge.runtime_status import nautilus_runtime_status
     from server.services.nautilus_bridge.strategy_families import (
@@ -338,13 +351,17 @@ def run_strategy_family_run_spec(
             # when the remaining bars satisfy a window's nominal history.
             if _ns(custom_start) < _ns(data_start):
                 data_start = custom_start
+        output_dir.parent.mkdir(parents=True, exist_ok=True)
+        catalog_root = Path(staging_scope.enter_context(TemporaryDirectory(
+            prefix=".nautilus-catalogs-", dir=output_dir.parent,
+        )))
         catalogs = stage_run_spec_catalogs(
             staging_requests=staging_requests,
             source_key=str(source_adapter.get("member_key") or ""),
             frequency=str(source_adapter.get("frequency") or ""),
             start_utc=data_start,
             end_utc=str(window.get("end") or ""),
-            target_root=Path(output_dir) / "catalogs",
+            target_root=catalog_root,
             max_input_bars=plan.get('max_input_bars'),
             execution_binding=plan.get("execution_binding"),
             term_columns=term_columns,
