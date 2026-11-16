@@ -294,9 +294,6 @@ class ParamRef(TradeResearchFactorExpr, AlphaParamRef):
     def is_leaf_ref(self) -> bool:
         return True
 
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        raise RuntimeError("ParamRef._evaluate() 不得调用; 请先调用 resolve(param_values) 将 ParamRef 转为 ConstExpr/ColumnRef 后再求值")
-
     def resolve(self, param_values: dict | None = None, *args, **kwargs) -> FactorExpr:
         """从宿主对象的注册表中取出当前参数值。若提供 param_values 则优先从中查找。"""
         from tools.parameters import DataColumnParam, FactorParam
