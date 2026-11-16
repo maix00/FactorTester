@@ -3,7 +3,7 @@ export interface OutputChoice { name: string; label: string; label_en?: string; 
 export interface BundleScope {bundle_id:string;owner:string}
 export interface ExecutionChoice extends JSONObject {mode:"auto"|"manual";manager_id:string;bundles:BundleScope[];target?:Record<string,any>;resolved?:Record<string,any>;resolved_ref?:string}
 export function planFromConfiguration(configuration: JSONObject): JSONObject {
-  return {plan_version:2,run_spec:{analyses:[Object.keys((configuration.analyses as JSONObject)||{})[0]||"backtest"],retention_mode:"full",output_requests:[],configuration},execution:{mode:"auto",manager_id:"",bundles:[]}};
+  return {plan_version:2,run_spec:{analyses:[Object.keys((configuration.analyses as JSONObject)||{})[0]||"backtest"],retention_mode:"summary",output_requests:[],configuration},execution:{mode:"auto",manager_id:"",bundles:[]}};
 }
 export function configurationDraft(plan: Draft|null): Draft|null {
   if (!plan) return null;

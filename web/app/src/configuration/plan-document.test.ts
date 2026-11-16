@@ -81,18 +81,23 @@ test("output selections are explicit and scoped to the registered test type", ()
     {name: "backtest_orders", label: "订单账本", before_run: true, analyses: ["backtest"]},
     {name: "backtest_fills", label: "成交账本", before_run: true, analyses: ["backtest"]},
     {name: "factor_series_values", label: "因子序列数据", before_run: true, analyses: ["ic", "factor_evaluation"]},
+    {name: "ic_full_result", label: "完整 IC 运行结果", before_run: true, analyses: ["ic"]},
     {name: "after_only", label: "事后生成", before_run: false, analyses: ["ic"]},
   ]);
   const validator = new Validator(schema as Schema, "7");
   const plan = planFromConfiguration({analyses: {backtest: {}}});
   const spec = plan.run_spec as Record<string, unknown>;
   assert.deepEqual(spec.output_requests, []);
+  assert.equal(spec.retention_mode, "summary");
   const accepts = (analysis: string, requests: string[]) => validator.validate({
     ...plan, run_spec: {...spec, analyses: [analysis], output_requests: requests},
   }).valid;
   assert.equal(accepts("backtest", ["backtest_orders"]), true);
   assert.equal(accepts("backtest", ["backtest_orders", "backtest_fills"]), true);
+  assert.equal(accepts("ic", []), true);
   assert.equal(accepts("ic", ["factor_series_values"]), true);
+  assert.equal(accepts("ic", ["ic_full_result"]), true);
+  assert.equal(accepts("backtest", ["ic_full_result"]), false);
   assert.equal(accepts("factor_evaluation", ["factor_series_values"]), true);
   assert.equal(accepts("factor_type_analysis", []), true);
   assert.equal(accepts("backtest", ["backtest_orders", "factor_series_values"]), false);
