@@ -408,23 +408,31 @@ def _run_strategy_family_run_spec(
         ambiguous_aliases = {
             alias for alias, products in alias_targets.items() if len(products) > 1
         }
-    selections=shared.get('product_selections') or {}
-    routes={str(row['strategy_id']):row for row in execution_plan.strategy_venue_bindings} if execution_plan else {}
+    selections = shared.get("product_selections")
+    routes = {row["strategy_id"]: row for row in execution_plan.strategy_venue_bindings}
     for consumer in consumers:
-        selected=consumer.get('products')
-        route=routes.get(consumer['strategy_id'])
-        if not selected and route:
-            refs=route.get('product_scope_refs') or []
-            selected=[path for ref in refs for path in (selections.get(ref,{}).get('paths') or selections.get(ref,{}).get('selected_paths') or [])]
+        selected = consumer.get("products")
+        route = routes.get(consumer["strategy_id"])
+        if route and selections is not None:
+            selected = []
+            for scope_ref in route["product_scope_refs"]:
+                scope = selections.get(scope_ref) if isinstance(selections, dict) else None
+                paths = (scope.get("paths") or scope.get("selected_paths")) if isinstance(scope, dict) else None
+                if not isinstance(paths, list) or not paths or any(
+                    not isinstance(path, str) or not path for path in paths
+                ):
+                    raise ValueError(f"strategy product group has no frozen paths: {scope_ref}")
+                selected.extend(paths)
         if selected:
             ambiguous = set(selected) & ambiguous_aliases
             if ambiguous:
                 raise ValueError(
                     f"strategy scope is ambiguous across frozen signal products: {sorted(ambiguous)}"
                 )
-            unknown=set(selected)-set(aliases)
-            if unknown:raise ValueError(f'strategy scope has no frozen catalog: {sorted(unknown)}')
-            consumer['products']=list(dict.fromkeys(aliases[x] for x in selected))
+            unknown = set(selected) - aliases.keys()
+            if unknown:
+                raise ValueError(f"strategy scope has no frozen catalog: {sorted(unknown)}")
+            consumer["products"] = list(dict.fromkeys(aliases[path] for path in selected))
     # A portable plan's node budget bounds the sum across all catalogs.
     # Do not multiply it by the number of selected products.
     common=dict(inputs=inputs,output_dir=Path(output_dir),max_bars=8,

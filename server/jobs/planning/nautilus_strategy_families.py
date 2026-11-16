@@ -81,7 +81,6 @@ def _freeze_family(
         "family_id": kind,
         "parameters": family,
         "factor_roles": roles,
-        "products": list((spec.get("data") or {}).get("products") or ()),
     }
 
 

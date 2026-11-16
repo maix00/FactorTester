@@ -137,7 +137,10 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
         job_spec = {
             "_owner": "alice",
             "run_spec": {"output_requests": requested_outputs, "configuration": {
-                "shared": {"factors": [{"ref": factor_ref}]},
+                "shared": {
+                    "factors": [{"ref": factor_ref}],
+                    "product_selections": {"product-group:treasuries": {"paths": ["T", "TL"]}},
+                },
                 "analyses": {"backtest": {"execution": {
                     "nautilus_contract": {
                         "settings": execution_settings,
@@ -153,14 +156,14 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
                     "kind": "cross_sectional_group",
                     "parameters": {"split_count": 2, "group_index": 1},
                     "factor_roles": {"signal": {"ref": factor_ref}},
-                    "products": ["T", "TL"],
+                    "products": ["T"],
                 },
                 {
                     "strategy_id": threshold_id,
                     "kind": "threshold",
                     "parameters": {"entry_threshold": 1, "exit_threshold": 0},
                     "factor_roles": {"signal": {"ref": factor_ref}},
-                    "products": ["T", "TL"],
+                    "products": ["TL"],
                 },
             ],
             "catalog_inputs": catalogs,

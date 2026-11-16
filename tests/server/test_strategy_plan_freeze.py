@@ -31,7 +31,6 @@ def test_threshold_family_is_frozen_into_trade_research_plan():
         "factor_roles": {
             "signal": {"alias": "momentum", "ref": "factor:v2:abc"},
         },
-        "products": ["AL.SHF"],
     }
 
 

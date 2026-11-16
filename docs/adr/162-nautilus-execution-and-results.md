@@ -1446,6 +1446,9 @@ CLI 内置阈值和分组策略通过 `requirements.factor_bindings.signal` 指�
 因子别名只用于显示。规划器只读取 RunSpec 内冻结的策略声明和因子角色。
 新 Job 不再保存重复的策略计划字段。重试根据冻结计划留存策略输入，旧 Job 的
 策略输入归档仍按原有身份读取。
+策略的产品来自冻结的 Venue 策略绑定与 RunSpec 产品组。新计划省略策略块的
+`products` 投影。已有完整产品组的计划在重放时按该组解析信号目录。
+
 
 `traderesearch strategy intent describe` 读取 Web 共用的策略模板目录。
 `strategy intent configure` 通过 `--template`、`--product-group` 和
