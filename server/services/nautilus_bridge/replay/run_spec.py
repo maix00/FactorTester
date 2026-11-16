@@ -14,11 +14,11 @@ from server.services.nautilus_bridge.replay.strategy import (
     run_strategy_families_replay,
 )
 from tools.data.types.time_freq import DataFreq
+from traderesearch_data.nautilus import CatalogSet
 
 
 def _catalog_set_inputs(catalogs):
     """Build factor inputs, unique execution catalogs and source-bound routes."""
-    from traderesearch_data.nautilus import CatalogSet
 
     if not isinstance(catalogs, CatalogSet):
         return None
@@ -276,7 +276,8 @@ def run_strategy_family_run_spec(
     source_adapter = plan.get("source_adapter") or {}
     window = plan.get("run_window") or {}
     staging_requests = plan.get("catalog_staging")
-    if not isinstance(catalogs, dict) or not catalogs:
+    needs_staging = not (isinstance(catalogs, CatalogSet) or isinstance(catalogs, dict) and catalogs)
+    if needs_staging:
         from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
 
         if not isinstance(run_spec_value, dict):
@@ -288,6 +289,8 @@ def run_strategy_family_run_spec(
         if isinstance(request, dict) and request.get("role") == "signal"
         for path in request.get("paths", ())
     ))
+    if not signal_products and isinstance(catalogs, CatalogSet):
+        signal_products = tuple(ref.product_ref for ref in catalogs.signal_refs)
     factor_expressions = family_policy._family_factor_expressions(consumers)
     adjustment_input_plans = factor_planning._required_adjustment_input_plans(
         factor_expressions, products=signal_products,
@@ -297,7 +300,7 @@ def run_strategy_family_run_spec(
         factor_expressions, adjustment_input_plans=adjustment_input_plans,
     )
     adjustment_operators = factor_planning._required_adjustment_operators(factor_expressions)
-    if not isinstance(catalogs, dict) or not catalogs:
+    if needs_staging:
         from server.services.nautilus_bridge.catalog_staging import stage_run_spec_catalogs
         from server.services.nautilus_bridge.warmup import (
             derive_catalog_history_requirement, freeze_warmup_settings,
@@ -349,7 +352,6 @@ def run_strategy_family_run_spec(
             history_requirement=history_requirement,
         )
         plan = {**plan, "catalog_inputs": catalogs}
-    from traderesearch_data.nautilus import CatalogSet
     requires_dual_plane = (
         isinstance(staging_requests, (list, tuple))
         and any(isinstance(item, dict) and item.get("role") == "signal"
