@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from server.services.nautilus_bridge.catalog import same_physical_catalog
 from server.services.nautilus_bridge.replay.catalog_replay import (
     _load_input, preflight_catalogs,
     replay_catalog_batches,
@@ -170,24 +171,21 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     execution_opened = {
         key: _load_input(item) for key, item in physical_inputs.items()
     }
-    replay_rows = tuple(opened.values()) + tuple(
-        row for key, row in execution_opened.items()
-        if all(row[0] != signal_row[0] for signal_row in opened.values())
-    )
-    # The frozen limit covers every opened signal and physical source, not
-    # each product independently. Fail before assembling native instruments.
-    input_cap=max_bars*len(replay_rows) if max_total_bars is None else max_total_bars
-    preflight_catalogs(replay_rows,max_input_bars=input_cap)
-    precompute_max_rows=sum(int(row[2]["selected_count"]) for row in opened.values())
     engine_opened = {}
     for row in (*opened.values(), *execution_opened.values()):
         folder, _catalog, receipt, instrument = row
-        existing = engine_opened.get(str(instrument.id))
-        if existing is not None and existing[0] != folder:
+        instrument_id = str(instrument.id)
+        existing = engine_opened.setdefault(instrument_id, row)
+        if existing[0] != folder and not same_physical_catalog(existing[2], receipt):
             raise ValueError(
-                f"multiple frozen catalog sources provide execution instrument {instrument.id}"
+                f"multiple frozen catalog sources provide different tapes for execution instrument {instrument_id}"
             )
-        engine_opened[str(instrument.id)] = row
+    replay_rows = tuple(engine_opened.values())
+    # One native market stream per instrument. Source-specific route receipts
+    # still refer to their selected catalogs.
+    input_cap = max_bars * len(replay_rows) if max_total_bars is None else max_total_bars
+    preflight_catalogs(replay_rows, max_input_bars=input_cap)
+    precompute_max_rows = sum(int(row[2]["selected_count"]) for row in opened.values())
     product_indices = {str(product): index for index, product in enumerate(products)}
     native_routes = []
     route_provenance = []

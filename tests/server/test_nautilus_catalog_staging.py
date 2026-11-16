@@ -709,7 +709,7 @@ def test_portable_catalog_binding_rejects_installations_from_different_owners():
         _bound_source_inputs(binding, frequency="MIN1", job_owner="alice")
 
 
-@pytest.mark.parametrize("duplicate_contract", [False, True])
+@pytest.mark.parametrize("duplicate_contract", [None, "identical", "conflicting"])
 def test_portable_staging_groups_multiple_bundle_sources_and_shares_bar_budget(
     monkeypatch, tmp_path, duplicate_contract,
 ):
@@ -775,7 +775,17 @@ def test_portable_staging_groups_multiple_bundle_sources_and_shares_bar_budget(
                 json.dumps(signal_receipt), encoding="utf-8",
             )
             (physical_dir / "factor_tester_catalog_receipt.json").write_text(
-                json.dumps({"contract_uid": uid, "selected_count": 2}), encoding="utf-8",
+                json.dumps({
+                    "contract_uid": uid, "selected_count": 2,
+                    "instrument_id": f"{uid}.CFFEX", "bar_type": physical_bar_type,
+                    "selected_bars_sha256": "a" * 64, "selected_clock_sha256": "f" * 64,
+                    "first_available_ns": 100, "last_available_ns": 200,
+                    "catalog_files": [{
+                        "type_name": "Bar", "bytes": 20,
+                        "sha256": ("b" if duplicate_contract == "identical"
+                                   or request.bundle_id == "SourceA" else "c") * 64,
+                    }],
+                }), encoding="utf-8",
             )
             signal = SignalCatalogRef(
                 authority=authority, bundle_id=request.bundle_id,
@@ -850,7 +860,7 @@ def test_portable_staging_groups_multiple_bundle_sources_and_shares_bar_budget(
             target_root=tmp_path, max_input_bars=25, execution_binding=binding, job_owner="alice",
         )
 
-    if duplicate_contract:
+    if duplicate_contract == "conflicting":
         with pytest.raises(ValueError, match="same physical contract"):
             stage_all()
         assert not list(tmp_path.glob("source-*"))

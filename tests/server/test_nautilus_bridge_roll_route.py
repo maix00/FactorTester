@@ -817,3 +817,70 @@ def test_native_contract_expiry_closes_an_open_futures_position():
         )
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("factor_mode", ["precomputed", "incremental"])
+def test_two_sources_share_one_identical_physical_tape(tmp_path, factor_mode):
+    import json
+    import shutil
+
+    from itertools import islice
+
+    from tests.server.strategy_replay_support import sizing_execution_plan
+    from tests.server.test_nautilus_catalog_replay import ROOT, _real_catalog
+
+    require_nautilus()
+    physical = _real_catalog(tmp_path, count=8)
+    second_dir = tmp_path / "other-installation"
+    shutil.copytree(physical.catalog_dir, second_dir)
+    source = ROOT / "data_mink_product/CFFEX_F_T_2403.parquet"
+    bars = list(islice(iter_minute_bars(source, batch_size=8), 8))
+    inputs, routes, strategies, execution_inputs = {}, [], [], {}
+    for index, physical_dir in enumerate((physical.catalog_dir, second_dir)):
+        signal_ref = f"bundle-{index}/T"
+        signal_path = tmp_path / f"signal-{index}"
+        stage_signal_minute_catalog(
+            source, signal_path, signal_product_ref=signal_ref,
+            series_ref=signal_ref, price_basis="raw",
+            adjustment_policy=ContinuousAdjustmentPolicy.raw(),
+            bars=islice(iter_minute_bars(
+                source, batch_size=8, continuous_product=signal_ref,
+            ), 8),
+            max_bars=8,
+        )
+        inputs[signal_ref] = SignalReplayInput(signal_path, signal_ref)
+        execution_inputs[str(physical_dir)] = ReplayInput(physical_dir, physical.expected_contract_uid)
+        routes.append({
+            "product_ref": signal_ref, "execution_catalog_key": str(physical_dir),
+            "effective_at_ns": bars[0].clock.interval_open_ns,
+            "observed_at_ns": bars[0].clock.available_at_ns + 1,
+            "mapping_ref": f"mapping-{index}",
+            "identity": {"execution_bundle_id": f"bundle-{index}"},
+        })
+        strategies.append({
+            "strategy_id": f"Threshold-{index}", "products": [signal_ref],
+            "factor_bindings": {"signal": CLOSE_RAW},
+            "factor_refs": {"signal": "factor:v2:" + "a" * 43},
+            "family": ThresholdState(entry=1, exit=0, side_mode="long_only"),
+        })
+    plan = sizing_execution_plan(
+        10_000_000, ("Threshold-0", "Threshold-1"), factor_mode=factor_mode,
+    )
+    options = dict(
+        inputs=inputs, strategies=strategies, output_dir=tmp_path / "reports",
+        execution_inputs=execution_inputs, execution_routes=routes,
+        execution_plan=plan, max_total_bars=24, report_outputs=frozenset({"backtest_fills"}),
+    )
+    result = run_strategy_families_replay(**options)
+    assert result["bars"] == 24
+    assert result["orders"] >= 2
+    assert {row["execution_bundle_id"] for row in result["execution_route_provenance"]} == {
+        "bundle-0", "bundle-1",
+    }
+
+    receipt_path = second_dir / "factor_tester_catalog_receipt.json"
+    receipt = json.loads(receipt_path.read_text())
+    receipt["selected_bars_sha256"] = "0" * 64
+    receipt_path.write_text(json.dumps(receipt))
+    with pytest.raises(ValueError, match="different tapes"):
+        run_strategy_families_replay(**options)

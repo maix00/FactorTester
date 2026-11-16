@@ -382,6 +382,28 @@ def validate_catalog_settlement_records(receipt: dict) -> tuple[dict[str, str | 
     return tuple(records)
 
 
+def same_physical_catalog(first: dict, second: dict) -> bool:
+    """Compare native payloads before one contract tape represents two sources."""
+    required = (
+        "contract_uid", "instrument_id", "bar_type", "selected_count",
+        "selected_bars_sha256", "selected_clock_sha256",
+        "first_available_ns", "last_available_ns",
+    )
+    if any(not first.get(key) or first[key] != second.get(key) for key in required):
+        return False
+    if any(first.get(key) != second.get(key) for key in (
+        "session_summaries", "settlement_records", "settlement_input",
+    )):
+        return False
+
+    def payloads(receipt):
+        files = receipt.get("catalog_files") or ()
+        return sorted((row["type_name"], row["bytes"], row["sha256"]) for row in files)
+
+    first_files = payloads(first)
+    return bool(first_files) and first_files == payloads(second)
+
+
 def catalog_settlement_stream_manifest(receipt: dict, records: tuple) -> dict[str, object]:
     """Project only the source and calendar identities needed by the worker."""
     source = receipt.get("settlement_input")

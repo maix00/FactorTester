@@ -285,10 +285,17 @@ def _merge_catalog_sets(results: list[Any]) -> Any:
         folder = Path(ref.catalog_dir).resolve()
         previous = by_contract.setdefault(ref.contract_uid, folder)
         if previous != folder:
-            raise ValueError(
-                "multiple selected Bundle sources provide the same physical contract "
-                f"{ref.contract_uid}; choose one execution source for that contract"
+            from .catalog import same_physical_catalog
+
+            first, second = (
+                json.loads((path / "factor_tester_catalog_receipt.json").read_text())
+                for path in (previous, folder)
             )
+            if not same_physical_catalog(first, second):
+                raise ValueError(
+                    "multiple selected Bundle sources provide different tapes for the same physical contract "
+                    f"{ref.contract_uid}; choose one execution source for that contract"
+                )
     return CatalogSet(
         physical,
         tuple(ref for result in results for ref in result.signal_refs),
