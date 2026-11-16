@@ -67,7 +67,7 @@ def test_queued_job_runs_through_nautilus_executor_adapter(tmp_path):
 def test_real_strategy_replay_runs_through_dispatch_worker(tmp_path, monkeypatch, historical_singleton):
     from tests.nautilus_strategy_job_fixture import strategy_job_inputs
 
-    job_spec, plan = strategy_job_inputs(tmp_path, monkeypatch)
+    job_spec, plan, _ = strategy_job_inputs(tmp_path, monkeypatch)
     if historical_singleton:
         plan["strategy"], = plan.pop("strategy_families")
     run_spec = job_spec["run_spec"]
@@ -94,7 +94,7 @@ def test_real_strategy_replay_runs_through_dispatch_worker(tmp_path, monkeypatch
     assert result["status"] == "succeeded", terminal.error
     assert terminal.status is JobStatus.SUCCEEDED
     assert terminal.execution_plan == plan
-    assert terminal.result_summary["bars"] == 8
+    assert terminal.result_summary["bars"] == 16
     assert terminal.result_summary["orders"] > 0
     assert "reports_dir" not in terminal.result_summary
     artifacts = {
@@ -176,3 +176,26 @@ def test_formal_job_stages_frozen_products_instead_of_prebuilt_catalog(tmp_path,
     assert [(item["role"], item["paths"]) for item in plan["catalog_staging"]] == [
         ("signal", [product]), ("execution", [product]),
     ]
+
+
+def test_durable_job_never_opens_prebuilt_catalog_without_frozen_scope(tmp_path, monkeypatch):
+    from server.services.nautilus_bridge.job_executor import _StrategyRunner
+
+    record = SimpleNamespace(
+        job_id="old-path-only", attempt=1, owner="owner",
+        job_spec={"run_spec": {"configuration": {
+            "shared": {"product_selections": {}}, "analyses": {"backtest": {}},
+        }}},
+        execution_plan={"catalog_inputs": {"T": {"catalog_dir": str(tmp_path / "untrusted")}}},
+    )
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.replay.run_spec.run_strategy_family_run_spec",
+        lambda **_: pytest.fail("a path-only Job must never enter the native replay runner"),
+    )
+    errors = []
+    _StrategyRunner(record, SimpleNamespace(repository=object()))(
+        {}, SimpleNamespace(emit_error=lambda message, **_: errors.append(message)), None,
+    )
+    assert len(errors) == 1
+    assert "requires frozen signal and execution product scopes" in errors[0]

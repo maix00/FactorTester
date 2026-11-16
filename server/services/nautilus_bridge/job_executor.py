@@ -8,7 +8,6 @@ Nautilus runner. It does not create a second queue or copy market data.
 from __future__ import annotations
 
 import hashlib
-import os
 from pathlib import Path
 import uuid
 from typing import Any
@@ -124,56 +123,40 @@ class _StrategyRunner:
         backtest = (configuration.get("analyses") or {}).get("backtest") or {}
         binding = self.record.job_spec.get("execution_binding") or {}
         bound_sources = bool(binding.get("inputs"))
-        uses_frozen_scopes = bound_sources or bool(backtest.get("groups"))
-        if uses_frozen_scopes:
-            plan.pop("catalog_inputs", None)
-            plan.pop("execution_binding", None)
-            if bound_sources:
-                plan["execution_binding"] = binding
-        elif plan.get("catalog_inputs"):
-            # Read older diagnostic Job snapshots with only pre-staged contracts.
-            root = Path(os.environ.get("FACTORTESTER_NAUTILUS_CATALOG_ROOT", "/data")).resolve()
-            for value in plan["catalog_inputs"].values():
-                folder = Path(str(value.get("catalog_dir") or "")).resolve()
-                if not folder.is_relative_to(root):
-                    sink.emit_error(
-                        "strategy catalog is outside the configured catalog root",
-                        error_code="nautilus_replay_forbidden_path",
-                    )
-                    return
+        plan.pop("catalog_inputs", None)
+        plan.pop("execution_binding", None)
+        if bound_sources:
+            plan["execution_binding"] = binding
         output = (
             Path(artifact_root()) / self.record.job_id
             / f"nautilus-strategy-{self.record.attempt}-{uuid.uuid4().hex[:8]}"
         )
         output.parent.mkdir(parents=True, exist_ok=True)
         try:
-            if uses_frozen_scopes:
-                from server.services.nautilus_bridge.catalog_plan import (
-                    catalog_staging_requests, configured_catalog_bar_budget,
-                )
-
-                plan["catalog_staging"] = catalog_staging_requests(run_spec)
-                if plan.get("max_input_bars") is None:
-                    plan["max_input_bars"] = configured_catalog_bar_budget()
-                if bound_sources:
-                    frequencies = {
-                        item["runtime_adapter"]["frequency"].upper() for item in binding["inputs"]
-                    }
-                    if len(frequencies) != 1:
-                        raise ValueError("frozen Bundle inputs require one Bar frequency")
-                    frequency, = frequencies
-                    plan["source_adapter"] = {"frequency": frequency}
-                else:
-                    contract = backtest["execution"]["nautilus_contract"]
-                    plan["source_adapter"] = {
-                        **contract["source_adapter"],
-                        "member_key": contract["settings"]["data_source_ref"],
-                    }
-            target = (
-                binding.get("target")
-                or (plan.get("execution_binding") or {}).get("target")
-                or {}
+            from server.services.nautilus_bridge.catalog_plan import (
+                catalog_staging_requests, configured_catalog_bar_budget,
             )
+
+            plan["catalog_staging"] = catalog_staging_requests(run_spec)
+            if not plan["catalog_staging"]:
+                raise ValueError("native backtest requires frozen signal and execution product scopes")
+            if plan.get("max_input_bars") is None:
+                plan["max_input_bars"] = configured_catalog_bar_budget()
+            if bound_sources:
+                frequencies = {
+                    item["runtime_adapter"]["frequency"].upper() for item in binding["inputs"]
+                }
+                if len(frequencies) != 1:
+                    raise ValueError("frozen Bundle inputs require one Bar frequency")
+                frequency, = frequencies
+                plan["source_adapter"] = {"frequency": frequency}
+            else:
+                contract = backtest["execution"]["nautilus_contract"]
+                plan["source_adapter"] = {
+                    **contract["source_adapter"],
+                    "member_key": contract["settings"]["data_source_ref"],
+                }
+            target = binding.get("target") or {}
             manager_id = str(target.get("manager_id") or "")
             repository = self.context.repository
             remote_reader = getattr(repository, "read_adjustment_inputs", None)

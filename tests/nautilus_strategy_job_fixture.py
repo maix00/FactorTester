@@ -18,7 +18,6 @@ def strategy_job_inputs(tmp_path, monkeypatch):
 
     require_nautilus()
     catalog = _real_catalog(tmp_path, count=8)
-    monkeypatch.setenv("FACTORTESTER_NAUTILUS_CATALOG_ROOT", str(tmp_path))
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
 
     strategy_id = "threshold-treasury"
@@ -77,13 +76,92 @@ def strategy_job_inputs(tmp_path, monkeypatch):
             "strategy_id": strategy_id, "kind": "threshold",
             "parameters": {"entry_threshold": 1, "exit_threshold": 0},
             "factor_roles": {"signal": {"ref": factor_ref}},
-            "products": ["T"],
         }],
-        "catalog_inputs": {"T": {
-            "catalog_dir": str(catalog.catalog_dir),
-            "contract_uid": catalog.expected_contract_uid,
-        }},
         "max_input_bars": 8,
         "run_window": {"start": settings["start_utc"], "end": settings["end_utc"]},
     }
-    return job_spec, plan
+    catalogs = use_routed_test_catalogs(job_spec, plan, [catalog.catalog_dir], monkeypatch)
+    return job_spec, plan, catalogs
+
+
+def use_routed_test_catalogs(job_spec, plan, directories, monkeypatch):
+    """Supply typed test tapes at the same staging boundary used by durable Jobs."""
+    from pathlib import Path
+
+    from server.services.nautilus_bridge.catalog import stage_signal_minute_catalog
+    from server.services.nautilus_bridge.market_data import iter_minute_bars
+    from traderesearch_data.nautilus import (
+        CatalogMemberRef, CatalogSet, ContinuousAdjustmentPolicy,
+        ExecutionRouteRef, SignalCatalogRef,
+    )
+
+    physical, signals, routes = [], [], []
+    for directory in directories:
+        folder = Path(directory)
+        row = json.loads((folder / "factor_tester_catalog_receipt.json").read_text())
+        uid = row["contract_uid"]
+        symbol = uid.split("|")[2]
+        product = f"Product/Futures/ContinuousSeries/_products/{symbol}.CFE::primary_raw"
+        member = CatalogMemberRef(
+            authority="test", bundle_id=row["bundle_id"] or "test",
+            member_id=row["member_id"] or "fixture-minute", product_ref=product,
+            source_product_ref=product, contract_uid=uid,
+            catalog_dir=folder, bar_type=row["bar_type"],
+        )
+        # Frozen refs and receipts must identify the same member. Keep revision
+        # unpinned here so retry exercises the Job's frozen market digest.
+        physical_receipt_path = folder / "factor_tester_catalog_receipt.json"
+        physical_receipt_path.write_text(json.dumps({
+            **row, "bundle_id": member.bundle_id, "member_id": member.member_id,
+        }))
+        signal_folder = folder.parent / f"{folder.name}-signal"
+        receipt = stage_signal_minute_catalog(
+            row["source_path"], signal_folder, signal_product_ref=product,
+            series_ref=product, price_basis="raw",
+            adjustment_policy=ContinuousAdjustmentPolicy.raw(),
+            bundle_id=member.bundle_id, member_id="fixture-signal",
+            bars=iter_minute_bars(
+                Path(row["source_path"]), start_ns=row["first_event_ns"],
+                end_ns=row["last_event_ns"], continuous_product=product,
+            ),
+            max_bars=row["selected_count"],
+        )
+        signal = SignalCatalogRef(
+            authority="test", bundle_id=receipt.bundle_id, member_id=receipt.member_id,
+            series_ref=product, product_ref=product, source_product_ref=product,
+            instrument_id=receipt.instrument_id, catalog_dir=signal_folder,
+            bar_type=receipt.bar_type, price_basis=receipt.price_basis,
+            adjustment_policy=receipt.adjustment_policy, source_revision=receipt.source_sha256,
+        )
+        physical.append(member)
+        signals.append(signal)
+        for observation in receipt.route_observations:
+            assert observation["contract_uid"] == uid
+            routes.append(ExecutionRouteRef(
+                signal_ref=signal, execution_ref=member,
+                **{key: observation[key] for key in (
+                    "effective_at_ns", "observed_at_ns", "mapping_ref", "availability_basis",
+                )},
+            ))
+    catalogs = CatalogSet(tuple(physical), tuple(signals), tuple(routes))
+    configuration = job_spec["run_spec"]["configuration"]
+    backtest = configuration["analyses"]["backtest"]
+    contract = backtest["execution"]["nautilus_contract"]
+    families = plan.get("resolved", plan)["strategy_families"]
+    scope = "product-group:treasuries"
+    configuration["shared"]["product_selections"] = {
+        scope: {"paths": [signal.product_ref for signal in signals]},
+    }
+    backtest["groups"] = [
+        {"id": family["strategy_id"], "product_scope_ref": scope} for family in families
+    ]
+    contract["settings"]["data_source_ref"] = "fixture-minute"
+    contract["source_adapter"] = {"frequency": "MIN1"}
+    contract["report_analysis"] = {"selection": "explicit"}
+    plan.pop("catalog_inputs", None)
+    plan["max_input_bars"] *= 2
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs",
+        lambda **_request: catalogs,
+    )
+    return catalogs

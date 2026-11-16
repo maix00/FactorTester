@@ -24,6 +24,7 @@ from server.services.nautilus_bridge.job_executor import (
 from server.services.research_run_identity import hash_run_spec
 from tests.benchmarks.verify_native_celery_job import build_strategy_job, checked_data_io_socket
 from tests.nautilus_runtime import require_nautilus
+from tests.nautilus_strategy_job_fixture import use_routed_test_catalogs
 from tests.server.test_nautilus_catalog_replay import _real_catalog
 
 
@@ -121,7 +122,10 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         ).manifest()
         plan["settlement_inputs"] = settlement_inputs
         expected_bars = sum(receipt["selected_count"] for receipt in catalog_receipts)
-    monkeypatch.setenv("FACTORTESTER_NAUTILUS_CATALOG_ROOT", str(tmp_path))
+    use_routed_test_catalogs(
+        job_spec, plan, [item["catalog_path"] for item in products], monkeypatch,
+    )
+    expected_bars *= 2
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
     monkeypatch.delenv("FACTORTESTER_COUCHDB_URL", raising=False)
 

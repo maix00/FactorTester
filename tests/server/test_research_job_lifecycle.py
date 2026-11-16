@@ -2087,7 +2087,7 @@ def test_nautilus_retry_after_cancellation_waits_for_approval_and_dispatches(
     from tests.nautilus_strategy_job_fixture import strategy_job_inputs
     from tests.server.test_server_admission import ISSUER
 
-    job_spec, plan = strategy_job_inputs(tmp_path, monkeypatch)
+    job_spec, plan, catalogs = strategy_job_inputs(tmp_path, monkeypatch)
     run_spec = job_spec["run_spec"]
     strategy = {
         "strategy_id": "threshold-treasury", "strategy_kind": "threshold",
@@ -2142,13 +2142,12 @@ def test_nautilus_retry_after_cancellation_waits_for_approval_and_dispatches(
     result = DispatchWorker(repository).execute(message, NautilusJobExecutor())
     assert result["status"] == "succeeded"
     completed = repository.require(retried.job_id, owner="alice")
-    assert completed.result_summary["bars"] == 8
+    assert completed.result_summary["bars"] == 16
     assert completed.approved_at is not None
     digest = completed.result_summary["market_inputs_sha256"]
     assert len(digest) == 64
 
-    catalog = next(iter(plan["catalog_inputs"].values()))
-    receipt_path = Path(catalog["catalog_dir"]) / "factor_tester_catalog_receipt.json"
+    receipt_path = catalogs.refs[0].catalog_dir / "factor_tester_catalog_receipt.json"
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
     receipt["source_path"] = "/unstaged/provider/location"
     receipt["elapsed_ms"] += 25
