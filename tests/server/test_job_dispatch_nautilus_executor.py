@@ -119,21 +119,32 @@ def test_real_strategy_replay_runs_through_dispatch_worker(tmp_path, monkeypatch
             assert hashlib.file_digest(handle, "sha256").hexdigest() == item["sha256"]
 
 
-def test_existing_bound_job_stages_the_frozen_product_instead_of_node_catalog(tmp_path, monkeypatch):
+@pytest.mark.parametrize("bound", [False, True])
+def test_formal_job_stages_frozen_products_instead_of_prebuilt_catalog(tmp_path, monkeypatch, bound):
     from server.services.nautilus_bridge.job_executor import _StrategyRunner
 
     product = "Product/Futures/ContinuousSeries/_products/T.CFE::primary_raw"
     run_spec = {"configuration": {
         "shared": {"product_selections": {"scope": {"paths": [product]}}},
-        "analyses": {"backtest": {"groups": [{"id": "strategy", "product_scope_ref": "scope"}]}},
+        "analyses": {"backtest": {
+            "groups": [{"id": "strategy", "product_scope_ref": "scope"}],
+            "execution": {"nautilus_contract": {
+                "settings": {"data_source_ref": "LocalCNFuturesContractMIN1"},
+                "source_adapter": {"frequency": "MIN1", "adapter_id": "frozen-adapter"},
+            }},
+        }},
     }}
-    binding = {"target": {"manager_id": "manager", "node_id": "node"}, "inputs": [{"ref": "frozen"}]}
+    binding = {
+        "target": {"manager_id": "manager", "node_id": "node"},
+        "inputs": [{"runtime_adapter": {"frequency": "MIN1"}}],
+    } if bound else {}
     record = SimpleNamespace(
         job_id="old-plan", attempt=2, owner="owner",
         job_spec={"execution_binding": binding, "run_spec": run_spec},
         execution_plan={"resolved": {
             "catalog_inputs": {"T": {"catalog_dir": "/outside/catalog-root"}},
             "catalog_staging": [{"role": "execution", "paths": ["/obsolete"]}],
+            "source_adapter": {"member_key": "stale-member", "frequency": "DAY1"},
         }},
     )
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path))
@@ -153,7 +164,15 @@ def test_existing_bound_job_stages_the_frozen_product_instead_of_node_catalog(tm
     assert results == [{"bars": 1}]
     plan, = captured
     assert "catalog_inputs" not in plan
-    assert plan["execution_binding"] == binding
+    if bound:
+        assert plan["execution_binding"] == binding
+        assert plan["source_adapter"] == {"frequency": "MIN1"}
+    else:
+        assert "execution_binding" not in plan
+        assert plan["source_adapter"] == {
+            "member_key": "LocalCNFuturesContractMIN1",
+            "frequency": "MIN1", "adapter_id": "frozen-adapter",
+        }
     assert [(item["role"], item["paths"]) for item in plan["catalog_staging"]] == [
         ("signal", [product]), ("execution", [product]),
     ]

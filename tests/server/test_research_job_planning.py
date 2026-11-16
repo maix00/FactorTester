@@ -103,10 +103,12 @@ def _install_compiler_mocks(monkeypatch):
 def test_backtest_plan_uses_only_immutable_nautilus_runspec(monkeypatch):
     _install_compiler_mocks(monkeypatch)
     run_spec = _run_spec()
+    monkeypatch.setenv("TR_MAX_INPUT_BARS", "1500000")
 
     plan = build_execution_plan("backtest", {"_owner": "alice", "run_spec": run_spec})
 
     assert plan["kind"] == "nautilus_strategy_family"
+    assert plan["max_input_bars"] == plan["resolved"]["max_input_bars"] == 1_500_000
     assert plan["strategy_families"][0]["strategy_id"] == "strategy:t"
     assert plan["strategy_families"][0]["factor_roles"]["signal"]["ref"] == run_spec[
         "configuration"

@@ -35,7 +35,9 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
     The RunSpec hash covers the complete product/factor/strategy definitions;
     this compact projection is only the execution cache key and review view.
     """
-    from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
+    from server.services.nautilus_bridge.catalog_plan import (
+        catalog_staging_requests, configured_catalog_bar_budget,
+    )
     from server.services.nautilus_bridge.config import (
         NATIVE_BAR_REPLAY_CAPABILITIES,
         UnsupportedExecutionConfig,
@@ -265,14 +267,10 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
         "factor_refs": factor_refs,
         "data_requirements": sorted(requirements, key=lambda item: item["product_scope_ref"]),
         "catalog_staging": catalog_staging_requests(run_spec),
+        "max_input_bars": configured_catalog_bar_budget(),
         "external_factor_artifacts": _artifact_plan_rows(data),
     }
     if portable:
-        import os
-        budget = int(os.environ.get("TR_MAX_INPUT_BARS", "1000000"))
-        if not 1 <= budget <= 10000000:
-            raise ValueError("invalid node Bar input budget")
-        resolved["max_input_bars"] = budget
         requirements = run_spec["data_requirements"]
         if any(item["start_ns"] > pd.Timestamp(compiled.start_utc).value
                or item["end_ns"] < pd.Timestamp(compiled.end_utc).value for item in requirements):

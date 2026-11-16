@@ -119,39 +119,62 @@ class _StrategyRunner:
             # Adapt earlier native Job snapshots after dispatch hash validation.
             # All current replay inputs use the same strategy family list.
             plan["strategy_families"] = [plan.pop("strategy")]
+        run_spec = self.record.job_spec["run_spec"]
+        configuration = run_spec.get("configuration") or {}
+        backtest = (configuration.get("analyses") or {}).get("backtest") or {}
         binding = self.record.job_spec.get("execution_binding") or {}
-        if binding.get("inputs"):
-            # Older node descriptors could persist a raw catalog mapping.
-            # Replay installed inputs from the immutable Manager binding.
+        bound_sources = bool(binding.get("inputs"))
+        uses_frozen_scopes = bound_sources or bool(backtest.get("groups"))
+        if uses_frozen_scopes:
             plan.pop("catalog_inputs", None)
-            plan["execution_binding"] = binding
-        root = Path(os.environ.get("FACTORTESTER_NAUTILUS_CATALOG_ROOT", "/data")).resolve()
-        for value in (plan.get("catalog_inputs") or {}).values():
-            folder = Path(str(value.get("catalog_dir") or "")).resolve()
-            if not folder.is_relative_to(root):
-                sink.emit_error(
-                    "strategy catalog is outside the configured catalog root",
-                    error_code="nautilus_replay_forbidden_path",
-                )
-                return
+            plan.pop("execution_binding", None)
+            if bound_sources:
+                plan["execution_binding"] = binding
+        elif plan.get("catalog_inputs"):
+            # Read older diagnostic Job snapshots with only pre-staged contracts.
+            root = Path(os.environ.get("FACTORTESTER_NAUTILUS_CATALOG_ROOT", "/data")).resolve()
+            for value in plan["catalog_inputs"].values():
+                folder = Path(str(value.get("catalog_dir") or "")).resolve()
+                if not folder.is_relative_to(root):
+                    sink.emit_error(
+                        "strategy catalog is outside the configured catalog root",
+                        error_code="nautilus_replay_forbidden_path",
+                    )
+                    return
         output = (
             Path(artifact_root()) / self.record.job_id
             / f"nautilus-strategy-{self.record.attempt}-{uuid.uuid4().hex[:8]}"
         )
         output.parent.mkdir(parents=True, exist_ok=True)
         try:
-            if binding.get("inputs"):
-                from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
+            if uses_frozen_scopes:
+                from server.services.nautilus_bridge.catalog_plan import (
+                    catalog_staging_requests, configured_catalog_bar_budget,
+                )
 
-                plan["catalog_staging"] = catalog_staging_requests(self.record.job_spec["run_spec"])
+                plan["catalog_staging"] = catalog_staging_requests(run_spec)
+                if plan.get("max_input_bars") is None:
+                    plan["max_input_bars"] = configured_catalog_bar_budget()
+                if bound_sources:
+                    frequencies = {
+                        item["runtime_adapter"]["frequency"].upper() for item in binding["inputs"]
+                    }
+                    if len(frequencies) != 1:
+                        raise ValueError("frozen Bundle inputs require one Bar frequency")
+                    frequency, = frequencies
+                    plan["source_adapter"] = {"frequency": frequency}
+                else:
+                    contract = backtest["execution"]["nautilus_contract"]
+                    plan["source_adapter"] = {
+                        **contract["source_adapter"],
+                        "member_key": contract["settings"]["data_source_ref"],
+                    }
             target = (
                 binding.get("target")
                 or (plan.get("execution_binding") or {}).get("target")
                 or {}
             )
             manager_id = str(target.get("manager_id") or "")
-            if not manager_id:
-                raise ValueError("strategy Job has no owning Manager identity")
             repository = self.context.repository
             remote_reader = getattr(repository, "read_adjustment_inputs", None)
             if callable(remote_reader):
@@ -159,15 +182,17 @@ class _StrategyRunner:
                     self.record, **request,
                 )
             else:
-                from server.manager.services.execution_adjustments import (
-                    read_job_adjustment_inputs,
-                )
+                def adjustment_reader(**request):
+                    from server import branding
+                    from server.manager.services.execution_adjustments import read_job_adjustment_inputs
 
-                adjustment_reader = lambda **request: read_job_adjustment_inputs(
-                    repository, manager_id=manager_id,
-                    job_id=self.record.job_id, attempt=self.record.attempt,
-                    request=request,
-                )
+                    authority = manager_id or branding.env("SERVER_ID").strip()
+                    if not authority:
+                        raise ValueError("strategy adjustment inputs require an owning Manager identity")
+                    return read_job_adjustment_inputs(
+                        repository, manager_id=authority, job_id=self.record.job_id,
+                        attempt=self.record.attempt, request=request,
+                    )
             result = run_strategy_family_run_spec(
                 job_spec={**self.record.job_spec, "_owner": self.record.owner},
                 plan=plan, output_dir=output,

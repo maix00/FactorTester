@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
+
+
+def configured_catalog_bar_budget() -> int:
+    budget = int(os.environ.get("TR_MAX_INPUT_BARS", "1000000"))
+    if not 1 <= budget <= 10_000_000:
+        raise ValueError("invalid node Bar input budget")
+    return budget
 
 
 def catalog_staging_requests(run_spec: dict[str, Any]) -> list[dict[str, Any]]:
