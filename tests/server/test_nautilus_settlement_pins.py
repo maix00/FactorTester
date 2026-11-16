@@ -1,0 +1,44 @@
+from types import SimpleNamespace
+
+import pytest
+
+from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
+from server.services.nautilus_bridge.replay.settlement import resolve_settlement_instruments
+
+
+def test_settlement_policy_uses_only_matching_pins_for_physical_instruments():
+    instrument = SimpleNamespace(id="T2403.CFFEX")
+    scope = "scope:T"
+    rule_ref = "rules:cffex:snapshot"
+    policy = freeze_instrument_execution_policy(
+        preset="custom", settlement_rule_set_ref=rule_ref,
+    )
+    plan = SimpleNamespace(
+        instrument_execution_policy=policy,
+        strategy_venue_bindings=[{"strategy_id": "native", "product_scope_refs": [scope]}],
+    )
+    routes = {"native": [instrument]}
+    uid = "CFFEX|F|T|2403"
+    source_sha = "a" * 64
+    pins = {str(instrument.id): {
+        "contract_uid": uid, "source_sha256": source_sha, "trading_days": ["2024-01-02"],
+    }}
+    receipt = {
+        "contract_uid": uid,
+        "settlement_input": {"source_sha256": source_sha, "rule_set_ref": rule_ref},
+        "settlement_records": [{
+            "contract_uid": uid, "trading_day": "2024-01-02",
+            "settlement_price": "100.05", "event_ns": 1,
+        }],
+    }
+    rows = [(None, None, receipt, instrument)]
+    replay = resolve_settlement_instruments(plan, routes, rows, pins)
+    assert replay.enabled_ids == ("T2403.CFFEX",)
+
+    with pytest.raises(ValueError, match="cover every physical instrument"):
+        resolve_settlement_instruments(plan, routes, rows, {})
+    receipt["settlement_input"]["rule_set_ref"] = "changed"
+    with pytest.raises(ValueError, match="differs from its frozen input"):
+        resolve_settlement_instruments(plan, routes, rows, pins)
+    ineligible = resolve_settlement_instruments(plan, routes, [], {"T2403.CFFEX": None})
+    assert ineligible.enabled_ids == ()

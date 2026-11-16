@@ -382,6 +382,19 @@ def validate_catalog_settlement_records(receipt: dict) -> tuple[dict[str, str | 
     return tuple(records)
 
 
+def catalog_settlement_stream_manifest(receipt: dict, records: tuple) -> dict[str, object]:
+    """Project only the source and calendar identities needed by the worker."""
+    source = receipt.get("settlement_input")
+    if not isinstance(source, dict):
+        return {}
+    return {
+        "contract_uid": receipt.get("contract_uid"),
+        "source_sha256": source.get("source_sha256"),
+        "rule_set_ref": source.get("rule_set_ref"),
+        "trading_days": [row["trading_day"] for row in records],
+    }
+
+
 def stage_contract_minute_catalog(
     source_path: str | Path, target_dir: str | Path, *,
     contract_uid: str, instrument_spec: FuturesContractSpec,
