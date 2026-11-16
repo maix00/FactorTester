@@ -1478,6 +1478,15 @@ CLI 内置阈值和分组策略通过 `requirements.factor_bindings.signal` 指�
 从 Job 记录取得执行 PID，在子进程存活时检查它的父进程和 cgroup，再核对
 终态 PID、内存峰值、swap 和 OOM 计数。
 
+使用已安装 Local 数据源丛并配置隔离的 RabbitMQ、CouchDB 与 Data I/O 后，
+`python -m tests.benchmarks.verify_native_celery_job` 可用 `--t-tl-window START END`
+提交真实 T/TL 连续序列回放。输入边界使用带时区的 ISO 时间，正式绩效起点可用
+`--trading-start` 指定。完整窗口可通过环境变量 `TR_MAX_INPUT_BARS=2000000`
+覆盖默认 Bar 数预算，使用 `--cgroup-memory-mib 2048` 核对硬限制，并用
+`--data-io-socket` 指定独立进程的 socket。该入口从 RunSpec 规划并由 worker
+准备行情，旧 `--manifest` 仅用于已隔离的目录夹具。
+
+
 ### 样本切分报表
 
 回测在“生成物”中独立登记报告、订单、成交、持仓、账户、换手率和因子序列。

@@ -1,7 +1,7 @@
 """Opt-in real Celery/RabbitMQ/native-strategy acceptance; localhost only.
 
-Uses an already staged real T/TL manifest. Creates an isolated Job DB, worker
-process, queue and CouchDB database. No eager tasks, mock executor or source
+Stages real T/TL Bundle inputs or accepts an isolated pre-staged fixture.
+Creates an isolated Job DB, worker process, queue and CouchDB database. No eager tasks, mock executor or source
 registry writes. Broker/CouchDB must be dedicated test instances, not production.
 """
 from __future__ import annotations
@@ -35,6 +35,14 @@ def checked_data_io_socket(path: Path) -> Path:
 
 
 def build_strategy_job(args, deployment):
+    import pandas as pd
+
+    from server.services.nautilus_bridge.version import (
+        NAUTILUS_BACKTEST_CONTRACT_VERSION, NAUTILUS_BRIDGE_CONTRACT_VERSION,
+    )
+    from tests.benchmarks.native_t_tl_job import T_TL_SIGNAL_PATHS, source_binding
+
+    window = getattr(args, "t_tl_window", None)
     # Resolve the actual embedded family, not a substituted expression/executor.
     from tests.server.test_factor_param_resolver import _frozen_probe
     source='''from tools.factors import FactorFamily
@@ -56,17 +64,34 @@ class VersionProbe(FactorFamily):
         if args.complex_match:raise ValueError('select frozen factors or complex probe, not both')
         frozen_input=json.loads(args.frozen_factors_file.read_text());factors=frozen_input['factors']
         frozen=next(row for row in factors if row['ref']==frozen_input['signal_ref'])
-    manifest=json.loads(args.manifest.read_text());catalogs={};receipts=[]
-    for item in manifest['products']:
-        folder=Path(item['catalog_path']).resolve()
-        if not folder.is_relative_to(args.manifest.parent.resolve()):raise ValueError('catalog escapes isolated fixture root')
-        receipt=json.loads((folder/'factor_tester_catalog_receipt.json').read_text());receipts.append(receipt)
-        catalogs[item['product']]={'catalog_dir':str(folder),'contract_uid':receipt['contract_uid']}
+    catalogs = {}
+    receipts = []
+    if window:
+        data_start, data_end = (pd.Timestamp(value) for value in window)
+        if data_start.tz is None or data_end.tz is None or data_end <= data_start:
+            raise ValueError("T/TL window requires ordered timezone-aware bounds")
+        data_start, data_end = data_start.tz_convert("UTC"), data_end.tz_convert("UTC")
+        binding, adapter = source_binding(deployment, start_ns=data_start.value, end_ns=data_end.value)
+        paths = list(T_TL_SIGNAL_PATHS)
+        manifest = {"input_kind": "local_t_tl_bundle"}
+    else:
+        manifest = json.loads(args.manifest.read_text())
+        for item in manifest["products"]:
+            folder = Path(item["catalog_path"]).resolve()
+            if not folder.is_relative_to(args.manifest.parent.resolve()):
+                raise ValueError("catalog escapes isolated fixture root")
+            receipt = json.loads((folder / "factor_tester_catalog_receipt.json").read_text())
+            receipts.append(receipt)
+            catalogs[item["product"]] = {"catalog_dir": str(folder), "contract_uid": receipt["contract_uid"]}
+        data_start = pd.Timestamp(min(row["first_available_ns"] for row in receipts), tz="UTC")
+        data_end = pd.Timestamp(max(row["last_available_ns"] for row in receipts), tz="UTC")
+        paths = [item["contract_uid"] for item in receipts]
+        binding = {"target": {"manager_id": deployment, "node_id": deployment}}
+        adapter = {}
+
     from tests.server.test_nautilus_bridge_config import _minimal_frozen
     from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
-    from server.services.nautilus_bridge.version import NAUTILUS_BACKTEST_CONTRACT_VERSION
     from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION
-    import pandas as pd
     ids = {
         "group": ["Group-1", "Group-2"],
         "threshold": ["Threshold-1"],
@@ -76,12 +101,8 @@ class VersionProbe(FactorFamily):
     settings = _minimal_frozen(
         factor_mode=args.factor_mode,
         instrument_execution_policy=freeze_instrument_execution_policy(preset="basic").manifest(),
-        start_utc=args.trading_start or pd.Timestamp(
-            min(item["first_available_ns"] for item in receipts), tz="UTC",
-        ).isoformat(),
-        end_utc=pd.Timestamp(
-            max(item["last_available_ns"] for item in receipts), tz="UTC",
-        ).isoformat(),
+        start_utc=args.trading_start or data_start.isoformat(),
+        end_utc=data_end.isoformat(),
         factor_warmup=(
             {"mode": "disabled", "diagnostic_only": True}
             if args.diagnostic_only else {"mode": "auto"}
@@ -106,9 +127,7 @@ class VersionProbe(FactorFamily):
         "configuration": {
             "shared": {
                 "factors": factors,
-                "product_selections": {scope: {"paths": [
-                    item["contract_uid"] for item in receipts
-                ]}},
+                "product_selections": {scope: {"paths": paths}},
             },
             "analyses": {"backtest": {"execution": {
                 "backend": "nautilus_trader",
@@ -132,25 +151,44 @@ class VersionProbe(FactorFamily):
         "parameters": {"entry_threshold": threshold, "exit_threshold": threshold - 1},
         "factor_roles": roles,
     })
-    plan = {
-        "plan_version": 1,
-        "kind": "nautilus_strategy_family",
-        "strategy_families": [family for family in families if family["strategy_id"] in ids],
-        "run_window": {"start": settings["start_utc"], "end": settings["end_utc"]},
-        "catalog_inputs": catalogs,
-        "max_input_bars": sum(int(item["selected_count"]) for item in receipts),
-    }
-    job_spec = {
-        "_owner": "alice",
-        "run_spec": run_spec,
-        "execution_binding": {"target": {"manager_id": deployment, "node_id": deployment}},
-    }
+    families = [family for family in families if family["strategy_id"] in ids]
+    job_spec = {"_owner": "alice", "run_spec": run_spec, "execution_binding": binding}
+    if window:
+        from server.jobs.planning.research_execution import build_execution_plan
+        from server.modules.shared.factor_param_utils import unique_frozen_factor_records
+
+        run_spec["configuration"]["shared"]["factors"] = unique_frozen_factor_records(factors)
+        requirements = [item["requirement"] for item in binding["inputs"]]
+        run_spec["data_requirements"] = requirements
+        run_spec["strategy_plan"] = [
+            {**family, "strategy_kind": family["kind"]} for family in families
+        ]
+        backtest = run_spec["configuration"]["analyses"]["backtest"]
+        backtest["groups"] = [{"id": identity, "product_scope_ref": scope} for identity in ids]
+        contract = backtest["execution"]["nautilus_contract"]
+        contract.update(
+            contract_version=NAUTILUS_BRIDGE_CONTRACT_VERSION, blockers=[],
+            source_adapter={**adapter, "feed_kind": "bar"},
+            report_analysis={"selection": "explicit"},
+        )
+        plan = build_execution_plan("backtest", job_spec)
+    else:
+        plan = {
+            "plan_version": 1, "kind": "nautilus_strategy_family",
+            "strategy_families": families,
+            "run_window": {"start": settings["start_utc"], "end": settings["end_utc"]},
+            "catalog_inputs": catalogs,
+            "max_input_bars": sum(int(item["selected_count"]) for item in receipts),
+        }
     return job_spec, plan, manifest, receipts, frozen, ids
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--manifest',type=Path,required=True)
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--manifest", type=Path, help="isolated pre-staged catalog fixture")
+    inputs.add_argument("--t-tl-window", nargs=2, metavar=("START", "END"),
+                        help="stage the bound Local Bundle T/TL sources within this UTC window")
     parser.add_argument('--root',type=Path,required=True)
     parser.add_argument('--broker',type=localhost,required=True)
     parser.add_argument('--couch-url',type=localhost,required=True)
@@ -206,15 +244,13 @@ def main():
     env.update(FACTORTESTER_BROKER_URL=args.broker,FACTORTESTER_JOB_QUEUE='tr.acceptance',
         FACTORTESTER_DEPLOYMENT_ID=deployment,FACTORTESTER_SERVICE_PORT='8000',
         FACTORTESTER_JOB_DB=str((args.root/'jobs.sqlite').resolve()),
-        FACTORTESTER_NAUTILUS_CATALOG_ROOT=str(args.manifest.parent.resolve()),
+        FACTORTESTER_NAUTILUS_CATALOG_ROOT=str((args.manifest.parent if args.manifest else args.root).resolve()),
         GTHT_JOB_ARTIFACT_ROOT=str((args.root/'artifacts').resolve()),
         FACTORTESTER_COUCHDB_URL=args.couch_url,FACTORTESTER_COUCHDB_DB=database,
         FACTORTESTER_COUCHDB_USER=credentials['username'],FACTORTESTER_COUCHDB_PASSWORD=credentials['password'])
     if socket_path is not None:
         env["TR_DATA_IO_SOCKET_PATH"] = str(socket_path)
     run_spec = job_spec["run_spec"]
-    import pandas as pd
-
     from server.jobs.models import JobRecord
     from server.jobs.states import JobStatus
     from server.jobs.repository.sqlite import JobRepository
@@ -292,8 +328,17 @@ def main():
             if args.complex_match:
                 assert result['factor_plan_nodes']==5
                 assert {slots['signal'] for slots in result['strategy_output_slots'].values()}=={0}
-            assert result['strategy_publications']==[manifest['expected_slices']]*len(ids)
-            assert result['rank_passes']==(0 if args.family_mode=='threshold' else manifest['expected_slices'])
+            if args.t_tl_window:
+                from tests.benchmarks.native_t_tl_job import T_TL_SIGNAL_PATHS
+
+                routes = result["execution_route_provenance"]
+                assert {row["signal_series_ref"] for row in routes} == set(T_TL_SIGNAL_PATHS)
+                assert {row["product_ref"] for row in routes} == set(result["products"])
+                assert result["execution_route_count"] >= len(T_TL_SIGNAL_PATHS)
+                assert all(count > 0 for count in result["strategy_publications"])
+            else:
+                assert result['strategy_publications']==[manifest['expected_slices']]*len(ids)
+                assert result['rank_passes']==(0 if args.family_mode=='threshold' else manifest['expected_slices'])
             assert result['orders']>0
             ref=result.get('report_ref');assert ref,'successful Job must publish its report'
             report=request('GET','/'+database+'/'+urllib.parse.quote(ref,safe=':'))
@@ -307,13 +352,13 @@ def main():
 
             warmup = result.get("warmup") or {}
             first_signal = None
-            if args.complex_match:
+            if args.complex_match and receipts:
                 first = min(int(item["first_available_ns"]) for item in receipts)
                 first_signal = -(-first // 1800000000000) * 1800000000000
             closed_positions = verify_report_attachments(
                 report["attachments"], result, open_attachment,
                 expected_live_positions=(
-                    len(ids) * len(receipts) if args.complex_match or args.frozen_factors_file else None
+                    len(ids) * len(receipts) if receipts and (args.complex_match or args.frozen_factors_file) else None
                 ),
                 minimum_fill_ns=(
                     warmup["trading_start_ns"] if warmup.get("performance_eligible") else None
@@ -325,7 +370,7 @@ def main():
             )
             if budget:
                 cgroup_memory = budget.verify()
-            receipt={'data_start_utc':pd.Timestamp(min(x['first_available_ns'] for x in receipts),tz='UTC').isoformat(),'data_end_utc':pd.Timestamp(max(x['last_available_ns'] for x in receipts),tz='UTC').isoformat(),'signal_ref':frozen['ref'],'signal_alias':frozen['alias'],'complex_match':args.complex_match,'family_mode':args.family_mode,'job_id':job_id,'task_id':task.id,'status':current.status.value,'seconds':time.perf_counter()-started,
+            receipt={'data_start_utc':plan['run_window']['start'],'data_end_utc':plan['run_window']['end'],'signal_ref':frozen['ref'],'signal_alias':frozen['alias'],'complex_match':args.complex_match,'family_mode':args.family_mode,'job_id':job_id,'task_id':task.id,'status':current.status.value,'seconds':time.perf_counter()-started,
                 'sampled_worker_rss_max_bytes':max(sampled_rss,default=0),'worker_pid':worker.pid,'worker_pool':pool,'terminal_worker_pid':current.worker_pid,'result':result,
                 'closed_positions':closed_positions,'cgroup_memory':cgroup_memory,'couchdb_database':database,'verified_attachments':sorted(report['attachments']),
                 'limits':'local isolated execution of frozen plan; authoring/planning HTTP and production deployment not covered'}

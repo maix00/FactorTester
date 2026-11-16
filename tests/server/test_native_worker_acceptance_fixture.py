@@ -198,3 +198,28 @@ def test_worker_verifier_requires_a_ready_data_io_socket(tmp_path):
     wrong.touch()
     with pytest.raises(ValueError, match="not ready"):
         checked_data_io_socket(wrong)
+
+
+def test_t_tl_window_freezes_the_bundle_and_requests_both_catalog_roles(monkeypatch):
+    from tests.benchmarks.native_t_tl_job import T_TL_SIGNAL_PATHS
+
+    monkeypatch.setenv("TR_MAX_INPUT_BARS", "2000000")
+    args = SimpleNamespace(
+        t_tl_window=("2024-02-19T06:30:00Z", "2024-02-21T02:30:00Z"),
+        complex_match=False, frozen_factors_file=None, family_mode="threshold",
+        factor_mode="incremental", trading_start="2024-02-19T07:00:00Z", diagnostic_only=False,
+    )
+    job_spec, plan, manifest, receipts, _, _ = build_strategy_job(args, "isolated-acceptance")
+    assert manifest == {"input_kind": "local_t_tl_bundle"}
+    assert receipts == []
+    assert "catalog_inputs" not in plan
+    assert plan["max_input_bars"] == 2_000_000
+    assert plan["run_window"]["start"] == "2024-02-19T06:30:00+00:00"
+    assert plan["resolved"]["execution"]["start_utc"] == "2024-02-19T07:00:00+00:00"
+    assert [(row["role"], row["paths"]) for row in plan["catalog_staging"]] == [
+        ("signal", list(T_TL_SIGNAL_PATHS)), ("execution", list(T_TL_SIGNAL_PATHS)),
+    ]
+    for item in job_spec["execution_binding"]["inputs"]:
+        assert item["offer"]["installation"]["bundle_id"] == "Local"
+        assert item["offer"]["installation"]["node_id"] == "isolated-acceptance"
+        assert item["runtime_adapter"]["member_key"] == "LocalCNFuturesContractMIN1"
