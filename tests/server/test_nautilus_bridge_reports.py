@@ -154,6 +154,53 @@ def test_native_reports_are_published_with_verified_receipt(tmp_path, monkeypatc
     assert "margins" in (output / "account.csv").read_text()
 
 
+@pytest.mark.parametrize("eligible", [False, True])
+def test_windowed_tearsheet_uses_native_statistics_only_for_formal_performance(
+    tmp_path, monkeypatch, eligible,
+):
+    import pandas as pd
+    from types import SimpleNamespace
+    from nautilus_trader.analysis import tearsheet
+    import nautilus_trader.analysis as analysis
+
+    dates = pd.date_range("2026-01-01", periods=5, tz="UTC")
+    returns = pd.Series([0.40, 0.10, -0.03, 0.01, -0.50], index=dates)
+    captured = {}
+    calls = []
+
+    def get_result():
+        calls.append("result")
+        assert eligible
+        return SimpleNamespace(stats_pnls={"CNY": {"PnL": 4.0}}, stats_general={})
+
+    def resolve(_engine):
+        calls.append("returns")
+        assert eligible
+        return returns.copy()
+
+    monkeypatch.setattr(tearsheet, "_resolve_tearsheet_returns", resolve)
+    monkeypatch.setattr(analysis, "create_tearsheet_from_stats", lambda **values: captured.update(values))
+    engine = SimpleNamespace(get_result=get_result)
+    reports._create_windowed_tearsheet(engine, tmp_path / "tearsheet.html", {
+        "performance_eligible": eligible,
+        "performance_start_ns": dates[1].value,
+        "performance_end_ns": dates[3].value,
+        "settings": {"mode": "auto" if eligible else "disabled"},
+    })
+
+    if eligible:
+        assert calls == ["result", "returns"]
+        pd.testing.assert_series_equal(captured["returns"], returns.iloc[1:4], check_freq=False)
+        raw = {date.value: value for date, value in returns.iloc[1:4].items()}
+        for metric in (analysis.SharpeRatio(), analysis.MaxDrawdown()):
+            assert captured["stats_returns"][metric.name] == metric.calculate_from_returns(raw)
+        assert captured["stats_pnls"] == {"CNY": {"PnL": 4.0}}
+    else:
+        assert not calls
+        assert captured["returns"].empty
+        assert captured["stats_pnls"] == captured["stats_returns"] == captured["stats_general"] == {}
+
+
 def test_failed_export_does_not_expose_partial_results(tmp_path, monkeypatch):
     _stub_visualization(monkeypatch, html="x" * 100)
     output = tmp_path / "nautilus"

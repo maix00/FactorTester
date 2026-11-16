@@ -216,7 +216,7 @@ def export_execution_reports(
         return receipt
 
 
-def _create_windowed_tearsheet(engine,path,window):
+def _create_windowed_tearsheet(engine, path, window):
     """Use Nautilus returns/statistics, restricted to the formal period.
 
     Raw CSVs remain complete audit records. The pinned native returns resolver
@@ -225,24 +225,43 @@ def _create_windowed_tearsheet(engine,path,window):
     import pandas as pd
     from nautilus_trader.analysis import create_tearsheet_from_stats
     import nautilus_trader.analysis as analysis
-    from nautilus_trader.analysis.tearsheet import _resolve_tearsheet_returns
-    result=engine.get_result();eligible=window['performance_eligible']
-    returns=_resolve_tearsheet_returns(engine) if eligible else pd.Series(dtype=float)
-    start=pd.Timestamp(window['performance_start_ns'],unit='ns',tz='UTC')
-    end=pd.Timestamp(window['performance_end_ns'],unit='ns',tz='UTC')
-    if not returns.empty:
-        returns.index=pd.to_datetime(returns.index,utc=True)
-        returns=returns.loc[(returns.index>=start.normalize()) & (returns.index<=end)]
-    raw={int(t.value):float(value) for t,value in returns.items()}
-    stats={}
+    eligible = window["performance_eligible"]
+    start = pd.Timestamp(window["performance_start_ns"], unit="ns", tz="UTC")
+    end = pd.Timestamp(window["performance_end_ns"], unit="ns", tz="UTC")
+    returns = pd.Series(dtype=float)
+    stats_pnls, stats_general, stats_returns = {}, {}, {}
     if eligible:
-        for name in ("ReturnsVolatility","ReturnsSkewness","ReturnsKurtosis","ReturnsAverage","ReturnsAverageLoss","ReturnsAverageWin","SharpeRatio","SortinoRatio","TailRatio","ProfitFactor","RiskReturnRatio","MaxDrawdown"):
-            statistic=getattr(analysis,name)()
-            value=statistic.calculate_from_returns(raw)
-            if value is not None:stats[statistic.name]=value
-    create_tearsheet_from_stats(stats_pnls=dict(result.stats_pnls) if eligible else {},
-        stats_returns=stats,stats_general=dict(result.stats_general) if eligible else {},
-        returns=returns,output_path=str(path),engine=engine,
-        title='NautilusTrader · formal performance' if eligible else 'Diagnostic only · warmup disabled · no formal performance',
-        run_info={'Performance start':start.isoformat(),'Performance end':end.isoformat(),
-                  'Warmup mode':window['settings']['mode'],'Performance eligible':str(eligible)})
+        from nautilus_trader.analysis.tearsheet import _resolve_tearsheet_returns
+
+        result = engine.get_result()
+        stats_pnls, stats_general = dict(result.stats_pnls), dict(result.stats_general)
+        del result
+        returns = _resolve_tearsheet_returns(engine)
+        if not returns.empty:
+            returns.index = pd.to_datetime(returns.index, utc=True)
+            returns = returns.loc[(returns.index >= start.normalize()) & (returns.index <= end)]
+        raw = {int(timestamp.value): float(value) for timestamp, value in returns.items()}
+        for statistic_type in (
+            analysis.ReturnsVolatility, analysis.ReturnsSkewness, analysis.ReturnsKurtosis,
+            analysis.ReturnsAverage, analysis.ReturnsAverageLoss, analysis.ReturnsAverageWin,
+            analysis.SharpeRatio, analysis.SortinoRatio, analysis.TailRatio, analysis.ProfitFactor,
+            analysis.RiskReturnRatio, analysis.MaxDrawdown,
+        ):
+            statistic = statistic_type()
+            value = statistic.calculate_from_returns(raw)
+            if value is not None:
+                stats_returns[statistic.name] = value
+    create_tearsheet_from_stats(
+        stats_pnls=stats_pnls, stats_returns=stats_returns, stats_general=stats_general,
+        returns=returns, output_path=str(path), engine=engine,
+        title=(
+            "NautilusTrader · formal performance" if eligible
+            else "Diagnostic only · warmup disabled · no formal performance"
+        ),
+        run_info={
+            "Performance start": start.isoformat(),
+            "Performance end": end.isoformat(),
+            "Warmup mode": window["settings"]["mode"],
+            "Performance eligible": str(eligible),
+        },
+    )
