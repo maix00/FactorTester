@@ -23,7 +23,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     inspect_outputs=False,execution_inputs=None,execution_routes=(),factor_mode=None,
     signal_schedule=None,
     term_curve_events=(),term_curve_catalogs=(),adjustment_ratio_overrides=None,
-    adjustment_input_metrics=None,query_memory_limit_bytes=None,
+    adjustment_input_metrics=None,query_memory_limit_bytes=None,input_transport="catalog",
     max_batch_bars=250_000,report_format="full",bypass_engine_logging=False):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
     report_format = str(report_format).strip().lower()
@@ -398,6 +398,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         input_cap=input_cap,
         max_rows=precompute_max_rows,
         query_memory_limit_bytes=query_memory_limit_bytes,
+        input_transport=input_transport,
         batch_minutes=batch_minutes,
         max_batch_bars=max_batch_bars,
         additional_catalogs=additional_catalogs,
@@ -422,6 +423,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             replay=replay_catalog_batches(engine,replay_rows,max_input_bars=input_cap,
                 batch_minutes=batch_minutes,
                 query_memory_limit_bytes=trading_memory_limit_bytes,
+                input_transport=input_transport,
                 max_batch_bars=max_batch_bars,
                 additional_catalogs=(
                     () if factor_mode == "precomputed" else additional_catalogs

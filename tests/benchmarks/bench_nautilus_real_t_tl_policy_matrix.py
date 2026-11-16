@@ -26,9 +26,11 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import ExitStack
 from dataclasses import replace
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -487,6 +489,10 @@ def main() -> None:
         "--isolate-staging", action="store_true",
         help="stage in a separate process that exits before trading",
     )
+    parser.add_argument(
+        "--input-transport", choices=("catalog", "shared"), default="catalog",
+        help="compare the native Catalog with a private 96 MiB shared Arrow cache",
+    )
     args = parser.parse_args()
     if not 1 <= args.query_memory_mib <= 256:
         parser.error("--query-memory-mib must be in 1..256")
@@ -504,8 +510,17 @@ def main() -> None:
     if start_ns >= end_ns:
         parser.error("--start-utc must precede --end-utc")
     output: dict[str, object] = {}
-    with tempfile.TemporaryDirectory(prefix="nautilus-443-tt-policy-", dir="/tmp") as raw:
-        root = Path(raw)
+    with ExitStack() as scope:
+        root = Path(scope.enter_context(tempfile.TemporaryDirectory(
+            prefix="nautilus-443-tt-policy-", dir="/tmp",
+        )))
+        if args.input_transport == "shared":
+            scope.enter_context(patch.dict(os.environ, {
+                "TR_DATA_IO_SOCKET_PATH": "",
+                "TR_SHARED_DATA_CACHE_ROOT": str(root / "arrow-cache"),
+                "TR_SHARED_DATA_CACHE_BYTES": str(96 * 1024**2),
+                "TR_SHARED_DATA_ENTRY_BYTES": str(2 * 1024**2),
+            }))
         stage_args = (root / "catalogs", args.start_utc, args.end_utc)
         if args.isolate_staging:
             with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
@@ -590,6 +605,7 @@ def main() -> None:
                     factor_mode=mode,
                     trace_path=trace_path,
                     query_memory_limit_bytes=args.query_memory_mib * 1024 * 1024,
+                    input_transport=args.input_transport,
                     report_format="execution",
                     bypass_engine_logging=True,
                 )
@@ -827,6 +843,7 @@ def main() -> None:
                 and execution_ids.isdisjoint(signal_ids),
             "staging_seconds": round(stage_seconds, 3),
             "isolated_staging": args.isolate_staging,
+            "input_transport": args.input_transport,
             "staging_process_peak_rss_bytes": stage_process_peak_rss_bytes,
             "replay_seconds_total": round(total_replay_seconds, 3),
             "replay_case_latency_seconds": {

@@ -34,6 +34,7 @@ def precompute_factor_series(
     input_cap: int,
     max_rows: int,
     query_memory_limit_bytes: int | None,
+    input_transport: str,
     batch_minutes: int,
     max_batch_bars: int,
     additional_catalogs: Sequence[Any],
@@ -81,6 +82,7 @@ def precompute_factor_series(
                 max_input_bars=precompute_bar_cap,
                 batch_minutes=batch_minutes,
                 query_memory_limit_bytes=memory_limit_bytes,
+                input_transport=input_transport,
                 max_batch_bars=max_batch_bars,
                 additional_catalogs=additional_catalogs,
             )

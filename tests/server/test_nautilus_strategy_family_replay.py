@@ -530,8 +530,9 @@ def test_real_group_strategy_runs_across_two_products(tmp_path):
     assert outcomes["incremental"]["result"]["orders"] == outcomes["precomputed"]["result"]["orders"]
 
 
+@pytest.mark.parametrize("input_transport", ["catalog", "shared"])
 def test_precompute_and_trading_replay_share_explicit_catalog_memory_budget(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, input_transport,
 ):
     require_nautilus()
     pytest.importorskip("pyarrow")
@@ -539,13 +540,18 @@ def test_precompute_and_trading_replay_share_explicit_catalog_memory_budget(
     catalog = _real_catalog(tmp_path / "T", code="T", month="2403")
     from server.services.nautilus_bridge.replay import factor_precompute, strategy as bridge
 
+    monkeypatch.delenv("TR_DATA_IO_SOCKET_PATH", raising=False)
+    monkeypatch.setenv("TR_SHARED_DATA_CACHE_ROOT", str(tmp_path / "arrow-cache"))
     observed = []
     original_precompute = factor_precompute.replay_catalog_batches
     original_trading = bridge.replay_catalog_batches
 
     def record_budget(original):
         def replay(*args, **kwargs):
-            observed.append((kwargs["query_memory_limit_bytes"], kwargs["max_batch_bars"]))
+            observed.append((
+                kwargs["query_memory_limit_bytes"], kwargs["max_batch_bars"],
+                kwargs["input_transport"],
+            ))
             return original(*args, **kwargs)
 
         return replay
@@ -554,11 +560,14 @@ def test_precompute_and_trading_replay_share_explicit_catalog_memory_budget(
         factor_precompute, "replay_catalog_batches", record_budget(original_precompute),
     )
     monkeypatch.setattr(bridge, "replay_catalog_batches", record_budget(original_trading))
-    run_strategy_family_replay(
+    bridge.run_strategy_families_replay(
         inputs={"T": catalog},
-        factor_bindings={"signal": CLOSE_RAW},
-        factor_refs={"signal": "factor:v2:" + "f" * 43},
-        family=CrossSectionalGroup(2, 1),
+        strategies=[{
+            "strategy_id": "FactorFamily-000",
+            "factor_bindings": {"signal": CLOSE_RAW},
+            "factor_refs": {"signal": "factor:v2:" + "f" * 43},
+            "family": CrossSectionalGroup(2, 1),
+        }],
         output_dir=tmp_path / "bounded-replay",
         max_bars=8,
         factor_mode="precomputed",
@@ -567,9 +576,10 @@ def test_precompute_and_trading_replay_share_explicit_catalog_memory_budget(
         ),
         query_memory_limit_bytes=64 * 1024 * 1024,
         max_batch_bars=17,
+        input_transport=input_transport,
     )
 
-    assert observed == [(64 * 1024 * 1024, 17)] * 2
+    assert observed == [(64 * 1024 * 1024, 17, input_transport)] * 2
 
 
 @pytest.mark.parametrize(("source_count", "expected_bytes"), [
