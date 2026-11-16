@@ -223,7 +223,8 @@ def publish_job_report(*, job_id: str, attempt: int, owner: str,
     files = {}
     for path in sorted(root.iterdir()):
         if path.is_file() and path.name != "nautilus_receipt.json":
-            files[path.name] = (path, "text/html" if path.suffix == ".html" else "text/csv")
+            content_type = {".html": "text/html", ".gz": "application/gzip"}.get(path.suffix, "text/csv")
+            files[path.name] = (path, content_type)
     if not files:
         return None
     report = write_report(

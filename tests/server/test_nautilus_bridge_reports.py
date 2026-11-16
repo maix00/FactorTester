@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import hashlib
 import json
 import sys
@@ -152,7 +153,7 @@ def test_failed_export_does_not_expose_partial_results(tmp_path, monkeypatch):
     assert not output.exists()
 
 
-def test_full_export_stops_csv_at_byte_limit(tmp_path, monkeypatch):
+def test_full_export_stops_when_compressed_csv_exceeds_limit(tmp_path, monkeypatch):
     import pandas as pd
 
     _stub_visualization(monkeypatch, html="<p>ok</p>")
@@ -161,10 +162,31 @@ def test_full_export_stops_csv_at_byte_limit(tmp_path, monkeypatch):
                         lambda: pd.DataFrame({"status": ["成交"] * 100}))
     monkeypatch.setattr(engine, "generate_fills_report", lambda: pytest.fail("do not export later reports"))
     output = tmp_path / "nautilus"
-    with pytest.raises(ValueError, match="orders.csv exceeds 64 bytes"):
+    with pytest.raises(ValueError, match=r"orders\.csv\.gz exceeds 64 bytes"):
         reports.export_backtest_reports(engine, output, venue="CFFEX", max_artifact_bytes=64)
     assert not output.exists()
     assert list(tmp_path.iterdir()) == []
+
+
+def test_full_export_compresses_large_csv_without_changing_rows(tmp_path, monkeypatch):
+    import pandas as pd
+
+    _stub_visualization(monkeypatch, html="<p>ok</p>")
+    orders = pd.DataFrame({"status": ["成交"] * 2_000})
+    engine = _Engine()
+    monkeypatch.setattr(engine, "generate_orders_report", lambda: orders)
+    output = tmp_path / "nautilus"
+
+    receipt = reports.export_backtest_reports(engine, output, venue="CFFEX", max_artifact_bytes=8192)
+
+    compressed = output / "orders.csv.gz"
+    assert not (output / "orders.csv").exists()
+    with gzip.open(compressed, "rt", encoding="utf-8", newline="") as stream:
+        assert stream.read() == orders.to_csv()
+    assert next(item for item in receipt["artifacts"] if item["name"] == compressed.name) == {
+        "name": compressed.name, "size_bytes": compressed.stat().st_size,
+        "sha256": hashlib.sha256(compressed.read_bytes()).hexdigest(),
+    }
 
 
 def test_execution_only_reports_omit_full_history_views_and_keep_native_ledgers(

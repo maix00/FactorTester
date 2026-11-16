@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 from importlib import metadata
 from pathlib import Path
@@ -28,22 +30,47 @@ _EXECUTION_FILL_FIELDS = (
 )
 
 
-class _BoundedTextWriter:
-    """UTF-8 text sink that refuses a report before it exceeds its byte cap."""
+class _ReportByteLimit(ValueError):
+    pass
 
+
+class _BoundedFile:
     def __init__(self, path: Path, max_bytes: int):
-        self._file = path.open("wb")
-        self._path = path
-        self._max_bytes = max_bytes
-        self._written = 0
+        self.path = path
+        self.file = path.open("wb")
+        self.max_bytes = max_bytes
+        self.written = 0
+
+    def write(self, data: bytes) -> int:
+        if self.written + len(data) > self.max_bytes:
+            raise _ReportByteLimit(
+                f"Nautilus execution report {self.path.name} exceeds {self.max_bytes} bytes"
+            )
+        self.file.write(data)
+        self.written += len(data)
+        return len(data)
+
+    def flush(self) -> None:
+        self.file.flush()
+
+
+class _BoundedTextWriter:
+    """Write UTF-8 CSV, optionally rolling over to a bounded gzip artifact."""
+
+    encoding = "utf-8"
+
+    def __init__(self, path: Path, max_bytes: int, *, compress_on_limit: bool = False):
+        self._target = _BoundedFile(path, max_bytes)
+        self._compress_on_limit = compress_on_limit
+        self._compressed: gzip.GzipFile | None = None
 
     @property
-    def encoding(self) -> str:
-        return "utf-8"
+    def path(self) -> Path:
+        return self._target.path
 
     @property
     def closed(self) -> bool:
-        return self._file.closed
+        return self._target.file.closed
 
     def writable(self) -> bool:
         return not self.closed
@@ -51,21 +78,41 @@ class _BoundedTextWriter:
     def write(self, value: str) -> int:
         if not isinstance(value, str):
             raise TypeError("report writer accepts text only")
-        encoded = value.encode("utf-8")
-        if self._written + len(encoded) > self._max_bytes:
-            raise ValueError(
-                f"Nautilus execution report {self._path.name} exceeds "
-                f"{self._max_bytes} bytes"
-            )
-        self._file.write(encoded)
-        self._written += len(encoded)
+        encoded = value.encode(self.encoding)
+        if self._compressed is not None:
+            self._compressed.write(encoded)
+        else:
+            try:
+                self._target.write(encoded)
+            except _ReportByteLimit:
+                if not self._compress_on_limit:
+                    raise
+                self._rollover()
+                self._compressed.write(encoded)
         return len(value)
 
+    def _rollover(self) -> None:
+        raw_path = self.path
+        self._target.file.close()
+        self._target = _BoundedFile(raw_path.with_suffix(".csv.gz"), self._target.max_bytes)
+        self._compressed = gzip.GzipFile(
+            filename="", mode="wb", fileobj=self._target, mtime=0, compresslevel=1,
+        )
+        with raw_path.open("rb") as source:
+            shutil.copyfileobj(source, self._compressed, length=1024 * 1024)
+        raw_path.unlink()
+
     def flush(self) -> None:
-        self._file.flush()
+        if self._compressed is not None:
+            self._compressed.flush()
+        self._target.file.flush()
 
     def close(self) -> None:
-        self._file.close()
+        try:
+            if self._compressed is not None and not self._compressed.closed:
+                self._compressed.close()
+        finally:
+            self._target.file.close()
 
     def __enter__(self):
         return self
@@ -126,7 +173,6 @@ def export_backtest_reports(
     if destination.exists():
         raise FileExistsError("Nautilus report destination already exists")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    names = ["tearsheet.html", *_REPORT_METHODS, "account.csv"]
 
     # Lazily importing the optional visualization dependency keeps ordinary
     # Manager and business-port startup independent of pandas/Plotly.
@@ -144,13 +190,15 @@ def export_backtest_reports(
         if html.stat().st_size > max_artifact_bytes:
             raise ValueError("Nautilus tearsheet exceeds the per-artifact limit")
 
+        files = [html]
         for name, method_name in _REPORT_METHODS.items():
-            with _BoundedTextWriter(staging / name, max_artifact_bytes) as sink:
+            with _BoundedTextWriter(staging / name, max_artifact_bytes, compress_on_limit=True) as sink:
                 getattr(engine, method_name)().to_csv(sink)
-        with _BoundedTextWriter(staging / "account.csv", max_artifact_bytes) as sink:
+            files.append(sink.path)
+        with _BoundedTextWriter(staging / "account.csv", max_artifact_bytes, compress_on_limit=True) as sink:
             engine.generate_account_report(venue=venue).to_csv(sink)
+        files.append(sink.path)
 
-        files = [staging / name for name in names]
         if any(not path.is_file() for path in files):
             raise RuntimeError("NautilusTrader did not produce all reports")
         if any(path.stat().st_size > max_artifact_bytes for path in files):
