@@ -515,13 +515,17 @@ def _local_data_io(root: Path):
     from server.data_io.client import DataIOClient
 
     socket_path = root / "data.sock"
+    receipt_path = root / "data-io-rss.json"
+    metrics = {}
     with patch.dict(os.environ, {
         "TR_DATA_IO_SOCKET_PATH": str(socket_path),
         "TR_DATA_IO_ALLOWED_ROOTS": str(root / "catalogs"),
         "TR_DATA_QUERY_CONCURRENCY": "2",
     }):
         (root / "catalogs").mkdir()
-        process = subprocess.Popen([sys.executable, "-m", "server.data_io.service"])
+        process = subprocess.Popen([
+            sys.executable, "-m", "tests.benchmarks.native_data_io_process", str(receipt_path),
+        ])
         try:
             client = DataIOClient(socket_path, timeout=0.1)
             deadline = time.monotonic() + 5
@@ -534,7 +538,7 @@ def _local_data_io(root: Path):
                 time.sleep(0.05)
             else:
                 raise RuntimeError("local Data I/O service did not start")
-            yield
+            yield metrics
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -543,6 +547,9 @@ def _local_data_io(root: Path):
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+        if process.returncode != 0 or not receipt_path.is_file():
+            raise RuntimeError("local Data I/O service did not record peak RSS")
+        metrics.update(json.loads(receipt_path.read_text(encoding="utf-8")))
 
 
 def main() -> None:
@@ -599,8 +606,9 @@ def main() -> None:
                 "TR_SHARED_DATA_CACHE_BYTES": str(96 * 1024**2),
                 "TR_SHARED_DATA_ENTRY_BYTES": str(2 * 1024**2),
             }))
+        data_io_metrics = None
         if args.input_transport == "data-io":
-            scope.enter_context(_local_data_io(root))
+            data_io_metrics = scope.enter_context(_local_data_io(root))
         stage_args = (root / "catalogs", args.start_utc, args.end_utc)
         if args.isolate_staging:
             with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
@@ -958,6 +966,9 @@ def main() -> None:
             "temporary_artifacts_removed": True,
             "cache_state": "OS page cache uncontrolled",
         }
+    output["data_io_process_peak_rss_bytes"] = (
+        data_io_metrics["peak_rss_bytes"] if data_io_metrics is not None else None
+    )
     print(json.dumps(output, sort_keys=True))
 
 if __name__ == "__main__":

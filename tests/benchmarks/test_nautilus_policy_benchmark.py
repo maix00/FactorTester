@@ -3,6 +3,8 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
@@ -75,3 +77,11 @@ def test_full_report_verifier_reads_compressed_ledgers_and_checks_receipt(tmp_pa
     (tmp_path / "orders.csv").write_bytes(files["orders.csv"].replace(b"1", b"2"))
     with pytest.raises(AssertionError, match="failed receipt verification: orders.csv"):
         benchmark._verify_full_report(tmp_path)
+
+
+def test_isolated_data_io_process_reports_its_own_high_water_mark():
+    # The Unix socket path has a tighter limit than pytest's fixture path.
+    with TemporaryDirectory(prefix="tr-io-rss-", dir="/tmp") as root:
+        with benchmark._local_data_io(Path(root)) as metrics:
+            assert not metrics
+        assert metrics["peak_rss_bytes"] > 0
