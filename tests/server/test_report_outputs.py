@@ -17,7 +17,7 @@ from server.jobs.report_outputs import (
     validate_test_output_requests,
 )
 from server.jobs.report_outputs.series import metrics_rows
-from server.jobs.report_outputs.execution_tables import order_rows
+from server.jobs.report_outputs.historical_backtest.execution_tables import order_rows
 
 
 def test_order_rows_keep_recorded_lifecycle_without_inventing_review_or_close_time() -> None:
@@ -435,8 +435,19 @@ def test_period_returns_include_the_first_move_after_previous_period_close() -> 
     assert monthly["2025-02"] == pytest.approx(0.21)
 
 
+def test_ic_report_generation_does_not_build_a_historical_backtest_dataset(monkeypatch):
+    from server.jobs.report_outputs.historical_backtest import builders
+
+    def instantiate(*args):
+        pytest.fail("an IC report reached the historical backtest builder")
+
+    monkeypatch.setattr(builders, "ReportDataset", instantiate)
+    reports = build_report_artifacts({}, requested=["ic_statistics"])
+    assert {report.name for report in reports} >= {"ic_statistics_data"}
+
+
 def test_audit_only_output_skips_equity_projection(monkeypatch) -> None:
-    from server.jobs.report_outputs import dataset as dataset_module
+    from server.jobs.report_outputs.historical_backtest import dataset as dataset_module
 
     result, source = _sample()
     monkeypatch.setattr(

@@ -12,7 +12,6 @@ from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
     metric_semantics_catalog,
 )
 
-from .dataset import ReportDataset
 from .ic import (
     ic_autocorrelation_rows,
     ic_holding_half_life_rows,
@@ -31,17 +30,16 @@ from .ic_rolling import (
     rolling_stability_payload_extra,
     rolling_stability_rows,
 )
+from .historical_backtest.declarations import HISTORICAL_BACKTEST_OUTPUTS
 from .models import GeneratedReport
 from .plot_format import PLOT_RC, passive_svg
 from .render import csv_bytes, json_bytes
-from .series import metrics_rows
 from .series_overview import (
     available_windows as overview_windows,
     render_overview_png,
 )
 from .series_plot import (
     render_holding_half_life_svg,
-    render_metrics_svg,
     render_series_svg,
 )
 
@@ -59,7 +57,6 @@ def build_report_artifacts(
     names = list(dict.fromkeys(str(item) for item in requested))
     if not names:
         return []
-    dataset = ReportDataset(result, source)
     completed: set[str] = set()
 
     def done(name: str) -> None:
@@ -67,10 +64,6 @@ def build_report_artifacts(
         if progress is not None:
             progress(len(completed), len(names), name)
 
-    series = dataset.series if set(names) & {
-        "equity_curve", "returns_over_time", "metrics_over_time",
-        "ratio_detail", "drawdown_detail", "period_returns",
-    } else []
     output = []
     if "factor_series" in names:
         payload = result.get("factor_series")
@@ -113,41 +106,10 @@ def build_report_artifacts(
                         "image/png", receipt,
                     ))
         done("factor_series")
-    if "equity_curve" in names and series:
-        output.extend(series_reports("equity_curve", series, "净值曲线与回撤"))
-    if "equity_curve" in names:
-        done("equity_curve")
-    if "returns_over_time" in names and series:
-        output.extend(series_reports("returns_over_time", dataset.returns, "收益率随时间变化"))
-    if "returns_over_time" in names:
-        done("returns_over_time")
-    if "metrics_over_time" in names and series:
-        output.extend(metrics_reports(series))
-    if "metrics_over_time" in names:
-        done("metrics_over_time")
-    if "fee_detail" in names:
-        output.extend(table_reports("fee_detail", dataset.fees))
-        done("fee_detail")
-    if "margin_detail" in names:
-        output.extend(table_reports("margin_detail", dataset.margins))
-        done("margin_detail")
-    if "ratio_detail" in names:
-        output.extend(table_reports("ratio_detail", dataset.ratios))
-        done("ratio_detail")
-    table_datasets = {
-        "order_detail": lambda: dataset.orders,
-        "fill_detail": lambda: dataset.fills,
-        "cash_detail": lambda: dataset.cash,
-        "position_detail": lambda: dataset.positions,
-        "exposure_detail": lambda: dataset.exposures,
-        "turnover_detail": lambda: dataset.turnover,
-        "drawdown_detail": lambda: dataset.drawdowns,
-        "period_returns": lambda: dataset.period_returns,
-    }
-    for name, load_rows in table_datasets.items():
-        if name in names:
-            output.extend(table_reports(name, load_rows()))
-            done(name)
+    if HISTORICAL_BACKTEST_OUTPUTS.intersection(names):
+        from .historical_backtest.builders import build_historical_backtest_artifacts
+
+        output.extend(build_historical_backtest_artifacts(result, source, names, done))
     if "ic_series" in names:
         output.extend(series_reports("ic_series", ic_series(result), "IC 序列"))
         done("ic_series")
@@ -277,39 +239,6 @@ def series_reports(name, series, title):
             receipt,
         ),
         GeneratedReport(f"{name}_data", json_bytes(payload), "json", "application/json", receipt),
-    ]
-
-
-def metrics_reports(series):
-    rows = metrics_rows(series)
-    receipt = {"schema_version": 1, "artifact_kind": "metrics_over_time", "row_count": len(rows),
-               "metrics": ["annual_return", "sharpe_ratio", "max_drawdown",
-                            "drawdown", "rolling_volatility_60"]}
-    metric_series = []
-    metric_labels = {
-        "annual_return": "年化收益率",
-        "sharpe_ratio": "Sharpe ratio",
-        "max_drawdown": "历史最大回撤",
-        "drawdown": "当前回撤",
-        "rolling_volatility_60": "滚动波动率（60期）",
-    }
-    for metric, label in metric_labels.items():
-        for item in series:
-            item_rows = [row for row in rows if row["series"] == item["label"]]
-            metric_series.append({
-                "metric": metric,
-                "metric_label": label,
-                "label": item["label"],
-                "timestamps": item["timestamps"],
-                "values": [row.get(metric) for row in item_rows],
-            })
-    return [
-        GeneratedReport(
-            "metrics_over_time_report",
-            render_metrics_svg("指标随时间变化", _display_series(metric_series)),
-            "svg", "image/svg+xml", receipt,
-        ),
-        GeneratedReport("metrics_over_time_data", json_bytes({"schema_version": 1, "rows": rows}), "json", "application/json", receipt),
     ]
 
 

@@ -10,7 +10,7 @@ from .analytics_tables import drawdown_episode_rows, period_return_rows
 from .execution_tables import (
     cash_rows, exposure_rows, fill_rows, order_rows, position_rows, turnover_rows,
 )
-from .series import extract_series, metrics_rows, return_series
+from ..series import extract_series, metrics_rows, return_series
 from .tables import fee_rows, margin_rows, ratio_rows
 
 

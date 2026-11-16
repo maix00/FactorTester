@@ -1216,6 +1216,10 @@ for _path in (
     EXACT_PATH_TESTS[_path] = DEVICE_CONNECTOR_TESTS
 
 PREFIX_PATH_TESTS = {
+    "server/jobs/report_outputs/historical_backtest/": (
+        "tests/server/test_report_outputs.py",
+        "tests/server/test_job_supplemental_api.py",
+    ),
     "connectors/": DEVICE_CONNECTOR_TESTS,
     "tools/testers/backtest/": (
         "tests/server/test_backtest_retirement.py",

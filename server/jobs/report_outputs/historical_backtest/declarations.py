@@ -97,3 +97,10 @@ BACKTEST_TABLE_DESCRIPTIONS = {
         f"{name}_receipt": f"{definition['label']}生成说明（JSON）",
     }.items()
 }
+
+
+HISTORICAL_BACKTEST_OUTPUTS = frozenset({
+    *BACKTEST_TABLE_DEFINITIONS,
+    "equity_curve", "returns_over_time", "metrics_over_time",
+    "fee_detail", "margin_detail", "ratio_detail",
+})
