@@ -115,6 +115,7 @@ def test_synthetic_order_probe_is_labeled_and_never_claims_factor_result(tmp_pat
         for _ in range(520):
             engine.cache.snapshot_position(positions[0])
 
+        from nautilus_trader.analysis import PortfolioStatistic
         from nautilus_trader.model import OrderFilled, Position
 
         fill = positions[0].events()[0].to_dict()
@@ -124,6 +125,21 @@ def test_synthetic_order_probe_is_labeled_and_never_claims_factor_result(tmp_pat
         archived = Position(instrument, OrderFilled.from_dict(fill))
         engine.cache.snapshot_position(archived)
         assert engine.cache.position(archived.id) is None
+
+        class PositionsObserved(PortfolioStatistic):
+            def calculate_from_positions(self, analyzed):
+                self.events_by_position = {
+                    str(position.id): len(position.events()) for position in analyzed
+                }
+                return float(len(analyzed))
+
+        observation = PositionsObserved()
+        engine.portfolio.register_statistic(observation)
+        stats = engine.portfolio.statistics()
+        assert stats.general["Positions Observed"] == len(positions) + 520
+        for position in positions:
+            assert observation.events_by_position[str(position.id)] == len(position.events())
+
         expected = engine.generate_positions_report().to_csv()
         result = StringIO()
         write_position_ledger(engine, result)
