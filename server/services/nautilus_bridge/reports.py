@@ -83,6 +83,7 @@ def export_backtest_reports(
     max_artifact_bytes: int = 32 * 1024 * 1024,
     performance_window: dict | None = None,
     evaluation_split_date: str | None = None,
+    strategy_runtime_ids: dict[str, str] | None = None,
 ) -> dict[str, object]:
     """Write a native tearsheet and reports after a completed backtest.
 
@@ -149,6 +150,8 @@ def export_backtest_reports(
         }
         if evaluation_split_date is not None:
             receipt["evaluation_split_date"] = evaluation_split_date
+        if strategy_runtime_ids:
+            receipt["strategy_runtime_ids"] = strategy_runtime_ids
         if return_segments is not None:
             receipt["return_segments"] = return_segments
         if turnover is not None:

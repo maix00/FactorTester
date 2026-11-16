@@ -1375,6 +1375,8 @@ def test_invalid_consumer_scope_or_identity_fails_before_catalog_read(monkeypatc
 
 
 def test_group_and_threshold_with_same_suffix_have_traceable_unique_runtime_ids(tmp_path):
+    import hashlib
+    import json
     import pandas as pd
     from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     require_nautilus()
@@ -1393,6 +1395,16 @@ def test_group_and_threshold_with_same_suffix_have_traceable_unique_runtime_ids(
     mapping=result['strategy_runtime_ids']
     assert mapping=={'Group-1':'Group-1','Group-2':'Group-2','Threshold-1':'Threshold-1-factor2'}
     assert len({name.rsplit('-',1)[-1] for name in mapping.values()})==3
+    directory = tmp_path / 'reports'
+    receipt = json.loads((directory / 'nautilus_receipt.json').read_text())
+    assert receipt['strategy_runtime_ids'] == mapping
+    assert receipt == result['reports']
+    for name in ('orders.csv', 'fills.csv'):
+        artifact = next(entry for entry in receipt['artifacts'] if entry['name'] == name)
+        ledger = (directory / name).read_bytes()
+        assert artifact['size_bytes'] == len(ledger)
+        assert artifact['sha256'] == hashlib.sha256(ledger).hexdigest()
+        assert set(pd.read_csv(directory / name)['strategy_id']) == set(mapping.values())
 
 
 def test_hedging_target_reversals_close_existing_native_position(tmp_path):

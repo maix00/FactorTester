@@ -432,11 +432,13 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         except Exception:
             runtime.raise_if_failed();raise
         runtime.ensure_success()
+        strategy_runtime_ids = dict(runtime.consumer_strategy_ids)
         if report_format == "full":
             reports = export_backtest_reports(
                 engine, Path(output_dir), venue=venue,
                 performance_window=warmup,
                 evaluation_split_date=evaluation_split_date,
+                strategy_runtime_ids=strategy_runtime_ids,
             )
         else:
             diagnostics = {"cached_positions": engine.cache.positions_total_count()}
@@ -461,7 +463,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             ),
             factor_precompute_replay=precomputed.replay,
             strategy_output_slots=public_strategy_slots,
-            strategy_factor_refs=role_refs,strategy_runtime_ids=dict(runtime.consumer_strategy_ids),
+            strategy_factor_refs=role_refs,strategy_runtime_ids=strategy_runtime_ids,
             execution_route_count=len(native_routes),execution_route_provenance=tuple(route_provenance),
             adjustment_input_metrics=dict(adjustment_input_metrics or {}),
             orders=engine.cache.orders_total_count(),reports=reports)
