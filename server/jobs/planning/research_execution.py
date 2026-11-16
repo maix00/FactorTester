@@ -190,11 +190,22 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
         for item in factors if isinstance(item, dict) and item.get("ref")
     })
     from server.services.factor_strategy_templates import compile_factor_strategy_bindings
-    frozen_families=compile_factor_strategy_bindings(configuration)
-    families=_strategy_execution_blocks({"strategy_specs":frozen_families} if frozen_families else data,shared)
-    strategy=families[0] if len(families)==1 else None
+    frozen_families = compile_factor_strategy_bindings(configuration)
+    families = _strategy_execution_blocks(
+        {"strategy_specs": frozen_families} if frozen_families else data, shared,
+    )
+    strategy_ids = {item["strategy_id"] for item in strategies}
+    consumer_ids = {item["strategy_id"] for item in families}
+    if strategy_ids != consumer_ids:
+        raise ValueError(
+            "NautilusTrader strategy bindings do not match the frozen scopes "
+            f"(missing: {sorted(strategy_ids - consumer_ids)}, "
+            f"unscoped: {sorted(consumer_ids - strategy_ids)})"
+        )
+    strategy = families[0] if len(families) == 1 else None
     resolved = {
-        "kind": "nautilus_strategy_family" if families else "backtest",
+        "kind": "nautilus_strategy_family",
+        "strategy_families": families,
         **({"execution_binding": data["execution_binding"]} if portable else {}),
         "run_spec_version": NAUTILUS_RUN_SPEC_VERSION,
         "run_spec_sha256": hash_run_spec(run_spec),
@@ -230,8 +241,6 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
             "start": pd.Timestamp(min(item["start_ns"] for item in requirements), tz="UTC").isoformat(),
             "end": pd.Timestamp(max(item["end_ns"] for item in requirements), tz="UTC").isoformat(),
         }
-    if families:
-        resolved["strategy_families"] = families
     if strategy:
         resolved["strategy"] = strategy
     return resolved, []

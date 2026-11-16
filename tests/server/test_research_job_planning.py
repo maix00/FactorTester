@@ -40,6 +40,16 @@ def _run_spec():
                         "id": "strategy:t",
                         "product_path_selection_id": "scope:t",
                     }],
+                    "factor_strategy_bindings": [{
+                        "strategy_id": "strategy:t",
+                        "binding_id": "binding:t",
+                        "template_ref": "nautilus-factor-strategy:threshold",
+                        "revision_ref": "nautilus-factor-strategy-revision:threshold:3",
+                        "product_group_ref": "scope:t",
+                        "factor_bindings": {
+                            "signal": "factor:v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        },
+                    }],
                     "execution": {
                         "backend": "nautilus_trader",
                         "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION,
@@ -96,6 +106,11 @@ def test_backtest_plan_uses_only_immutable_nautilus_runspec(monkeypatch):
 
     plan = build_execution_plan("backtest", {"_owner": "alice", "run_spec": run_spec})
 
+    assert plan["kind"] == "nautilus_strategy_family"
+    assert plan["strategy_families"][0]["strategy_id"] == "strategy:t"
+    assert plan["strategy_families"][0]["factor_roles"]["signal"]["ref"] == run_spec[
+        "configuration"
+    ]["shared"]["factors"][0]["ref"]
     assert plan["resolved"]["run_spec_version"] == NAUTILUS_RUN_SPEC_VERSION
     assert plan["resolved"]["run_spec_sha256"]
     assert "continuous_adjustment_policy" not in plan["resolved"]
@@ -130,6 +145,15 @@ def test_backtest_plan_uses_only_immutable_nautilus_runspec(monkeypatch):
     )
     with pytest.raises(RuntimeError, match="changed after planning"):
         verify_execution_plan("backtest", payload)
+
+
+def test_backtest_plan_does_not_emit_an_inert_plan_for_an_unbound_strategy(monkeypatch):
+    _install_compiler_mocks(monkeypatch)
+    run_spec = _run_spec()
+    del run_spec["configuration"]["analyses"]["backtest"]["factor_strategy_bindings"]
+
+    with pytest.raises(ValueError, match="strategy bindings do not match.*missing:.*strategy:t"):
+        build_execution_plan("backtest", {"run_spec": run_spec})
 
 
 @pytest.mark.parametrize("run_spec", [None, {
