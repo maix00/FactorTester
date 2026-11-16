@@ -1,8 +1,11 @@
 """Same-host Arrow IPC handles are served by one bounded cache producer."""
 from __future__ import annotations
 
+from array import array
+import errno
 from pathlib import Path
 import os
+import socket
 from types import SimpleNamespace
 import threading
 import time
@@ -13,7 +16,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from server.data_io.client import DataIOClient
-from server.data_io.protocol import DataIOProtocolError
+from server.data_io.protocol import DataIOProtocolError, receive_frame
 from server.data_io.service import DataIOService
 from traderesearch_data.shared_cache import CacheScope, SharedColumnarCache
 
@@ -75,6 +78,30 @@ def test_mmap_ready_handles_are_sent_without_arrow_payload_copy(data_io, tmp_pat
     assert first == second == [[4096], [4096], [808]]
     assert len(published) == 3
     assert {item.name: item.stat().st_ino for item in cache.root.glob("*.arrow")} == published
+
+
+@pytest.mark.parametrize(("raw", "flags"), [
+    (b"missing delimiter", 0),
+    (b"{}\n", getattr(socket, "MSG_CTRUNC", 0)),
+])
+def test_malformed_frame_releases_received_descriptor(raw, flags):
+    with open(os.devnull, "rb") as source:
+        descriptor = os.dup(source.fileno())
+        receiver = SimpleNamespace(recvmsg=lambda *_: (
+            raw, [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array("i", [descriptor]).tobytes())],
+            flags, None,
+        ))
+        try:
+            with pytest.raises(DataIOProtocolError):
+                receive_frame(receiver)
+            with pytest.raises(OSError) as error:
+                os.fstat(descriptor)
+            assert error.value.errno == errno.EBADF
+        finally:
+            try:
+                os.close(descriptor)
+            except OSError as error:
+                assert error.errno == errno.EBADF
 
 
 def test_cancelling_reader_does_not_close_a_transferred_descriptor(data_io, monkeypatch):

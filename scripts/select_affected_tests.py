@@ -482,6 +482,7 @@ EXACT_PATH_TESTS = {
         "vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_runtime.py",
         "vendor/py-alpha-lib/py-binding/python/tests/factor/test_identity_and_spec.py",
     ),
+    "server/data_io/protocol.py": ("tests/server/test_data_io_socket.py",),
     "server/data_io/client.py": (
         "tests/server/test_data_io_socket.py",
         "tests/server/test_nautilus_bridge_shared_inputs.py",

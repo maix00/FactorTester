@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from array import array
 import json
+import os
 import socket
 
 
@@ -30,31 +31,31 @@ def receive_frame(sock: socket.socket) -> tuple[dict, int | None]:
     """Receive one small response and at most one transferred descriptor."""
     ancillary_size = socket.CMSG_SPACE(MAX_RIGHTS * array("i").itemsize)
     raw, ancillary, flags, _address = sock.recvmsg(MAX_FRAME_BYTES + 1, ancillary_size)
-    if flags & (getattr(socket, "MSG_TRUNC", 0) | getattr(socket, "MSG_CTRUNC", 0)):
-        raise DataIOProtocolError("truncated data I/O response")
-    if not raw.endswith(b"\n"):
-        raise DataIOProtocolError("incomplete data I/O response")
-    descriptor = None
-    for level, kind, payload in ancillary:
-        if level == socket.SOL_SOCKET and kind == socket.SCM_RIGHTS:
-            values = array("i")
-            values.frombytes(payload[: len(payload) - (len(payload) % values.itemsize)])
-            if descriptor is not None or len(values) != 1:
-                for value in values:
-                    socket.close(value)
-                raise DataIOProtocolError("unexpected number of transferred descriptors")
-            descriptor = values[0]
+    descriptors = array("i")
     try:
-        value = json.loads(raw[:-1])
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        for level, kind, payload in ancillary:
+            if level == socket.SOL_SOCKET and kind == socket.SCM_RIGHTS:
+                descriptors.frombytes(payload[:len(payload) - len(payload) % descriptors.itemsize])
+        if flags & (getattr(socket, "MSG_TRUNC", 0) | getattr(socket, "MSG_CTRUNC", 0)):
+            raise DataIOProtocolError("truncated data I/O response")
+        if len(descriptors) > MAX_RIGHTS:
+            raise DataIOProtocolError("unexpected number of transferred descriptors")
+        if not raw.endswith(b"\n"):
+            raise DataIOProtocolError("incomplete data I/O response")
+        try:
+            value = json.loads(raw[:-1])
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise DataIOProtocolError("invalid data I/O response") from exc
+        if not isinstance(value, dict):
+            raise DataIOProtocolError("data I/O response must be an object")
+        descriptor = descriptors[0] if descriptors else None
         if descriptor is not None:
+            os.set_inheritable(descriptor, False)
+        return value, descriptor
+    except BaseException:
+        for descriptor in descriptors:
             socket.close(descriptor)
-        raise DataIOProtocolError("invalid data I/O response") from exc
-    if not isinstance(value, dict):
-        if descriptor is not None:
-            socket.close(descriptor)
-        raise DataIOProtocolError("data I/O response must be an object")
-    return value, descriptor
+        raise
 
 
 def send_frame(sock: socket.socket, value: dict, descriptor: int | None = None,
