@@ -54,11 +54,16 @@ different. Separate machines and Docker Desktop/native macOS cannot share
 physical pages. The worker uses one prefork child so Celery can recycle its
 process after a task; its default 1 GiB RSS threshold is not a hard limit. The
 container limit remains 2 GiB by default (plus 512 MiB for the market service),
-and the measured full T/TL replay reached about 3.84 GB RSS. That workload
-cannot fit under the default worker limit; do not raise it without checking
-host capacity and aggregate Manager, broker, identity, database and OS
-headroom. Recycling controls memory retained between tasks, not a single task's
-peak.
+and earlier builds reached about 3.84 GB RSS on the full T/TL replay. The
+current macOS full-window replay used about 1.86 GiB RSS with a separate Data I/O
+process. The Linux 2 GiB cgroup acceptance still requires a full Job and its
+cgroup peak and OOM counters. Recycling controls memory retained between tasks.
+
+The worker also enforces `TR_MAX_INPUT_BARS`, which defaults to 1,000,000 input
+Bars across the staged signal and physical catalogs. Set a higher value for
+the isolated full-window acceptance if its source receipts exceed that count.
+This changes the input count limit. The worker and Data I/O service continue
+to enforce their separate memory limits.
 
 The desktop user's local runtime is a different, private execution option. It
 is started by the signed-in desktop user on that user's computer; it does not

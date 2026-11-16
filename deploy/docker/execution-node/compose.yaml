@@ -47,6 +47,7 @@ services:
     environment:
       <<: *environment
       TR_DATA_IO_SOCKET_PATH: /data-io/data.sock
+      TR_MAX_INPUT_BARS: ${TR_MAX_INPUT_BARS:-1000000}
       GTHT_JOB_WORKER_RECYCLE_PEAK_RSS_BYTES: ${TR_WORKER_RECYCLE_PEAK_RSS_BYTES:-1073741824}
     volumes:
       - ${TR_NODE_RUNTIME_SETTINGS:?set node-local runtime settings file}:/opt/factortester/.settings:ro

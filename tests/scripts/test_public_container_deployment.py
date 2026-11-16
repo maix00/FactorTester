@@ -44,7 +44,8 @@ def test_execution_node_worker_uses_single_recyclable_child_with_hard_limit() ->
     )
     assert "default 1 GiB RSS threshold is not a hard limit" in operator_docs
     assert "3.84 GB RSS" in operator_docs
-    assert "cannot fit under the default worker limit" in operator_docs
+    assert "Linux 2 GiB cgroup acceptance still requires a full Job" in operator_docs
+    assert worker["environment"]["TR_MAX_INPUT_BARS"] == "${TR_MAX_INPUT_BARS:-1000000}"
 
 
 def _published_container_ports(service: dict) -> set[int]:
