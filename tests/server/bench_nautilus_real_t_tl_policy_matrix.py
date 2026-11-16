@@ -522,6 +522,7 @@ def main() -> None:
             parser.error("case offset is past the available policy matrix")
         calendar = build_run_spec_session_calendar(catalogs=catalogs)
         staged_bytes = _dir_bytes(root / "catalogs")
+        staging_peak_rss_bytes = _peak_rss_bytes()
         if staged_bytes > MAX_ARTIFACT_BYTES:
             raise RuntimeError(f"staged replay catalogs exceed {MAX_ARTIFACT_BYTES} bytes")
         modes_to_run = (
@@ -567,6 +568,7 @@ def main() -> None:
                     bypass_engine_logging=True,
                 )
                 elapsed = time.perf_counter() - replay_started
+                report_peak_rss_bytes = _peak_rss_bytes()
                 total_replay_seconds += elapsed
                 orders, fills = _summarize_ledgers(
                     report_dir / "orders.csv", report_dir / "fills.csv",
@@ -655,6 +657,14 @@ def main() -> None:
                     "threshold_order_oracle_matches": threshold_oracle_matches,
                     "elapsed_seconds": round(elapsed, 3),
                     "report_bytes": _dir_bytes(report_dir),
+                    "process_peak_rss_after_precompute_bytes": (
+                        (result["factor_precompute_replay"] or {}).get(
+                            "process_peak_rss_bytes"
+                        )
+                    ),
+                    "process_peak_rss_after_trading_bytes": result["process_peak_rss_bytes"],
+                    "process_peak_rss_after_reports_bytes": report_peak_rss_bytes,
+                    "process_peak_rss_after_ledger_checks_bytes": _peak_rss_bytes(),
                 }
                 artifact_bytes = _dir_bytes(root)
                 peak_artifact_bytes = max(peak_artifact_bytes, artifact_bytes)
@@ -799,6 +809,7 @@ def main() -> None:
                 for mode in modes_to_run
             },
             "staged_catalog_bytes": staged_bytes,
+            "process_peak_rss_after_staging_bytes": staging_peak_rss_bytes,
             "temporary_artifact_bytes_peak": peak_artifact_bytes,
             "process_peak_rss_bytes": _peak_rss_bytes(),
             "temporary_artifacts_removed": True,

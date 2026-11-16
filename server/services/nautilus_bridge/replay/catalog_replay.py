@@ -291,6 +291,7 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
                 "identity": dict(item.get("identity") or {}),
             } for item in additional_catalogs),
             "source_inputs": source_inputs,
+            "process_peak_rss_bytes": _rss_bytes(),
             "batch_count": batches, "max_batch_bars": largest}
 
 

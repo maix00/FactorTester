@@ -37,11 +37,11 @@ def test_native_replay_receives_frozen_bounds_without_python_queries():
     def run_catalogs(**kwargs):
         calls.append(kwargs)
         return (8, 3, 3, [8])
-    engine = SimpleNamespace(run_catalogs=run_catalogs,
-                             get_result=lambda: SimpleNamespace(iterations=8))
+    engine = SimpleNamespace(run_catalogs=run_catalogs, iteration=8)
     result = replay_catalog_batches(engine, [opened(catalog)], max_input_bars=8, batch_minutes=3)
     assert (result["bars"], result["batch_count"], result["max_batch_bars"]) == (8, 3, 3)
     assert result["settlements"] == 0
+    assert result["process_peak_rss_bytes"] > 0
     assert len(result["source_inputs"]) == 1
     assert len(calls) == 1
     # Nautilus treats the bounds as strict event-time cutoffs, so widen by one
