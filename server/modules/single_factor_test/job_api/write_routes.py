@@ -255,7 +255,7 @@ def approve_test_job(job_id: str):
     try:
         owner = require_user()
         existing = repository().require(job_id, owner=owner)
-        if existing.kind == "backtest":
+        if existing.kind == "backtest" and nautilus_backtest_plan_kind(existing) is None:
             return jsonify({
                 "success": False,
                 "error": "historical backtest Jobs are read-only and cannot be approved",
@@ -504,7 +504,10 @@ def retry_test_job(job_id: str):
             job = job_repository.set_execution_plan(
                 job.job_id, plan=deepcopy(old.execution_plan or {}),
                 notices=list(old.plan_notices or []),
-                requires_confirmation=False,
+                requires_confirmation=old.approved_at is None and any(
+                    notice.get("severity") == "confirmation_required"
+                    for notice in old.plan_notices or ()
+                ),
             )
     except Exception as exc:
         if job is not None:

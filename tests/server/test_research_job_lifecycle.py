@@ -2067,3 +2067,74 @@ def test_nautilus_backtest_retry_copies_frozen_execution_plan(client, plan_kind)
     assert retried.retry_of == job.job_id
     assert retried.execution_plan == {"kind": plan_kind, "jobs": []}
     assert retried.runner_path == NAUTILUS_BACKTEST_RUNNER_PATH
+
+
+def test_nautilus_retry_after_cancellation_waits_for_approval_and_dispatches(
+    client, tmp_path, monkeypatch,
+):
+    from server.jobs.dispatch import DispatchOutbox
+    from server.jobs.dispatch.worker import DispatchWorker
+    from server.services.nautilus_bridge.job_executor import (
+        NAUTILUS_BACKTEST_RUNNER_PATH,
+        NautilusJobExecutor,
+    )
+    from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION, hash_run_spec
+    from tests.nautilus_runtime import require_nautilus
+    from tests.server.test_nautilus_catalog_replay import _real_catalog
+    from tests.server.test_server_admission import ISSUER
+
+    require_nautilus()
+    catalog = _real_catalog(tmp_path)
+    monkeypatch.setenv("FACTORTESTER_NAUTILUS_CATALOG_ROOT", str(tmp_path))
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    run_spec = {"run_spec_version": NAUTILUS_RUN_SPEC_VERSION}
+    repository = JobRepository()
+    outbox = DispatchOutbox(repository.db_path)
+    old = repository.create(JobRecord(
+        job_id="nautilus-awaiting-retry", run_id="run-nautilus",
+        owner="alice", workspace_id="workspace-nautilus", kind="backtest",
+        owner_issuer=ISSUER, owner_subject="subject", service_port=8001,
+        status=JobStatus.SUBMITTED, job_spec={"run_spec": run_spec},
+        run_spec_hash=hash_run_spec(run_spec), runner_path=NAUTILUS_BACKTEST_RUNNER_PATH,
+    ))
+    repository.transition(old.job_id, JobStatus.PLANNING)
+    plan = {
+        "kind": "nautilus_catalog_replay",
+        "catalog_inputs": [{
+            "catalog_dir": str(catalog.catalog_dir),
+            "contract_uid": catalog.expected_contract_uid,
+        }],
+        "max_input_bars": 8,
+        "batch_minutes": 3,
+    }
+    repository.set_execution_plan(
+        old.job_id, plan=plan, notices=[{"severity": "confirmation_required"}],
+        requires_confirmation=True,
+    )
+    server_url = "http://localhost:8001"
+    response = client.post(f"/api/jobs/{old.job_id}/cancel", base_url=server_url)
+    assert response.get_json()["status"] == "cancelled"
+
+    response = client.post(f"/api/jobs/{old.job_id}/retry", base_url=server_url)
+    assert response.status_code == 202
+    retried = repository.require(response.get_json()["job_id"], owner="alice")
+    assert retried.status is JobStatus.AWAITING_CONFIRMATION
+    assert retried.execution_plan == plan
+    identity = (retried.job_id, retried.attempt)
+    assert outbox.get(identity) is None
+
+    approval_url = f"/api/jobs/{retried.job_id}/approve"
+    client.set_cookie("tr-test-principal", "bob")
+    assert client.post(approval_url, base_url=server_url).status_code == 404
+    client.delete_cookie("tr-test-principal")
+    approved = client.post(approval_url, base_url=server_url)
+    assert approved.status_code == 200
+    assert approved.get_json()["status"] == "queued"
+    assert client.post(approval_url, base_url=server_url).status_code == 409
+    message = outbox.get(identity).message
+
+    result = DispatchWorker(repository).execute(message, NautilusJobExecutor())
+    assert result["status"] == "succeeded"
+    completed = repository.require(retried.job_id, owner="alice")
+    assert completed.result_summary["native_iterations"] == 8
+    assert completed.approved_at is not None
