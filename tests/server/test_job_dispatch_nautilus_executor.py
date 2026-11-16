@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import hashlib
-from pathlib import Path
+import json
 
-import orjson
 
+from server.jobs.artifacts import resolve_artifact_path
 from server.jobs.assurance import canonical_hash
 from server.jobs.dispatch import DispatchMessage, DispatchOutbox
 from server.jobs.dispatch.worker import DispatchWorker
@@ -69,6 +69,8 @@ def test_real_nautilus_catalog_replay_runs_through_dispatch_worker(tmp_path, mon
     require_nautilus()
     catalog = _real_catalog(tmp_path, count=8)
     monkeypatch.setenv("FACTORTESTER_NAUTILUS_CATALOG_ROOT", str(tmp_path))
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    monkeypatch.delenv("FACTORTESTER_COUCHDB_URL", raising=False)
     run_spec = {"run_spec_version": 10}
     plan = {
         "plan_version": 1,
@@ -99,9 +101,28 @@ def test_real_nautilus_catalog_replay_runs_through_dispatch_worker(tmp_path, mon
     message = DispatchOutbox(tmp_path / "jobs.db").get((record.job_id, 1)).message
 
     result = DispatchWorker(repository).execute(message, NautilusJobExecutor())
-    assert result["status"] == "succeeded"
     terminal = repository.require(record.job_id)
+    assert result["status"] == "succeeded", terminal.error
     assert terminal.status is JobStatus.SUCCEEDED
     assert terminal.result_summary["input_bars"] == 8
     assert terminal.result_summary["native_iterations"] == 8
-    assert Path(terminal.result_summary["reports_dir"]).is_dir()
+    assert "reports_dir" not in terminal.result_summary
+    artifacts = {
+        item["name"]: item for item in repository.list_artifacts(
+            job_id=record.job_id, owner=record.owner,
+        )
+    }
+    receipt_metadata = artifacts.pop("nautilus_receipt.json")
+    assert receipt_metadata["content_type"] == "application/json"
+    receipt_path = resolve_artifact_path(
+        receipt_metadata["relative_path"], expected_hash=receipt_metadata["content_hash"],
+    )
+    receipt = json.loads(receipt_path.read_text())
+    assert receipt == terminal.result_summary["reports"]
+    assert set(artifacts) == {item["name"] for item in receipt["artifacts"]}
+    for item in receipt["artifacts"]:
+        artifact = artifacts[item["name"]]
+        assert artifact["size_bytes"] == item["size_bytes"]
+        assert artifact["content_hash"] == item["sha256"]
+        with resolve_artifact_path(artifact["relative_path"]).open("rb") as handle:
+            assert hashlib.file_digest(handle, "sha256").hexdigest() == item["sha256"]

@@ -307,6 +307,7 @@ def run_small_catalog_replay(
     frozen_factor_ref: str | None = None,
     position_cost_basis: str = "WEIGHTED_AVERAGE",
     position_cost_basis_by_instrument: Mapping[str, str] | None = None,
+    write_replay_receipt: bool = True,
 ) -> ReplayReceipt:
     """Replay a tiny, receipt-checked window with bounded native data batches.
 
@@ -511,10 +512,11 @@ def run_small_catalog_replay(
             ),
             reports=reports,
         )
-        (Path(output_dir) / "replay_receipt.json").write_text(
-            json.dumps(asdict(receipt), ensure_ascii=False, sort_keys=True, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        if write_replay_receipt:
+            (Path(output_dir) / "replay_receipt.json").write_text(
+                json.dumps(asdict(receipt), ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+                encoding="utf-8",
+            )
         return receipt
     finally:
         engine.dispose()

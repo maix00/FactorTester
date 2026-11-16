@@ -26,6 +26,8 @@ from server.services.research_run_identity import (
     hash_run_spec,
 )
 
+from .job_reports import publish_native_job_report
+
 NAUTILUS_BACKTEST_RUNNER_PATH = (
     "server.services.nautilus_bridge.job_executor:execute_nautilus_job"
 )
@@ -180,6 +182,7 @@ class _RunnerSinkAdapter:
         return getattr(self._sink, name)
 
     def emit_result(self, data: dict[str, Any]) -> None:
+        self._sink.emit_progress(1, 1, "post_replay", percent=100.0)
         self._sink.emit_result_summary(data)
 
     def emit_error(self, error: str, traceback: str = "", **extra: Any) -> None:
@@ -248,6 +251,7 @@ class _ReplayRunner:
                 max_input_bars=int(plan.get("max_input_bars") or 200),
                 batch_minutes=int(plan.get("batch_minutes") or 20),
                 synthetic_order_probe=bool(plan.get("synthetic_order_probe")),
+                write_replay_receipt=False,
                 position_cost_basis=str(
                     plan.get("position_cost_basis") or "WEIGHTED_AVERAGE"
                 ),
@@ -262,14 +266,9 @@ class _ReplayRunner:
             )
             return
         result = asdict(receipt)
-        result["reports_dir"] = str(output)
-        from server.jobs.storage.couchdb_reports import publish_job_report
-
-        publisher = getattr(self.context.repository, "publish_report", publish_job_report)
-        report_ref = publisher(
-            job_id=self.record.job_id, attempt=self.record.attempt,
-            owner=self.record.owner, reports_dir=str(output),
-            metadata={"engine": "nautilus_trader", "mode": "catalog_replay"},
+        report_ref = publish_native_job_report(
+            self.context.repository, self.record, output, result["reports"],
+            mode="catalog_replay",
         )
         if report_ref:
             result["report_ref"] = report_ref
@@ -337,14 +336,9 @@ class _StrategyRunner:
                 error_code="nautilus_strategy_failed",
             )
             return
-        result["reports_dir"] = str(output)
-        from server.jobs.storage.couchdb_reports import publish_job_report
-
-        publisher = getattr(self.context.repository, "publish_report", publish_job_report)
-        report_ref = publisher(
-            job_id=self.record.job_id, attempt=self.record.attempt,
-            owner=self.record.owner, reports_dir=str(output),
-            metadata={"engine": "nautilus_trader", "mode": "strategy_family"},
+        report_ref = publish_native_job_report(
+            self.context.repository, self.record, output, result["reports"],
+            mode="strategy_family",
         )
         if report_ref:
             result["report_ref"] = report_ref

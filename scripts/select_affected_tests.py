@@ -344,6 +344,11 @@ EXACT_PATH_TESTS = {
     ),
     "server/services/nautilus_bridge/job_executor.py": (
         "tests/server/test_nautilus_job_executor.py",
+        "tests/server/test_job_dispatch_nautilus_executor.py",
+    ),
+    "server/services/nautilus_bridge/job_reports.py": (
+        "tests/server/test_job_dispatch_nautilus_executor.py",
+        "tests/server/test_verify_job_reports.py",
     ),
     "tests/server/test_nautilus_job_executor.py": (
         "tests/server/test_nautilus_job_executor.py",
