@@ -13,6 +13,8 @@ Artifacts are isolated under /tmp and removed on exit.
 from __future__ import annotations
 
 import argparse
+import csv
+import gzip
 import hashlib
 import json
 import math
@@ -370,16 +372,13 @@ def _semantic_digest_row(digest, row, *, order_sequence=None) -> None:
 
 def _summarize_ledgers(order_path: Path, fill_path: Path) -> tuple[dict, dict]:
     """Hash matching semantic rows in order without retaining full histories."""
-    import csv
-
     order_digest = hashlib.sha256()
     fill_digest = hashlib.sha256()
     order_count = 0
     fill_count = 0
     denied_orders = 0
     instrument_ids: set[str] = set()
-    with order_path.open(newline="", encoding="utf-8") as order_stream, \
-            fill_path.open(newline="", encoding="utf-8") as fill_stream:
+    with _open_csv(order_path) as order_stream, _open_csv(fill_path) as fill_stream:
         orders = csv.DictReader(order_stream)
         fills = csv.DictReader(fill_stream)
         next_fill = next(fills, None)
@@ -422,6 +421,34 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _open_csv(path: Path):
+    if path.suffix == ".gz":
+        return gzip.open(path, mode="rt", newline="", encoding="utf-8")
+    return path.open(newline="", encoding="utf-8")
+
+
+def _verify_full_report(directory: Path) -> tuple[dict[str, Path], dict[str, int]]:
+    receipt = json.loads((directory / "nautilus_receipt.json").read_text(encoding="utf-8"))
+    expected = {"tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv"}
+    paths = {}
+    for artifact in receipt["artifacts"]:
+        name = artifact["name"]
+        logical_name = name.removesuffix(".gz")
+        if logical_name not in expected or logical_name in paths:
+            raise AssertionError(f"unexpected full report artifact {name!r}")
+        path = directory / name
+        if path.stat().st_size != artifact["size_bytes"] or _sha256_file(path) != artifact["sha256"]:
+            raise AssertionError(f"full report artifact failed receipt verification: {name}")
+        paths[logical_name] = path
+    if paths.keys() != expected:
+        raise AssertionError(f"missing full report artifacts: {expected - paths.keys()}")
+    row_counts = {}
+    for name in ("positions.csv", "account.csv"):
+        with _open_csv(paths[name]) as stream:
+            row_counts[name] = sum(1 for _ in csv.DictReader(stream))
+    return paths, row_counts
 
 
 def _dir_bytes(path: Path) -> int:
@@ -519,6 +546,10 @@ def main() -> None:
     parser.add_argument("--start-utc", default=START_UTC)
     parser.add_argument("--end-utc", default=END_UTC)
     parser.add_argument("--query-memory-mib", type=int, default=256)
+    parser.add_argument(
+        "--full-report", action="store_true",
+        help="verify the full Job report receipt and ledgers; run without this flag for the chronological threshold oracle",
+    )
     parser.add_argument("--batch-minutes", type=int, default=2048,
                         help="native replay batch sizing multiplier")
     parser.add_argument(
@@ -644,17 +675,24 @@ def main() -> None:
                     trace_path=trace_path,
                     query_memory_limit_bytes=args.query_memory_mib * 1024 * 1024,
                     input_transport="catalog" if args.input_transport == "catalog" else "shared",
-                    report_format="execution",
+                    report_format="full" if args.full_report else "execution",
                     bypass_engine_logging=True,
                 )
                 elapsed = time.perf_counter() - replay_started
                 report_peak_rss_bytes = _peak_rss_bytes()
                 total_replay_seconds += elapsed
+                if args.full_report:
+                    report_paths, report_rows = _verify_full_report(report_dir)
+                else:
+                    report_rows = None
+                    report_paths = {name: report_dir / name for name in ("orders.csv", "fills.csv")}
                 orders, fills = _summarize_ledgers(
-                    report_dir / "orders.csv", report_dir / "fills.csv",
+                    report_paths["orders.csv"], report_paths["fills.csv"],
                 )
                 order_count = int(orders["rows"])
                 fill_count = int(fills["rows"])
+                if order_count != result["orders"]:
+                    raise AssertionError("exported order count differs from the engine cache")
                 family = strategy["family"]
                 is_group = isinstance(family, CrossSectionalGroup)
                 allows_empty_group = is_group and family.screen_rule != "disabled"
@@ -682,8 +720,8 @@ def main() -> None:
                         raise AssertionError(
                             f"{strategy['strategy_id']} {mode} did not fill its selected T/TL group"
                         )
-                threshold_oracle_matches = False
-                if isinstance(family, ThresholdState):
+                threshold_oracle_matches = None if args.full_report else False
+                if isinstance(family, ThresholdState) and not args.full_report:
                     if threshold_oracle is None:
                         slots = result["strategy_output_slots"][strategy["strategy_id"]]
                         threshold_oracle = threshold_quantile_target_oracle(
@@ -739,8 +777,9 @@ def main() -> None:
                     "threshold_order_oracle_matches": threshold_oracle_matches,
                     "elapsed_seconds": round(elapsed, 3),
                     "report_bytes": _dir_bytes(report_dir),
-                    "cached_positions": result["reports"]["cached_positions"],
-                    "order_event_count": result["reports"]["order_event_count"],
+                    "cached_positions": result["reports"].get("cached_positions"),
+                    "order_event_count": result["reports"].get("order_event_count"),
+                    **({"full_report_rows": report_rows} if args.full_report else {}),
                     "process_peak_rss_after_precompute_bytes": (
                         (result["factor_precompute_replay"] or {}).get(
                             "process_peak_rss_bytes"
@@ -882,6 +921,7 @@ def main() -> None:
             "staging_seconds": round(stage_seconds, 3),
             "isolated_staging": args.isolate_staging,
             "input_transport": args.input_transport,
+            "report_format": "full" if args.full_report else "execution",
             "staging_process_peak_rss_bytes": stage_process_peak_rss_bytes,
             "replay_seconds_total": round(total_replay_seconds, 3),
             "replay_case_latency_seconds": {

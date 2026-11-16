@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+import gzip
+import hashlib
+import json
+
+import pytest
+
 from tests.benchmarks import bench_nautilus_real_t_tl_policy_matrix as benchmark
 
 
@@ -44,3 +50,28 @@ def test_between_screen_is_bounded_around_the_higher_reference_price():
         (family.screen_lower, family.screen_upper) == (105.0, 115.0)
         for family in families
     )
+
+
+def test_full_report_verifier_reads_compressed_ledgers_and_checks_receipt(tmp_path):
+    files = {
+        "tearsheet.html": b"<html>Report</html>",
+        "orders.csv": b"client_order_id\n1\n",
+        "fills.csv": b"client_order_id\n1\n",
+        "positions.csv": b"position_id\n1\n",
+        "account.csv.gz": gzip.compress(b"currency\nCNY\nCNY\n"),
+    }
+    receipt = {"artifacts": []}
+    for name, body in files.items():
+        (tmp_path / name).write_bytes(body)
+        receipt["artifacts"].append({
+            "name": name, "size_bytes": len(body), "sha256": hashlib.sha256(body).hexdigest(),
+        })
+    (tmp_path / "nautilus_receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
+
+    paths, rows = benchmark._verify_full_report(tmp_path)
+
+    assert paths["account.csv"].name == "account.csv.gz"
+    assert rows == {"positions.csv": 1, "account.csv": 2}
+    (tmp_path / "orders.csv").write_bytes(files["orders.csv"].replace(b"1", b"2"))
+    with pytest.raises(AssertionError, match="failed receipt verification: orders.csv"):
+        benchmark._verify_full_report(tmp_path)
