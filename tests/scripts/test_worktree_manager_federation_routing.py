@@ -152,7 +152,7 @@ def test_unqualified_route_uses_fixed_local_service_when_no_peer(tmp_path, monke
     assert state.route_for().port == 8000
 
 
-def test_job_analysis_skips_unrelated_offline_peer(tmp_path, monkeypatch) -> None:
+def test_job_result_routing_skips_unrelated_offline_peer(tmp_path, monkeypatch) -> None:
     state = manager.ManagerState(
         tmp_path,
         "python",
@@ -197,7 +197,7 @@ def test_job_analysis_skips_unrelated_offline_peer(tmp_path, monkeypatch) -> Non
     handler = object.__new__(manager.Handler)
 
     routes = handler._job_routes(
-        urlparse("/api/jobs/job-1/group-snapshot"),
+        urlparse("/api/jobs/job-1/result"),
         "alice",
     )
 

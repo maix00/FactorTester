@@ -496,8 +496,9 @@ def test_job_detail_uses_worker_but_artifact_metadata_uses_manager_repository(
     tmp_path, monkeypatch
 ) -> None:
     state = manager.ManagerState(tmp_path, "python")
-    state._sessions[state._token_hash("user-token")] = (
-        "user@1", "user", float("inf"),
+    monkeypatch.setattr(
+        state, "session",
+        lambda token: {"username": "user@1", "role": "user"} if token == "user-token" else None,
     )
     monkeypatch.setattr(state, "service_ports", lambda: [8141])
     calls = []
@@ -543,23 +544,17 @@ def test_job_detail_uses_worker_but_artifact_metadata_uses_manager_repository(
     ("group-snapshot", "/get_group_snapshot"),
     ("group-order-flow", "/get_group_order_flow"),
 ])
-def test_job_analysis_routes_use_the_job_origin_and_freeze_job_id(
+def test_retired_group_analysis_routes_do_not_reach_the_job_origin(
     tmp_path, monkeypatch, suffix, service_path,
 ) -> None:
     state = manager.ManagerState(tmp_path, "python")
-    state._sessions[state._token_hash("user-token")] = (
-        "user@1", "user", float("inf"),
+    monkeypatch.setattr(
+        state, "session",
+        lambda token: {"username": "user@1", "role": "user"} if token == "user-token" else None,
     )
     monkeypatch.setattr(state, "service_ports", lambda: [8141, 8180])
-    calls = []
-
-    def request(**values):
-        calls.append(values)
-        return manager.GatewayResponse(
-            status=200,
-            body=b'{"success":true}',
-            content_type="application/json",
-        )
+    def request(**_):
+        pytest.fail("retired group analysis reached the service gateway")
 
     monkeypatch.setattr(state.gateway, "request", request)
     headers = {
@@ -573,18 +568,11 @@ def test_job_analysis_routes_use_the_job_origin_and_freeze_job_id(
             headers=headers,
             method="POST",
         )
-        with urlopen(request_value) as response:
-            payload = json.loads(response.read())
+        with pytest.raises(HTTPError) as failed:
+            urlopen(request_value)
+        assert failed.value.code == 404
 
-    assert payload == {"success": True, "port": 8180}
-    assert len(calls) == 1
-    assert calls[0]["port"] == 8180
-    assert calls[0]["path"] == service_path
-    assert calls[0]["principal"] == "user@1"
-    assert calls[0]["method"] == "POST"
-    assert json.loads(calls[0]["body"]) == {
-        "job_id": "job-1", "group_index": 2,
-    }
+    assert not manager.Handler._federation_path_allowed(service_path)
 
 
 def test_manager_rejects_obsolete_artifact_byte_routes(

@@ -40,12 +40,6 @@ _JOB_COLLECTION_DELETE_PATHS = frozenset({
     "/api/jobs",
     "/api/jobs/artifacts",
 })
-_JOB_ANALYSIS_PATHS = {
-    "/group-detail": "/get_group_detail",
-    "/group-ranking-detail": "/get_group_ranking_detail",
-    "/group-snapshot": "/get_group_snapshot",
-    "/group-order-flow": "/get_group_order_flow",
-}
 _PRODUCT_DATA_POST_PATHS = frozenset({
     "/api/data-availability",
     "/api/product-liquidity",
@@ -998,9 +992,7 @@ class JobProxyRoutesMixin:
             r"/api/jobs/([A-Za-z0-9._-]{1,128})"
             r"(/result|/artifacts(?:/[A-Za-z0-9._%+-]{1,512})?"
             r"|/supplementals(?:/[A-Za-z0-9._-]{1,128})?"
-            r"|/custom-analyses(?:/[A-Za-z0-9._-]{1,128})?"
-            r"|/group-detail|/group-ranking-detail|/group-snapshot"
-            r"|/group-order-flow)?",
+            r"|/custom-analyses(?:/[A-Za-z0-9._-]{1,128})?)?",
             parsed.path,
         )
         if match is None:
@@ -1015,11 +1007,7 @@ class JobProxyRoutesMixin:
         supplemental_collection = suffix == "/supplementals"
         custom_analysis_collection = suffix == "/custom-analyses"
         custom_analysis_item = suffix.startswith("/custom-analyses/")
-        if method == "POST" and not (
-            suffix in _JOB_ANALYSIS_PATHS
-            or supplemental_collection
-            or custom_analysis_collection
-        ):
+        if method == "POST" and not (supplemental_collection or custom_analysis_collection):
             return False
         if method == "PATCH" and not custom_analysis_item:
             return False
@@ -1098,7 +1086,7 @@ class JobProxyRoutesMixin:
                 self, {"success": False, "error": "invalid artifact name"}, 400,
             )
             return True
-        path = _JOB_ANALYSIS_PATHS.get(suffix, f"/api/jobs/{job_id}{suffix}")
+        path = f"/api/jobs/{job_id}{suffix}"
         forwarded: dict[str, object] = {}
         if method in {"POST", "PATCH"}:
             try:
@@ -1111,21 +1099,6 @@ class JobProxyRoutesMixin:
                 )
                 return True
             body = self.rfile.read(length)
-            if suffix in _JOB_ANALYSIS_PATHS:
-                try:
-                    payload = json.loads(body)
-                except (UnicodeDecodeError, json.JSONDecodeError):
-                    json_response(
-                        self, {"success": False, "error": "invalid request body"}, 400,
-                    )
-                    return True
-                if not isinstance(payload, dict):
-                    json_response(
-                        self, {"success": False, "error": "invalid request body"}, 400,
-                    )
-                    return True
-                payload["job_id"] = unquote(match.group(1))
-                body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             forwarded = {
                 "body": body,
                 "content_type": str(
