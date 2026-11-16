@@ -43,20 +43,23 @@ def catalog_input_handles(folder, receipt, event_type):
 
 def replay_shared_catalogs(engine, rows, *, chunk_size, max_chunk_events,
                            max_input_events, start, end, query_memory_limit_bytes,
-                           additional_catalogs=()):
+                           additional_catalogs=(), settlement_rows=()):
     from nautilus_trader._libnautilus import replay_shared_inputs
     from nautilus_trader.model import NautilusDataType
     sources = [(NautilusDataType.Bar, catalog_input_handles(folder, receipt, 'Bar'))
                for folder, _catalog, receipt, _instrument in rows]
     sources.extend((NautilusDataType.InstrumentClose, catalog_input_handles(folder, receipt, 'InstrumentClose'))
-        for folder, _catalog, receipt, _instrument in rows if receipt.get('settlement_records'))
+        for folder, _catalog, receipt, _instrument in settlement_rows)
     sources.extend((NautilusDataType.Custom(str(item['type_name'])),
                     catalog_input_handles(item['root'], item['receipt'], item['type_name']))
                    for item in additional_catalogs)
     try:
+        memory_per_stream = query_memory_limit_bytes // len(sources)
+        if memory_per_stream == 0:
+            raise ValueError("query memory budget is smaller than the shared stream count")
         return replay_shared_inputs(engine, sources, chunk_size=chunk_size,
             max_chunk_events=max_chunk_events, max_input_events=max_input_events,
-            max_input_batch_bytes=max(1, query_memory_limit_bytes // len(sources)),
+            max_input_batch_bytes=memory_per_stream,
             start=start, end=end)
     finally:
         for _kind, source in sources:

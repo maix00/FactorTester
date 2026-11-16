@@ -217,6 +217,7 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
         end_time=int(receipt["last_available_ns"]) + 1,
     ) for folder, _catalog, receipt, _instrument in rows]
     settlement_count = 0
+    settlement_rows = []
     for folder, _catalog, receipt, instrument in rows:
         # InstrumentClose(DailySettlement) changes Nautilus account and
         # position state. Catalog presence alone must never enable accounting.
@@ -227,6 +228,7 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
         if not records:
             continue
         settlement_count += len(records)
+        settlement_rows.append((folder, _catalog, receipt, instrument))
         data.append(BacktestDataConfig(
             data_type=NautilusDataType.InstrumentClose, catalog_path=str(folder),
             instrument_id=InstrumentId.from_str(str(instrument.id)),
@@ -242,12 +244,15 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
             max_input_events=expected + settlement_count + additional_count,
             start=query_start, end=query_end,
             query_memory_limit_bytes=query_memory_limit_bytes,
-            additional_catalogs=additional_catalogs)
+            additional_catalogs=additional_catalogs, settlement_rows=settlement_rows)
     else:
+        memory_per_stream = query_memory_limit_bytes // len(data)
+        if memory_per_stream == 0:
+            raise ValueError("query memory budget is smaller than the native stream count")
         total, batches, largest, source_counts = engine.run_catalogs(
             data=data, chunk_size=chunk_size,
             max_chunk_events=max_batch_bars, start=query_start, end=query_end,
-            query_memory_limit_bytes=max(1, query_memory_limit_bytes // len(rows)),
+            query_memory_limit_bytes=memory_per_stream,
         )
     if total < settlement_count:
         raise ValueError("native replay total is smaller than settlement events")
@@ -256,10 +261,7 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
     total -= settlement_count + additional_count
     expected_source_counts = [int(row[2]["selected_count"]) for row in rows]
     expected_source_counts.extend(len(row[2]["settlement_records"])
-        for row in rows
-        if row[2].get("settlement_records")
-        and row[3] is not None
-        and str(row[3].id) in settlement_instruments)
+        for row in settlement_rows)
     expected_source_counts.extend(int(item["count"]) for item in additional_catalogs)
     if list(source_counts) != expected_source_counts:
         raise ValueError(

@@ -64,6 +64,40 @@ def test_native_failure_is_not_retried_through_python_merge():
     assert catalog.queries == []
 
 
+@pytest.mark.parametrize("transport", ["catalog", "shared"])
+@pytest.mark.parametrize("enable_settlement", [False, True])
+def test_replay_budget_counts_only_enabled_native_streams(monkeypatch, transport, enable_settlement):
+    from nautilus_trader import _libnautilus
+
+    catalog = Catalog()
+    folder, _, receipt, _ = opened(catalog)
+    receipt["settlement_records"] = [{"event_ns": catalog.bars[2].ts_init}]
+    instrument = SimpleNamespace(id="A.TEST")
+    settle_count = int(enable_settlement)
+    expected_counts = [8, 1] if enable_settlement else [8]
+
+    def assert_streams(streams, budget):
+        assert len(streams) == len(expected_counts)
+        assert budget == 1024 // len(expected_counts)
+        return (8 + settle_count, 1, 8 + settle_count, expected_counts)
+
+    def native_catalog(**options):
+        return assert_streams(options["data"], options["query_memory_limit_bytes"])
+
+    def native_shared(engine, sources, **options):
+        return assert_streams(sources, options["max_input_batch_bytes"])
+
+    monkeypatch.setattr(_libnautilus, "replay_shared_inputs", native_shared)
+    engine = SimpleNamespace(iteration=8 + settle_count, run_catalogs=native_catalog)
+    result = replay_catalog_batches(
+        engine, [(folder, catalog, receipt, instrument)], max_input_bars=8,
+        query_memory_limit_bytes=1024, input_transport=transport,
+        daily_settlement_instrument_ids=("A.TEST",) if enable_settlement else (),
+    )
+    assert result["bars"] == 8
+    assert result["settlements"] == settle_count
+
+
 def test_partial_native_shutdown_does_not_publish_a_complete_receipt():
     catalog = Catalog()
     engine = SimpleNamespace(run_catalogs=lambda **_: (4, 1, 4, [8]),

@@ -82,6 +82,7 @@ def test_actual_shared_replay_matches_catalog_engine(tmp_path, monkeypatch):
         folder = tmp_path/code; folder.mkdir()
         rows.append(_load_input(_real_catalog(folder,code=code,month=month,count=8)))
     results = []
+    rss_high_water = []
     products = ['T','TL']
     plan, _ = _frozen_shared_plan({'signal':CLOSE.rolling(2).semantics(min_periods=1).mean()},
                                 {'signal':'fixture'},tuple(products),None)
@@ -97,6 +98,8 @@ def test_actual_shared_replay_matches_catalog_engine(tmp_path, monkeypatch):
                         'kind':'cross_sectional_group','split_count':2,'group_index':1}}]))
             result = replay_catalog_batches(engine,rows,max_input_bars=16,batch_minutes=1,
                                             input_transport=transport)
+            # Process high-water RSS accumulates across runs and is not a replay result.
+            rss_high_water.append(result.pop("process_peak_rss_bytes"))
             runtime.ensure_success()
             fills = engine.generate_fills_report()
             fill_rows = [(str(row['instrument_id']),str(row['order_side']),str(row['last_qty']),str(row['last_px']))
@@ -105,6 +108,7 @@ def test_actual_shared_replay_matches_catalog_engine(tmp_path, monkeypatch):
         finally:
             engine.dispose()
     assert results[0] == results[1] == results[2]
+    assert rss_high_water == sorted(rss_high_water) and rss_high_water[0] > 0
     assert results[0][1] == 16
     assert results[0][3], 'actual strategy must trade'
     assert list(cache.root.glob('*.arrow'))
