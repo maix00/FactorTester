@@ -9,6 +9,7 @@ diagnostic; this is not a point-in-time return reproduction or paper Job.
 from __future__ import annotations
 
 import csv
+from dataclasses import asdict
 import json
 from pathlib import Path
 import resource
@@ -21,17 +22,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from sources.LocalCNFutures import nautilus_catalog as source_catalog
-from server.services.nautilus_bridge.catalog_staging import _ns
+from server.services.nautilus_bridge.catalog_staging import stage_run_spec_catalogs
 from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.strategy_families import ThresholdState
 from tools.factors.adapters.alpha.columns import CLOSE
+from tests.server.strategy_replay_support import sizing_execution_plan
 from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
-from traderesearch_data.nautilus import (
-    CatalogLoadRequest,
-    CatalogSet,
-    CatalogStagingRequest,
-)
+from traderesearch_data.execution import BundleInstallation
+from traderesearch_data.nautilus import CatalogSet
 
 
 START_UTC = "2024-01-02T01:31:00Z"
@@ -50,30 +49,31 @@ PRODUCT_PATHS = (
 )
 
 
-def _bundle_request(target_root: Path) -> CatalogLoadRequest:
+def _stage_bound_catalogs(target_root: Path) -> CatalogSet:
     manifest_path = ROOT / "sources/Local/bundle.json"
     bundle = parse_bundle_manifest(json.loads(manifest_path.read_text(encoding="utf-8")))
     member_id = "LocalCNFuturesContractMIN1"
-    member = next(item for item in bundle.members if item.id == member_id)
-    return CatalogLoadRequest(
-        source_key=member_id,
-        frequency="MIN1",
-        bundle_id=bundle.bundle_id,
-        bundle_version=bundle.version,
-        bundle_fingerprint=bundle_content_fingerprint(bundle),
-        member_id=member.id,
-        related_members=member.related_members,
-        staging_requests=(
-            CatalogStagingRequest(SERIES_PATHS, role="signal"),
-            CatalogStagingRequest(PRODUCT_PATHS, role="execution"),
-        ),
-        start_utc=START_UTC,
-        end_utc=END_UTC,
-        start_ns=_ns(START_UTC),
-        end_ns=_ns(END_UTC),
-        target_root=target_root,
-        max_input_bars=2_048,
-        signal_member_id=source_catalog.signal_member_id(),
+    installation = BundleInstallation(
+        authority="acceptance-manager", node_id="acceptance-node", installation_id="local-cnfutures",
+        bundle_id=bundle.bundle_id, bundle_version=bundle.version,
+        bundle_fingerprint=bundle_content_fingerprint(bundle), owner="platform",
+    )
+    binding = {
+        "target": {"manager_id": installation.authority, "node_id": installation.node_id},
+        "inputs": [{
+            "requirement": {"product_ref": path},
+            "offer": {"installation": asdict(installation)},
+            "source_ref": installation.source_ref(member_id),
+            "runtime_adapter": {"member_key": member_id, "frequency": "MIN1"},
+        } for path in (*SERIES_PATHS, *PRODUCT_PATHS)],
+    }
+    return stage_run_spec_catalogs(
+        staging_requests=[
+            {"role": "signal", "paths": SERIES_PATHS},
+            {"role": "execution", "paths": PRODUCT_PATHS},
+        ],
+        source_key="", frequency="MIN1", start_utc=START_UTC, end_utc=END_UTC,
+        target_root=target_root, max_input_bars=2_048, execution_binding=binding,
     )
 
 
@@ -97,9 +97,7 @@ def main() -> None:
         with tempfile.TemporaryDirectory(prefix="ft443-routed-", dir="/tmp") as temp:
             root = Path(temp)
             stage_started = time.perf_counter()
-            catalog_set = source_catalog.stage_catalogs(
-                _bundle_request(root / "catalogs"),
-            )
+            catalog_set = _stage_bound_catalogs(root / "catalogs")
             staging_seconds = time.perf_counter() - stage_started
             causal_refs = tuple(
                 ref for ref in catalog_set.signal_refs
@@ -158,6 +156,11 @@ def main() -> None:
                     execution_inputs=execution_inputs,
                     execution_routes=routes,
                     factor_mode=factor_mode,
+                    execution_plan=sizing_execution_plan(
+                        10_000_000, tuple(item["strategy_id"] for item in strategies),
+                        factor_mode=factor_mode, start_utc=START_UTC, end_utc=END_UTC,
+                    ),
+                    bypass_engine_logging=True,
                     trace_path=root / f"{factor_mode}-factors.jsonl",
                     report_outputs=frozenset({"backtest_fills"}),
                 )
@@ -201,8 +204,11 @@ def main() -> None:
                 raise AssertionError("compatible series did not share one FactorActor")
             if result["execution_route_count"] != len(typed.execution_routes):
                 raise AssertionError("native route count differs from typed source routes")
-            if not result["orders"] or not execution_ids.isdisjoint(signal_ids):
-                raise AssertionError("orders were missing or targeted a signal instrument")
+            traded_ids = {row[0] for row in fills_by_mode["precomputed"]}
+            if not result["orders"] or not traded_ids or not traded_ids <= execution_ids - signal_ids:
+                raise AssertionError("fills were missing or targeted a signal instrument")
+            if {row["execution_node_id"] for row in result["execution_route_provenance"]} != {"acceptance-node"}:
+                raise AssertionError("execution routes lost their selected installation's node")
 
             print(json.dumps({
                 "acceptance_scope": (

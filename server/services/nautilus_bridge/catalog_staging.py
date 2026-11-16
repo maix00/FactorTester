@@ -223,7 +223,7 @@ def _load_bundle_catalogs(
                 or signal_member.frequency != frequency):
             raise ValueError("continuous-signal member does not provide the requested Bar frequency")
 
-    return load_catalog(CatalogLoadRequest(
+    request = CatalogLoadRequest(
         source_key=source_key, frequency=frequency,
         bundle_id=bundle.bundle_id, bundle_version=bundle.version,
         bundle_fingerprint=bundle_content_fingerprint(bundle),
@@ -239,7 +239,35 @@ def _load_bundle_catalogs(
         term_columns=term_columns,
         performance_start_ns=performance_start_ns,
         history_requirement=history_requirement,
-    ))
+    )
+    result = load_catalog(request)
+    if installation is not None and isinstance(result, CatalogSet):
+        _verify_bound_catalog_set(result, request)
+    return result
+
+
+def _verify_bound_catalog_set(result: CatalogSet, request: CatalogLoadRequest) -> None:
+    """Require source-owned output to attest the exact authorized installation."""
+    root = request.target_root.resolve()
+    identity = (
+        request.source_authority, request.bundle_id, request.bundle_version,
+        request.bundle_fingerprint, request.source_manager_id,
+        request.source_node_id, request.source_installation_ref,
+    )
+    for refs, member_id in (
+        (result.refs, request.member_id),
+        (result.signal_refs, request.signal_member_id),
+    ):
+        for ref in refs:
+            actual = (
+                ref.authority, ref.bundle_id, ref.bundle_version,
+                ref.bundle_fingerprint, ref.source_manager_id,
+                ref.source_node_id, ref.source_installation_ref,
+            )
+            if actual != identity or ref.member_id != member_id or ref.source_revision is None:
+                raise ValueError("staged catalog differs from the bound Bundle installation")
+            if not ref.catalog_dir.resolve().is_relative_to(root):
+                raise ValueError("staged catalog escapes the selected source staging root")
 
 
 def _group_bar_count(result: Any) -> int:
@@ -403,6 +431,8 @@ def stage_run_spec_catalogs(
                 suffix = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24]
                 group_root = target_root / f"source-{suffix}"
                 root_preexisting = group_root.exists()
+            if installation is not None and not root_preexisting:
+                new_group_roots.append(group_root)
             result = _load_bundle_catalogs(
                 bundles=bundles, installation=installation,
                 source_key=member_key, frequency=frequency, requests=grouped_requests,
@@ -413,8 +443,6 @@ def stage_run_spec_catalogs(
                 performance_start_ns=performance_start_ns,
                 history_requirement=typed_history,
             )
-            if installation is not None and not root_preexisting:
-                new_group_roots.append(group_root)
             if remaining is not None and len(source_groups) > 1:
                 consumed = _group_bar_count(result)
                 if consumed > remaining:

@@ -749,11 +749,19 @@ def test_portable_staging_groups_multiple_bundle_sources_and_shares_bar_budget(
     monkeypatch.setattr(catalog_staging, "installed_bundles", lambda: (bundle_a, bundle_b))
 
     calls = []
+    wrong_installation = False
 
     def stage(request):
         calls.append(request)
         signal_member_id = request.signal_member_id
         authority = request.source_authority
+        identity = {
+            "bundle_version": request.bundle_version,
+            "bundle_fingerprint": request.bundle_fingerprint,
+            "source_manager_id": request.source_manager_id,
+            "source_node_id": request.source_node_id,
+            "source_installation_ref": request.source_installation_ref,
+        }
         physical_refs, signal_refs, routes = [], [], []
         signal_paths = next(item.paths for item in request.staging_requests
                             if item.role == "signal")
@@ -800,7 +808,7 @@ def test_portable_staging_groups_multiple_bundle_sources_and_shares_bar_budget(
                 product_ref=product_ref, source_product_ref=path,
                 instrument_id=f"SIG-{request.source_key}-{index}.CFFEX",
                 catalog_dir=signal_dir, bar_type=f"SIG-{request.source_key}-{index}-1-MINUTE",
-                price_basis="causal_back_adjusted", source_revision=f"signal-{suffix}",
+                price_basis="causal_back_adjusted", source_revision=f"signal-{suffix}", **identity,
             )
             physical = CatalogMemberRef(
                 authority=authority, bundle_id=request.bundle_id,
@@ -811,8 +819,10 @@ def test_portable_staging_groups_multiple_bundle_sources_and_shares_bar_budget(
                 ),
                 source_product_ref=path, contract_uid=uid,
                 catalog_dir=physical_dir, bar_type=physical_bar_type,
-                source_revision=f"physical-{suffix}",
+                source_revision=f"physical-{suffix}", **identity,
             )
+            if wrong_installation:
+                physical = replace(physical, source_node_id="different-node")
             signal_refs.append(signal)
             physical_refs.append(physical)
             routes.append(ExecutionRouteRef(
@@ -873,6 +883,12 @@ def test_portable_staging_groups_multiple_bundle_sources_and_shares_bar_budget(
         assert not list(tmp_path.glob("source-*"))
         return
 
+    wrong_installation = True
+    with pytest.raises(ValueError, match="differs from the bound Bundle installation"):
+        stage_all()
+    assert not list(tmp_path.glob("source-*"))
+    calls.clear()
+    wrong_installation = False
     result = stage_all()
     assert isinstance(result, CatalogSet)
     assert len(calls) == 2  # two Bundles, each loaded once for two paths
