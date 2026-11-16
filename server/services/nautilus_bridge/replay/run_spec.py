@@ -267,14 +267,20 @@ def _run_strategy_family_run_spec(
     if not signal_products and isinstance(catalogs, CatalogSet):
         signal_products = tuple(ref.product_ref for ref in catalogs.signal_refs)
     factor_expressions = family_policy._family_factor_expressions(consumers)
+    adjustment_roots = factor_planning.adjustment_planning_roots(
+        factor_expressions, factor_mode=execution_plan.factor_mode,
+    )
     adjustment_input_plans = factor_planning._required_adjustment_input_plans(
-        factor_expressions, products=signal_products,
+        adjustment_roots, products=signal_products,
         factor_mode=execution_plan.factor_mode,
     )
     adjustment_data_columns = factor_planning._required_adjustment_data_columns(
-        factor_expressions, adjustment_input_plans=adjustment_input_plans,
+        adjustment_roots, adjustment_input_plans=adjustment_input_plans,
+        factor_mode=execution_plan.factor_mode,
     )
-    adjustment_operators = factor_planning._required_adjustment_operators(factor_expressions)
+    adjustment_operators = factor_planning._required_adjustment_operators(
+        adjustment_roots, factor_mode=execution_plan.factor_mode,
+    )
     if needs_staging:
         from server.services.nautilus_bridge.catalog_staging import stage_run_spec_catalogs
         from server.services.nautilus_bridge.warmup import (

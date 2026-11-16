@@ -21,16 +21,27 @@ def _required_term_curve_columns(expressions) -> tuple[str, ...]:
     return tuple(sorted(columns))
 
 
-def _walk_factor_nodes(expressions):
-    """Walk Alpha-owned factor roots to freeze their typed source inputs."""
+def adjustment_planning_roots(expressions, *, factor_mode: str | None) -> tuple:
+    """Expose the Alpha expressions behind native adjusted-column aliases."""
     from alpha.factor import walk_expression
+    from alpha.factor.operators.adjustment import reusable_bundle_column
+    from tools.factors.adapters.alpha.refs import ColumnRef
 
+    def reuses_bundle(node):
+        return reusable_bundle_column(node, factor_mode=factor_mode) is not None
+
+    roots = list(expressions)
     seen: set[int] = set()
-    for expression in expressions:
-        for node in walk_expression(expression):
-            if id(node) not in seen:
-                seen.add(id(node))
-                yield node
+    for expression in roots:
+        for node in walk_expression(expression, skip_children=reuses_bundle):
+            if id(node) in seen:
+                continue
+            seen.add(id(node))
+            if isinstance(node, ColumnRef) and str(getattr(node.column, "name", "")).endswith("_ADJUSTED"):
+                resolved = node.resolve()
+                if resolved is not node:
+                    roots.append(resolved)
+    return tuple(roots)
 
 
 def _required_adjustment_input_plans(
@@ -46,35 +57,24 @@ def _required_adjustment_input_plans(
 
 def _required_adjustment_data_columns(
     expressions, *, adjustment_input_plans: tuple[dict[str, Any], ...] = (),
+    factor_mode: str | None = None,
 ) -> tuple[dict[str, Any], ...]:
     """Freeze exact Bundle columns referenced by direct and composite adjustments."""
     references: dict[str, dict[str, Any]] = {}
-    for node in _walk_factor_nodes(expressions):
-        operator = getattr(node, "operator", None)
-        manifest = getattr(operator, "manifest", None)
-        if callable(manifest):
-            value = manifest()
-            if isinstance(value, dict):
-                for name in (
-                    "ratio_numerator_source_ref",
-                    "ratio_denominator_source_ref",
-                ):
-                    encoded = value.get(name)
-                    if encoded is None:
-                        continue
-                    try:
-                        reference = json.loads(encoded)
-                    except (TypeError, ValueError) as error:
-                        raise ValueError(
-                            f"adjustment {name} is not valid source-reference JSON"
-                        ) from error
-                    if not isinstance(reference, dict):
-                        raise ValueError(f"adjustment {name} must be a source reference object")
-                    identity = json.dumps(
-                        reference, sort_keys=True, separators=(",", ":"),
-                        ensure_ascii=False,
-                    )
-                    references[identity] = reference
+    for value in _required_adjustment_operators(expressions, factor_mode=factor_mode):
+        for name in ("ratio_numerator_source_ref", "ratio_denominator_source_ref"):
+            encoded = value.get(name)
+            if encoded is None:
+                continue
+            try:
+                reference = json.loads(encoded)
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"adjustment {name} is not valid source-reference JSON") from error
+            if not isinstance(reference, dict):
+                raise ValueError(f"adjustment {name} must be a source reference object")
+            identity = json.dumps(reference, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            references[identity] = reference
+
     def collect_plan_columns(plan: object) -> None:
         if not isinstance(plan, dict):
             return
@@ -95,8 +95,8 @@ def _required_adjustment_data_columns(
     return tuple(references[key] for key in sorted(references))
 
 
-def _required_adjustment_operators(expressions) -> tuple[dict[str, Any], ...]:
+def _required_adjustment_operators(expressions, *, factor_mode: str | None = None) -> tuple[dict[str, Any], ...]:
     """Freeze Alpha-owned adjustment policies through Alpha's planner."""
     from alpha.factor import adjustment_operator_manifests
 
-    return adjustment_operator_manifests(expressions)
+    return adjustment_operator_manifests(expressions, factor_mode=factor_mode)

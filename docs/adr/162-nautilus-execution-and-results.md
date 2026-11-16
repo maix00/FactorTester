@@ -84,8 +84,9 @@ TradeResearch 的 `ColumnAdjustmentExpr` 本地算子类已移除；原生 `OA/H
 RunSpec 的 `factor_mode` 选择因子预计算或事件增量计算；RunSpec 不再保存复权政策。
 复用 Bundle 已复权列由 Alpha 调整算子的 `reuse_source_data` 输入控制，默认 `false`。
 启用时必须精确匹配来源 Bundle/member、执行节点、列 ref 与方向、价格口径、锚点、
-比例选择器及 provenance；否则拒绝。纸面模拟/实盘固定事件增量计算与 Nautilus 原生
-Rust 实时复权，即使 Bundle 提供历史复权列也不把它当作实时结果。所有路径缺少输入时
+比例选择器及 provenance。预计算采用已复权列时，Alpha 编译器、Manager 来源绑定和
+Worker 输入规划使用同一个匹配判断，该分支无需绑定或读取换月比例输入。
+纸面模拟/实盘固定事件增量计算与 Nautilus 原生 Rust 实时复权，即使 Bundle 提供历史复权列也不把它当作实时结果。所有路径缺少输入时
 明确阻止，不猜测、不静默回退。
 
 数据列引用是版本化 typed ref，而不是 `DataColumn` 固定枚举的封闭集合。它至少

@@ -313,7 +313,13 @@ def _prepared_adjustment_input_sources(prepared):
     }))
     from server.services.nautilus_bridge.replay.factor_planning import (
         _required_adjustment_data_columns, _required_adjustment_input_plans,
+        _required_adjustment_operators, adjustment_planning_roots,
     )
+
+    execution = backtest.get("execution") or {}
+    settings = (execution.get("nautilus_contract") or {}).get("settings") or {}
+    factor_mode = settings.get("factor_mode")
+    adjustment_roots = adjustment_planning_roots(expressions, factor_mode=factor_mode)
 
     from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
     try:
@@ -328,10 +334,10 @@ def _prepared_adjustment_input_sources(prepared):
     if not signal_products:
         signal_products = products
     plans = _required_adjustment_input_plans(
-        expressions, products=signal_products or products,
+        adjustment_roots, products=signal_products or products, factor_mode=factor_mode,
     )
     data_columns = _required_adjustment_data_columns(
-        expressions, adjustment_input_plans=plans,
+        adjustment_roots, adjustment_input_plans=plans, factor_mode=factor_mode,
     )
     native_columns = {}
     for definition in plans:
@@ -366,46 +372,24 @@ def _prepared_adjustment_input_sources(prepared):
         "SP": "SETTLEMENT_PRICE", "SETTLEMENT_PRICE": "SETTLEMENT_PRICE",
         "PSP": "PRE_SETTLEMENT_PRICE", "PRE_SETTLEMENT_PRICE": "PRE_SETTLEMENT_PRICE",
     }
-    from alpha.factor import expression_children
-
-    seen_nodes = set()
-    pending = list(expressions)
-    while pending:
-        node = pending.pop()
-        if id(node) in seen_nodes:
-            continue
-        seen_nodes.add(id(node))
-        if (type(node).__module__ == "tools.factors.adapters.alpha.refs"
-                and type(node).__name__ == "ColumnRef"
-                and str(getattr(getattr(node, "column", None), "name", "")).endswith("_ADJUSTED")):
-            resolved = node.resolve()
-            if resolved is not node:
-                pending.append(resolved)
-        operator = getattr(node, "operator", None)
-        manifest_method = getattr(operator, "manifest", None)
-        if callable(manifest_method):
-            manifest = manifest_method()
-            if isinstance(manifest, dict):
-                for role, prefix in (
-                    ("ratio_numerator", "previous_active_contract_end_"),
-                    ("ratio_denominator", "new_contract_previous_trading_day_"),
-                ):
-                    if manifest.get(f"{role}_source_ref"):
-                        continue
-                    selector = str(manifest.get(role) or "")
-                    if not selector.startswith(prefix):
-                        continue
-                    suffix = selector[len(prefix):].upper()
-                    column = field_names.get(suffix)
-                    if column is None:
-                        continue
-                    for product_ref in signal_products:
-                        descriptor = {
-                            "kind": "native_column", "column": column,
-                            "product_ref": product_ref,
-                        }
-                        native_columns[_canonical_json(descriptor)] = descriptor
-        pending.extend(expression_children(node))
+    for manifest in _required_adjustment_operators(adjustment_roots, factor_mode=factor_mode):
+        for role, prefix in (
+            ("ratio_numerator", "previous_active_contract_end_"),
+            ("ratio_denominator", "new_contract_previous_trading_day_"),
+        ):
+            if manifest.get(f"{role}_source_ref"):
+                continue
+            selector = str(manifest.get(role) or "")
+            if not selector.startswith(prefix):
+                continue
+            column = field_names.get(selector[len(prefix):].upper())
+            if column is None:
+                continue
+            for product_ref in signal_products:
+                descriptor = {
+                    "kind": "native_column", "column": column, "product_ref": product_ref,
+                }
+                native_columns[_canonical_json(descriptor)] = descriptor
     return data_columns, tuple(native_columns[key] for key in sorted(native_columns))
 
 

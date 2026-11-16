@@ -4,6 +4,7 @@ from .adjustments import (
     _required_adjustment_data_columns,
     _required_adjustment_input_plans,
     _required_adjustment_operators,
+    adjustment_planning_roots,
     _required_term_curve_columns,
 )
 from .adjustment_inputs import build_adjustment_ratio_overrides
@@ -28,6 +29,7 @@ __all__ = [
     "_required_adjustment_data_columns",
     "_required_adjustment_input_plans",
     "_required_adjustment_operators",
+    "adjustment_planning_roots",
     "_required_term_curve_columns",
     "_source_frequency",
 ]

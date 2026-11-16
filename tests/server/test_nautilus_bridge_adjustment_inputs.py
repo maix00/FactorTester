@@ -497,15 +497,35 @@ def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
     }
 
 
-def test_native_ratio_selector_stages_only_selected_source_columns(tmp_path: Path):
+@pytest.mark.parametrize(
+    ("factor_mode", "reuse", "expected"),
+    [
+        ("precomputed", False, {"CLOSE", "VWAP"}),
+        ("precomputed", True, set()),
+        ("incremental", True, {"CLOSE", "VWAP"}),
+    ],
+)
+def test_native_ratio_selector_stages_only_selected_source_columns(factor_mode, reuse, expected):
     from server.modules.nautilus_workbench.execution_nodes import (
         _prepared_adjustment_input_sources,
     )
 
+    close = AlphaColumnRef(DataColumn.CLOSE)
+    ratio_inputs = {
+        "ratio_numerator": close,
+        "ratio_denominator": AlphaColumnRef(DataColumn.VWAP),
+    }
+    unbound = adjust_column(close, ContinuousAdjustmentOperator(), **ratio_inputs)
+    policy = unbound.operator.manifest()
+    policy.pop("reuse_source_data", None)
+    adjusted = replace(
+        _ref(bundle="BundleA", node="node-a", install="install-a"),
+        column_key="close_adjusted", factor_name_token="CA", native_column="CA",
+        adjustment={"state": "adjusted", **policy},
+    )
     expression = adjust_column(
-        AlphaColumnRef(DataColumn.CLOSE), ContinuousAdjustmentOperator(),
-        ratio_numerator=AlphaColumnRef(DataColumn.CLOSE),
-        ratio_denominator=AlphaColumnRef(DataColumn.VWAP),
+        close, ContinuousAdjustmentOperator(), **ratio_inputs,
+        bundle_adjusted_data=AlphaColumnRef(adjusted), reuse_source_data=reuse,
     )
     factor_ref = "factor:v2:" + "a" * 43
 
@@ -525,10 +545,13 @@ def test_native_ratio_selector_stages_only_selected_source_columns(tmp_path: Pat
                 "factors": [{"ref": factor_ref}],
                 "product_selections": {"group": {"paths": [PRODUCT]}},
             },
-            "analyses": {"backtest": {"factor_strategy_bindings": [{
-                "factor_bindings": {"signal": factor_ref},
-                "product_group_ref": "group",
-            }]}},
+            "analyses": {"backtest": {
+                "execution": {"nautilus_contract": {"settings": {"factor_mode": factor_mode}}},
+                "factor_strategy_bindings": [{
+                    "factor_bindings": {"signal": factor_ref},
+                    "product_group_ref": "group",
+                }],
+            }},
         }},
     }
     with patch(
@@ -537,8 +560,9 @@ def test_native_ratio_selector_stages_only_selected_source_columns(tmp_path: Pat
         typed, native = _prepared_adjustment_input_sources(prepared)
 
     assert typed == ()
-    assert {item["column"] for item in native} == {"CLOSE", "VWAP"}
-    assert {item["product_ref"] for item in native} == {PRODUCT}
+    assert {item["column"] for item in native} == expected
+    assert all(item["product_ref"] == PRODUCT for item in native)
+    assert bool(_required_adjustment_operators((expression,), factor_mode=factor_mode)) == bool(expected)
 
 
 def test_alpha_adjusted_price_freezes_alpha_owned_roll_operator():
