@@ -555,3 +555,22 @@ def test_frozen_legacy_ohlc_allocation_cannot_override_native_venue():
     assert plan.manifest()["venue_capacity"][0]["bar_volume_weights_bps"] == [4000, 2000, 2000, 2000]
     assert plan.manifest()["venue_capacity"][0]["bar_volume_remainder_to"] == "open"
     assert "nautilus_venue" not in plan.manifest()
+
+
+def test_frozen_execution_window_preserves_nanosecond_bounds():
+    plan = compile_frozen_execution_plan(
+        _minimal_frozen(
+            start_utc="2024-01-02T08:00:00.123456001+08:00",
+            end_utc="2024-01-02T08:00:00.123456002+08:00",
+        ),
+        feed_kind="bar", adapter_capabilities={"native_bar_open_market_orders", "daily_settlement"},
+    )
+    assert plan.start_utc == "2024-01-02T00:00:00.123456001+00:00"
+    assert plan.end_utc == "2024-01-02T00:00:00.123456002+00:00"
+
+
+def test_staging_uses_exact_utc_nanoseconds():
+    from server.services.nautilus_bridge.catalog_staging import _ns
+
+    assert _ns("2024-01-02T08:00:00.000000001+08:00") == 1704153600000000001
+    assert _ns("2024-01-02T00:00:00.123456789") == 1704153600123456789

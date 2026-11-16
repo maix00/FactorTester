@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 
@@ -1108,15 +1108,18 @@ def _nonempty_text(value: object, field: str) -> str:
 
 
 def _aware_utc(value: object, field: str) -> str:
+    from pandas import Timestamp
+
     if not isinstance(value, str):
         raise UnsupportedExecutionConfig(field, "must be an ISO timestamp with UTC offset")
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError as exc:
+        stamp = Timestamp(value).as_unit("ns")
+    except (ValueError, OverflowError) as exc:
         raise UnsupportedExecutionConfig(field, "must be an ISO timestamp with UTC offset") from exc
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise UnsupportedExecutionConfig(field, "must include a UTC offset")
-    return parsed.astimezone(timezone.utc).isoformat()
+    return stamp.tz_convert("UTC").isoformat()
 
 
 def _nonnegative_decimal(value: object, field: str) -> Decimal:

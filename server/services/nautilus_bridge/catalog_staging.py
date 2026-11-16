@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date
 from dataclasses import dataclass
 import hashlib
 from importlib import import_module
@@ -21,10 +21,13 @@ from traderesearch_data.nautilus import (
 
 
 def _ns(value: str) -> int:
-    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return int(parsed.timestamp() * 1_000_000_000)
+    from pandas import Timestamp, isna
+
+    stamp = Timestamp(value)
+    if isna(stamp):
+        raise ValueError("catalog window requires a timestamp")
+    # Timestamp.value is UTC nanoseconds, including for a naive UTC stamp.
+    return int(stamp.value)
 
 
 def build_run_spec_session_calendar(
