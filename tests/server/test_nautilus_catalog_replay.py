@@ -78,6 +78,57 @@ def test_real_small_window_market_replay_and_native_reports(tmp_path, code, mont
     assert (out / "account.csv").is_file()
 
 
+def test_real_t_catalog_reports_native_returns_on_both_sides_of_sample_split(
+    tmp_path, monkeypatch,
+):
+    require_nautilus()
+    import pandas as pd
+    from nautilus_trader.analysis import MaxDrawdown
+    from nautilus_trader.analysis.tearsheet import _resolve_tearsheet_returns
+    from server.services.nautilus_bridge.replay import catalog_replay
+    from server.services.nautilus_bridge.reports import export_backtest_reports
+
+    item = _real_catalog(tmp_path, count=720, batch_bars=256)
+    split_date = "2024-01-03"
+    cutoff = pd.Timestamp("2024-01-04", tz="UTC")
+    observations = {}
+
+    def export(engine, output, *, venue):
+        daily = _resolve_tearsheet_returns(engine)
+        observations.update({
+            "in_sample": daily.loc[daily.index < cutoff],
+            "out_of_sample": daily.loc[daily.index >= cutoff],
+        })
+        return export_backtest_reports(
+            engine, output, venue=venue, evaluation_split_date=split_date,
+            performance_window={
+                "performance_eligible": True, "settings": {"mode": "auto"},
+                "performance_start_ns": pd.Timestamp("2024-01-02", tz="UTC").value,
+                "performance_end_ns": pd.Timestamp("2024-01-04T23:59Z").value,
+            },
+        )
+
+    monkeypatch.setattr(catalog_replay, "export_backtest_reports", export)
+    output = tmp_path / "split-reports"
+    replay = run_small_catalog_replay(
+        (item,), output, max_input_bars=720, max_replay_days=3,
+        batch_minutes=64, synthetic_order_probe=True,
+    )
+
+    assert replay.native_iterations == 720
+    receipt = replay.reports
+    assert receipt["evaluation_split_date"] == split_date
+    for name, series in observations.items():
+        assert len(series) > 0
+        section = receipt["return_segments"][name]
+        assert section["observations"] == len(series)
+        statistic = MaxDrawdown()
+        expected = statistic.calculate_from_returns({stamp.value: value for stamp, value in series.items()})
+        assert section["statistics"][statistic.name] == expected
+    assert receipt["return_segments"]["full"]["observations"] == sum(map(len, observations.values()))
+    assert (output / "fills.csv").stat().st_size > 0
+
+
 def test_synthetic_order_probe_is_labeled_and_never_claims_factor_result(tmp_path, monkeypatch):
     import csv
     from io import StringIO

@@ -183,6 +183,22 @@ def freeze_execution_contract(
     else:
         target.update(window)
         mapped("start_date/end_date/timezone", "固定为带 UTC 偏移的回测边界")
+        raw_split = settings.get("evaluation_split")
+        if raw_split not in (None, ""):
+            try:
+                split = date.fromisoformat(str(raw_split))
+                if split.isoformat() != str(raw_split):
+                    raise ValueError
+            except ValueError:
+                blocked("evaluation_split", "样本切分必须是 YYYY-MM-DD 格式的 UTC 报表日期")
+            else:
+                start_day = datetime.fromisoformat(window["start_utc"]).date()
+                end_day = datetime.fromisoformat(window["end_utc"]).date()
+                if not start_day <= split < end_day:
+                    blocked("evaluation_split", "样本切分日必须在回测窗口内，并早于结束 UTC 日")
+                else:
+                    contract["report_analysis"] = {"evaluation_split_date": split.isoformat()}
+                    mapped("evaluation_split", "按 Nautilus 的 UTC 日收益切分；切分日计入样本内")
 
     basis = str(settings.get("execution_price_basis") or "open").strip().lower()
     if basis != "open":
@@ -576,7 +592,9 @@ def _authoring_setting_disposition(
     if key == "product_path_selection":
         return "mapped", "已折叠为冻结的 product_scope_refs"
     if key == "evaluation_split":
-        return "not_applicable", "样本切分保留在 TradeResearch RunSpec 分析合同，不是 Nautilus 撮合参数"
+        if value in (None, ""):
+            return "not_applicable", "未设置样本切分"
+        return "unsupported", "样本切分需要有效的 UTC 回测窗口"
     if key == "strategy_book_mode":
         if value in {"per_strategy_one_ledger", "per_account"}:
             return "unsupported", "TradeResearch 账户分账选项不对应 Nautilus 原生 Venue 账户；同 Venue 策略共用该场所账户"

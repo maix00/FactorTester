@@ -181,12 +181,12 @@ def test_windowed_tearsheet_uses_native_statistics_only_for_formal_performance(
     monkeypatch.setattr(tearsheet, "_resolve_tearsheet_returns", resolve)
     monkeypatch.setattr(analysis, "create_tearsheet_from_stats", lambda **values: captured.update(values))
     engine = SimpleNamespace(get_result=get_result)
-    reports._create_windowed_tearsheet(engine, tmp_path / "tearsheet.html", {
+    segments = reports._create_windowed_tearsheet(engine, tmp_path / "tearsheet.html", {
         "performance_eligible": eligible,
         "performance_start_ns": dates[1].value,
         "performance_end_ns": dates[3].value,
         "settings": {"mode": "auto" if eligible else "disabled"},
-    })
+    }, evaluation_split_date="2026-01-03")
 
     if eligible:
         assert calls == ["result", "returns"]
@@ -194,11 +194,43 @@ def test_windowed_tearsheet_uses_native_statistics_only_for_formal_performance(
         raw = {date.value: value for date, value in returns.iloc[1:4].items()}
         for metric in (analysis.SharpeRatio(), analysis.MaxDrawdown()):
             assert captured["stats_returns"][metric.name] == metric.calculate_from_returns(raw)
+        assert segments["full"] == {"observations": 3, "statistics": captured["stats_returns"]}
+        assert segments["in_sample"]["observations"] == 2
+        assert segments["out_of_sample"]["observations"] == 1
+        drawdown = analysis.MaxDrawdown()
+        assert segments["in_sample"]["statistics"][drawdown.name] == drawdown.calculate_from_returns(
+            {date.value: value for date, value in returns.iloc[1:3].items()},
+        )
         assert captured["stats_pnls"] == {"CNY": {"PnL": 4.0}}
     else:
         assert not calls
+        assert segments is None
         assert captured["returns"].empty
         assert captured["stats_pnls"] == captured["stats_returns"] == captured["stats_general"] == {}
+
+
+def test_full_receipt_publishes_sample_analysis_alongside_unfiltered_ledgers(tmp_path, monkeypatch):
+    _stub_visualization(monkeypatch)
+    segments = {"full": {"observations": 2, "statistics": {"Max Drawdown": -0.01}}}
+
+    def write_html(_engine, path, _window, *, evaluation_split_date):
+        assert evaluation_split_date == "2026-01-03"
+        path.write_text("<html>Native</html>", encoding="utf-8")
+        return segments
+
+    monkeypatch.setattr(reports, "_create_windowed_tearsheet", write_html)
+    output = tmp_path / "reports"
+    receipt = reports.export_backtest_reports(
+        _Engine(), output, venue="CFFEX", performance_window={},
+        evaluation_split_date="2026-01-03",
+    )
+
+    assert receipt["return_segments"] == segments
+    assert receipt["evaluation_split_date"] == "2026-01-03"
+    assert json.loads((output / "nautilus_receipt.json").read_text()) == receipt
+    assert {item["name"] for item in receipt["artifacts"]} == {
+        "tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv",
+    }
 
 
 def test_failed_export_does_not_expose_partial_results(tmp_path, monkeypatch):

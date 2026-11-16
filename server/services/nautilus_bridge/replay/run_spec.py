@@ -462,7 +462,8 @@ def _run_strategy_family_run_spec(
                 max_total_bars=plan.get('max_input_bars'),
                 execution_plan=execution_plan,session_calendar=plan.get('session_calendar'),
                 execution_inputs=execution_inputs,execution_routes=execution_routes,
-                term_curve_catalogs=term_curve_catalogs)
+                term_curve_catalogs=term_curve_catalogs,
+                evaluation_split_date=(contract.get('report_analysis') or {}).get('evaluation_split_date'))
     adjustment_ratio_overrides = {}
     adjustment_input_metrics = {
         "source_rows": 0, "source_bytes": 0,

@@ -24,7 +24,8 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     signal_schedule=None,
     term_curve_events=(),term_curve_catalogs=(),adjustment_ratio_overrides=None,
     adjustment_input_metrics=None,query_memory_limit_bytes=None,input_transport="catalog",
-    max_batch_bars=250_000,report_format="full",bypass_engine_logging=False):
+    max_batch_bars=250_000,report_format="full",bypass_engine_logging=False,
+    evaluation_split_date=None):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
     report_format = str(report_format).strip().lower()
     if report_format not in {"full", "execution"}:
@@ -435,6 +436,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             reports = export_backtest_reports(
                 engine, Path(output_dir), venue=venue,
                 performance_window=warmup,
+                evaluation_split_date=evaluation_split_date,
             )
         else:
             diagnostics = {"cached_positions": engine.cache.positions_total_count()}

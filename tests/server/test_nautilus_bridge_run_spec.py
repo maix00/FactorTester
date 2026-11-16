@@ -68,6 +68,24 @@ def _execution_settings(contract: dict) -> dict:
     return contract["settings"]
 
 
+def test_evaluation_split_is_optional_report_metadata_separate_from_execution():
+    baseline = _compile()
+    contract = _compile(_settings(evaluation_split="2025-04-01"))
+
+    assert "report_analysis" not in baseline
+    assert not contract["blockers"]
+    assert contract["report_analysis"] == {"evaluation_split_date": "2025-04-01"}
+    assert contract["settings"] == baseline["settings"]
+
+
+@pytest.mark.parametrize("split", ["2025-04-02", "2025-03-31", "20250401"])
+def test_invalid_evaluation_split_blocks_the_run(split):
+    contract = _compile(_settings(evaluation_split=split))
+
+    assert "report_analysis" not in contract
+    assert [row["path"] for row in contract["blockers"]] == ["evaluation_split"]
+
+
 def test_run_spec_freezes_one_native_account_per_venue_and_one_engine():
     contract = _compile()
     assert contract["contract_version"] == NAUTILUS_BRIDGE_CONTRACT_VERSION

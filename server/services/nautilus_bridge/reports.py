@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import math
 import os
 import tempfile
 from importlib import metadata
@@ -62,6 +63,7 @@ def export_backtest_reports(
     venue: Any,
     max_artifact_bytes: int = 32 * 1024 * 1024,
     performance_window: dict | None = None,
+    evaluation_split_date: str | None = None,
 ) -> dict[str, object]:
     """Write a native tearsheet and reports after a completed backtest.
 
@@ -76,6 +78,8 @@ def export_backtest_reports(
         raise ValueError("max_artifact_bytes must be positive")
     if venue is None:
         raise ValueError("venue is required for account and margin history")
+    if evaluation_split_date is not None and performance_window is None:
+        raise ValueError("evaluation split requires a frozen performance window")
     destination = Path(destination)
     if destination.exists():
         raise FileExistsError("Nautilus report destination already exists")
@@ -88,10 +92,13 @@ def export_backtest_reports(
     with tempfile.TemporaryDirectory(prefix=".nautilus-", dir=destination.parent) as raw:
         staging = Path(raw)
         html = staging / "tearsheet.html"
+        return_segments = None
         if performance_window is None:
             create_tearsheet(engine=engine, output_path=str(html))
         else:
-            _create_windowed_tearsheet(engine,html,performance_window)
+            return_segments = _create_windowed_tearsheet(
+                engine, html, performance_window, evaluation_split_date=evaluation_split_date,
+            )
         if not html.is_file() or html.stat().st_size == 0:
             raise RuntimeError("NautilusTrader did not produce a tearsheet")
         if html.stat().st_size > max_artifact_bytes:
@@ -118,6 +125,10 @@ def export_backtest_reports(
             "performance_window": performance_window,
             "artifacts": [_record(path) for path in files],
         }
+        if evaluation_split_date is not None:
+            receipt["evaluation_split_date"] = evaluation_split_date
+        if return_segments is not None:
+            receipt["return_segments"] = return_segments
         receipt_path = staging / "nautilus_receipt.json"
         receipt_path.write_text(
             json.dumps(receipt, ensure_ascii=False, sort_keys=True) + "\n",
@@ -216,7 +227,19 @@ def export_execution_reports(
         return receipt
 
 
-def _create_windowed_tearsheet(engine, path, window):
+def _native_return_statistics(values, statistics):
+    if not values:
+        return {}
+    result = {}
+    for statistic_type in statistics:
+        statistic = statistic_type()
+        value = statistic.calculate_from_returns(values)
+        if value is not None and math.isfinite(value):
+            result[statistic.name] = value
+    return result
+
+
+def _create_windowed_tearsheet(engine, path, window, *, evaluation_split_date=None):
     """Use Nautilus returns/statistics, restricted to the formal period.
 
     Raw CSVs remain complete audit records. The pinned native returns resolver
@@ -230,6 +253,13 @@ def _create_windowed_tearsheet(engine, path, window):
     end = pd.Timestamp(window["performance_end_ns"], unit="ns", tz="UTC")
     returns = pd.Series(dtype=float)
     stats_pnls, stats_general, stats_returns = {}, {}, {}
+    return_segments = None
+    run_info = {
+        "Performance start": start.isoformat(),
+        "Performance end": end.isoformat(),
+        "Warmup mode": window["settings"]["mode"],
+        "Performance eligible": str(eligible),
+    }
     if eligible:
         from nautilus_trader.analysis.tearsheet import _resolve_tearsheet_returns
 
@@ -240,17 +270,36 @@ def _create_windowed_tearsheet(engine, path, window):
         if not returns.empty:
             returns.index = pd.to_datetime(returns.index, utc=True)
             returns = returns.loc[(returns.index >= start.normalize()) & (returns.index <= end)]
-        raw = {int(timestamp.value): float(value) for timestamp, value in returns.items()}
-        for statistic_type in (
+        raw = {
+            timestamp.value: float(value)
+            for timestamp, value in returns.items()
+            if math.isfinite(value)
+        }
+        statistics = (
             analysis.ReturnsVolatility, analysis.ReturnsSkewness, analysis.ReturnsKurtosis,
             analysis.ReturnsAverage, analysis.ReturnsAverageLoss, analysis.ReturnsAverageWin,
             analysis.SharpeRatio, analysis.SortinoRatio, analysis.TailRatio, analysis.ProfitFactor,
             analysis.RiskReturnRatio, analysis.MaxDrawdown,
-        ):
-            statistic = statistic_type()
-            value = statistic.calculate_from_returns(raw)
-            if value is not None:
-                stats_returns[statistic.name] = value
+        )
+        stats_returns = _native_return_statistics(raw, statistics)
+        if evaluation_split_date is not None:
+            cutoff = pd.Timestamp(evaluation_split_date, tz="UTC") + pd.Timedelta(days=1)
+            in_sample = {stamp: value for stamp, value in raw.items() if stamp < cutoff.value}
+            out_of_sample = {stamp: value for stamp, value in raw.items() if stamp >= cutoff.value}
+            return_segments = {
+                "full": {"observations": len(raw), "statistics": stats_returns},
+                "in_sample": {
+                    "observations": len(in_sample),
+                    "statistics": _native_return_statistics(in_sample, statistics),
+                },
+                "out_of_sample": {
+                    "observations": len(out_of_sample),
+                    "statistics": _native_return_statistics(out_of_sample, statistics),
+                },
+            }
+            run_info["In-sample through (UTC date)"] = evaluation_split_date
+            run_info["In-sample daily returns"] = str(len(in_sample))
+            run_info["Out-of-sample daily returns"] = str(len(out_of_sample))
     create_tearsheet_from_stats(
         stats_pnls=stats_pnls, stats_returns=stats_returns, stats_general=stats_general,
         returns=returns, output_path=str(path), engine=engine,
@@ -258,10 +307,6 @@ def _create_windowed_tearsheet(engine, path, window):
             "NautilusTrader · formal performance" if eligible
             else "Diagnostic only · warmup disabled · no formal performance"
         ),
-        run_info={
-            "Performance start": start.isoformat(),
-            "Performance end": end.isoformat(),
-            "Warmup mode": window["settings"]["mode"],
-            "Performance eligible": str(eligible),
-        },
+        run_info=run_info,
     )
+    return return_segments

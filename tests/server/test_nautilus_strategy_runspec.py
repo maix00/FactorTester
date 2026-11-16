@@ -541,7 +541,10 @@ def test_strategy_family_compiles_run_spec_execution_plan(monkeypatch, tmp_path)
         "run_spec": {"configuration": {
             "shared": {"factors": [{"ref": "a"}]},
             "analyses": {"backtest": {"execution": {
-                "nautilus_contract": {"settings": settings},
+                "nautilus_contract": {
+                    "settings": settings,
+                    "report_analysis": {"evaluation_split_date": "2025-04-01"},
+                },
             }}},
         }},
     }
@@ -555,6 +558,7 @@ def test_strategy_family_compiles_run_spec_execution_plan(monkeypatch, tmp_path)
     }
     run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
     assert captured["execution_plan"] is not None
+    assert captured["evaluation_split_date"] == "2025-04-01"
 
 
 @pytest.mark.parametrize(("warmup", "expected_start"), [
