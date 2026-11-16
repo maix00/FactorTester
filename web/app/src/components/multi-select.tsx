@@ -26,7 +26,3 @@ export function TRMultiSelectFilter({
     />
   );
 }
-
-
-/** @deprecated use TRMultiSelectFilter */
-export const FTMultiSelectFilter = TRMultiSelectFilter;

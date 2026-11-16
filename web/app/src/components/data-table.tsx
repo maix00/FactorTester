@@ -72,7 +72,3 @@ export function TRDataTable<T extends object>({
   return <>{mobile && !expanded ? <div className="tr-table-expand"><Button type="text" icon={<ExpandOutlined />} onClick={()=>setExpanded(true)}>{t("table.expand")}</Button></div> : null}
     {expanded ? <DetailsPanel title={t("table.title")} forceFullscreen landscape onClose={()=>setExpanded(false)}>{content}</DetailsPanel> : content}</>;
 }
-
-
-/** @deprecated use TRDataTable */
-export const FTDataTable = TRDataTable;
