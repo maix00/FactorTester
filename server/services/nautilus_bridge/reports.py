@@ -141,11 +141,14 @@ def export_backtest_reports(
             _create_windowed_tearsheet(engine,html,performance_window)
         if not html.is_file() or html.stat().st_size == 0:
             raise RuntimeError("NautilusTrader did not produce a tearsheet")
+        if html.stat().st_size > max_artifact_bytes:
+            raise ValueError("Nautilus tearsheet exceeds the per-artifact limit")
 
         for name, method_name in _REPORT_METHODS.items():
-            report = getattr(engine, method_name)()
-            report.to_csv(staging / name)
-        engine.generate_account_report(venue=venue).to_csv(staging / "account.csv")
+            with _BoundedTextWriter(staging / name, max_artifact_bytes) as sink:
+                getattr(engine, method_name)().to_csv(sink)
+        with _BoundedTextWriter(staging / "account.csv", max_artifact_bytes) as sink:
+            engine.generate_account_report(venue=venue).to_csv(sink)
 
         files = [staging / name for name in names]
         if any(not path.is_file() for path in files):

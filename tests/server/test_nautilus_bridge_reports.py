@@ -144,10 +144,27 @@ def test_failed_export_does_not_expose_partial_results(tmp_path, monkeypatch):
     _stub_visualization(monkeypatch, html="x" * 100)
     output = tmp_path / "nautilus"
 
+    engine = _Engine()
+    monkeypatch.setattr(engine, "generate_orders_report", lambda: pytest.fail("oversize HTML must stop export"))
     with pytest.raises(ValueError, match="per-artifact limit"):
-        reports.export_backtest_reports(_Engine(), output, venue="CFFEX", max_artifact_bytes=20)
+        reports.export_backtest_reports(engine, output, venue="CFFEX", max_artifact_bytes=20)
 
     assert not output.exists()
+
+
+def test_full_export_stops_csv_at_byte_limit(tmp_path, monkeypatch):
+    import pandas as pd
+
+    _stub_visualization(monkeypatch, html="<p>ok</p>")
+    engine = _Engine()
+    monkeypatch.setattr(engine, "generate_orders_report",
+                        lambda: pd.DataFrame({"status": ["成交"] * 100}))
+    monkeypatch.setattr(engine, "generate_fills_report", lambda: pytest.fail("do not export later reports"))
+    output = tmp_path / "nautilus"
+    with pytest.raises(ValueError, match="orders.csv exceeds 64 bytes"):
+        reports.export_backtest_reports(engine, output, venue="CFFEX", max_artifact_bytes=64)
+    assert not output.exists()
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_execution_only_reports_omit_full_history_views_and_keep_native_ledgers(
