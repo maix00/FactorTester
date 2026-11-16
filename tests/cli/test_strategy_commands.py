@@ -19,6 +19,9 @@ def test_strategy_list_json_does_not_expose_internal_objects():
     assert result.exit_code == 0
     payload = json.loads(result.output)
     assert any(item["source"] == "profile:<path>" for item in payload)
+    assert {item["source"] for item in payload if item["source"].startswith("builtin:")} == {
+        "builtin:group_quantile", "builtin:threshold",
+    }
     assert all("StrategyBook" not in json.dumps(item) for item in payload)
 
 

@@ -32,18 +32,6 @@ BUILTIN_TEMPLATES: tuple[StrategyTemplate, ...] = (
         ("factor_value", "current_prices", "tradable_status"),
         ("on_start", "on_bar", "on_stop"),
     ),
-    StrategyTemplate(
-        "long_short", "多空组合", "将多个信号角色组合成多空目标", ("long", "short"),
-        ("long_strategy", "short_strategy", "gross_weight"),
-        ("target_weights", "current_prices"),
-        ("on_start", "on_bar", "on_stop"),
-    ),
-    StrategyTemplate(
-        "term_carry", "Carry 策略", "按期限结构生成 Carry 交易意图", ("near", "far"),
-        ("factor", "products", "near_rank", "far_rank"),
-        ("term_structure", "current_prices", "tradable_status"),
-        ("on_start", "on_bar", "on_stop"),
-    ),
 )
 
 
@@ -104,7 +92,8 @@ class StrategySpec:
                 raise ValueError(f"strategy spec {name} must be an object")
             sections[name] = dict(section)
         _validate_source_path(source)
-        if source in {"builtin:threshold", "builtin:group_quantile"}:
+        if source.startswith("builtin:"):
+            template_for(source.split(":", 1)[1])
             from tools.cli.identities.factor import is_factor_reference
 
             bindings = sections["requirements"].get("factor_bindings")

@@ -72,3 +72,9 @@ def test_cli_builtin_plan_freezes_the_explicit_signal_reference():
 
     with pytest.raises(ValueError, match="requires an explicit signal factor role"):
         normalize_strategy_plan([{**raw, "requirements": {}, "data": {"factor": "display-only"}}])
+
+
+@pytest.mark.parametrize("source", ["builtin:long_short", "builtin:term_carry"])
+def test_retired_builtin_declarations_do_not_accept_new_strategy_plans(source):
+    with pytest.raises(ValueError, match="unknown strategy template"):
+        normalize_strategy_plan([{"source": source}])

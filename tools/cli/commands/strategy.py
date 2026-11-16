@@ -109,8 +109,6 @@ def show_template(key: str, as_json: bool) -> None:
 def validate_strategy(spec_path: Path, as_json: bool) -> None:
     try:
         spec = load_spec(spec_path)
-        if spec.source_kind == "builtin":
-            template_for(spec.source_name)
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
     _emit(
