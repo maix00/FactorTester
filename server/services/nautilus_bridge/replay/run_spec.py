@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from contextlib import ExitStack
 from datetime import date, datetime, timezone
-import hashlib
 import json
 import os
 from collections import Counter
@@ -41,24 +40,6 @@ def _catalog_set_inputs(catalogs):
     for ref in catalogs.signal_refs:
         if ref.product_ref in inputs:
             raise ValueError("signal product identity is duplicated in the frozen catalog set")
-        term = ref.term_curve_catalog
-        if term is not None:
-            root = Path(term.catalog_dir).resolve(strict=True)
-            for relative, type_name, expected_bytes, expected_hash in term.catalog_files:
-                path = (root / relative).resolve(strict=True)
-                if not path.is_relative_to(root) or not path.is_file():
-                    raise ValueError("term-curve catalog file escapes its frozen root")
-                stat = path.stat()
-                if stat.st_size != expected_bytes:
-                    raise ValueError("term-curve catalog file size differs from its frozen receipt")
-                digest = hashlib.sha256()
-                with path.open("rb") as stream:
-                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                        digest.update(chunk)
-                if digest.hexdigest() != expected_hash:
-                    raise ValueError("term-curve catalog file hash differs from its frozen receipt")
-                if type_name != term.type_name:
-                    raise ValueError("term-curve catalog file type differs from its frozen identity")
         inputs[ref.product_ref] = SignalReplayInput(ref.catalog_dir, ref.product_ref, frozen_ref=ref)
 
     execution_inputs = {}
@@ -430,8 +411,11 @@ def _run_strategy_family_run_spec(
             term_ref = signal_ref.term_curve_catalog
             if term_ref is None:
                 continue
-            catalog_key = str(term_ref.catalog_dir.resolve())
-            curve_catalogs.setdefault(catalog_key, term_ref.replay_input())
+            catalog_key = term_ref.catalog_dir.resolve(strict=True)
+            replay_input = term_ref.replay_input()
+            previous = curve_catalogs.setdefault(catalog_key, replay_input)
+            if previous != replay_input:
+                raise ValueError("term-curve catalog has conflicting source references")
         term_curve_catalogs = tuple(curve_catalogs.values())
         alias_targets: dict[str, set[str]] = {}
 

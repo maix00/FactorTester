@@ -8,7 +8,7 @@ from typing import Any
 
 from server.services.nautilus_bridge.catalog import same_physical_catalog
 from server.services.nautilus_bridge.replay.catalog_replay import (
-    _load_input, preflight_catalogs,
+    _load_input, _verify_catalog_files, preflight_catalogs,
     replay_catalog_batches,
 )
 from server.services.nautilus_bridge.reports import (
@@ -275,6 +275,10 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         for item in term_curve_catalogs:
             if item.get("type_name") != "FactorTermCurveSnapshot":
                 raise ValueError("term curve catalog has an unsupported Nautilus custom type")
+            receipt = item.get("receipt") or {}
+            _verify_catalog_files(Path(item["root"]).resolve(strict=True), receipt)
+            if any(row["type_name"] != item["type_name"] for row in receipt["catalog_files"]):
+                raise ValueError("term-curve catalog file type differs from its frozen identity")
             columns = set(map(str, item.get("columns", ())))
             if not required_columns <= columns:
                 raise ValueError("source term curve catalog omits a frozen factor column")

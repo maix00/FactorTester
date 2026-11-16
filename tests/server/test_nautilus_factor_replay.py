@@ -204,7 +204,8 @@ def test_alpha_vendor_adjustment_matches_compatibility_operator_in_both_modes(tm
     assert outcomes["precomputed"][0]["precomputed_factor_rows"] == 8
 
 
-def test_term_curve_custom_data_matches_precomputed_and_incremental_native_replay(tmp_path):
+@pytest.mark.parametrize("unlisted_file", [False, True])
+def test_term_curve_custom_data_matches_precomputed_and_incremental_native_replay(tmp_path, unlisted_file):
     """Source snapshots reach Alpha's plan in both native replay modes."""
     import csv
 
@@ -249,10 +250,16 @@ def test_term_curve_custom_data_matches_precomputed_and_incremental_native_repla
         first_available_ns=int(curve_receipt["first_available_ns"]),
         last_available_ns=int(curve_receipt["last_available_ns"]),
     )
+    if unlisted_file:
+        from shutil import copyfile
+
+        original = curve_ref.catalog_dir / curve_ref.catalog_files[0][0]
+        copyfile(original, original.with_name("unlisted.parquet"))
+
     outcomes = {}
     for mode in ("incremental", "precomputed"):
         trace_path = tmp_path / f"term-{mode}.jsonl"
-        result = run_strategy_family_replay(
+        options = dict(
             inputs={"T": source},
             factor_bindings={"signal": alpha_term_spread(near_rank=0, far_rank=1)},
             factor_refs={"signal": "factor:v2:" + "d" * 43},
@@ -264,6 +271,12 @@ def test_term_curve_custom_data_matches_precomputed_and_incremental_native_repla
                 10_000_000, ("FactorFamily-000",), factor_mode=mode,
             ),
         )
+        if unlisted_file:
+            with pytest.raises(ValueError, match="Parquet inventory differs"):
+                run_strategy_family_replay(**options)
+            assert not trace_path.exists()
+            continue
+        result = run_strategy_family_replay(**options)
         outcomes[mode] = {
             "result": result,
             "trace": trace_path.read_text(encoding="utf-8"),
@@ -278,6 +291,9 @@ def test_term_curve_custom_data_matches_precomputed_and_incremental_native_repla
             ))
             for row in rows
         ]
+
+    if unlisted_file:
+        return
 
     incremental = outcomes["incremental"]
     precomputed = outcomes["precomputed"]
