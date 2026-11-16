@@ -228,3 +228,69 @@ def test_backtest_plan_fails_closed_on_frozen_execution_blockers(monkeypatch):
 
     with pytest.raises(ValueError, match="official settlement rules missing"):
         build_execution_plan("backtest", {"run_spec": run_spec})
+
+
+def test_portable_plan_preserves_each_product_adapter(tmp_path, monkeypatch):
+    from dataclasses import asdict, replace
+
+    import pandas as pd
+
+    from server.jobs.dispatch.node_service import ExecutionNodeService
+    from server.jobs.repository.sqlite import JobRepository
+    from tests.server.test_execution_data_binding import _offer, _requirement, _target
+
+    _install_compiler_mocks(monkeypatch)
+    run_spec = _run_spec()
+    scope = run_spec["configuration"]["shared"]["product_selections"]["scope:t"]
+    scope["paths"].append("Product/Futures/CNFutures/_products/TL.CFE")
+    paths = scope["paths"]
+    start = pd.Timestamp("2025-04-01T01:00:00Z").value
+    end = pd.Timestamp("2025-05-01T07:15:00Z").value
+    requirements = [asdict(replace(
+        _requirement(), product_ref=path, start_ns=start, end_ns=end,
+    )) for path in paths]
+    run_spec["data_requirements"] = requirements
+    offers = []
+    for path, suffix in zip(paths, ("a", "b"), strict=True):
+        offer = _offer(installation=f"install-{suffix}")
+        offers.append(replace(
+            offer, installation=replace(offer.installation, bundle_id=f"bundle-{suffix}"),
+            member_id=f"minute-{suffix}", product_ref=path,
+            coverage_start_ns=start, coverage_end_ns=end,
+        ))
+    target = asdict(_target())
+    service = ExecutionNodeService(JobRepository(tmp_path / "manager.sqlite"), manager_id="manager-a")
+    service.register("node-b", {
+        "target": target, "service_port": 8000, "offers": [asdict(offer) for offer in offers],
+        "runtime_adapters": {
+            offer.source_ref: {
+                "member_key": offer.member_id, "adapter_id": offer.member_id + "-adapter",
+                "frequency": "MIN1", "instrument_scope": "physical_contract",
+                "clock_policy": "end-label",
+            } for offer in offers
+        },
+    })
+    selections = {offer.product_ref: offer.source_ref for offer in offers}
+    binding = service.bind(
+        target=target, requirements=requirements, selections=selections, test_type="backtest",
+    )
+    payload = {"_owner": "alice", "run_spec": run_spec, "execution_binding": binding}
+    plan = build_execution_plan("backtest", payload)
+    assert plan["source_adapter"] == {"frequency": "MIN1"}
+    assert plan["resolved"]["data_requirements"][0]["sources_by_product"] == selections
+    assert {path: row["adapter_id"] for path, row in plan["resolved"]["source_adapters"].items()} == {
+        paths[0]: "minute-a-adapter", paths[1]: "minute-b-adapter",
+    }
+    verify_execution_plan("backtest", {**payload, "execution_plan": plan})
+    with pytest.raises(ValueError, match="does not cover a frozen product scope"):
+        build_execution_plan("backtest", {
+            **payload, "execution_binding": {**binding, "inputs": binding["inputs"][:1]},
+        })
+
+    scope["paths"] = paths[:1]
+    run_spec["data_requirements"] = requirements[:1]
+    single_binding = {**binding, "inputs": binding["inputs"][:1]}
+    single = build_execution_plan("backtest", {**payload, "execution_binding": single_binding})
+    assert single["source_adapter"] == single_binding["inputs"][0]["runtime_adapter"]
+    assert single["resolved"]["data_requirements"][0]["source_member"] == "minute-a"
+    assert "source_adapters" not in single["resolved"]

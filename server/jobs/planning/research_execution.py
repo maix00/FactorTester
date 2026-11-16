@@ -88,16 +88,40 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
     if not isinstance(settings, dict) or not isinstance(source, dict):
         raise ValueError("NautilusTrader RunSpec is missing its frozen source/settings")
     portable = bool(run_spec.get("data_requirements"))
+    adapters_by_product: dict[str, dict[str, str]] = {}
+    mixed_adapters = False
     if portable:
-        from types import SimpleNamespace
         binding = data.get("execution_binding") or {}
         inputs = binding.get("inputs") or []
         if not inputs:
             raise ValueError("portable RunSpec requires an explicit execution binding")
-        runtime = inputs[0]["runtime_adapter"]
-        adapter = SimpleNamespace(**runtime)
-        source_key = runtime["member_key"]
-        frequency = runtime["frequency"]
+        adapter_fields = {"member_key", "adapter_id", "frequency", "instrument_scope", "clock_policy"}
+        for item in inputs:
+            product = item["requirement"]["product_ref"]
+            if product in adapters_by_product:
+                raise ValueError("execution binding repeats a frozen product path")
+            runtime = item["runtime_adapter"]
+            if (not isinstance(runtime, dict) or set(runtime) != adapter_fields
+                    or any(not isinstance(value, str) or not value for value in runtime.values())):
+                raise ValueError("portable RunSpec has an invalid runtime adapter")
+            adapters_by_product[product] = {
+                **runtime, "frequency": runtime["frequency"].upper(),
+                "source_ref": item["source_ref"],
+            }
+        frequencies = {item["frequency"] for item in adapters_by_product.values()}
+        if len(frequencies) != 1:
+            raise ValueError("portable RunSpec requires a common Bar frequency")
+        frequency, = frequencies
+        distinct = {
+            tuple(row[key] for key in sorted(adapter_fields))
+            for row in adapters_by_product.values()
+        }
+        mixed_adapters = len(distinct) != 1
+        if mixed_adapters:
+            source_adapter = {"frequency": frequency}
+        else:
+            first = next(iter(adapters_by_product.values()))
+            source_adapter = {key: first[key] for key in adapter_fields}
     else:
         source_key = str(settings.get("data_source_ref") or "").strip()
         frequency = str(source.get("frequency") or "").strip().upper()
@@ -116,6 +140,11 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
                 or source.get("feed_kind") != "bar"):
             raise ValueError("frozen Nautilus source adapter differs from the registered adapter")
 
+        source_adapter = {
+            "member_key": source_key, "adapter_id": adapter.adapter_id, "frequency": frequency,
+            "instrument_scope": adapter.instrument_scope, "clock_policy": adapter.clock_policy,
+        }
+
     try:
         compiled = compile_frozen_execution_plan(
             settings,
@@ -131,6 +160,7 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
         raise ValueError("NautilusTrader RunSpec has no frozen product selections")
     scope_refs = tuple(settings.get("product_scope_refs") or ())
     requirements: list[dict[str, Any]] = []
+    covered_products: set[str] = set()
     for scope_ref in scope_refs:
         selection = selections.get(scope_ref)
         if not isinstance(selection, dict):
@@ -143,16 +173,33 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
         # stream and roll-aware route; do not reinterpret them as contracts.
         if any(not isinstance(path, str) or not path.strip() for path in paths):
             raise ValueError(f"NautilusTrader product scope contains an invalid path: {scope_ref}")
+        if portable:
+            if not set(paths).issubset(adapters_by_product):
+                raise ValueError("execution binding does not cover a frozen product scope")
+            covered_products.update(paths)
+        if mixed_adapters:
+            scope_sources = {
+                "sources_by_product": {
+                    path: adapters_by_product[path]["source_ref"] for path in sorted(set(paths))
+                },
+            }
+        else:
+            scope_sources = {
+                "source_member": source_adapter["member_key"],
+                "adapter_id": source_adapter["adapter_id"],
+            }
         requirements.append({
             "product_scope_ref": str(scope_ref),
             "resolution_sha256": str(selection.get("resolution_sha256") or ""),
             "path_count": len(paths),
-            "source_member": source_key,
-            "adapter_id": adapter.adapter_id,
+            **scope_sources,
             "frequency": frequency,
             "start_utc": str(settings["start_utc"]),
             "end_utc": str(settings["end_utc"]),
         })
+
+    if portable and covered_products != set(adapters_by_product):
+        raise ValueError("execution binding includes products outside the frozen scopes")
 
     from server.services.configuration_strategies import execution_groups
     backtest_groups = execution_groups(backtest)
@@ -207,13 +254,8 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
         "run_spec_version": NAUTILUS_RUN_SPEC_VERSION,
         "run_spec_sha256": hash_run_spec(run_spec),
         "execution": compiled.manifest(),
-        "source_adapter": {
-            "member_key": source_key,
-            "adapter_id": adapter.adapter_id,
-            "frequency": frequency,
-            "instrument_scope": adapter.instrument_scope,
-            "clock_policy": adapter.clock_policy,
-        },
+        "source_adapter": source_adapter,
+        **({"source_adapters": adapters_by_product} if mixed_adapters else {}),
         "run_window": {
             "start": compiled.start_utc,
             "end": compiled.end_utc,
