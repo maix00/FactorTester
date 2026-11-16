@@ -72,10 +72,11 @@
 禁用代理、Cookie 与重定向，按账户模式发送请求。连接器应独占端口并要求本机令牌，
 由它自行保管券商凭据和选择券商网络目标。清单无可执行代码、路径和券商凭据。
 可选操作通过清单 `operations` 声明。目前支持 `quote`（指定 `instrument`，
-返回 `received`）和 `account_snapshot`（返回最多 50 笔近期订单的样本计数及
-股票持仓计数）。`account_reconcile` 可返回列表与详情抽样对照计数。
+返回 `received`）和 `account_snapshot`（返回最多 50 笔近期订单的样本计数
+`orders_sample` 及持仓计数 `positions`）。客户端仍可读取已注册连接器的旧计数字段。`account_reconcile` 可返回列表与详情抽样对照计数。
 
-`paper_submit` 接收 UUID 请求编号和美元股票限价单字段，`paper_order` 与
+`paper_submit` 接收 UUID 请求编号、连接器认定的合约标识、方向、正整数数量及十进制限价。
+设备检查通用字段，币种、数量及名义金额等业务约束由连接器校验。`paper_order` 与
 `paper_cancel` 只需要请求编号。设备在确认提交时核对用户和绑定，所有纸面操作仅
 对已挂接的纸面账户开放。连接器把提交结果、读回或撤单状态和累计成交量返回给设备。
 提交超时以 `uncertain` 表示，用同一编号查询。实盘账户不暴露订单修改入口。

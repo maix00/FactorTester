@@ -41,7 +41,7 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
       }
       if (action === "account_snapshot") {
         setReadback({error: false, message: t("dataSources.snapshotCounts", {
-          orders: result.orders_sample, positions: result.stock_positions,
+          orders: result.orders_sample, positions: result.positions ?? result.stock_positions,
         })});
       }
       if (action === "account_reconcile") {

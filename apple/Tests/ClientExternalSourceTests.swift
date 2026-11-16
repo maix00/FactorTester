@@ -43,6 +43,25 @@ final class ClientExternalSourceTests: XCTestCase {
         XCTAssertThrowsError(try store.save(["provider": "unregistered", "modes": ["paper"]]))
     }
 
+    func testPaperOrderAcceptsConnectorInstrumentAndPassesThroughDecimalPrice() throws {
+        var body: [String: Any] = [
+            "request_id": "6312d2bc-7479-4703-88f2-f94867aa2e87",
+            "instrument": "rb-2601.SHF",
+            "side": "BUY",
+            "quantity": 250,
+            "limit_price": "3256.12500",
+        ]
+        let order = try ClientPaperOrderRequest(operation: "paper_submit", body: body)
+        XCTAssertEqual(order.parameters["instrument"] as? String, "rb-2601.SHF")
+        XCTAssertEqual(order.parameters["quantity"] as? Int, 250)
+        XCTAssertEqual(order.parameters["limit_price"] as? String, "3256.12500")
+        body["instrument"] = "../invalid"
+        XCTAssertThrowsError(try ClientPaperOrderRequest(operation: "paper_submit", body: body))
+        body["instrument"] = "rb-2601.SHF"
+        body["limit_price"] = "0.00000000"
+        XCTAssertThrowsError(try ClientPaperOrderRequest(operation: "paper_submit", body: body))
+    }
+
     func testRejectsReservedPortAndProviderTraversal() throws {
         XCTAssertThrowsError(try ClientExternalSource.decode(Data(fixture.replacingOccurrences(of: "18731", with: "80").utf8)))
         XCTAssertThrowsError(try ClientExternalSource.decode(Data(fixture.replacingOccurrences(of: "external.fixture", with: "external../other").utf8)))

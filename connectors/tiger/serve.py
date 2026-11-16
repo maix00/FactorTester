@@ -66,7 +66,8 @@ def read_account(config, client, operation, parameters):
         raise ValueError("account_unavailable")
     if any(item.account != config.account for item in [*orders, *positions]):
         raise ValueError("account_mismatch")
-    result = {"orders_sample": len(orders), "stock_positions": len(positions)}
+    result = {"orders_sample": len(orders), "positions": len(positions),
+              "stock_positions": len(positions)}  # Readable by existing clients.
     if operation == "account_reconcile":
         checked = missing = changed = 0
         for order in orders[:3]:

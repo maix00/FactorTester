@@ -79,15 +79,15 @@ export function PaperOrderPanel({
       onOk={() => form.submit()} confirmLoading={busy} destroyOnHidden>
       <Form form={form} layout="vertical" initialValues={{side: "BUY", quantity: 1}} onFinish={values => void invoke("paper_submit", values)}>
         <Form.Item name="instrument" label={t("dataSources.symbol")}
-          rules={[{required: true, pattern: /^[A-Z][A-Z0-9.]{0,11}$/}]}><Input maxLength={12}/></Form.Item>
+          rules={[{required: true, pattern: /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,64}$/}]}><Input maxLength={64}/></Form.Item>
         <Form.Item name="side" label={t("dataSources.paperSide")} rules={[{required: true}]}>
           <Select options={["BUY", "SELL"].map(value => ({value, label: t(`dataSources.paperSideValues.${value}`)}))}/>
         </Form.Item>
-        <Form.Item name="quantity" label={t("dataSources.paperQuantity")} rules={[{required: true, type: "integer", min: 1, max: 100}]}>
-          <InputNumber min={1} max={100} precision={0}/>
+        <Form.Item name="quantity" label={t("dataSources.paperQuantity")} rules={[{required: true, type: "integer", min: 1, max: 999_999_999}]}>
+          <InputNumber min={1} max={999_999_999} precision={0}/>
         </Form.Item>
         <Form.Item name="limit_price" label={t("dataSources.paperLimit")}
-          rules={[{required: true, pattern: /^[0-9]{1,5}(\.[0-9]{1,4})?$/}]}><Input inputMode="decimal"/></Form.Item>
+          rules={[{required: true, pattern: /^(?=.*[1-9])[0-9]{1,12}(\.[0-9]{1,8})?$/}]}><Input inputMode="decimal"/></Form.Item>
       </Form>
     </Modal>
   </Space>;

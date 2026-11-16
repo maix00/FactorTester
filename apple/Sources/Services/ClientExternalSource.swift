@@ -139,9 +139,9 @@ struct ClientExternalSource: Decodable {
         case "quote":
             if let received = value["received"] as? Bool { return ["received": received] }
         case "account_snapshot":
-            if let orders = value["orders_sample"] as? Int, let positions = value["stock_positions"] as? Int,
+            if let orders = value["orders_sample"] as? Int, let positions = (value["positions"] ?? value["stock_positions"]) as? Int,
                (0...50).contains(orders), (0...100000).contains(positions) {
-                return ["orders_sample": orders, "stock_positions": positions]
+                return ["orders_sample": orders, "positions": positions]
             }
         case "account_reconcile":
             if let checked = value["orders_checked"] as? Int, let missing = value["missing_details"] as? Int,
@@ -155,7 +155,7 @@ struct ClientExternalSource: Decodable {
                   let status = value["status"] as? String,
                   ["uncertain", "submitted", "partially_filled", "filled", "cancelled", "rejected", "expired"].contains(status),
                   let filled = value["filled_quantity"] as? String,
-                  filled.range(of: #"^[0-9]{1,3}(\.[0-9]{1,8})?$"#, options: .regularExpression) != nil else {
+                  filled.range(of: #"^[0-9]{1,9}(\.[0-9]{1,8})?$"#, options: .regularExpression) != nil else {
                 throw ClientDataSourceError.invalidConfiguration
             }
             return ["request_id": paper.id, "status": status, "filled_quantity": filled]
@@ -180,13 +180,13 @@ struct ClientPaperOrderRequest {
             return
         }
         guard let instrument = body["instrument"] as? String,
-              instrument.range(of: #"^[A-Z][A-Z0-9.]{0,11}$"#, options: .regularExpression) != nil,
+              ClientExternalSource.identifier(instrument),
               let side = body["side"] as? String, ["BUY", "SELL"].contains(side),
-              let quantity = body["quantity"] as? Int, (1...100).contains(quantity),
+              let quantity = body["quantity"] as? Int, (1...999_999_999).contains(quantity),
               let price = body["limit_price"] as? String,
-              price.range(of: #"^[0-9]{1,5}(\.[0-9]{1,4})?$"#, options: .regularExpression) != nil,
+              price.range(of: #"^[0-9]{1,12}(\.[0-9]{1,8})?$"#, options: .regularExpression) != nil,
               let amount = Decimal(string: price, locale: Locale(identifier: "en_US_POSIX")),
-              amount >= Decimal(1) / 100, amount * Decimal(quantity) <= 10000 else {
+              amount > 0 else {
             throw ClientDataSourceError.invalidRequest
         }
         parameters = ["request_id": id, "instrument": instrument, "side": side,

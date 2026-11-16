@@ -177,19 +177,16 @@ the actual backing data frequency: a DAY1 signal normally checks MIN1, because
 native maps the trading day to its final MIN1 event before scheduling the next
 tradable action.
 
-Tiger is a device-local FTClient source for the OSE products `JNI.OSE`,
-`JMI.OSE`, `JTM.OSE`, `JTI.OSE`, and `NK225MC.OSE`. FTClient installs its
-manifest and connector below `~/Documents/FactorTester/sources/Tiger`; the
-server does not register, enumerate, or probe that source, and the local-data
-request never leaves the device. Ordinary Web clients therefore cannot select
-Tiger. The Swift client exposes the same product and data-source hierarchy
-through a bounded internal bridge and stores connector credentials in the
-device Keychain. That bridge is not a public factor-library CLI.
+For a user-installed connector, open the client's Web data-source settings,
+install the connector manifest, and select the registered template. The device
+calls the connector through the local protocol and keeps its access credentials
+on that device. The manifest describes market-data members and supported account
+operations. Product discovery and successful account connection alone do not
+establish market-data entitlements. Use the connector's quote check before
+reporting availability.
 
-The local manifest declares a live OSE order-book stream with L2 market depth.
-It does not declare MIN1 or DAY1 bars. Static local-data discovery never imports
-or connects the Tiger SDK; a separate explicit local probe is required before
-availability or latency may be claimed.
+The [Tiger reference connector](../../../connectors/tiger/README.md) documents
+its own setup and observed capabilities.
 
 Before using a sample as sealed confirmation data, screen liquidity separately
 from factor or backtest results. The cutoff prevents the screen from silently

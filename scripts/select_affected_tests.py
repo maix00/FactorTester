@@ -1033,9 +1033,7 @@ for _path in (
     "apple/Sources/Services/ClientDataSourceModels.swift",
     "apple/Sources/Services/ClientDataSourceStore.swift",
     "apple/Sources/Services/ClientExternalSource.swift",
-    "apple/Resources/Shared/TigerDataSourceProbe.py",
     "apple/Tests/ClientExternalSourceTests.swift",
-    "apple/Tests/ClientTigerRealAcceptanceTests.swift",
 ):
     EXACT_PATH_TESTS[_path] = DEVICE_CONNECTOR_TESTS
 
