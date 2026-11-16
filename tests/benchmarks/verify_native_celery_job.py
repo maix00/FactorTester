@@ -232,9 +232,12 @@ def main():
     record=repo.create(record);repo.transition(job_id,JobStatus.PLANNING);repo.transition(job_id,JobStatus.QUEUED)
     app=create_app(broker_url=args.broker,queue='tr.acceptance',target_deployment=deployment,target_port=8000)
     started=time.perf_counter();sampled_rss=[]
+    pool = "prefork" if budget is not None else "solo"
+    verified_children = set()
     with (args.root/'worker.log').open('w') as log:
         worker=subprocess.Popen([sys.executable,'-m','celery','-A','server.jobs.dispatch.worker_app:app','worker',
-            '--pool=solo','--concurrency=1','--loglevel=INFO','--without-gossip','--without-mingle','--without-heartbeat'],env=env,stdout=log,stderr=subprocess.STDOUT)
+            f'--pool={pool}','--concurrency=1','--prefetch-multiplier=1',
+            '--loglevel=INFO','--without-gossip','--without-mingle','--without-heartbeat'],env=env,stdout=log,stderr=subprocess.STDOUT)
         try:
             if budget:
                 budget.verify_worker(worker.pid)
@@ -243,26 +246,40 @@ def main():
             deadline = time.monotonic() + args.timeout_seconds
             while time.monotonic()<deadline:
                 current=repo.require(job_id)
+                execution_pid = current.worker_pid
+                if budget is not None and execution_pid and execution_pid not in verified_children:
+                    if execution_pid == worker.pid:
+                        raise AssertionError("the Job executed in the parent instead of a prefork child")
+                    try:
+                        budget.verify_worker(execution_pid, parent_pid=worker.pid)
+                    except FileNotFoundError:
+                        # Celery may already have recycled this child. Require
+                        # live evidence from a prior observation at completion.
+                        pass
+                    else:
+                        verified_children.add(execution_pid)
                 if current.status in {JobStatus.SUCCEEDED,JobStatus.FAILED,JobStatus.CANCELLED}:break
                 if worker.poll() is not None:raise RuntimeError('worker exited; inspect isolated worker.log')
                 sample = subprocess.run(
-                    ["ps", "-o", "rss=", "-p", str(worker.pid)], capture_output=True, text=True,
+                    ["ps", "-o", "rss=", "-p", str(execution_pid or worker.pid)],
+                    capture_output=True, text=True,
                 )
                 if sample.returncode == 0 and sample.stdout.strip():
                     sampled_rss.append(int(sample.stdout.strip()) * 1024)
                 time.sleep(.2)
             if current.status in {JobStatus.SUCCEEDED, JobStatus.FAILED}:
-                if current.worker_pid != worker.pid:
+                if budget is not None:
+                    if current.worker_pid not in verified_children:
+                        raise AssertionError("terminal Job has no verified live prefork child in the measured cgroup")
+                elif current.worker_pid != worker.pid:
                     raise AssertionError("terminal Job did not run in the isolated solo worker")
-                if budget:
-                    budget.verify_worker(current.worker_pid)
             cgroup_memory = budget.verify() if budget else None
             if args.expect_warmup_failure:
                 assert current.status is JobStatus.FAILED and 'warmup' in str(current.error)
                 assert not (current.result_summary or {}).get('report_ref')
                 receipt={'status':current.status.value,'expected_failure':'insufficient_warmup',
                     'job_id':job_id,'error':current.error,'seconds':time.perf_counter()-started,
-                    'signal_ref':frozen['ref'],'no_formal_report':True, 'cgroup_memory':cgroup_memory}
+                    'signal_ref':frozen['ref'],'no_formal_report':True, 'cgroup_memory':cgroup_memory, 'worker_pool':pool}
                 (args.root/'receipt.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt));return
             if current.status is not JobStatus.SUCCEEDED:raise AssertionError(f'Job {current.status}: {current.error}')
             result=current.result_summary
@@ -309,7 +326,7 @@ def main():
             if budget:
                 cgroup_memory = budget.verify()
             receipt={'data_start_utc':pd.Timestamp(min(x['first_available_ns'] for x in receipts),tz='UTC').isoformat(),'data_end_utc':pd.Timestamp(max(x['last_available_ns'] for x in receipts),tz='UTC').isoformat(),'signal_ref':frozen['ref'],'signal_alias':frozen['alias'],'complex_match':args.complex_match,'family_mode':args.family_mode,'job_id':job_id,'task_id':task.id,'status':current.status.value,'seconds':time.perf_counter()-started,
-                'sampled_worker_rss_max_bytes':max(sampled_rss,default=0),'worker_pid':worker.pid,'terminal_worker_pid':current.worker_pid,'result':result,
+                'sampled_worker_rss_max_bytes':max(sampled_rss,default=0),'worker_pid':worker.pid,'worker_pool':pool,'terminal_worker_pid':current.worker_pid,'result':result,
                 'closed_positions':closed_positions,'cgroup_memory':cgroup_memory,'couchdb_database':database,'verified_attachments':sorted(report['attachments']),
                 'limits':'local isolated execution of frozen plan; authoring/planning HTTP and production deployment not covered'}
             (args.root/'receipt.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt))

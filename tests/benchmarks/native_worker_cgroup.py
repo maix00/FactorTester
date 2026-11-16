@@ -55,9 +55,18 @@ class WorkerCgroupBudget:
             raise ValueError("worker memory acceptance requires a cgroup without swap")
         return cls(maximum_bytes, directory, membership, before)
 
-    def verify_worker(self, pid, *, proc=Path("/proc")) -> None:
-        if _membership(proc / str(pid) / "cgroup") != self.parent_membership:
+    def verify_worker(self, pid, *, parent_pid=None, proc=Path("/proc")) -> None:
+        process = proc / str(pid)
+        if _membership(process / "cgroup") != self.parent_membership:
             raise ValueError("worker is outside the measured memory cgroup")
+        if parent_pid is not None:
+            for line in (process / "status").read_text().splitlines():
+                key, _, value = line.partition(":")
+                if key == "PPid":
+                    if int(value) != parent_pid:
+                        raise ValueError("Job worker is not a child of the monitored Celery worker")
+                    return
+            raise ValueError("Job worker has no observable parent process")
 
     def receipt(self) -> dict:
         after = _snapshot(self.directory)

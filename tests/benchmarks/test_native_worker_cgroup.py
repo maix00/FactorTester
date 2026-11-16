@@ -31,6 +31,11 @@ def test_validates_hard_limit_peak_and_oom_events(tmp_path, monkeypatch):
     swap_limit.write_text("0\n")
     budget = cgroup.WorkerCgroupBudget.start(1024, proc=proc, root=root)
     budget.verify_worker(17, proc=proc)
+    worker_status = proc / "17" / "status"
+    worker_status.write_text("Name:\tcelery\nPPid:\t16\n")
+    budget.verify_worker(17, parent_pid=16, proc=proc)
+    with pytest.raises(ValueError, match="not a child"):
+        budget.verify_worker(17, parent_pid=15, proc=proc)
     (node / "memory.events").write_text("oom 4\noom_kill 2\nmax 5\n")
     (node / "memory.peak").write_text("1024\n")
     assert budget.verify()["events_delta"] == {"oom": 0, "oom_kill": 0, "max": 1}
