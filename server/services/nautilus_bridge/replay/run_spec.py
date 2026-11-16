@@ -466,17 +466,13 @@ def _run_strategy_family_run_spec(
     report_analysis = contract.get("report_analysis") or {}
     selected_outputs = frozenset(run_spec_value.get("output_requests") or ())
     report_outputs = selected_outputs.intersection(NATIVE_REPORT_FILES)
-    legacy_report = (
-        not report_outputs and report_analysis.get("selection") != "explicit"
-        and report_analysis.get("enabled") is True
-    )
     common=dict(inputs=inputs,output_dir=Path(output_dir),max_bars=8,
                 max_total_bars=plan.get('max_input_bars'),
                 execution_plan=execution_plan,session_calendar=plan.get('session_calendar'),
                 execution_inputs=execution_inputs,execution_routes=execution_routes,
                 term_curve_catalogs=term_curve_catalogs,
-                report_format='full' if report_outputs or legacy_report else 'none',
-                report_outputs=report_outputs or None,
+                report_format='full' if report_outputs else 'none',
+                report_outputs=report_outputs,
                 evaluation_split_date=report_analysis.get('evaluation_split_date'))
     adjustment_ratio_overrides = {}
     adjustment_input_metrics = {

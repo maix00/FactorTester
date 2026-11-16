@@ -132,9 +132,10 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
                 for strategy_id in (group_id, threshold_id)
             ],
         )
+        requested_outputs = ["backtest_report", "backtest_fills"] if report_enabled else list(outputs)
         job_spec = {
             "_owner": "alice",
-            "run_spec": {"output_requests": list(outputs), "configuration": {
+            "run_spec": {"output_requests": requested_outputs, "configuration": {
                 "shared": {"factors": [{"ref": factor_ref}]},
                 "analyses": {"backtest": {"execution": {
                     "nautilus_contract": {

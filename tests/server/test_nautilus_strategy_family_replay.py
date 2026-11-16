@@ -1124,7 +1124,7 @@ def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
         factor_ref = "factor:v2:" + ("c" if mode == "incremental" else "d") * 43
         job_spec = {
             "_owner": "alice",
-            "run_spec": {"configuration": {
+            "run_spec": {"output_requests": ["backtest_fills"], "configuration": {
                 "shared": {"factors": [{"ref": factor_ref}]},
                 "analyses": {"backtest": {"execution": {
                     "nautilus_contract": {"settings": _minimal_frozen(

@@ -520,7 +520,12 @@ def test_threshold_run_spec_requires_primary_signal_role(monkeypatch, tmp_path):
         )
 
 
-def test_strategy_family_compiles_run_spec_execution_plan(monkeypatch, tmp_path):
+@pytest.mark.parametrize(("requested", "expected_format"), [
+    (None, "none"), ([], "none"), (["backtest_report"], "full"),
+])
+def test_strategy_family_compiles_run_spec_execution_plan(
+    monkeypatch, tmp_path, requested, expected_format,
+):
     from tests.server.test_nautilus_bridge_config import _minimal_frozen
 
     class Resolver:
@@ -548,6 +553,8 @@ def test_strategy_family_compiles_run_spec_execution_plan(monkeypatch, tmp_path)
             }}},
         }},
     }
+    if requested is not None:
+        job_spec["run_spec"]["output_requests"] = requested
     plan = {
         "strategy": {
             "kind": "threshold", "parameters": {"entry_threshold": 1, "exit_threshold": 0},
@@ -559,7 +566,8 @@ def test_strategy_family_compiles_run_spec_execution_plan(monkeypatch, tmp_path)
     run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
     assert captured["execution_plan"] is not None
     assert captured["evaluation_split_date"] == "2025-04-01"
-    assert captured["report_format"] == "full"
+    assert captured["report_format"] == expected_format
+    assert captured["report_outputs"] == frozenset(requested or ())
 
 
 @pytest.mark.parametrize(("warmup", "expected_start"), [
