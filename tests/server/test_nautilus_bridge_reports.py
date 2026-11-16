@@ -122,6 +122,7 @@ def _stub_visualization(monkeypatch, *, html: str = "<html>native</html>"):
         engine.generate_fills_report().to_csv(fills)
 
     analysis.create_tearsheet = create_tearsheet
+    monkeypatch.setattr(reports, "_write_turnover_report", lambda *_args: None)
     monkeypatch.setattr(reports, "write_order_ledgers", write_order_ledgers)
     monkeypatch.setattr(
         reports, "write_position_ledger",

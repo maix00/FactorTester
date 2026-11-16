@@ -76,6 +76,7 @@ def test_real_small_window_market_replay_and_native_reports(tmp_path, code, mont
     assert result.factor_claim.startswith("none")
     assert (out / "tearsheet.html").stat().st_size > 100
     assert (out / "account.csv").is_file()
+    assert not (out / "turnover.csv").exists()
 
 
 def test_real_t_catalog_reports_native_returns_on_both_sides_of_sample_split(
@@ -127,6 +128,34 @@ def test_real_t_catalog_reports_native_returns_on_both_sides_of_sample_split(
         assert section["statistics"][statistic.name] == expected
     assert receipt["return_segments"]["full"]["observations"] == sum(map(len, observations.values()))
     assert (output / "fills.csv").stat().st_size > 0
+
+
+def test_real_t_turnover_counts_native_fills_and_uses_opening_equity(tmp_path):
+    import csv
+
+    require_nautilus()
+    item = _real_catalog(tmp_path)
+    destination = tmp_path / "turnover-reports"
+    replay = run_small_catalog_replay(
+        (item,), destination, max_input_bars=8, synthetic_order_probe=True,
+    )
+    with (destination / "fills.csv").open(newline="") as stream:
+        fills = list(csv.DictReader(stream))
+    with (destination / "turnover.csv").open(newline="") as stream:
+        day, = csv.DictReader(stream)
+    traded = sum(Decimal(fill["last_qty"]) * Decimal(fill["last_px"]) * 10_000 for fill in fills)
+
+    assert int(day["fills"]) == len(fills) > 0
+    assert day["utc_date"] == "2024-01-02"
+    assert day["currency"] == "CNY"
+    assert Decimal(day["opening_equity"]) == 1_000_000
+    assert Decimal(day["executed_notional"]) == traded
+    assert float(day["turnover"]) == pytest.approx(float(traded / 1_000_000))
+    assert not day["unavailable_reason"]
+    assert replay.reports["turnover"]["accounts"] == [{
+        "account_id": day["account_id"], "fill_days": 1,
+        "observations": 1, "average": float(day["turnover"]),
+    }]
 
 
 def test_synthetic_order_probe_is_labeled_and_never_claims_factor_result(tmp_path, monkeypatch):

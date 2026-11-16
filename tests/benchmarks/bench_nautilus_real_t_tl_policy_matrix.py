@@ -432,6 +432,8 @@ def _open_csv(path: Path):
 def _verify_full_report(directory: Path) -> tuple[dict[str, Path], dict[str, int]]:
     receipt = json.loads((directory / "nautilus_receipt.json").read_text(encoding="utf-8"))
     expected = {"tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv"}
+    if receipt.get("turnover"):
+        expected.add("turnover.csv")
     paths = {}
     for artifact in receipt["artifacts"]:
         name = artifact["name"]
@@ -445,9 +447,18 @@ def _verify_full_report(directory: Path) -> tuple[dict[str, Path], dict[str, int
     if paths.keys() != expected:
         raise AssertionError(f"missing full report artifacts: {expected - paths.keys()}")
     row_counts = {}
-    for name in ("positions.csv", "account.csv"):
+    for name in ("positions.csv", "account.csv", "turnover.csv"):
+        if name not in paths:
+            continue
         with _open_csv(paths[name]) as stream:
             row_counts[name] = sum(1 for _ in csv.DictReader(stream))
+    if "turnover.csv" in paths:
+        with _open_csv(paths["turnover.csv"]) as stream:
+            reported_fills = sum(int(row["fills"]) for row in csv.DictReader(stream))
+        with _open_csv(paths["fills.csv"]) as stream:
+            actual_fills = sum(1 for _ in csv.DictReader(stream))
+        if reported_fills != actual_fills:
+            raise AssertionError("daily turnover fill counts differ from the native fill ledger")
     return paths, row_counts
 
 
@@ -779,7 +790,10 @@ def main() -> None:
                     "report_bytes": _dir_bytes(report_dir),
                     "cached_positions": result["reports"].get("cached_positions"),
                     "order_event_count": result["reports"].get("order_event_count"),
-                    **({"full_report_rows": report_rows} if args.full_report else {}),
+                    **({
+                        "full_report_rows": report_rows,
+                        "turnover": result["reports"].get("turnover"),
+                    } if args.full_report else {}),
                     "process_peak_rss_after_precompute_bytes": (
                         (result["factor_precompute_replay"] or {}).get(
                             "process_peak_rss_bytes"

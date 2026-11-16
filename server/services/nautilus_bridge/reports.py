@@ -56,6 +56,25 @@ def _ordered_execution_orders(cache: Any) -> list[tuple[int, Any]]:
     return order_index
 
 
+def _write_turnover_report(engine: Any, directory: Path, limit: int):
+    from nautilus_trader._libnautilus import backtest_turnover_report
+
+    report = json.loads(backtest_turnover_report(engine))
+    if not report["rows"]:
+        return None
+    with BoundedTextWriter(directory / "turnover.csv", limit, compress_on_limit=True) as output:
+        writer = csv.DictWriter(output, fieldnames=(
+            "account_id", "utc_date", "fills", "currency", "opening_equity",
+            "executed_notional", "turnover", "unavailable_reason",
+        ))
+        writer.writeheader()
+        writer.writerows(report["rows"])
+    return output.path, {
+        "basis": "utc_daily_fill_notional_over_opening_equity",
+        "accounts": report["accounts"],
+    }
+
+
 def export_backtest_reports(
     engine: Any,
     destination: Path,
@@ -114,6 +133,9 @@ def export_backtest_reports(
         with BoundedTextWriter(staging / "account.csv", max_artifact_bytes, compress_on_limit=True) as account:
             write_account_ledger(engine, venue, account)
         files = [html, orders.path, fills.path, positions.path, account.path]
+        turnover = _write_turnover_report(engine, staging, max_artifact_bytes)
+        if turnover is not None:
+            files.append(turnover[0])
 
         if any(not path.is_file() for path in files):
             raise RuntimeError("NautilusTrader did not produce all reports")
@@ -129,6 +151,8 @@ def export_backtest_reports(
             receipt["evaluation_split_date"] = evaluation_split_date
         if return_segments is not None:
             receipt["return_segments"] = return_segments
+        if turnover is not None:
+            receipt["turnover"] = turnover[1]
         receipt_path = staging / "nautilus_receipt.json"
         receipt_path.write_text(
             json.dumps(receipt, ensure_ascii=False, sort_keys=True) + "\n",
