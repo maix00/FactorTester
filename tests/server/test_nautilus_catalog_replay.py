@@ -78,9 +78,24 @@ def test_real_small_window_market_replay_and_native_reports(tmp_path, code, mont
     assert (out / "account.csv").is_file()
 
 
-def test_synthetic_order_probe_is_labeled_and_never_claims_factor_result(tmp_path):
+def test_synthetic_order_probe_is_labeled_and_never_claims_factor_result(tmp_path, monkeypatch):
+    from io import StringIO
+
+    from server.services.nautilus_bridge import reports
+    from server.services.nautilus_bridge.order_ledgers import write_order_ledgers
+
     require_nautilus()
     pytest.importorskip("pyarrow")
+
+    def verify_ledgers(engine, order_sink, fill_sink):
+        orders, fills = StringIO(), StringIO()
+        write_order_ledgers(engine, orders, fills, batch_size=1)
+        assert orders.getvalue() == engine.generate_orders_report().to_csv()
+        assert fills.getvalue() == engine.generate_fills_report().to_csv()
+        order_sink.write(orders.getvalue())
+        fill_sink.write(fills.getvalue())
+
+    monkeypatch.setattr(reports, "write_order_ledgers", verify_ledgers)
     item = _real_catalog(tmp_path)
     result = run_small_catalog_replay(
         (item,), tmp_path / "reports", max_input_bars=8,

@@ -11,13 +11,9 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
+from .order_ledgers import write_order_ledgers
 from .report_files import BoundedTextWriter
 
-_REPORT_METHODS = {
-    "orders.csv": "generate_orders_report",
-    "fills.csv": "generate_fills_report",
-    "positions.csv": "generate_positions_report",
-}
 _EXECUTION_ORDER_FIELDS = (
     "client_order_id", "trader_id", "strategy_id", "instrument_id", "side",
     "type", "quantity", "status", "time_in_force", "is_reduce_only",
@@ -99,14 +95,16 @@ def export_backtest_reports(
         if html.stat().st_size > max_artifact_bytes:
             raise ValueError("Nautilus tearsheet exceeds the per-artifact limit")
 
-        files = [html]
-        for name, method_name in _REPORT_METHODS.items():
-            with BoundedTextWriter(staging / name, max_artifact_bytes, compress_on_limit=True) as sink:
-                getattr(engine, method_name)().to_csv(sink)
-            files.append(sink.path)
-        with BoundedTextWriter(staging / "account.csv", max_artifact_bytes, compress_on_limit=True) as sink:
-            engine.generate_account_report(venue=venue).to_csv(sink)
-        files.append(sink.path)
+        with (
+            BoundedTextWriter(staging / "orders.csv", max_artifact_bytes, compress_on_limit=True) as orders,
+            BoundedTextWriter(staging / "fills.csv", max_artifact_bytes, compress_on_limit=True) as fills,
+        ):
+            write_order_ledgers(engine, orders, fills)
+        with BoundedTextWriter(staging / "positions.csv", max_artifact_bytes, compress_on_limit=True) as positions:
+            engine.generate_positions_report().to_csv(positions)
+        with BoundedTextWriter(staging / "account.csv", max_artifact_bytes, compress_on_limit=True) as account:
+            engine.generate_account_report(venue=venue).to_csv(account)
+        files = [html, orders.path, fills.path, positions.path, account.path]
 
         if any(not path.is_file() for path in files):
             raise RuntimeError("NautilusTrader did not produce all reports")

@@ -117,7 +117,12 @@ def _stub_visualization(monkeypatch, *, html: str = "<html>native</html>"):
         assert isinstance(engine, _Engine)
         Path(output_path).write_text(html, encoding="utf-8")
 
+    def write_order_ledgers(engine, orders, fills):
+        engine.generate_orders_report().to_csv(orders)
+        engine.generate_fills_report().to_csv(fills)
+
     analysis.create_tearsheet = create_tearsheet
+    monkeypatch.setattr(reports, "write_order_ledgers", write_order_ledgers)
     monkeypatch.setitem(sys.modules, "nautilus_trader", types.ModuleType("nautilus_trader"))
     monkeypatch.setitem(sys.modules, "nautilus_trader.analysis", analysis)
     monkeypatch.setattr(reports.metadata, "version", lambda _: NAUTILUS_VERSION)
@@ -160,7 +165,7 @@ def test_full_export_stops_when_compressed_csv_exceeds_limit(tmp_path, monkeypat
     engine = _Engine()
     monkeypatch.setattr(engine, "generate_orders_report",
                         lambda: pd.DataFrame({"status": ["成交"] * 100}))
-    monkeypatch.setattr(engine, "generate_fills_report", lambda: pytest.fail("do not export later reports"))
+    monkeypatch.setattr(engine, "generate_positions_report", lambda: pytest.fail("do not export later reports"))
     output = tmp_path / "nautilus"
     with pytest.raises(ValueError, match=r"orders\.csv\.gz exceeds 64 bytes"):
         reports.export_backtest_reports(engine, output, venue="CFFEX", max_artifact_bytes=64)
@@ -187,6 +192,38 @@ def test_full_export_compresses_large_csv_without_changing_rows(tmp_path, monkey
         "name": compressed.name, "size_bytes": compressed.stat().st_size,
         "sha256": hashlib.sha256(compressed.read_bytes()).hexdigest(),
     }
+
+
+def test_full_order_header_includes_fields_from_later_order_types():
+    from io import StringIO
+    from types import SimpleNamespace
+
+    from server.services.nautilus_bridge.order_ledgers import write_order_ledgers
+
+    class Order:
+        def __init__(self, **row):
+            self.row = row
+
+        def to_dict(self):
+            return dict(self.row)
+
+        def events(self):
+            return []
+
+    data = {
+        "market": Order(client_order_id="market", type="MARKET"),
+        "stop": Order(client_order_id="stop", type="STOP_MARKET", trigger_price="117.2"),
+    }
+    engine = SimpleNamespace(cache=SimpleNamespace(
+        client_order_ids=lambda: list(reversed(data)), order=data.get,
+        orders_total_count=lambda: len(data),
+    ))
+    orders, fills = StringIO(), StringIO()
+    write_order_ledgers(engine, orders, fills, batch_size=1)
+    assert list(csv.DictReader(StringIO(orders.getvalue()))) == [
+        {"client_order_id": "market", "type": "MARKET", "trigger_price": ""},
+        {"client_order_id": "stop", "type": "STOP_MARKET", "trigger_price": "117.2"},
+    ]
 
 
 def test_execution_only_reports_omit_full_history_views_and_keep_native_ledgers(
