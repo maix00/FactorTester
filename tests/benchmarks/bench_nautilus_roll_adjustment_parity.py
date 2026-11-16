@@ -18,7 +18,6 @@ import sys
 import tempfile
 import time
 from dataclasses import replace
-from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -37,7 +36,6 @@ if str(ROOT) not in sys.path:
 from server.services.nautilus_bridge.replay.factor_planning import (
     build_adjustment_ratio_overrides,
 )
-from server.services.nautilus_bridge.catalog_staging import _ns
 from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.replay.factor_planning import (
@@ -47,7 +45,7 @@ from server.services.nautilus_bridge.replay.factor_planning import (
 )
 from server.services.nautilus_bridge.strategy_families import ThresholdState
 from sources.LocalCNFutures import nautilus_catalog as source_catalog
-from tests.server.bench_nautilus_real_roll_route import _request, _timestamp_ns
+from tests.server.bench_nautilus_real_roll_route import _bundle, _request, _timestamp_ns
 from tools.data.types import DataColumn
 from traderesearch_data.nautilus import CatalogStagingRequest
 
@@ -104,26 +102,14 @@ def _diagnostic_execution_plan(strategy_id: str, factor_mode: str):
 
 
 def _request_for(product: str, start: str, end: str, target_root: Path):
-    base = _request(target_root)
-    return replace(
-        base,
-        staging_requests=(
-            CatalogStagingRequest((
-                (
-                "Product/Futures/ContinuousSeries/_products/"
-                    f"{product}.CFE::primary_raw"
-                ),
-            ), role="signal"),
-            CatalogStagingRequest((
-                f"Product/Futures/CNFutures/_products/{product}.CFE",
-            ), role="execution"),
-        ),
-        start_utc=start,
-        end_utc=end,
-        start_ns=_ns(start),
-        end_ns=_ns(end),
-        max_input_bars=256,
+    base = _request(target_root, _bundle(), {
+        "product": product, "start_utc": start, "end_utc": end,
+    })
+    raw_signal = CatalogStagingRequest(
+        (f"Product/Futures/ContinuousSeries/_products/{product}.CFE::primary_raw",),
+        role="signal",
     )
+    return replace(base, staging_requests=(raw_signal, base.staging_requests[1]))
 
 
 def _percentile95(values: list[float]) -> float:
@@ -260,7 +246,6 @@ def _run_case(
             plans=adjustment_plans, data_columns=adjustment_data_columns,
             bound_inputs=tuple({"column_ref": item} for item in native_refs),
             reader=read_local_daily_inputs,
-            start_date=date(2024, 2, 18), end_date=date(2024, 2, 22),
         )
         if (input_metrics["source_reader_calls"] != expected_reader_calls
                 or input_metrics["rust_plan_evaluations"] != expected_rust_evaluations

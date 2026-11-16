@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from contextlib import ExitStack
-from datetime import date, datetime, timezone
 import json
 import os
 from collections import Counter
@@ -121,18 +120,6 @@ def _catalog_set_inputs(catalogs):
                 f"signal receipt route observations differ from typed routes: {product_ref}"
             )
     return inputs, execution_inputs, tuple(route_rows), catalogs
-
-
-def _run_window_date(value: object) -> date:
-    from zoneinfo import ZoneInfo
-
-    text = str(value or "").strip()
-    if not text:
-        raise ValueError("roll adjustment input requires a frozen RunSpec window")
-    parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(ZoneInfo("Asia/Shanghai")).date()
 
 
 def run_strategy_family_run_spec(
@@ -465,8 +452,6 @@ def _run_strategy_family_run_spec(
             data_columns=adjustment_data_columns,
             bound_inputs=binding.get("adjustment_inputs") or (),
             reader=adjustment_reader,
-            start_date=_run_window_date(window.get("start")),
-            end_date=_run_window_date(window.get("end")),
         )
     elif adjustment_data_columns or adjustment_input_plans:
         raise ValueError("frozen adjustment columns require typed signal and source bindings")

@@ -191,7 +191,7 @@ def _manager_reader_for(references, monkeypatch):
             assert path == "/api/execution/market/adjustment-inputs"
             reference, source_ref, values = by_endpoint[self.endpoint]
             assert payload["column_ref"] == reference
-            calls.append((self.endpoint, reference))
+            calls.append((self.endpoint, reference, payload["start_date"], payload["end_date"]))
             rows = [
                 {"contract_uid": uid, "trading_day": day, "value": str(value)}
                 for uid, prices in values.items()
@@ -280,7 +280,6 @@ def test_roll_ratio_aggregates_two_bundle_nodes_and_evaluates_composite_in_alpha
     overrides, metrics = build_adjustment_ratio_overrides(
         signal_refs=(signal,), operators=operators, plans=plans,
         data_columns=data_columns, bound_inputs=bound, reader=reader,
-        start_date=date(2024, 1, 1), end_date=date(2024, 1, 5),
     )
 
     selector = f"{operators[0]['ratio_numerator']}|{operators[0]['ratio_denominator']}"
@@ -289,6 +288,7 @@ def test_roll_ratio_aggregates_two_bundle_nodes_and_evaluates_composite_in_alpha
     assert {item[0] for item in calls} == {
         "https://node-a.internal", "https://node-b.internal",
     }
+    assert {item[2:] for item in calls} == {("2023-11-19", "2024-01-03")}
     assert metrics["source_rows"] == 8
     assert metrics["source_reader_calls"] == 2
     assert metrics["rust_plan_evaluations"] == 1
@@ -338,7 +338,6 @@ def test_shared_physical_adjustment_panels_are_loaded_once_for_series_variants(
     overrides, metrics = build_adjustment_ratio_overrides(
         signal_refs=tuple(signals), operators=operators, plans=(),
         data_columns=data_columns, bound_inputs=bound, reader=reader,
-        start_date=date(2024, 1, 1), end_date=date(2024, 1, 5),
     )
 
     selector = f"{operators[0]['ratio_numerator']}|{operators[0]['ratio_denominator']}"
@@ -552,7 +551,6 @@ def test_roll_input_rejects_duplicate_frozen_bindings_before_source_reads():
             plans=(), data_columns=(manifest,),
             bound_inputs=(binding, {**binding, "source_ref": "bundle-a/source-two"}),
             reader=lambda **_kwargs: pytest.fail("invalid binding must fail before I/O"),
-            start_date=date(2024, 1, 1), end_date=date(2024, 1, 5),
         )
 
 

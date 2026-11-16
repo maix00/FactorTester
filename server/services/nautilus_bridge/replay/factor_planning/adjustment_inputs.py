@@ -160,7 +160,7 @@ def _load_panel(reader, reference, *, contract_uids, start, end, remaining_rows)
     }
 
 
-def _evaluate_plan(definition, contract_uid, asof, panels, native_refs, signal_ref):
+def _evaluate_plan(definition, contract_uid, asof, panels, native_refs, signal_ref, *, history_rows):
     import numpy as np
     from alpha.factor.operators.adjustment import evaluate_adjustment_factor_plan
 
@@ -195,7 +195,6 @@ def _evaluate_plan(definition, contract_uid, asof, panels, native_refs, signal_r
     if not available_days:
         raise ValueError(f"{contract_uid}/{asof}: ratio input plan has no source history")
     ordered_days = sorted(available_days)
-    history_rows = _history_rows(plan)
     selected_days = ordered_days[-history_rows:]
     timestamps = np.asarray([
         int(datetime.combine(day, datetime_time(15, 0), ZoneInfo("Asia/Shanghai")).timestamp() * 1e9)
@@ -240,7 +239,7 @@ def _native_selector_column(role: str, operator: dict) -> str | None:
 
 def build_adjustment_ratio_overrides(
     *, signal_refs, operators, plans, data_columns, bound_inputs,
-    reader, start_date: date, end_date: date,
+    reader,
 ) -> tuple[dict, dict]:
     """Read exact typed columns once and return per-roll transition overrides.
 
@@ -295,6 +294,8 @@ def build_adjustment_ratio_overrides(
                 "adjustment input source ref has duplicate frozen bindings"
             )
         binding_by_ref[key] = item
+    transitions_by_product: dict[str, list[tuple[dict, date]]] = {}
+    history_rows_by_plan: dict[int, int] = {}
     panels_by_product: dict[str, dict[str, dict]] = {}
     native_by_product: dict[str, list[dict]] = {}
     staged_panel_cache: dict[str, dict] = {}
@@ -319,12 +320,13 @@ def build_adjustment_ratio_overrides(
             .read_text(encoding="utf-8"),
         )
         routes = list(receipt.get("route_observations") or ())
-        transitions = [row for row in routes if row.get("pre_contract_uid")]
+        transitions = [(row, _roll_asof_day(row)) for row in routes if row.get("pre_contract_uid")]
         if not transitions:
             continue
+        transitions_by_product[signal_ref.product_ref] = transitions
         route_uids = sorted({
             str(uid)
-            for row in transitions
+            for row, _asof in transitions
             for uid in (row.get("pre_contract_uid"), row.get("contract_uid"))
             if uid
         })
@@ -335,15 +337,17 @@ def build_adjustment_ratio_overrides(
                 {"product_ref": definition.get("product_ref")}, signal_ref,
             )
         ]
-        history_rows = max((
-            _history_rows(definition["plan"])
-            for definition in product_plans
-            if isinstance(definition.get("plan"), dict)
-        ), default=1)
+        history_rows = 1
+        for definition in product_plans:
+            plan = definition.get("plan")
+            if isinstance(plan, dict):
+                if id(plan) not in history_rows_by_plan:
+                    history_rows_by_plan[id(plan)] = _history_rows(plan)
+                history_rows = max(history_rows, history_rows_by_plan[id(plan)])
         history_days = max(45, history_rows * 5 + 30)
-        asof_days = [_roll_asof_day(row) for row in transitions]
-        source_start = min(start_date, min(asof_days)) - timedelta(days=history_days)
-        source_end = max(end_date, max(asof_days))
+        asof_days = [asof for _row, asof in transitions]
+        source_start = min(asof_days) - timedelta(days=history_days)
+        source_end = max(asof_days)
         panels = {}
         for key, reference in matching_direct.items():
             bound = binding_by_ref.get(key)
@@ -410,14 +414,7 @@ def build_adjustment_ratio_overrides(
             for reference in direct_refs.values()
         ):
             raise ValueError("roll adjustment source history was not staged")
-        receipt = json.loads(
-            (signal_ref.catalog_dir / "factor_tester_signal_catalog_receipt.json")
-            .read_text(encoding="utf-8"),
-        )
-        for route in receipt.get("route_observations") or ():
-            if not route.get("pre_contract_uid"):
-                continue
-            asof_day = _roll_asof_day(route)
+        for route, asof_day in transitions_by_product.get(signal_ref.product_ref, ()):
             old_uid = str(route["pre_contract_uid"])
             new_uid = str(route["contract_uid"])
             route_prices = route.get("adjustment_inputs") or {}
@@ -458,7 +455,7 @@ def build_adjustment_ratio_overrides(
                         if value is None:
                             value = _evaluate_plan(
                                 definition, uid, asof_day, panels, native_refs,
-                                signal_ref,
+                                signal_ref, history_rows=history_rows_by_plan[id(plan)],
                             )
                             evaluation_cache[plan_key] = value
                             rust_evaluations += 1
