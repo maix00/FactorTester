@@ -618,6 +618,9 @@ def test_bridge_factor_modes_consume_nautilus_adjusted_continuous_bars(
         item for item in receipt["route_observations"]
         if item["contract_uid"] == uid_new
     )
+    assert new_route["trading_day"] == next(
+        bar.trading_day.isoformat() for bar in signal_bars if bar.contract_uid == uid_new
+    )
     assert new_route["pre_contract_uid"] == uid_old
     assert new_route["post_contract_uid"] == uid_new
     assert new_route["pre_instrument_id"] == "T2403.CFFEX"

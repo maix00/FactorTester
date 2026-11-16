@@ -64,6 +64,16 @@ def _previous_value(panel: dict, contract_uid: str, asof: date) -> str:
     return values[days[index]]
 
 
+def _roll_asof_day(route: dict) -> date:
+    event_day = datetime.fromtimestamp(
+        int(route["effective_at_ns"]) / 1_000_000_000, ZoneInfo("Asia/Shanghai"),
+    ).date()
+    # Older staged receipts only carried the event clock. A new receipt binds
+    # the trading-day label of the first Bar, including night sessions.
+    trading_day = date.fromisoformat(route["trading_day"]) if "trading_day" in route else event_day
+    return min(event_day, trading_day - timedelta(days=1))
+
+
 def _history_rows(plan: dict) -> int:
     if (not isinstance(plan, dict) or not isinstance(plan.get("nodes"), list)
             or not isinstance(plan.get("outputs"), list)
@@ -331,15 +341,9 @@ def build_adjustment_ratio_overrides(
             if isinstance(definition.get("plan"), dict)
         ), default=1)
         history_days = max(45, history_rows * 5 + 30)
-        event_days = [
-            datetime.fromtimestamp(
-                int(row["effective_at_ns"]) / 1_000_000_000,
-                ZoneInfo("Asia/Shanghai"),
-            ).date()
-            for row in transitions
-        ]
-        source_start = min(start_date, min(event_days)) - timedelta(days=history_days)
-        source_end = max(end_date, max(event_days))
+        asof_days = [_roll_asof_day(row) for row in transitions]
+        source_start = min(start_date, min(asof_days)) - timedelta(days=history_days)
+        source_end = max(end_date, max(asof_days))
         panels = {}
         for key, reference in matching_direct.items():
             bound = binding_by_ref.get(key)
@@ -413,11 +417,7 @@ def build_adjustment_ratio_overrides(
         for route in receipt.get("route_observations") or ():
             if not route.get("pre_contract_uid"):
                 continue
-            event_day = datetime.fromtimestamp(
-                int(route["effective_at_ns"]) / 1_000_000_000,
-                ZoneInfo("Asia/Shanghai"),
-            ).date()
-            asof_day = event_day - timedelta(days=1)
+            asof_day = _roll_asof_day(route)
             old_uid = str(route["pre_contract_uid"])
             new_uid = str(route["contract_uid"])
             route_prices = route.get("adjustment_inputs") or {}

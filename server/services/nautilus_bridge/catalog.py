@@ -657,6 +657,7 @@ def stage_signal_minute_catalog_group(
                     ).encode("utf-8")
                     route = {
                         "contract_uid": bar.contract_uid,
+                        "trading_day": bar.trading_day.isoformat(),
                         "instrument_id": _signal_source_instrument_id(
                             bar.contract_uid, bar.instrument_code,
                         ),

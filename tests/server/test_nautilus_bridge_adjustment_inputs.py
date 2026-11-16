@@ -25,6 +25,7 @@ from server.services.nautilus_bridge.replay.factor_planning.adjustment_inputs im
     _history_rows,
     _load_panel,
     _matches_signal_product,
+    _roll_asof_day,
 )
 from tools.data.types import DataColumn, DataColumnRef
 
@@ -34,6 +35,12 @@ SOURCE_PRODUCT = "Product/Futures/CNFutures/_products/T.CFE"
 OLD = "CFFEX|F|T|2403"
 NEW = "CFFEX|F|T|2406"
 ROLL_NS = int(datetime(2024, 1, 4, 7, tzinfo=UTC).timestamp() * 1e9)
+
+
+def test_night_roll_cannot_read_dates_beyond_the_event_even_across_a_weekend():
+    effective_ns = int(datetime(2024, 1, 5, 13, tzinfo=UTC).timestamp() * 1e9)
+    route = {"effective_at_ns": effective_ns, "trading_day": "2024-01-08"}
+    assert _roll_asof_day(route) == date(2024, 1, 5)
 
 
 def test_adjustment_history_uses_alpha_plan_warmup_for_daily_inputs():
@@ -222,8 +229,9 @@ def _manager_reader_for(references, monkeypatch):
     ), reader, calls, bindings
 
 
+@pytest.mark.parametrize("night_session", [False, True])
 def test_roll_ratio_aggregates_two_bundle_nodes_and_evaluates_composite_in_alpha_rust(
-    tmp_path: Path, monkeypatch,
+    tmp_path: Path, monkeypatch, night_session,
 ):
     numerator = _ref(bundle="BundleA", node="node-a", install="install-a")
     denominator = _ref(bundle="BundleB", node="node-b", install="install-b")
@@ -249,13 +257,18 @@ def test_roll_ratio_aggregates_two_bundle_nodes_and_evaluates_composite_in_alpha
         json.dumps(denominator.manifest(), sort_keys=True),
     }
 
+    effective_ns = (
+        int(datetime(2024, 1, 3, 13, tzinfo=UTC).timestamp() * 1e9)
+        if night_session else ROLL_NS
+    )
     receipt_dir = tmp_path / "signal"
     receipt_dir.mkdir()
     (receipt_dir / "factor_tester_signal_catalog_receipt.json").write_text(
         json.dumps({
             "route_observations": [{
                 "pre_contract_uid": OLD, "contract_uid": NEW,
-                "effective_at_ns": ROLL_NS,
+                "effective_at_ns": effective_ns,
+                **({"trading_day": "2024-01-04"} if night_session else {}),
             }],
         }),
         encoding="utf-8",
@@ -272,7 +285,7 @@ def test_roll_ratio_aggregates_two_bundle_nodes_and_evaluates_composite_in_alpha
 
     selector = f"{operators[0]['ratio_numerator']}|{operators[0]['ratio_denominator']}"
     assert len(overrides[PRODUCT]) == 1  # inputs are frozen once per observed roll
-    assert overrides[PRODUCT][(NEW, ROLL_NS, selector)] == ("200.0", "50")
+    assert overrides[PRODUCT][(NEW, effective_ns, selector)] == ("200.0", "50")
     assert {item[0] for item in calls} == {
         "https://node-a.internal", "https://node-b.internal",
     }
