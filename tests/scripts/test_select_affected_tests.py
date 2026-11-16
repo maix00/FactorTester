@@ -34,6 +34,15 @@ def test_job_configuration_restore_selects_its_focused_contract_tests():
     assert "tests/server/test_job_configuration_restore.py" in targets
 
 
+def test_worker_app_changes_select_celery_dispatch_contract():
+    assert selector.select({"server/jobs/dispatch/worker_app.py"}) == (
+        "SCOPED", ["tests/server/test_job_dispatch_celery.py"],
+    )
+    assert selector.select({"deploy/docker/execution-node/compose.yaml"}) == (
+        "SCOPED", ["tests/scripts/test_public_container_deployment.py"],
+    )
+
+
 def _git(repo: Path, *args: str) -> str:
     return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
 

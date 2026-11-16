@@ -285,10 +285,16 @@ EXACT_PATH_TESTS = {
     "server/jobs/dispatch/celery_app.py": (
         "tests/server/test_job_dispatch_celery.py",
     ),
+    "server/jobs/dispatch/worker_app.py": (
+        "tests/server/test_job_dispatch_celery.py",
+    ),
     "deploy/docker/factortester-public/compose.yaml": (
         "tests/scripts/test_public_container_deployment.py",
     ),
     "deploy/docker/factortester-public/public.env.example": (
+        "tests/scripts/test_public_container_deployment.py",
+    ),
+    "deploy/docker/execution-node/compose.yaml": (
         "tests/scripts/test_public_container_deployment.py",
     ),
     "server/services/nautilus_bridge/historical_fees.py": (

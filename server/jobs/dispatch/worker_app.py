@@ -9,6 +9,8 @@ import socket
 import threading
 import uuid
 
+from celery.signals import worker_ready
+
 from .celery_app import create_app, repository_from_env
 
 
@@ -48,9 +50,32 @@ def heartbeat_target_once(
     return True
 
 
-def _start_target_heartbeat() -> None:
-    if not heartbeat_target_once():
-        return
+_HEARTBEAT_SIGNAL_UID = "traderesearch.worker_app.target_heartbeat"
+_heartbeat_lock = threading.Lock()
+_heartbeat_started = False
+
+
+def _target_heartbeat_configured() -> bool:
+    if os.environ.get("TR_MANAGER_ENDPOINT"):
+        return True
+    deployment = branding.env("DEPLOYMENT_ID", "").strip()
+    raw_port = branding.env("SERVICE_PORT", "").strip()
+    return bool(deployment and raw_port and branding.env("JOB_DB", "").strip())
+
+
+def _start_target_heartbeat(sender=None, **_kwargs) -> None:
+    """Start target liveness after Celery has finished starting its pool.
+
+    The heartbeat owns a background thread. Starting it during module import
+    would leave a dead thread state in a prefork child, so defer it until the
+    parent worker reports ready.
+    """
+    global _heartbeat_started
+    with _heartbeat_lock:
+        if _heartbeat_started or not _target_heartbeat_configured():
+            return
+        _heartbeat_started = True
+
     interval = max(5.0, float(os.environ.get("FACTORTESTER_TARGET_HEARTBEAT_SECONDS", "20")))
 
     def loop() -> None:
@@ -61,7 +86,21 @@ def _start_target_heartbeat() -> None:
                 pass
             threading.Event().wait(interval)
 
-    threading.Thread(target=loop, name="job-target-heartbeat", daemon=True).start()
+    thread = threading.Thread(target=loop, name="job-target-heartbeat", daemon=True)
+    try:
+        thread.start()
+    except Exception:
+        with _heartbeat_lock:
+            _heartbeat_started = False
+        raise
 
 
-_start_target_heartbeat()
+# Make test reloads and development reloads replace the callback instead of
+# accumulating receivers. `worker_ready` runs in the Celery parent after the
+# configured pool has started, which is safe for the heartbeat thread.
+worker_ready.disconnect(dispatch_uid=_HEARTBEAT_SIGNAL_UID)
+worker_ready.connect(
+    _start_target_heartbeat,
+    weak=False,
+    dispatch_uid=_HEARTBEAT_SIGNAL_UID,
+)

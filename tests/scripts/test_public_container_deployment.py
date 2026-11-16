@@ -14,10 +14,31 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 DEPLOYMENT = ROOT / "deploy" / "docker" / "factortester-public"
+EXECUTION_NODE_DEPLOYMENT = ROOT / "deploy" / "docker" / "execution-node"
 
 
 def _compose() -> dict:
     return yaml.safe_load((DEPLOYMENT / "compose.yaml").read_text(encoding="utf-8"))
+
+
+def _execution_node_compose() -> dict:
+    return yaml.safe_load(
+        (EXECUTION_NODE_DEPLOYMENT / "compose.yaml").read_text(encoding="utf-8")
+    )
+
+
+def test_execution_node_worker_uses_single_recyclable_child_with_hard_limit() -> None:
+    worker = _execution_node_compose()["services"]["worker"]
+
+    assert worker["command"] == [
+        "python", "-m", "server.jobs.dispatch.node_cli", "worker",
+        "--pool=prefork", "--concurrency=1", "--prefetch-multiplier=1",
+        "--loglevel=INFO",
+    ]
+    assert worker["mem_limit"] == "${TR_WORKER_MEMORY:-2g}"
+    assert worker["environment"]["GTHT_JOB_WORKER_RECYCLE_PEAK_RSS_BYTES"] == (
+        "${TR_WORKER_RECYCLE_PEAK_RSS_BYTES:-1073741824}"
+    )
 
 
 def _published_container_ports(service: dict) -> set[int]:

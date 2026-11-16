@@ -156,6 +156,47 @@ def test_worker_app_registers_target_heartbeat(monkeypatch, tmp_path):
     assert JobRepository(tmp_path / "jobs.db").worker_target_online("local-docker", 8001)
 
 
+def test_worker_ready_starts_heartbeat_thread_once_after_pool_start(monkeypatch):
+    pytest.importorskip("celery")
+    import importlib
+
+    from celery.signals import worker_ready
+    from server.jobs.dispatch import worker_app
+
+    monkeypatch.setenv("FACTORTESTER_BROKER_URL", "memory://")
+    worker_app = importlib.reload(worker_app)
+    monkeypatch.setattr(worker_app, "_heartbeat_started", False)
+    monkeypatch.setenv("TR_MANAGER_ENDPOINT", "https://manager.example")
+    calls = []
+    monkeypatch.setattr(worker_app, "heartbeat_target_once", lambda: calls.append("beat"))
+
+    class ThreadStub:
+        created = []
+
+        def __init__(self, *, target, name, daemon):
+            self.target = target
+            self.name = name
+            self.daemon = daemon
+            self.started = False
+            self.created.append(self)
+
+        def start(self):
+            self.started = True
+
+    monkeypatch.setattr(worker_app.threading, "Thread", ThreadStub)
+
+    assert ThreadStub.created == []
+    assert calls == []
+    worker_ready.send(sender=object())
+    assert len(ThreadStub.created) == 1
+    assert ThreadStub.created[0].started is True
+    assert ThreadStub.created[0].daemon is True
+    assert calls == []  # The first network registration runs in the thread.
+
+    worker_ready.send(sender=object())
+    assert len(ThreadStub.created) == 1
+
+
 def test_remote_node_uses_target_queue_without_broker_remote_control(monkeypatch):
     from dataclasses import asdict
     from types import SimpleNamespace
