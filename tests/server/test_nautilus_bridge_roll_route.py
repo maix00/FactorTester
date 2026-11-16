@@ -829,6 +829,8 @@ def test_two_sources_share_one_identical_physical_tape(tmp_path, factor_mode):
 
     from itertools import islice
 
+    from traderesearch_data.nautilus import CatalogMemberRef, CatalogSet
+
     from tests.server.strategy_replay_support import sizing_execution_plan
     from tests.server.test_nautilus_catalog_replay import ROOT, _real_catalog
 
@@ -839,8 +841,9 @@ def test_two_sources_share_one_identical_physical_tape(tmp_path, factor_mode):
     source = ROOT / "data_mink_product/CFFEX_F_T_2403.parquet"
     bars = list(islice(iter_minute_bars(source, batch_size=8), 8))
     inputs, routes, strategies, execution_inputs = {}, [], [], {}
+    physical_refs = []
     for index, physical_dir in enumerate((physical.catalog_dir, second_dir)):
-        signal_ref = f"bundle-{index}/T"
+        signal_ref = f"node-{index}/T"
         signal_path = tmp_path / f"signal-{index}"
         stage_signal_minute_catalog(
             source, signal_path, signal_product_ref=signal_ref,
@@ -852,13 +855,30 @@ def test_two_sources_share_one_identical_physical_tape(tmp_path, factor_mode):
             max_bars=8,
         )
         inputs[signal_ref] = SignalReplayInput(signal_path, signal_ref)
-        execution_inputs[str(physical_dir)] = ReplayInput(physical_dir, physical.expected_contract_uid)
+        physical_receipt_path = physical_dir / "factor_tester_catalog_receipt.json"
+        physical_receipt = json.loads(physical_receipt_path.read_text())
+        source_identity = {
+            "bundle_id": "Local", "member_id": "ContractsMIN1",
+            "source_manager_id": "manager", "source_node_id": f"node-{index}",
+            "source_installation_ref": f"installation-{index}",
+        }
+        physical_receipt_path.write_text(json.dumps({**physical_receipt, **source_identity}))
+        frozen_ref = CatalogMemberRef(
+            authority="Local", product_ref=signal_ref, source_product_ref="T.CFE",
+            contract_uid=physical.expected_contract_uid, catalog_dir=physical_dir,
+            bar_type=physical_receipt["bar_type"], source_revision=physical_receipt["source_sha256"],
+            **source_identity,
+        )
+        physical_refs.append(frozen_ref)
+        execution_inputs[str(physical_dir)] = ReplayInput(
+            physical_dir, physical.expected_contract_uid, frozen_ref=frozen_ref,
+        )
         routes.append({
             "product_ref": signal_ref, "execution_catalog_key": str(physical_dir),
             "effective_at_ns": bars[0].clock.interval_open_ns,
             "observed_at_ns": bars[0].clock.available_at_ns + 1,
             "mapping_ref": f"mapping-{index}",
-            "identity": {"execution_bundle_id": f"bundle-{index}"},
+            "identity": {"execution_node_id": frozen_ref.source_node_id},
         })
         strategies.append({
             "strategy_id": f"Threshold-{index}", "products": [signal_ref],
@@ -866,6 +886,7 @@ def test_two_sources_share_one_identical_physical_tape(tmp_path, factor_mode):
             "factor_refs": {"signal": "factor:v2:" + "a" * 43},
             "family": ThresholdState(entry=1, exit=0, side_mode="long_only"),
         })
+    assert CatalogSet(tuple(physical_refs)).refs == tuple(physical_refs)
     plan = sizing_execution_plan(
         10_000_000, ("Threshold-0", "Threshold-1"), factor_mode=factor_mode,
     )
@@ -877,8 +898,8 @@ def test_two_sources_share_one_identical_physical_tape(tmp_path, factor_mode):
     result = run_strategy_families_replay(**options)
     assert result["bars"] == 24
     assert result["orders"] >= 2
-    assert {row["execution_bundle_id"] for row in result["execution_route_provenance"]} == {
-        "bundle-0", "bundle-1",
+    assert {row["execution_node_id"] for row in result["execution_route_provenance"]} == {
+        "node-0", "node-1",
     }
 
     receipt_path = second_dir / "factor_tester_catalog_receipt.json"

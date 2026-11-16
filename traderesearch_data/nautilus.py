@@ -376,6 +376,8 @@ class CatalogSet:
         for item in self.refs:
             identity = (
                 item.authority, item.bundle_id, item.member_id,
+                item.bundle_version, item.bundle_fingerprint,
+                item.source_manager_id, item.source_node_id, item.source_installation_ref,
                 item.source_product_ref, item.contract_uid, item.bar_type,
             )
             if identity in identities:
@@ -390,6 +392,8 @@ class CatalogSet:
         for item in self.signal_refs:
             identity = (
                 item.authority, item.bundle_id, item.member_id,
+                item.bundle_version, item.bundle_fingerprint,
+                item.source_manager_id, item.source_node_id, item.source_installation_ref,
                 item.series_ref, item.source_product_ref,
                 item.instrument_id, item.bar_type,
             )
