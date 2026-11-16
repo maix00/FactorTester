@@ -1,5 +1,6 @@
 """Standalone Tiger connector for TradeResearch's device protocol."""
 import argparse
+from decimal import Decimal
 import hmac
 import json
 import logging
@@ -7,6 +8,44 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from adapter import _client, _rows, _safe_error_code, perform
+from paper_ledger import PaperLedger, PaperOrderError
+
+
+class TigerPaperBroker:
+    def __init__(self, config):
+        if not config.is_paper:
+            raise PaperOrderError("paper_account_required")
+        from tigeropen.trade.trade_client import TradeClient
+
+        self.account = config.account
+        self.client = TradeClient(config)
+
+    def prepare(self, intent):
+        from tigeropen.common.util.contract_utils import stock_contract
+
+        return self.client.create_order(
+            account=self.account, contract=stock_contract(intent["instrument"], "USD"),
+            action=intent["side"], order_type="LMT", quantity=intent["quantity"],
+            limit_price=float(Decimal(intent["limit_price"])), time_in_force="DAY",
+            outside_rth=False,
+        )
+
+    def submit(self, order):
+        if order.account != self.account:
+            raise PaperOrderError("paper_account_required")
+        return self.client.place_order(order)
+
+    def lookup(self, number):
+        order = self.client.get_order(account=self.account, order_id=number)
+        if order is not None and order.account != self.account:
+            raise PaperOrderError("paper_account_required")
+        return order
+
+    def cancel(self, number):
+        order = self.lookup(number)
+        if order is None or not order.id:
+            raise PaperOrderError("paper_order_unknown")
+        self.client.cancel_order(account=self.account, id=order.id)
 
 
 def read_account(config, client, operation, parameters):
@@ -25,7 +64,25 @@ def read_account(config, client, operation, parameters):
     positions = trade.get_positions(account=config.account)
     if orders is None or positions is None:
         raise ValueError("account_unavailable")
-    return {"orders_sample": len(orders), "stock_positions": len(positions)}
+    if any(item.account != config.account for item in [*orders, *positions]):
+        raise ValueError("account_mismatch")
+    result = {"orders_sample": len(orders), "stock_positions": len(positions)}
+    if operation == "account_reconcile":
+        checked = missing = changed = 0
+        for order in orders[:3]:
+            if not order.id:
+                missing += 1
+                continue
+            detail = trade.get_order(account=config.account, id=order.id)
+            if detail is None:
+                missing += 1
+                continue
+            if detail.account != config.account or detail.id != order.id:
+                raise ValueError("account_mismatch")
+            checked += 1
+            changed += (order.status, order.filled) != (detail.status, detail.filled)
+        result.update(orders_checked=checked, missing_details=missing, changed_since_listing=changed)
+    return result
 
 
 def main():
@@ -34,6 +91,7 @@ def main():
     parser.add_argument("--paper-config", type=Path, required=True)
     parser.add_argument("--live-config", type=Path, required=True)
     parser.add_argument("--token-file", type=Path, required=True)
+    parser.add_argument("--paper-ledger", type=Path, help="private SQLite file; enables paper order operations")
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
         parser.error("port must be in 1024..65535")
@@ -45,6 +103,7 @@ def main():
     if not 32 <= len(token) <= 256 or not token.isascii():
         parser.error("token must be 32–256 ASCII characters")
     configs = {"paper": args.paper_config, "live": args.live_config}
+    ledger = PaperLedger(args.paper_ledger) if args.paper_ledger else None
     logging.disable(logging.CRITICAL)
 
     class Handler(BaseHTTPRequestHandler):
@@ -68,7 +127,11 @@ def main():
                     return
                 mode = message.get("mode")
                 operation = message.get("operation")
-                if mode not in configs or operation not in {"probe", "quote", "account_snapshot"}:
+                paper_operations = {"paper_submit", "paper_order", "paper_cancel"}
+                paper_operation = operation in paper_operations
+                if mode not in configs or (
+                    paper_operation and (mode != "paper" or ledger is None)
+                ) or operation not in ({"probe", "quote", "account_snapshot", "account_reconcile"} | paper_operations):
                     self.send_error(400)
                     return
                 import hashlib
@@ -85,7 +148,16 @@ def main():
                     response = {"mode": mode, "connection": result["connection"]}
                 else:
                     config, client = _client(req)
-                    response = {"mode": mode, **read_account(config, client, operation, message)}
+                    if paper_operation:
+                        broker = TigerPaperBroker(config)
+                        account = ledger.account_key(broker.account)
+                        action = {"paper_submit": ledger.submit, "paper_order": ledger.refresh,
+                                  "paper_cancel": ledger.cancel}[operation]
+                        response = {"mode": mode, **action(account, message, broker)}
+                    else:
+                        response = {"mode": mode, **read_account(config, client, operation, message)}
+            except PaperOrderError as error:
+                response = {"mode": locals().get("mode"), "status": "error", "code": str(error)}
             except Exception as error:
                 response = {"mode": locals().get("mode"), "connection": "failed", "code": _safe_error_code(error)}
             encoded = json.dumps(response, allow_nan=False).encode()

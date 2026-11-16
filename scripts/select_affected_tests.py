@@ -1022,6 +1022,7 @@ _NAUTILUS_FACTOR_PLANNING_TESTS = (
 )
 DEVICE_CONNECTOR_TESTS = (
     "tests/cli/test_tiger_data_source_probe.py",
+    "tests/cli/test_tiger_paper_ledger.py",
     "tests/scripts/test_client_broker_accounts_browser.py",
 )
 for _path in (

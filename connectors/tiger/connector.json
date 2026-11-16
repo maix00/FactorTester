@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "id": "external.tiger",
+  "id": "external.tiger.v2",
   "name": "Tiger Brokers",
   "bundle_id": "TigerOpenAPI",
-  "bundle_version": "1",
+  "bundle_version": "2",
   "port": 18731,
   "account_modes": ["paper", "live"],
-  "operations": ["quote", "account_snapshot"],
+  "operations": ["quote", "account_snapshot", "account_reconcile", "paper_submit", "paper_order", "paper_cancel"],
   "credential_fields": [{"id": "token", "label": "Connector token", "secret": true}],
   "members": [
     {
