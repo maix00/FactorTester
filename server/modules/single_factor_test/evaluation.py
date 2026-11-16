@@ -424,6 +424,11 @@ class FactorEvaluation:
             ("OPEN_ADJUSTED", "HIGH_ADJUSTED", "LOW_ADJUSTED", "CLOSE_ADJUSTED", "VOLUME")
             if adjusted else ("OPEN", "HIGH", "LOW", "CLOSE", "VOLUME")
         )
+        if adjusted and any(column not in frame.columns for column in columns[:4]):
+            return {
+                "product": name, "bars": [],
+                "reason": reason or "数据源未提供复权行情或复权系数",
+            }
         interest = open_interest_column(getattr(frame, "columns", []))
         is_daily = bool(getattr(frequency, "is_day_multiple", lambda: False)())
         # Two resolutions: the whole range thinned to LIMIT bars (so the K线 panel
