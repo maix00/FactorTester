@@ -13,7 +13,6 @@ import pandas as pd
 
 from tools.factors.tester_calc.single_factor_test.portfolio_metrics import (
     compute_return_metrics,
-    infer_periods_per_year,
 )
 
 from server.jobs.identities import strategy_configuration_id
@@ -25,83 +24,6 @@ def _safe_float(value: Any) -> float | None:
     except (TypeError, ValueError):
         return None
     return None if math.isnan(result) or math.isinf(result) else result
-
-
-def _infer_periods_per_year(index_like: Any) -> float:
-    return infer_periods_per_year(index_like)
-
-
-def _compute_return_metrics(
-    returns: np.ndarray,
-    *,
-    index_like: Any = None,
-    avg_turnover: Any = None,
-) -> dict[str, Any]:
-    return compute_return_metrics(
-        returns, index_like=index_like, avg_turnover=avg_turnover,
-    )
-
-
-def _event_notional_turnover(portfolio: dict[str, Any]) -> dict[str, Any]:
-    """Compute turnover from retained per-event notional snapshots.
-
-    This is intentionally separate from the vectorized target-weight proxy.
-    The denominator is the event-time equity and the numerator is the absolute
-    change in signed product notionals, so price drift is part of this event
-    snapshot measure.  It is not claimed to be fill-only turnover.
-    """
-    notionals = portfolio.get("notional_curve") or {}
-    equities = portfolio.get("equity_curve") or {}
-    if not isinstance(notionals, dict) or not isinstance(equities, dict):
-        return {"average": None, "observations": 0, "source": "unavailable"}
-    timestamps = sorted(
-        set(notionals) & set(equities),
-        key=lambda value: pd.Timestamp(value),
-    )
-    if not timestamps:
-        return {"average": None, "observations": 0, "source": "unavailable"}
-    previous: dict[str, float] = {}
-    observations: list[float] = []
-    for timestamp in timestamps:
-        try:
-            equity = float(equities[timestamp])
-        except (TypeError, ValueError):
-            continue
-        if not math.isfinite(equity) or abs(equity) <= 1e-12:
-            continue
-        current: dict[str, float] = {}
-        row = notionals.get(timestamp) or {}
-        if isinstance(row, dict):
-            for product, notional in row.items():
-                try:
-                    value = float(notional) / equity
-                except (TypeError, ValueError):
-                    continue
-                if math.isfinite(value):
-                    current[str(product)] = value
-        keys = set(previous) | set(current)
-        observations.append(sum(abs(current.get(key, 0.0) - previous.get(key, 0.0)) for key in keys))
-        previous = current
-    return {
-        "average": float(sum(observations) / len(observations)) if observations else None,
-        "observations": len(observations),
-        "source": "event_notional_curve" if observations else "unavailable",
-    }
-
-
-def _portfolio_turnover(portfolio: dict[str, Any]) -> dict[str, Any]:
-    """Prefer native fill audit; retain snapshot fallback for other engines."""
-    fill = portfolio.get("fill_turnover")
-    if isinstance(fill, dict) and fill.get("source") == "fill_audit":
-        return {
-            "average": fill.get("average"),
-            "observations": int(fill.get("observations") or 0),
-            "source": "fill_audit",
-        }
-    snapshot = _event_notional_turnover(portfolio)
-    if snapshot.get("source") != "unavailable":
-        return snapshot
-    return {"average": None, "observations": 0, "source": "unavailable"}
 
 
 def _trace_checksum(trace: Any) -> str | None:
@@ -230,7 +152,6 @@ def serialize_event_execution(
         )
         strategy_target_trace = target_trace.get(strategy_id, {})
         execution_trace = portfolio.get("execution_trace") or {}
-        turnover = _portfolio_turnover(portfolio)
         comparison_strategies.append({
             "strategy_id": strategy_id,
             "strategy_configuration_id": configuration_id,
@@ -248,8 +169,6 @@ def serialize_event_execution(
                 else None
             ),
             "snapshot_points": int(len(portfolio.get("position_curve") or {})),
-            "turnover_observations": int(turnover["observations"]),
-            "turnover_source": turnover["source"],
         })
         module_outputs: dict[str, Any] = {}
         if registry is not None:
@@ -259,10 +178,7 @@ def serialize_event_execution(
                 settings=settings,
             )
         groups.append({
-            # Canonical result identity.  `group_id` remains only as the
-            # transport selector required by existing group-detail routes;
-            # `key` and `name` are not strategy fields and are intentionally
-            # not emitted by this new writer.
+            # Retained historical result consumers use group_id as a selector.
             "strategy_id": strategy_id,
             "strategy_configuration_id": configuration_id,
             "display_name": display_name,
@@ -283,14 +199,6 @@ def serialize_event_execution(
             "target_trace_available": bool(strategy_target_trace),
             "strategy_diagnostics": diagnostics.get(strategy_id, {}),
             "snapshot_available": bool(portfolio.get("position_curve")),
-            "turnover_semantics": (
-                "fill_notional_over_equity; actual filled quantity × fill price × "
-                "multiplier, aggregated by fill timestamp"
-                if turnover["source"] == "fill_audit"
-                else "event_notional_weight_change; includes mark-to-market price drift; not fill-only"
-            ),
-            "turnover_observations": int(turnover["observations"]),
-            "turnover_source": turnover["source"],
             "is_ls": bool(owner.get("is_ls")),
             "ls_info": (
                 {"type": "long_short", "strategy_id": strategy_id}
@@ -299,10 +207,9 @@ def serialize_event_execution(
             ),
             **module_outputs,
         })
-        metrics[metrics_key] = _compute_return_metrics(
+        metrics[metrics_key] = compute_return_metrics(
             returns.to_numpy(),
             index_like=index,
-            avg_turnover=turnover["average"],
         )
     initial_values = [
         float(value.get("initial_value") or 0.0)
