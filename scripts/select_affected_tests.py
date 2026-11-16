@@ -528,6 +528,7 @@ EXACT_PATH_TESTS = {
     ),
     "tests/server/test_couchdb_reports.py": ("tests/server/test_couchdb_reports.py",),
     "tests/server/test_verify_job_reports.py": ("tests/server/test_verify_job_reports.py",),
+    "scripts/migrations/verify_job_reports_couchdb.py": ("tests/server/test_verify_job_reports.py",),
     "server/data_io/protocol.py": ("tests/server/test_data_io_socket.py",),
     "server/data_io/service.py": (
         "tests/server/test_data_io_socket.py",
