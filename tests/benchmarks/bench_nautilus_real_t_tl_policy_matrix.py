@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import json
 import math
+import multiprocessing
 import os
 import platform
 import resource
@@ -24,6 +25,7 @@ import statistics
 import sys
 import tempfile
 import time
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -53,7 +55,7 @@ from tests.server.strategy_policy_oracles import (
 )
 from tools.factors.adapters.alpha.columns import CLOSE_RAW
 from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
-from traderesearch_data.nautilus import CatalogLoadRequest, CatalogStagingRequest
+from traderesearch_data.nautilus import CatalogLoadRequest, CatalogSet, CatalogStagingRequest
 
 START_UTC = "2024-01-01T00:00:00Z"
 END_UTC = "2026-05-28T00:00:00Z"
@@ -458,6 +460,15 @@ def _runtime_info() -> dict[str, object]:
     }
 
 
+def _stage_catalogs(root: Path, start_utc: str, end_utc: str):
+    started = time.perf_counter()
+    catalogs = source_catalog.stage_catalogs(_request(root, start_utc=start_utc, end_utc=end_utc))
+    if not isinstance(catalogs, CatalogSet):
+        raise TypeError("T/TL staging must return a typed catalog set")
+    refs = (catalogs.refs, catalogs.signal_refs, catalogs.execution_routes)
+    return refs, time.perf_counter() - started, _peak_rss_bytes()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit-cases", type=int, default=61)
@@ -472,6 +483,10 @@ def main() -> None:
     parser.add_argument("--query-memory-mib", type=int, default=256)
     parser.add_argument("--batch-minutes", type=int, default=2048,
                         help="native replay batch sizing multiplier")
+    parser.add_argument(
+        "--isolate-staging", action="store_true",
+        help="stage in a separate process that exits before trading",
+    )
     args = parser.parse_args()
     if not 1 <= args.query_memory_mib <= 256:
         parser.error("--query-memory-mib must be in 1..256")
@@ -491,11 +506,15 @@ def main() -> None:
     output: dict[str, object] = {}
     with tempfile.TemporaryDirectory(prefix="nautilus-443-tt-policy-", dir="/tmp") as raw:
         root = Path(raw)
-        started = time.perf_counter()
-        catalogs = source_catalog.stage_catalogs(_request(
-            root / "catalogs", start_utc=args.start_utc, end_utc=args.end_utc,
-        ))
-        stage_seconds = time.perf_counter() - started
+        stage_args = (root / "catalogs", args.start_utc, args.end_utc)
+        if args.isolate_staging:
+            with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
+                refs, stage_seconds, stage_process_peak_rss_bytes = pool.submit(
+                    _stage_catalogs, *stage_args,
+                ).result()
+        else:
+            refs, stage_seconds, stage_process_peak_rss_bytes = _stage_catalogs(*stage_args)
+        catalogs = CatalogSet(*refs)
         inputs, execution_inputs, routes, typed = _catalog_set_inputs(catalogs)
         products = tuple(sorted(inputs))
         if len(products) != 2 or len(typed.signal_refs) != 2:
@@ -807,6 +826,8 @@ def main() -> None:
             "execution_ids_are_physical": execution_ids <= physical_ids
                 and execution_ids.isdisjoint(signal_ids),
             "staging_seconds": round(stage_seconds, 3),
+            "isolated_staging": args.isolate_staging,
+            "staging_process_peak_rss_bytes": stage_process_peak_rss_bytes,
             "replay_seconds_total": round(total_replay_seconds, 3),
             "replay_case_latency_seconds": {
                 mode: _latency_summary([
