@@ -161,6 +161,7 @@ def test_execution_only_reports_omit_full_history_views_and_keep_native_ledgers(
 
     assert receipt["engine_version"] == NAUTILUS_VERSION
     assert receipt["format"] == "execution-ledger-v1"
+    assert receipt["order_event_count"] == 3
     assert {item["name"] for item in receipt["artifacts"]} == {
         "orders.csv", "fills.csv",
     }

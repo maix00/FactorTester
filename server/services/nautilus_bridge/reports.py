@@ -196,6 +196,7 @@ def export_execution_reports(
         staging = Path(raw)
         cache = engine.cache
         order_index = _ordered_execution_orders(cache)
+        order_event_count = 0
         with (
             _BoundedTextWriter(
                 staging / "orders.csv", max_artifact_bytes,
@@ -222,6 +223,7 @@ def export_execution_reports(
                 })
                 del record
                 for event in order.events():
+                    order_event_count += 1
                     record = event.to_dict()
                     if record.get("type") == "OrderFilled":
                         fill_writer.writerow({
@@ -240,6 +242,7 @@ def export_execution_reports(
             "engine": "nautilus_trader",
             "engine_version": metadata.version("nautilus_trader"),
             "format": "execution-ledger-v1",
+            "order_event_count": order_event_count,
             "artifacts": [_record(path) for path in files],
         }
         receipt_path = staging / "nautilus_receipt.json"
