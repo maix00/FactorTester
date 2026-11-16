@@ -13,6 +13,7 @@ import { ObjectReference } from "./object-reference.tsx";
 import { ResultView } from "./result-view.tsx";
 import { TRDataTable } from "./data-table.tsx";
 import { JobHtmlReport } from "./job-html-report.tsx";
+import { hasNautilusReportFiles, NautilusJobResults } from "./nautilus-job-results.tsx";
 
 export function JobDetail({ job, readOnly = false }: { job: JobReference; readOnly?:boolean }): React.ReactElement {
   const { t } = useTranslation();
@@ -117,6 +118,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
     : [];
   const percent = progressPercent(progress, detail.status);
   const retained = partitionJobArtifacts(artifacts.length ? artifacts : detail.artifacts || [], detail.input_artifacts || []);
+  const outputNames = retained.outputs.map(item => String(item.name));
   const artifactTable = (rows: Record<string, any>[]): React.ReactElement => <TRDataTable rows={rows} rowKey="name" columns={[
     { title: t("jobs.artifactName"), dataIndex: "name" },
     { title: t("jobs.download"), key: "download", render: (_, item) => <Button type="link" onClick={() => void downloadArtifact(String(item.name))}>{t("jobs.download")}</Button> },
@@ -140,7 +142,9 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
         {key:"owner",label:t("library.owner"),value:detail.owner_username || detail.owner_ref,render:value=><ObjectReference value={{kind:"user",ref:String(value),label:detail.owner_alias || String(value)}} />},
         {key:"profile",label:t("research.profile"),value:detail.profile_id || detail.profile_ref || detail.profile_key,render:value=><ObjectReference value={{kind:"profile",ref:String(value),profileKey:detail.profile_key,owner:detail.owner_username || detail.owner_ref}} />},
       ]}]} />{detail.result_summary ? <ResultView value={detail.result_summary} /> : null}</> },
-      { key: "results", label: t("jobs.results"), children: detail.kind === "backtest" && artifacts.some(item=>item.name==="tearsheet.html") ? <JobHtmlReport job={job} name="tearsheet.html" /> : detail.kind === "factor_evaluation" ? <FactorResults result={result || detail.result_summary} artifactName={seriesArtifact(artifacts, true)} job={job} configuration={detail.configuration || detail.run_spec || detail.job_spec} /> : seriesArtifact(artifacts) ? <Tabs items={[
+      { key: "results", label: t("jobs.results"), children: detail.kind === "backtest" && hasNautilusReportFiles(outputNames) ? <NautilusJobResults
+        job={job} result={result ?? detail.result_summary} files={outputNames} download={name => void downloadArtifact(name)}
+      /> : detail.kind === "factor_evaluation" ? <FactorResults result={result || detail.result_summary} artifactName={seriesArtifact(artifacts, true)} job={job} configuration={detail.configuration || detail.run_spec || detail.job_spec} /> : seriesArtifact(artifacts) ? <Tabs items={[
         { key: "summary", label: t("jobs.overview"), children: <ResultView value={result} /> },
         { key: "factor-series", label: t("factorResults.title"), children: <FactorResults result={null} artifactName={seriesArtifact(artifacts)} job={job} configuration={detail.configuration || detail.run_spec || detail.job_spec} /> },
       ]} /> : result ? <ResultView value={result} /> : <Empty description={t(terminalStatus(detail.status) ? "empty" : "jobs.waitingResults")} /> },

@@ -87,6 +87,13 @@ RETIRED_LEGACY_FRONTEND_TEST_PATHS = (
 # Precise ownership mappings for modules that previously expanded to most of
 # the repository. Add the directly affected tests here when a domain changes.
 EXACT_PATH_TESTS = {
+    "web/app/src/components/nautilus-job-results.tsx": (
+        "tests/scripts/test_nautilus_job_results_browser.py",
+    ),
+    "web/app/src/components/job-detail.tsx": (
+        "tests/scripts/test_frozen_run_spec_browser.py",
+        "tests/scripts/test_nautilus_job_results_browser.py",
+    ),
     "web/app/src/pages/test-configuration.tsx": (
         "tests/release/test_configuration_editor_frontend.py",
     ),
