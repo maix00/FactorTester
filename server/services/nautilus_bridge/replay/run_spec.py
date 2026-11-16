@@ -11,7 +11,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
-from server.jobs.report_outputs.native_backtest import FACTOR_SERIES, FACTOR_SERIES_FILE, NATIVE_REPORT_FILES
+from server.jobs.report_outputs.definitions import validate_test_output_requests
+from server.jobs.report_outputs.native_backtest import (
+    FACTOR_SERIES, FACTOR_SERIES_FILE, NATIVE_REPORT_FILES,
+)
 from server.services.nautilus_bridge.replay.catalog_replay import (
     ReplayInput, SignalReplayInput, catalog_receipt_identity, verify_catalog_receipt_identity,
 )
@@ -192,6 +195,12 @@ def _run_strategy_family_run_spec(
     settings = contract.get('settings') if isinstance(contract, dict) else None
     if not isinstance(settings, dict):
         raise ValueError('strategy Job requires frozen Nautilus execution settings')
+    report_analysis = contract.get("report_analysis") or {}
+    requested_outputs = run_spec_value.get("output_requests")
+    if report_analysis.get("selection") == "explicit":
+        requested_outputs = validate_test_output_requests(requested_outputs, ("backtest",))
+    selected_outputs = frozenset(requested_outputs or ())
+    report_outputs = selected_outputs.intersection(NATIVE_REPORT_FILES)
     from server.services.nautilus_bridge.config import (
         NATIVE_BAR_REPLAY_CAPABILITIES,
         compile_frozen_execution_plan,
@@ -461,9 +470,6 @@ def _run_strategy_family_run_spec(
             consumer['products']=list(dict.fromkeys(aliases[x] for x in selected))
     # A portable plan's node budget bounds the sum across all catalogs.
     # Do not multiply it by the number of selected products.
-    report_analysis = contract.get("report_analysis") or {}
-    selected_outputs = frozenset(run_spec_value.get("output_requests") or ())
-    report_outputs = selected_outputs.intersection(NATIVE_REPORT_FILES)
     common=dict(inputs=inputs,output_dir=Path(output_dir),max_bars=8,
                 max_total_bars=plan.get('max_input_bars'),
                 execution_plan=execution_plan,session_calendar=plan.get('session_calendar'),

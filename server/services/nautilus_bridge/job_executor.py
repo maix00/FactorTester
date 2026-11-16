@@ -211,7 +211,6 @@ class NautilusJobExecutor:
             artifact_job_id=record.job_id,
             artifact_root=str(artifact_root()),
             retention_mode=record.retention_mode,
-            output_requests=record.job_spec.get("output_requests") or (),
             cancel_event=CancellationFlag(context),
         )
         runner_sink = _RunnerSinkAdapter(sink)

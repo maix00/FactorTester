@@ -141,7 +141,7 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
                 "analyses": {"backtest": {"execution": {
                     "nautilus_contract": {
                         "settings": execution_settings,
-                        **({"report_analysis": {"enabled": True}} if report_enabled else {}),
+                        "report_analysis": {"selection": "explicit"},
                     },
                 }}},
             }},
@@ -230,3 +230,22 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
     incremental, precomputed = outcomes["incremental"], outcomes["precomputed"]
     assert incremental[0]["orders"] == precomputed[0]["orders"]
     assert incremental[1:] == precomputed[1:]
+
+def test_explicit_native_request_for_another_test_fails_before_staging(tmp_path, monkeypatch):
+    from server.services.nautilus_bridge.replay.run_spec import run_strategy_family_run_spec
+
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.runtime_status.nautilus_runtime_status",
+        lambda: {"compatible": True},
+    )
+    run_spec = {
+        "output_requests": ["ic_statistics"],
+        "configuration": {"analyses": {"backtest": {"execution": {
+            "nautilus_contract": {"settings": {}, "report_analysis": {"selection": "explicit"}},
+        }}}},
+    }
+    with pytest.raises(ValueError, match="requires one of analyses: ic"):
+        run_strategy_family_run_spec(
+            job_spec={"run_spec": run_spec}, plan={}, output_dir=tmp_path / "outputs",
+        )
+    assert not list(tmp_path.iterdir())
