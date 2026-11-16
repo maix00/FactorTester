@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from server.jobs.dispatch.contract import DispatchMessage
+from server.jobs.dispatch.contract import DispatchMessage, RESEARCH_PROCESS_RUNNER_PATHS
 from server.jobs.dispatch.executors import JobExecutorRouter, ProcessRunnerExecutor
 from server.jobs.dispatch.worker import ExecutionOutcome
 from server.jobs.models import JobRecord
@@ -27,6 +27,7 @@ def _job(kind: str) -> JobRecord:
         job_id="job-executor", run_id="run", owner="owner", workspace_id="ws",
         kind=kind, status=JobStatus.RUNNING, attempt=1,
         deployment_id="local", service_port=8001, job_spec={"run_spec": {}},
+        run_spec_hash="a" * 64, job_spec_hash="b" * 64,
     )
 
 
@@ -60,6 +61,18 @@ def test_process_executor_cancel_and_unknown_kind():
     assert outcome.cancelled
 
 
+def test_process_executor_rejects_mismatched_dispatch_identity():
+    from dataclasses import replace
+
+    def unexpected(*args):
+        raise AssertionError("mismatched Job must not invoke its runner")
+
+    outcome = ProcessRunnerExecutor({"ic": unexpected}).execute(
+        _job("ic"), replace(_message(), run_spec_hash="c" * 64), _Context(),
+    )
+    assert outcome.error["code"] == "dispatch_identity_mismatch"
+
+
 def test_router_uses_backtest_executor_for_backtest():
     class Backtest:
         def execute(self, record, message, context):
@@ -85,7 +98,8 @@ def test_ic_worker_publishes_only_frozen_report_requests(tmp_path, monkeypatch):
 
     from server.jobs.artifacts import resolve_artifact_path
     from server.jobs.assurance import canonical_hash
-    from server.jobs.dispatch.worker import DispatchWorker
+    from server.jobs.dispatch.outbox import DispatchOutbox
+    from server.jobs.dispatch.celery_app import execute_dispatch_payload
     from server.jobs.repository.sqlite import JobRepository
     from tests.server.test_ic_result_semantic_tabs import _result_with_cached_ic_categories
 
@@ -105,22 +119,22 @@ def test_ic_worker_publishes_only_frozen_report_requests(tmp_path, monkeypatch):
             owner_issuer="https://identity.invalid/realms/test", owner_subject="alice-subject",
             status=JobStatus.SUBMITTED, deployment_id="local", service_port=8001,
             retention_mode="summary", run_spec_hash=canonical_hash(spec),
+            runner_path=RESEARCH_PROCESS_RUNNER_PATHS["ic"],
             job_spec={"run_spec": spec, "output_requests": ["ic_statistics_summary"]},
         )
         repository.create(job)
         repository.transition(job_id, JobStatus.PLANNING)
         repository.transition(job_id, JobStatus.QUEUED)
-        queued = repository.require(job_id)
-        message = DispatchMessage(
-            job_id, queued.attempt, queued.deployment_id, queued.run_spec_hash,
-            queued.job_spec_hash, queued.service_port,
-        )
+        message = DispatchOutbox(db).get((job_id, 1)).message
 
         def runner(payload, sink, cancel):
             assert payload["output_requests"] == requests
             sink.emit_result(result)
 
-        outcome = DispatchWorker(repository).execute(message, ProcessRunnerExecutor({"ic": runner}))
+        outcome = execute_dispatch_payload(
+            message.to_dict(), executor=ProcessRunnerExecutor({"ic": runner}),
+            repository=repository, target_deployment="local", target_port=8001,
+        )
         assert outcome["status"] == "succeeded", repository.require(job_id).error
         rows = repository.list_artifacts(job_id=job_id, owner=job.owner)
         assert {item["name"] for item in rows} == {

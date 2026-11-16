@@ -192,6 +192,14 @@ before invoking the approved process runner.  The dispatch preflight therefore
 resolves the real executor instead of failing closed.  The fake executor probe
 remains a transport/routing test and is not a Nautilus backtest.
 
+## 研究任务派发
+
+默认 worker 入口是 `server.jobs.dispatch.executor_app:executor`。主任务的
+IC、因子求值及因子类型分析使用各自登记的 runner。Job 进入队列时在同一事务写入
+dispatch outbox，由冻结的部署标识和业务端口定向。Nautilus 回测仍经
+`NautilusJobExecutor` 处理。配置了自定义 executor 的部署继续使用其明确配置。
+研究 worker 根据冻结 RunSpec 生成所选文件，完整运行结果仅在选择完整保留时写入。
+
 ## 2026-10-25 persistent public test stack
 
 Deployed a non-production dispatch test stack on the public server:

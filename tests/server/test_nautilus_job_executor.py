@@ -68,13 +68,13 @@ def _job(*, runner_path=NAUTILUS_BACKTEST_RUNNER_PATH):
     return record, message
 
 
-def test_celery_default_executor_resolves_to_nautilus_job_adapter(monkeypatch):
+def test_celery_default_routes_backtests_to_the_nautilus_adapter(monkeypatch):
     monkeypatch.delenv("FACTORTESTER_NAUTILUS_EXECUTOR", raising=False)
 
     from server.jobs.dispatch.celery_app import resolve_executor
 
     executor = resolve_executor()
-    assert isinstance(executor, NautilusJobExecutor)
+    assert isinstance(executor.backtest, NautilusJobExecutor)
 
 
 def test_executor_projects_frozen_job_to_runner_and_persists_progress(monkeypatch):

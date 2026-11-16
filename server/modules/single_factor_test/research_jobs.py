@@ -929,13 +929,9 @@ def _submit_kind(
         NAUTILUS_BACKTEST_RUNNER_PATH,
     )
 
-    process_runners = {
-        "backtest": NAUTILUS_BACKTEST_RUNNER_PATH,
-        "ic": "server.jobs.dispatch.research_runners:run_ic",
-        "factor_evaluation": "server.jobs.dispatch.research_runners:run_factor_evaluation",
-        "factor_type_analysis": "server.jobs.dispatch.research_runners:run_factor_type_analysis",
-    }
-    runner = process_runners.get(kind)
+    from server.jobs.dispatch.contract import RESEARCH_PROCESS_RUNNER_PATHS
+
+    runner = NAUTILUS_BACKTEST_RUNNER_PATH if kind == "backtest" else RESEARCH_PROCESS_RUNNER_PATHS.get(kind)
     if runner is None:
         raise ValueError(f"unsupported research job kind: {kind}")
     repository = JobRepository()

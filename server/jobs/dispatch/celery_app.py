@@ -24,7 +24,7 @@ from .worker import DispatchWorker, JobExecutor
 TASK_NAME = "factortester.execute_job"
 PLAN_TASK_NAME = "factortester.jobs.plan"
 EXECUTOR_ENV = "FACTORTESTER_NAUTILUS_EXECUTOR"
-DEFAULT_EXECUTOR = "server.services.nautilus_bridge.job_executor:execute_nautilus_job"
+DEFAULT_EXECUTOR = "server.jobs.dispatch.executor_app:executor"
 DEFAULT_WORKER_MAX_MEMORY_KB = 3_500_000
 
 
@@ -46,7 +46,7 @@ def _worker_max_memory_kb() -> int:
 
 
 class DispatchExecutorUnavailable(RuntimeError):
-    """No complete Nautilus Job executor is installed in this worker image."""
+    """No complete Job executor is installed in this worker image."""
 
 
 def repository_from_env() -> JobRepository:
@@ -69,12 +69,12 @@ def resolve_executor() -> JobExecutor:
         module = importlib.import_module(module_name)
     except ImportError as exc:
         raise DispatchExecutorUnavailable(
-            f"Nautilus Job executor is not installed: {module_name}"
+            f"Job executor is not installed: {module_name}"
         ) from exc
     candidate = getattr(module, attribute, None)
     if candidate is None or not hasattr(candidate, "execute"):
         raise DispatchExecutorUnavailable(
-            f"Nautilus Job executor is not callable: {target}"
+            f"Job executor is not callable: {target}"
         )
     return candidate
 

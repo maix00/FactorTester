@@ -12,6 +12,11 @@ import re
 from typing import Any, Mapping
 
 SCHEMA_VERSION = 2
+RESEARCH_PROCESS_RUNNER_PATHS = {
+    "ic": "server.jobs.dispatch.research_runners:run_ic",
+    "factor_evaluation": "server.jobs.dispatch.research_runners:run_factor_evaluation",
+    "factor_type_analysis": "server.jobs.dispatch.research_runners:run_factor_type_analysis",
+}
 _JOB_ID = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 

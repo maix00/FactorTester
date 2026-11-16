@@ -370,6 +370,20 @@ EXACT_PATH_TESTS = {
         "tests/server/test_report_outputs.py",
         "tests/testers/ic_test/test_quantile_analysis_adapter.py",
     ),
+    "server/jobs/dispatch/contract.py": (
+        "tests/server/test_job_dispatch_outbox.py",
+        "tests/server/test_job_dispatch_celery.py",
+        "tests/server/test_job_dispatch_executors.py",
+    ),
+    "server/jobs/repository/sqlite.py": (
+        "tests/server/test_job_dispatch_outbox.py",
+        "tests/server/test_job_dispatch_executors.py",
+        "tests/server/test_job_repository.py",
+    ),
+    "deploy/docker/job-dispatch/compose.yaml": (
+        "tests/server/test_job_dispatch_service.py",
+        "tests/server/test_job_dispatch_preflight.py",
+    ),
     "server/jobs/dispatch/artifact_events.py": (
         "tests/server/test_job_dispatch_executors.py",
         "tests/server/test_job_dispatch_nautilus_executor.py",

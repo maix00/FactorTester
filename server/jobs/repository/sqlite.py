@@ -218,7 +218,7 @@ class JobRepository(
     @staticmethod
     def _enqueue_dispatch(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
         """Write the dispatch row in the same transaction as the Job state."""
-        from server.jobs.dispatch.contract import DispatchMessage
+        from server.jobs.dispatch.contract import DispatchMessage, RESEARCH_PROCESS_RUNNER_PATHS
         from server.jobs.dispatch.outbox import enqueue
 
         kind = str(row["kind"] or "")
@@ -226,7 +226,9 @@ class JobRepository(
             if branding.env("ALLOW_DISPATCH_PROBE") != "1":
                 return
         elif kind != "backtest":
-            return
+            expected_runner = RESEARCH_PROCESS_RUNNER_PATHS.get(kind)
+            if expected_runner is None or row["runner_path"] != expected_runner or row["job_role"] != "primary":
+                return
         run_spec_hash = str(row["run_spec_hash"] or "")
         deployment_id = str(row["deployment_id"] or "")
         if not run_spec_hash or not deployment_id:

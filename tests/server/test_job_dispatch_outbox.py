@@ -122,6 +122,7 @@ def test_repository_queues_dispatch_in_same_transaction(tmp_path):
         job_id="job-tx",
         run_id="run-tx",
         owner="owner",
+        owner_issuer="https://identity.invalid/realms/test", owner_subject="owner-id",
         workspace_id="workspace",
         kind="backtest",
         status=JobStatus.SUBMITTED,
@@ -153,6 +154,7 @@ def test_repository_does_not_queue_legacy_job_without_run_spec(tmp_path):
             job_id="job-legacy",
             run_id="run-legacy",
             owner="owner",
+            owner_issuer="https://identity.invalid/realms/test", owner_subject="owner-id",
             workspace_id="workspace",
             kind="backtest",
             status=JobStatus.SUBMITTED,
@@ -179,6 +181,7 @@ def test_claim_attempt_is_idempotent(tmp_path):
             job_id="job-claim",
             run_id="run-claim",
             owner="owner",
+            owner_issuer="https://identity.invalid/realms/test", owner_subject="owner-id",
             workspace_id="workspace",
             kind="backtest",
             status=JobStatus.SUBMITTED,
@@ -209,6 +212,7 @@ def test_cancelling_queued_job_closes_outbox_row(tmp_path):
             job_id="job-cancel",
             run_id="run-cancel",
             owner="owner",
+            owner_issuer="https://identity.invalid/realms/test", owner_subject="owner-id",
             workspace_id="workspace",
             kind="backtest",
             status=JobStatus.SUBMITTED,
@@ -226,7 +230,7 @@ def test_cancelling_queued_job_closes_outbox_row(tmp_path):
     assert outbox.get(("job-cancel", 1)).status == "dead"
 
 
-def test_non_backtest_job_is_not_dispatched(tmp_path):
+def test_unregistered_research_runner_is_not_dispatched(tmp_path):
     from server.jobs.models import JobRecord
     from server.jobs.repository.sqlite import JobRepository
     from server.jobs.states import JobStatus
@@ -237,6 +241,7 @@ def test_non_backtest_job_is_not_dispatched(tmp_path):
             job_id="job-ic",
             run_id="run-ic",
             owner="owner",
+            owner_issuer="https://identity.invalid/realms/test", owner_subject="owner-id",
             workspace_id="workspace",
             kind="ic",
             status=JobStatus.SUBMITTED,
@@ -262,6 +267,7 @@ def test_worker_lease_heartbeat_and_expiry_fails_job(tmp_path):
             job_id="job-lease",
             run_id="run-lease",
             owner="owner",
+            owner_issuer="https://identity.invalid/realms/test", owner_subject="owner-id",
             workspace_id="workspace",
             kind="backtest",
             status=JobStatus.SUBMITTED,
