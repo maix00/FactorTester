@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, cast
+from typing import Any
 
 import pandas as pd
 from alpha.factor import (
@@ -23,41 +23,7 @@ from tools.factors.adapters.alpha.scopes.lookback import (
     TradingDayScope,
 )
 
-Selection = Literal["nearest", "farthest"]
-
-
 SCOPE_LENGTH = ScopeLengthDefault()
-
-
-def _validate_select(select: str) -> Selection:
-    if select not in {"nearest", "farthest"}:
-        raise ValueError("bar search select must be 'nearest' or 'farthest'")
-    return cast(Selection, select)
-
-
-def _legacy_key(
-    name: str,
-    op: str,
-    operands: tuple[FactorExpr, ...],
-    *,
-    scope: LookbackScope | None,
-    lookback: FactorExpr | None,
-    select: Selection,
-    include_current: bool | None,
-    nan_policy: NanPolicy,
-) -> tuple[Any, ...]:
-    identity = (
-        name,
-        op,
-        tuple(operand._structural_key() for operand in operands),
-        "partition-search:v2",
-        None if scope is None else scope.structural_key(),
-        None if lookback is None else lookback._structural_key(),
-        select,
-    )
-    if include_current is not None:
-        identity += (include_current,)
-    return identity + (nan_policy.value,)
 
 
 def _resolve_search_count(
@@ -115,6 +81,8 @@ def _search_plan_fields(
 class BarSinceOp(TradeResearchFactorExpr, AlphaBarSinceExpr):
     """Host-context facade; Alpha owns search fields and node resolution."""
 
+    _partition_search_identity = ("BarSinceOp", "bar_since")
+
     def __init__(
         self,
         condition: FactorExpr,
@@ -136,23 +104,13 @@ class BarSinceOp(TradeResearchFactorExpr, AlphaBarSinceExpr):
             _to_expr(condition),
             scope,
             lookback=None if lookback is None else _to_expr(lookback),
-            select=_validate_select(select),
+            select=select,
             default=_to_expr(default),
             include_current=include_current,
             nan_policy=nan_policy,
         )
         self.op = "bar_since"
         self.operands = (self.condition, self.default)
-
-    def resolve(self, *args: Any, **kwargs: Any) -> FactorExpr:
-        return AlphaBarSinceExpr.resolve(self, *args, **kwargs)
-
-    def _structural_key(self) -> tuple[Any, ...]:
-        return _legacy_key(
-            type(self).__name__, self.op, self.operands,
-            scope=self.scope, lookback=self.lookback, select=self.select,
-            include_current=self.include_current, nan_policy=self.nan_policy,
-        )
 
     def alpha_search_plan_fields(
         self, *, source_freq: Any, products: tuple[Any, ...],
@@ -169,6 +127,8 @@ class BarSinceOp(TradeResearchFactorExpr, AlphaBarSinceExpr):
 
 class BarDistanceOp(TradeResearchFactorExpr, AlphaMatchBarDistanceExpr):
     """Host constructor for Alpha's CURRENT/CANDIDATE match node."""
+
+    _partition_search_identity = ("BarDistanceOp", "bar_distance")
 
     def __init__(
         self,
@@ -193,23 +153,13 @@ class BarDistanceOp(TradeResearchFactorExpr, AlphaMatchBarDistanceExpr):
             _to_expr(condition),
             scope,
             lookback=None if lookback is None else _to_expr(lookback),
-            select=_validate_select(select),
+            select=select,
             default=_to_expr(default),
             include_current=include_current,
             nan_policy=nan_policy,
         )
         self.op = "bar_distance"
         self.operands = (self.value, self.condition, self.default)
-
-    def resolve(self, *args: Any, **kwargs: Any) -> FactorExpr:
-        return AlphaMatchBarDistanceExpr.resolve(self, *args, **kwargs)
-
-    def _structural_key(self) -> tuple[Any, ...]:
-        return _legacy_key(
-            type(self).__name__, self.op, self.operands,
-            scope=self.scope, lookback=self.lookback, select=self.select,
-            include_current=None, nan_policy=self.nan_policy,
-        )
 
     def alpha_search_plan_fields(
         self, *, source_freq: Any, products: tuple[Any, ...],
