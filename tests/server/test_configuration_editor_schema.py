@@ -18,6 +18,10 @@ def test_registry_projection_preserves_each_registered_execution_field():
                 if setting.execution_policy == "include" and not setting.adapter_managed}
     assert set(fields) == expected
     assert fields["factor_mode"]["default"] == "precomputed"
+    report = fields["generate_backtest_report"]
+    assert report["type"] == "boolean" and report["default"] is False
+    assert [item["analysis"] for item in contract["catalog"]
+            if item["key"] == "generate_backtest_report"] == ["backtest"]
     assert "allow_bundle_adjusted_data" not in fields
     for row in contract["catalog"]:
         if row["analysis"] == "backtest":
@@ -62,10 +66,14 @@ def test_existing_save_api_preserves_extensions_owner_scope_and_revision():
     original = service.get(path, owner=owner).payload["configuration"]
     candidate = deepcopy(original["payload"])
     candidate["extension"] = {"unknown": [0, False, None]}
+    settings = candidate["analyses"].setdefault("backtest", {}).setdefault("execution", {}).setdefault("settings", {})
+    settings["generate_backtest_report"] = True
     saved = service.write("PUT", path, owner=owner, payload={
         "expected_revision": original["revision"], "payload": candidate,
     }).payload["configuration"]
     assert saved["payload"]["extension"] == candidate["extension"]
+    saved_settings = saved["payload"]["analyses"]["backtest"]["execution"]["settings"]
+    assert saved_settings["generate_backtest_report"] is True
     assert saved["revision"] > original["revision"]
     with pytest.raises(AuthoringError) as conflict:
         service.write("PUT", path, owner=owner, payload={

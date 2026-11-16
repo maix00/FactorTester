@@ -250,10 +250,16 @@ def register_run_window_base(
         **tab_kwargs,
     ))
     app.register_setting(SettingDefinition(
+        "generate_backtest_report", "生成回测报告", tab, "boolean", False, scope_policy,
+        module="run_window", help_text="包含订单、成交、持仓和账户账本。",
+        serialization={"display_order": 70},
+        **tab_kwargs,
+    ))
+    app.register_setting(SettingDefinition(
         "evaluation_split", "样本切分", tab, "date", None, scope_policy,
         module="run_window", chip_template="样本切分: {value}",
-        help_text="按 UTC 日收益切分，所选日期计入样本内。",
-        serialization={"display_order": 70},
+        help_text="生成报告时按 UTC 日收益切分，所选日期计入样本内。",
+        serialization={"display_order": 80},
         **tab_kwargs,
     ))
 

@@ -1421,8 +1421,10 @@ Cargo target 采样峰值分别为 2,991 MiB 和 2,841 MiB。完成后校验并�
 
 ### 样本切分报表
 
-回测编辑器的“样本切分”默认留空。选择日期后，RunSpec 在
-`nautilus_contract.report_analysis.evaluation_split_date` 中冻结 UTC 报表日期。
+回测编辑器的“生成回测报告”默认关闭。用户启用后，RunSpec 在
+`nautilus_contract.report_analysis.enabled` 冻结选择，执行节点才生成报告和账本。
+“样本切分”默认留空。生成报告且选择日期时，RunSpec 在
+`nautilus_contract.report_analysis.evaluation_split_date` 冻结 UTC 报表日期。
 报表将切分日计入样本内，随后日期计入样本外。三组统计都从正式窗口内的
 Nautilus 组合日收益计算，写入回执的 `return_segments`。同一 Venue 账户下的策略
 共享账户，因此切分统计的作用域是该 Run 的组合。各账本仍完整导出，诊断回放只
