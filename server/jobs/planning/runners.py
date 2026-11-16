@@ -34,7 +34,12 @@ def plan_job(payload: dict[str, Any], sink: Any, cancel_event: Any) -> None:
         str(payload.get("transient_factor_source_scope_id") or ""),
         owner=owner,
     ):
-        plan = build_execution_plan(str(payload.get("kind") or ""), spec)
+        kind = str(payload.get("kind") or "")
+        plan = build_execution_plan(kind, spec)
+        if kind == "ic":
+            from server.jobs.planning.ic_roll_sources import freeze_ic_roll_sources
+
+            plan["ic_roll_sources"] = freeze_ic_roll_sources(spec)
     sink.emit_plan({
         "success": True,
         "plan": plan,

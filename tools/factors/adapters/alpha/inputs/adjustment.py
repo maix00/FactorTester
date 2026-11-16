@@ -11,7 +11,7 @@ import pandas as pd
 from tools.data.types import DataColumn
 
 
-def prepare_roll_resolver(products, freq, timeline, *, receipts):
+def prepare_roll_resolver(products, freq, timeline, *, receipts, frozen_sources=None):
     """Keep one immutable per-policy tape across chunks of the same source panel."""
     if not len(timeline.index):
         return None
@@ -20,6 +20,8 @@ def prepare_roll_resolver(products, freq, timeline, *, receipts):
         raise ValueError("roll adjustment requires an ordered trading-day timeline")
     times = timeline.times_ns
     first_day, last_day = days[0], days[-1]
+    revisions = (frozen_sources or {}).get("member_revisions", {})
+    bindings = (frozen_sources or {}).get("product_members", {})
     groups = defaultdict(dict)
     empty = {}
     for product, observed in zip(products, timeline.observed, strict=True):
@@ -49,7 +51,18 @@ def prepare_roll_resolver(products, freq, timeline, *, receipts):
             tape = dict(empty)
             pending_receipts = []
             for source, group in groups.items():
-                rolls = source.read_adjustment_rolls(group, policy=operator)
+                kwargs = {}
+                if frozen_sources is not None:
+                    if any(
+                        bindings.get(product.name, {}).get(freq.name) != source.key
+                        for product in group
+                    ):
+                        raise ValueError("IC roll source member differs from its planned product binding")
+                    revision = revisions.get(source.key)
+                    if not revision:
+                        raise ValueError(f"Missing planned IC roll source revision for {source.key}")
+                    kwargs["expected_revision"] = revision
+                rolls = source.read_adjustment_rolls(group, policy=operator, **kwargs)
                 if rolls is None:
                     cache[signature] = None
                     return None
@@ -83,6 +96,7 @@ def prepare_roll_resolver(products, freq, timeline, *, receipts):
                 pending_receipts.append({
                     "source_member": source.key,
                     "frequency": freq.name,
+                    **({"source_revision": revision} if frozen_sources is not None else {}),
                     "operator": operator,
                     "product_count": len(member_events),
                     "rolls_in_observed_windows": window_rolls,

@@ -88,6 +88,13 @@ def test_real_treasury_ic_job_plans_runs_and_reads_selected_artifacts(tmp_path, 
         planned.job_spec_hash, job.service_port,
     )
     assert execute_plan_payload(message.to_dict(), repository=repository)["status"] == "planned"
+    source_plan = repository.require(job.job_id).execution_plan["ic_roll_sources"]
+    assert all(
+        source_plan["product_members"][name]["MIN1"] == "LocalCNFuturesMIN1"
+        for name in names
+    )
+    revision = source_plan["member_revisions"]["LocalCNFuturesMIN1"]
+    assert len(revision) == 64
     queued = DispatchOutbox(database).get((job.job_id, job.attempt))
     outcome = execute_dispatch_payload(queued.message.to_dict(), repository=repository)
     completed = repository.require(job.job_id)
@@ -98,6 +105,7 @@ def test_real_treasury_ic_job_plans_runs_and_reads_selected_artifacts(tmp_path, 
         (receipt,) = receipts
         assert receipt["source_member"] == "LocalCNFuturesMIN1"
         assert receipt["frequency"] == "MIN1"
+        assert receipt["source_revision"] == revision
         assert receipt["operator"]["anchor"] == "latest_contract"
         assert receipt["product_count"] == 3
         assert receipt["rolls_in_observed_windows"] >= 2
@@ -131,8 +139,8 @@ def test_real_treasury_ic_job_plans_runs_and_reads_selected_artifacts(tmp_path, 
         source = products[names[0]].MIN1.get_current_source()
         original_reader = source.read_adjustment_rolls
 
-        def changed_rolls(windows, *, policy):
-            result = original_reader(windows, policy=policy)
+        def changed_rolls(windows, **kwargs):
+            result = original_reader(windows, **kwargs)
             product = products[names[0]]
             first, *remaining = result[product]
             return {**result, product: ((first[0], first[1] * 1.01, first[2]), *remaining)}
@@ -157,3 +165,27 @@ def test_real_treasury_ic_job_plans_runs_and_reads_selected_artifacts(tmp_path, 
         assert retried["status"] == "failed"
         assert repository.require(retry.job_id).error["code"] == "ic_adjustment_inputs_changed"
         assert repository.list_artifacts(job_id=retry.job_id, owner=retry.owner) == []
+
+        # Freeze another attempt first, then replace the on-disk source path
+        # for that worker only. The published source is never modified.
+        from sources.LocalCNFutures import ROLLER_INFO_PATH
+
+        monkeypatch.setattr(source, "read_adjustment_rolls", original_reader)
+        late_change = repository.create(replace(
+            job, job_id="ic-market-late-change", job_spec_hash="",
+        ))
+        planned = repository.claim_planning(late_change.job_id, late_change.attempt)
+        message = DispatchMessage(
+            late_change.job_id, late_change.attempt, late_change.deployment_id,
+            late_change.run_spec_hash, planned.job_spec_hash, late_change.service_port,
+        )
+        assert execute_plan_payload(message.to_dict(), repository=repository)["status"] == "planned"
+        queued = DispatchOutbox(database).get((late_change.job_id, late_change.attempt))
+        changed_path = tmp_path / "changed-roller.parquet"
+        changed_path.write_bytes(Path(ROLLER_INFO_PATH).read_bytes() + b"changed")
+        monkeypatch.setattr("sources.LocalCNFutures.ROLLER_INFO_PATH", str(changed_path))
+        changed = execute_dispatch_payload(queued.message.to_dict(), repository=repository)
+
+        assert changed["status"] == "failed"
+        assert "roll source revision changed after planning" in repository.require(late_change.job_id).error["message"]
+        assert repository.list_artifacts(job_id=late_change.job_id, owner=late_change.owner) == []

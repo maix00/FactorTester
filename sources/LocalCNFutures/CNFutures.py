@@ -10,7 +10,9 @@ from tools.data.types import DataFreq
 from tools.data.views.ProductDataView import ProductDataView
 from tools.products.AdjustableTermStructure import TERM_CONTRACT_UID_COL, TERM_TRADING_DAY_COL
 from sources.LocalCNFutures import SOURCE_DATA_DIR, TERM_STRUCTURE_PATH
-from sources.LocalCNFutures.adjustment_rolls import read_adjustment_rolls
+from sources.LocalCNFutures.adjustment_rolls import (
+    adjustment_roll_revision, read_adjustment_rolls,
+)
 from sources.LocalCNFutures.clearing_rules import register_local_cnfutures_exchange_rules
 from sources.LocalCNFutures.product_catalog import load_product_catalog
 from sources.LocalCNFutures.trading_sessions import infer_trading_day_close_time
@@ -772,6 +774,7 @@ def get_all_futures() -> List[CNFutures]:
         naming_scheme='local_cnfutures_product_alias_v1',
         reference_resolver=_resolve_product_reference,
         read_adjustment_rolls=read_adjustment_rolls,
+        adjustment_roll_revision=adjustment_roll_revision,
         timezone = 'Asia/Shanghai',
         time_cols_mapping={'trade_time': '1min', 'trading_day': '1day'},
         data_cols_mapping=datacolumn_map_reversed,
@@ -785,6 +788,7 @@ def get_all_futures() -> List[CNFutures]:
         naming_scheme='local_cnfutures_product_alias_v1',
         reference_resolver=_resolve_product_reference,
         read_adjustment_rolls=read_adjustment_rolls,
+        adjustment_roll_revision=adjustment_roll_revision,
         timezone = 'Asia/Shanghai',
         time_cols_mapping={'trading_day': '1day'},
         data_cols_mapping=datacolumn_map_reversed,

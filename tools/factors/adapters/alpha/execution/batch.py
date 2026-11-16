@@ -149,6 +149,7 @@ def prepare_evaluation_batch(
     factors: Sequence[Any], *, products: Sequence[Any], freq: DataFreq | str,
     start_dt: Any, end_dt: Any, warmup_window: Any = None,
     retain_preloaded: bool = True, session_calendar: Any = None,
+    frozen_roll_sources: dict | None = None,
 ) -> PreparedEvaluationBatch:
     """Load panels and build the union timeline once for a root partition.
 
@@ -181,6 +182,7 @@ def prepare_evaluation_batch(
 
         resolve_adjustment_rolls = prepare_roll_resolver(
             eligible, resolved_freq, timeline, receipts=receipts,
+            frozen_sources=frozen_roll_sources,
         )
     return PreparedEvaluationBatch(
         products=tuple(eligible),

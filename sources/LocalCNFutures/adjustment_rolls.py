@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
 from collections.abc import Mapping
 from datetime import date
 from typing import Any
@@ -13,11 +15,22 @@ _COLUMNS = [
 ]
 
 
+def adjustment_roll_revision() -> str | None:
+    from sources.LocalCNFutures import ROLLER_INFO_PATH
+
+    try:
+        with open(ROLLER_INFO_PATH, "rb") as infile:
+            return hashlib.file_digest(infile, "sha256").hexdigest()
+    except FileNotFoundError:
+        return None
+
+
 def read_adjustment_rolls(
     windows: Mapping[Any, tuple[date, date]], *, policy: dict,
+    expected_revision: str | None = None,
 ) -> dict | None:
     """Bind one continuous history per product, retaining its original anchor."""
-    import pyarrow.dataset as ds
+    import pyarrow.parquet as parquet
 
     from sources.LocalCNFutures import ROLLER_INFO_PATH
     from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
@@ -32,10 +45,20 @@ def read_adjustment_rolls(
     names = {product.name: product for product in windows}
     if len(names) != len(windows):
         raise ValueError("continuous adjustment products must have distinct source names")
-    rows = ds.dataset(ROLLER_INFO_PATH, format="parquet").to_table(
-        columns=_COLUMNS, filter=ds.field("PRODUCT").isin(tuple(names)),
-        use_threads=False,
-    ).to_pandas()
+    with open(ROLLER_INFO_PATH, "rb") as infile:
+        before = os.fstat(infile.fileno())
+        if expected_revision is not None:
+            actual_revision = hashlib.file_digest(infile, "sha256").hexdigest()
+            if actual_revision != expected_revision:
+                raise ValueError("LocalCNFutures roll source revision changed after planning")
+            infile.seek(0)
+        rows = parquet.read_table(
+            infile, columns=_COLUMNS, filters=[("PRODUCT", "in", list(names))],
+            use_threads=False,
+        ).to_pandas()
+        after = os.fstat(infile.fileno())
+        if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+            raise ValueError("LocalCNFutures roll source changed during read")
     groups = {name: group for name, group in rows.groupby("PRODUCT", sort=False)}
     result = {}
     for name, product in names.items():

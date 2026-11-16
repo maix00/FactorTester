@@ -461,6 +461,7 @@ def _compute_ic_groups(
     quantile_portfolio_config: Dict[str, Any] | None = None,
     warmup_mode: str = "auto",
     fixed_warmup_window: pd.Timedelta | None = None,
+    frozen_roll_sources: dict | None = None,
 ) -> _ICComputeResult:
     """执行 IC 分组计算（支持并行）。返回中间状态。"""
     state = _ICComputeResult()
@@ -581,6 +582,7 @@ def _compute_ic_groups(
             prepared = prepare_evaluation_batch(
                 [item[2] for item in partition],
                 products=session.products,
+                frozen_roll_sources=frozen_roll_sources,
                 **evaluate_kwargs,
             )
             try:
@@ -823,6 +825,7 @@ def _run_ic_compute_to_sink(
             ),
             warmup_mode=warmup_mode,
             fixed_warmup_window=fixed_warmup,
+            frozen_roll_sources=(data.get("execution_plan") or {}).get("ic_roll_sources"),
         )
         if cancel_event is not None and cancel_event.is_set():
             raise _ICCancelled("IC test job cancelled")
