@@ -470,9 +470,13 @@ def main() -> None:
     parser.add_argument("--start-utc", default=START_UTC)
     parser.add_argument("--end-utc", default=END_UTC)
     parser.add_argument("--query-memory-mib", type=int, default=256)
+    parser.add_argument("--batch-minutes", type=int, default=2048,
+                        help="native replay batch sizing multiplier")
     args = parser.parse_args()
     if not 1 <= args.query_memory_mib <= 256:
         parser.error("--query-memory-mib must be in 1..256")
+    if not 1 <= args.batch_minutes <= 2048:
+        parser.error("--batch-minutes must be in 1..2048")
     if not 1 <= args.limit_cases <= 61:
         parser.error("--limit-cases must be in 1..61")
     if not 0 <= args.case_offset < 61:
@@ -560,7 +564,7 @@ def main() -> None:
                         start_utc=args.start_utc, end_utc=args.end_utc,
                     ),
                     session_calendar=calendar,
-                    batch_minutes=2_048,
+                    batch_minutes=args.batch_minutes,
                     inspect_outputs=True,
                     execution_inputs=execution_inputs,
                     execution_routes=routes,
@@ -645,6 +649,8 @@ def main() -> None:
                     raise AssertionError("policy consumer received no daily publications")
                 mode_summary = {
                     "bars": result["bars"],
+                    "batch_count": result["batch_count"],
+                    "max_batch_bars": result["max_batch_bars"],
                     "orders": order_count,
                     "fills": fill_count,
                     "route_count": result["execution_route_count"],
@@ -710,11 +716,7 @@ def main() -> None:
                     family, CrossSectionalGroup,
                 ) else "threshold",
                 "factor_trace_order_fill_parity": True if has_mode_parity else None,
-                "execution_modes": {
-                    mode: {key: value for key, value in summary.items()
-                           if key not in {"orders_semantics", "fills_semantics"}}
-                    for mode, summary in per_mode.items()
-                },
+                "execution_modes": per_mode,
             }
             if isinstance(family, CrossSectionalGroup):
                 case_summary.update({
@@ -815,6 +817,7 @@ def main() -> None:
             },
             "staged_catalog_bytes": staged_bytes,
             "query_memory_mib": args.query_memory_mib,
+            "batch_minutes": args.batch_minutes,
             "process_peak_rss_after_staging_bytes": staging_peak_rss_bytes,
             "temporary_artifact_bytes_peak": peak_artifact_bytes,
             "process_peak_rss_bytes": _peak_rss_bytes(),

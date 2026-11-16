@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from tests.server import bench_nautilus_real_t_tl_policy_matrix as benchmark
+from tests.benchmarks import bench_nautilus_real_t_tl_policy_matrix as benchmark
 
 
 def test_real_policy_benchmark_uses_one_frozen_window_for_catalog_and_run_spec(tmp_path):

@@ -27,7 +27,7 @@ from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 from sources.LocalCNFutures import nautilus_catalog as source_catalog
-from tests.server import bench_nautilus_real_t_tl_policy_matrix as baseline
+from tests.benchmarks import bench_nautilus_real_t_tl_policy_matrix as baseline
 from tools.factors.adapters.alpha.columns import CLOSE_RAW
 
 MAX_TEMP_BYTES = 128 * 1024 * 1024

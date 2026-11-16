@@ -460,7 +460,7 @@ Python 搜索数学实现删除；保留的 observed-mask 函数仅适配网格�
 
 ## 2026-11-07 本机真实 T/TL 策略矩阵与桥接预计算
 
-可复现入口：`tests/server/bench_nautilus_real_t_tl_policy_matrix.py`。使用
+可复现入口：`tests/benchmarks/bench_nautilus_real_t_tl_policy_matrix.py`。使用
 LocalCNFutures 的 T、TL `primary_causal_back_adjusted` MIN1 源序列及来源路由的
 上市合约。窗口为 2024-01-01 至 2026-05-28；每条连续序列 147,390 根，实际路由
 22 个 T/TL 物理合约。矩阵覆盖 3 种持仓策略、equal-notional / inverse-volatility /

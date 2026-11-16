@@ -627,7 +627,7 @@ staging/RunSpec/集成测试 50 项通过，其中多 Bundle 预算与冲突覆�
 | 手续费、历史交易规则、持仓 offset、日结和保证金 | `vendor/nautilus_trader/crates/backtest/tests/integration/fee_model.rs`、`vendor/nautilus_trader/python/tests/unit/portfolio/test_portfolio.py` | `tests/server/test_nautilus_bridge_historical_fees.py`、`tests/server/test_nautilus_bridge_historical_rule_events.py`、`tests/server/test_nautilus_bridge_position_offsets.py`、`tests/server/test_nautilus_bridge_dmtm.py` |
 | 到期关闭与连续信号的物理合约换月 | `vendor/nautilus_trader/crates/execution/tests/integration/matching_engine.rs` 中的 expiry cases | `tests/server/test_nautilus_bridge_roll_route.py`：用真实 BacktestEngine 验证 `CONTRACT_EXPIRED` 关闭与换月先平旧仓、再开新仓；本地来源如何把最后交易日转成关闭时点仍需独立验收 |
 | Alpha 因子图、批量/增量 Rust 算子、warmup | `vendor/py-alpha-lib/py-binding/python/tests/test_batch_signal_term.py`、`test_factor_warmup.py`、`vendor/py-alpha-lib/alpha-algo/src/algo/factor_plan.rs` | `tests/server/test_nautilus_strategy_family_replay.py`、`tests/server/test_nautilus_factor_warmup.py` 及 `tests/factors/` 的 Alpha API 对照测试 |
-| 产品组、阈值策略、多策略共享因子和产品范围 | Alpha 上游覆盖因子/截面算子；Nautilus 上游覆盖撮合/账户；策略意图属于 TradeResearch 语义 | `tests/server/test_nautilus_strategy_family_replay.py`、`tests/server/test_nautilus_strategy_families.py` 与 `tests/server/bench_nautilus_real_t_tl_policy_matrix.py`。Rust 按 Nautilus 权益、执行 Bar 收盘、合约乘数与 Instrument 最小手数换算原生数量；group 的 `position_policy`、`rebalance_trigger`、`allocation_policy` 及 sizing/volatility 参数现随策略定义冻结，由 Rust family adapter 执行，不增加顶层 RunSpec 开关 |
+| 产品组、阈值策略、多策略共享因子和产品范围 | Alpha 上游覆盖因子/截面算子；Nautilus 上游覆盖撮合/账户；策略意图属于 TradeResearch 语义 | `tests/server/test_nautilus_strategy_family_replay.py`、`tests/server/test_nautilus_strategy_families.py` 与 `tests/benchmarks/bench_nautilus_real_t_tl_policy_matrix.py`。Rust 按 Nautilus 权益、执行 Bar 收盘、合约乘数与 Instrument 最小手数换算原生数量；group 的 `position_policy`、`rebalance_trigger`、`allocation_policy` 及 sizing/volatility 参数现随策略定义冻结，由 Rust family adapter 执行，不增加顶层 RunSpec 开关 |
 | RunSpec、数据源节点/Bundle 身份、费用/资金配置拒绝规则 | 不属于 Nautilus 上游职责 | `tests/server/test_nautilus_bridge_config.py`、`test_nautilus_bridge_run_spec.py`、`test_nautilus_catalog_staging.py` |
 
 2026-11-07 的有界真实源矩阵覆盖完整可用 LocalCNFutures T/TL 主力序列与上市合约（2024-01 至 2026-05），30 个 group policy case 分别运行 `incremental` 与 `precomputed`，共 60 次 Nautilus 回放；所有 case 的 Alpha 因子 trace、订单语义和成交语义在两种模式间一致。矩阵还检查物理合约路由、非空筛选结果、风险拒单和撮合前一次 Rust 批量预计算。观测峰值 RSS 约 2.08 GB，临时产物峰值 40,191,374 字节并在运行结束后删除。此矩阵证明当前两个因子执行模式在这些策略配置下相互一致；它没有把旧自建引擎的逐 Bar 意图、旧订单/账本结果或原始 T/TL Job 做差分。差分缺口限制我们对历史结果的等价声明，不构成保留已退役执行器或重做当前没有模板的旧功能的理由；历史 Job 读回仍单独验收。
@@ -850,7 +850,7 @@ Alpha/Nautilus Job。新页面序列化使用 `evaluation_session_serial`；模�
 ### 2026-11-13：全历史 T/TL 策略矩阵复验
 
 在 macOS 26.5 arm64、Python 3.14.0、NautilusTrader 2.0.0rc8、py-alpha-lib 0.3.1 上，
-重跑 `tests/server/bench_nautilus_real_t_tl_policy_matrix.py` 的完整 61 项矩阵，窗口为
+重跑 `tests/benchmarks/bench_nautilus_real_t_tl_policy_matrix.py` 的完整 61 项矩阵，窗口为
 2024-01-01 至 2026-05-28；输入是本机 LocalCNFutures Bundle 的 T/TL 因果复权 MIN1
 序列各 147,390 根，以及 22 个真实挂牌合约和冻结路由。每种模式各完成 61 次 Engine
 回放、70,401,930 根 Bar；Alpha 因子轨迹、订单、成交均逐案一致，各模式分别生成
@@ -1012,7 +1012,7 @@ T 为 `ce541cd8d94398e14f4056e3926499010bce64964369654a13f45d5f33cce089`，TL �
 
 ### 2026-11-15：真实 T/TL 分位阈值策略双模式验收
 
-复用 `tests/server/bench_nautilus_real_t_tl_policy_matrix.py` 的第 61 个案例，只运行
+复用 `tests/benchmarks/bench_nautilus_real_t_tl_policy_matrix.py` 的第 61 个案例，只运行
 `cross_section_quantile` 阈值策略，时间范围限制为 2025-05-19 至 2025-05-23 UTC。输入来自
 LocalCNFutures 的 T、TL 因果后复权连续 MIN1 序列，各 1,020 根；来源路由到四个实际上市合约
 `T2506`、`T2509`、`TL2506`、`TL2509`。没有创建 Manager Job 或访问生产服务。
@@ -1116,7 +1116,7 @@ execution-node 默认 worker 硬限制仍为 2 GiB，而真实完整 T/TL 回放
 
 ### 2026-11-16：T/TL 换月窗口完整策略矩阵
 
-`tests/server/bench_nautilus_real_t_tl_policy_matrix.py --start-utc 2025-05-19T00:00:00Z --end-utc 2025-05-23T00:00:00Z`
+`tests/benchmarks/bench_nautilus_real_t_tl_policy_matrix.py --start-utc 2025-05-19T00:00:00Z --end-utc 2025-05-23T00:00:00Z`
 运行全部 61 个案例。T、TL 各使用 1,020 根连续分钟 Bar，订单路由覆盖 T2506、
 T2509、TL2506 和 TL2509。增量与预计算逐案例对照因子轨迹、规范化订单与成交；
 两种模式各产生 1,181 笔订单、1,157 笔成交。九组仓位策略与筛选规则组合均产生成交；

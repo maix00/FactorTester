@@ -228,6 +228,9 @@ EXACT_PATH_TESTS = {
     "tests/benchmarks/bench_nautilus_real_t_tl_shared_factors.py": (
         "tests/server/test_nautilus_strategy_family_replay.py",
     ),
+    "tests/benchmarks/bench_nautilus_real_t_tl_policy_matrix.py": (
+        "tests/server/test_nautilus_policy_benchmark.py",
+    ),
     "tests/server/bench_nautilus_real_t_tl_policy_matrix.py": (
         "tests/server/test_nautilus_policy_benchmark.py",
     ),
