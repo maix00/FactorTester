@@ -26,7 +26,7 @@ from sources.LocalCNFutures.contract_files import (
     portable_contract_filename,
     resolve_contract_parquet_path,
 )
-from sources.LocalCNFutures.parquet_layout import write_minute_parquet
+from sources.LocalCNFutures.parquet_layout import write_minute_parquet, write_source_parquet
 
 CONTRACT_MAPPING_PATH = os.path.join(SOURCE_DATA_DIR, 'wind_mapping.parquet')
 CONTRACT_MAPPING_PATH_TRUNCATED = os.path.join(SOURCE_DATA_DIR, 'wind_mapping_truncated.parquet')
@@ -522,9 +522,10 @@ def generate_main_contract_series(contract_start_end_path: str|pd.DataFrame = CO
         factors[block.index.to_numpy(), :] = np.column_stack(coefficients)
     info_df[factor_columns] = factors
 
-    df_copy = info_df.copy().drop(columns=['HAS_DATA', 'BLOCK_ID', '_SOURCE'])
-    df_copy.to_parquet(roller_info_path if roller_info_path.endswith('.parquet') else roller_info_path.removesuffix(roller_info_path.split('.')[-1]) + 'parquet')
-    df_copy.to_csv(roller_info_path if roller_info_path.endswith('.csv') else roller_info_path.removesuffix(roller_info_path.split('.')[-1]) + 'csv', index=False)
+    published_rolls = info_df.drop(columns=['HAS_DATA', 'BLOCK_ID', '_SOURCE'])
+    roll_path = Path(roller_info_path)
+    write_source_parquet(published_rolls, roll_path.with_suffix('.parquet'))
+    published_rolls.to_csv(roll_path.with_suffix('.csv'), index=False)
 
     # 找出每个产品最后一个块（BLOCK_ID 最大）
     last_block_per_product = info_df[info_df['FORWARD_FACTOR'].notna()].groupby('PRODUCT')['BLOCK_ID'].max()
