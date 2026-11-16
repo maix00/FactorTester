@@ -10,7 +10,6 @@ import platform
 from collections import defaultdict
 import concurrent.futures
 from pathlib import Path
-from turtle import left
 import pandas as pd
 import numpy as np
 from tqdm import tqdm
@@ -507,24 +506,21 @@ def generate_main_contract_series(contract_start_end_path: str|pd.DataFrame = CO
     info_df['BLOCK_ID'] = block_start.cumsum()
     info_df[BACKWARD_BASE_DATE_COL] = pd.to_datetime(info_df.groupby('BLOCK_ID')[BACKWARD_BASE_DATE_COL].ffill())
 
-    def compute_factors(block):
-        # Map each later contract onto the prior contract's close basis:
-        # old_end * prior_factor == new_previous_close * current_factor.
-        # The causal backward factor is anchored at the first contract and
-        # depends only on roll transitions observed up to that contract.
-        block['ADJ_RATIO'] = (block['END_CLOSE'].shift(1) / block['PREV_CLOSE']).fillna(1)
-        block['BACKWARD_FACTOR'] = block['ADJ_RATIO'].cumprod()
-        # Front-adjusted factors use the latest contract as the price basis.
-        # Divide by the later transition ratio; multiplying by it reverses the
-        # continuity relation and creates an artificial jump at every roll.
-        latest_factor = block['BACKWARD_FACTOR'].iloc[-1]
-        if not np.isfinite(latest_factor) or latest_factor <= 0:
-            raise ValueError('roll adjustment requires a positive finite basis factor')
-        block['FORWARD_FACTOR'] = block['BACKWARD_FACTOR'] / latest_factor
-        return block
-    
-    valid_rows = info_df[info_df['HAS_DATA']].groupby(['PRODUCT', BACKWARD_BASE_DATE_COL], group_keys=False).apply(compute_factors)
-    info_df = info_df.merge(valid_rows[['FORWARD_FACTOR', 'BACKWARD_FACTOR', 'ADJ_RATIO']], left_index=True, right_index=True, how='left')
+    from alpha.algo import roll_ratio_factors
+
+    factor_columns = ['ADJ_RATIO', 'BACKWARD_FACTOR', 'FORWARD_FACTOR']
+    factors = np.full((len(info_df), len(factor_columns)), np.nan)
+    valid = info_df[info_df['HAS_DATA']]
+    for (product, base), block in valid.groupby(['PRODUCT', BACKWARD_BASE_DATE_COL], sort=False):
+        try:
+            coefficients = roll_ratio_factors(
+                np.ascontiguousarray(block['END_CLOSE'], dtype=np.float64),
+                np.ascontiguousarray(block['PREV_CLOSE'], dtype=np.float64),
+            )
+        except ValueError as exc:
+            raise ValueError(f"{product}: invalid roll chain anchored at {base.date()}: {exc}") from exc
+        factors[block.index.to_numpy(), :] = np.column_stack(coefficients)
+    info_df[factor_columns] = factors
 
     df_copy = info_df.copy().drop(columns=['HAS_DATA', 'BLOCK_ID', '_SOURCE'])
     df_copy.to_parquet(roller_info_path if roller_info_path.endswith('.parquet') else roller_info_path.removesuffix(roller_info_path.split('.')[-1]) + 'parquet')
@@ -532,7 +528,7 @@ def generate_main_contract_series(contract_start_end_path: str|pd.DataFrame = CO
 
     # 找出每个产品最后一个块（BLOCK_ID 最大）
     last_block_per_product = info_df[info_df['FORWARD_FACTOR'].notna()].groupby('PRODUCT')['BLOCK_ID'].max()
-    info_df['IS_LAST_BLOCK'] = info_df.apply(lambda row: row['BLOCK_ID'] == last_block_per_product.get(row['PRODUCT'], -1), axis=1)
+    info_df['IS_LAST_BLOCK'] = info_df['BLOCK_ID'].eq(info_df['PRODUCT'].map(last_block_per_product))
     
     added_df = info_df[info_df['_SOURCE'] == 'added'].reset_index(drop=True)
     assert len(added_df) == len(added_df_original)
