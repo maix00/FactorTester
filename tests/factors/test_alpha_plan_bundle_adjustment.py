@@ -362,3 +362,30 @@ def test_alpha_rust_adjustment_input_plan_supports_constant_factor_inputs():
     )
 
     assert result == 2.5
+
+
+def test_reuse_rejects_a_different_ratio_source_even_when_column_names_match():
+    import json
+
+    from alpha.factor import bundle_adjustment_policy_matches
+
+    _, actual = _adjusted_close_expression()
+    actual["ratio_numerator_source_ref"] = json.dumps(
+        _bundle_column_ref(node_id="node-a").manifest(), sort_keys=True,
+    )
+    expected = {
+        **actual,
+        "ratio_numerator_source_ref": json.dumps(
+            _bundle_column_ref(node_id="node-b").manifest(), sort_keys=True,
+        ),
+    }
+    source_ref = _bundle_column_ref(adjustment={
+        "state": "adjusted",
+        **{key: value for key, value in actual.items() if key != "reuse_source_data"},
+    })
+    assert bundle_adjustment_policy_matches(actual, source_ref)
+    assert not bundle_adjustment_policy_matches(expected, source_ref)
+    assert not bundle_adjustment_policy_matches(
+        {key: value for key, value in actual.items() if key != "ratio_numerator_source_ref"},
+        source_ref,
+    )

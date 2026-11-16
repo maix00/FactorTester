@@ -100,32 +100,9 @@ def _matches_precomputed_adjustment(
     source = expression.bundle_adjusted_data
     if not isinstance(source, ColumnRef) or not isinstance(source.column, DataColumnRef):
         return False
-    actual = dict(source.column.adjustment)
-    expected = {
-        key: value for key, value in operator.items()
-        if key != "reuse_source_data"
-    }
-    required = {"method", "direction", "price_basis", "anchor"}
-    known = {
-        "state", "method", "direction", "price_basis", "anchor",
-        "ratio_numerator", "ratio_denominator", "provenance", "schema_version",
-    }
-    if (
-        actual.get("state") != "adjusted"
-        or not required.issubset(expected)
-        or set(actual) - known
-        or set(expected) - known
-        or any(not isinstance(expected.get(key), str) or not expected[key].strip()
-               for key in required)
-        or any(str(value) != "1" for value in (
-            actual.get("schema_version", 1), expected.get("schema_version", 1),
-        ))
-    ):
-        return False
-    compared = required | {
-        "ratio_numerator", "ratio_denominator", "provenance",
-    }
-    return all(actual.get(key) == expected.get(key) for key in compared)
+    from alpha.factor import bundle_adjustment_policy_matches
+
+    return bundle_adjustment_policy_matches(operator, source.column)
 
 
 def unsupported_alpha_plan_nodes(
