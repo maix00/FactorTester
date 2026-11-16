@@ -17,16 +17,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from server.jobs.equity_curve_artifact import receipt_bytes
-from server.jobs.json_artifact_writer import (
-    write_json_artifact,
-    write_json_mapping_artifact,
-)
+import orjson
+
+from server.jobs.json_artifact_writer import write_json_artifact
 from server.jobs.report_outputs import (
     OUTPUT_DEFINITIONS,
     bundle_reports,
     normalize_output_requests,
-    source_artifacts_for,
 )
 from server.jobs.result_projection import (
     _bounded_summary,
@@ -92,8 +89,6 @@ class _WorkerSink:
         self.artifact_root = Path(artifact_root) if artifact_root else None
         self.retention_mode = str(retention_mode)
         self.output_requests = tuple(normalize_output_requests(list(output_requests)))
-        self._source_artifacts = source_artifacts_for(self.output_requests)
-        self._source_payloads: dict[str, Any] = {}
         self.control_queue = control_queue
         self.cancel_event = cancel_event
         self._live_event_interval = 0.5
@@ -236,10 +231,8 @@ class _WorkerSink:
             data["details"] = details
         self._emit("runtime_info", data)
 
-    def emit_result(self, data: dict[str, Any], *, source: dict[str, Any] | None = None) -> None:
+    def emit_result(self, data: dict[str, Any]) -> None:
         requested = self.output_requests
-        merged_source = dict(self._source_payloads)
-        merged_source.update(source or {})
         self.emit_activity(
             phase="post_replay",
             phase_label="结果整理",
@@ -272,10 +265,9 @@ class _WorkerSink:
             from server.jobs.report_outputs.builders import build_report_artifacts
 
             reports = build_report_artifacts(
-                data, source=merged_source, requested=requested,
+                data, requested=requested,
                 job_id=self.job_id, progress=report_progress,
             )
-        has_equity_curve = any(report.name == "equity_curve_report" for report in reports)
         retain_result = self.retention_mode == "full"
         report_names = {report.name for report in reports}
         bundles = [bundle for bundle in bundle_reports(reports) if bundle.receipt_name not in report_names]
@@ -309,7 +301,7 @@ class _WorkerSink:
         for bundle in bundles:
             self._write_bytes_artifact(
                 bundle.receipt_name,
-                receipt_bytes(bundle.receipt),
+                orjson.dumps(bundle.receipt, option=orjson.OPT_SORT_KEYS),
                 extension="json",
                 content_type="application/json",
             )
@@ -346,8 +338,6 @@ class _WorkerSink:
         summary = _bounded_summary(data)
         if summary.get("summary_truncated") and isinstance(data.get("factors"), list):
             summary = persisted_result_summary(data)
-        if has_equity_curve:
-            summary["equity_curve_artifact_available"] = True
         self._emit("result", summary)
 
     def emit_plan(self, data: dict[str, Any]) -> None:
@@ -373,12 +363,6 @@ class _WorkerSink:
 
     def emit_step(self, step_info: dict[str, Any]) -> None:
         self._emit("step", dict(step_info))
-
-    def emit_artifact(self, name: str, value: Any) -> None:
-        if self.retention_mode == "full" or str(name) in self._source_artifacts:
-            if str(name) in self._source_artifacts:
-                self._source_payloads[str(name)] = value
-            self._write_artifact(str(name), value)
 
     def emit_core_artifact(self, name: str, value: Any) -> None:
         """Persist a bounded Job result index independent of optional outputs.
@@ -408,46 +392,6 @@ class _WorkerSink:
             str(name), bytes(raw), extension=str(extension),
             content_type=str(content_type),
         )
-
-    def emit_mapping_artifact(
-        self,
-        name: str,
-        *,
-        fields: dict[str, Any],
-        mapping_name: str,
-        items: Any,
-    ) -> None:
-        name = str(name)
-        if not self.should_retain_artifact(name):
-            return
-        if name in self._source_artifacts:
-            value = {**fields, str(mapping_name): dict(items)}
-            self._source_payloads[name] = value
-            self._write_artifact(name, value)
-            return
-        if self.artifact_root is None:
-            raise RuntimeError("artifact root is required for full retention")
-        safe_name = "".join(
-            ch if ch.isalnum() or ch in "-_" else "-"
-            for ch in name
-        )
-        target = self.artifact_root / self.artifact_job_id / f"{safe_name}.json"
-        receipt = write_json_mapping_artifact(
-            target,
-            fields=fields,
-            mapping_name=str(mapping_name),
-            items=items,
-        )
-        self._emit("artifact", {
-            "name": name,
-            "relative_path": f"{self.artifact_job_id}/{target.name}",
-            "content_type": "application/json",
-            "content_hash": receipt.content_hash,
-            "size_bytes": receipt.size_bytes,
-        })
-
-    def should_retain_artifact(self, name: str) -> bool:
-        return self.retention_mode == "full" or str(name) in self._source_artifacts
 
     def emit_pause(self, checkpoint: dict[str, Any]) -> dict[str, Any]:
         self._flush_live_events()

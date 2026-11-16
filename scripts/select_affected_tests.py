@@ -386,7 +386,7 @@ EXACT_PATH_TESTS = {
         "tests/server/test_job_dispatch_celery.py",
     ),
     "server/jobs/dispatch/artifact_sink.py": (
-        "tests/server/test_equity_curve_artifact.py",
+        "tests/server/test_job_output_progress.py",
         "tests/server/test_nautilus_job_executor.py",
         "tests/server/test_job_dispatch_celery.py",
     ),

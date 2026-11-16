@@ -26,11 +26,6 @@ PLOT_RC = {
     "svg.hashsalt": "factortester-report-v1",
 }
 
-PERCENT_METRICS = {
-    "annual_return", "max_drawdown", "drawdown", "rolling_volatility_60",
-}
-
-
 def passive_svg(value: bytes) -> bytes:
     """Strip XML/DTD metadata so native clients can load passive SVG safely."""
     text = value.decode("utf-8")

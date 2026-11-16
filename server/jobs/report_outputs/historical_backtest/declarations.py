@@ -30,9 +30,9 @@ def _table(
         "canonical_artifact": f"{name}_data",
         "rendition_artifacts": [f"{name}_csv"],
         "receipt_artifact": f"{name}_receipt",
-        "before_run": True,
+        "before_run": False,
         "historical_only": historical_only,
-        "after_run": True,
+        "after_run": False,
         "requires": requires,
         "analyses": ["backtest"],
         "result_retention_mode": retention,
@@ -97,10 +97,3 @@ BACKTEST_TABLE_DESCRIPTIONS = {
         f"{name}_receipt": f"{definition['label']}生成说明（JSON）",
     }.items()
 }
-
-
-HISTORICAL_BACKTEST_OUTPUTS = frozenset({
-    *BACKTEST_TABLE_DEFINITIONS,
-    "equity_curve", "returns_over_time", "metrics_over_time",
-    "fee_detail", "margin_detail", "ratio_detail",
-})

@@ -12,7 +12,6 @@ from server.jobs.report_outputs import (
     OUTPUT_DEFINITIONS,
     build_report_artifacts,
     bundle_reports,
-    source_artifacts_for,
     validate_test_output_requests,
 )
 from server.jobs.supplemental.registry import SupplementalAdapter, register
@@ -37,23 +36,7 @@ def _active_source(repository, parent, name: str) -> dict[str, Any] | None:
 def prepare(repository, parent, params: dict[str, Any]) -> dict[str, Any]:
     requested = _ic_output_requests(params.get("output_requests"))
 
-    required = source_artifacts_for(requested)
     sources: dict[str, dict[str, Any]] = {}
-    missing = []
-    for name in sorted(required - {"result"}):
-        metadata = _active_source(repository, parent, name)
-        if metadata is None:
-            missing.append(name)
-        else:
-            sources[name] = {
-                "relative_path": str(metadata["relative_path"]),
-                "content_hash": str(metadata["content_hash"]),
-            }
-    if missing:
-        raise LookupError(
-            "所选结果缺少运行时保留的基础生成物：" + ", ".join(missing)
-        )
-
     result_artifact = _active_source(repository, parent, "result")
     result_summary = dict(parent.result_summary or {})
     if result_artifact is not None:
@@ -61,7 +44,7 @@ def prepare(repository, parent, params: dict[str, Any]) -> dict[str, Any]:
             "relative_path": str(result_artifact["relative_path"]),
             "content_hash": str(result_artifact["content_hash"]),
         }
-    elif "result" in required and not result_summary:
+    elif not result_summary:
         raise LookupError("所选结果缺少可用的 IC 基础数据")
 
     source_identity = {
@@ -107,21 +90,19 @@ def prepare(repository, parent, params: dict[str, Any]) -> dict[str, Any]:
 
 def execute(payload: dict[str, Any], sink, cancel_event) -> None:
     requested = _ic_output_requests(payload.get("output_requests"))
-    source = {}
-    for name, metadata in (payload.get("sources") or {}).items():
-        if cancel_event.is_set():
-            sink.emit_error("cancelled", cancelled=True)
-            return
-        source[name] = load_json_artifact(
-            str(metadata["relative_path"]), str(metadata["content_hash"]),
-        )
-    result = source.get("result")
+    if cancel_event.is_set():
+        sink.emit_error("cancelled", cancelled=True)
+        return
+    metadata = (payload.get("sources") or {}).get("result")
+    result = (
+        load_json_artifact(str(metadata["relative_path"]), str(metadata["content_hash"]))
+        if metadata else None
+    )
     if not isinstance(result, dict):
         result = dict(payload.get("result_summary") or {})
-    source.pop("result", None)
     sink.emit_progress(1, 3, phase="post_replay", message="已加载 IC 基础生成物")
     reports = build_report_artifacts(
-        result, source=source, requested=requested,
+        result, requested=requested,
         job_id=str(payload.get("parent_job_id") or "") or None,
         progress=lambda completed, total, name: sink.emit_progress(
             completed, max(1, total), phase="post_replay",

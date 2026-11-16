@@ -14,7 +14,6 @@ from matplotlib.backends.backend_svg import FigureCanvasSVG
 from matplotlib.figure import Figure
 
 from server.jobs.report_outputs.plot_format import (
-    PERCENT_METRICS,
     PLOT_RC,
     date_values,
     format_value,
@@ -37,29 +36,6 @@ def render_series_svg(
             title, series, value_kind=value_kind, currency=currency,
             reference_value=reference_value, reference_label=reference_label,
         )
-
-
-def render_metrics_svg(title: str, series: list[dict[str, Any]]) -> bytes:
-    metrics = list(dict.fromkeys(
-        str(item.get("metric") or "") for item in series if item.get("metric")
-    ))
-    if not metrics:
-        return b""
-    with rc_context(PLOT_RC):
-        figure = Figure(
-            figsize=(10.4, max(3.0, len(metrics) * 2.35)),
-            dpi=100,
-            layout="constrained",
-        )
-        canvas = FigureCanvasSVG(figure)
-        axes = figure.subplots(len(metrics), 1, squeeze=False).ravel()
-        figure.suptitle(title, x=0.01, ha="left", fontsize=16, fontweight="semibold")
-        for axis, metric in zip(axes, metrics):
-            items = [item for item in series if item.get("metric") == metric]
-            _draw_metric_axis(axis, metric, items)
-        output = io.BytesIO()
-        canvas.print_svg(output, metadata={"Date": None})
-        return passive_svg(output.getvalue())
 
 
 def render_holding_half_life_svg(
@@ -191,36 +167,6 @@ def render_holding_half_life_svg(
         output = io.BytesIO()
         canvas.print_svg(output, metadata={"Date": None})
         return passive_svg(output.getvalue())
-
-
-def _draw_metric_axis(axis: Any, metric: str, items: list[dict[str, Any]]) -> None:
-    label = str(items[0].get("metric_label") or metric) if items else metric
-    axis.set_title(label, loc="left", fontsize=11, fontweight="semibold", pad=8)
-    axis.set_facecolor("#ffffff")
-    axis.grid(axis="y", color="#e5e7eb", linewidth=0.8)
-    axis.spines[["top", "right", "left"]].set_visible(False)
-    axis.tick_params(axis="both", colors="#4b5563", labelsize=8)
-    uses_dates = False
-    for item in items[:6]:
-        values = [
-            float(value) if value is not None else math.nan
-            for value in item.get("values") or ()
-        ]
-        timestamps = list(item.get("timestamps") or ())[:len(values)]
-        dates = date_values(timestamps)
-        x_values: list[Any] = dates if dates is not None else list(range(len(values)))
-        uses_dates = uses_dates or dates is not None
-        axis.plot(x_values, values, linewidth=1.35, label=str(item.get("label") or "")[:120])
-    if uses_dates:
-        locator = mdates.AutoDateLocator(minticks=3, maxticks=6)
-        axis.xaxis.set_major_locator(locator)
-        axis.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
-    axis.yaxis.set_major_formatter(
-        value_formatter("percent" if metric in PERCENT_METRICS else "number", "")
-    )
-    axis.margins(x=0.01, y=0.12)
-    if len(items) > 1:
-        axis.legend(loc="best", frameon=False, fontsize=7)
 
 
 def _render_series_svg(

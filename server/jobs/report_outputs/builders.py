@@ -30,7 +30,7 @@ from .ic_rolling import (
     rolling_stability_payload_extra,
     rolling_stability_rows,
 )
-from .historical_backtest.declarations import HISTORICAL_BACKTEST_OUTPUTS
+from .ic_definitions import IC_OUTPUT_DEFINITIONS
 from .models import GeneratedReport
 from .plot_format import PLOT_RC, passive_svg
 from .render import csv_bytes, json_bytes
@@ -47,16 +47,17 @@ from .series_plot import (
 def build_report_artifacts(
     result,
     *,
-    source=None,
     requested=(),
     job_id=None,
     progress: Callable[[int, int, str], None] | None = None,
 ):
     result = result if isinstance(result, dict) else {}
-    source = source if isinstance(source, dict) else {}
     names = list(dict.fromkeys(str(item) for item in requested))
     if not names:
         return []
+    unsupported = set(names) - {"factor_series", *IC_OUTPUT_DEFINITIONS}
+    if unsupported:
+        raise ValueError("unregistered derived outputs: " + ", ".join(sorted(unsupported)))
     completed: set[str] = set()
 
     def done(name: str) -> None:
@@ -106,10 +107,6 @@ def build_report_artifacts(
                         "image/png", receipt,
                     ))
         done("factor_series")
-    if HISTORICAL_BACKTEST_OUTPUTS.intersection(names):
-        from .historical_backtest.builders import build_historical_backtest_artifacts
-
-        output.extend(build_historical_backtest_artifacts(result, source, names, done))
     if "ic_series" in names:
         output.extend(series_reports("ic_series", ic_series(result), "IC 序列"))
         done("ic_series")
@@ -133,6 +130,7 @@ def build_report_artifacts(
         if name not in completed:
             done(name)
     return output
+
 def _series_summary_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
     """Summarise the result area: every factor layer plus the traded market."""
     rows: list[dict[str, Any]] = []

@@ -1,1 +1,1 @@
-"""Readers and report projections for retained historical backtest data."""
+"""Wire declarations for previously saved backtest artifacts."""
