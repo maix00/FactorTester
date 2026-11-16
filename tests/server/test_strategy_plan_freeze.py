@@ -9,10 +9,8 @@ def test_threshold_family_is_frozen_into_trade_research_plan():
             "strategy_id": "test-strategy",
             "strategy_kind": "threshold",
             "parameters": {"entry": 0.5, "exit": 0.5},
-            "data": {
-                "factor": "momentum",
-                "products": ["AL.SHF"],
-            },
+            "requirements": {"factor_bindings": {"signal": "factor:v2:abc"}},
+            "data": {"products": ["AL.SHF"]},
         }],
     }
     shared = {"factors": [{"alias": "momentum", "ref": "factor:v2:abc"}]}
@@ -43,7 +41,8 @@ def test_group_family_is_frozen_into_trade_research_plan():
             "strategy_id": "test-strategy",
             "strategy_kind": "cross_sectional_group",
             "parameters": {"split_count": 5, "group_index": 1},
-            "data": {"factor": "momentum", "products": ["AL.SHF"]},
+            "factor_bindings": {"signal": "factor:v2:abc"},
+            "data": {"products": ["AL.SHF"]},
         }],
     }
     shared = {"factors": [{"alias": "momentum", "ref": "factor:v2:abc"}]}
@@ -75,16 +74,17 @@ def test_all_frozen_public_factor_families_are_preserved():
     assert all(x['factor_roles']=={'signal':{'ref':ref,'alias':'mean'}} for x in result)
 
 
-@pytest.mark.parametrize("alias", ["", "missing", "duplicate"])
-def test_legacy_strategy_never_guesses_signal_from_frozen_factor_order(alias):
+@pytest.mark.parametrize("alias", ["", "missing", "duplicate", "unique"])
+def test_alias_cannot_supply_the_explicit_signal_role(alias):
     specs = [{
         "strategy_id": "threshold", "strategy_kind": "threshold", "data": {"factor": alias},
     }]
     factors = [
         {"ref": "factor:v2:first", "alias": "duplicate"},
         {"ref": "factor:v2:second", "alias": "duplicate"},
+        {"ref": "factor:v2:third", "alias": "unique"},
     ]
-    with pytest.raises(ValueError, match="name exactly one frozen factor"):
+    with pytest.raises(ValueError, match="requires an explicit signal factor role"):
         freeze_strategy_families(specs, {"factors": factors})
 
 

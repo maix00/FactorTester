@@ -22,13 +22,13 @@ BUILTIN_TEMPLATES: tuple[StrategyTemplate, ...] = (
     StrategyTemplate(
         "group_quantile", "分组多空", "按横截面信号分组并生成目标仓位",
         ("groups", "rebalance"),
-        ("factor", "products", "split_count", "group_index", "position_policy"),
+        ("requirements.factor_bindings.signal", "products", "split_count", "group_index", "position_policy"),
         ("factor_value", "current_prices", "tradable_status"),
         ("on_start", "on_bar", "on_stop"),
     ),
     StrategyTemplate(
         "threshold", "阈值策略", "按信号阈值产生目标仓位", ("entry", "exit"),
-        ("factor", "products", "entry_threshold", "exit_threshold"),
+        ("requirements.factor_bindings.signal", "products", "entry_threshold", "exit_threshold"),
         ("factor_value", "current_prices", "tradable_status"),
         ("on_start", "on_bar", "on_stop"),
     ),
@@ -104,6 +104,12 @@ class StrategySpec:
                 raise ValueError(f"strategy spec {name} must be an object")
             sections[name] = dict(section)
         _validate_source_path(source)
+        if source in {"builtin:threshold", "builtin:group_quantile"}:
+            from tools.cli.identities.factor import is_factor_reference
+
+            bindings = sections["requirements"].get("factor_bindings")
+            if not isinstance(bindings, Mapping) or not is_factor_reference(bindings.get("signal")):
+                raise ValueError("strategy requires an explicit signal factor role in requirements.factor_bindings")
         if source.startswith("library:"):
             strategy_ref = strategy_ref or source.split(":", 1)[1]
             if not strategy_ref:

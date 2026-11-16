@@ -149,17 +149,16 @@ factortester run submit --strategy-spec strategy.yaml --profile-strategy-worktre
 
 ```yaml
 source: builtin:group_quantile
-parameters: {groups: 5, rebalance: 1d}
-data: {fields: [close, volume]}
-account: {ledger: default}
-execution: {liquidity: infinite}
-workspace: profile:demo
 strategy_id: group-1
-entrypoint: Demo
+parameters: {split_count: 5, group_index: 1}
+requirements:
+  factor_bindings:
+    signal: "factor:v2:<冻结因子引用>"
 ```
 
-自定义 Actor 仅替换 `source`，例如 `profile:strategies/demo/actor.py`；其余
-配置形状不变。`validate` 输出规范化 `StrategySpec` 和缺失能力，不输出 Flow
+内置阈值和分组策略都通过 `requirements.factor_bindings.signal` 绑定因子，
+值取自当前工作区冻结的因子引用。自定义 Actor 使用 `profile:strategies/demo/actor.py`
+这类 `source`，并声明对应的 `entrypoint` 和行情要求。`validate` 输出规范化 `StrategySpec` 和缺失能力，不输出 Flow
 或 StrategyBook 的内部 repr。
 
 `profile:` 和 `personal:` 后面的路径必须是相应工作区内的相对路径，不能包含

@@ -105,6 +105,11 @@ def normalize_strategy_plan(
             required_data = list(spec.requirements.get("data") or [])
             callbacks = []
         requirements = _normalize_requirements(spec.requirements)
+        if kind in {"group_quantile", "threshold"}:
+            from server.services.nautilus_bridge.strategy_families import validate_factor_roles
+
+            family = "cross_sectional_group" if kind == "group_quantile" else kind
+            validate_factor_roles(family, requirements.get("factor_bindings"))
         identity = spec.strategy_id
         if identity:
             if identity in seen_ids:

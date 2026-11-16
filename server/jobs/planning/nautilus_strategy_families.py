@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
 from collections.abc import Mapping
 from typing import Any
 
@@ -17,10 +16,6 @@ def freeze_strategy_families(specs: list, shared: dict) -> list[dict]:
         str(item["ref"]): str(item.get("alias") or "")
         for item in factors if isinstance(item, Mapping) and item.get("ref")
     }
-    refs_by_alias = defaultdict(set)
-    for ref, alias in factors_by_ref.items():
-        if alias:
-            refs_by_alias[alias].add(ref)
     result = []
     used_ids = set()
     for spec in specs:
@@ -32,13 +27,13 @@ def freeze_strategy_families(specs: list, shared: dict) -> list[dict]:
         used_ids.add(identity)
         result.append({
             "strategy_id": identity,
-            **_freeze_family(spec, factors_by_ref, refs_by_alias),
+            **_freeze_family(spec, factors_by_ref),
         })
     return result
 
 
 def _freeze_family(
-    spec: Mapping[str, Any], factors_by_ref: dict[str, str], refs_by_alias: dict[str, set[str]],
+    spec: Mapping[str, Any], factors_by_ref: dict[str, str],
 ) -> dict[str, Any]:
     kind = str(spec.get("template_kind") or spec.get("strategy_kind") or spec.get("source_name") or "").strip()
     parameters = spec.get("parameters") if isinstance(spec.get("parameters"), dict) else {}
@@ -71,19 +66,14 @@ def _freeze_family(
     else:
         raise ValueError(f"strategy has no supported native factor family execution: {kind}")
     roles = spec.get("factor_roles")
-    if roles is None and spec.get("factor_bindings") is not None:
-        bindings = spec["factor_bindings"]
-        if not isinstance(bindings, Mapping):
-            raise ValueError("strategy factor_bindings must be an object")
-        roles = {role: {"ref": ref} for role, ref in bindings.items()}
     if roles is None:
-        data = spec.get("data") or {}
-        alias = str(data.get("factor") or "").strip()
-        refs = refs_by_alias.get(alias, ())
-        if len(refs) != 1:
-            raise ValueError("legacy strategy factor must name exactly one frozen factor")
-        role = spec.get("factor_role") or "signal"
-        roles = {"signal" if role == "factor" else role: {"ref": next(iter(refs))}}
+        bindings = spec.get("factor_bindings")
+        if bindings is None:
+            bindings = (spec.get("requirements") or {}).get("factor_bindings")
+        if bindings is not None:
+            if not isinstance(bindings, Mapping):
+                raise ValueError("strategy factor_bindings must be an object")
+            roles = {role: {"ref": ref} for role, ref in bindings.items()}
     validate_factor_roles(kind, roles)
     roles = {role: _freeze_factor(binding, factors_by_ref) for role, binding in roles.items()}
     return {

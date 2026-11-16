@@ -106,8 +106,7 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
             "strategy_id": strategy["strategy_id"],
             "strategy_kind": strategy["kind"],
             "parameters": strategy["parameters"],
-            "factor_role": "factor",
-            "data": {"factor": shared["factors"][0]["alias"]},
+            "requirements": {"factor_bindings": {"signal": shared["factors"][0]["ref"]}},
         }], shared)
 
     backtest = job_spec["run_spec"]["configuration"]["analyses"]["backtest"]

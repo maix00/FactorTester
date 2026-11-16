@@ -27,6 +27,7 @@ def test_strategy_validate_json_normalizes_spec(tmp_path):
     path.write_text(
         json.dumps({
             "source": "builtin:group_quantile",
+            "requirements": {"factor_bindings": {"signal": "factor:v2:" + "a" * 43}},
             "parameters": {"groups": 5},
             "execution": {"liquidity": "infinite"},
         }),
@@ -40,6 +41,7 @@ def test_strategy_validate_json_normalizes_spec(tmp_path):
     assert payload["valid"] is True
     assert payload["strategy"]["source_name"] == "group_quantile"
     assert payload["strategy"]["parameters"] == {"groups": 5}
+    assert payload["strategy"]["requirements"]["factor_bindings"]["signal"] == "factor:v2:" + "a" * 43
 
 
 def test_strategy_validate_rejects_unknown_template(tmp_path):

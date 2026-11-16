@@ -34,7 +34,10 @@ def test_strategy_plan_rejects_unknown_feed_event() -> None:
     with pytest.raises(ValueError, match="unknown strategy feed event"):
         normalize_strategy_plan([{
             "source": "builtin:group_quantile",
-            "requirements": {"feed_events": ["l4"]},
+            "requirements": {
+                "feed_events": ["l4"],
+                "factor_bindings": {"signal": "factor:v2:" + "a" * 43},
+            },
         }])
 
 
@@ -43,8 +46,29 @@ def test_strategy_plan_freezes_native_market_feed_kinds() -> None:
         "source": "builtin:group_quantile",
         "requirements": {
             "feed_events": ["quote", "trade", "book_delta", "book_snapshot"],
+            "factor_bindings": {"signal": "factor:v2:" + "a" * 43},
         },
     }])[0]
     assert value["requirements"]["feed_events"] == [
         "book_delta", "book_snapshot", "quote", "trade",
     ]
+
+
+def test_cli_builtin_plan_freezes_the_explicit_signal_reference():
+    from server.jobs.planning.nautilus_strategy_families import freeze_strategy_families
+    from tools.cli.core.strategy_spec import StrategySpec
+
+    signal = "factor:v2:" + "a" * 43
+    raw = {
+        "source": "builtin:threshold",
+        "strategy_id": "threshold",
+        "parameters": {"entry": 0.5, "exit": 0.4},
+        "requirements": {"factor_bindings": {"signal": signal}},
+    }
+    normalized = normalize_strategy_plan([StrategySpec.from_mapping(raw).normalized()])
+    frozen, = freeze_strategy_families(normalized, {"factors": [{"ref": signal}]})
+    assert frozen["factor_roles"] == {"signal": {"ref": signal, "alias": ""}}
+    assert frozen["parameters"]["entry_threshold"] == 0.5
+
+    with pytest.raises(ValueError, match="requires an explicit signal factor role"):
+        normalize_strategy_plan([{**raw, "requirements": {}, "data": {"factor": "display-only"}}])
