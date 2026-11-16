@@ -1447,6 +1447,12 @@ CLI 内置阈值和分组策略通过 `requirements.factor_bindings.signal` 指�
 新 Job 不再保存重复的策略计划字段。重试根据冻结计划留存策略输入，旧 Job 的
 策略输入归档仍按原有身份读取。
 
+`traderesearch strategy intent describe` 读取 Web 共用的策略模板目录。
+`strategy intent configure` 通过 `--template`、`--product-group` 和
+`--role signal=FACTOR_REF` 创建绑定，也可按策略 ID 编辑现有绑定。
+策略参数可用 `--parameter KEY=VALUE` 配置。更新沿用工作区修订控制，
+保留所选 Manager、数据源丛及生成物，并让修改后的配置重新解析执行绑定。
+
 ### 复权输入规划变更后的 T/TL 全窗口复测
 
 在 `bd3d41614` 的复权输入规划上，沿用以上隔离行情准备和 Data I/O 命令，

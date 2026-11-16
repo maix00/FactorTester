@@ -97,11 +97,15 @@ class TestAuthoringClientMixin(ClientMixinBase):
         workspace_id: str,
         *,
         expected_revision: int,
-        payload: dict[str, Any],
+        payload: dict[str, Any] | None = None,
+        execution_plan: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        if (payload is None) == (execution_plan is None):
+            raise ValueError("set exactly one workspace payload or ExecutionPlan")
+        document = {"payload": payload} if execution_plan is None else {"execution_plan": execution_plan}
         data = self._expect_success(self.session.put(
             f"/api/test-authoring/workspaces/{workspace_id}/configuration",
-            {"expected_revision": expected_revision, "payload": payload},
+            {"expected_revision": expected_revision, **document},
         ))
         return dict(data.get("configuration") or {})
 
