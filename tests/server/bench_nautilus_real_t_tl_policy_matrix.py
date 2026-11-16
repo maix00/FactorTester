@@ -469,7 +469,10 @@ def main() -> None:
     )
     parser.add_argument("--start-utc", default=START_UTC)
     parser.add_argument("--end-utc", default=END_UTC)
+    parser.add_argument("--query-memory-mib", type=int, default=256)
     args = parser.parse_args()
+    if not 1 <= args.query_memory_mib <= 256:
+        parser.error("--query-memory-mib must be in 1..256")
     if not 1 <= args.limit_cases <= 61:
         parser.error("--limit-cases must be in 1..61")
     if not 0 <= args.case_offset < 61:
@@ -563,7 +566,7 @@ def main() -> None:
                     execution_routes=routes,
                     factor_mode=mode,
                     trace_path=trace_path,
-                    query_memory_limit_bytes=256 * 1024 * 1024,
+                    query_memory_limit_bytes=args.query_memory_mib * 1024 * 1024,
                     report_format="execution",
                     bypass_engine_logging=True,
                 )
@@ -657,6 +660,8 @@ def main() -> None:
                     "threshold_order_oracle_matches": threshold_oracle_matches,
                     "elapsed_seconds": round(elapsed, 3),
                     "report_bytes": _dir_bytes(report_dir),
+                    "cached_positions": result["reports"]["cached_positions"],
+                    "order_event_count": result["reports"]["order_event_count"],
                     "process_peak_rss_after_precompute_bytes": (
                         (result["factor_precompute_replay"] or {}).get(
                             "process_peak_rss_bytes"
@@ -809,6 +814,7 @@ def main() -> None:
                 for mode in modes_to_run
             },
             "staged_catalog_bytes": staged_bytes,
+            "query_memory_mib": args.query_memory_mib,
             "process_peak_rss_after_staging_bytes": staging_peak_rss_bytes,
             "temporary_artifact_bytes_peak": peak_artifact_bytes,
             "process_peak_rss_bytes": _peak_rss_bytes(),

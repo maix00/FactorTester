@@ -435,7 +435,9 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                 performance_window=warmup,
             )
         else:
+            diagnostics = {"cached_positions": engine.cache.positions_total_count()}
             reports = export_execution_reports(engine, Path(output_dir))
+            reports = {**reports, **diagnostics}
         public_strategy_slots = {
             identity: {
                 role: slot for role, slot in outputs.items()
