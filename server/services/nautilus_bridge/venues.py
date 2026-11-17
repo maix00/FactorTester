@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from server.services.nautilus_bridge.native_configuration import freeze_native_venue_config
-from tools.migrations.research_configurations.nautilus_venue_drafts import (
+from server.services.configuration_authoring.saved_venue_options import (
     migrate_venue_draft_config,
     saved_bar_allocation,
 )

@@ -534,6 +534,21 @@ def test_run_spec_maps_legacy_bar_volume_and_reports_fee_slippage_gaps():
     assert capacity_field["status"] == "mapped"
 
 
+def test_native_venue_capacity_requires_no_saved_global_options():
+    backtest = _backtest()
+    backtest["venues"][0]["native_config"] = {
+        "liquidity_consumption": True, "fee_model": {"type": "zero"},
+    }
+    settings = _settings()
+    del settings["matching_model"], settings["liquidity_mode"]
+
+    contract = _compile(settings, backtest)
+
+    assert contract["blockers"] == []
+    assert contract["settings"]["venues"][0]["native_config"]["liquidity_consumption"] is True
+    assert "matching_model/liquidity_mode" not in {item["path"] for item in contract["fields"]}
+
+
 def test_legacy_bar_volume_limited_compiles_to_native_consumption():
     contract = _compile(_settings(matching_model="bar_volume_limited"))
     plan = compile_frozen_execution_plan(
