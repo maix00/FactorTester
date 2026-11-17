@@ -67,10 +67,7 @@ def _run_strategy_family_run_spec(
     if not isinstance(settings, dict):
         raise ValueError('strategy Job requires frozen Nautilus execution settings')
     report_analysis = contract.get("report_analysis") or {}
-    requested_outputs = run_spec_value.get("output_requests")
-    if report_analysis.get("selection") == "explicit":
-        requested_outputs = selected_outputs_for_run(run_spec_value, "backtest")
-    selected_outputs = frozenset(requested_outputs or ())
+    selected_outputs = frozenset(selected_outputs_for_run(run_spec_value, "backtest"))
     report_outputs = selected_outputs.intersection(NATIVE_REPORT_FILES)
     from server.services.nautilus_bridge.config import (
         NATIVE_BAR_REPLAY_CAPABILITIES,

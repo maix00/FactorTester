@@ -245,7 +245,8 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
     assert incremental[0]["orders"] == precomputed[0]["orders"]
     assert incremental[1:] == precomputed[1:]
 
-def test_explicit_native_request_for_another_test_fails_before_staging(tmp_path, monkeypatch):
+@pytest.mark.parametrize("report_analysis", [{}, {"selection": "explicit"}])
+def test_native_request_for_another_test_fails_before_staging(tmp_path, monkeypatch, report_analysis):
     from server.services.nautilus_bridge.replay.run_spec import run_strategy_family_run_spec
 
     monkeypatch.setattr(
@@ -255,7 +256,7 @@ def test_explicit_native_request_for_another_test_fails_before_staging(tmp_path,
     run_spec = {
         "output_requests": ["ic_statistics"],
         "configuration": {"analyses": {"backtest": {"execution": {
-            "nautilus_contract": {"settings": {}, "report_analysis": {"selection": "explicit"}},
+            "nautilus_contract": {"settings": {}, "report_analysis": report_analysis},
         }}}},
     }
     with pytest.raises(ValueError, match="requires one of analyses: ic"):
