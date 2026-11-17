@@ -532,7 +532,7 @@ def _local_data_io(root: Path):
         "TR_DATA_IO_ALLOWED_ROOTS": str(root / "catalogs"),
         "TR_DATA_QUERY_CONCURRENCY": "2",
     }):
-        (root / "catalogs").mkdir()
+        (root / "catalogs").mkdir(exist_ok=True)
         process = subprocess.Popen([
             sys.executable, "-m", "tests.benchmarks.native_data_io_process", str(receipt_path),
         ])

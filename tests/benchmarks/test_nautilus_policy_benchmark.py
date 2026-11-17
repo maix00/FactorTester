@@ -83,6 +83,7 @@ def test_full_report_verifier_reads_compressed_ledgers_and_checks_receipt(tmp_pa
 def test_isolated_data_io_process_reports_its_own_high_water_mark():
     # The Unix socket path has a tighter limit than pytest's fixture path.
     with TemporaryDirectory(prefix="tr-io-rss-", dir="/tmp") as root:
+        (Path(root) / "catalogs").mkdir()
         with benchmark._local_data_io(Path(root)) as metrics:
             assert not metrics
         assert metrics["peak_rss_bytes"] > 0
