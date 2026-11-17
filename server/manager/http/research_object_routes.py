@@ -19,6 +19,7 @@ from server.services.research_evidence_catalog import (
     EvidenceApplicabilityRevisionRequired,
     attach_tag,
     capture_job_source,
+    change_evidence_status,
     create_evidence,
     create_source_fragment,
     create_tag,
@@ -47,10 +48,13 @@ from server.services.research_evidence_scope import applicability_schema
 class ResearchObjectRoutesMixin:
     """Keep durable research objects independent from execution services."""
 
-    def _research_owner(self) -> str | None:
+    def _research_owner(self, *, close_on_failure: bool = False) -> str | None:
         session = self._session()
         if session is None:
-            json_response(self, {"success": False, "error": "login required"}, 401)
+            json_response(
+                self, {"success": False, "error": "login required"}, 401,
+                headers={"Connection": "close"} if close_on_failure else None,
+            )
             return None
         return str(session["username"])
 
@@ -345,7 +349,7 @@ class ResearchObjectRoutesMixin:
         return True
 
     def _post_evidence_route(self, parsed) -> bool:
-        owner = self._research_owner()
+        owner = self._research_owner(close_on_failure=True)
         if owner is None:
             return True
         if parsed.path == "/api/research-evidence":
@@ -353,6 +357,7 @@ class ResearchObjectRoutesMixin:
                 self,
                 {"success": False, "error": "source-wide Evidence writes are retired"},
                 410,
+                headers={"Connection": "close"},
             )
             return True
         try:
@@ -369,6 +374,17 @@ class ResearchObjectRoutesMixin:
         retire = re.fullmatch(r"/api/research-evidence/tags/(.+)/retire", path)
         attach = re.fullmatch(r"/api/research-evidence/(.+)/tags", path)
         admit = re.fullmatch(r"/api/research-evidence/(.+)/admissions", path)
+        lifecycle = re.fullmatch(r"/api/research-evidence/(.+)/status", path)
+        if lifecycle:
+            value = change_evidence_status(
+                owner=owner,
+                evidence_ref=unquote(lifecycle.group(1)),
+                action=str(data.get("action") or ""),
+                reason_zh=str(data.get("reason_zh") or ""),
+                profile_ref=owner,
+                operation_id=str(data.get("operation_id") or ""),
+            )
+            return {"lifecycle": value}, 200
         if path == "/api/research-evidence/sources":
             value = put_source_capture(
                 owner=owner,
