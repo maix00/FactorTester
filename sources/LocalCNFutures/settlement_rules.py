@@ -28,6 +28,7 @@ class SettlementSession:
 class ProductSettlementCalendar:
     first_day: date
     last_day: date
+    timezone: ZoneInfo
     sessions: dict[date, SettlementSession]
 
 
@@ -101,5 +102,5 @@ def read_rule_snapshot(reference: str, products: frozenset[str]) -> dict[str, Pr
                 day, session_open=opened, session_close=closed, timezone=zone,
             ).interval_end_ns
             sessions[day] = SettlementSession(opened, closed, closed_ns, rule)
-        result[product] = ProductSettlementCalendar(first, last, sessions)
+        result[product] = ProductSettlementCalendar(first, last, zone, sessions)
     return result

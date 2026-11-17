@@ -1,6 +1,7 @@
 from dataclasses import replace
 from hashlib import sha256
 import json
+from pathlib import Path
 
 import pytest
 
@@ -69,3 +70,73 @@ def test_frozen_snapshot_reader_resolves_real_official_prices(tmp_path, monkeypa
     snapshot.write_bytes(b"{}")
     with pytest.raises(ValueError, match="frozen hash"):
         read_rule_snapshot(reference, frozenset({product_code}))
+
+
+def test_local_provider_pins_real_treasury_rolls(tmp_path, monkeypatch):
+    from datetime import date, datetime, time
+    from zoneinfo import ZoneInfo
+
+    from scripts.data_dir import load_runtime_settings
+    from sources.ContractLifecycle import lifecycle
+    from sources.LocalCNFutures.settlement_plan import freeze_settlement_plan
+    from tests.benchmarks.native_t_tl_job import source_binding
+    from traderesearch_data.execution import (
+        BoundBarInput, ServiceDeployment, offer_from_dict, requirement_from_dict,
+    )
+
+    metadata = Path(load_runtime_settings()["sqlite_db_path"]).expanduser()
+    if not metadata.is_file():
+        pytest.skip("read-only local contract lifecycle metadata unavailable")
+    monkeypatch.setattr(lifecycle, "CACHE_DB_PATH", metadata)
+
+    zone = ZoneInfo("Asia/Shanghai")
+    days = (date(2024, 2, 19), date(2024, 2, 20), date(2024, 2, 21))
+    start_ns = int(datetime.fromisoformat("2024-02-19T06:30:00+00:00").timestamp()) * 10**9
+    end_ns = int(datetime.fromisoformat("2024-02-21T02:30:00+00:00").timestamp()) * 10**9
+    calendars = {
+        product: {
+            "first_day": days[0].isoformat(), "last_day": days[-1].isoformat(),
+            "timezone": str(zone), "authority": "exchange_calendar",
+            "source_key": "acceptance calendar fixture",
+            "sessions": [{
+                "day": day.isoformat(), "eligible": True,
+                "open": datetime.combine(day, time(9, 30), zone).isoformat(),
+                "close": datetime.combine(day, time(15), zone).isoformat(),
+            } for day in days],
+        } for product in ("T.CFE", "TL.CFE")
+    }
+    ref, _ = write_rule_snapshot(tmp_path, monkeypatch, calendars)
+    binding, _ = source_binding("treasury-settlement-plan", start_ns=start_ns, end_ns=end_ns)
+    target = ServiceDeployment(
+        **binding["target"], service_id="tests", deployment_ref="fixture", test_types=("backtest",),
+    )
+    inputs = tuple(
+        BoundBarInput(requirement_from_dict(row["requirement"]), target, offer_from_dict(row["offer"]))
+        for row in binding["inputs"]
+    )
+    try:
+        result = freeze_settlement_plan(
+            inputs=inputs, start_ns=start_ns, end_ns=end_ns, max_instruments=8,
+        )
+    except FileNotFoundError:
+        pytest.skip("real LocalCNFutures continuous data is unavailable")
+
+    assert result["rule_set_ref"] == ref
+    pins = result["settlement_inputs"]
+    assert set(pins) == {"T2403.CFFEX", "T2406.CFFEX", "TL2403.CFFEX", "TL2406.CFFEX"}
+    for identity, raw_pin in pins.items():
+        pin = CatalogSettlementPin.from_manifest(raw_pin)
+        assert pin.trading_days == ("2024-02-19", "2024-02-20")
+        source = read_settlement_input(pin=pin, rule_set_ref=ref, start_ns=start_ns, end_ns=end_ns)
+        assert source.freeze_pin(
+            contract_uid=pin.contract_uid, instrument_id=identity,
+            start_ns=start_ns, end_ns=end_ns,
+        ) == raw_pin
+
+    with pytest.raises(ValueError, match="instrument budget"):
+        freeze_settlement_plan(inputs=inputs, start_ns=start_ns, end_ns=end_ns, max_instruments=3)
+
+    del calendars["T.CFE"]["sessions"][1]
+    write_rule_snapshot(tmp_path, monkeypatch, calendars)
+    with pytest.raises(ValueError, match="official settlement calendar does not cover"):
+        freeze_settlement_plan(inputs=inputs, start_ns=start_ns, end_ns=end_ns, max_instruments=8)

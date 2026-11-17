@@ -466,6 +466,13 @@ ExecutionPlan v2 的部署选择指向 Manager、执行节点和 Bundle；它不
 
 逐合约结算输入纳入冻结 RunSpec 的摘要。规划和 Worker 都核对该覆盖清单；Worker 将逐合约资料摘要、交易日和规则快照引用传给绑定数据源丛成员的 Catalog loader。LocalCNFutures 从该成员的 `nautilus_settlement_input` 集成取得读取函数。函数接收 `pin`、`rule_set_ref`、`start_ns` 和 `end_ns`，并返回 `SettlementCatalogInput`。Loader 核对来源摘要、规则引用和交易日，生成原生事件后再核对逐笔摘要。空 pin 表示已冻结为不适用。目标 Manager 通过已认证的市场数据节点服务请求该成员登记的 `nautilus_settlement_plan`。节点将同一安装成员的产品要求一并交给规划函数，只返回规则快照引用和逐合约摘要。正式生产仍须登记可解析的权威规则快照及对应提供方。
 
+LocalCNFutures 的规则快照位于数据源丛的派生产物目录 `settlement_rules/`。
+`active` 指向 `settlement-rules:sha256:<digest>`，同目录的 `<digest>.json`
+按文件字节核验。版本 1 按产品登记覆盖日期、时区、交易所日历或通知来源及逐交易日
+的开收市时刻与结算资格。Worker 按 RunSpec 引用直接重读对应快照。来源规划器从
+冻结窗口的连续行情只投影时间、交易日与合约映射，使用真实合约生命周期裁剪官方
+结算窗口。其余行情和因子仍由独立执行阶段读取。
+
 动态生成的 `fee_custom_product_fields`、`margin_custom_product_fields`、
 `trading_rule_custom_product_fields` 也必须校验。策略 Hook、附加源码和运行时输入
 须冻结；旧 Python 策略入口不能未经迁移就作为 NautilusTrader 策略运行。
