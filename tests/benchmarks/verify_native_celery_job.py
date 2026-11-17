@@ -59,7 +59,7 @@ class VersionProbe(FactorFamily):
     )
 
 
-def build_strategy_job(args, deployment):
+def build_strategy_job(args, source_topology: str = "acceptance-t-tl-source"):
     import pandas as pd
 
     from server.services.nautilus_bridge.version import (
@@ -100,7 +100,11 @@ class VersionProbe(FactorFamily):
     if data_start.tz is None or data_end.tz is None or data_end <= data_start:
         raise ValueError("T/TL window requires ordered timezone-aware bounds")
     data_start, data_end = data_start.tz_convert("UTC"), data_end.tz_convert("UTC")
-    binding, adapter = source_binding(deployment, start_ns=data_start.value, end_ns=data_end.value)
+    # Both calculation modes replay the same installation identity. The queue,
+    # Job deployment, report credentials and scratch directory are isolated per run.
+    binding, adapter = source_binding(
+        source_topology, start_ns=data_start.value, end_ns=data_end.value,
+    )
 
     from tests.server.test_nautilus_bridge_config import _minimal_frozen
     from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
@@ -355,7 +359,7 @@ def _verify_job(cleanup: ExitStack):
             return json.load(response)
 
     deployment='acceptance-'+uuid.uuid4().hex[:12];database=deployment.replace('-','_')
-    job_spec, plan, frozen, ids = build_strategy_job(args, deployment)
+    job_spec, plan, frozen, ids = build_strategy_job(args)
     request('PUT','/'+database)
     cleanup.callback(request, "DELETE", "/" + database)
     queue = f'tr.{deployment}'
