@@ -396,3 +396,29 @@ def test_bundle_column_adapter_must_return_every_requested_product():
     )
     with pytest.raises(ValueError, match="omitted requested products: A"):
         evaluate_column_input(ColumnRef(_column_ref()), ctx)
+
+
+
+@pytest.mark.parametrize("mode", ["paper", "live"])
+def test_realtime_checks_alpha_columns_after_parameter_resolution(mode):
+    from alpha.factor import ColumnRef as AlphaColumnRef, ParamRef as AlphaParamRef
+    from types import SimpleNamespace
+    from tools.factors.adapters.alpha.planning.incremental import (
+        UnsupportedByAlphaPlan, shared_factor_plan_spec,
+    )
+
+    stored = _column_ref()
+    parameter = SimpleNamespace(alias="ExternalPrice", default_value=stored)
+    for expression in (AlphaColumnRef(stored), AlphaParamRef(parameter)):
+        with pytest.raises(UnsupportedByAlphaPlan, match="precomputed.*backtest-only"):
+            shared_factor_plan_spec(
+                {"external": expression}, ("A",), source_freq=DataFreq.MIN1,
+                execution_mode=mode,
+            )
+
+    plan, _ = shared_factor_plan_spec(
+        {"adjusted": ColumnRef(DataColumn.CLOSE_ADJUSTED)}, ("A",),
+        source_freq=DataFreq.MIN1, execution_mode=mode,
+    )
+    assert plan["adjustment_operators"]
+    assert plan["columns"] == ["CLOSE"]

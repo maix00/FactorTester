@@ -13,7 +13,6 @@ from alpha.factor import walk_expression
 
 from tools.factors.adapters.alpha.errors import UnsupportedStreamingFactor
 from tools.factors.adapters.alpha.execution.incremental import AlphaIncrementalExecutor
-from alpha.factor.operators.adjustment import ContinuousAdjustmentExpr
 from alpha.factor.compiler.plan_spec import PlanSpecMergeError, merge_plan_specs
 
 
@@ -37,8 +36,8 @@ def _is_daily_signal(expression: Any) -> bool:
 
 
 def _realtime_input_blockers(expressions: Mapping[str, Any]) -> tuple[str, ...]:
-    from tools.data.types import DataColumn, DataColumnRef
-    from tools.factors.adapters.alpha.refs import ColumnRef
+    from alpha.factor import ColumnRef
+    from tools.data.types import DataColumn, DataColumnRef, normalize_data_column
 
     adjusted_native = {
         DataColumn.OPEN_ADJUSTED, DataColumn.HIGH_ADJUSTED,
@@ -48,16 +47,21 @@ def _realtime_input_blockers(expressions: Mapping[str, Any]) -> tuple[str, ...]:
     blockers = []
     for expression in expressions.values():
         for node in walk_expression(expression):
-            if isinstance(node, ContinuousAdjustmentExpr):
-                pass  # Alpha freezes the operator; Nautilus applies it on the native stream.
-            elif isinstance(node, ColumnRef) and isinstance(node.column, DataColumnRef):
-                if dict(node.column.adjustment).get("state") != "raw":
+            if not isinstance(node, ColumnRef):
+                continue
+            try:
+                column = normalize_data_column(node.column)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(column, DataColumnRef):
+                if dict(column.adjustment).get("state") != "raw":
                     blockers.append(
                         "precomputed or unspecified Bundle adjustment columns are backtest-only"
                     )
-            elif isinstance(node, ColumnRef) and node.column in adjusted_native:
+                continue
+            if column in adjusted_native:
                 blockers.append(
-                    f"precomputed adjustment input {node.column.name} is backtest-only"
+                    f"precomputed adjustment input {column.name} is backtest-only"
                 )
     return tuple(dict.fromkeys(blockers))
 
@@ -65,6 +69,7 @@ def _realtime_input_blockers(expressions: Mapping[str, Any]) -> tuple[str, ...]:
 def shared_factor_plan_spec(
     expressions: Mapping[str, Any], products: tuple[Any, ...], *, source_freq=None,
     session_calendar=None, event_line=None, factor_mode: str | None = None,
+    execution_mode: str = "backtest",
 ):
     if not expressions or not products:
         raise UnsupportedByAlphaPlan("empty factor set")
@@ -74,15 +79,24 @@ def shared_factor_plan_spec(
         # Native adjusted columns resolve to Alpha's adjustment operator here;
         # no host operator plan is needed for SignalAlign or its child.
         expression = expression.resolve()
-        from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
-        from tools.factors.adapters.alpha.refs import ConstExpr
+        if execution_mode in {"paper", "live"}:
+            # Resolved parameters may introduce Bundle columns. The native
+            # adjusted aliases have already expanded to Alpha operators.
+            blockers = _realtime_input_blockers({alias: expression})
+            if blockers:
+                raise UnsupportedByAlphaPlan(
+                    f"{execution_mode} factor plan cannot use historical adjustment inputs: "
+                    + "; ".join(blockers)
+                )
+        from alpha.factor import ConstExpr
+        from alpha.factor.operators.cross_sectional import CrossSectionalExpr
 
         for node in walk_expression(expression):
             if isinstance(node, ConstExpr) and isinstance(
                 node.value, (list, tuple, dict, np.ndarray, pd.Series, pd.DataFrame),
             ):
                 raise UnsupportedByAlphaPlan("streaming constants must be scalar")
-            if isinstance(node, CrossSectionalExprAdapter) and node.op in {"cs_corr", "cs_spearman"}:
+            if isinstance(node, CrossSectionalExpr) and node.op in {"cs_corr", "cs_spearman"}:
                 raise UnsupportedByAlphaPlan(
                     "cross-sectional correlation requires product-level live signal values"
                 )
@@ -124,15 +138,10 @@ def compile_alpha_incremental(
     mode = str(execution_mode).strip().lower()
     if mode not in {"backtest", "paper", "live"}:
         raise ValueError(f"unsupported factor execution mode: {execution_mode!r}")
-    if mode in {"paper", "live"}:
-        blockers = _realtime_input_blockers(expressions)
-        if blockers:
-            raise UnsupportedByAlphaPlan(
-                f"{mode} factor plan cannot use historical adjustment inputs: "
-                + "; ".join(blockers)
-            )
-    spec, specs = shared_factor_plan_spec(expressions, products, source_freq=source_freq,
-                                           session_calendar=session_calendar)
+    spec, specs = shared_factor_plan_spec(
+        expressions, products, source_freq=source_freq,
+        session_calendar=session_calendar, execution_mode=mode,
+    )
     state = FactorPlanState(json.dumps(spec), len(products))
     history_requirement = warmup_requirements(spec)
     return AlphaIncrementalExecutor(
