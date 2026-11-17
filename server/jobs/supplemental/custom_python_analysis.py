@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import hashlib
-import os
 import re
+import tempfile
+from pathlib import Path
 from typing import Any
 
 from server.jobs.artifacts import artifact_root, resolve_artifact_path
@@ -29,31 +30,29 @@ def artifact_prefixes(tab_id: str) -> tuple[str, str]:
 def _write_source_snapshot(repository, parent, tab: dict[str, Any]) -> dict[str, Any]:
     source = str(tab["source"])
     validate_source(source)
-    source_prefix, _result_prefix = artifact_prefixes(str(tab["tab_id"]))
-    name = source_prefix
-    target = (
-        artifact_root() / parent.job_id / "custom-analyses"
-        / str(tab["tab_id"]) / "source.py"
-    )
+    tab_id = str(tab["tab_id"])
+    source_prefix, _result_prefix = artifact_prefixes(tab_id)
     raw = source.encode("utf-8")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    staging = target.parent / f".{target.name}.{os.getpid()}.tmp"
-    try:
-        staging.write_bytes(raw)
-        staging.replace(target)
-    except BaseException:
-        staging.unlink(missing_ok=True)
-        raise
     content_hash = hashlib.sha256(raw).hexdigest()
+    name = f"{source_prefix}--{content_hash}"
+    relative_path = f"{parent.job_id}/custom-analyses/{tab_id}/source-{content_hash}.py"
+    target = artifact_root() / relative_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if not target.exists():
+        with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".source-", delete=False) as stream:
+            staging = Path(stream.name)
+            try:
+                stream.write(raw)
+                stream.close()
+                staging.replace(target)
+            finally:
+                staging.unlink(missing_ok=True)
     return repository.record_derived_artifact(
-        job_id=parent.job_id, name=name,
-        relative_path=(
-            f"{parent.job_id}/custom-analyses/{tab['tab_id']}/source.py"
-        ),
+        job_id=parent.job_id, name=name, relative_path=relative_path,
         content_type="text/x-python", content_hash=content_hash,
         size_bytes=len(raw), artifact_role="input",
         artifact_kind="custom_analysis_source", file_name="analysis.py",
-        logical_path=f"custom-analyses/{tab['tab_id']}/analysis.py",
+        logical_path=f"custom-analyses/{tab_id}/source-{content_hash}.py",
         title_zh=f"{tab['title']} · Python 提交快照",
     )
 
@@ -93,6 +92,9 @@ def prepare(repository, parent, params: dict[str, Any]) -> dict[str, Any]:
         and job.status.value in {"submitted", "planning", "queued", "running", "paused"}
     ), None)
     if active is not None:
+        content_hash = hashlib.sha256(str(tab["source"]).encode("utf-8")).hexdigest()
+        if active.source_artifact_hash != content_hash:
+            raise LookupError("上一版本的自定义分析仍在执行")
         active_payload = dict(active.job_spec.get("supplemental_payload") or {})
         return {
             "identity": {"version": 1, "tab_id": tab_id},

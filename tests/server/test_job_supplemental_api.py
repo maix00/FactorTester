@@ -270,3 +270,70 @@ def test_native_backtest_does_not_enqueue_historical_report_builders(client):
     assert response.status_code == 400, response.get_json()
     assert "unavailable for parent kind backtest" in response.get_json()["error"]
     assert client.get(f"/api/jobs/{parent.job_id}/supplementals").get_json()["total"] == 0
+
+
+
+def test_custom_analysis_snapshots_keep_each_version(client, monkeypatch):
+    from server.jobs.artifacts import resolve_artifact_path
+    from server.jobs.dispatch.celery_app import execute_dispatch_payload
+    from server.jobs.dispatch.executor_app import executor
+    from server.jobs.dispatch.outbox import DispatchOutbox
+
+    monkeypatch.setattr(
+        "server.jobs.supplemental.custom_python_analysis.run_custom_python",
+        lambda source, _: {"result": source, "logs": []},
+    )
+    repository = JobRepository()
+    repository.create(JobRecord(
+        job_id="custom-parent", run_id="run-custom", owner="alice",
+        owner_issuer=ISSUER, owner_subject="alice-id",
+        workspace_id="workspace-1", kind="backtest", status=JobStatus.RUNNING,
+        deployment_id="test", job_spec={"run_spec": {"schema_version": 1}},
+    ))
+    repository.transition("custom-parent", JobStatus.SUCCEEDED, result_summary={"success": True})
+    base = "/api/jobs/custom-parent"
+    created = client.post(f"{base}/custom-analyses", json={
+        "title": "Analysis", "source": "result = 1",
+    })
+    assert created.status_code == 201
+    tab = created.get_json()["analysis"]["tab_id"]
+    request = {"kind": "custom_python_analysis", "params": {"tab_id": tab}}
+
+    def submit():
+        return client.post(
+            f"{base}/supplementals", json=request, environ_overrides={"SERVER_PORT": "8141"},
+        )
+
+    first_response = submit()
+    assert first_response.status_code == 201, first_response.get_json()
+    first_id = first_response.get_json()["job"]["job_id"]
+    assert client.patch(f"{base}/custom-analyses/{tab}", json={"source": "result = 2"}).status_code == 200
+    assert submit().status_code == 409
+
+    dispatch = DispatchOutbox(Settings.CACHE_DB_PATH).get((first_id, 1))
+    outcome = execute_dispatch_payload(
+        dispatch.message.to_dict(), executor=executor, repository=repository,
+        target_deployment=dispatch.message.deployment_id, target_port=8141,
+    )
+    first = repository.require(first_id)
+    assert outcome["status"] == "succeeded", first.error
+    assert first.result_summary["title"] == "Analysis"
+    result = repository.load_artifact(
+        job_id=first_id, owner="alice", name=first.result_summary["artifact_name"],
+    )
+    assert result is not None
+    path = resolve_artifact_path(result["relative_path"], expected_hash=result["content_hash"])
+    assert orjson.loads(path.read_bytes())["result"] == "result = 1"
+
+
+    second_response = submit()
+    assert second_response.status_code == 201, second_response.get_json()
+    second = repository.require(second_response.get_json()["job"]["job_id"])
+    first_snapshot = first.job_spec["supplemental_payload"]
+    second_snapshot = second.job_spec["supplemental_payload"]
+    assert first_snapshot["source_artifact_name"] != second_snapshot["source_artifact_name"]
+    for snapshot, source in ((first_snapshot, "result = 1"), (second_snapshot, "result = 2")):
+        path = resolve_artifact_path(
+            snapshot["source_relative_path"], expected_hash=snapshot["source_content_hash"],
+        )
+        assert path.read_text() == source
