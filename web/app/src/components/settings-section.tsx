@@ -7,7 +7,6 @@ import { SettingsFields } from "./settings-fields.tsx";
 import { ClientDownloads } from "./client-downloads.tsx";
 import { AccountSummary } from "./account-summary.tsx";
 import { DataSourceSettings } from "./data-source-settings.tsx";
-import "./data-source-settings.css";
 import { ResultView } from "./result-view.tsx";
 import { LanguageSwitch } from "./language-switch.tsx";
 import { AppearanceSettings } from "./appearance-settings.tsx";

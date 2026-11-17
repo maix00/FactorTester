@@ -1,21 +1,107 @@
-.tr-broker-accounts { min-width: 0; }
+.tr-broker-accounts.ant-card {
+  min-width: 0;
+  border-color: var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.tr-broker-accounts > .ant-card-head {
+  min-height: 54px;
+  border-color: var(--line);
+}
+
+.tr-broker-accounts > .ant-card-head .ant-card-head-title h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.tr-broker-accounts > .ant-card-body {
+  padding: 12px 20px;
+}
+
+.tr-broker-accounts > .ant-card-body > .ant-alert {
+  margin-block-end: 12px;
+}
+
+.tr-broker-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 22px 12px;
+  color: var(--muted);
+}
+
+.tr-broker-empty .ant-empty-image {
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  margin: 0;
+  border-radius: 9px;
+  background: var(--sidebar);
+  color: var(--muted);
+  font-size: 17px;
+}
+
+.tr-broker-empty .ant-empty-description { color: var(--muted); }
+
 .tr-broker-account-list { list-style: none; padding: 0; margin: 0; }
-.tr-broker-account-list > li { display: grid; gap: 8px; padding: 12px 0; }
-.tr-broker-account-list > li + li { border-top: 1px solid var(--tr-border, #e1e6ed); }
+.tr-broker-account-list > li { display: grid; gap: 8px; padding: 10px 0; }
+.tr-broker-account-list > li + li { border-top: 1px solid var(--line); }
 .tr-broker-account-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
 .tr-broker-account-heading strong, .tr-broker-account-bundle { overflow-wrap: anywhere; }
 .tr-broker-account-heading .ant-tag { margin-inline-end: 0; }
-.tr-broker-account-bundle { color: var(--tr-text-secondary, #566379); }
+.tr-broker-account-bundle, .tr-broker-candidates small { color: var(--muted); }
 
-@media (max-width: 480px) {
-  .tr-broker-accounts > .ant-card-head, .tr-broker-accounts > .ant-card-body { padding-inline: 16px; }
-  .tr-broker-accounts > .ant-card-head .ant-card-head-wrapper { flex-wrap: wrap; gap: 8px; padding-block: 12px; }
+.tr-broker-candidates {
+  display: grid;
+  gap: 0;
+}
+.tr-broker-candidates .ant-checkbox-wrapper {
+  padding: 10px 0;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.tr-broker-candidates small { display: block; }
+
+@media (max-width: 540px) {
+  .tr-broker-accounts > .ant-card-head, .tr-broker-accounts > .ant-card-body { padding-inline: 14px; }
+  .tr-broker-accounts > .ant-card-head .ant-card-head-wrapper { flex-wrap: wrap; gap: 8px; padding-block: 10px; }
   .tr-broker-accounts > .ant-card-head .ant-card-head-title { flex: 1 0 100%; white-space: normal; }
   .tr-broker-accounts > .ant-card-head .ant-card-extra { margin-inline-start: 0; }
 }
 
-.tr-broker-accounts.ant-card { border-color: var(--line); border-radius: 14px; box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 4%, transparent); }
-.tr-broker-accounts > .ant-card-head { min-height: 54px; }
-.tr-broker-accounts > .ant-card-head .ant-card-head-title { font-size: 16px; font-weight: 650; }
-.tr-broker-accounts > .ant-card-head .ant-card-head-title .anticon { color: var(--accent); font-size: 17px; }
-.tr-broker-accounts > .ant-card-body > .ant-table-wrapper { border: 1px solid var(--line); border-radius: 10px; }
+.tr-paper-order-panel {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-block-start: 12px;
+  padding-block-start: 12px;
+  border-top: 1px solid var(--line);
+  min-inline-size: 0;
+}
+
+.tr-paper-order-lookup {
+  inline-size: min(100%, 32rem);
+}
+
+.tr-paper-order-lookup > .ant-input {
+  min-inline-size: 0;
+}
+
+.tr-broker-candidates .ant-checkbox-wrapper > span:last-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+.tr-broker-candidate-main {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tr-broker-candidate-main .ant-tag { margin-inline-end: 0; }

@@ -19,15 +19,12 @@
 .tr-workspace-surface .tr-admin-provider-title h2 { font-size: clamp(18px, 2.7vw, 26px); }
 .tr-workspace-surface .tr-admin-provider-copy p { color: var(--muted); line-height: 1.5; }
 .tr-workspace-surface .tr-admin-provider .ant-btn { width: fit-content; max-width: 100%; min-height: 36px; }
-.tr-trading-modes > .ant-tabs-nav { margin-bottom: 16px; }
-.tr-trading-modes > .ant-tabs-nav::before, .tr-trading-modes > .ant-tabs-nav .ant-tabs-ink-bar { display: none; }
-.tr-trading-modes > .ant-tabs-nav .ant-tabs-nav-list {
-  width: min(100%, 420px); box-sizing: border-box; background: var(--panel);
-  border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px;
+.tr-trading-modes > .ant-tabs-nav { margin-bottom: 14px; }
+.tr-trading-modes > .ant-tabs-nav .ant-tabs-tab {
+  min-height: 38px;
+  padding: 6px 2px;
+  font-weight: 550;
 }
-.tr-trading-modes > .ant-tabs-nav .ant-tabs-tab { flex: 1; justify-content: center; min-height: 36px; padding: 4px; margin: 0; border-radius: 7px; }
-.tr-trading-modes > .ant-tabs-nav .ant-tabs-tab-active { background: var(--accent); }
-.tr-trading-modes > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn { color: #fff; text-shadow: none; }
 .tr-trading-manager.ant-collapse { margin-top: 16px; border-radius: 12px; background: var(--panel); border-color: var(--line); }
 @media (max-width: 760px) {
   .tr-workspace-surface > .tr-function-header { min-height: 0; padding-inline: 20px; }

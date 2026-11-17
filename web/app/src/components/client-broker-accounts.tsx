@@ -1,6 +1,6 @@
 import React, {useState} from "react";
-import {Alert, Button, Card, Drawer, Empty, Input, Modal, Space, Tag, Tooltip} from "antd";
-import {DatabaseOutlined, PlusOutlined, WalletOutlined} from "@ant-design/icons";
+import {Alert, Button, Card, Checkbox, Drawer, Dropdown, Empty, Input, Modal, Space, Spin, Tag, Tooltip} from "antd";
+import {DatabaseOutlined, EllipsisOutlined, PlusOutlined, WalletOutlined} from "@ant-design/icons";
 import {useTranslation} from "react-i18next";
 import {brokerAccountRows, hasDataSourceBridge, type BrokerMode, type ClientBundleInstallation} from "../data-source-bridge.ts";
 import {DataSourceSettings} from "./data-source-settings.tsx";
@@ -79,22 +79,34 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
   })}/> : null;
   const operations = new Map((sources.snapshot?.presets ?? []).map(preset => [preset.id, preset.operations ?? []]));
 
-  const accountActions = (row: typeof attached[number]) => <Space wrap>
-    <Button size="small" loading={busy === row.id} disabled={!!busy && busy !== row.id}
-      onClick={() => void perform("probe", {account_id: row.id}, row.id)}>{t("dataSources.check")}</Button>
-    {operations.get(row.provider)?.includes("quote") ? <Button size="small" disabled={!!busy}
-      onClick={() => {setInstrument(""); setQuoteAccount(row.id);}}>{t("dataSources.checkQuote")}</Button> : null}
-    {operations.get(row.provider)?.includes("account_snapshot") ? <Button size="small" disabled={!!busy}
-      onClick={() => void perform("account_snapshot", {account_id: row.id}, "account_snapshot")}>{t("dataSources.accountSnapshot")}</Button> : null}
-    {operations.get(row.provider)?.includes("account_reconcile") ? <Button size="small" disabled={!!busy}
-      onClick={() => void perform("account_reconcile", {account_id: row.id}, "account_reconcile")}>{t("dataSources.checkBrokerOrders")}</Button> : null}
-    <Button type="text" size="small" disabled={!!busy}
-      onClick={() => void perform("detach", {account_ids: [row.id]}, "detach")}>{t("dataSources.detach")}</Button>
-  </Space>;
+  const accountActions = (row: typeof attached[number]) => {
+    const available = operations.get(row.provider) ?? [];
+    const actions = [
+      {key: "quote", label: t("dataSources.checkQuote"), allowed: available.includes("quote")},
+      {key: "account_snapshot", label: t("dataSources.accountSnapshot"), allowed: available.includes("account_snapshot")},
+      {key: "account_reconcile", label: t("dataSources.checkBrokerOrders"), allowed: available.includes("account_reconcile")},
+      {key: "detach", label: t("dataSources.detach"), allowed: true, danger: true},
+    ].filter(item => item.allowed);
+    return <Space size={6}>
+      <Button size="small" loading={busy === row.id} disabled={!!busy && busy !== row.id}
+        onClick={() => void perform("probe", {account_id: row.id}, row.id)}>{t("dataSources.check")}</Button>
+      <Dropdown trigger={["click"]} disabled={!!busy} menu={{items: actions, onClick: ({key}) => {
+        if (key === "quote") {
+          setInstrument("");
+          setQuoteAccount(row.id);
+          return;
+        }
+        const payload = key === "detach" ? {account_ids: [row.id]} : {account_id: row.id};
+        void perform(key, payload, key);
+      }}}>
+        <Button type="text" size="small" icon={<EllipsisOutlined />} aria-label={t("jobs.action")} aria-haspopup="menu" />
+      </Dropdown>
+    </Space>;
+  };
 
-  return <Card className="tr-broker-accounts" title={<Space><WalletOutlined aria-hidden="true" />{t(`dataSources.${mode}`)}</Space>} extra={<Space wrap size={8}>
-    <Button icon={<DatabaseOutlined aria-hidden="true" />} onClick={() => setSetupOpen(true)}>{t("dataSources.title")}</Button>
-    <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={() => setOpen(true)}>{t("dataSources.addAccount")}</Button>
+  return <Card className="tr-broker-accounts" title={<h2>{t(`dataSources.${mode}`)}</h2>} extra={<Space wrap size={8}>
+    <Button type="text" icon={<DatabaseOutlined aria-hidden="true" />} onClick={() => setSetupOpen(true)}>{t("dataSources.title")}</Button>
+    <Button type="primary" disabled={sources.loading} icon={<PlusOutlined aria-hidden="true" />} onClick={() => setOpen(true)}>{t("dataSources.addAccount")}</Button>
   </Space>}>
     {error}
     {readback ? <Alert type={readback.error ? "error" : "success"} message={readback.message} closable onClose={() => setReadback(null)}/> : null}
@@ -109,22 +121,34 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
       </li>)}
     </ul> : <TRDataTable rows={attached} rowKey="id" loading={sources.loading} pagination={pagination(attached.length)} columns={[
       ...columns,
-      {title: "", key: "actions", render: (_: unknown, row: typeof attached[number]) => accountActions(row)},
-    ]} />) : <Empty description={t("dataSources.noAttachedAccounts")}/>}
+      {title: t("jobs.action"), key: "actions", align: "right" as const, render: (_: unknown, row: typeof attached[number]) => accountActions(row)},
+    ]} />) : sources.loading ? <div className="tr-broker-empty"><Spin /></div> :
+      !error ? <Empty className="tr-broker-empty" image={<WalletOutlined aria-hidden="true" />}
+        description={t("dataSources.noAttachedAccounts")}/> : null}
     {mode === "paper" ? <PaperOrderPanel request={sources.perform} accounts={attached
       .filter(row => operations.get(row.provider)?.includes("paper_submit") &&
                      operations.get(row.provider)?.includes("paper_order"))
       .map(row => ({id: row.id, label: [row.sourceName, row.accountMask].filter(Boolean).join(" · "),
         canCancel: operations.get(row.provider)?.includes("paper_cancel") === true}))}/> : null}
-    <Modal open={open} title={t("dataSources.selectAccount")} onCancel={() => {setOpen(false); setSelected([]);}}
+    <Modal open={open} width={640} title={t("dataSources.selectAccount")}
+      okText={t("dataSources.addAccount")} cancelText={t("dataSources.cancel")} onCancel={() => {setOpen(false); setSelected([]);}}
       onOk={() => void perform("attach", {account_ids: selectedIDs}, "attach")}
       okButtonProps={{disabled: !selectedIDs.length || Boolean(busy), loading: busy === "attach"}} destroyOnHidden>
       {error}
-      {candidates.length ? <TRDataTable rows={candidates} rowKey="id" columns={columns} loading={sources.loading} pagination={pagination(candidates.length)}
+      {candidates.length ? mobile ? <Checkbox.Group className="tr-broker-candidates" value={selectedIDs} onChange={setSelected}>
+        {candidates.map(row => <Checkbox key={row.id} value={row.id}>
+          <span className="tr-broker-candidate-main">
+            <span>{[row.sourceName, row.accountMask].filter(Boolean).join(" · ")}</span>
+            {connectionBadge(row.connection)}
+          </span>
+          {row.bundle ? <small>{row.bundle.bundle_id} · {row.bundle.installation_id}</small> : null}
+        </Checkbox>)}
+      </Checkbox.Group> : <TRDataTable rows={candidates} rowKey="id" columns={columns} loading={sources.loading} pagination={pagination(candidates.length)}
         rowSelection={{selectedRowKeys: selectedIDs, onChange: setSelected}}/> :
-        <Empty description={t("dataSources.noAccountCandidates")}/>}
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("dataSources.noAccountCandidates")}/>}
     </Modal>
-    <Modal open={quoteAccount !== null} title={t("dataSources.checkQuote")} onCancel={() => setQuoteAccount(null)}
+    <Modal open={quoteAccount !== null} title={t("dataSources.checkQuote")}
+      okText={t("dataSources.checkQuote")} cancelText={t("dataSources.cancel")} onCancel={() => setQuoteAccount(null)}
       onOk={() => void perform("quote", {account_id: quoteAccount, instrument: instrument.trim()}, "quote")}
       okButtonProps={{disabled: !instrument.trim() || Boolean(busy), loading: busy === "quote"}} destroyOnHidden>
       <Input value={instrument} placeholder={t("dataSources.symbol")} aria-label={t("dataSources.symbol")}

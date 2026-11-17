@@ -38,7 +38,7 @@ export function PaperOrderPanel({
     }
   };
   const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
-  return <Space direction="vertical" style={{marginTop: 12, width: "100%"}}>
+  return <div className="tr-paper-order-panel">
     <Space wrap>
       <Select aria-label={t("dataSources.paper")} value={account.id} disabled={busy || active}
         options={accounts.map(item => ({value: item.id, label: item.label}))} onChange={value => {
@@ -59,7 +59,7 @@ export function PaperOrderPanel({
         setActive(true);
       }}>{t("dataSources.paperOrder")}</Button>
     </Space>
-    <Space.Compact style={{maxWidth: "100%"}}>
+    <Space.Compact className="tr-paper-order-lookup">
       <Input aria-label={t("dataSources.paperReceipt")} placeholder={t("dataSources.paperReceipt")}
         value={receipt} disabled={busy || active} onChange={event => {
           setReceipt(event.target.value.trim());
@@ -75,7 +75,8 @@ export function PaperOrderPanel({
       </Popconfirm> : null}
     {status ? <Alert type={status === "uncertain" || status === "read_failed" ? "warning" : "info"}
       message={t(`dataSources.paperStatus.${status}`)} description={filled ? t("dataSources.paperFilled", {filled}) : undefined}/> : null}
-    <Modal open={active} title={t("dataSources.paperOrder")} onCancel={() => {if (!busy) setActive(false);}}
+    <Modal open={active} title={t("dataSources.paperOrder")}
+      okText={t("dataSources.paperSubmit")} cancelText={t("dataSources.cancel")} onCancel={() => {if (!busy) setActive(false);}}
       onOk={() => form.submit()} confirmLoading={busy} destroyOnHidden>
       <Form form={form} layout="vertical" initialValues={{side: "BUY", quantity: 1}} onFinish={values => void invoke("paper_submit", values)}>
         <Form.Item name="instrument" label={t("dataSources.symbol")}
@@ -90,5 +91,5 @@ export function PaperOrderPanel({
           rules={[{required: true, pattern: /^(?=.*[1-9])[0-9]{1,12}(\.[0-9]{1,8})?$/}]}><Input inputMode="decimal"/></Form.Item>
       </Form>
     </Modal>
-  </Space>;
+  </div>;
 }

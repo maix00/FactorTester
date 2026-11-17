@@ -4,6 +4,7 @@ import {DatabaseOutlined, PlusOutlined, ReloadOutlined} from "@ant-design/icons"
 import {useTranslation} from "react-i18next";
 import {hasDataSourceBridge, sourceCredentialPayload, type BrokerMode, type SourceConnection} from "../data-source-bridge.ts";
 import {useDataSources} from "./use-data-sources.ts";
+import "./data-source-settings.css";
 import {SettingsFields} from "./settings-fields.tsx";
 
 export function DataSourceSettings(): React.ReactElement {
@@ -16,6 +17,7 @@ export function DataSourceSettings(): React.ReactElement {
   const modes = (Form.useWatch("modes", form) ?? []) as BrokerMode[];
   const presets = sources.snapshot?.presets ?? [];
   const preset = presets.find(item => item.id === provider);
+  const presetNames = new Map(presets.map(item => [item.id, item.name]));
   if (!hasDataSourceBridge(window)) return <></>;
 
   const select = (id: string) => {
@@ -66,11 +68,16 @@ export function DataSourceSettings(): React.ReactElement {
       {sources.snapshot?.connections.length ? <div className="tr-data-source-list">
         {sources.snapshot.connections.map(source => <section className="tr-settings-card" key={source.id}>
           <header className="tr-data-source-heading">
-            <div className="tr-data-source-title"><DatabaseOutlined aria-hidden="true" /><h3>{source.name}</h3></div>
+            <div className="tr-data-source-title"><DatabaseOutlined aria-hidden="true" /><div>
+              <h3>{source.name}</h3>
+              {presetNames.get(source.provider) !== source.name ?
+                <small>{presetNames.get(source.provider) ?? source.provider}</small> : null}
+            </div></div>
             <Space size={4}>
             <Button type="text" disabled={!!busy} onClick={() => open(source)}>{t("dataSources.edit")}</Button>
             <Button type="text" danger disabled={!!busy} onClick={() => Modal.confirm({
-              title: t("dataSources.removeTitle"), onOk: () => perform("remove", {id: source.id}),
+              title: t("dataSources.removeTitle"), okText: t("dataSources.remove"),
+              cancelText: t("dataSources.cancel"), okButtonProps: {danger: true}, onOk: () => perform("remove", {id: source.id}),
             })}>{t("dataSources.remove")}</Button>
           </Space></header>
           <SettingsFields items={source.accounts.map(account => ({
@@ -86,9 +93,9 @@ export function DataSourceSettings(): React.ReactElement {
     </Spin>
     <Drawer open={editor !== false} onClose={() => {if (!busy) setEditor(false);}} destroyOnHidden
       rootClassName="tr-source-editor" width="min(520px,100vw)" title={t(editor ? "dataSources.edit" : "dataSources.add")}
-      extra={<Button type="primary" loading={busy === "save"} onClick={() => form.submit()}>{t("dataSources.save")}</Button>}>
+      extra={<Button type="primary" size="middle" loading={busy === "save"} onClick={() => form.submit()}>{t("dataSources.save")}</Button>}>
       {error}
-      <Form form={form} layout="vertical" onFinish={save} autoComplete="off" preserve={false}>
+      <Form form={form} size="middle" layout="vertical" onFinish={save} autoComplete="off" preserve={false}>
         <Form.Item name="provider" label={t("dataSources.type")} rules={[{required: true}]}>
           <Select disabled={Boolean(editor)} options={presets.map(item => ({value: item.id, label: item.name}))} onChange={select}/>
         </Form.Item>

@@ -24,8 +24,12 @@ export function TradingPage(): React.ReactElement {
   const bridgeAvailable = hasDataSourceBridge(window);
   const managerStatus = snapshot.available ? "readOnly" : snapshot.reported ? "unavailable" : "unreported";
   return <FunctionPage className="tr-workspace-surface" title={t("nav.trading")} actions={<Space>{hasDesktopClientBridge(window) ? <LocalNodeAccess /> : null}<Button icon={<ReloadOutlined aria-hidden="true" />} loading={loading} onClick={() => setRevision((value) => value + 1)}>{t("configuration.reload")}</Button></Space>}>
-    <Tabs className="tr-trading-modes" activeKey={mode} onChange={(value) => setMode(value as TradingMode)} items={[{ key: "paper", label: t("trading.paper") }, { key: "live", label: t("trading.live") }]} />
-    <ClientBrokerAccounts key={mode} mode={mode} />
+    <Tabs className="tr-trading-modes" activeKey={mode} onChange={(value) => setMode(value as TradingMode)}
+      items={(["paper", "live"] as const).map(key => ({
+        key,
+        label: t(`trading.${key}`),
+        children: mode === key ? <ClientBrokerAccounts mode={key} /> : null,
+      }))} />
     <Collapse className="tr-trading-manager" expandIconPosition="end" defaultActiveKey={bridgeAvailable ? [] : ["manager"]} items={[{
       key: "manager",
       showArrow: true,
