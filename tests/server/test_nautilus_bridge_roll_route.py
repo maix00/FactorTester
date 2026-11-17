@@ -419,6 +419,26 @@ def test_native_precompute_keeps_same_product_bundle_columns_bound_to_their_node
         source_inputs[product_ref] = SignalReplayInput(catalog_dir, product_ref)
         source_refs[node] = receipt
 
+    # Both installations feed Alpha. The selected strategy trades the
+    # physical futures catalog bound to node-a, not its signal instrument.
+    physical_source = tmp_path / "node-a.parquet"
+    physical_dir = tmp_path / "physical"
+    physical_receipt = stage_contract_minute_catalog(
+        physical_source, physical_dir, contract_uid=uid,
+        instrument_spec=_contract_spec("2403"),
+        start_ns=source_refs["node-a"].first_event_ns,
+        end_ns=source_refs["node-a"].last_event_ns,
+        batch_bars=4, max_bars=8,
+    )
+    node_a_product = source_refs["node-a"].signal_product_ref
+    physical_route = {
+        "product_ref": node_a_product,
+        "execution_catalog_key": str(physical_dir),
+        "effective_at_ns": physical_receipt.first_event_ns,
+        "observed_at_ns": physical_receipt.first_available_ns,
+        "mapping_ref": "fixture:node-a-T2403",
+    }
+
     reference = DataColumnRef(
         column_key="close_adjusted", factor_name_token="CA",
         value_type="float64", authority="manager-a", bundle_id="Local",
@@ -439,12 +459,16 @@ def test_native_precompute_keeps_same_product_bundle_columns_bound_to_their_node
             inputs=source_inputs,
             strategies=[{
                 "strategy_id": "Node-Bound-Column",
+                "products": (node_a_product,),
                 "factor_bindings": {"signal": factor},
                 "factor_refs": {"signal": "factor:v2:" + "f" * 43},
                 "family": ThresholdState(entry=0, exit=0, side_mode="long_only"),
             }],
-            output_dir=reports, max_bars=8, max_total_bars=16,
+            output_dir=reports, max_bars=8, max_total_bars=24,
+            execution_inputs={str(physical_dir): ReplayInput(physical_dir, uid)},
+            execution_routes=(physical_route,),
             batch_minutes=2, factor_mode=factor_mode, trace_path=trace,
+            execution_plan=_execution_plan("Node-Bound-Column", factor_mode),
             report_outputs=frozenset({"backtest_fills"}),
         )
         with (reports / "fills.csv").open(newline="", encoding="utf-8") as stream:
@@ -459,7 +483,7 @@ def test_native_precompute_keeps_same_product_bundle_columns_bound_to_their_node
     assert incremental["trace"] == precomputed["trace"]
     assert incremental["result"]["orders"] == precomputed["result"]["orders"] > 0
     assert incremental["fills"] == precomputed["fills"]
-    assert set(incremental["fills"]) == {source_refs["node-a"].instrument_id}
+    assert set(incremental["fills"]) == {physical_receipt.instrument_id}
     assert incremental["result"]["factor_precompute_passes"] == 0
     assert precomputed["result"]["factor_precompute_passes"] == 1
     assert precomputed["result"]["precomputed_factor_rows"] == 8

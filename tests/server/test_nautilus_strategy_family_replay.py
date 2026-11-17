@@ -1224,6 +1224,7 @@ def test_real_actor_preserves_source_sampling_phase_for_suffix(tmp_path):
                          'family': ThresholdState(entry=1, exit=0)}],
             output_dir=tmp_path / f'{mode}-reports', max_bars=6, batch_minutes=3,
             inspect_outputs=True, bypass_engine_logging=True, factor_mode=mode,
+            execution_plan=_sizing_execution_plan(1_000_000, ("phase",), factor_mode=mode),
             trace_path=trace,
         )
         outcomes[mode] = (result, trace.read_text(encoding='utf-8'))
@@ -1323,6 +1324,7 @@ def test_rust_factor_trace_stops_before_exceeding_disk_budget(tmp_path):
                 "factor_refs": {"signal": "factor:v2:" + "a" * 43},
             }],
             output_dir=tmp_path / "unused", report_format="none",
+            execution_plan=_sizing_execution_plan(1_000_000, ("Bounded-1",)),
             trace_path=trace, trace_max_bytes=32,
         )
     assert trace.stat().st_size <= 32
@@ -1359,7 +1361,10 @@ def test_conflicting_frozen_factor_ref_rejected_before_loading_inputs(monkeypatc
         factor_refs={'signal':'factor:v2:'+'a'*43},family=ThresholdState(1,0))
         for i,expr in enumerate((CLOSE,CLOSE+1))]
     with pytest.raises(ValueError,match='conflicting expressions'):
-        module.run_strategy_families_replay(inputs={'T':None},strategies=strategies,output_dir=tmp_path)
+        module.run_strategy_families_replay(
+            inputs={"T": None}, strategies=strategies, output_dir=tmp_path,
+            execution_plan=_sizing_execution_plan(1_000_000, ("Strategy-0", "Strategy-1")),
+        )
 
 
 def test_real_cross_factor_uses_each_strategy_universe(tmp_path):
@@ -1398,7 +1403,10 @@ def test_invalid_consumer_scope_or_identity_fails_before_catalog_read(monkeypatc
     values=[dict(factor_bindings={"signal":CLOSE},factor_refs={"signal":"factor:v2:"+"a"*43},
                  family=ThresholdState(1,0),**strategy) for strategy in strategies]
     with pytest.raises(ValueError,match=message):
-        module.run_strategy_families_replay(inputs={"T":None},strategies=values,output_dir=tmp_path)
+        module.run_strategy_families_replay(
+            inputs={"T": None}, strategies=values, output_dir=tmp_path,
+            execution_plan=_sizing_execution_plan(1_000_000, tuple(item["strategy_id"] for item in values)),
+        )
 
 
 def test_group_and_threshold_with_same_suffix_have_traceable_unique_runtime_ids(tmp_path):

@@ -74,10 +74,11 @@ def run_strategy_family_replay(
     max_batch_bars=250_000, report_outputs=frozenset({"backtest_fills"}),
 ):
     """Adapt one test family to the canonical multi-strategy runner."""
-    strategy_id = (
-        str(execution_plan.strategy_venue_bindings[0]["strategy_id"])
-        if execution_plan is not None else "FactorFamily-000"
-    )
+    if execution_plan is None:
+        execution_plan = sizing_execution_plan(
+            1_000_000, ("FactorFamily-000",), factor_mode=factor_mode or "incremental",
+        )
+    strategy_id = str(execution_plan.strategy_venue_bindings[0]["strategy_id"])
     result = run_strategy_families_replay(
         inputs=inputs,
         strategies=[{

@@ -70,6 +70,7 @@ def replay(root,out,complex_match=False):
     from tools.factors.adapters.alpha.columns import CLOSE
     from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
+    from tests.server.strategy_replay_support import sizing_execution_plan
     manifest=json.loads((root/'manifest.json').read_text());rows=manifest['expected_slices'];inputs={}
     for item in manifest['products']:
         folder=Path(item['catalog_path']);receipt=json.loads((folder/'factor_tester_catalog_receipt.json').read_text())
@@ -92,6 +93,7 @@ def replay(root,out,complex_match=False):
     strategies=[dict(strategy_id=f'Group-{i}',factor_bindings={'signal':mean,'confirm':median},factor_refs=refs,family=CrossSectionalGroup(2,i)) for i in (1,2)]
     out.mkdir(exist_ok=False,parents=True);started=time.perf_counter()
     result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=out/'reports',max_bars=rows,
+        execution_plan=sizing_execution_plan(1_000_000, ("Group-1", "Group-2")),
         batch_minutes=1024,inspect_outputs=True, report_outputs=frozenset({"backtest_positions"}))
     elapsed=time.perf_counter()-started
     assert result['factor_actors']==1

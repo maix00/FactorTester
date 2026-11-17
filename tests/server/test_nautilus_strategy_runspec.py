@@ -14,6 +14,7 @@ from alpha.factor import (
 from server.services.nautilus_bridge.replay import factor_planning, family_policy
 from server.services.nautilus_bridge.replay import run_spec as run_spec_replay
 from server.services.nautilus_bridge.replay import strategy as strategy_replay
+from tests.server.strategy_replay_support import sizing_execution_plan
 from tools.data.types import DataColumn, DataFreq
 
 CLOSE_RAW = ColumnRef(DataColumn.CLOSE)
@@ -345,6 +346,7 @@ def test_strategy_replay_uses_frozen_catalog_frequency_before_compilation(monkey
     with pytest.raises(StopAfterCompilation):
         strategy_replay.run_strategy_families_replay(
             inputs={"T": object()}, output_dir=tmp_path,
+            execution_plan=sizing_execution_plan(1_000_000, ("s",)),
             strategies=[{"strategy_id": "s", "factor_bindings": {"signal": CLOSE.rolling(60).mean()},
                          "factor_refs": {"signal": "factor:v2:" + "a" * 43},
                          "family": ThresholdState(1, 0)}],
@@ -371,6 +373,7 @@ def test_frozen_node_bar_budget_is_total_across_products(monkeypatch, tmp_path):
         strategy_replay.run_strategy_families_replay(
             inputs={"T": "T", "TL": "TL"}, strategies=strategies,
             output_dir=tmp_path, max_bars=10, max_total_bars=10,
+            execution_plan=sizing_execution_plan(1_000_000, ("s",)),
         )
 
 
