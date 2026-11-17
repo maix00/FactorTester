@@ -1,0 +1,41 @@
+from pathlib import Path
+
+import pytest
+
+from tests.benchmarks import bench_historical_duration_native as benchmark
+
+
+def test_raw_diagnostic_stages_one_physical_and_one_unadjusted_scope_per_product(tmp_path, monkeypatch):
+    def stage(request):
+        signals, execution = request.staging_requests
+        assert tuple(path.rsplit("/", 1)[-1] for path in signals.paths) == (
+            "T.CFE::primary_raw", "TL.CFE::primary_raw",
+        )
+        assert signals.role == "signal"
+        assert execution.role == "execution"
+        assert len(execution.paths) == 2
+        return benchmark.CatalogSet(())
+
+    monkeypatch.setattr(benchmark.source_catalog, "stage_catalogs", stage)
+    assert benchmark.stage_raw_catalogs(
+        tmp_path, "2024-01-01T00:00:00Z", "2025-05-30T00:00:00Z",
+    ) == ((), (), ())
+
+
+def test_duration_comparison_requires_finite_post_warmup_output_for_both_products(tmp_path):
+    path = Path(tmp_path) / "trace.jsonl"
+    path.write_text(
+        '{"available_at_ns":1,"values":[1,1]}\n'
+        '{"available_at_ns":2,"values":[2,null]}\n'
+    )
+    with pytest.raises(ValueError, match="did not produce a finite result"):
+        benchmark.trace_summary(path, start_ns=2, product_count=2)
+
+    path.write_text(
+        '{"available_at_ns":1,"values":[9,9]}\n'
+        '{"available_at_ns":2,"values":[2,null]}\n'
+        '{"available_at_ns":3,"values":[3,4]}\n'
+    )
+    report = benchmark.trace_summary(path, start_ns=2, product_count=2)
+    assert report["rows"] == 2
+    assert report["finite_values"] == [2, 1]

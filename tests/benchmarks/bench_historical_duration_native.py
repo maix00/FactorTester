@@ -1,0 +1,186 @@
+"""Compare a locally re-frozen duration chain on raw T/TL and native roll prices."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import multiprocessing
+import tempfile
+import time
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+from server.modules.shared.factor_param_resolver import _resolve_frozen_factor
+from server.services.nautilus_bridge.catalog_staging import _ns, build_run_spec_session_calendar
+from server.services.nautilus_bridge.replay.factor_planning import (
+    _required_adjustment_data_columns,
+    _required_adjustment_input_plans,
+    _required_adjustment_operators,
+    build_adjustment_ratio_overrides,
+)
+from server.services.nautilus_bridge.replay.routed_catalogs import catalog_set_inputs
+from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
+from server.services.nautilus_bridge.strategy_families import ThresholdState
+from sources.LocalCNFutures import nautilus_catalog as source_catalog
+from tests.benchmarks.bench_nautilus_real_t_tl_policy_matrix import (
+    MAX_ARTIFACT_BYTES,
+    MAX_REPLAY_BARS,
+    _dir_bytes,
+    _execution_plan,
+    _isolated_shared_cache,
+    _local_data_io,
+    _peak_rss_bytes,
+    _request,
+)
+from traderesearch_data.nautilus import CatalogSet
+
+
+def stage_raw_catalogs(root: Path, start: str, end: str) -> tuple:
+    request = _request(root, start_utc=start, end_utc=end)
+    signals, executions = request.staging_requests
+    catalogs = source_catalog.stage_catalogs(replace(
+        request,
+        staging_requests=(
+            replace(signals, paths=tuple(
+                path.replace("::primary_causal_back_adjusted", "::primary_raw")
+                for path in signals.paths
+            )),
+            executions,
+        ),
+    ))
+    return catalogs.refs, catalogs.signal_refs, catalogs.execution_routes
+
+
+def bind_native_roll_prices(expression, signal_refs, products):
+    operators = _required_adjustment_operators((expression,))
+    plans = _required_adjustment_input_plans(
+        (expression,), products=products, factor_mode="precomputed",
+    )
+    columns = _required_adjustment_data_columns((expression,), adjustment_input_plans=plans)
+    if not operators or plans or columns:
+        raise ValueError("duration diagnostic requires the native previous-close adjustment")
+    by_series = {ref.series_ref: ref for ref in signal_refs}
+
+    def read_local_daily_inputs(**request):
+        reference = request["column_ref"]
+        signal = by_series[reference["product_ref"]]
+        result = source_catalog.read_adjustment_inputs(
+            offer=SimpleNamespace(product_ref=signal.series_ref, member_id=signal.member_id),
+            **request,
+        )
+        return {
+            **result, "column_ref": reference,
+            "source_ref": f"Local/{signal.source_installation_ref}",
+            "node_id": signal.source_node_id,
+        }
+
+    result, metrics = build_adjustment_ratio_overrides(
+        signal_refs=signal_refs, operators=operators, plans=plans, data_columns=columns,
+        bound_inputs=tuple({"column_ref": {
+            "kind": "native_column", "column": "CLOSE", "product_ref": ref.series_ref,
+        }} for ref in signal_refs),
+        reader=read_local_daily_inputs,
+    )
+    if set(result) != {ref.product_ref for ref in signal_refs} or any(not pairs for pairs in result.values()):
+        raise ValueError("duration diagnostic requires observed roll ratios for both products")
+    return result, metrics
+
+
+def trace_summary(path: Path, *, start_ns: int, product_count: int) -> dict:
+    digest = hashlib.sha256()
+    finite = [0] * product_count
+    rows = 0
+    with path.open("rb") as file:
+        for line in file:
+            data = json.loads(line)
+            if data["available_at_ns"] < start_ns:
+                continue
+            digest.update(line)
+            values = data["values"]
+            if len(values) != product_count:
+                raise ValueError("trace must contain one factor output per product")
+            for index, value in enumerate(values):
+                finite[index] += value is not None and math.isfinite(value)
+            rows += 1
+    if not all(finite):
+        raise ValueError("diagnostic did not produce a finite result in the comparison period")
+    return {"rows": rows, "finite_values": finite, "sha256": digest.hexdigest()}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--factors", type=Path, required=True)
+    parser.add_argument("--data-start", required=True)
+    parser.add_argument("--compare-from", required=True)
+    parser.add_argument("--end", required=True)
+    args = parser.parse_args()
+    if not _ns(args.data_start) < _ns(args.compare_from) < _ns(args.end):
+        parser.error("require data start < comparison start < end")
+    frozen = json.loads(args.factors.read_text())
+    records = {row["ref"]: row for row in frozen["factors"]}
+    factor = _resolve_frozen_factor(
+        records[frozen["signal_ref"]], username="alice", frozen_by_ref=records,
+    )
+    with tempfile.TemporaryDirectory(prefix="tr443-duration-native-", dir="/tmp") as scratch:
+        root = Path(scratch)
+        with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
+            refs = pool.submit(stage_raw_catalogs, root / "catalogs", args.data_start, args.end).result()
+        catalogs = CatalogSet(*refs)
+        if _dir_bytes(root) > MAX_ARTIFACT_BYTES:
+            raise ValueError("diagnostic catalogs exceed the acceptance disk budget")
+        inputs, execution_inputs, routes, typed = catalog_set_inputs(catalogs)
+        products = tuple(inputs)
+        prices, input_metrics = bind_native_roll_prices(factor.expr, typed.signal_refs, products)
+        calendar = build_run_spec_session_calendar(catalogs=catalogs)
+        strategy_id = "Duration-Diagnostic"
+        strategy = {
+            "strategy_id": strategy_id, "products": products,
+            "factor_bindings": {"signal": factor.expr},
+            "factor_refs": {"signal": frozen["signal_ref"]},
+            "family": ThresholdState(entry=0.0, exit=0.0, side_mode="long_only"),
+        }
+        results = {}
+        with _isolated_shared_cache(root), _local_data_io(root) as data_io:
+            for mode in ("incremental", "precomputed"):
+                trace = root / f"{mode}.jsonl"
+                started = time.perf_counter()
+                result = run_strategy_families_replay(
+                    inputs=inputs, execution_inputs=execution_inputs, execution_routes=routes,
+                    strategies=[strategy], output_dir=root / f"reports-{mode}",
+                    execution_plan=_execution_plan(
+                        (strategy_id,), mode, start_utc=args.data_start, end_utc=args.end,
+                    ),
+                    session_calendar=calendar, trace_path=trace, trace_max_bytes=64 * 1024**2,
+                    max_total_bars=MAX_REPLAY_BARS, batch_minutes=2048,
+                    adjustment_ratio_overrides=prices, adjustment_input_metrics=input_metrics,
+                    query_memory_limit_bytes=96 * 1024**2, input_transport="shared",
+                    bypass_engine_logging=True,
+                )
+                results[mode] = {
+                    "bars": result["bars"], "orders": result["orders"],
+                    "native_plan_nodes": result["factor_plan_nodes"],
+                    "precompute_passes": result["factor_precompute_passes"],
+                    "seconds": round(time.perf_counter() - started, 3),
+                    "process_peak_rss": _peak_rss_bytes(),
+                    "comparison": trace_summary(
+                        trace, start_ns=_ns(args.compare_from), product_count=len(products),
+                    ),
+                }
+                trace.unlink()
+        matches = results["incremental"]["comparison"] == results["precomputed"]["comparison"]
+        print(json.dumps({
+            "scope": "locally re-frozen factors, native roll and diagnostic strategy",
+            "roll_ratio_counts": {key: len(value) for key, value in prices.items()},
+            "adjustment_inputs": input_metrics, "modes": results, "factor_parity": matches,
+            "data_io_process_peak_rss": data_io["peak_rss_bytes"],
+        }, indent=2))
+        if not matches:
+            raise SystemExit("native duration factor outputs differ across modes")
+
+
+if __name__ == "__main__":
+    main()

@@ -87,3 +87,15 @@ def test_isolated_data_io_process_reports_its_own_high_water_mark():
         with benchmark._local_data_io(Path(root)) as metrics:
             assert not metrics
         assert metrics["peak_rss_bytes"] > 0
+
+
+def test_replay_shared_cache_uses_its_own_root_and_restores_host_policy(tmp_path, monkeypatch):
+    import os
+
+    monkeypatch.setenv("TR_SHARED_DATA_CACHE_ROOT", "/host/cache")
+    monkeypatch.setenv("TR_SHARED_DATA_CACHE_BYTES", "123")
+    with benchmark._isolated_shared_cache(tmp_path):
+        assert os.environ["TR_SHARED_DATA_CACHE_ROOT"] == str(tmp_path / "arrow-cache")
+        assert os.environ["TR_SHARED_DATA_CACHE_BYTES"] == str(96 * 1024**2)
+    assert os.environ["TR_SHARED_DATA_CACHE_ROOT"] == "/host/cache"
+    assert os.environ["TR_SHARED_DATA_CACHE_BYTES"] == "123"

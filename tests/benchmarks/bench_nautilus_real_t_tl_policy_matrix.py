@@ -520,6 +520,15 @@ def _stage_catalogs(root: Path, start_utc: str, end_utc: str):
     return refs, time.perf_counter() - started, _peak_rss_bytes()
 
 
+def _isolated_shared_cache(root: Path):
+    return patch.dict(os.environ, {
+        "TR_DATA_IO_SOCKET_PATH": "",
+        "TR_SHARED_DATA_CACHE_ROOT": str(root / "arrow-cache"),
+        "TR_SHARED_DATA_CACHE_BYTES": str(96 * 1024**2),
+        "TR_SHARED_DATA_ENTRY_BYTES": str(2 * 1024**2),
+    })
+
+
 @contextmanager
 def _local_data_io(root: Path):
     from server.data_io.client import DataIOClient
@@ -610,12 +619,7 @@ def main() -> None:
             prefix="nautilus-443-tt-policy-", dir="/tmp",
         )))
         if args.input_transport != "catalog":
-            scope.enter_context(patch.dict(os.environ, {
-                "TR_DATA_IO_SOCKET_PATH": "",
-                "TR_SHARED_DATA_CACHE_ROOT": str(root / "arrow-cache"),
-                "TR_SHARED_DATA_CACHE_BYTES": str(96 * 1024**2),
-                "TR_SHARED_DATA_ENTRY_BYTES": str(2 * 1024**2),
-            }))
+            scope.enter_context(_isolated_shared_cache(root))
         data_io_metrics = None
         if args.input_transport == "data-io":
             data_io_metrics = scope.enter_context(_local_data_io(root))
