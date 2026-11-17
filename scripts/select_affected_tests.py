@@ -1571,9 +1571,11 @@ EXACT_PATH_TESTS["server/modules/shared/factor_tester_runtime.py"] = (
     "tests/server/test_factor_evaluation_runtime.py",
 )
 EXACT_PATH_TESTS["server/services/page_runtime.py"] = (
+    "tests/server/test_backtest_retirement.py",
     "tests/server/test_factor_evaluation_runtime.py",
 )
 EXACT_PATH_TESTS["server/services/page_state_debug.py"] = (
+    "tests/server/test_backtest_retirement.py",
     "tests/server/test_factor_evaluation_runtime.py",
 )
 EXACT_PATH_TESTS["server/modules/shared/submissions.py"] = (

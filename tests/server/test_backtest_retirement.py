@@ -184,8 +184,11 @@ def test_retired_submission_api_is_absent_from_shared_routes() -> None:
     app.register_blueprint(shared.shared_bp)
     registered = {rule.rule for rule in app.url_map.iter_rules()}
 
+    assert find_spec("server.services.page_runtime") is None
+    assert find_spec("server.services.page_state_debug") is None
     assert registered.isdisjoint({
-        "/close_page", "/api/list_submissions", "/get_products", "/submit_selected_products",
+        "/close_page", "/unregister_page", "/page_heartbeat",
+        "/api/debug/page_state", "/api/list_submissions", "/get_products", "/submit_selected_products",
         "/reorder_submissions", "/update_submission_paths", "/rename_submission",
         "/delete_submission", "/clear_all_submissions", "/delete_path_of_submission",
     })

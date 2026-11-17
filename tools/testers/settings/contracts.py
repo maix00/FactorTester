@@ -77,10 +77,7 @@ class SettingDefinition:
     #   {'type': 'desc',   'desc': '...'}  —— 用统一的通用 overlay 解释该字段值的含义
     #   {'type': 'custom', 'overlay': '<name>', 'desc': '...'}  —— 用注册的特殊组件
     info_overlay: dict[str, Any] | None = None
-    # 与 info_overlay 平行：该设置字段的值在后端对应的"页内活对象"类（如 ProductPathSelection /
-    # Category）。可为类对象，或点分路径字符串（跨层时用字符串，避免 tools→server 依赖）。
-    # 仅用于服务端（不进 JSON manifest）：instance-info 接口据此到统一的 page_runtime 注册表
-    # 里按 (kind, id) 取已存活对象并序列化——不在前端用值重建对象。
+    # Python 类型用于推断目录引用描述，类对象本身不进入 JSON manifest。
     instance_class: type | str | None = None
     help_text: str = ""
     engine_defaults: dict[str, Any] = field(default_factory=dict)

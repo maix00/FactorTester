@@ -1,6 +1,5 @@
 from types import SimpleNamespace
 
-import server.services.page_runtime as page_runtime
 from server.jobs.factor_inputs.session import create_isolated_evaluation_session_for_run
 from server.jobs.planning.run_window import require_run_window
 from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
@@ -22,17 +21,13 @@ def _selection() -> ProductPathSelection:
     )
 
 
-def test_isolated_evaluation_session_preserves_scope_without_registering_page_state(monkeypatch):
+def test_isolated_evaluation_session_preserves_frozen_scope_and_window():
     selection = _selection()
     owner = SimpleNamespace(alias="alice")
     start, end = require_run_window(
         "2026-01-05T09:00:00+08:00", "2026-01-05T15:00:00+08:00",
     )
 
-    def reject_registration(*_args, **_kwargs):
-        raise AssertionError("frozen Job evaluation must not register a page object")
-
-    monkeypatch.setattr(page_runtime, "register_page_object", reject_registration)
     session = create_isolated_evaluation_session_for_run(
         selection, run_id="job-42", start_dt=start, end_dt=end, user=owner,
     )
