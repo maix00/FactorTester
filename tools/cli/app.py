@@ -16,6 +16,7 @@ from tools.cli.commands.strategy import strategy
 from tools.cli.commands.strategy_library import strategy_library
 from tools.cli.commands.strategy_actor import register_strategy_actor_commands
 from tools.cli.commands.margin_budget import margin_budget
+from tools.cli.commands.job_artifact_query import query_artifact
 from tools.cli.commands.job_orders import register_job_order_commands
 from tools.cli.commands.research import external_factor, job, run, workspace
 from tools.cli.commands.workspace_strategy import register_workspace_strategy_commands
@@ -73,6 +74,7 @@ register_workspace_strategy_commands(workspace)
 cli.add_command(external_factor)
 cli.add_command(run)
 cli.add_command(job)
+job.add_command(query_artifact)
 cli.add_command(research)
 register_job_order_commands(job)
 register_research_domain(research)

@@ -148,6 +148,19 @@ def fake_server() -> Iterator[str]:
         ),
     }
 
+    @app.post("/api/jobs/job-1/artifacts/<name>/query")
+    def artifact_query(name):
+        from server.manager.services.job_artifact_query import query_artifact_value
+
+        assert session.get("username") == "alice"
+        assert name == "equity curve.json"
+        artifact = {"series": [{
+            "timestamps": [1, 2, 3], "values": [100, 101, 102],
+            "drawdown": [0, 0, 0], "max_drawdown": [0, 0, 0],
+        }]}
+        return jsonify(success=True, storage_server_id="storage",
+                       data=query_artifact_value(artifact, request.get_json()))
+
     @app.post("/api/jobs/job-1/artifacts/<name>/access")
     def job_artifact_access(name: str):
         assert session.get("username") == "alice"
@@ -625,3 +638,28 @@ def test_client_fetches_registered_candidates(fake_server: str, tmp_path) -> Non
     with pytest.raises(ValueError, match="暂不支持候选列表类型"):
         client.list_candidates("product_path_selection")
     assert client.list_candidates("factor_candidates")[0]["alias"] == "SgCCS|N:2m"
+
+
+def test_job_artifact_query_reuses_manager_projection(fake_server, tmp_path, monkeypatch):
+    from tools.cli.app import cli
+    from tools.cli.commands import job_artifact_query
+
+    client = FactorTesterClient(HttpSession(fake_server, cookies=tmp_path / "cookies.lwp"))
+    _authenticate_test_client(client)
+    monkeypatch.setattr(job_artifact_query, "client_from_config", lambda: client)
+    command = ["job", "query-artifact", "job-1", "equity curve.json", "--file", "-"]
+    runner = CliRunner()
+
+    result = runner.invoke(cli, command, input='{"mode":"series","from":2,"to":3}')
+    assert result.exit_code == 0, result.output
+    response = json.loads(result.output)
+    assert response["storage_server_id"] == "storage"
+    assert response["job_id"] == "job-1"
+    assert response["artifact_name"] == "equity curve.json"
+    assert response["data"]["series"][0]["values"] == [101, 102]
+    assert response["data"]["sampling"]["visible_points"] == 2
+    assert response["data"]["sampling"]["source_points"] == 3
+
+    result = runner.invoke(cli, command, input='[1]')
+    assert result.exit_code == 1
+    assert "must be a JSON object" in result.output

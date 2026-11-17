@@ -75,6 +75,12 @@ class JobsClientMixin(ClientMixinBase):
     def unpin_job(self) -> dict[str, Any]:
         return self._expect_success(self.session.delete("/api/jobs/pin"))
 
+    def query_job_artifact(
+        self, job_id: str, name: str, query: dict[str, Any],
+    ) -> dict[str, Any]:
+        path = f"/api/jobs/{quote(job_id, safe='')}/artifacts/{quote(name, safe='')}/query"
+        return self._expect_success(self.session.post(path, query))
+
     def job_artifact(
         self,
         job_id: str,

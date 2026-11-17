@@ -89,8 +89,9 @@ traderesearch job progress <job_id>
 traderesearch job output-capabilities --json
 traderesearch job artifacts <job_id> --json
 traderesearch job artifact <job_id> <name>
+traderesearch job query-artifact <job_id> <name> --file query.json
 traderesearch job download-all <job_id>
-traderesearch job generate <job_id> --output fee_detail --output margin_detail
+traderesearch job generate <ic_job_id> --output ic_statistics
 traderesearch job cancel <job_id>
 traderesearch job retry <job_id>
 ```
@@ -129,7 +130,8 @@ CLI jobs use the `durable` lifecycle and do not depend on `page_uuid` or a brows
 OrderGroup status, requested quantity, cumulative fills, and active leaves.
 `job order` expands atomic Orders, attempts, Fills, settlements, and actions;
 use `--order-id` to select one atomic Order. Both commands support `--json` and
-require the backtest to have been submitted with `--retain-full`.
+apply to historical Jobs that retained `order_audit`. For a new Nautilus
+backtest, explicitly select `backtest_orders` and `backtest_fills` to retain the ledgers.
 
 Every comparison must keep the ranking universe/product mask, signal visibility, forward-return window, next-open execution, fees, capacity, and sample slices aligned. Failed jobs retain their traceback, cancelled jobs retain a reason, and terminal records remain queryable until the configured TTL.
 
@@ -141,16 +143,22 @@ formats, and source prerequisites. CLI and UI use the same HTTP contract:
 ```bash
 traderesearch job output-capabilities --json
 traderesearch run preview --analysis backtest \
-  --output equity_curve --output fee_detail --output margin_detail
-traderesearch run submit --analysis backtest --retain-full \
-  --output returns_over_time --output metrics_over_time
+  --output backtest_report --output backtest_orders --output backtest_fills
+traderesearch run submit --analysis backtest \
+  --output backtest_report --output backtest_orders --output backtest_fills
 ```
 
-Requested names are frozen into the RunSpec. A detail request retains its
-declared source artifacts (`result`, `group_execution`, or `order_audit`) even
-when the default raw result would not be retained. After a terminal Job, `job generate` can create
-another declared output when its source was retained; otherwise the server
-returns the missing prerequisite instead of producing an empty report.
+Output selections are frozen into the RunSpec. For new backtests, select each
+required report or ledger before running. For test types that register
+after-run outputs, such as IC, `job generate` checks each output's retained
+inputs and reports missing prerequisites.
+
+`job query-artifact` reads a bounded JSON projection through the Manager.
+For a series, use `{"mode":"series","max_points":2000}` and optional inclusive
+`from` and `to` bounds in Unix milliseconds. The response includes the Job,
+artifact and storage identities and a sampling receipt. Query disjoint
+windows and check the receipt before using projections for an exact comparison.
+
 `job artifacts` shows server metadata, `job artifact` downloads one file, and
 `job download-all` downloads a ZIP to the current workspace's local Job
 directory by default. `job clear-results` deletes server-side files; local
