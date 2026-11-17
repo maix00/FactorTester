@@ -126,3 +126,34 @@ def test_native_acceptance_drops_its_couch_database_if_dispatch_setup_fails(tmp_
     (create, database), (delete, removed) = requests
     assert create == "PUT" and database.startswith("/acceptance_")
     assert (delete, removed) == ("DELETE", database)
+
+
+def test_native_worker_receipts_only_compare_equivalent_frozen_runs():
+    from types import SimpleNamespace
+
+    from tests.benchmarks.verify_native_celery_job import replay_comparison, verify_replay_comparison
+
+    settings = {"factor_mode": "incremental", "initial_capital_major": "1000"}
+    run = {"configuration": {"analyses": {"backtest": {"execution": {
+        "nautilus_contract": {"settings": settings},
+    }}}}}
+    result = {"source_inputs": [{"source_sha256": "same-data"}], "bars": 10}
+    verification = SimpleNamespace(
+        orders_sha256="orders", fills_sha256="fills", portfolio_equity={"sha256": "equity"},
+    )
+    reference = {
+        "status": "succeeded",
+        "factor_mode": "incremental",
+        "execution_comparison": replay_comparison(run, result, verification),
+    }
+    assert settings["factor_mode"] == "incremental"
+    settings["factor_mode"] = "precomputed"
+    comparison = replay_comparison(run, result, verification)
+    verify_replay_comparison(reference, comparison, "precomputed")
+    with pytest.raises(AssertionError, match="other factor mode"):
+        verify_replay_comparison(reference, comparison, "incremental")
+    with pytest.raises(AssertionError, match="orders_sha256"):
+        verify_replay_comparison(reference, {**comparison, "orders_sha256": "changed"}, "precomputed")
+    settings["initial_capital_major"] = "2000"
+    with pytest.raises(AssertionError, match="configuration_sha256"):
+        verify_replay_comparison(reference, replay_comparison(run, result, verification), "precomputed")

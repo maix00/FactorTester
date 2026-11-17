@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import base64
 from contextlib import ExitStack
+from copy import deepcopy
 import json
 from pathlib import Path
 import subprocess
@@ -224,6 +225,35 @@ def verify_replay_workload(result, *, minimum_bars: int, minimum_orders: int) ->
             )
 
 
+def replay_comparison(run_spec, result, verification) -> dict:
+    from server.jobs.assurance import canonical_hash
+
+    same_run = deepcopy(run_spec)
+    settings = same_run["configuration"]["analyses"]["backtest"]["execution"]["nautilus_contract"]["settings"]
+    del settings["factor_mode"]
+    return {
+        "configuration_sha256": canonical_hash(same_run),
+        "source_inputs_sha256": canonical_hash(result["source_inputs"]),
+        "bars": result["bars"],
+        "orders_sha256": verification.orders_sha256,
+        "fills_sha256": verification.fills_sha256,
+        "portfolio_equity_sha256": verification.portfolio_equity["sha256"],
+    }
+
+
+def verify_replay_comparison(reference: dict, comparison: dict, factor_mode: str) -> None:
+    other_mode = {"precomputed": "incremental", "incremental": "precomputed"}[factor_mode]
+    assert reference.get("status") == "succeeded" and reference.get("factor_mode") == other_mode, (
+        "comparison requires a successful receipt from the other factor mode"
+    )
+    observed = reference.get("execution_comparison") or {}
+    differences = [
+        key for key, value in comparison.items()
+        if value is None or observed.get(key) != value
+    ]
+    assert not differences, "native replay comparison differs: " + ", ".join(differences)
+
+
 def main():
     with ExitStack() as cleanup:
         _verify_job(cleanup)
@@ -249,6 +279,7 @@ def _verify_job(cleanup: ExitStack):
     parser.add_argument("--worker-cgroup", type=Path, help="preconfigured cgroup v2 for the Worker tree only")
     parser.add_argument("--minimum-bars", type=int, default=1, help="minimum completed native replay Bar count")
     parser.add_argument("--minimum-orders", type=int, default=1, help="minimum completed native order count")
+    parser.add_argument("--compare-receipt", type=Path, help="check an equivalent Job from the other factor mode")
     parser.add_argument("--timeout-seconds", type=int, default=300)
     args = parser.parse_args()
     if args.timeout_seconds <= 0:
@@ -257,6 +288,9 @@ def _verify_job(cleanup: ExitStack):
         parser.error("--minimum-bars and --minimum-orders must be positive")
     if args.worker_cgroup is not None and args.cgroup_memory_mib is None:
         parser.error("--worker-cgroup requires --cgroup-memory-mib")
+    if args.compare_receipt is not None and args.expect_warmup_failure:
+        parser.error("--compare-receipt requires a successful run")
+    reference = json.loads(args.compare_receipt.read_text()) if args.compare_receipt is not None else None
     budget = None
     if args.cgroup_memory_mib is not None:
         from tests.benchmarks.native_worker_cgroup import WorkerCgroupBudget
@@ -421,6 +455,8 @@ def _verify_job(cleanup: ExitStack):
                     warmup["trading_start_ns"] if warmup.get("performance_eligible") else None
                 ),
                 allowed_fill_instruments=execution_instruments,
+                compare_orders=True,
+                compare_fills=True,
                 require_portfolio_equity=True,
                 receipt_sha256=repo.load_artifact(
                     job_id=job_id, name="nautilus_receipt.json", owner="alice",
@@ -429,15 +465,21 @@ def _verify_job(cleanup: ExitStack):
             if budget:
                 cgroup_memory = budget.verify()
             data_window = plan["run_window"]
+            comparison = replay_comparison(run_spec, result, verification)
             receipt={'data_start_utc':data_window['start'],'data_end_utc':data_window['end'],
                 'input_kind':'local_t_tl_bundle','signal_ref':frozen['ref'],'signal_alias':frozen['alias'],'complex_match':args.complex_match,'family_mode':args.family_mode,'job_id':job_id,'task_id':task.id,'status':current.status.value,'seconds':time.perf_counter()-started,
                 'sampled_worker_rss_max_bytes':max(sampled_rss,default=0),'worker_pid':worker.pid,'worker_pool':pool,'terminal_worker_pid':current.worker_pid,'result':result,
                 "minimum_bars": args.minimum_bars, "minimum_orders": args.minimum_orders,
                 "controller_outside_worker_cgroup": args.worker_cgroup is not None,
+                "factor_mode": args.factor_mode,
+                "execution_comparison": comparison,
                 "portfolio_equity": verification.portfolio_equity,
                 'closed_positions':verification.closed_positions,'cgroup_memory':cgroup_memory,'verified_attachments':sorted(report['attachments']),
                 'limits':'local isolated execution of frozen plan; authoring/planning HTTP and production deployment not covered'}
-            (args.root/'receipt.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt))
+            (args.root/'receipt.json').write_text(json.dumps(receipt,indent=2))
+            if reference is not None:
+                verify_replay_comparison(reference, comparison, args.factor_mode)
+            print(json.dumps(receipt))
         finally:
             worker.terminate()
             try:worker.wait(timeout=15)
