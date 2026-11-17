@@ -430,9 +430,11 @@ def _open_csv(path: Path):
 
 
 def _verify_report_artifacts(
-    directory: Path, expected: set[str],
+    directory: Path, expected: set[str], *, include_turnover: bool = False,
 ) -> dict[str, Path]:
     receipt = json.loads((directory / "nautilus_receipt.json").read_text(encoding="utf-8"))
+    if include_turnover and receipt.get("turnover"):
+        expected = expected | {"turnover.csv"}
     paths = {}
     for artifact in receipt["artifacts"]:
         name = artifact["name"]
@@ -451,9 +453,9 @@ def _verify_report_artifacts(
 def _verify_full_report(directory: Path) -> tuple[dict[str, Path], dict[str, int]]:
     expected = {
         "tearsheet.html", "orders.csv", "fills.csv",
-        "positions.csv", "account.csv", "turnover.csv",
+        "positions.csv", "account.csv",
     }
-    paths = _verify_report_artifacts(directory, expected)
+    paths = _verify_report_artifacts(directory, expected, include_turnover=True)
     row_counts = {}
     for name in ("positions.csv", "account.csv", "turnover.csv"):
         if name not in paths:

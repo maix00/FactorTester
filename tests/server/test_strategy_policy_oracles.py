@@ -1,5 +1,6 @@
 import csv
 from decimal import Decimal
+import gzip
 import json
 
 import pytest
@@ -37,7 +38,8 @@ def test_threshold_order_side_allows_only_target_or_non_crossing_reduction(
     ) is expected
 
 
-def test_streaming_threshold_oracle_checks_order_fill_links(tmp_path):
+@pytest.mark.parametrize("compressed", [False, True])
+def test_streaming_threshold_oracle_checks_order_fill_links(tmp_path, compressed):
     order_fields = (
         "client_order_id", "instrument_id", "ts_init", "side", "quantity",
         "filled_qty", "status", "position_id",
@@ -67,6 +69,11 @@ def test_streaming_threshold_oracle_checks_order_fill_links(tmp_path):
                 "instrument_id": "T2406.CFFEX", "order_side": "BUY",
                 "ts_event": 101, "last_qty": 1, "position_id": "position-1",
             })
+
+    if compressed:
+        for path in (order_path, fill_path):
+            path.with_suffix(".csv.gz").write_bytes(gzip.compress(path.read_bytes()))
+            path.unlink()
 
     assert_threshold_orders_follow_oracle(
         tmp_path,
