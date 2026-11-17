@@ -183,9 +183,9 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
         raise ValueError("daily settlement instrument IDs must be nonempty strings")
     first, last, expected = preflight_catalogs(rows, max_input_bars=max_input_bars)
     additional_catalogs = tuple(additional_catalogs)
-    # BacktestDataConfig currently enumerates market streams. Custom factor
-    # inputs use Nautilus Data batches through the same native merge loop.
-    if additional_catalogs:
+    # Custom factor streams require the shared merge. Native closes work with
+    # both replay transports.
+    if any(item["type_name"] != "InstrumentClose" for item in additional_catalogs):
         input_transport = "shared"
     additional_count = sum(int(item["count"]) for item in additional_catalogs)
     if any(int(item["count"]) <= 0 for item in additional_catalogs):
@@ -244,6 +244,14 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
     missing = settlement_instruments - scheduled_settlements
     if missing:
         raise ValueError("enabled instruments missing a frozen settlement stream: " + ", ".join(sorted(missing)))
+    if input_transport == "catalog":
+        data.extend(BacktestDataConfig(
+            data_type=NautilusDataType.InstrumentClose, catalog_path=str(item["root"]),
+            instrument_id=InstrumentId.from_str(item["instrument_id"]),
+            optimize_file_loading=True,
+            start_time=max(0, int(item["first_available_ns"]) - 1),
+            end_time=int(item["last_available_ns"]) + 1,
+        ) for item in additional_catalogs)
     chunk_size = min(batch_minutes * len(rows), max_batch_bars, 1_000_000)
     if input_transport == "shared":
         from .shared_inputs import replay_shared_catalogs

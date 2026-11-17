@@ -77,8 +77,10 @@ def replay_shared_catalogs(engine, rows, *, chunk_size, max_chunk_events,
                for folder, _catalog, receipt, _instrument in rows]
     sources.extend((NautilusDataType.InstrumentClose, source(folder, receipt, "InstrumentClose"))
         for folder, _catalog, receipt, _instrument in settlement_rows)
-    sources.extend((NautilusDataType.Custom(str(item["type_name"])),
-                    source(item["root"], item["receipt"], item["type_name"]))
+    sources.extend((
+        NautilusDataType.InstrumentClose if item["type_name"] == "InstrumentClose"
+        else NautilusDataType.Custom(str(item["type_name"])),
+        source(item["root"], item["receipt"], item["type_name"]))
                    for item in additional_catalogs)
     try:
         memory_per_stream = query_memory_limit_bytes // len(sources)

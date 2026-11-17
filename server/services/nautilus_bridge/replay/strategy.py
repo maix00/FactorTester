@@ -4,6 +4,7 @@ from __future__ import annotations
 from concurrent.futures import CancelledError
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from server.jobs.report_outputs.native_backtest import MARKET_BARS
@@ -333,7 +334,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
     market_inputs_sha256 = market_input_digest(
         opened, execution_opened, execution_routes, route_provenance, term_curve_catalogs,
         bar_types=signal_bar_types, subscription_params=bar_subscription_params_json,
-        field_streams=bar_input_streams_json,
+        field_streams=bar_input_streams_json, inventory_rolls=bool(historical_fee_schedules),
     )
     if (
         expected_market_inputs_sha256 is not None
@@ -390,7 +391,21 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
     precomputed_series = precomputed.series
 
     engine,venue=build_engine()
+    inventory_scratch = None
     try:
+        inventory_catalogs = ()
+        if historical_fee_schedules:
+            from .inventory_roll import stage_inventory_rolls
+
+            inventory_scratch = TemporaryDirectory(
+                prefix=".inventory-roll-", dir=replay_rows[0][0].parent,
+            )
+            inventory_catalogs = stage_inventory_rolls(
+                replay_rows,
+                instrument_ids={key for rows in historical_fee_schedules.values() for key in rows},
+                settled_ids=frozenset(settlement.enabled_ids) if settlement else frozenset(),
+                root=Path(inventory_scratch.name),
+            )
         runtime=attach_factor_family(engine=engine,plan_json=json.dumps(spec),products=list(map(str,products)),
             bar_types=signal_bar_types,consumers_json=json.dumps(consumers),
             calendar_json=json.dumps([(x.start_ns,x.end_ns) for x in session_calendar.sessions] if session_calendar else []),
@@ -413,7 +428,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
                 daily_settlement_instrument_ids=settlement.enabled_ids if settlement else (),
                 check_cancelled=check_cancelled,
                 additional_catalogs=(
-                    () if factor_mode == "precomputed" else term_curve_catalogs
+                    *inventory_catalogs, *(() if factor_mode == "precomputed" else term_curve_catalogs),
                 ))
         except CancelledError:
             raise
@@ -493,4 +508,8 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
             adjustment_input_metrics=dict(adjustment_input_metrics or {}),
             orders=engine.cache.orders_total_count(),reports=reports)
     finally:
-        engine.dispose()
+        try:
+            engine.dispose()
+        finally:
+            if inventory_scratch is not None:
+                inventory_scratch.cleanup()

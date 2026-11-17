@@ -319,3 +319,60 @@ def test_catalog_fee_schedule_uses_observed_trading_day_and_source_member():
         freeze_catalog_fee_schedule(binding=binding, receipt={**receipt, "member_id": "different"})
     with pytest.raises(ValueError, match="selected bars"):
         freeze_catalog_fee_schedule(binding=binding, receipt={**receipt, "selected_count": 3})
+
+
+@pytest.mark.parametrize("transport", ["catalog", "shared"])
+def test_historical_fee_replay_classifies_a_real_next_day_close(request, transport):
+    from contextlib import ExitStack
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    _nt()
+    from nautilus_trader._libnautilus import install_historical_fee_model
+    from nautilus_trader.execution import MakerTakerFeeModel
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input, replay_catalog_batches
+    from server.services.nautilus_bridge.replay.inventory_roll import stage_inventory_rolls
+    from tests.benchmarks.bench_nautilus_real_t_tl_policy_matrix import _isolated_shared_cache, _local_data_io
+    from tests.nautilus_catalog_fixture import stage_real_contract_catalog
+
+    scratch = TemporaryDirectory(prefix="tr-fee-roll-", dir="/tmp")
+    request.addfinalizer(scratch.cleanup)
+    tmp_path = Path(scratch.name)
+    root = tmp_path / "catalogs"
+    root.mkdir()
+    item = stage_real_contract_catalog(root, count=330, batch_bars=256)
+    opened = _load_input(item)
+    _, _, receipt, instrument = opened
+    identity = str(instrument.id)
+    closes = stage_inventory_rolls(
+        [opened], instrument_ids={identity}, settled_ids=frozenset(), root=root / "rolls",
+    )
+    assert len(closes) == 1 and closes[0]["count"] == 1
+    assert closes[0]["first_available_ns"] == receipt["session_summaries"][0]["end_ns"] + 1
+
+    def configure_fee(engine, venue):
+        schedule = [(
+            receipt["session_summaries"][0]["start_ns"], "10000",
+            [("0", "3"), ("0", "7"), ("0", "19")],
+        )]
+        install_historical_fee_model(engine, venue, {identity: schedule})
+
+    engine = _engine(instrument, MakerTakerFeeModel(Decimal(0), Decimal(0)), configure_fee=configure_fee)
+    probe = _Probe.make(instrument, buy_at=1, sell_at=receipt["session_summaries"][0]["bar_count"] + 1)
+    try:
+        engine.add_strategy(probe)
+        with ExitStack() as stack:
+            if transport == "shared":
+                stack.enter_context(_isolated_shared_cache(tmp_path))
+                stack.enter_context(_local_data_io(tmp_path))
+            result = replay_catalog_batches(
+                engine, [opened], max_input_bars=330, additional_catalogs=closes,
+                input_transport=transport,
+            )
+        assert result["input_transport"] == transport
+        assert result["bars"] == 330
+        assert result["settlements"] == 0
+        assert result["additional_events"] == 1
+        assert [str(fill.commission) for fill in probe.fills] == ["3.00 CNY", "7.00 CNY"]
+    finally:
+        engine.dispose()
