@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
+from tools.strategy_contract.family_catalog import PUBLIC_STRATEGY_FAMILIES
+
 
 @dataclass(frozen=True)
 class StrategyTemplate:
@@ -18,20 +20,22 @@ class StrategyTemplate:
     actor_callbacks: tuple[str, ...] = ()
 
 
-BUILTIN_TEMPLATES: tuple[StrategyTemplate, ...] = (
+BUILTIN_TEMPLATES = tuple(
     StrategyTemplate(
-        "group_quantile", "分组多空", "按横截面信号分组并生成目标仓位",
-        ("groups", "rebalance"),
-        ("requirements.factor_bindings.signal", "products", "split_count", "group_index", "position_policy"),
-        ("factor_value", "current_prices", "tradable_status"),
-        ("on_start", "on_bar", "on_stop"),
-    ),
-    StrategyTemplate(
-        "threshold", "阈值策略", "按信号阈值产生目标仓位", ("entry", "exit"),
-        ("requirements.factor_bindings.signal", "products", "entry_threshold", "exit_threshold"),
-        ("factor_value", "current_prices", "tradable_status"),
-        ("on_start", "on_bar", "on_stop"),
-    ),
+        key=family["family_id"],
+        label=family["name"],
+        description=family["description"],
+        parameters=family["parameters"],
+        required_fields=(
+            "requirements.factor_bindings.signal",
+            *(
+                ("parameters.split_count", "parameters.group_index")
+                if family["family_id"] == "cross_sectional_group" else ()
+            ),
+        ),
+        required_data=("factor_value", "current_prices"),
+    )
+    for family in PUBLIC_STRATEGY_FAMILIES
 )
 
 
@@ -177,8 +181,9 @@ class StrategySpec:
 
 
 def template_for(key: str) -> StrategyTemplate:
+    lookup = "cross_sectional_group" if key == "group_quantile" else key
     for template in BUILTIN_TEMPLATES:
-        if template.key == key:
+        if template.key == lookup:
             return template
     raise ValueError(f"unknown strategy template: {key}")
 

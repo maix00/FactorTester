@@ -9,29 +9,36 @@ from tools.cli.state import CliState
 
 
 def test_strategy_template_catalog_has_user_facing_sources():
-    assert template_for("group_quantile").label == "分组多空"
+    assert template_for("group_quantile").key == "cross_sectional_group"
     assert StrategySpec.from_mapping({"source": "profile:demo/strategy.py"}).source_kind == "profile"
 
 
 def test_strategy_list_json_does_not_expose_internal_objects():
+    from tools.strategy_contract.family_catalog import list_public_strategy_families
+
     result = CliRunner().invoke(cli, ["strategy", "list", "--json"])
 
     assert result.exit_code == 0
     payload = json.loads(result.output)
-    assert any(item["source"] == "profile:<path>" for item in payload)
-    assert {item["source"] for item in payload if item["source"].startswith("builtin:")} == {
-        "builtin:group_quantile", "builtin:threshold",
+    assert {item["source"]: item["label"] for item in payload} == {
+        f"builtin:{family['family_id']}": family["name"] for family in list_public_strategy_families()
     }
-    assert all("StrategyBook" not in json.dumps(item) for item in payload)
+    assert all(item["actor_callbacks"] == [] for item in payload)
+
+    templates = CliRunner().invoke(cli, ["strategy", "template", "list", "--json"])
+    assert templates.exit_code == 0
+    assert {item["key"]: item["parameters"] for item in json.loads(templates.output)} == {
+        family["family_id"]: family["parameters"] for family in list_public_strategy_families()
+    }
 
 
 def test_strategy_validate_json_normalizes_spec(tmp_path):
     path = tmp_path / "strategy.json"
     path.write_text(
         json.dumps({
-            "source": "builtin:group_quantile",
+            "source": "builtin:cross_sectional_group",
             "requirements": {"factor_bindings": {"signal": "factor:v2:" + "a" * 43}},
-            "parameters": {"groups": 5},
+            "parameters": {"split_count": 5, "group_index": 1},
             "execution": {"liquidity": "infinite"},
         }),
         encoding="utf-8",
@@ -42,8 +49,8 @@ def test_strategy_validate_json_normalizes_spec(tmp_path):
     assert result.exit_code == 0
     payload = json.loads(result.output)
     assert payload["valid"] is True
-    assert payload["strategy"]["source_name"] == "group_quantile"
-    assert payload["strategy"]["parameters"] == {"groups": 5}
+    assert payload["strategy"]["source_name"] == "cross_sectional_group"
+    assert payload["strategy"]["parameters"] == {"split_count": 5, "group_index": 1}
     assert payload["strategy"]["requirements"]["factor_bindings"]["signal"] == "factor:v2:" + "a" * 43
 
 

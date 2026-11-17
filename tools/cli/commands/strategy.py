@@ -13,7 +13,7 @@ from tools.cli.core.strategy_spec import BUILTIN_TEMPLATES, load_spec, template_
 
 @click.group("strategy")
 def strategy() -> None:
-    """选择、校验和查看回测策略声明，不暴露内部 Flow 或 StrategyBook。"""
+    """选择、校验和查看回测策略声明。"""
 
 
 @strategy.command("list")
@@ -40,14 +40,12 @@ def list_strategies(workspace_root: Path | None, as_json: bool) -> None:
                 rows.append({
                     "source": manifest["source"],
                     "label": str(manifest.get("name") or manifest_path.parent.name),
-                    "description": "Profile Strategy Actor",
+                    "description": "Profile 中保存的策略源码声明",
                     "strategy_kind": "custom",
                     "strategy_id": str(manifest.get("strategy_id") or ""),
                     "entrypoint": str(manifest.get("entrypoint") or "Strategy"),
                     "path": str(manifest_path),
                 })
-    else:
-        rows.append({"source": "profile:<path>", "label": "自定义 Actor", "description": "加载 Profile 中的 Strategy Actor", "strategy_kind": "custom"})
     _emit(rows, as_json)
 
 

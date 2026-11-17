@@ -25,3 +25,17 @@ def test_catalog_has_one_import_path():
 
     assert find_spec("server.services.strategy_family_catalog") is None
     assert find_spec("server.services.nautilus_bridge.strategy_family_catalog") is None
+
+
+def test_manager_strategy_catalog_projects_the_shared_contract(monkeypatch):
+    from flask import Flask
+    from server.modules.research import research_bp
+    from server.modules.research.job_api import read_routes
+
+    monkeypatch.setattr(read_routes, "require_user", lambda: "catalog-test-user")
+    app = Flask(__name__)
+    app.register_blueprint(research_bp)
+
+    response = app.test_client().get("/api/strategy-families")
+    assert response.status_code == 200
+    assert response.json == {"success": True, "families": list_public_strategy_families()}

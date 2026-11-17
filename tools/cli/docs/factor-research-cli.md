@@ -46,7 +46,7 @@ traderesearch strategy intent configure A1 \
 # Public strategy entry: templates and custom Strategy Actor specs.
 # StrategyPlan is produced internally after validation; it is not a user-written template.
 traderesearch strategy list --json
-traderesearch strategy template show group_quantile --json
+traderesearch strategy template show cross_sectional_group --json
 traderesearch strategy validate --spec strategy.yaml --json
 
 # 持久策略库：策略带不可变源码版本，可按权限共享。

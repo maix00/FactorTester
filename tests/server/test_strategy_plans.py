@@ -49,6 +49,8 @@ def test_strategy_plan_freezes_native_market_feed_kinds() -> None:
             "factor_bindings": {"signal": "factor:v2:" + "a" * 43},
         },
     }])[0]
+    assert value["strategy_kind"] == "cross_sectional_group"
+    assert value["source"] == "builtin:group_quantile"
     assert value["requirements"]["feed_events"] == [
         "book_delta", "book_snapshot", "quote", "trade",
     ]
