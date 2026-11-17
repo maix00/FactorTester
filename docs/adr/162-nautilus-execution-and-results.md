@@ -1795,8 +1795,9 @@ python -m tests.benchmarks.verify_historical_equity \
   --replay replay-window-1.json replay-window-2.json
 ```
 
-比對要求每窗無抽樣、時間戳不重疊、合計點數等於源點數。兩邊須使用同一
-時間戳編碼。差異依缺少或多出的時間戳、淨值、回撤及歷史最大回撤分別計數。
+比對要求每窗無抽樣、時間戳不重疊、合計點數等於源點數。比較時將帶時區的日期與整數時間戳轉為 UTC 奈秒，整數預設為毫秒，可分別用
+`--reference-integer-unit` 或 `--replay-integer-unit` 指定來源單位。差異依缺少或
+多出的時間戳、淨值、回撤及歷史最大回撤分別計數。
 目前測試用 Manager 的實際投影程式處理 2,702 筆合成資料。這項比對只驗證
 淨值曲線，原始 Job 未保留的逐筆資料仍無法由此驗證，正式凍結配置重放
 也仍需產生同頻率的可比較輸出。

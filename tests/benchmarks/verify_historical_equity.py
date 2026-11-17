@@ -12,7 +12,19 @@ from pathlib import Path
 _FIELDS = ("timestamps", "values", "drawdown", "max_drawdown")
 
 
-def complete_equity(pages: Iterable[dict]) -> tuple[tuple, dict]:
+def _timestamp_ns(value: object, integer_unit: str) -> int:
+    from pandas import Timestamp
+
+    if type(value) is int:
+        return Timestamp(value, unit=integer_unit, tz="UTC").value
+    if isinstance(value, str) and value.strip():
+        timestamp = Timestamp(value)
+        if timestamp.tzinfo is not None:
+            return timestamp.value
+    raise ValueError("equity timestamp requires an integer or a timezone-aware datetime")
+
+
+def complete_equity(pages: Iterable[dict], *, integer_unit: str = "ms") -> tuple[tuple, dict]:
     """Join unsampled single-curve pages and require every source point once."""
     identity = None
     points = {}
@@ -44,9 +56,8 @@ def complete_equity(pages: Iterable[dict]) -> tuple[tuple, dict]:
         if count != sampling["visible_points"] or count != sampling["returned_points"]:
             raise ValueError("sampled equity projection cannot prove exact equivalence")
         for timestamp, *values in zip(*arrays, strict=True):
-            if not (type(timestamp) is int or isinstance(timestamp, str) and timestamp.strip()):
-                raise ValueError("equity timestamp must be an integer or nonempty string")
-            if timestamp in points:
+            timestamp_ns = _timestamp_ns(timestamp, integer_unit)
+            if timestamp_ns in points:
                 raise ValueError("overlapping windows or duplicate equity timestamps")
             if not all(
                 type(value) is int
@@ -55,15 +66,18 @@ def complete_equity(pages: Iterable[dict]) -> tuple[tuple, dict]:
                 for value in values
             ):
                 raise ValueError("equity projection has missing or nonfinite numeric observations")
-            points[timestamp] = tuple(values)
+            points[timestamp_ns] = tuple(values)
     if identity is None or len(points) != identity[-1]:
         raise ValueError("equity projection is missing source points")
     return identity, points
 
 
-def compare_equity(reference: Iterable[dict], replay: Iterable[dict]) -> dict:
-    reference_id, left = complete_equity(reference)
-    replay_id, right = complete_equity(replay)
+def compare_equity(
+    reference: Iterable[dict], replay: Iterable[dict], *,
+    reference_integer_unit: str = "ms", replay_integer_unit: str = "ms",
+) -> dict:
+    reference_id, left = complete_equity(reference, integer_unit=reference_integer_unit)
+    replay_id, right = complete_equity(replay, integer_unit=replay_integer_unit)
     if reference_id[0] == replay_id[0]:
         raise ValueError("reference and replay must be distinct Jobs")
     if reference_id[3] != replay_id[3]:
@@ -97,10 +111,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path, nargs="+", required=True)
     parser.add_argument("--replay", type=Path, nargs="+", required=True)
+    parser.add_argument("--reference-integer-unit", choices=("s", "ms", "us", "ns"), default="ms")
+    parser.add_argument("--replay-integer-unit", choices=("s", "ms", "us", "ns"), default="ms")
     args = parser.parse_args()
     try:
-        result = compare_equity(_read_pages(args.reference), _read_pages(args.replay))
-    except (OSError, KeyError, TypeError, ValueError) as exc:
+        result = compare_equity(
+            _read_pages(args.reference), _read_pages(args.replay),
+            reference_integer_unit=args.reference_integer_unit,
+            replay_integer_unit=args.replay_integer_unit,
+        )
+    except (OSError, KeyError, TypeError, ValueError, OverflowError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2))
     return 0 if result["exact"] else 1

@@ -76,3 +76,17 @@ def test_full_windows_from_manager_projection_cover_all_2702_observations():
     assert report["matching_timestamps"] == count
     with pytest.raises(ValueError, match="distinct Jobs"):
         compare_equity(project(reference), project(reference))
+
+
+def test_historical_epoch_and_native_iso_compare_at_exact_nanosecond_precision():
+    instant = 1738717200000000123
+    reference = [page("T", [instant], [100], total=1)]
+    replay = [page("new-T", ["2025-02-05T09:00:00.000000123+08:00"], [100], total=1)]
+    assert compare_equity(reference, replay, reference_integer_unit="ns")["exact"]
+
+    replay[0]["data"]["series"][0]["timestamps"] = ["2025-02-05T01:00:00.000000124Z"]
+    assert not compare_equity(reference, replay, reference_integer_unit="ns")["exact"]
+
+    replay[0]["data"]["series"][0]["timestamps"] = ["2025-02-05T01:00:00"]
+    with pytest.raises(ValueError, match="timezone-aware"):
+        compare_equity(reference, replay, reference_integer_unit="ns")
