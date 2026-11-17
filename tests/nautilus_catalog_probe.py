@@ -55,6 +55,7 @@ def run_small_catalog_replay(
     max_input_bars: int = 2_000, batch_minutes: int = 20,
     max_batch_bars: int = 250_000,
     max_replay_days: int = 2,
+    input_transport: Literal["catalog", "shared"] = "catalog",
     synthetic_order_probe: bool = False,
     daily_settlement_instrument_ids: tuple[str, ...] = (),
     position_cost_basis: str = "WEIGHTED_AVERAGE",
@@ -195,7 +196,7 @@ def run_small_catalog_replay(
             probe_strategy = None
 
         replay = replay_catalog_batches(
-            engine, opened, max_input_bars=max_input_bars,
+            engine, opened, input_transport=input_transport, max_input_bars=max_input_bars,
             batch_minutes=batch_minutes, max_batch_bars=max_batch_bars,
             daily_settlement_instrument_ids=daily_settlement_instrument_ids,
         )

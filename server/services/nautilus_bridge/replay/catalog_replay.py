@@ -162,6 +162,38 @@ from traderesearch_data.shared_cache import batch_input_budget
 
 
 @batch_input_budget
+def _trading_end_catalogs(rows):
+    """Verify one native final-session closure against each physical receipt."""
+    from nautilus_trader.model import MarketStatusAction, NautilusDataType
+    import pyarrow.parquet as pq
+
+    for folder, catalog, receipt, instrument in rows:
+        close_ns = receipt.get("trading_end_ns")
+        files = [
+            folder / item["path"] for item in receipt.get("catalog_files", ())
+            if item.get("type_name") == "InstrumentStatus"
+        ]
+        if close_ns is None and not files:
+            continue
+        if (type(close_ns) is not int or close_ns < receipt["last_available_ns"]
+                or instrument is None or not files
+                or sum(pq.read_metadata(path).num_rows for path in files) != 1):
+            raise ValueError("invalid frozen final trading session")
+        events = catalog.query(NautilusDataType.InstrumentStatus, files=[str(path) for path in files])
+        if len(events) != 1:
+            raise ValueError("missing frozen final trading session event")
+        event, = events
+        if (event.instrument_id != instrument.id or event.action != MarketStatusAction.CLOSE
+                or event.ts_event != close_ns or event.ts_init != close_ns + 1
+                or event.is_trading or event.is_quoting):
+            raise ValueError("native closure differs from the frozen trading session")
+        yield {
+            "type_name": "InstrumentStatus", "root": folder, "receipt": receipt,
+            "instrument_id": str(instrument.id), "count": 1,
+            "first_available_ns": close_ns + 1, "last_available_ns": close_ns + 1,
+        }
+
+
 def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes: int = 20,
                            max_batch_bars: int = 250_000,
                            query_memory_limit_bytes: int = 128 * 1024 * 1024,
@@ -185,12 +217,12 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
     if any(not isinstance(value, str) or not value for value in settlement_instruments):
         raise ValueError("daily settlement instrument IDs must be nonempty strings")
     first, last, expected = preflight_catalogs(rows, max_input_bars=max_input_bars)
-    additional_catalogs = tuple(additional_catalogs)
+    additional_catalogs = (*additional_catalogs, *_trading_end_catalogs(rows))
     instrument_catalogs = tuple(item for item in additional_catalogs if item["type_name"] == "FuturesContract")
     trailing_catalogs = tuple(item for item in additional_catalogs if item["type_name"] != "FuturesContract")
     # Custom factor streams require the shared merge. Native closes work with
     # both replay transports.
-    if any(item["type_name"] != "InstrumentClose" for item in trailing_catalogs):
+    if any(item["type_name"] not in {"InstrumentClose", "InstrumentStatus"} for item in trailing_catalogs):
         input_transport = "shared"
     additional_count = sum(int(item["count"]) for item in additional_catalogs)
     if any(int(item["count"]) <= 0 for item in additional_catalogs):
@@ -261,7 +293,7 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
             end_time=int(item["last_available_ns"]) + 1,
         ) for item in instrument_catalogs]
         data.extend(BacktestDataConfig(
-            data_type=NautilusDataType.InstrumentClose, catalog_path=str(item["root"]),
+            data_type=getattr(NautilusDataType, item["type_name"]), catalog_path=str(item["root"]),
             instrument_id=InstrumentId.from_str(item["instrument_id"]),
             optimize_file_loading=True,
             start_time=max(0, int(item["first_available_ns"]) - 1),

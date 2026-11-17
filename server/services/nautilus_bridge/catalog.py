@@ -117,6 +117,7 @@ class CatalogReceipt:
     source_ordinal_start: int | None = None
     selected_clock_sha256: str = ""
     trading_day_closes: tuple[dict[str, str | int], ...] = ()
+    trading_end_ns: int | None = None
 
 
 @dataclass(frozen=True)
@@ -199,6 +200,7 @@ def _stage_contract_catalog(
     source_installation_ref: str = "",
     source_row_ordinals: bool = False,
     settlement_input: SettlementCatalogInput | None = None,
+    trading_end_ns: int | None = None,
 ) -> CatalogReceipt:
     """Shared bounded NT writer for one source-owned Bar contract.
 
@@ -208,6 +210,11 @@ def _stage_contract_catalog(
     """
     if start_ns > end_ns or batch_bars < 1 or max_bars < 1:
         raise ValueError("invalid window or batch budget")
+    if trading_end_ns is not None and (
+        type(trading_end_ns) is not int
+        or not instrument_spec.activation_ns <= trading_end_ns <= instrument_spec.expiration_ns
+    ):
+        raise ValueError("trading end must be inside the frozen instrument lifecycle")
     source = Path(source_path).resolve(strict=True)
     target = Path(target_dir).resolve()
     if target.exists():
@@ -317,6 +324,16 @@ def _stage_contract_catalog(
                 record_settlement(record.trading_day, record.timestamp_ns, record.settlement_price)
         if settlement_events:
             catalog.write_instrument_closes(settlement_events)
+        if trading_end_ns is not None and start_ns <= trading_end_ns < end_ns:
+            from nautilus_trader.model import InstrumentStatus, MarketStatusAction
+
+            # Let the inclusive final Bar finish before closing the matching engine.
+            catalog.write_instrument_statuses([InstrumentStatus(
+                instrument.id, MarketStatusAction.CLOSE, trading_end_ns, trading_end_ns + 1,
+                reason="final trading session ended", is_trading=False, is_quoting=False,
+            )])
+        else:
+            trading_end_ns = None
         final_stat = source.stat()
         if (initial_stat.st_size, initial_stat.st_mtime_ns) != (
             final_stat.st_size, final_stat.st_mtime_ns
@@ -355,6 +372,7 @@ def _stage_contract_catalog(
             } for item in sessions),
             settlement_records=tuple(settlement_records),
             trading_day_closes=tuple(trading_day_closes),
+            trading_end_ns=trading_end_ns,
             settlement_input=settlement_input.manifest() if settlement_input else None,
             bundle_id=bundle_id, bundle_version=bundle_version,
             bundle_fingerprint=bundle_fingerprint, member_id=member_id,
@@ -417,7 +435,7 @@ def same_physical_catalog(first: dict, second: dict) -> bool:
     if any(not first.get(key) or first[key] != second.get(key) for key in required):
         return False
     if any(first.get(key) != second.get(key) for key in (
-        "session_summaries", "settlement_records", "settlement_input",
+        "session_summaries", "settlement_records", "settlement_input", "trading_end_ns",
     )):
         return False
 
@@ -458,12 +476,14 @@ def stage_contract_minute_catalog(
     source_manager_id: str = "", source_node_id: str = "",
     source_installation_ref: str = "",
     settlement_input: SettlementCatalogInput | None = None,
+    trading_end_ns: int | None = None,
 ) -> CatalogReceipt:
     """Write one contract's unadjusted MIN1 bars in bounded NT batches."""
+    last_bar_ns = end_ns if trading_end_ns is None else min(end_ns, trading_end_ns)
     return _stage_contract_catalog(
         source_path, target_dir, contract_uid=contract_uid,
         instrument_spec=instrument_spec, start_ns=start_ns, end_ns=end_ns,
-        bars=iter_minute_bars(Path(source_path), start_ns=start_ns, end_ns=end_ns,
+        bars=iter_minute_bars(Path(source_path), start_ns=start_ns, end_ns=last_bar_ns,
                               batch_size=batch_bars, expected_contract_uid=contract_uid),
         bar_type_suffix="1-MINUTE-LAST-EXTERNAL",
         batch_bars=batch_bars, max_bars=max_bars,
@@ -471,7 +491,7 @@ def stage_contract_minute_catalog(
         bundle_fingerprint=bundle_fingerprint, member_id=member_id,
         source_manager_id=source_manager_id, source_node_id=source_node_id,
         source_installation_ref=source_installation_ref,
-        settlement_input=settlement_input,
+        settlement_input=settlement_input, trading_end_ns=trading_end_ns,
         source_row_ordinals=True,
     )
 

@@ -81,7 +81,8 @@ def replay_shared_catalogs(engine, rows, *, chunk_size, max_chunk_events,
     sources.extend((NautilusDataType.InstrumentClose, source(folder, receipt, "InstrumentClose"))
         for folder, _catalog, receipt, _instrument in settlement_rows)
     sources.extend((
-        NautilusDataType.InstrumentClose if item["type_name"] == "InstrumentClose"
+        getattr(NautilusDataType, item["type_name"])
+        if item["type_name"] in {"InstrumentClose", "InstrumentStatus"}
         else NautilusDataType.Custom(str(item["type_name"])),
         source(item["root"], item["receipt"], item["type_name"]))
                    for item in additional_catalogs)

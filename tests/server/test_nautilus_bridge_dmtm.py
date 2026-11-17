@@ -468,3 +468,33 @@ def test_settlement_digest_reuse_is_scoped_and_detects_same_size_replacement(tmp
         assert len(calls) == 2
     assert settlement_source_digest(path) != first
     assert len(calls) == 3
+
+
+@pytest.mark.parametrize("transport", ["catalog", "shared"])
+def test_expiring_treasury_catalog_replays_final_session_close_without_settlement(tmp_path, transport):
+    from zoneinfo import ZoneInfo
+
+    from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
+
+    minute, _official, options, _price = real_settlement_catalog_input("T", "2403")
+    zone = ZoneInfo("Asia/Shanghai")
+    day = date(2024, 3, 8)
+    start = int(datetime.combine(day, time(9, 30), zone).timestamp()) * 10**9
+    close = int(datetime.combine(day, time(11, 30), zone).timestamp()) * 10**9
+    end = int(datetime.combine(day, time(15, 15), zone).timestamp()) * 10**9
+    target = tmp_path / "expiry-catalog"
+    receipt = stage_contract_minute_catalog(
+        minute, target, trading_end_ns=close,
+        **{**options, "start_ns": start, "end_ns": end},
+    )
+    assert receipt.last_available_ns == receipt.trading_end_ns == close
+    assert receipt.selected_count == 120
+    assert not receipt.settlement_input
+    assert len([entry for entry in receipt.catalog_files if entry["type_name"] == "InstrumentStatus"]) == 1
+    result = run_small_catalog_replay(
+        (ReplayInput(target, options["contract_uid"]),),
+        tmp_path / "out", input_transport=transport,
+    )
+    assert result.input_bars == 120
+    assert result.native_iterations == 121
+    assert result.native_settlements == 0
