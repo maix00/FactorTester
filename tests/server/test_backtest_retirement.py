@@ -177,3 +177,15 @@ def test_retired_submission_api_is_absent_from_shared_routes() -> None:
         "/reorder_submissions", "/update_submission_paths", "/rename_submission",
         "/delete_submission", "/clear_all_submissions", "/delete_path_of_submission",
     })
+
+
+
+def test_evidence_has_no_retired_execution_blueprint_routes() -> None:
+    from flask import Flask
+    from server.modules.research import research_bp
+
+    assert find_spec("server.modules.research.research_evidence_routes") is None
+    app = Flask(__name__)
+    app.register_blueprint(research_bp)
+
+    assert all("/api/research-evidence" not in rule.rule for rule in app.url_map.iter_rules())
