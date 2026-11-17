@@ -109,16 +109,6 @@ export function ConfigurationTemplates({ workspace, revision, dirty, onClose, on
     {context}
     <div className="tr-template-library">
       {actionError ? <Alert type="error" showIcon message={actionError} /> : null}
-      <form className="tr-template-create" onSubmit={event => {
-        event.preventDefault();
-        if (name.trim()) void act("create");
-      }}>
-        <Input aria-label={t("configurationTemplates.name")} placeholder={t("configurationTemplates.name")}
-          value={name} maxLength={120} disabled={!!busy || dirty} onChange={event => setName(event.target.value)} />
-        <Button htmlType="submit" disabled={!name.trim() || !!busy || dirty}
-          loading={busy === "create"}>{t("configurationTemplates.create")}</Button>
-      </form>
-      {dirty ? <p className="tr-template-hint">{t("configurationTemplates.saveDraftFirst")}</p> : null}
       <Input.Search allowClear maxLength={160} aria-label={t("configurationTemplates.search")}
         placeholder={t("configurationTemplates.search")} disabled={!!busy} onSearch={value => {
           setSelectedID(""); setPage(1); setQuery(value.trim());
@@ -148,6 +138,18 @@ export function ConfigurationTemplates({ workspace, revision, dirty, onClose, on
           onClick={() => void act("overwrite")}>{t("configurationTemplates.overwrite")}</Button>
         <Button type="primary" disabled={!selected || !!busy || loading || !!loadError} loading={busy === "apply"}
           onClick={() => void act("apply")}>{t("configurationTemplates.apply")}</Button>
+      </div>
+      <div className="tr-template-save">
+        <form className="tr-template-create" onSubmit={event => {
+          event.preventDefault();
+          if (name.trim()) void act("create");
+        }}>
+          <Input aria-label={t("configurationTemplates.name")} placeholder={t("configurationTemplates.name")}
+            value={name} maxLength={120} disabled={!!busy || dirty} onChange={event => setName(event.target.value)} />
+          <Button htmlType="submit" disabled={!name.trim() || !!busy || dirty}
+            loading={busy === "create"}>{t("configurationTemplates.create")}</Button>
+        </form>
+        {dirty ? <p className="tr-template-hint">{t("configurationTemplates.saveDraftFirst")}</p> : null}
       </div>
     </div>
   </Modal>;

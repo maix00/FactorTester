@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, Button, Checkbox, Collapse, Empty, Modal, Space, Spin } from "antd";
+import { Alert, Button, Collapse, Empty, Modal, Space, Spin } from "antd";
 import { useTranslation } from "react-i18next";
 import { request } from "../configuration/api.ts";
 import { jobURL, supplementalJobPageArgs, type JobReference } from "../job-model.ts";
 import { usePageInstance } from "../page-instance.ts";
+import { OutputChoices } from "./output-choices.tsx";
 import { JobSupplementalHistory } from "./job-supplemental-history.tsx";
 
 type OutputChoice = { name: string; label: string; label_en?: string; analyses: string[]; after_run: boolean };
@@ -87,7 +88,7 @@ export function JobOutputRequest({ job, canGenerate }: { job: JobReference; canG
       cancelButtonProps={{ disabled: submitting }} okButtonProps={{ disabled: !selected.length }}
       confirmLoading={submitting} onOk={() => void submit()}>
       {error ? <Alert type="error" showIcon message={error} /> : null}
-      {choices?.length ? <Checkbox.Group className="tr-job-output-choices" value={selected}
+      {choices?.length ? <OutputChoices label={t("jobs.output")} value={selected}
         disabled={submitting} onChange={setSelected}
         options={choices.map(choice => ({
           value: choice.name,
