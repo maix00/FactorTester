@@ -6,17 +6,21 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import pytest
 from playwright.sync_api import sync_playwright
 
 APP = Path(__file__).resolve().parents[2] / "web/app"
 
 
-def test_trading_selects_and_checks_accounts_on_the_current_device(tmp_path):
+@pytest.mark.parametrize("width", [1120, 390])
+def test_trading_selects_and_checks_accounts_on_the_current_device(tmp_path, width):
     imports = {
         "REACT_MODULE": APP / "node_modules/react/index.js",
         "DOM_MODULE": APP / "node_modules/react-dom/client.js",
         "AUTH_MODULE": APP / "src/auth.tsx",
         "TRADING_MODULE": APP / "src/pages/trading.tsx",
+        "PAGE_INSTANCE_MODULE": APP / "src/page-instance.ts",
+        "SHELL_CSS": APP / "src/shell.css",
         "I18N_MODULE": APP / "src/i18n.ts",
     }
     source = """
@@ -24,6 +28,8 @@ import React from REACT_MODULE;
 import {createRoot} from DOM_MODULE;
 import {AuthGate} from AUTH_MODULE;
 import {TradingPage} from TRADING_MODULE;
+import {PageInstanceProvider} from PAGE_INSTANCE_MODULE;
+import SHELL_CSS;
 import I18N_MODULE;
 window.fetch = async input => new Response(JSON.stringify(
   new URL(String(input),location.origin).pathname === '/api/session'
@@ -51,7 +57,11 @@ window.tradeResearchClient = {dataSources:{async request(message){
     runtime_available:true,import_modes:[],deviceID:'fixture-device',
     presets:[{id:'demo',name:'User connector',operations:['account_snapshot','paper_submit','paper_order','paper_cancel']}]};
 }}};
-createRoot(document.getElementById('root')).render(<AuthGate><TradingPage/></AuthGate>);
+createRoot(document.getElementById('root')).render(
+  <PageInstanceProvider value={{id:'trading',pageId:'trading',mobile:innerWidth<600,args:{},open:()=>{}}}>
+    <AuthGate><TradingPage/></AuthGate>
+  </PageInstanceProvider>
+);
 """
     for marker, path in imports.items():
         source = source.replace(marker, json.dumps(str(path)))
@@ -63,7 +73,10 @@ createRoot(document.getElementById('root')).render(<AuthGate><TradingPage/></Aut
          "--format=iife", f"--outfile={bundle}"],
         check=True, cwd=APP, capture_output=True,
     )
-    (tmp_path / "index.html").write_text('<div id="root"></div>')
+    (tmp_path / "index.html").write_text(
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        '<link rel="stylesheet" href="/harness.css"><div id="root"></div>',
+    )
     server = ThreadingHTTPServer(
         ("127.0.0.1", 0),
         partial(SimpleHTTPRequestHandler, directory=str(tmp_path)),
@@ -74,7 +87,7 @@ createRoot(document.getElementById('root')).render(<AuthGate><TradingPage/></Aut
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel="chrome", headless=True)
             try:
-                page = browser.new_page(locale="en-US")
+                page = browser.new_page(locale="en-US", viewport={"width": width, "height": 820})
                 page.set_default_timeout(8000)
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
@@ -96,6 +109,11 @@ createRoot(document.getElementById('root')).render(<AuthGate><TradingPage/></Aut
                 picker.get_by_role("button", name="OK").click()
                 page.get_by_role("button", name="Check connection").click()
                 page.get_by_text("Connected", exact=True).wait_for()
+                account = page.get_by_role("button", name="Check connection")
+                if width == 390:
+                    assert account.evaluate("node => node.getBoundingClientRect().right <= innerWidth")
+                    assert page.locator(".tr-broker-account-list li").count() == 1
+                page.screenshot(path=str(tmp_path / f"trading-{width}.png"), animations="disabled")
                 page.get_by_role("button", name="Read broker account").click()
                 page.get_by_text("2 recent orders · 1 positions").wait_for()
                 page.get_by_role("button", name="Paper limit order").click()

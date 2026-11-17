@@ -616,9 +616,6 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-cursor-pagination { display:flex; align-items:center; justify-content:flex-end; gap:12px; margin-top:20px; color:#64748b; }
 .tr-cursor-pagination .ant-select { width:80px; }
 @media(max-width:767px) { .tr-cursor-pagination { justify-content:space-between; gap:6px; flex-wrap:wrap; } }
-.tr-trading-grid { display:grid; grid-template-columns:minmax(220px,1fr) minmax(320px,2fr); gap:24px; padding:8px 0 24px; }
-.tr-trading-grid > .ant-card:last-child { grid-column:1/-1; }
-@media(max-width:900px) { .tr-trading-grid { grid-template-columns:minmax(0,1fr); gap:16px; } }
 .tr-detail-toolbar { display:flex; gap:12px; align-items:center; margin-bottom:20px; }
 .tr-detail-toolbar .ant-select { flex:1; min-width:0; }
 .tr-source-view { padding:20px; background:#f5f7fb; border:1px solid #e8ecf2; border-radius:8px; overflow:auto; max-height:65vh; line-height:1.6; tab-size:4; }
@@ -788,10 +785,6 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-job-state { padding:14px 18px; margin-bottom:20px; border-radius:8px; }
 .tr-job-state > .ant-tag { flex:none; width:auto; margin:0; }
 .tr-job-page-detail > .ant-tabs .tr-property-groups { max-width:840px; padding:12px 0 24px; }
-.tr-trading-grid .ant-card { border-radius:8px; box-shadow:none; }
-.tr-trading-grid .ant-card-head { min-height:52px; padding-inline:20px; }
-.tr-trading-grid .ant-card-head-title { font-size:14px; }
-.tr-trading-grid .ant-card-body { padding:20px; }
 .tr-settings-content { max-height:75vh; overflow:auto; padding-right:8px; }
 .tr-settings-card { padding:0; border:0; background:transparent; }
 .tr-settings-alert { margin: 10px 0; }
@@ -802,12 +795,10 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
  .tr-job-state { padding:12px 14px; }
  .tr-job-state .ant-progress { min-width:100px; }
  .tr-source-view { padding:14px; font-size:12px; }
- .tr-trading-grid .ant-card-head,.tr-trading-grid .ant-card-body { padding-inline:16px; }
 }
 @container tr-panel (max-width:760px) {
  .tr-record-values > div { grid-template-columns:minmax(100px,36%) minmax(0,1fr); gap:16px; }
  .tr-detail-toolbar .ant-select { flex-basis:100%; }
- .tr-trading-grid { grid-template-columns:minmax(0,1fr); gap:16px; }
 }
 .tr-scalar-values { margin:0; padding:0; list-style:none; font-size:13px; line-height:21px; }
 .tr-scalar-values li { padding:6px 0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }

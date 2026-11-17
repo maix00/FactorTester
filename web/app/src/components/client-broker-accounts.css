@@ -1,0 +1,13 @@
+.tr-broker-accounts { min-width: 0; }
+.tr-broker-account-list { list-style: none; padding: 0; margin: 0; }
+.tr-broker-account-list > li { display: grid; gap: 8px; padding: 12px 0; }
+.tr-broker-account-list > li + li { border-top: 1px solid var(--tr-border, #e1e6ed); }
+.tr-broker-account-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+.tr-broker-account-heading strong, .tr-broker-account-bundle { overflow-wrap: anywhere; }
+.tr-broker-account-heading .ant-tag { margin-inline-end: 0; }
+.tr-broker-account-bundle { color: var(--tr-text-secondary, #566379); }
+
+@media (max-width: 480px) {
+  .tr-broker-accounts > .ant-card-head, .tr-broker-accounts > .ant-card-body { padding-inline: 16px; }
+  .tr-broker-accounts > .ant-card-head .ant-card-head-wrapper { flex-wrap: wrap; gap: 8px; padding-block: 8px; }
+}

@@ -5,10 +5,13 @@ import {brokerAccountRows, hasDataSourceBridge, type BrokerMode, type ClientBund
 import {DataSourceSettings} from "./data-source-settings.tsx";
 import {useDataSources} from "./use-data-sources.ts";
 import {TRDataTable} from "./data-table.tsx";
+import {usePageInstance} from "../page-instance.ts";
+import "./client-broker-accounts.css";
 import {PaperOrderPanel} from "./paper-order-panel.tsx";
 
 export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactElement {
   const {t} = useTranslation();
+  const {mobile} = usePageInstance();
   const sources = useDataSources();
   const [open, setOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -58,43 +61,55 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
       setBusy("");
     }
   };
+  const connectionBadge = (status: string) =>
+    <Tag color={status === "reachable" ? "green" : status === "failed" ? "red" : "default"}>
+      {t(`dataSources.${status}`, {defaultValue: t("dataSources.not_checked")})}
+    </Tag>;
   const columns = [
     {title: t("dataSources.source"), dataIndex: "sourceName"},
     {title: t("dataSources.bundle"), dataIndex: "bundle", render: (bundle?: ClientBundleInstallation) =>
       bundle ? <Tooltip title={bundle.installation_id}><Tag>{bundle.bundle_id}</Tag></Tooltip> : "—"},
     {title: t("dataSources.accounts"), dataIndex: "accountMask", render: (mask: string) =>
       mask || t(`dataSources.${mode}`)},
-    {title: t("dataSources.connection"), dataIndex: "connection", render: (status: string) =>
-      <Tag color={status === "reachable" ? "green" : status === "failed" ? "red" : "default"}>
-        {t(`dataSources.${status}`, {defaultValue: t("dataSources.not_checked")})}
-      </Tag>},
+    {title: t("dataSources.connection"), dataIndex: "connection", render: connectionBadge},
   ];
   const error = sources.error ? <Alert type="error" message={t(`dataSources.errors.${sources.error}`, {
     defaultValue: t("dataSources.requestFailed"),
   })}/> : null;
   const operations = new Map((sources.snapshot?.presets ?? []).map(preset => [preset.id, preset.operations ?? []]));
 
-  return <Card title={t(`dataSources.${mode}`)} extra={<Space wrap>
+  const accountActions = (row: typeof attached[number]) => <Space wrap>
+    <Button size="small" loading={busy === row.id} disabled={!!busy && busy !== row.id}
+      onClick={() => void perform("probe", {account_id: row.id}, row.id)}>{t("dataSources.check")}</Button>
+    {operations.get(row.provider)?.includes("quote") ? <Button size="small" disabled={!!busy}
+      onClick={() => {setInstrument(""); setQuoteAccount(row.id);}}>{t("dataSources.checkQuote")}</Button> : null}
+    {operations.get(row.provider)?.includes("account_snapshot") ? <Button size="small" disabled={!!busy}
+      onClick={() => void perform("account_snapshot", {account_id: row.id}, "account_snapshot")}>{t("dataSources.accountSnapshot")}</Button> : null}
+    {operations.get(row.provider)?.includes("account_reconcile") ? <Button size="small" disabled={!!busy}
+      onClick={() => void perform("account_reconcile", {account_id: row.id}, "account_reconcile")}>{t("dataSources.checkBrokerOrders")}</Button> : null}
+    <Button type="text" size="small" disabled={!!busy}
+      onClick={() => void perform("detach", {account_ids: [row.id]}, "detach")}>{t("dataSources.detach")}</Button>
+  </Space>;
+
+  return <Card className="tr-broker-accounts" title={t(`dataSources.${mode}`)} extra={<Space wrap>
     <Button onClick={() => setSetupOpen(true)}>{t("dataSources.title")}</Button>
     <Button onClick={() => setOpen(true)}>{t("dataSources.addAccount")}</Button>
   </Space>}>
     {error}
     {readback ? <Alert type={readback.error ? "error" : "success"} message={readback.message} closable onClose={() => setReadback(null)}/> : null}
-    {attached.length ? <TRDataTable rows={attached} rowKey="id" loading={sources.loading} pagination={pagination(attached.length)} columns={[
+    {attached.length ? (mobile ? <ul className="tr-broker-account-list">
+      {attached.map(row => <li key={row.id}>
+        <div className="tr-broker-account-heading">
+          <strong>{row.sourceName}{row.accountMask ? ` · ${row.accountMask}` : ""}</strong>
+          {connectionBadge(row.connection)}
+        </div>
+        {row.bundle ? <div className="tr-broker-account-bundle">{row.bundle.bundle_id} · {row.bundle.installation_id}</div> : null}
+        {accountActions(row)}
+      </li>)}
+    </ul> : <TRDataTable rows={attached} rowKey="id" loading={sources.loading} pagination={pagination(attached.length)} columns={[
       ...columns,
-      {title: "", key: "actions", render: (_: unknown, row: typeof attached[number]) => <Space wrap>
-        <Button size="small" loading={busy === row.id} disabled={!!busy && busy !== row.id}
-          onClick={() => void perform("probe", {account_id: row.id}, row.id)}>{t("dataSources.check")}</Button>
-        {operations.get(row.provider)?.includes("quote") ? <Button size="small" disabled={!!busy}
-          onClick={() => {setInstrument(""); setQuoteAccount(row.id);}}>{t("dataSources.checkQuote")}</Button> : null}
-        {operations.get(row.provider)?.includes("account_snapshot") ? <Button size="small" disabled={!!busy}
-          onClick={() => void perform("account_snapshot", {account_id: row.id}, "account_snapshot")}>{t("dataSources.accountSnapshot")}</Button> : null}
-        {operations.get(row.provider)?.includes("account_reconcile") ? <Button size="small" disabled={!!busy}
-          onClick={() => void perform("account_reconcile", {account_id: row.id}, "account_reconcile")}>{t("dataSources.checkBrokerOrders")}</Button> : null}
-        <Button type="text" size="small" disabled={!!busy}
-          onClick={() => void perform("detach", {account_ids: [row.id]}, "detach")}>{t("dataSources.detach")}</Button>
-      </Space>},
-    ]}/> : <Empty description={t("dataSources.noAttachedAccounts")}/>}
+      {title: "", key: "actions", render: (_: unknown, row: typeof attached[number]) => accountActions(row)},
+    ]} />) : <Empty description={t("dataSources.noAttachedAccounts")}/>}
     {mode === "paper" ? <PaperOrderPanel request={sources.perform} accounts={attached
       .filter(row => operations.get(row.provider)?.includes("paper_submit") &&
                      operations.get(row.provider)?.includes("paper_order"))
