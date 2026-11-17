@@ -519,7 +519,10 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-config-test-type .ant-select { width:100%; }
 .tr-config-input-nav { border:0; width:100%; text-align:left; background:transparent; color:#334155; padding:16px; cursor:pointer; }
 .tr-config-results { flex: 1; min-height: 0; overflow: auto; padding: 24px; background: var(--sidebar); }
-.tr-config-results > .ant-select { max-width: 100%; margin-bottom: 14px; }
+.tr-history-manager { max-width: 100%; min-width: min(100%, 14rem); margin-bottom: 10px; }
+.tr-history-toolbar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.tr-history-toolbar > .ant-select { min-width: min(100%, 14rem); max-width: 100%; }
+.tr-config-results > .ant-alert { margin-bottom: 8px; }
 .tr-config-page > .ant-tabs { padding: 0 clamp(16px, 3vw, 32px); background: var(--panel); }
 @media(max-width:767px) { .tr-function-header { min-height:72px; padding:20px; min-width:0; flex-wrap:wrap; } .tr-function-actions { max-width:100%; flex-wrap:wrap; justify-content:flex-end; } .tr-function-body { padding:16px; } .tr-function-header h1 { font-size:22px; } .tr-page-filters > .ant-select { min-width:0!important; width:100%; } .tr-config-results { padding:16px; } }
 

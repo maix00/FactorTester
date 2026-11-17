@@ -8,7 +8,7 @@ import type { RJSFSchema } from "@rjsf/utils";
 import { useTranslation } from "react-i18next";
 import { notify } from "../notifications/core.ts";
 import { usePageInstance } from "../page-instance.ts";
-import { JobDetail } from "../components/job-detail.tsx";
+import { WorkspaceJobHistory } from "../configuration/workspace-job-history.tsx";
 import type { JobReference } from "../job-model.ts";
 import { ConfigurationTemplates } from "../configuration/templates.tsx";
 import { TestInputs } from "../configuration/test-inputs.tsx";
@@ -61,8 +61,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
     return {...current, text: writePath(text, ["run_spec", "output_requests"], []), source: "form"};
   });
   const [tab, setTab] = useState("execution");
-  const [jobs, setJobs] = useState<JobReference[]>([]);
-  const [selectedJob, setSelectedJob] = useState(0);
+  const [submission, setSubmission] = useState<{ workspace: string; manager: string; jobs: JobReference[] } | null>(null);
   const [seedFactor,setSeedFactor]=useState<{workspaceId:string;ref:string}|null>(null);
   const [loadedWorkspaceId,setLoadedWorkspaceId]=useState("");
   const [workspace, setWorkspace] = useState(() => instance.args.workspaceId || (instance.mobile && instance.active !== false ? history.state?.trWorkspaceID || "" : "") || (instance.id === "standalone" ? new URLSearchParams(appEntrySearch()).get("workspace_id") || "" : ""));
@@ -218,7 +217,8 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
     try{
       const value=await request(`/api/runs?server_id=${encodeURIComponent(executionChoice.manager_id)}`,{method:"POST",body:JSON.stringify({...runRequest(workspace,draft,analysis),expected_execution_binding_ref:executionChoice.resolved_ref})});
       if(activeWorkspace.current!==currentWorkspace)return;
-      setJobs(value.jobs||[]);setSelectedJob(0);setTab("results");
+      setSubmission({ workspace: currentWorkspace, manager: executionChoice.manager_id, jobs: value.jobs || [] });
+      setTab("results");
       notify({code:"configuration.submitted",type:"success",message:t("configuration.submitted"),description:String(value.run_id||"")});
     }catch(reason){if(activeWorkspace.current===currentWorkspace){
       notify({code:"configuration.run.failed",type:"error",message:t("configuration.runFailed"),description:reason instanceof Error?reason.message:String(reason)});
@@ -303,8 +303,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
         setConflict(false);
         setTemplatesOpen(false);
         setResolutionEpoch(value => value + 1);
-        setSelectedJob(0);
-        setJobs([]);
+        setSubmission(null);
         setTab("execution");
         navigate({ page: "overview" }, true);
       }} /> : null}
@@ -317,10 +316,13 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
     <Tabs className="tr-config-tabs" activeKey={tab} onChange={setTab} items={[
       {key:"execution",label:t("executionTopology.tab")},
       {key:"configuration",label:t("configuration.setup"),disabled:!supportedAnalysis},
-      {key:"results",label:t("jobs.results"),disabled:!jobs.length},
+      {key:"results",label:t("jobs.results"),disabled:!workspace},
     ]} />
     <div className="tr-config-execution" hidden={tab !== "execution"}>{!planDraft && !loading ? <Alert type="info" showIcon message={t("executionTopology.createFirst")} action={<Button onClick={()=>void create()}>{t("configuration.create")}</Button>} /> : null}<ExecutionTargetPicker initialize={planDraft?.source==="load"} disabled={!planDraft || !!planValue.error || loading || saving} value={executionChoice} onChange={changeExecution} onCapabilities={changeCapabilities} onRefresh={()=>setResolutionEpoch(value=>value+1)} resolving={resolving} error={resolutionError} /></div>
-    {tab === "execution" ? null : tab === "results" ? <div className="tr-config-results">{jobs.length > 1 ? <Select value={selectedJob} options={jobs.map((job, index) => ({ value: index, label: job.task_name || job.job_id }))} onChange={setSelectedJob} /> : null}{jobs[selectedJob] ? <JobDetail job={jobs[selectedJob]} /> : null}</div> :
+    {tab === "execution" ? null : tab === "results" ? <WorkspaceJobHistory key={workspace} workspace={workspace}
+      defaultManager={submission && submission.workspace === workspace ? submission.manager : executionChoice.manager_id}
+      submitted={submission && submission.workspace === workspace ? submission.jobs : []}
+      onCleared={server => setSubmission(current => current && current.workspace === workspace && current.manager === server ? null : current)} /> :
      !draft ? !loading ? <Empty description={false} /> : null : !contract ? <p role="status">{t("configuration.loading")}</p> : <div className="tr-config-layout">
       <aside className="tr-config-sidebar" hidden={mobile && detail}>
         {analysis === "backtest" ? <><div className="tr-config-nav-heading"><button type="button" onClick={() => navigate({ page: "strategies" })}>{t("configuration.strategies")}</button>
