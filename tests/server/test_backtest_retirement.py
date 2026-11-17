@@ -89,6 +89,13 @@ def test_nautilus_catalog_replay_has_no_legacy_runner_import_path() -> None:
     assert not hasattr(catalog_replay, "run_small_catalog_replay")
 
 
+def test_run_spec_resolution_has_no_flask_shared_module_path() -> None:
+    assert find_spec("server.modules.shared.run_spec_resolution") is None
+    assert find_spec("server.services.run_spec_resolution.factors") is not None
+    assert find_spec("server.services.run_spec_resolution.products") is not None
+    assert find_spec("server.services.run_spec_resolution.freezing") is not None
+
+
 def test_retired_factor_visual_graph_serializer_has_no_import_path() -> None:
     assert find_spec(
         "server.modules.custom_factors.presentation.visual_graph"

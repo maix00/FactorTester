@@ -279,7 +279,7 @@ def _prepared_adjustment_input_sources(prepared):
     if not backtest.get("factor_strategy_bindings") and not run_spec.get("strategy_plan"):
         return (), ()
     from server.jobs.planning.nautilus_strategy_families import freeze_run_strategy_families
-    from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
+    from server.services.run_spec_resolution.factors import RunFactorResolver
 
     families = freeze_run_strategy_families(run_spec, shared)
     roots = dict.fromkeys(

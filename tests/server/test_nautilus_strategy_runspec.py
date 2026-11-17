@@ -431,7 +431,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
             return SimpleNamespace(expr=CLOSE_RAW)
 
     monkeypatch.setattr(
-        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
+        "server.services.run_spec_resolution.factors.RunFactorResolver",
         Resolver,
     )
     captured = {}
@@ -489,7 +489,7 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
             return SimpleNamespace(expr=CLOSE_RAW)
 
     monkeypatch.setattr(
-        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
+        "server.services.run_spec_resolution.factors.RunFactorResolver",
         Resolver,
     )
     captured = {}
@@ -548,7 +548,7 @@ def test_run_spec_requires_explicit_signal_role(monkeypatch, tmp_path, kind, rol
             pytest.fail("an invalid strategy must fail before resolving the factor")
 
     monkeypatch.setattr(
-        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
+        "server.services.run_spec_resolution.factors.RunFactorResolver",
         Resolver,
     )
     ref = "factor:v2:" + "b" * 43
@@ -585,7 +585,7 @@ def test_strategy_family_compiles_run_spec_execution_plan(
             return SimpleNamespace(expr=CLOSE_RAW)
 
     monkeypatch.setattr(
-        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver", Resolver,
+        "server.services.run_spec_resolution.factors.RunFactorResolver", Resolver,
     )
     captured = {}
     monkeypatch.setattr(
@@ -632,7 +632,7 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
         def resolve(self, **kwargs): return SimpleNamespace(expr=CLOSE_RAW)
 
     monkeypatch.setattr(
-        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver", Resolver,
+        "server.services.run_spec_resolution.factors.RunFactorResolver", Resolver,
     )
     calls = {}
     monkeypatch.setattr(
@@ -684,7 +684,7 @@ def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_p
         def __init__(self, **kwargs): pass
         def resolve(self, **kwargs): return SimpleNamespace(expr=CLOSE_RAW)
 
-    monkeypatch.setattr("server.modules.shared.run_spec_resolution.factors.RunFactorResolver", Resolver)
+    monkeypatch.setattr("server.services.run_spec_resolution.factors.RunFactorResolver", Resolver)
     captured = {}
     monkeypatch.setattr(
         "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs",
@@ -714,7 +714,7 @@ def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_p
 def test_native_runspec_rejects_physical_only_catalogs(monkeypatch, tmp_path, pre_staged):
     layout = {"T": {"catalog_dir": str(tmp_path / "physical"), "contract_uid": "CFFEX|F|T|2403"}}
     monkeypatch.setattr(
-        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
+        "server.services.run_spec_resolution.factors.RunFactorResolver",
         lambda **_: SimpleNamespace(resolve=lambda **_: SimpleNamespace(expr=CLOSE_RAW)),
     )
     monkeypatch.setattr(
@@ -768,7 +768,7 @@ def test_multiple_strategy_run_spec_resolves_same_frozen_factor_once(monkeypatch
     class Resolver:
         def __init__(self,**kwargs):pass
         def resolve(self,**kwargs):calls.append(kwargs);return SimpleNamespace(expr=CLOSE_RAW)
-    monkeypatch.setattr('server.modules.shared.run_spec_resolution.factors.RunFactorResolver',Resolver)
+    monkeypatch.setattr('server.services.run_spec_resolution.factors.RunFactorResolver',Resolver)
     monkeypatch.setattr(run_spec_replay,'run_strategy_families_replay',lambda **kwargs:captured.update(kwargs) or {'ok':True})
     ref='factor:v2:'+'a'*43
     plan={'strategy_families':[dict(strategy_id=f'Group-{i}',kind='cross_sectional_group',
@@ -784,7 +784,7 @@ def test_multiple_strategy_run_spec_resolves_same_frozen_factor_once(monkeypatch
 
 @pytest.mark.parametrize('settings', [None, 'invalid', [], 0])
 def test_strategy_job_rejects_missing_execution_before_factor_resolution(monkeypatch, tmp_path, settings):
-    monkeypatch.setattr('server.modules.shared.run_spec_resolution.factors.RunFactorResolver',
+    monkeypatch.setattr('server.services.run_spec_resolution.factors.RunFactorResolver',
                         lambda **kwargs: pytest.fail('factor resolution must not run'))
     monkeypatch.setattr('server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs',
                         lambda **kwargs: pytest.fail('market data must not be staged'))

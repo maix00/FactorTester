@@ -720,7 +720,7 @@ def test_research_backtest_artifact_test_selection_remains_retirement_scoped():
 
 def test_nautilus_runspec_freezing_and_preview_select_focused_tests():
     mode, targets = selector.select({
-        "server/modules/shared/run_spec_resolution/freezing.py",
+        "server/services/run_spec_resolution/freezing.py",
         "server/modules/nautilus_workbench/__init__.py",
         "server/services/nautilus_bridge/run_spec.py",
         "server/services/nautilus_bridge/venues.py",

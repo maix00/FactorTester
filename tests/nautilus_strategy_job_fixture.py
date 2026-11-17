@@ -33,7 +33,7 @@ def strategy_job_inputs(tmp_path, monkeypatch):
             return SimpleNamespace(expr=ColumnRef("CLOSE"))
 
     monkeypatch.setattr(
-        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver", Resolver,
+        "server.services.run_spec_resolution.factors.RunFactorResolver", Resolver,
     )
     receipt = json.loads((catalog.catalog_dir / "factor_tester_catalog_receipt.json").read_text())
     settings = _minimal_frozen(

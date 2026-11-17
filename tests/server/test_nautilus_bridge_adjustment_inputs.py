@@ -430,7 +430,7 @@ def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
         "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs", lambda **_: catalogs,
     )
     monkeypatch.setattr(
-        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
+        "server.services.run_spec_resolution.factors.RunFactorResolver",
         Resolver,
     )
     monkeypatch.setattr(
@@ -551,7 +551,7 @@ def test_native_ratio_selector_stages_only_selected_source_columns(factor_mode, 
         }},
     }
     with patch(
-        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver", Resolver,
+        "server.services.run_spec_resolution.factors.RunFactorResolver", Resolver,
     ):
         typed, native = _prepared_adjustment_input_sources(prepared)
 

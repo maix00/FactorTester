@@ -21,7 +21,7 @@ from server.jobs.factor_inputs.coverage import require_factor_data_coverage, app
 from server.jobs.factor_inputs.warmup import resolve_factor_warmup_policy
 from server.jobs.factor_inputs.session import create_isolated_evaluation_session_for_run
 from server.jobs.planning.run_window import require_run_window
-from server.modules.shared.run_spec_resolution.products import selection_from_request
+from server.services.run_spec_resolution.products import selection_from_request
 from server.jobs.factor_analysis.product_metadata import product_attrs
 from tools.products.product_path_selection import ProductPathSelection
 from server.services.session_runtime import user_obj_for_name
@@ -74,7 +74,7 @@ class FactorEvaluation:
         )
 
     def _resolve_run_factor(self):
-        from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
+        from server.services.run_spec_resolution.factors import RunFactorResolver
 
         return RunFactorResolver(
             owner=self.owner,

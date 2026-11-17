@@ -96,7 +96,7 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
         return resolver
 
     monkeypatch.setattr(
-        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
+        "server.services.run_spec_resolution.factors.RunFactorResolver",
         resolver_factory,
     )
 

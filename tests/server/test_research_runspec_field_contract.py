@@ -349,7 +349,7 @@ def test_execution_plan_freezes_and_submits_current_nautilus_contract(client, mo
 
 
 def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_exceptions():
-    from server.modules.shared.run_spec_resolution.freezing import (
+    from server.services.run_spec_resolution.freezing import (
         freeze_nautilus_execution_policy,
     )
     from server.services.nautilus_bridge.version import (

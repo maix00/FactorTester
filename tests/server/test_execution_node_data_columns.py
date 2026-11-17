@@ -255,7 +255,7 @@ def test_prepared_backtest_binds_only_selected_factors_roll_input_columns(monkey
             return SimpleNamespace(expr=expression)
 
     monkeypatch.setattr(
-        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver", Resolver,
+        "server.services.run_spec_resolution.factors.RunFactorResolver", Resolver,
     )
     factor_ref = "factor:v2:" + "a" * 43
     prepared = {

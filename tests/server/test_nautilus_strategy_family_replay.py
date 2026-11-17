@@ -1228,7 +1228,7 @@ def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
             return SimpleNamespace(expr=CLOSE_RAW.rolling(3).semantics(min_periods=1).mean())
 
     monkeypatch.setattr(
-        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver", Resolver,
+        "server.services.run_spec_resolution.factors.RunFactorResolver", Resolver,
     )
 
     outcomes = {}

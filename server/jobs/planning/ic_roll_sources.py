@@ -7,7 +7,7 @@ from typing import Any
 
 def freeze_ic_roll_sources(spec: dict[str, Any]) -> dict[str, Any]:
     from server.jobs.dispatch.research_runners import _typed_ic_execution_payload
-    from server.modules.shared.run_spec_resolution.products import selection_from_request
+    from server.services.run_spec_resolution.products import selection_from_request
 
     execution = _typed_ic_execution_payload(spec)
     if not (execution.get("product_path_selection") or execution.get("paths")

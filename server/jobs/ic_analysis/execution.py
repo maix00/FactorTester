@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from server.jobs.factor_inputs.session import create_isolated_evaluation_session_for_run
-from server.modules.shared.run_spec_resolution.products import selection_from_request
+from server.services.run_spec_resolution.products import selection_from_request
 from server.jobs.factor_inputs.coverage import require_factor_data_coverage, apply_factor_data_coverage
 from server.jobs.factor_inputs.warmup import resolve_factor_warmup_policy
 from server.jobs.ic_analysis.params import (
@@ -911,7 +911,7 @@ def execute_ic_run_spec(data: dict[str, Any], *, sink: Any, cancel_event: Any) -
         user=user_obj_for_name(owner),
     )
     from server.modules.shared.factor_param_utils import unique_frozen_factor_records
-    from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
+    from server.services.run_spec_resolution.factors import RunFactorResolver
 
     factor_records = unique_frozen_factor_records(data.get("factors") or [])
     resolver = RunFactorResolver(

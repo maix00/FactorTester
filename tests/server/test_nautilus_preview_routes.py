@@ -92,7 +92,7 @@ def test_preview_does_not_add_unconditional_runner_blocker(monkeypatch):
 
 def test_authoring_preview_uses_the_registered_backtest_outputs(monkeypatch):
     import server.modules.nautilus_workbench as workbench
-    from server.modules.shared.run_spec_resolution import freezing
+    from server.services.run_spec_resolution import freezing
 
     monkeypatch.setattr(workbench, "current_user", lambda: "tester")
     monkeypatch.setattr(workbench, "nautilus_backtest_submission_capability", lambda: {

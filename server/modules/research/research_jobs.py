@@ -356,7 +356,7 @@ def _prepare_local_research_run_request(
             owner=owner,
             overrides=source_overrides,
         ):
-            from server.modules.shared.run_spec_resolution.freezing import (
+            from server.services.run_spec_resolution.freezing import (
                 freeze_run_spec_inputs,
             )
 
@@ -395,7 +395,7 @@ def _prepare_local_research_run_request(
                 )
                 frozen_execution["backend"] = "nautilus_trader"
                 frozen_execution["contract_version"] = NAUTILUS_BACKTEST_CONTRACT_VERSION
-            from server.modules.shared.run_spec_resolution.freezing import (
+            from server.services.run_spec_resolution.freezing import (
                 freeze_nautilus_execution_policy,
             )
             if data.get("execution_selection", {}).get("bundles") and not data.get("data_requirements"):

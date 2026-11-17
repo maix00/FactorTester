@@ -21,7 +21,7 @@ def scope_metadata(paths):
 
 
 from server.modules.research.research_jobs import _execution_payload
-from server.modules.shared.run_spec_resolution.products import selection_from_request
+from server.services.run_spec_resolution.products import selection_from_request
 from server.services.frozen_product_scope import freeze_product_scope
 from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
 
@@ -554,7 +554,7 @@ def test_ic_frozen_scope_and_settings_have_one_runspec_source(monkeypatch) -> No
 
 def test_incomplete_frozen_scope_does_not_read_current_product_group(monkeypatch):
     monkeypatch.setattr(
-        "server.modules.shared.run_spec_resolution.products.load_product_groups",
+        "server.services.run_spec_resolution.products.load_product_groups",
         lambda _owner: pytest.fail("a frozen scope must not read the current catalog"),
     )
     with pytest.raises(ValueError, match="scope-a"):

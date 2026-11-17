@@ -1,6 +1,6 @@
 """Resolve frozen strategies and factor expressions for planning and replay."""
 
-from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
+from server.services.run_spec_resolution import factors
 from server.services.nautilus_bridge.strategy_families import (
     CrossSectionalGroup, ThresholdState, validate_factor_roles,
 )
@@ -11,7 +11,7 @@ def resolve_strategy_consumers(templates, *, shared, owner):
     """Resolve each immutable factor once, retaining per-strategy role bindings."""
     if not isinstance(templates, list) or not templates or any(not isinstance(x, dict) for x in templates):
         raise ValueError('strategy plan is missing')
-    resolver = RunFactorResolver(
+    resolver = factors.RunFactorResolver(
         owner=owner, frozen_factors=shared.get("factors") or [],
         external_factor_artifacts=shared.get("external_factor_artifacts"),
     )

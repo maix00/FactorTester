@@ -78,7 +78,7 @@ def preview_configuration():
             # Reuse the same server-side freeze boundary used when creating a
             # RunSpec. The browser cannot claim that a source adapter or
             # exchange rule set is supported.
-            from server.modules.shared.run_spec_resolution.freezing import (
+            from server.services.run_spec_resolution.freezing import (
                 freeze_nautilus_execution_policy,
             )
 

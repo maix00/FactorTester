@@ -24,8 +24,8 @@ from server.jobs.factor_analysis.evaluation_support import (
 from server.jobs.factor_inputs.session import create_isolated_evaluation_session_for_run
 from server.jobs.planning.run_window import require_run_window
 from server.jobs.factor_inputs.coverage import require_factor_data_coverage
-from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
-from server.modules.shared.run_spec_resolution.products import selection_from_request
+from server.services.run_spec_resolution.factors import RunFactorResolver
+from server.services.run_spec_resolution.products import selection_from_request
 from tools.products.product_path_selection import ProductPathSelection
 from server.services.factor_registry import factor_from_alias
 from server.services.session_runtime import user_obj_for_name
