@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 
+import orjson
 import pandas as pd
 import pytest
 
@@ -28,13 +29,16 @@ def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
     instrument = "SIG.CFFEX" if fault == "signal_in_fill" else "T2403.CFFEX"
     fills_csv = "\n".join((
         ",".join(FILL_IDENTITY_FIELDS),
-        f"{instrument},BUY,1,100,0,2026-01-05T01:00:00Z",
-        f"{instrument},SELL,1,101,0,2026-01-05T01:00:00Z",
+        f"{instrument},Threshold-1,CFFEX-001,BUY,1,100,0,2026-01-05T01:00:00Z",
+        f"{instrument},Threshold-1,CFFEX-001,SELL,1,101,0,2026-01-05T01:00:00Z",
         "",
     ))
     payloads = {
         "tearsheet.html": b"html" * 100_000,
-        "orders.csv": b"order_id\n1\n",
+        "orders.csv.gz": gzip.compress(
+            b"client_order_id,instrument_id,strategy_id,side,quantity,status,ts_init\n"
+            b"generated,T2403.CFFEX,Threshold-1,BUY,1,FILLED,1767574800000000000\n"
+        ),
         "fills.csv.gz": gzip.compress(fills_csv.encode()),
         "positions.csv.gz": gzip.compress(b"ts_closed\n2026-01-05T01:00:00Z\n"),
         "account.csv": b"account\nCFFEX\n",
@@ -48,7 +52,7 @@ def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
         }).encode()
     hashes = {name: hashlib.sha256(data).hexdigest() for name, data in payloads.items()}
     attachments = {name: digest + "." + name.rsplit(".", 1)[-1] for name, digest in hashes.items()}
-    result = {"reports": {"artifacts": [
+    result = {"orders": 1, "reports": {"artifacts": [
         {"name": name, "sha256": digest}
         for name, digest in hashes.items() if name != "nautilus_receipt.json"
     ]}}
@@ -79,16 +83,21 @@ def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
             verify_report_attachments(attachments, result, open_attachment, **kwargs)
     else:
         verified = verify_report_attachments(
-            attachments, result, open_attachment, compare_fills=True, **kwargs,
+            attachments, result, open_attachment, compare_fills=True, compare_orders=True, **kwargs,
         )
         assert verified.portfolio_equity["sha256"] == hashes["portfolio_equity.json"]
         assert verified.portfolio_equity["accounts"]["CFFEX-001"]["priced"] == 1
         assert verified.closed_positions == 1
         assert verified.fill_columns == FILL_IDENTITY_FIELDS
         assert verified.fills_sha256 == canonical_hash([
-            [instrument, "BUY", "1", "100", "0", "2026-01-05T01:00:00Z"],
-            [instrument, "SELL", "1", "101", "0", "2026-01-05T01:00:00Z"],
+            [instrument, "Threshold-1", "CFFEX-001", "BUY", "1", "100", "0", "2026-01-05T01:00:00Z"],
+            [instrument, "Threshold-1", "CFFEX-001", "SELL", "1", "101", "0", "2026-01-05T01:00:00Z"],
         ])
+        order = {"instrument_id": "T2403.CFFEX", "strategy_id": "Threshold-1", "side": "BUY",
+                 "quantity": "1", "status": "FILLED", "ts_init": "1767574800000000000"}
+        assert verified.orders_sha256 == hashlib.sha256(
+            orjson.dumps(order, option=orjson.OPT_SORT_KEYS | orjson.OPT_APPEND_NEWLINE)
+        ).hexdigest()
         assert seen == set(attachments.values())
 
 def test_native_equity_verifies_exact_drawdowns_across_missing_marks():

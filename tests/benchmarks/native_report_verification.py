@@ -14,8 +14,11 @@ import orjson
 
 
 FILL_IDENTITY_FIELDS = (
-    "instrument_id", "order_side", "last_qty", "last_px", "commission", "ts_event",
+    "instrument_id", "strategy_id", "account_id", "order_side",
+    "last_qty", "last_px", "commission", "ts_event",
 )
+_ORDER_REQUIRED_FIELDS = frozenset({"instrument_id", "strategy_id", "side", "quantity", "status", "ts_init"})
+_ORDER_GENERATED_FIELDS = frozenset({"event_id", "init_id", "order_id", "client_order_id", "venue_order_id"})
 READ_BYTES = 64 * 1024
 
 REPORT_FILES = frozenset({
@@ -80,6 +83,7 @@ class ReportVerification:
     fills_sha256: str | None
     fill_columns: tuple[str, ...]
     portfolio_equity: dict | None
+    orders_sha256: str | None
 
 
 class _HashingReader(io.RawIOBase):
@@ -101,7 +105,8 @@ class _HashingReader(io.RawIOBase):
 def verify_report_attachments(
     attachments, result, open_attachment, *, receipt_sha256,
     expected_live_positions=None, minimum_fill_ns=None, strictly_after_ns=None,
-    allowed_fill_instruments=None, compare_fills=False, require_portfolio_equity=False,
+    allowed_fill_instruments=None, compare_fills=False, compare_orders=False,
+    require_portfolio_equity=False,
 ) -> ReportVerification:
     import pandas as pd
 
@@ -118,6 +123,7 @@ def verify_report_attachments(
     fill_digest = None
     fill_columns = ()
     portfolio_equity = None
+    order_digest = None
     for name, stored in attachments.items():
         expected_hash = expected_hashes[name]
         assert stored.split(".", 1)[0] == expected_hash, f"{name} has a different Job hash"
@@ -127,6 +133,22 @@ def verify_report_attachments(
                 logical = name.removesuffix(".gz")
                 if name == "portfolio_equity.json":
                     portfolio_equity = summarize_portfolio_equity(raw)
+                elif logical == "orders.csv" and compare_orders:
+                    decoded = gzip.GzipFile(fileobj=raw) if name.endswith(".gz") else raw
+                    digest = hashlib.sha256()
+                    count = 0
+                    with io.TextIOWrapper(decoded, encoding="utf-8", newline="") as text:
+                        rows = csv.DictReader(text)
+                        assert _ORDER_REQUIRED_FIELDS <= set(rows.fieldnames or ()), (
+                            "order comparison requires all native order fields"
+                        )
+                        for count, row in enumerate(rows, start=1):
+                            digest.update(orjson.dumps({
+                                key: value for key, value in row.items()
+                                if key not in _ORDER_GENERATED_FIELDS
+                            }, option=orjson.OPT_SORT_KEYS | orjson.OPT_APPEND_NEWLINE))
+                    assert count == result["orders"], "order ledger count differs from the Job receipt"
+                    order_digest = digest.hexdigest()
                 elif logical == "positions.csv" and expected_live_positions is not None:
                     closed, opened = 0, 0
                     decoded = gzip.GzipFile(fileobj=raw) if name.endswith(".gz") else raw
@@ -176,4 +198,4 @@ def verify_report_attachments(
                     for _ in iter(lambda: raw.read(READ_BYTES), b""):
                         pass
             assert reader.digest.hexdigest() == expected_hash, f"{name} content hash changed"
-    return ReportVerification(closed_positions, fill_digest, fill_columns, portfolio_equity)
+    return ReportVerification(closed_positions, fill_digest, fill_columns, portfolio_equity, order_digest)
