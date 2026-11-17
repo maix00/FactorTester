@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { PlusOutlined } from "@ant-design/icons";
-import { Button, Input, Pagination, Select, Spin } from "antd";
+import { Button, Empty, Input, Pagination, Select, Spin } from "antd";
 import Form from "@rjsf/antd";
 import validator from "./validator.ts";
 import type { RJSFSchema, WidgetProps } from "@rjsf/utils";
@@ -142,7 +142,8 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
     finally { if (!choice.template_ref && (generation.current === currentGeneration && latest.current.scope === currentScope)) setPending((count) => count - 1); }
   };
   const navigation = <div className="tr-config-nav-list">{rows.map(({ binding }) => <button key={String(binding.binding_id)} type="button"
-    className={view.page === "strategy" && view.id === binding.binding_id ? "is-selected" : ""} onClick={() => navigate({ page: "strategy", id: String(binding.binding_id) })}>
+    className={view.page === "strategy" && view.id === binding.binding_id ? "is-selected" : ""}
+    aria-current={view.page === "strategy" && view.id === binding.binding_id ? "page" : undefined} onClick={() => navigate({ page: "strategy", id: String(binding.binding_id) })}>
     <span>{String(binding.strategy_id || binding.target_strategy_id)}</span><span className="tr-config-chevron">›</span></button>)}</div>;
   const errors = error ? <div className="tr-config-validation" role="alert">{error}</div> : null;
   let content: React.ReactNode;
@@ -175,7 +176,16 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
       }}><span /></Form> : null}
     {errors}<Button danger type="text" onClick={() => { onChange(writePath(text, selected.path, (readPath(parseDraft(text).value, selected.path) as JSONObject[]).filter((item) => item.binding_id !== selected.binding.binding_id))); navigate({ page: "strategies" }); }}>{t("configuration.removeStrategy")}</Button>
   </div>;
-  else content = <div className="tr-config-overview-list">{navigation}<Button icon={<PlusOutlined />} onClick={() => navigate({ page: "catalog" })}>{t("configuration.addStrategy")}</Button>{errors}</div>;
+  else {
+    const addButton = <Button type={rows.length ? "default" : "primary"} icon={<PlusOutlined />}
+      onClick={() => navigate({ page: "catalog" })}>{t("configuration.addStrategy")}</Button>;
+    content = <div className="tr-config-overview-list">
+      {rows.length ? <>{navigation}{addButton}</> :
+        <Empty className="tr-config-strategy-empty" image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={t("configuration.noStrategies")}>{addButton}</Empty>}
+      {errors}
+    </div>;
+  }
   const parameterKeys = new Set(templates.flatMap((item) => item.configuration_schema?.fields.map((field) => field.key) || []));
   return { navigation, content, parameterKeys, title: catalog ? t("configuration.addStrategy") : selected ? String(selected.binding.strategy_id || selected.binding.target_strategy_id) : t("configuration.strategies"), busy: pending > 0, invalid };
 }

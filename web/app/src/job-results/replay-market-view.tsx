@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { Alert, Button, Checkbox, Empty, Input, Select, Space, Spin } from "antd";
 import { useTranslation } from "react-i18next";
 import { MarketChart } from "../components/market-chart.tsx";
@@ -18,6 +18,7 @@ export function ReplayMarketView({ job, files, fills, resting, signals, expected
   job: JobReference; files: string[]; fills?: string; resting: boolean; signals: boolean; expectedHash?: string;
 }): React.ReactElement {
   const { t } = useTranslation();
+  const instrumentID = useId();
   const [series, setSeries] = useState<ReplayMarketSeries[] | null>(null);
   const [selected, setSelected] = useState("");
   const [showFills, setShowFills] = useState(false);
@@ -46,7 +47,8 @@ export function ReplayMarketView({ job, files, fills, resting, signals, expected
   const source = [stream.bundle_id, stream.member_id, stream.source_manager_id, stream.source_node_id].filter(Boolean);
   return <section className="tr-replay-market">
     <div className="tr-replay-market-identity">
-      <Select aria-label={t("executionLedger.instrument")} value={stream.artifact} onChange={setSelected}
+      <label htmlFor={instrumentID}>{t("executionLedger.instrument")}</label>
+      <Select id={instrumentID} value={stream.artifact} onChange={setSelected}
         options={series.map(item => ({ value: item.artifact, label: item.instrument_id }))} />
       {source.length ? <span>{source.join(" · ")}</span> : null}
     </div>
@@ -130,7 +132,7 @@ function ReplayMarketChart({ job, stream, fills, resting, showResting, setShowRe
   }, [bars, fills, showFills]);
 
   return <>
-    <div className="tr-replay-market-controls">
+    {fills || resting || overlay.control || (state && (state.page > 1 || state.hasMore)) ? <div className="tr-replay-market-controls">
       {fills ? <Checkbox checked={showFills} onChange={event => setShowFills(event.target.checked)}>{t("replayMarket.showFills")}</Checkbox> : null}
       {resting ? <Checkbox checked={showResting} onChange={event => setShowResting(event.target.checked)}>{t("replayMarket.resting")}</Checkbox> : null}
       {overlay.control}
@@ -141,7 +143,7 @@ function ReplayMarketChart({ job, stream, fills, resting, showResting, setShowRe
         <Button size="small" disabled={busy || !!error || !state?.hasMore}
           onClick={() => state && void read(state.page + 1)}>{t("pagination.next")}</Button>
       </Space> : null}
-    </div>
+    </div> : null}
     {priceKey ? <div className="tr-replay-price-filter">
       <Input.Search allowClear maxLength={160} aria-label={t("replayMarket.filterPrices")} placeholder={t("replayMarket.filterPrices")}
         onSearch={value => setPriceQuery(value.trim())} />
@@ -156,8 +158,8 @@ function ReplayMarketChart({ job, stream, fills, resting, showResting, setShowRe
     </div> : null}
     {error || markerError ? <Alert type="error" showIcon message={t("replayMarket.loadFailed")} description={error || markerError}
       action={error ? <Button size="small" onClick={() => setEpoch(value => value + 1)}>{t("retry")}</Button> : undefined} /> : null}
-    {bars?.length ? <Spin spinning={busy}><MarketChart bars={bars} markers={showFills ? markers : undefined} signal={overlay.signal} restingPrices={prices?.value?.lines}
-      hasOI={false} zone="UTC" bands={EMPTY_BANDS} selectedBand="" onUnavailable={noop} /></Spin> : busy ? <Spin /> : null}
+    {bars?.length ? <div className="tr-replay-chart"><Spin spinning={busy}><MarketChart bars={bars} markers={showFills ? markers : undefined} signal={overlay.signal} restingPrices={prices?.value?.lines}
+      hasOI={false} zone="UTC" bands={EMPTY_BANDS} selectedBand="" onUnavailable={noop} /></Spin></div> : busy ? <Spin /> : null}
     {showFills && fills && bars?.length ? <div className="tr-replay-market-legend" role="status">
       {markerError ? null : markers === undefined ? <Spin size="small" /> : markers.length ? <>
         <span className="tr-replay-buy">{t("replayMarket.buy")}</span>

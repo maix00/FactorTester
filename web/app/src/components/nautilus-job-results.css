@@ -1,0 +1,23 @@
+.tr-nautilus-tabs > .ant-tabs-nav { margin-bottom: 20px; }
+.tr-nautilus-tabs > .ant-tabs-nav::before { border-color: transparent; }
+.tr-nautilus-tabs > .ant-tabs-nav .ant-tabs-nav-list {
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sidebar);
+}
+.tr-nautilus-tabs > .ant-tabs-nav .ant-tabs-tab {
+  padding: 6px 12px;
+  margin: 0;
+  border-radius: 7px;
+}
+.tr-nautilus-tabs > .ant-tabs-nav .ant-tabs-tab-active {
+  background: var(--panel);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 13%, transparent);
+}
+.tr-nautilus-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn { font-weight: 600; text-shadow: none; }
+.tr-nautilus-tabs > .ant-tabs-nav .ant-tabs-ink-bar { display: none; }
+.tr-nautilus-statistics { display: grid; gap: 24px; max-width: 56rem; }
+.tr-nautilus-statistics .ant-typography, .tr-nautilus-only > .ant-typography { margin: 0 0 10px; }
+.tr-nautilus-statistics .ant-table-wrapper { margin-top: 8px; }

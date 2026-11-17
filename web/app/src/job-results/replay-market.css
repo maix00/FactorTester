@@ -13,3 +13,23 @@
 .tr-replay-price-filter [role="status"] { color: var(--muted); font-size: 13px; }
 .tr-replay-price-legend { display: inline-flex; gap: 14px; font-size: 13px; }
 .tr-replay-price-legend > span::before { content: ""; display: inline-block; width: 14px; border-top: 1px dashed; margin-inline-end: 5px; vertical-align: middle; }
+
+.tr-replay-market {
+  container-type: inline-size;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.tr-replay-market-identity { padding: 12px 14px; }
+.tr-replay-market-identity > label { font-weight: 600; }
+.tr-replay-market-identity > .ant-select { flex: 0 1 auto; }
+.tr-replay-market-controls, .tr-replay-price-filter { padding: 8px 14px; border-top: 1px solid var(--line); }
+.tr-replay-market-controls { background: var(--sidebar); }
+.tr-replay-price-filter .ant-alert { max-width: 100%; overflow-wrap: anywhere; }
+.tr-replay-chart { min-width: 0; border-top: 1px solid var(--line); }
+.tr-replay-market-legend { padding: 8px 14px; border-top: 1px solid var(--line); }
+@container (max-width: 32rem) {
+  .tr-replay-market-identity > span { flex-basis: 100%; }
+  .tr-replay-market-controls > .ant-space { margin-inline-start: 0; }
+}

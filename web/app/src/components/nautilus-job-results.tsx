@@ -1,5 +1,6 @@
 import React from "react";
-import { Button, Space, Tabs, Typography } from "antd";
+import { DownloadOutlined } from "@ant-design/icons";
+import { Button, Tabs, Typography } from "antd";
 import type { TableProps } from "antd";
 import { useTranslation } from "react-i18next";
 import type { JobReference } from "../job-model.ts";
@@ -12,6 +13,7 @@ import { MARKET_BARS_MANIFEST } from "../job-results/replay-market.ts";
 import { ExecutionLedgerView } from "../job-results/execution-ledger-view.tsx";
 import { executionLedgerFiles } from "../job-results/execution-ledger.ts";
 import { JobHtmlReport } from "./job-html-report.tsx";
+import "./nautilus-job-results.css";
 
 const SEGMENTS = ["full", "in_sample", "out_of_sample"] as const;
 type Segment = (typeof SEGMENTS)[number];
@@ -74,7 +76,7 @@ export function NautilusJobResults({ job, result, files, download }: {
   const tabs = [];
   if (segments.length || accounts.length) {
     tabs.push({ key: "statistics", label: t("nautilusReport.statistics"), children:
-      <Space direction="vertical" size="large" style={{ width: "100%" }}>
+      <div className="tr-nautilus-statistics">
         {segments.length ? <section aria-label={t("nautilusReport.samples")}>
           <Typography.Title level={5}>{t("nautilusReport.samples")}</Typography.Title>
           {report?.evaluation_split_date ? <Typography.Text type="secondary">
@@ -96,22 +98,11 @@ export function NautilusJobResults({ job, result, files, download }: {
             { title: t("nautilusReport.averageTurnover"), dataIndex: "average", align: "right", render: value => format(value, percent) },
           ]} />
         </section> : null}
-      </Space>,
+      </div>,
     });
   }
   if (files.includes(TEARSHEET)) tabs.push({
     key: "tearsheet", label: t("nautilusReport.tearsheet"), children: <JobHtmlReport job={job} name={TEARSHEET} />,
-  });
-  if (retainedFiles.length) tabs.push({ key: "ledgers", label: t("nautilusReport.ledgers"), children:
-    <ReportTable rows={retainedFiles} rowKey="name" columns={[
-      { title: t("nautilusReport.ledger"), dataIndex: "label", render: label => t(label) },
-      { title: t("jobs.artifactName"), dataIndex: "name" },
-      { title: t("jobs.action"), key: "download", render: (_, row) => (
-        <Button type="link" aria-label={`${t("jobs.download")} ${t(row.label)}`} onClick={() => download(row.name)}>
-          {t("jobs.download")}
-        </Button>
-      ) },
-    ]} />,
   });
   const executionFiles = executionLedgerFiles(files);
   const signals = hasReplaySignals(files);
@@ -125,5 +116,22 @@ export function NautilusJobResults({ job, result, files, download }: {
     key: "execution", label: t("executionLedger.title"),
     children: <ExecutionLedgerView job={job} files={executionFiles} download={download} />,
   });
-  return <Tabs destroyOnHidden items={tabs} />;
+  if (retainedFiles.length) tabs.push({ key: "ledgers", label: t("nautilusReport.ledgers"), children:
+    <div className="tr-job-file-table"><ReportTable rows={retainedFiles} rowKey="name" columns={[
+      { title: t("nautilusReport.ledger"), dataIndex: "label", render: label => t(label) },
+      { title: t("jobs.artifactName"), dataIndex: "name", render: name => <span className="tr-job-file-name">{name}</span> },
+      { title: t("jobs.action"), key: "download", align: "right", width: 80, render: (_, row) => (
+        <Button type="text" size="small" icon={<DownloadOutlined />} title={t("jobs.download")}
+          aria-label={`${t("jobs.download")} ${t(row.label)}`} onClick={() => download(row.name)} />
+      ) },
+    ]} /></div>,
+  });
+  if (tabs.length === 1) {
+    const [tab] = tabs;
+    return <section className="tr-nautilus-only" aria-label={tab.label}>
+      <Typography.Title level={5}>{tab.label}</Typography.Title>
+      {tab.children}
+    </section>;
+  }
+  return <Tabs className="tr-nautilus-tabs" destroyOnHidden items={tabs} />;
 }

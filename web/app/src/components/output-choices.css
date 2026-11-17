@@ -1,5 +1,6 @@
 .tr-output-choices {
   container-type: inline-size;
+  width: 100%;
   max-width: 48rem;
   min-inline-size: 0;
   margin: 0;
@@ -20,7 +21,7 @@
 .tr-output-choices .ant-checkbox-wrapper {
   align-items: center;
   box-sizing: border-box;
-  min-height: 42px;
+  min-height: 40px;
   padding: 8px 12px;
   margin: 0;
   border: 1px solid var(--line);
@@ -29,7 +30,10 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
-.tr-output-choices .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):is(:hover, :focus-within, :has(input:checked)) {
+.tr-output-choices .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):is(:hover, :focus-within) {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
+}
+.tr-output-choices .ant-checkbox-wrapper:has(input:checked) {
   border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
   background: color-mix(in srgb, var(--accent) 6%, var(--panel));
 }
