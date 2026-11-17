@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from itertools import chain
 
 from server.identity.service_access import ServiceHTTPClient, configured_client
 from server.jobs.dispatch.node_service import ExecutionNodeService
@@ -63,8 +64,10 @@ def read_bound_adjustment_inputs(state, *, record, request: dict) -> dict:
     contract_uids = request["contract_uids"]
     if (not isinstance(contract_uids, list) or not contract_uids
             or len(contract_uids) > 2048
-            or any(not isinstance(uid, str) or not uid for uid in contract_uids)
-            or len(set(contract_uids)) != len(contract_uids)):
+            or any(not isinstance(uid, str) or not uid for uid in contract_uids)):
+        raise ValueError("invalid adjustment contract list")
+    expected_contracts = set(contract_uids)
+    if len(expected_contracts) != len(contract_uids):
         raise ValueError("invalid adjustment contract list")
     if type(request["max_rows"]) is not int or not 1 <= request["max_rows"] <= 100_000:
         raise ValueError("invalid adjustment row budget")
@@ -112,8 +115,12 @@ def read_bound_adjustment_inputs(state, *, record, request: dict) -> dict:
     if (not isinstance(rows, list) or len(rows) > request["max_rows"]
             or not isinstance(intervals, list) or len(intervals) > len(contract_uids)):
         raise ValueError("adjustment input node exceeded its response budget")
-    if any(not isinstance(item, dict) or item.get("contract_uid") not in contract_uids
-           for item in (*rows, *intervals)):
+    if any(
+        not isinstance(item, dict)
+        or not isinstance(uid := item.get("contract_uid"), str)
+        or uid not in expected_contracts
+        for item in chain(rows, intervals)
+    ):
         raise ValueError("adjustment input node returned an unrequested contract")
     return {
         "column_ref": reference_manifest,

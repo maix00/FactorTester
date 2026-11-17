@@ -137,7 +137,12 @@ def _history_rows(plan: dict) -> int:
     return max(1, required)
 
 
-def _load_panel(reader, reference, *, contract_uids, start, end, remaining_rows):
+def _load_panel(reader, binding, *, contract_uids, start, end, remaining_rows):
+    reference = binding["column_ref"]
+    source_ref = binding.get("source_ref")
+    node_id = ((binding.get("offer") or {}).get("installation") or {}).get("node_id")
+    if not source_ref or not node_id:
+        raise ValueError("adjustment input binding is missing its frozen source or node")
     response = reader(
         column_ref=reference,
         contract_uids=contract_uids,
@@ -147,6 +152,8 @@ def _load_panel(reader, reference, *, contract_uids, start, end, remaining_rows)
     )
     if not isinstance(response, dict):
         raise TypeError("adjustment input reader returned a malformed panel")
+    if response.get("source_ref") != source_ref or response.get("node_id") != node_id:
+        raise ValueError("adjustment input panel does not match the frozen source and node")
     response_bytes = len(_canonical(response).encode("utf-8"))
     if (response_bytes > _MAX_PANEL_BYTES
             or _canonical(response.get("column_ref")) != _canonical(reference)
@@ -396,7 +403,7 @@ def build_adjustment_ratio_overrides(
             if remaining <= 0:
                 raise ValueError("total roll adjustment input rows exceed 100000")
             panel = _load_panel(
-                reader, reference, contract_uids=route_uids,
+                reader, bound, contract_uids=route_uids,
                 start=source_start, end=source_end, remaining_rows=remaining,
             )
             panels[key] = panel
@@ -422,7 +429,7 @@ def build_adjustment_ratio_overrides(
             if remaining <= 0:
                 raise ValueError("total roll adjustment input rows exceed 100000")
             panel = _load_panel(
-                reader, native, contract_uids=route_uids,
+                reader, bound, contract_uids=route_uids,
                 start=source_start, end=source_end, remaining_rows=remaining,
             )
             panels[key] = panel

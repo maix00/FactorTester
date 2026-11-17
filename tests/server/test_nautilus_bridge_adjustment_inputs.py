@@ -602,9 +602,16 @@ def test_roll_input_rejects_duplicate_frozen_bindings_before_source_reads():
 def test_roll_input_rejects_duplicate_contract_calendar_intervals():
     reference = {"kind": "native_column", "column": "CLOSE", "product_ref": PRODUCT}
 
+    binding = {
+        "column_ref": reference,
+        "source_ref": "bundle/daily",
+        "offer": {"installation": {"node_id": "node-a"}},
+    }
+
     def reader(**_kwargs):
         return {
             "column_ref": reference,
+            "source_ref": "bundle/daily", "node_id": "node-a",
             "rows": [],
             "contract_intervals": [
                 {"contract_uid": OLD, "start_day": "2024-01-01", "end_day": None},
@@ -615,9 +622,35 @@ def test_roll_input_rejects_duplicate_contract_calendar_intervals():
 
     with pytest.raises(ValueError, match="duplicate or unrequested"):
         _load_panel(
-            reader, reference, contract_uids=(OLD, NEW),
+            reader, binding, contract_uids=(OLD, NEW),
             start=date(2024, 1, 1), end=date(2024, 1, 5),
             remaining_rows=10,
+        )
+
+
+@pytest.mark.parametrize("identity_field", ["source_ref", "node_id"])
+def test_roll_input_rejects_panel_from_an_unbound_source(identity_field):
+    reference = {"kind": "native_column", "column": "VWAP", "product_ref": PRODUCT}
+    binding = {
+        "column_ref": reference,
+        "source_ref": "bundle/daily",
+        "offer": {"installation": {"node_id": "node-a"}},
+    }
+
+    def reader(**_kwargs):
+        return {
+            "column_ref": reference,
+            **{"source_ref": "bundle/daily", "node_id": "node-a", identity_field: "unbound"},
+            "rows": [],
+            "contract_intervals": [
+                {"contract_uid": OLD, "start_day": "2024-01-01", "end_day": None},
+            ],
+        }
+
+    with pytest.raises(ValueError, match="does not match the frozen source and node"):
+        _load_panel(
+            reader, binding, contract_uids=(OLD,),
+            start=date(2024, 1, 1), end=date(2024, 1, 5), remaining_rows=10,
         )
 
 
