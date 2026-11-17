@@ -103,8 +103,6 @@ services:
       # requests; the public deployment raises it through the env file.
       FACTORTESTER_WAITRESS_THREADS: ${FACTORTESTER_WAITRESS_THREADS:-}
       GTHT_JOB_ARTIFACT_ROOT: /data/job-results
-      FACTORTESTER_EXTRA_SERVICE_PORTS: ${FACTORTESTER_EXTRA_SERVICE_PORTS:-}
-      FACTORTESTER_EXTRA_SERVICE_SOURCES: ${FACTORTESTER_EXTRA_SERVICE_SOURCES:-}
     healthcheck:
       test:
         - CMD-SHELL

@@ -80,6 +80,19 @@ def test_public_compose_never_publishes_internal_service_or_postgres() -> None:
     assert "FACTORTESTER_DB_WIREGUARD_UDP_HOST_PORT:-51821" in source
 
 
+def test_public_entrypoint_starts_only_the_fixed_main_business_service() -> None:
+    environment = _compose()["services"]["factortester-public"]["environment"]
+    entrypoint = (DEPLOYMENT / "factortester-entrypoint.sh").read_text(encoding="utf-8")
+
+    assert not any(name.startswith("FACTORTESTER_EXTRA_SERVICE_") for name in environment)
+    assert "--fixed-port 8000" in entrypoint
+    assert "--fixed-branch main" in entrypoint
+    assert entrypoint.count("/usr/local/bin/start-fixed-service") == 1
+    assert re.search(r"start-fixed-service[^;]*?--port 8000", entrypoint, re.DOTALL)
+    assert "--service-port" not in entrypoint
+    assert "--service-source" not in entrypoint
+
+
 def test_public_compose_enforces_immutable_main_runtime() -> None:
     service = _compose()["services"]["factortester-public"]
     environment = service["environment"]
