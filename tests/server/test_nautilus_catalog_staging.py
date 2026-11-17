@@ -213,7 +213,7 @@ def test_typed_signal_calendar_and_run_inputs_keep_series_and_physical_routes_di
         CatalogMemberRef, CatalogSet, ExecutionRouteRef, SignalCatalogRef,
     )
     from server.services.nautilus_bridge.catalog_staging import build_run_spec_session_calendar
-    from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
+    from server.services.nautilus_bridge.replay.routed_catalogs import catalog_set_inputs
 
     physical_dir = tmp_path / "contract"
     physical_dir.mkdir()
@@ -265,7 +265,7 @@ def test_typed_signal_calendar_and_run_inputs_keep_series_and_physical_routes_di
     calendar = build_run_spec_session_calendar(catalogs=catalogs)
     assert calendar.sessions[0].bar_count == 2
 
-    inputs, execution_inputs, route_rows, _ = _catalog_set_inputs(catalogs)
+    inputs, execution_inputs, route_rows, _ = catalog_set_inputs(catalogs)
     assert len(inputs) == 2
     assert len(execution_inputs) == 1
     assert len(route_rows) == 2
@@ -277,7 +277,7 @@ def test_typed_signal_calendar_and_run_inputs_keep_series_and_physical_routes_di
     original = json.loads(altered.read_text())
     altered.write_text(json.dumps({**original, "source_sha256": "different-source"}))
     with pytest.raises(ValueError, match="source_sha256 differs"):
-        _catalog_set_inputs(catalogs)
+        catalog_set_inputs(catalogs)
     with pytest.raises(ValueError, match="source_sha256 differs"):
         build_run_spec_session_calendar(catalogs=catalogs)
 
@@ -297,7 +297,7 @@ def test_typed_signal_calendar_and_run_inputs_keep_series_and_physical_routes_di
         }],
     }
     altered.write_text(json.dumps(receipt_with_basis), encoding="utf-8")
-    _catalog_set_inputs(catalogs)
+    catalog_set_inputs(catalogs)
     assert _catalog_digest({**original, "catalog_files": []}) == _catalog_digest({
         **receipt_with_basis, "catalog_files": [],
     })
@@ -311,7 +311,7 @@ def test_typed_signal_calendar_and_run_inputs_keep_series_and_physical_routes_di
         }
         altered.write_text(json.dumps(bad_receipt), encoding="utf-8")
         with pytest.raises(ValueError, match="route observations differ"):
-            _catalog_set_inputs(catalogs)
+            catalog_set_inputs(catalogs)
 
 
 def test_catalog_window_timestamp_is_utc():

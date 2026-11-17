@@ -47,7 +47,7 @@ from server.services.nautilus_bridge.config import (
     compile_frozen_execution_plan,
     freeze_instrument_execution_policy,
 )
-from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
+from server.services.nautilus_bridge.replay.routed_catalogs import catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.strategy_families import (
     CrossSectionalGroup,
@@ -618,7 +618,7 @@ def main() -> None:
         else:
             refs, stage_seconds, stage_process_peak_rss_bytes = _stage_catalogs(*stage_args)
         catalogs = CatalogSet(*refs)
-        inputs, execution_inputs, routes, typed = _catalog_set_inputs(catalogs)
+        inputs, execution_inputs, routes, typed = catalog_set_inputs(catalogs)
         products = tuple(sorted(inputs))
         if len(products) != 2 or len(typed.signal_refs) != 2:
             raise AssertionError(f"expected T and TL signals, got {products!r}")

@@ -23,7 +23,7 @@ if str(ROOT) not in sys.path:
 
 from sources.LocalCNFutures import nautilus_catalog as source_catalog
 from server.services.nautilus_bridge.catalog_staging import stage_run_spec_catalogs
-from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
+from server.services.nautilus_bridge.replay.routed_catalogs import catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.strategy_families import ThresholdState
 from tools.factors.adapters.alpha.columns import CLOSE
@@ -110,7 +110,7 @@ def main() -> None:
             replay_catalogs = CatalogSet(
                 catalog_set.refs, causal_refs, causal_routes,
             )
-            inputs, execution_inputs, routes, typed = _catalog_set_inputs(
+            inputs, execution_inputs, routes, typed = catalog_set_inputs(
                 replay_catalogs,
             )
             receipts = {

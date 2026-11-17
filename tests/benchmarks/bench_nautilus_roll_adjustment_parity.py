@@ -36,7 +36,7 @@ if str(ROOT) not in sys.path:
 from server.services.nautilus_bridge.replay.factor_planning import (
     build_adjustment_ratio_overrides,
 )
-from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
+from server.services.nautilus_bridge.replay.routed_catalogs import catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.replay.factor_planning import (
     _required_adjustment_data_columns,
@@ -173,7 +173,7 @@ def _run_case(
             _request_for(product, start, end, root / "catalogs"),
         )
         staging_seconds = time.perf_counter() - staging_started
-        inputs, execution_inputs, execution_routes, typed = _catalog_set_inputs(catalog_set)
+        inputs, execution_inputs, execution_routes, typed = catalog_set_inputs(catalog_set)
         if len(inputs) != 1 or len(typed.refs) != 2:
             raise AssertionError("real roll window must stage one signal and two listed contracts")
         signal_ref = typed.signal_refs[0]

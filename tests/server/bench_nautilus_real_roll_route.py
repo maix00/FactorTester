@@ -23,7 +23,7 @@ if str(ROOT) not in sys.path:
 
 from alpha.factor import ColumnRef as AlphaColumnRef
 from server.services.nautilus_bridge.catalog_staging import _ns
-from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
+from server.services.nautilus_bridge.replay.routed_catalogs import catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.strategy_families import ThresholdState
 from sources.LocalCNFutures import nautilus_catalog as source_catalog
@@ -110,7 +110,7 @@ def _run_case(bundle, case: dict) -> dict:
             _request(root / "catalogs", bundle, case),
         )
         staging_seconds = time.perf_counter() - stage_started
-        inputs, execution_inputs, routes, typed = _catalog_set_inputs(catalog_set)
+        inputs, execution_inputs, routes, typed = catalog_set_inputs(catalog_set)
         signal_ref = typed.signal_refs[0]
         receipt = json.loads(
             (signal_ref.catalog_dir / "factor_tester_signal_catalog_receipt.json")

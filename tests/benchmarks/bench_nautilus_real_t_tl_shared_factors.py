@@ -23,7 +23,7 @@ if str(ROOT) not in sys.path:
 from server.services.nautilus_bridge.catalog_staging import (
     build_run_spec_session_calendar,
 )
-from server.services.nautilus_bridge.replay.run_spec import _catalog_set_inputs
+from server.services.nautilus_bridge.replay.routed_catalogs import catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 from sources.LocalCNFutures import nautilus_catalog as source_catalog
@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> None:
         staged_bytes = baseline._dir_bytes(root / "catalogs")
         if staged_bytes > MAX_TEMP_BYTES:
             raise RuntimeError(f"staged catalogs exceed {MAX_TEMP_BYTES} bytes")
-        inputs, execution_inputs, routes, typed = _catalog_set_inputs(catalogs)
+        inputs, execution_inputs, routes, typed = catalog_set_inputs(catalogs)
         products = tuple(sorted(inputs))
         product_codes = {
             ref.product_ref.rsplit("/", 1)[-1].split("::", 1)[0]

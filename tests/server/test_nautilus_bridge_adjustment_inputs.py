@@ -440,7 +440,7 @@ def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
         Resolver,
     )
     monkeypatch.setattr(
-        bridge, "_catalog_set_inputs",
+        bridge, "catalog_set_inputs",
         lambda _catalogs: ({PRODUCT: object()}, {}, (), catalogs),
     )
     replay_call = {}
