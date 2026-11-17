@@ -6,3 +6,5 @@
 .tr-replay-market-legend { min-height: 20px; display: flex; align-items: center; gap: 12px; font-size: 13px; }
 .tr-replay-buy { color: #00866a; }
 .tr-replay-sell { color: #d54255; }
+.tr-replay-signal-select { width: min(100%, 23rem); max-width: 100%; }
+.tr-replay-signal-pages { justify-self: end; }

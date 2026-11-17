@@ -2,7 +2,7 @@ import { loadScript } from "../assets.ts";
 import { mountFactorChart } from "./workbench/factor-chart.tsx";
 import { mountPriceChart } from "./workbench/price-chart.tsx";
 import type { MarketBar } from "./market-data.ts";
-export type { PriceMarker } from "./workbench/price-chart.tsx";
+export type { PriceMarker, PriceSignal } from "./workbench/price-chart.tsx";
 export type { MarketBar } from "./market-data.ts";
 export type RangeBand = { id: string; label: string; start: number; end: number };
 export type PriceHandle = ReturnType<typeof mountPriceChart>;
