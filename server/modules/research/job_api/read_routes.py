@@ -1121,7 +1121,7 @@ def get_research_report_chapter(publication_id: str, chapter_id: str):
 @research_bp.get("/api/strategy-families")
 def get_public_strategy_families():
     require_user()
-    from server.services.strategy_family_catalog import (
+    from tools.strategy_contract.family_catalog import (
         list_public_strategy_families,
     )
 

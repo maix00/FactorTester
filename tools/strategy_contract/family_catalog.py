@@ -27,6 +27,7 @@ PUBLIC_STRATEGY_FAMILIES = (
             "split_count", "group_index", "screen_rule", "screen_lower", "screen_upper",
             "position_policy", "rebalance_trigger", "allocation_policy",
             "sizing_transform", "volatility_lookback", "volatility_warmup",
+            "quantity_rounding_policy",
         ),
     },
 )

@@ -1,4 +1,4 @@
-from server.services.strategy_family_catalog import (
+from tools.strategy_contract.family_catalog import (
     list_public_strategy_families, strategy_family,
 )
 
@@ -11,6 +11,7 @@ def test_public_strategy_families_are_owned_by_tradresearch():
         "split_count", "group_index", "screen_rule", "screen_lower", "screen_upper",
         "position_policy", "rebalance_trigger", "allocation_policy",
         "sizing_transform", "volatility_lookback", "volatility_warmup",
+        "quantity_rounding_policy",
     ]
     assert strategy_family("threshold")["parameters"] == [
         "threshold_mode", "entry_threshold", "exit_threshold",
@@ -19,9 +20,8 @@ def test_public_strategy_families_are_owned_by_tradresearch():
     ]
 
 
-def test_nautilus_catalog_is_compatibility_shim():
-    from server.services.nautilus_bridge.strategy_family_catalog import (
-        list_public_strategy_families as shim,
-    )
+def test_catalog_has_one_import_path():
+    from importlib.util import find_spec
 
-    assert shim() == list_public_strategy_families()
+    assert find_spec("server.services.strategy_family_catalog") is None
+    assert find_spec("server.services.nautilus_bridge.strategy_family_catalog") is None
