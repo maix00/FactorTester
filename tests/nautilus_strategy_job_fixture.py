@@ -172,8 +172,13 @@ def use_routed_test_catalogs(job_spec, plan, directories, monkeypatch):
         json.loads((ref.catalog_dir / "factor_tester_catalog_receipt.json").read_text())
         for ref in catalogs.refs
     )) * 2
+    from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
+
+    requests = catalog_staging_requests(job_spec["run_spec"])
+    plan["catalog_staging"] = requests
     plan["max_input_bars"] = count
     if "resolved" in plan:
+        plan["resolved"]["catalog_staging"] = requests
         plan["resolved"]["max_input_bars"] = count
     from server.services.nautilus_bridge import catalog_staging
 

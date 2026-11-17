@@ -2167,6 +2167,12 @@ def test_nautilus_retry_after_cancellation_waits_for_approval_and_dispatches(
     assert client.post(approval_url, base_url=server_url).status_code == 409
     message = outbox.get(identity).message
 
+    from server.services.nautilus_bridge import catalog_plan
+
+    def unexpected_replan(_run_spec):
+        pytest.fail("retry must reuse the frozen catalog staging requests")
+
+    monkeypatch.setattr(catalog_plan, "catalog_staging_requests", unexpected_replan)
     result = DispatchWorker(repository).execute(message, NautilusJobExecutor())
     assert result["status"] == "succeeded"
     completed = repository.require(retried.job_id, owner="alice")

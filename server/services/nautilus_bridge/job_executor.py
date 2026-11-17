@@ -145,7 +145,9 @@ class _StrategyRunner:
             )
 
             check_cancelled()
-            plan["catalog_staging"] = catalog_staging_requests(run_spec)
+            if plan.get("catalog_staging") is None:
+                # Early native plans stored the scopes only in the RunSpec.
+                plan["catalog_staging"] = catalog_staging_requests(run_spec)
             if not plan["catalog_staging"]:
                 raise ValueError("native backtest requires frozen signal and execution product scopes")
             node_budget = configured_catalog_bar_budget()
