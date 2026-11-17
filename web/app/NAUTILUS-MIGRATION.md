@@ -19,7 +19,9 @@
 2. `nautilus_bridge/venues.py:freeze_native_venues` 可将旧草稿映射到逐 Venue 的原生值。新冻结配置只保存逐 Venue 的有效容量、手续费和路由；已有冻结 Job 无需重写。
 3. `nautilus_bridge/run_spec.py:freeze_execution_contract` 仍含这些输入映射；不能先删前端必需输入而让提交断链。
 4. `catalog_staging.py` 从来源 point_value 生成 Instrument multiplier；产品元数据 API 目前没有复用该转换结果的完整 Instrument 投影。前端禁止自行另写字段映射器。
-5. 因子结果行情请求仍沿用已有 factor-series 纯模型的配置适配；尚需直接绑定冻结数据源与原生运行区间。不得把当前来源行情当作历史冻结数据。
+5. Nautilus 回放图从该 Job 保留的行情和因子序列生成物读取，行情摘要须与冻结市场输入一致。
+   旧回测只有保留的因子序列时，React 直接绘制该序列。独立因子求值页面仍可按自身配置查询行情。
+   隔离浏览器已验证旧回测图可切换 T/TL 并绘制保留序列；真实历史 Job 的附件读回另行验收。
 
 ## 后续实现顺序
 
