@@ -218,6 +218,8 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
         start_time=max(0, int(receipt["first_available_ns"]) - 1),
         end_time=int(receipt["last_available_ns"]) + 1,
     ) for folder, _catalog, receipt, _instrument in rows]
+    from .settlement import verify_catalog_settlement_events
+
     settlement_count = 0
     settlement_rows = []
     scheduled_settlements: set[str] = set()
@@ -232,6 +234,7 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
             raise ValueError(f"{instrument_id} has no frozen official settlement input")
         if instrument_id in scheduled_settlements:
             raise ValueError(f"multiple settlement streams for {instrument_id}")
+        verify_catalog_settlement_events(folder, _catalog, receipt, records)
         scheduled_settlements.add(instrument_id)
         start = max(0, int(records[0]["event_ns"]) - 1)
         end = int(records[-1]["event_ns"]) + 1

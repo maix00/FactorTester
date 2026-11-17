@@ -279,3 +279,41 @@ def test_official_settlement_cannot_precede_real_last_minute_bar(tmp_path, produ
 
     assert not target.exists()
     assert not list(tmp_path.iterdir())
+
+
+def test_replay_checks_native_settlement_price_even_with_matching_file_digest(tmp_path):
+    import json
+
+    require_nautilus()
+    from nautilus_trader.model import InstrumentClose, InstrumentCloseType, InstrumentId, Price
+    from nautilus_trader.persistence import ParquetDataCatalog
+    from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
+
+    minute_path, official, options, expected_price = real_settlement_catalog_input("T", "2403")
+    target = tmp_path / "catalog"
+    receipt = stage_contract_minute_catalog(
+        minute_path, target, settlement_input=official, **options,
+    )
+    receipt_path = target / "factor_tester_catalog_receipt.json"
+    payload = json.loads(receipt_path.read_text())
+    entry, = (item for item in payload["catalog_files"] if item["type_name"] == "InstrumentClose")
+    (target / entry["path"]).unlink()
+    timestamp = receipt.settlement_records[0]["event_ns"]
+    catalog = ParquetDataCatalog(str(target))
+    path = catalog.write_instrument_closes([InstrumentClose(
+        InstrumentId.from_str(receipt.instrument_id),
+        Price.from_str(f"{expected_price + Decimal('0.005'):.3f}"),
+        InstrumentCloseType.DAILY_SETTLEMENT, timestamp, timestamp,
+    )])
+    replacement = target / path
+    entry.update(
+        path=replacement.relative_to(target).as_posix(),
+        bytes=replacement.stat().st_size,
+        sha256=hashlib.sha256(replacement.read_bytes()).hexdigest(),
+    )
+    receipt_path.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="native settlement events differ from the frozen receipt"):
+        run_small_catalog_replay(
+            (ReplayInput(target, options["contract_uid"]),), tmp_path / "replay",
+            max_input_bars=300, daily_settlement_instrument_ids=(receipt.instrument_id,),
+        )

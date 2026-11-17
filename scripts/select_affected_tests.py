@@ -260,7 +260,13 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_catalog_replay.py",
         "tests/server/test_nautilus_bridge_dmtm.py",
     ),
+    "server/services/nautilus_bridge/replay/settlement.py": (
+        "tests/server/test_nautilus_bridge_dmtm.py",
+        "tests/server/test_nautilus_settlement_pins.py",
+        "tests/server/test_native_worker_acceptance_fixture.py",
+    ),
     "server/services/nautilus_bridge/replay/catalog_replay.py": (
+        "tests/server/test_nautilus_bridge_dmtm.py",
         "tests/server/test_catalog_streaming_limits.py",
         "tests/server/test_nautilus_catalog_replay.py",
         "tests/server/test_nautilus_bridge_reports.py",

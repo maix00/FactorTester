@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
+from pathlib import Path
 import re
 from typing import Any
 
@@ -101,3 +103,38 @@ def resolve_settlement_instruments(
         if records[-1]["event_ns"] > run_end_ns:
             raise UnsupportedExecutionConfig(_FIELD, f"settlement event is after the frozen run for {instrument_id}")
     return SettlementReplay(eligibility, tuple(sorted(key for key, enabled in decisions.items() if enabled)))
+
+
+def verify_catalog_settlement_events(
+    folder: Path, catalog: Any, receipt: dict, records: tuple[dict[str, str | int], ...],
+) -> None:
+    """Match the hash-verified native close files to the official price and clock rows."""
+    import pyarrow.parquet as pq
+    from nautilus_trader.model import InstrumentCloseType, NautilusDataType
+
+    instrument_id = receipt["instrument_id"]
+    files = [
+        folder / item["path"]
+        for item in receipt["catalog_files"]
+        if item["type_name"] == "InstrumentClose"
+    ]
+    message = f"native settlement events differ from the frozen receipt for {instrument_id}"
+    # Bound the native query by the expected daily event count before decoding.
+    count = 0
+    for path in files:
+        count += pq.read_metadata(path).num_rows
+        if count > len(records):
+            raise ValueError(message)
+    if count != len(records):
+        raise ValueError(message)
+
+    events = catalog.query(NautilusDataType.InstrumentClose, files=[str(path) for path in files])
+    if len(events) != len(records):
+        raise ValueError(message)
+    for event, record in zip(events, records, strict=True):
+        if (str(event.instrument_id) != instrument_id
+                or event.close_type != InstrumentCloseType.DAILY_SETTLEMENT
+                or event.ts_init != record["event_ns"]
+                or event.ts_event != record["event_ns"]
+                or event.close_price.as_decimal() != Decimal(record["settlement_price"])):
+            raise ValueError(message)
