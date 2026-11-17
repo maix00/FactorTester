@@ -24,19 +24,23 @@ _TEST_OUTPUTS = {
     "ic": {**FACTOR_EVALUATION_OUTPUT_DEFINITIONS, **IC_OUTPUT_DEFINITIONS},
     "backtest": native_backtest_definitions(),
 }
+_REGISTERED_OUTPUTS: dict[str, dict[str, Any]] = {}
+for _analysis, _analysis_outputs in _TEST_OUTPUTS.items():
+    for _name, _definition in _analysis_outputs.items():
+        _previous = _REGISTERED_OUTPUTS.get(_name)
+        _owners = _previous["analyses"] if _previous else []
+        _REGISTERED_OUTPUTS[_name] = {
+            **_definition,
+            "analyses": [*_owners, _analysis],
+        }
+
+# Read-only catalog for saved Job declarations, artifact discovery and labels.
 OUTPUT_DEFINITIONS = {
     **HISTORICAL_BACKTEST_OUTPUTS,
     **BACKTEST_TABLE_DEFINITIONS,
     **HISTORICAL_FACTOR_OUTPUTS,
+    **_REGISTERED_OUTPUTS,
 }
-for _analysis, _analysis_outputs in _TEST_OUTPUTS.items():
-    for _name, _definition in _analysis_outputs.items():
-        _registered = OUTPUT_DEFINITIONS.get(_name)
-        _owners = _registered["analyses"] if _registered else []
-        OUTPUT_DEFINITIONS[_name] = {
-            **_definition,
-            "analyses": [*_owners, _analysis],
-        }
 
 _ALIASES = {
     "equity": "equity_curve", "equity_curve_report": "equity_curve",
@@ -296,22 +300,14 @@ def output_requests_for_artifacts(artifacts: Iterable[str]) -> list[str]:
     return recovered
 
 
-def source_artifacts_for(requests: Iterable[str]) -> set[str]:
-    return {
-        str(source)
-        for name in requests
-        for source in OUTPUT_DEFINITIONS.get(str(name), {}).get("requires") or ()
-    }
-
-
 def result_retention_mode_for(
     requests: Iterable[str], *, requested: str = "summary",
 ) -> str:
-    """Return the minimum engine retention required by declared outputs."""
+    """Return the minimum engine retention required by registered outputs."""
     if str(requested or "summary") == "full":
         return "full"
     normalized = normalize_output_requests(list(requests))
     return "full" if any(
-        OUTPUT_DEFINITIONS[name].get("result_retention_mode") == "full"
+        _REGISTERED_OUTPUTS.get(name, {}).get("result_retention_mode") == "full"
         for name in normalized
     ) else "summary"

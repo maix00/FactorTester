@@ -10,7 +10,6 @@ from server.jobs.report_outputs import (
     output_requests_for_analysis,
     output_requests_for_artifacts,
     result_retention_mode_for,
-    source_artifacts_for,
     validate_output_requests,
     validate_test_output_requests,
 )
@@ -39,17 +38,7 @@ def test_output_capabilities_and_aliases_are_declared() -> None:
         "ic_statistics_csv", "ic_statistics_data", "ic_statistics_receipt",
     ]
     assert capabilities["backtest_orders"]["artifacts"] == ["orders.csv", "orders.csv.gz"]
-    assert source_artifacts_for(["fee_detail", "margin_detail"]) == {
-        "result", "order_audit", "group_execution",
-    }
-    assert source_artifacts_for(["cash_detail"]) == {"group_execution", "order_audit"}
     assert {"group_research_detail", "equity_curve", "order_detail", "turnover_detail"}.isdisjoint(names)
-    assert source_artifacts_for(["group_research_detail"]) == {
-        "strategy_analysis_source",
-    }
-    assert result_retention_mode_for(["group_research_detail"]) == "summary"
-    assert result_retention_mode_for(["fee_detail"]) == "summary"
-    assert result_retention_mode_for(["fee_detail"], requested="full") == "full"
     declarations = output_declarations(["equity", "fees"])
     assert [(item["presentation"], item["viewer"]) for item in declarations] == [
         ("chart", "equity_curve"), ("table", "data_table"),
@@ -66,13 +55,20 @@ def test_output_capabilities_and_aliases_are_declared() -> None:
 
 
 def test_retired_backtest_requests_still_describe_frozen_artifacts() -> None:
-    historical = ["equity_curve", "order_detail", "turnover_detail"]
+    historical = ["equity_curve", "order_detail", "turnover_detail", "margin_detail"]
     assert normalize_output_requests(historical) == historical
     declarations = output_declarations(historical)
     assert all(not item["before_run"] and not item["after_run"] for item in declarations)
     assert [item["canonical_artifact"] for item in declarations] == [
-        "equity_curve_data", "order_detail_data", "turnover_detail_data",
+        "equity_curve_data", "order_detail_data", "turnover_detail_data", "margin_detail_data",
     ]
+    margin = declarations[-1]
+    assert {item["name"] for item in margin["required_sources"]} == {
+        "result", "group_execution",
+    }
+    assert margin["result_retention_mode"] == "full"
+    assert result_retention_mode_for(["margin_detail"]) == "summary"
+    assert result_retention_mode_for(["margin_detail"], requested="full") == "full"
 
 
 def test_every_test_page_output_picker_has_compatible_candidates() -> None:

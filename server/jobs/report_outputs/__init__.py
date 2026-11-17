@@ -10,7 +10,6 @@ from .definitions import (
     output_requests_for_analysis,
     output_requests_for_artifacts,
     result_retention_mode_for,
-    source_artifacts_for,
     validate_output_requests,
     validate_test_output_requests,
 )
@@ -20,7 +19,7 @@ __all__ = [
     "GeneratedReport", "ReportBundle", "bundle_reports", "OUTPUT_DEFINITIONS",
     "artifact_description",
     "build_report_artifacts", "normalize_output_requests",
-    "output_capabilities", "output_declarations", "source_artifacts_for",
+    "output_capabilities", "output_declarations",
     "output_requests_for_analysis",
     "output_requests_for_artifacts",
     "result_retention_mode_for",
