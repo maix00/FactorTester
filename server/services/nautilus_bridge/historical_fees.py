@@ -36,7 +36,7 @@ FEE_FIELDS = (
 )
 
 
-def _event_ns(value: str, timezone: str) -> int:
+def _event_ns(value: str | pd.Timestamp, timezone: str) -> int:
     at = pd.Timestamp(value)
     if pd.isna(at):
         raise ValueError("fee rule has no effective timestamp")
@@ -108,16 +108,6 @@ def freeze_fee_schedule(timeline: Iterable[FrozenTradingFields]) -> tuple[FeeRul
     return tuple(result)
 
 
-def _instrument_product_code(instrument: str) -> str | None:
-    """Limit candidate notices; unknown identities conservatively scan all."""
-    import re
-
-    parts = instrument.split("|")
-    name = parts[2] if len(parts) == 4 and parts[1] == "F" else parts[0]
-    match = re.match(r"[A-Za-z]+", name)
-    return match.group(0).upper() if match else None
-
-
 def freeze_fee_schedule_from_history(
     *, source: TradingFieldSource, instrument: str,
     events: Iterable[TradingFieldEvent], provider: FieldHistoryProvider,
@@ -129,17 +119,10 @@ def freeze_fee_schedule_from_history(
     there is no market bar at that instant. A day-only change still fails
     closed in ``freeze_fee_schedule`` until a session boundary is supplied.
     """
-    frame = provider.frame
-    candidate_rows = frame[frame["field_name"].isin(MARKET_RULE_FIELDS)]
-    product = _instrument_product_code(instrument)
-    if product is not None:
-        candidate_rows = candidate_rows[
-            candidate_rows["instrument"].astype(str).str.upper().isin((product, "*"))
-        ]
-    boundaries = sorted({
-        _event_ns(str(value), source.timezone)
-        for value in candidate_rows["effective_timestamp"].dropna()
-    })
+    boundaries = tuple(
+        _event_ns(value, source.timezone)
+        for value in provider.effective_timestamps(instrument, MARKET_RULE_FIELDS)
+    )
 
     def sparse_events():
         previous_ns = None

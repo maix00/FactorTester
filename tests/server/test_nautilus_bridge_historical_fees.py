@@ -189,6 +189,21 @@ def test_sparse_fee_freeze_inserts_exact_rule_event_between_bars():
     ).value
 
 
+def test_fee_boundaries_include_exchange_defaults_only_for_the_instrument_exchange():
+    provider = FieldHistoryProvider.from_records([
+        {
+            "provider": f"{exchange}:exchange-notice", "source_key": f"exchange/{exchange}/fee",
+            "instrument": "*", "instrument_type": "future", "exchange": exchange,
+            "scope_type": "exchange_default", "field_name": "CloseTodayRatioByVolume",
+            "effective_trading_day": "2025-01-03", "effective_timestamp": timestamp, "value": 2,
+        }
+        for exchange, timestamp in (("SHFE", "2025-01-02 21:00"), ("DCE", "2025-01-02 22:00"))
+    ])
+    assert provider.effective_timestamps("AU2506.SHFE", ("CloseTodayRatioByVolume",)) == (
+        pd.Timestamp("2025-01-02 21:00"),
+    )
+
+
 def test_sparse_fee_freeze_queries_boundaries_not_every_minute(monkeypatch):
     provider = _provider()
     resolve = provider.resolve_at

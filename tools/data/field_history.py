@@ -302,6 +302,31 @@ class FieldHistoryProvider:
     def from_records(cls, records: Iterable[Mapping[str, Any]]) -> "FieldHistoryProvider":
         return cls(pd.DataFrame(list(records)))
 
+    def effective_timestamps(
+        self, instrument: Any, fields: Iterable[str], *,
+        instrument_type: str | None = "future",
+    ) -> tuple[pd.Timestamp, ...]:
+        """Return candidate exact boundaries from the same scope as point lookups.
+
+        Product-level identities can roll between contracts, so retain candidate
+        dates across all of their contracts and resolve eligibility at each event.
+        """
+        identity = _resolve_field_instrument_identity(instrument, instrument_type=instrument_type)
+        boundaries: set[pd.Timestamp] = set()
+        for name in fields:
+            try:
+                subset = self._subset(
+                    identity.product_code, name, identity.instrument_type, exchange=identity.exchange,
+                )
+            except MissingHistoricalField:
+                # Point lookups validate that a required field has an eligible value.
+                continue
+            exact = cast(pd.DataFrame, subset[_series(subset, "effective_timestamp").notna()])
+            if identity.contract_code:
+                exact = _filter_contract_scope(exact, identity.contract_code)
+            boundaries.update(_series(exact, "effective_timestamp"))
+        return tuple(sorted(boundaries))
+
     def resolve_by_trading_day(
         self,
         instrument: Any,
