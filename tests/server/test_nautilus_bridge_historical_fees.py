@@ -11,7 +11,6 @@ from server.services.nautilus_bridge.historical_fees import (
     FeeRuleAt,
     freeze_fee_schedule,
     freeze_fee_schedule_from_history,
-    make_nautilus_fee_model,
 )
 from server.services.nautilus_bridge.trading_fields import (
     TradingFieldEvent,
@@ -31,6 +30,7 @@ from tests.server.test_nautilus_bridge_trading_fields import (
     _provider,
     _rules,
 )
+from tests.nautilus_fee_reference import make_reference_fee_model, reference_commission
 from tools.data.field_history import FieldHistoryProvider
 
 
@@ -47,10 +47,10 @@ def test_fee_rule_uses_multiplier_for_notional_and_lot_component():
          (Decimal(0), Decimal(3)),
          (Decimal(0), Decimal(5))),
     )
-    assert rule.commission("open", Decimal(2), Decimal(100)) == Decimal(24)
-    assert rule.commission("close_today", Decimal(2), Decimal(100)) == Decimal(10)
+    assert reference_commission(rule, "open", Decimal(2), Decimal(100)) == Decimal(24)
+    assert reference_commission(rule, "close_today", Decimal(2), Decimal(100)) == Decimal(10)
     with pytest.raises(ValueError, match="unknown fill action"):
-        rule.commission("buy", Decimal(1), Decimal(100))  # type: ignore[arg-type]
+        reference_commission(rule, "buy", Decimal(1), Decimal(100))  # type: ignore[arg-type]
 
 
 def test_nautilus_fee_model_uses_actual_fill_clock_across_rule_boundary():
@@ -66,7 +66,7 @@ def test_nautilus_fee_model_uses_actual_fill_clock_across_rule_boundary():
             return self.delegate.timestamp_ns()
 
     clock = ClockRef()
-    fee = make_nautilus_fee_model(
+    fee = make_reference_fee_model(
         (_rule(first_ns, "3"), _rule(first_ns + 60_000_000_000, "7")),
         clock=clock, currency="CNY",
     )
@@ -121,7 +121,7 @@ def test_nautilus_fee_model_rejects_missing_prior_rule():
         def timestamp_ns(self):
             return 10
 
-    fee = make_nautilus_fee_model(
+    fee = make_reference_fee_model(
         (_rule(11, "3"),), clock=Clock(), currency="CNY",
     )
     from nautilus_trader.model import Price, Quantity
@@ -145,7 +145,7 @@ def test_nautilus_fee_model_splits_fifo_close_by_trading_day_bucket():
             (zero, (Decimal(0), Decimal(2)), (Decimal(0), Decimal(5))),
         ),
     )
-    fee = make_nautilus_fee_model(schedule, clock=Clock(), currency="CNY")
+    fee = make_reference_fee_model(schedule, clock=Clock(), currency="CNY")
     from nautilus_trader.model import Price, Quantity
 
     commission = fee.get_commission_with_position_context(

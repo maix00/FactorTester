@@ -1,22 +1,13 @@
-"""Fill-time Chinese futures commissions using NautilusTrader's FeeModel API.
-
-TradeResearch owns the frozen exchange-rule history. NautilusTrader remains the
-execution and accounting authority: this model supplies only the commission
-for the actual fill. The caller must classify each fill as opening, closing,
-or closing today's position from its order/position ledger. An ambiguous fill
-is rejected rather than charged at an arbitrary rate.
-"""
+"""Freeze point-in-time commission inputs for Nautilus's native fill model."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-from bisect import bisect_right
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from itertools import pairwise
-from typing import Any, Literal
+from typing import Any
 
 import pandas as pd
 
@@ -29,7 +20,6 @@ from server.services.nautilus_bridge.trading_fields import (
 )
 from tools.data.field_history import FieldHistoryProvider
 
-FeeAction = Literal["open", "close", "close_today"]
 FEE_FIELDS = (
     "OpenRatioByMoney", "OpenRatioByVolume",
     "CloseRatioByMoney", "CloseRatioByVolume",
@@ -52,12 +42,6 @@ class FeeRuleAt:
     multiplier: Decimal
     rates: tuple[tuple[Decimal, Decimal], tuple[Decimal, Decimal],
                  tuple[Decimal, Decimal]]
-
-    def commission(self, action: FeeAction, quantity: Decimal, price: Decimal) -> Decimal:
-        if action not in {"open", "close", "close_today"}:
-            raise ValueError(f"unknown fill action {action!r}")
-        by_money, by_volume = self.rates[("open", "close", "close_today").index(action)]
-        return price * quantity * self.multiplier * by_money + quantity * by_volume
 
 
 def native_fee_schedule_payload(
@@ -249,56 +233,3 @@ def freeze_fee_schedule_from_history(
         source=source, instrument=instrument, events=sparse_events(),
         provider=provider, rules=rules, fields=fields,
     ))
-
-
-def make_nautilus_fee_model(
-    schedule: tuple[FeeRuleAt, ...], *,
-    clock: object,
-    currency: str,
-):
-    """Use the pinned NautilusTrader extension point at the actual fill time.
-
-    NautilusTrader supplies the pre-fill FIFO inventory allocation. Carried inventory is closed
-    first; fees are then split across open, close-today and close-yesterday quantities at the
-    historical rate effective at the fill timestamp. The adapter does not infer offsets from
-    buy/sell direction alone.
-    """
-    from nautilus_trader.execution import FeeModel
-    from nautilus_trader.model import Money
-
-    if not schedule or any(a.effective_ns >= b.effective_ns
-                           for a, b in pairwise(schedule)):
-        raise ValueError("invalid effective-dated fee schedule")
-    if not currency:
-        raise ValueError("commission currency is required")
-    boundaries = tuple(rule.effective_ns for rule in schedule)
-
-    class HistoricalFeeModel(FeeModel):
-        def _rule_at_fill(self):
-            now_ns = int(clock.timestamp_ns())
-            offset = bisect_right(boundaries, now_ns) - 1
-            if offset < 0:
-                raise ValueError("no historical fee rule effective at fill time")
-            return schedule[offset]
-
-        def get_commission(self, order, fill_quantity, fill_px, instrument):
-            rule = self._rule_at_fill()
-            amount = rule.commission(
-                "open", Decimal(str(fill_quantity)), Decimal(str(fill_px)),
-            )
-            return Money.from_str(f"{amount} {currency}")
-
-        def get_commission_with_position_context(
-            self, order, fill_quantity, fill_px, instrument, underlying_px,
-            open_qty, close_today_qty, close_yesterday_qty,
-        ):
-            rule = self._rule_at_fill()
-            price = Decimal(str(fill_px))
-            amount = (
-                rule.commission("open", Decimal(str(open_qty)), price)
-                + rule.commission("close_today", Decimal(str(close_today_qty)), price)
-                + rule.commission("close", Decimal(str(close_yesterday_qty)), price)
-            )
-            return Money.from_str(f"{amount} {currency}")
-
-    return HistoricalFeeModel()
