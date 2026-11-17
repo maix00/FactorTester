@@ -140,8 +140,13 @@ class _StrategyRunner:
             plan["catalog_staging"] = catalog_staging_requests(run_spec)
             if not plan["catalog_staging"]:
                 raise ValueError("native backtest requires frozen signal and execution product scopes")
-            if plan.get("max_input_bars") is None:
-                plan["max_input_bars"] = configured_catalog_bar_budget()
+            node_budget = configured_catalog_bar_budget()
+            frozen_budget = plan.get("max_input_bars")
+            if frozen_budget is not None:
+                if type(frozen_budget) is not int or frozen_budget < 1:
+                    raise ValueError("frozen Bar input budget must be a positive integer")
+                node_budget = min(node_budget, frozen_budget)
+            plan["max_input_bars"] = node_budget
             if bound_sources:
                 frequencies = {
                     item["runtime_adapter"]["frequency"].upper() for item in binding["inputs"]

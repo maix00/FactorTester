@@ -120,7 +120,12 @@ def test_real_strategy_replay_runs_through_dispatch_worker(tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize("bound", [False, True])
-def test_formal_job_stages_frozen_products_instead_of_prebuilt_catalog(tmp_path, monkeypatch, bound):
+@pytest.mark.parametrize(("frozen_budget", "effective_budget"), [
+    (None, 128), (64, 64), (256, 128), (True, None), (0, None),
+])
+def test_formal_job_stages_frozen_products_instead_of_prebuilt_catalog(
+    tmp_path, monkeypatch, bound, frozen_budget, effective_budget,
+):
     from server.services.nautilus_bridge.job_executor import _StrategyRunner
 
     product = "Product/Futures/ContinuousSeries/_products/T.CFE::primary_raw"
@@ -143,11 +148,13 @@ def test_formal_job_stages_frozen_products_instead_of_prebuilt_catalog(tmp_path,
         job_spec={"execution_binding": binding, "run_spec": run_spec},
         execution_plan={"resolved": {
             "catalog_inputs": {"T": {"catalog_dir": "/outside/catalog-root"}},
+            "max_input_bars": frozen_budget,
             "catalog_staging": [{"role": "execution", "paths": ["/obsolete"]}],
             "source_adapter": {"member_key": "stale-member", "frequency": "DAY1"},
         }},
     )
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path))
+    monkeypatch.setenv("TR_MAX_INPUT_BARS", "128")
     captured = []
 
     def replay(*, plan, **kwargs):
@@ -157,13 +164,23 @@ def test_formal_job_stages_frozen_products_instead_of_prebuilt_catalog(tmp_path,
     monkeypatch.setattr(
         "server.services.nautilus_bridge.replay.run_spec.run_strategy_family_run_spec", replay,
     )
-    results = []
+    results, errors = [], []
     _StrategyRunner(record, SimpleNamespace(repository=object()))(
-        {}, SimpleNamespace(emit_result=results.append), None,
+        {}, SimpleNamespace(
+            emit_result=results.append,
+            emit_error=lambda message, **_: errors.append(message),
+        ), None,
     )
+    if effective_budget is None:
+        assert not results and not captured
+        assert len(errors) == 1 and "frozen Bar input budget" in errors[0]
+        return
+    assert not errors
     assert results == [{"bars": 1}]
     plan, = captured
     assert "catalog_inputs" not in plan
+    assert plan["max_input_bars"] == effective_budget
+    assert record.execution_plan["resolved"]["max_input_bars"] == frozen_budget
     if bound:
         assert plan["execution_binding"] == binding
         assert plan["source_adapter"] == {"frequency": "MIN1"}
