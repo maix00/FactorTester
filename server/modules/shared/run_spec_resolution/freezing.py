@@ -221,6 +221,16 @@ def freeze_nautilus_execution_policy(
         report_requested=report_requested,
     )
 
+    schedule = execution["nautilus_contract"]["settings"].get("signal_schedule")
+    if schedule is not None:
+        from server.services.configuration_authoring.signal_schedule import (
+            SAVED_SIGNAL_SCHEDULE_KEYS,
+        )
+
+        settings["signal_schedule"] = dict(schedule)
+        for key in SAVED_SIGNAL_SCHEDULE_KEYS:
+            settings.pop(key, None)
+
     # Presets and their UI knobs are intent, not the effective RunSpec
     # contract. Keep non-policy settings intact for the remaining compilers.
     for key in (

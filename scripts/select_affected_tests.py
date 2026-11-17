@@ -449,6 +449,11 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_bridge_run_spec.py",
         "tests/server/test_research_runspec_field_contract.py",
     ),
+    "server/services/configuration_authoring/signal_schedule.py": (
+        "tests/server/test_nautilus_bridge_run_spec.py",
+        "tests/server/test_nautilus_strategy_runspec.py",
+        "tests/server/test_research_runspec_field_contract.py",
+    ),
     "server/services/configuration_authoring/saved_venue_options.py": (
         "tests/server/test_nautilus_bridge_run_spec.py",
         "tests/server/test_nautilus_preview_routes.py",

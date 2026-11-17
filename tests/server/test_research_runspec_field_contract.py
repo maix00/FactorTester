@@ -367,6 +367,10 @@ def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_ex
                 "settings": {
                     "engine_mode": "custom",
                     "generate_backtest_report": True,
+                    "signal_freq": "20m",
+                    "basepoint": "first",
+                    "end_session_skip": True,
+                    "end_session_gap": "2h",
                     "fee_mode": "per_contract",
                     "fee_per_contract": "2",
                     "fee_currency": "CNY",
@@ -437,6 +441,13 @@ def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_ex
     assert "engine_mode" not in settings
     assert "generate_backtest_report" not in settings
     assert "nautilus_venue" not in settings
+    assert {"signal_freq", "basepoint", "end_session_skip", "end_session_gap"}.isdisjoint(settings)
+    assert settings["signal_schedule"] == {
+        "frequency": "20m", "basepoint": "first", "daily_basepoint": None,
+        "end_session_skip": True, "end_session_gap_ns": 7_200_000_000_000,
+        "scope_anchor": "start",
+    }
+    assert settings["signal_schedule"] == backtest["execution"]["nautilus_contract"]["settings"]["signal_schedule"]
     assert {"fee_mode", "fee_per_contract", "fee_currency", "fee_schedule_ref"}.isdisjoint(settings)
     assert [venue["native_config"]["fee_model"] for venue in settings["venues"]] == [
         {"type": "per_contract", "commission": "2 CNY"},

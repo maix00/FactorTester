@@ -166,13 +166,11 @@ def test_nautilus_alpha_plan_freezes_signal_cadence_from_actual_source_frequency
 
 def test_signal_schedule_is_frozen_and_parsed_for_alpha_calendar_events():
     from server.services.nautilus_bridge.config import parse_frozen_signal_schedule
-    from server.services.nautilus_bridge.run_spec import (
-        _authoring_setting_disposition,
-        _freeze_signal_schedule,
-    )
+    from server.services.configuration_authoring.signal_schedule import freeze_signal_schedule
+    from server.services.nautilus_bridge.run_spec import _authoring_setting_disposition
 
     raw = {"signal_freq": "1d", "basepoint": "last", "end_session_skip": False}
-    frozen = _freeze_signal_schedule(raw)
+    frozen = freeze_signal_schedule(raw)
     assert frozen == {
         "frequency": "1d", "basepoint": "last", "daily_basepoint": None,
         "end_session_skip": False, "scope_anchor": "end",
@@ -185,7 +183,7 @@ def test_signal_schedule_is_frozen_and_parsed_for_alpha_calendar_events():
         "end_session_gap", "3h", raw, source_adapter_available=True,
     )[0] == "not_applicable"
 
-    daily = _freeze_signal_schedule({
+    daily = freeze_signal_schedule({
         "signal_freq": "1d", "daily_basepoint": "15:00:00",
     })
     assert daily == {
@@ -195,7 +193,7 @@ def test_signal_schedule_is_frozen_and_parsed_for_alpha_calendar_events():
     }
     assert parse_frozen_signal_schedule(daily).manifest() == daily
 
-    intraday = _freeze_signal_schedule({
+    intraday = freeze_signal_schedule({
         "signal_freq": "30m", "end_session_skip": True,
         "end_session_gap": "3h",
     })
@@ -211,7 +209,7 @@ def test_signal_schedule_is_frozen_and_parsed_for_alpha_calendar_events():
          "end_session_gap": "3h"}, source_adapter_available=True,
     )[0] == "mapped"
 
-    daily_skip = _freeze_signal_schedule({
+    daily_skip = freeze_signal_schedule({
         "signal_freq": "1d", "end_session_skip": True,
         "end_session_gap": "3h",
     })
@@ -223,11 +221,11 @@ def test_signal_schedule_is_frozen_and_parsed_for_alpha_calendar_events():
     )[0] == "not_applicable"
 
     with pytest.raises(ValueError, match="daily_basepoint"):
-        _freeze_signal_schedule({"signal_freq": "30m", "daily_basepoint": "15:00:00"})
+        freeze_signal_schedule({"signal_freq": "30m", "daily_basepoint": "15:00:00"})
     with pytest.raises(ValueError, match="daily_basepoint"):
-        _freeze_signal_schedule({"signal_freq": "1d", "daily_basepoint": "not-a-clock"})
+        freeze_signal_schedule({"signal_freq": "1d", "daily_basepoint": "not-a-clock"})
     with pytest.raises(ValueError, match="end_session_gap"):
-        _freeze_signal_schedule({
+        freeze_signal_schedule({
             "signal_freq": "30m", "end_session_skip": True,
             "end_session_gap": "0s",
         })
