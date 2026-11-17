@@ -8,7 +8,7 @@ The Worker and source reads use the ordinary execution path.
 from __future__ import annotations
 import argparse
 import base64
-from contextlib import ExitStack
+from contextlib import ExitStack, redirect_stdout
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -220,6 +220,34 @@ class VersionProbe(FactorFamily):
     return job_spec, plan, frozen, ids
 
 
+def _build_strategy_job_isolated(args):
+    """Release the authoring import graph before entering the measured replay."""
+    recipe = {
+        "family_mode": args.family_mode,
+        "complex_match": args.complex_match,
+        "frozen_factors_file": str(args.frozen_factors_file.resolve()) if args.frozen_factors_file else None,
+        "t_tl_window": args.t_tl_window,
+        "factor_mode": args.factor_mode,
+        "trading_start": args.trading_start,
+        "diagnostic_only": args.diagnostic_only,
+    }
+    output = subprocess.check_output(
+        [sys.executable, "-m", "tests.benchmarks.verify_native_celery_job", "--build-frozen-fixture"],
+        input=json.dumps(recipe).encode(),
+        timeout=args.timeout_seconds,
+    )
+    return json.loads(output)
+
+
+def _build_fixture_from_stdin() -> None:
+    fixture_args = argparse.Namespace(**json.load(sys.stdin))
+    if fixture_args.frozen_factors_file is not None:
+        fixture_args.frozen_factors_file = Path(fixture_args.frozen_factors_file)
+    with redirect_stdout(sys.stderr):
+        result = build_strategy_job(fixture_args)
+    json.dump(result, sys.stdout, allow_nan=False)
+
+
 
 def verify_replay_workload(result, *, minimum_bars: int, minimum_orders: int) -> None:
     for field, minimum in (("bars", minimum_bars), ("orders", minimum_orders)):
@@ -363,7 +391,7 @@ def _verify_job(cleanup: ExitStack):
             return json.load(response)
 
     deployment='acceptance-'+uuid.uuid4().hex[:12];database=deployment.replace('-','_')
-    job_spec, plan, frozen, ids = build_strategy_job(args)
+    job_spec, plan, frozen, ids = _build_strategy_job_isolated(args)
     request('PUT','/'+database)
     cleanup.callback(request, "DELETE", "/" + database)
     queue = f'tr.{deployment}'
@@ -527,4 +555,8 @@ def _verify_job(cleanup: ExitStack):
                 connection.default_channel.queue_delete(app.conf.task_default_queue)
 
 
-if __name__=='__main__':main()
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--build-frozen-fixture"]:
+        _build_fixture_from_stdin()
+    else:
+        main()

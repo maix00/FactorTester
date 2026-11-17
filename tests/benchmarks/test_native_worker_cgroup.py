@@ -127,7 +127,7 @@ def test_native_acceptance_drops_its_couch_database_if_dispatch_setup_fails(tmp_
         "--root", str(tmp_path / "run"), "--broker", "amqp://127.0.0.1",
         "--couch-url", "http://127.0.0.1:5984", "--credentials-file", str(credentials),
     ])
-    monkeypatch.setattr(verifier, "build_strategy_job", lambda *_: ({"run_spec": {}}, {}, {}, []))
+    monkeypatch.setattr(verifier, "_build_strategy_job_isolated", lambda *_: ({"run_spec": {}}, {}, {}, []))
     requests = []
 
     def open_couch(request, *, timeout):

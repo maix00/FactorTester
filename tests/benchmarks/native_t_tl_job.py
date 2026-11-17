@@ -5,8 +5,6 @@ from __future__ import annotations
 import os
 from dataclasses import asdict
 
-from sources.registry import installed_bundles
-from tests.nautilus_source_fixture import resolved_contract_minute_source
 from traderesearch_data.bundles import bundle_content_fingerprint
 from traderesearch_data.execution import BarOffer, BarRequirement, BundleInstallation
 
@@ -29,6 +27,9 @@ def isolated_worker_environment() -> dict[str, str]:
 
 
 def source_binding(deployment: str, *, start_ns: int, end_ns: int) -> tuple[dict, dict]:
+    from sources.registry import installed_bundles
+    from tests.nautilus_source_fixture import resolved_contract_minute_source
+
     adapter = resolved_contract_minute_source().adapter
     bundle, = (
         bundle for bundle in installed_bundles()
