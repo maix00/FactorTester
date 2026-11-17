@@ -250,3 +250,32 @@ def test_real_minute_catalog_uses_distinct_daily_settlement_source(tmp_path, pro
             **options,
         )
     assert not invalid.exists()
+
+
+@pytest.mark.parametrize("product,month", [("T", "2403"), ("TL", "2406")])
+def test_official_settlement_cannot_precede_real_last_minute_bar(tmp_path, product, month):
+    from dataclasses import replace
+
+    from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
+
+    minute_path, official, options, _price = real_settlement_catalog_input(product, month)
+    day, = official.trading_days
+    uid = options["contract_uid"]
+    opened, close = official.session_for_day(uid, day)
+    early_close = close.replace(hour=14, minute=59)
+    early_rule = replace(official.rule_for_day(uid, day), close_time=early_close.time())
+    target = tmp_path / "misordered-official-settlement"
+
+    with pytest.raises(ValueError, match="settlement precedes the final source Bar"):
+        stage_contract_minute_catalog(
+            minute_path, target,
+            settlement_input=replace(
+                official,
+                rule_for_day=lambda _uid, _day: early_rule,
+                session_for_day=lambda _uid, _day: (opened, early_close),
+            ),
+            **options,
+        )
+
+    assert not target.exists()
+    assert not list(tmp_path.iterdir())

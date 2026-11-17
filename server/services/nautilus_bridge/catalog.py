@@ -16,6 +16,7 @@ import shutil
 import sys
 import tempfile
 import time
+from bisect import bisect_right
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -289,11 +290,25 @@ def _stage_contract_catalog(
         flush()
         if first is None or last is None:
             raise ValueError("source contains no bars in selected window")
+        sessions = session_summary.sessions()
         if settlement_input is not None:
+            by_day = {session.trading_day: session for session in sessions}
+            ordered_days = sorted(by_day)
             for record in settlement_input.records(
                 contract_uid=contract_uid, instrument_id=str(instrument.id),
                 start_ns=start_ns, end_ns=end_ns,
             ):
+                session = by_day.get(record.trading_day)
+                if session is not None and record.timestamp_ns < session.end_ns:
+                    raise ValueError(
+                        f"{contract_uid}/{record.trading_day}: settlement precedes the final source Bar",
+                    )
+                next_day = bisect_right(ordered_days, record.trading_day)
+                if (next_day < len(ordered_days)
+                        and record.timestamp_ns >= by_day[ordered_days[next_day]].start_ns):
+                    raise ValueError(
+                        f"{contract_uid}/{record.trading_day}: settlement overlaps the next trading session",
+                    )
                 settlement_events.append(to_nautilus_daily_settlement(
                     record, instrument=instrument, instrument_spec=instrument_spec,
                 ))
@@ -335,7 +350,7 @@ def _stage_contract_catalog(
                 "trading_day": item.trading_day.isoformat(),
                 "start_ns": item.start_ns, "end_ns": item.end_ns,
                 "bar_count": item.bar_count,
-            } for item in session_summary.sessions()),
+            } for item in sessions),
             settlement_records=tuple(settlement_records),
             trading_day_closes=tuple(trading_day_closes),
             settlement_input=settlement_input.manifest() if settlement_input else None,

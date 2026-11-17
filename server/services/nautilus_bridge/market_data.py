@@ -455,6 +455,8 @@ def to_nautilus_daily_settlement(record: DailySettlementRecord, *, instrument: o
         raise ValueError("settlement InstrumentId differs from the frozen instrument")
     if record.instrument_id != f"{instrument_spec.instrument_code}.{instrument_spec.venue}":
         raise ValueError("settlement record differs from the frozen instrument specification")
+    if not instrument_spec.activation_ns <= record.timestamp_ns <= instrument_spec.expiration_ns:
+        raise ValueError("settlement is outside the frozen instrument lifecycle")
     formatted = f"{record.settlement_price:.{instrument_spec.price_precision}f}"
     if Decimal(formatted) != record.settlement_price:
         raise ValueError("settlement price exceeds frozen instrument precision")

@@ -431,7 +431,7 @@ ExecutionPlan v2 的部署选择指向 Manager、执行节点和 Bundle；它不
 旧草稿只在提供的因子别名唯一匹配本次冻结因子时转换；Worker 在解析因子与读取行情之前校验角色。
 新计划统一使用 `strategy_families`。早期含有规范角色的单策略计划仍可按原格式回放。
 
-`BacktestEngine.add_venue` 是 Venue 配置能力面；执行语义另列能力映射。当前 RunSpec 的 `execution_timing=next_bar_open` 由 FactorTester Bar 回调适配为 Nautilus `TimeInForce.AT_THE_OPEN`，并有真实引擎合成成交测试；Nautilus `ExecutionEngineConfig.position_cost_basis` 与 `position_cost_basis_by_instrument` 承载全局 FIFO/LIFO/HIFO/加权平均及稀疏 Instrument 例外。DMTM 的默认、适用产品和例外仍冻结在 RunSpec，但官方结算事件注入与账户入账路径未接通，执行器会拒绝启用。能力目录、RunSpec 审查字段和前端都应显示各自状态，不能把“字段已冻结”当成“执行已支持”。契约测试对照固定 submodule 的 Python stub、RunSpec 映射及执行器构造调用；Rust 配置结构里存在、但 Python 执行入口未暴露的字段不自动算作可用能力。其余 Nautilus 配置类型仍须按同一流向逐项盘点。
+`BacktestEngine.add_venue` 是 Venue 配置能力面；执行语义另列能力映射。当前 RunSpec 的 `execution_timing=next_bar_open` 由 FactorTester Bar 回调适配为 Nautilus `TimeInForce.AT_THE_OPEN`，并有真实引擎合成成交测试；Nautilus `ExecutionEngineConfig.position_cost_basis` 与 `position_cost_basis_by_instrument` 承载全局 FIFO/LIFO/HIFO/加权平均及稀疏 Instrument 例外。DMTM 的默认、适用产品和例外冻结在 RunSpec。已绑定官方结算价格与规则快照的 Worker 任务使用原生结算事件完成现金入账及成本重置；Manager 的常规提交仍待接入来源解析。能力目录、RunSpec 审查字段和前端都应显示各自状态，不能把“字段已冻结”当成“执行已支持”。契约测试对照固定 submodule 的 Python stub、RunSpec 映射及执行器构造调用；Rust 配置结构里存在、但 Python 执行入口未暴露的字段不自动算作可用能力。其余 Nautilus 配置类型仍须按同一流向逐项盘点。
 
 现有 `group_test` 表单不能只更换数据源。下表逐一覆盖
 `tools/testers/backtest/modules/*` 中公开的 `FieldDefinition`、
@@ -455,12 +455,12 @@ ExecutionPlan v2 的部署选择指向 Manager、执行节点和 Bundle；它不
 | `margin_mode`, `fixed_margin_ratio`, `collateral_fraction`, `margin_call_mode`, `liquidation_target_buffer`, `margin_custom_product_fields` | NautilusTrader 已有 `MARGIN` 账户、`StandardMarginModel`/`LeveragedMarginModel` 及 `liquidation_enabled/liquidation_trigger_ratio`；优先复用。历史保证金变动和旧缓冲/追缴模式仍须逐事件对照，不能假定参数名称相似即等价。 |
 | `fee_mode`, `transaction_fee_source`, `fixed_fee_rate`, `fee_custom_product_fields`, `slippage_mode`, `slippage_bps` | Venue 的内置 `fee_model/fill_model` 覆盖固定及按手数等模型；自定义 `FeeModel` 有逐笔回调，但回调未直接收到成交时间。Nautilus 的概率滑点/单跳滑点不等于 FactorTester 旧的固定 bps 滑点，当前 RunSpec 不接受未映射的 `slippage_mode/slippage_bps`；需选用或实现与旧语义一致的 FillModel 并冻结参数后才能启用。平今/平昨与随时间变化的费率须冻结有效期规则，并证明模型在成交时选用正确版本；其他历史字段变动用带事件时刻的 Instrument/规则更新验证。缺历史规则不能拿最新值替代。 |
 | `order_type`, `matching_model`, `volume_execution_price_basis`, `liquidity_mode`, `participation_rate` | 订单与合约最小量映射 NautilusTrader；L2/L3 数据、`liquidity_consumption` 和填单模型可限制可见深度。Bar 有模拟分配成交量，`VolumeSensitiveFillModel` 的 Python 绑定却没有近期量状态更新接口；不能据此宣称已实现按当根 Bar 成交量固定百分比参与。无逐笔/盘口量时，要么采用声明过的上一根量预算，要么明确标为未支持。 |
-| `accounting_mode`, `cost_basis_method`, `daily_mark_to_market_enabled`, `use_int_position`, `trading_rule_custom_product_fields`, `force_close_before_expiry`, `rollover_policy`, `rollover_before_expiry` | `cost_basis_method` 已冻结为版本化逐品种政策，并映射 Nautilus `ExecutionEngineConfig.position_cost_basis` / `position_cost_basis_by_instrument`；支持加权平均、FIFO、LIFO、HIFO 默认值及稀疏例外。DMTM 的 Auto/Custom 资格、默认和例外也冻结，但官方结算事件注入、期货变动保证金入账和成本重置尚未连通，`engine_factory` 会拒绝 DMTM 启用的运行；Basic 默认关闭。Nautilus 可处理 `InstrumentClose`，但 FactorTester 仍须从权威数据源提供对应合约、交易日和官方结算价。平今/平昨库存滚动是另一项未完成的持仓/撮合扩展，不能用 DMTM 成本基准替代；未接通时不得宣称该功能已覆盖。 |
+| `accounting_mode`, `cost_basis_method`, `daily_mark_to_market_enabled`, `use_int_position`, `trading_rule_custom_product_fields`, `force_close_before_expiry`, `rollover_policy`, `rollover_before_expiry` | `cost_basis_method` 已冻结为版本化逐品种政策，并映射 Nautilus `ExecutionEngineConfig.position_cost_basis` / `position_cost_basis_by_instrument`；支持加权平均、FIFO、LIFO、HIFO 默认值及稀疏例外。DMTM 的 Auto/Custom 资格、默认和例外也冻结；Basic 默认关闭。Worker 使用权威来源提供的合约、交易日和官方结算价生成的 `InstrumentClose(DailySettlement)`，完成变动保证金入账及持仓成本重置。常规 Manager 提交尚不能自动选择这项来源。 |
 | `custom_product_fields`, `equity_compute_live` | 自定义合约/有效时段字段先归一化进 Instrument 与规则适配器；净值实时写入变成结果投影/保留选项，不改变最终权益。未知覆写字段拒绝。 |
 
 旧草稿中的全局容量、OHLC 分配及受支持的手续费选项，在配置冻结时转换到各 Venue。Job 执行只读取各 Venue 的冻结配置与明确的 FeeModel，历史 RunSpec 的同名全局字段不会覆盖已经冻结的参数。
 
-物理合约 Catalog 可以接收独立的结算价输入。写入前核对结算文件 SHA-256、规则快照引用和所需交易日，逐笔按规则和日历生成 Nautilus `InstrumentClose(DailySettlement)`。只在声明启用的合约上调度该流，并将结算来源哈希及规则引用写进 Catalog 回执。策略 Worker 可消费任务计划预先冻结的物理合约结算输入，校验价格来源哈希、规则引用和交易日。结算流仅进入策略的交易回放。Manager 自动从执行位置绑定的数据源丛解析和冻结这项输入的路径仍待接通。
+物理合约 Catalog 可以接收独立的结算价输入。写入前核对结算文件 SHA-256、规则快照引用和所需交易日，逐笔按规则和日历生成 Nautilus `InstrumentClose(DailySettlement)`。只在声明启用的合约上调度该流，并将结算来源哈希及规则引用写进 Catalog 回执。策略 Worker 可消费任务计划预先冻结的物理合约结算输入，校验价格来源哈希、规则引用和交易日。结算流仅进入策略的交易回放。DAY1 行情中的结算观察值保留在回执中。只有带来源哈希及结算规则引用的官方输入才写成原生结算事件。结算事件必须在合约有效期内，且位于当日已收录 Bar 的末尾到下一交易日首个区间之间。Manager 自动从执行位置绑定的数据源丛解析和冻结这项输入的路径仍待接通。
 
 动态生成的 `fee_custom_product_fields`、`margin_custom_product_fields`、
 `trading_rule_custom_product_fields` 也必须校验。策略 Hook、附加源码和运行时输入
