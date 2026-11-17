@@ -209,6 +209,14 @@ def test_historical_margin_rejects_values_the_native_decimal_cannot_preserve(inv
     }]
 
 
+def test_historical_margin_authoring_preserves_nanoseconds_beyond_json_number_precision():
+    at = 1_735_000_000_000_000_001
+    margins = {"T2506.CFFEX": [[str(at), "0.03", "0.02"]]}
+    contract = _compile(_settings(historical_margin_schedules=margins))
+    assert contract["blockers"] == []
+    assert contract["historical_margin_schedules"] == {"T2506.CFFEX": [(at, "0.03", "0.02")]}
+
+
 def test_missing_inline_fee_table_requires_a_content_ref_and_portable_binding():
     from server.services.nautilus_bridge.historical_fees import fee_schedules_for_venues
 

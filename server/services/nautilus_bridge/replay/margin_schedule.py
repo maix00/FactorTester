@@ -41,8 +41,12 @@ def parse_margin_schedules(payload, venues):
             if (not isinstance(row, (tuple, list)) or len(row) != 3
                     or any(not isinstance(value, str) or len(value) > 64 for value in row[1:])):
                 raise ValueError("historical margin rows require an effective time and exact decimal ratios")
+            timestamp, initial, maintenance = row
+            if (isinstance(timestamp, str) and 0 < len(timestamp) <= 20
+                    and timestamp.isascii() and timestamp.isdecimal()):
+                timestamp = int(timestamp)
             try:
-                parsed.append(NotionalMarginAt(row[0], Decimal(row[1]), Decimal(row[2])))
+                parsed.append(NotionalMarginAt(timestamp, Decimal(initial), Decimal(maintenance)))
             except InvalidOperation as error:
                 raise ValueError("invalid historical margin ratio") from error
         if any(left.effective_ns >= right.effective_ns for left, right in zip(parsed, parsed[1:])):

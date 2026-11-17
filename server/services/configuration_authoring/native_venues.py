@@ -87,8 +87,8 @@ def backtest_editor_contract(*, locale: str) -> dict:
         "type": "object",
         "title": "Historical margin schedules" if english else "历史保证金表",
         "description": (
-            "Rows per contract contain effective Unix nanoseconds, initial margin ratio and maintenance margin ratio."
-            if english else "每个合约的条目依次填写生效时间（Unix 纳秒）、初始保证金比例、维持保证金比例。"
+            "Use strings for the effective Unix nanoseconds, initial margin ratio and maintenance margin ratio in each row."
+            if english else "每行依次用字符串填写生效时间（Unix 纳秒）、初始保证金比例、维持保证金比例。"
         ),
         "additionalProperties": {"type": "array"},
     }
