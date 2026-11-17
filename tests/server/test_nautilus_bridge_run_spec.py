@@ -71,6 +71,29 @@ def _execution_settings(contract: dict) -> dict:
     return contract["settings"]
 
 
+@pytest.mark.parametrize("anchor", ["start", "end"])
+def test_native_signal_schedule_keeps_explicit_intraday_anchor(anchor):
+    schedule = {"frequency": "20m", "basepoint": "last", "scope_anchor": anchor}
+    contract = _compile(_settings(signal_schedule=schedule))
+
+    assert contract["blockers"] == []
+    assert contract["settings"]["signal_schedule"] == {
+        **schedule, "daily_basepoint": None, "end_session_skip": False,
+    }
+    plan = compile_frozen_execution_plan(
+        contract["settings"], feed_kind="bar",
+        adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+    )
+    assert plan.signal_schedule.scope_anchor == anchor
+
+
+def test_invalid_native_signal_schedule_anchor_is_reported():
+    contract = _compile(_settings(signal_schedule={"frequency": "20m", "scope_anchor": "invalid"}))
+
+    assert any("signal_schedule.scope_anchor" in item["reason"] for item in contract["blockers"])
+    assert "signal_schedule" not in contract["settings"]
+
+
 def test_evaluation_split_is_optional_report_metadata_separate_from_execution():
     baseline = _compile()
     contract = _compile(_settings(evaluation_split="2025-04-01"), report_requested=True)

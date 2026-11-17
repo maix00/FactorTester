@@ -91,6 +91,8 @@ def freeze_execution_contract(
     else:
         if signal_schedule is not None:
             target["signal_schedule"] = signal_schedule
+            if "signal_schedule" in settings:
+                mapped("signal_schedule", "策略决策事件使用 Alpha 的交易日历信号计划")
             daily_schedule = (
                 signal_schedule["daily_basepoint"] is not None
                 or _is_daily_signal_frequency(signal_schedule["frequency"])
@@ -794,6 +796,7 @@ def _freeze_signal_schedule(settings: dict[str, Any]) -> dict[str, Any] | None:
         end_session_skip = raw.get("end_session_skip", False)
         end_session_gap = raw.get("end_session_gap", "3h")
         end_session_gap_ns = raw.get("end_session_gap_ns")
+        scope_anchor = raw.get("scope_anchor")
     else:
         calendar_frequency = settings.get("calendar_frequency")
         frequency = (
@@ -816,6 +819,7 @@ def _freeze_signal_schedule(settings: dict[str, Any]) -> dict[str, Any] | None:
         end_session_skip = settings.get("end_session_skip", False)
         end_session_gap = settings.get("end_session_gap", "3h")
         end_session_gap_ns = None
+        scope_anchor = None
 
     frequency = str(frequency or "").strip()
     if not frequency:
@@ -859,8 +863,8 @@ def _freeze_signal_schedule(settings: dict[str, Any]) -> dict[str, Any] | None:
             if daily_basepoint not in (None, "") else None
         ),
         "end_session_skip": end_session_skip,
-        "scope_anchor": "end" if interval >= pd.Timedelta(days=1)
-        and interval % pd.Timedelta(days=1) == pd.Timedelta(0) else "start",
+        "scope_anchor": ("end" if daily_frequency else "start")
+        if scope_anchor is None else scope_anchor,
     }
     if end_session_skip:
         frozen["end_session_gap_ns"] = end_session_gap_ns
