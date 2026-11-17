@@ -647,7 +647,7 @@ def get_test_job(job_id: str):
     generated_output_requests = output_requests_for_artifacts(
         item.get("name", "")
         for item in artifacts
-        if item.get("state") == "active"
+        if item.get("state") == "active" and item.get("role") == "output"
     )
     declaration_requests = list(dict.fromkeys([
         *job.output_requests,

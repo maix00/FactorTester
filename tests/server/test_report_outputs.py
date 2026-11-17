@@ -569,6 +569,14 @@ def test_new_runs_use_the_same_output_registration_as_the_picker() -> None:
         validate_test_output_requests(["ic_series"], ["backtest"])
 
 
+def test_artifact_recovery_matches_declared_names_without_prefix_guesses():
+    assert output_requests_for_artifacts([
+        "result", "nautilus_receipt.json", "ic_statistics_user_notes.json",
+        "order_detail_unrelated.json", "orders.csv.gz", "orders.csv",
+        "fee_detail_data.json", "ic_statistics_data",
+    ]) == ["backtest_orders", "fee_detail", "ic_statistics"]
+
+
 def test_historical_factor_series_retains_its_viewer_contract_only():
     from server.jobs.report_outputs import output_declarations
 

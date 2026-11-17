@@ -2337,3 +2337,29 @@ def test_job_results_declare_only_the_frozen_outputs_for_its_analysis(
     detail = response.get_json()
     assert job.summary()["output_requests"] == detail["output_requests"] == expected
     assert [item["name"] for item in detail["output_declarations"]] == expected
+
+
+
+def test_job_inputs_do_not_create_output_declarations(client):
+    from tests.server.test_server_admission import ISSUER
+
+    repository = JobRepository()
+    job = repository.create(JobRecord(
+        job_id="input-output-names", run_id="run-outputs",
+        owner="alice", owner_issuer=ISSUER, owner_subject="subject",
+        workspace_id="workspace-outputs", kind="ic", status=JobStatus.SUBMITTED,
+        job_spec={"run_spec": {"output_requests": []}},
+    ))
+    repository.record_artifact(
+        job_id=job.job_id, name="ic_statistics_data", artifact_role="input",
+        relative_path="input.json", content_type="application/json",
+        content_hash="a" * 64, size_bytes=8,
+    )
+    repository.record_artifact(
+        job_id=job.job_id, name="ic_series_data", artifact_role="output",
+        relative_path="output.json", content_type="application/json",
+        content_hash="b" * 64, size_bytes=8,
+    )
+    response = client.get(f"/api/jobs/{job.job_id}")
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert [item["name"] for item in response.get_json()["output_declarations"]] == ["ic_series"]
