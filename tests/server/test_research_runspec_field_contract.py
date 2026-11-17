@@ -340,6 +340,8 @@ def test_execution_plan_freezes_and_submits_current_nautilus_contract(client, mo
         owner="alice", run_id=result["run_id"], limit=5,
     )[0]
     assert job.job_spec["run_spec"]["output_requests"] == ["backtest_fills"]
+    assert "output_requests" not in job.job_spec
+    assert result["jobs"][0]["output_requests"] == ["backtest_fills"]
     assert job.job_spec["run_spec"]["configuration"]["analyses"][
         "backtest"]["execution"]["nautilus_contract"]["contract_version"] == (
             NAUTILUS_BRIDGE_CONTRACT_VERSION

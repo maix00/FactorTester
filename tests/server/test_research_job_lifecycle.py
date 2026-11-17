@@ -2305,3 +2305,30 @@ def test_nautilus_retry_cannot_be_claimed_for_replanning_and_failed_plan_is_term
     assert failed.status is JobStatus.FAILED
     assert failed.error["message"] == "injected native retry plan storage failure"
     assert DispatchOutbox(repository.db_path).get((failed.job_id, failed.attempt)) is None
+
+
+@pytest.mark.parametrize(("version", "selection", "expected"), [
+    (10, ["ic_series", "backtest_fills"], ["backtest_fills"]),
+    (10, [], []),
+    (4, [], ["equity_curve"]),
+])
+def test_job_results_declare_only_the_frozen_outputs_for_its_analysis(
+    client, version, selection, expected,
+):
+    from tests.server.test_server_admission import ISSUER
+
+    repository = JobRepository()
+    job = repository.create(JobRecord(
+        job_id="frozen-output-selection", run_id="run-outputs",
+        owner="alice", owner_issuer=ISSUER, owner_subject="subject",
+        workspace_id="workspace-outputs", kind="backtest", status=JobStatus.SUBMITTED,
+        job_spec={
+            "output_requests": ["equity_curve"],
+            "run_spec": {"run_spec_version": version, "output_requests": selection},
+        },
+    ))
+    response = client.get(f"/api/jobs/{job.job_id}")
+    assert response.status_code == 200, response.get_data(as_text=True)
+    detail = response.get_json()
+    assert job.summary()["output_requests"] == detail["output_requests"] == expected
+    assert [item["name"] for item in detail["output_declarations"]] == expected

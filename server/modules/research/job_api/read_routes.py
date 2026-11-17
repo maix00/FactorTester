@@ -401,7 +401,7 @@ def _task_detail(
         "caller": caller,
         "configuration": configuration,
         "product_scope_snapshot": product_scope_snapshot(job.job_spec),
-        "output_requests": list(job.job_spec.get("output_requests") or ()),
+        "output_requests": job.output_requests,
         "generated_output_requests": generated_output_requests,
         "results": {
             "status": job.status.value,
@@ -650,7 +650,7 @@ def get_test_job(job_id: str):
         if item.get("state") == "active"
     )
     declaration_requests = list(dict.fromkeys([
-        *list(job.job_spec.get("output_requests") or ()),
+        *job.output_requests,
         *generated_output_requests,
     ]))
     try:
@@ -683,7 +683,7 @@ def get_test_job(job_id: str):
         "result_summary": job.result_summary,
         "error": job.error,
         "run_spec_hash": job.run_spec_hash,
-        "output_requests": list(job.job_spec.get("output_requests") or ()),
+        "output_requests": job.output_requests,
         "output_declarations": declarations,
         "configuration": (
             _public_value(job.job_spec.get("run_spec", {}).get("configuration"))

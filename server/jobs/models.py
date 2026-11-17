@@ -88,6 +88,24 @@ class JobRecord:
     finished_at: float | None = None
     updated_at: float = 0.0
 
+    @property
+    def output_requests(self) -> list[str]:
+        """Read the active native selection and preserve archived Job projections."""
+        if self.kind == "backtest" and self.job_role == "primary":
+            from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION
+
+            run_spec = self.job_spec.get("run_spec")
+            if isinstance(run_spec, dict) and run_spec.get("run_spec_version") == NAUTILUS_RUN_SPEC_VERSION:
+                requested = run_spec.get("output_requests")
+                if isinstance(requested, list):
+                    from .report_outputs.native_backtest import NATIVE_BACKTEST_OUTPUT_NAMES
+
+                    return list(dict.fromkeys(
+                        name for name in requested
+                        if isinstance(name, str) and name in NATIVE_BACKTEST_OUTPUT_NAMES
+                    ))
+        return list(self.job_spec.get("output_requests") or ())
+
     def summary(self, *, pinned: bool = False) -> dict[str, Any]:
         task_name = ""
         acting_profile_ref = ""
@@ -151,7 +169,7 @@ class JobRecord:
             "attempt": self.attempt,
             "retention_mode": self.retention_mode,
             "port": self.service_port,
-            "output_requests": list(self.job_spec.get("output_requests") or ()),
+            "output_requests": self.output_requests,
             "source_revision": self.source_revision,
             "job_spec_hash": self.job_spec_hash,
             "run_spec_hash": self.run_spec_hash,

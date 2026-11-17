@@ -22,6 +22,7 @@ NATIVE_REPORT_FILES = {
 FACTOR_SERIES = "backtest_factor_series"
 FACTOR_SERIES_FILE = "factor_series.jsonl.gz"
 FACTOR_SERIES_MANIFEST = "factor_series_manifest.json"
+NATIVE_BACKTEST_OUTPUT_NAMES = frozenset(NATIVE_REPORT_FILES) | {FACTOR_SERIES}
 
 
 def native_backtest_definitions():

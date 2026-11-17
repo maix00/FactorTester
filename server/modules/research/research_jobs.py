@@ -1156,7 +1156,7 @@ def submit_research_run():
                     output_requests,
                     requested=retention_mode,
                 ),
-                "output_requests": output_requests,
+                **({"output_requests": output_requests} if kind != "backtest" else {}),
                 "run_spec": run_spec,
                 **({"execution_binding": prepared["execution_binding"]} if prepared.get("execution_binding") else {}),
                 "execution_selection": deepcopy(prepared.get("execution_selection")),
