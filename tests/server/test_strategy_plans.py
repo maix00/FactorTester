@@ -58,7 +58,7 @@ def test_strategy_plan_freezes_native_market_feed_kinds() -> None:
 
 def test_cli_builtin_plan_freezes_the_explicit_signal_reference():
     from server.jobs.planning.nautilus_strategy_families import freeze_strategy_families
-    from tools.cli.core.strategy_spec import StrategySpec
+    from tools.strategy_contract.spec import StrategySpec
 
     signal = "factor:v2:" + "a" * 43
     raw = {

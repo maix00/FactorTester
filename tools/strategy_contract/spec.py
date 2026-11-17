@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
-from tools.strategy_contract.family_catalog import PUBLIC_STRATEGY_FAMILIES
+from .family_catalog import PUBLIC_STRATEGY_FAMILIES
 
 
 @dataclass(frozen=True)

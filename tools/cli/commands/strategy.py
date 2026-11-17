@@ -8,7 +8,7 @@ from typing import Any
 
 import click
 
-from tools.cli.core.strategy_spec import BUILTIN_TEMPLATES, load_spec, template_for
+from tools.strategy_contract.spec import BUILTIN_TEMPLATES, load_spec, template_for
 
 
 @click.group("strategy")

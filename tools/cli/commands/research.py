@@ -22,7 +22,7 @@ from tools.cli.core.run_input_dependencies import (
     option as run_input_option,
 )
 from tools.cli.core.run_submission import build_run_request
-from tools.cli.core.strategy_spec import load_spec
+from tools.strategy_contract.spec import load_spec
 from tools.cli.release.artifact_paths import artifact_destination
 from tools.cli.release.job_cache import job_cache_directory
 from tools.cli.release.profile import load_profile_root

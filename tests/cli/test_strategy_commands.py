@@ -4,7 +4,7 @@ from click.testing import CliRunner
 
 from tools.cli.app import cli
 from tools.cli.commands import workspace_strategy
-from tools.cli.core.strategy_spec import StrategySpec, template_for
+from tools.strategy_contract.spec import StrategySpec, template_for
 from tools.cli.state import CliState
 
 

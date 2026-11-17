@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 from typing import Any, Iterable
 
-from tools.cli.core.strategy_spec import StrategySpec, template_for
+from tools.strategy_contract.spec import StrategySpec, template_for
 
 
 # Stable RunSpec contract for custom Nautilus strategy market subscriptions.
