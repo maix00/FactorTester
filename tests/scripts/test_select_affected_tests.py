@@ -831,7 +831,7 @@ def test_strategy_group_setting_registry_selects_its_contract_test():
     })
     assert mode == "SCOPED"
     assert set(targets) == {
-        "tests/testers/settings/test_surfaces.py",
+        "tests/server/test_configuration_template_authoring.py",
         "tests/testers/settings/test_registry.py",
         "tests/testers/settings/test_field_spec.py",
         "tests/server/test_configuration_editor_schema.py",

@@ -525,7 +525,7 @@ EXACT_PATH_TESTS = {
         "tests/server/test_research_run_sample_use.py",
     ),
     "tools/testers/settings/applications.py": (
-        "tests/testers/settings/test_surfaces.py",
+        "tests/server/test_configuration_template_authoring.py",
         "tests/testers/settings/test_registry.py",
         "tests/testers/settings/test_field_spec.py",
         "tests/server/test_configuration_editor_schema.py",
@@ -535,7 +535,7 @@ EXACT_PATH_TESTS = {
     ),
     "tools/testers/settings/__init__.py": (
         "tests/testers/settings/test_registry.py",
-        "tests/testers/settings/test_surfaces.py",
+        "tests/server/test_configuration_template_authoring.py",
         "tests/testers/settings/test_field_spec.py",
         "tests/server/test_configuration_editor_schema.py",
     ),

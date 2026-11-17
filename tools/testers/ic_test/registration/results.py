@@ -1,4 +1,4 @@
-"""IC result projections and authoring list surface."""
+"""IC result tabs and persisted result projections."""
 
 from __future__ import annotations
 
@@ -8,9 +8,6 @@ from tools.analytics.factor_analysis.ic_result_projection import (
 from tools.testers.settings.contracts import (
     ResultProjectionDefinition,
     ResultTabDefinition,
-    SettingsSurface,
-    SurfaceFlow,
-    TabMountPoint,
 )
 from tools.testers.settings.registry import ApplicationSettings
 
@@ -18,7 +15,6 @@ from tools.testers.settings.registry import ApplicationSettings
 def register_result_contracts(app: ApplicationSettings) -> None:
     _register_result_tabs(app)
     _register_result_projections(app)
-    _register_surfaces(app)
 
 
 def _register_result_tabs(app: ApplicationSettings) -> None:
@@ -61,30 +57,3 @@ def ic_result_projections() -> tuple[ResultProjectionDefinition, ...]:
 def _register_result_projections(app: ApplicationSettings) -> None:
     for projection in ic_result_projections():
         app.register_result_projection(projection)
-
-
-def _register_surfaces(app: ApplicationSettings) -> None:
-    app.register_surface(SettingsSurface(
-        "local", "IC 本地设置", TabMountPoint.LOCAL_SETTINGS,
-        kind="panel", order=10,
-    ))
-    app.register_surface(SettingsSurface(
-        "ic_configs", "配置组设置", TabMountPoint.GROUP_SETTINGS,
-        kind="list", order=20, selection="single",
-        run_mode="select_then_run", editable=True, item_label="配置组",
-        content_adapter="ic_configuration_groups",
-    ))
-    for flow in (
-        SurfaceFlow(
-            "ic_configs", "add_config", "新增配置组", "create", order=0,
-        ),
-        SurfaceFlow(
-            "ic_configs", "edit", "编辑", "edit", order=10,
-            min_selected=1, max_selected=1,
-        ),
-        SurfaceFlow(
-            "ic_configs", "delete", "删除", "delete", order=20,
-            min_selected=1, button_class="btn-outline-danger",
-        ),
-    ):
-        app.register_flow(flow)

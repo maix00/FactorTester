@@ -17,9 +17,7 @@ from .contracts import (
     SettingDefinition,
     SettingModule,
     SettingsSection,
-    SettingsSurface,
     SettingTab,
-    SurfaceFlow,
     TabMountPoint,
 )
 
@@ -34,8 +32,6 @@ class ApplicationSettings:
     result_tabs: dict[str, ResultTabDefinition] = field(default_factory=dict)
     result_projections: dict[str, ResultProjectionDefinition] = field(default_factory=dict)
     run_fields: dict[str, RunFieldDefinition] = field(default_factory=dict)
-    surfaces: dict[str, SettingsSurface] = field(default_factory=dict)
-    flows: list[SurfaceFlow] = field(default_factory=list)
     manifest_extensions: dict[str, dict[str, Any]] = field(default_factory=dict)
     accepted_global_default_keys: tuple[str, ...] = ()
     settings_sections: dict[str, SettingsSection] = field(default_factory=dict)
@@ -185,18 +181,6 @@ class ApplicationSettings:
             raise ValueError(f"duplicate run field: {run_field.key}")
         self.run_fields[run_field.key] = run_field
 
-    def register_surface(self, surface: SettingsSurface) -> None:
-        if surface.key in self.surfaces:
-            raise ValueError(f"duplicate settings surface: {surface.key}")
-        self.surfaces[surface.key] = surface
-
-    def register_flow(self, flow: SurfaceFlow) -> None:
-        if flow.surface not in self.surfaces:
-            raise ValueError(f"flow {flow.key} references unknown surface {flow.surface}")
-        if any(f.surface == flow.surface and f.key == flow.key for f in self.flows):
-            raise ValueError(f"duplicate flow {flow.key} on surface {flow.surface}")
-        self.flows.append(flow)
-
     def register_accepted_global_default_keys(self, *keys: str) -> None:
         ordered = list(self.accepted_global_default_keys)
         for key in keys:
@@ -292,16 +276,7 @@ class ApplicationSettings:
                 run_field.to_dict()
                 for run_field in sorted(run_fields, key=lambda item: item.order)
             ],
-            "surfaces": [
-                surface.to_dict()
-                for surface in sorted(self.surfaces.values(), key=lambda item: item.order)
-            ],
-            "flows": [
-                flow.to_dict()
-                for flow in sorted(self.flows, key=lambda item: (item.surface, item.order, item.key))
-            ],
             "accepted_global_default_keys": list(self.accepted_global_default_keys),
-            "tab_url_template": f"/api/test-authoring/modules/{self.application}/tabs/{{tab_key}}",
         }
         collisions = set(manifest) & set(self.manifest_extensions)
         if collisions:
