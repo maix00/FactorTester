@@ -201,6 +201,15 @@ class TestAuthoringService:
             })
         if path == "/api/test-authoring/configuration-templates":
             from server.services import research_configurations
+            filters = {key: values[0] for key, values in (query or {}).items() if values}
+            if filters.get("view") == "summary":
+                return TestAuthoringResponse({
+                    "success": True,
+                    **research_configurations.list_template_summaries(
+                        owner=owner, page=int(filters.get("page", "1")),
+                        page_size=int(filters.get("page_size", "20")), query=filters.get("q", ""),
+                    ),
+                })
             return TestAuthoringResponse({
                 "success": True,
                 "templates": research_configurations.list_templates(owner=owner),
@@ -454,61 +463,64 @@ class TestAuthoringService:
                 return TestAuthoringResponse({
                     "success": True, "configuration": value,
                 })
+        if any(route.fullmatch(path) for route in (
+            self._SAVE_TEMPLATE_RE, self._LOAD_TEMPLATE_RE, self._TEMPLATE_RE,
+        )):
+            try:
+                return self._write_template(method, path, owner=owner, payload=payload)
+            except research_configurations.ConfigurationRevisionConflict as exc:
+                raise TestAuthoringError(
+                    str(exc), 409, current_revision=exc.current_revision, code=f"{exc.target}_revision_changed",
+                ) from exc
+            except KeyError as exc:
+                raise TestAuthoringError(str(exc.args[0]), 404) from exc
+        raise TestAuthoringError("test authoring route not found", 404)
+
+    def _write_template(
+        self, method: str, path: str, *, owner: str, payload: dict[str, Any],
+    ) -> TestAuthoringResponse:
+        from server.services import research_configurations as configurations
+
+        source_revision = self._optional_revision(payload, "expected_source_revision")
+        template_revision = self._optional_revision(payload, "expected_template_revision")
         if match := self._SAVE_TEMPLATE_RE.fullmatch(path):
             name = str(payload.get("name") or "").strip()
             if not name:
                 raise TestAuthoringError("template name is required")
-            try:
-                value = research_configurations.save_template(
-                    workspace_id=unquote(match.group(1)), owner=owner, name=name,
-                )
-            except KeyError as exc:
-                raise TestAuthoringError(str(exc), 404) from exc
-            return TestAuthoringResponse({
-                "success": True, "template": value,
-            }, 201)
+            value = configurations.save_template(
+                workspace_id=unquote(match.group(1)), owner=owner, name=name,
+                expected_source_revision=source_revision,
+            )
+            return TestAuthoringResponse({"success": True, "template": value}, 201)
         if match := self._LOAD_TEMPLATE_RE.fullmatch(path):
-            revision = self._required_int(payload, "expected_revision")
-            try:
-                value = research_configurations.load_template_into_workspace(
-                    configuration_id=str(payload.get("configuration_id") or ""),
-                    workspace_id=unquote(match.group(1)), owner=owner,
-                    expected_revision=revision,
-                )
-            except research_configurations.ConfigurationRevisionConflict as exc:
-                raise TestAuthoringError(
-                    str(exc), 409, current_revision=exc.current_revision,
-                ) from exc
-            except KeyError as exc:
-                raise TestAuthoringError(str(exc), 404) from exc
-            return TestAuthoringResponse({
-                "success": True, "configuration": value,
-            })
-        if match := self._TEMPLATE_RE.fullmatch(path):
-            configuration_id = unquote(match.group(1))
-            if method == "PUT":
-                workspace_id = str(payload.get("workspace_id") or "").strip()
-                if not workspace_id:
-                    raise TestAuthoringError("workspace_id is required")
-                try:
-                    value = research_configurations.overwrite_template_from_workspace(
-                        configuration_id=configuration_id,
-                        workspace_id=workspace_id, owner=owner,
-                    )
-                except KeyError as exc:
-                    raise TestAuthoringError(str(exc), 404) from exc
-                return TestAuthoringResponse({
-                    "success": True, "template": value,
-                })
-            if method == "DELETE":
-                if not research_configurations.delete_template(
-                    configuration_id=configuration_id, owner=owner,
-                ):
-                    raise TestAuthoringError("template not found", 404)
-                return TestAuthoringResponse({
-                    "success": True, "configuration_id": configuration_id,
-                })
-        raise TestAuthoringError("test authoring route not found", 404)
+            value = configurations.load_template_into_workspace(
+                configuration_id=str(payload.get("configuration_id") or ""),
+                workspace_id=unquote(match.group(1)), owner=owner,
+                expected_revision=self._required_int(payload, "expected_revision"),
+                expected_template_revision=template_revision,
+            )
+            return TestAuthoringResponse({"success": True, "configuration": value})
+
+        match = self._TEMPLATE_RE.fullmatch(path)
+        configuration_id = unquote(match.group(1))
+        if method == "PUT":
+            workspace_id = str(payload.get("workspace_id") or "").strip()
+            if not workspace_id:
+                raise TestAuthoringError("workspace_id is required")
+            value = configurations.overwrite_template_from_workspace(
+                configuration_id=configuration_id, workspace_id=workspace_id, owner=owner,
+                expected_source_revision=source_revision, expected_template_revision=template_revision,
+            )
+            return TestAuthoringResponse({"success": True, "template": value})
+        if not configurations.delete_template(
+            configuration_id=configuration_id, owner=owner, expected_template_revision=template_revision,
+        ):
+            raise TestAuthoringError("template not found", 404)
+        return TestAuthoringResponse({"success": True, "configuration_id": configuration_id})
+
+    @classmethod
+    def _optional_revision(cls, payload: dict[str, Any], key: str) -> int | None:
+        return cls._required_int(payload, key) if key in payload else None
 
     @staticmethod
     def _required_int(payload: dict[str, Any], key: str) -> int:

@@ -63,3 +63,16 @@ def strip_selection(payload):
     payload=deepcopy(payload)
     if isinstance(payload.get('ui'),dict):payload['ui'].pop(_META,None)
     return payload
+
+
+def without_resolution(payload):
+    """Keep the authored execution selection and expire the resolved binding."""
+    metadata = (payload.get("ui") or {}).get(_META)
+    execution = metadata.get("execution") if isinstance(metadata, dict) else None
+    if not isinstance(execution, dict) or not {"resolved", "resolved_ref"}.intersection(execution):
+        return payload
+    result = deepcopy(payload)
+    saved_execution = result["ui"][_META]["execution"]
+    saved_execution.pop("resolved", None)
+    saved_execution.pop("resolved_ref", None)
+    return result

@@ -29,9 +29,10 @@ ROLES = {"workspace", "template"}
 
 
 class ConfigurationRevisionConflict(RuntimeError):
-    def __init__(self, current_revision: int) -> None:
+    def __init__(self, current_revision: int, *, target: str = "workspace") -> None:
         super().__init__(f"configuration revision changed to {current_revision}")
         self.current_revision = current_revision
+        self.target = target
 
 
 def _dumps(value: Any) -> str:
@@ -309,12 +310,22 @@ def update_workspace_configuration(
     return _row_payload(updated) or {}
 
 
+def _require_revision(
+    actual: int, expected: int | None, *, target: str = "workspace",
+) -> None:
+    if expected is not None and actual != expected:
+        raise ConfigurationRevisionConflict(actual, target=target)
+
+
 def save_template(
-    *, workspace_id: str, owner: str, name: str,
+    *, workspace_id: str, owner: str, name: str, expected_source_revision: int | None = None,
 ) -> dict[str, Any]:
+    from server.services.execution_plans import without_resolution
+
     source = load_workspace_configuration(workspace_id=workspace_id, owner=owner)
     if source is None:
         raise KeyError("workspace configuration not found")
+    _require_revision(source["revision"], expected_source_revision)
     configuration_id = uuid.uuid4().hex
     now = time.time()
     with connect_sqlite(Settings.CACHE_DB_PATH) as conn:
@@ -329,7 +340,7 @@ def save_template(
             """,
             (
                 configuration_id, owner, name,
-                SCHEMA_VERSION, _dumps(source["payload"]), source["configuration_id"], now, now,
+                SCHEMA_VERSION, _dumps(without_resolution(source["payload"])), source["configuration_id"], now, now,
             ),
         )
         row = conn.execute(
@@ -350,9 +361,36 @@ def list_templates(*, owner: str) -> list[dict[str, Any]]:
     return [_row_payload(row) or {} for row in rows]
 
 
+def list_template_summaries(
+    *, owner: str, page: int, page_size: int, query: str,
+) -> dict[str, Any]:
+    """Read a bounded owner-scoped page without decoding template payloads."""
+    page_size = max(1, min(page_size, 100))
+    args = [owner, query.strip()[:160]]
+    where = "owner=? AND role='template' AND deleted_at IS NULL AND instr(lower(name), lower(?))>0"
+    with connect_sqlite(Settings.CACHE_DB_PATH) as conn:
+        _ensure_schema(conn)
+        conn.execute("BEGIN")
+        total = conn.execute(f"SELECT count(*) FROM research_configurations WHERE {where}", args).fetchone()[0]
+        page = max(1, min(page, (total + page_size - 1) // page_size))
+        rows = conn.execute(
+            f"""SELECT configuration_id, name, revision, updated_at, schema_version
+            FROM research_configurations WHERE {where}
+            ORDER BY updated_at DESC, configuration_id DESC LIMIT ? OFFSET ?""",
+            [*args, page_size, (page - 1) * page_size],
+        ).fetchall()
+    return {
+        "templates": [dict(row) for row in rows],
+        "page": page, "page_size": page_size, "total": total,
+    }
+
+
 def load_template_into_workspace(
     *, configuration_id: str, workspace_id: str, owner: str, expected_revision: int,
+    expected_template_revision: int | None = None,
 ) -> dict[str, Any]:
+    from server.services.execution_plans import without_resolution
+
     with connect_sqlite(Settings.CACHE_DB_PATH) as conn:
         _ensure_schema(conn)
         row = conn.execute(
@@ -365,21 +403,26 @@ def load_template_into_workspace(
     template = _row_payload(row)
     if template is None:
         raise KeyError("template not found")
+    _require_revision(template["revision"], expected_template_revision, target="template")
     return update_workspace_configuration(
         workspace_id=workspace_id,
         owner=owner,
         expected_revision=expected_revision,
-        payload=template["payload"],
+        payload=without_resolution(template["payload"]),
         source_configuration_id=configuration_id,
     )
 
 
 def overwrite_template_from_workspace(
     *, configuration_id: str, workspace_id: str, owner: str,
+    expected_source_revision: int | None = None, expected_template_revision: int | None = None,
 ) -> dict[str, Any]:
+    from server.services.execution_plans import without_resolution
+
     source = load_workspace_configuration(workspace_id=workspace_id, owner=owner)
     if source is None:
         raise KeyError("workspace configuration not found")
+    _require_revision(source["revision"], expected_source_revision)
     now = time.time()
     with connect_sqlite(Settings.CACHE_DB_PATH) as conn:
         _ensure_schema(conn)
@@ -389,13 +432,15 @@ def overwrite_template_from_workspace(
             SET schema_version=?, revision=revision+1, payload_json=?,
                 source_configuration_id=?, updated_at=?
             WHERE configuration_id=? AND owner=? AND role='template' AND deleted_at IS NULL
+                  AND (? IS NULL OR revision=?)
             """,
             (
-                SCHEMA_VERSION, _dumps(source["payload"]), source["configuration_id"],
-                now, configuration_id, owner,
+                SCHEMA_VERSION, _dumps(without_resolution(source["payload"])), source["configuration_id"],
+                now, configuration_id, owner, expected_template_revision, expected_template_revision,
             ),
         )
         if cursor.rowcount != 1:
+            _check_template_revision(conn, configuration_id, owner, expected_template_revision)
             raise KeyError("template not found")
         row = conn.execute(
             "SELECT * FROM research_configurations WHERE configuration_id=?",
@@ -404,17 +449,35 @@ def overwrite_template_from_workspace(
     return _row_payload(row) or {}
 
 
-def delete_template(*, configuration_id: str, owner: str) -> bool:
+def _check_template_revision(
+    conn: sqlite3.Connection, configuration_id: str, owner: str, expected: int | None,
+) -> None:
+    row = conn.execute(
+        "SELECT revision FROM research_configurations WHERE configuration_id=? AND owner=? "
+        "AND role='template' AND deleted_at IS NULL",
+        (configuration_id, owner),
+    ).fetchone()
+    if row is not None:
+        _require_revision(row["revision"], expected, target="template")
+
+
+def delete_template(
+    *, configuration_id: str, owner: str, expected_template_revision: int | None = None,
+) -> bool:
     with connect_sqlite(Settings.CACHE_DB_PATH) as conn:
         _ensure_schema(conn)
         cursor = conn.execute(
             """
             UPDATE research_configurations SET deleted_at=?, updated_at=?
             WHERE configuration_id=? AND owner=? AND role='template' AND deleted_at IS NULL
+                  AND (? IS NULL OR revision=?)
             """,
-            (time.time(), time.time(), configuration_id, owner),
+            (time.time(), time.time(), configuration_id, owner, expected_template_revision, expected_template_revision),
         )
-        return cursor.rowcount == 1
+        if cursor.rowcount == 1:
+            return True
+        _check_template_revision(conn, configuration_id, owner, expected_template_revision)
+        return False
 
 
 def legacy_snapshot_to_payload(
