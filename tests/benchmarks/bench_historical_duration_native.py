@@ -26,7 +26,7 @@ from server.services.nautilus_bridge.replay.factor_planning import (
 )
 from server.services.nautilus_bridge.replay.routed_catalogs import catalog_set_inputs
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
-from server.services.nautilus_bridge.strategy_families import ThresholdState
+from server.services.nautilus_bridge.strategy_families import ThresholdState, margin_target_ratio
 from sources.LocalCNFutures import nautilus_catalog as source_catalog
 from tests.benchmarks.bench_nautilus_real_t_tl_policy_matrix import (
     MAX_ARTIFACT_BYTES,
@@ -198,12 +198,14 @@ def main() -> None:
     parser.add_argument("--entry-threshold", type=float, default=0.0)
     parser.add_argument("--exit-threshold", type=float, default=0.0)
     parser.add_argument("--side-mode", choices=("long_only", "short_only", "long_short"), default="long_only")
+    parser.add_argument("--margin-target-ratio", type=float, default=0.0)
     args = parser.parse_args()
     start_ns, end_ns = _ns(args.compare_from), _ns(args.end)
     if not _ns(args.data_start) < start_ns < end_ns:
         parser.error("require data start < comparison start < end")
     try:
         family = ThresholdState(entry=args.entry_threshold, exit=args.exit_threshold, side_mode=args.side_mode)
+        margin_target = margin_target_ratio(args.margin_target_ratio)
     except ValueError as exc:
         parser.error(str(exc))
     frozen = json.loads(args.factors.read_text())
@@ -235,6 +237,7 @@ def main() -> None:
             "factor_bindings": {"signal": factor.expr},
             "factor_refs": {"signal": frozen["signal_ref"]},
             "family": family,
+            "margin_target_ratio": margin_target,
         }
         results = {}
         with _isolated_shared_cache(root), _local_data_io(root) as data_io:
@@ -298,6 +301,7 @@ def main() -> None:
         print(json.dumps({
             "scope": "locally re-frozen factors, native roll and diagnostic strategy",
             "threshold": {"entry": family.entry, "exit": family.exit, "side_mode": family.side_mode},
+            "margin_target_ratio": margin_target,
             "data_start_utc": args.data_start, "formal_window_utc": [args.compare_from, args.end],
             "roll_ratio_counts": {key: len(value) for key, value in prices.items()},
             "adjustment_inputs": input_metrics, "fees": fee_metrics, "modes": results, "parity": matches,
