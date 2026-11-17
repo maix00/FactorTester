@@ -225,14 +225,25 @@ def test_manager_keychain_write_deletes_legacy_only_after_success(monkeypatch):
     assert [call[call.index('-s') + 1] for call in calls] == [manager.KEYCHAIN_SERVICE, manager.LEGACY_KEYCHAIN_SERVICE]
 
 
-def test_release_builder_requests_canonical_distribution(monkeypatch,tmp_path):
+def test_release_builder_bundles_strategy_contract_with_canonical_cli(monkeypatch, tmp_path):
     from scripts.release import assets
-    calls=[]
-    wheel=tmp_path/'traderesearch-0.1.2-py3-none-any.whl'
-    monkeypatch.setattr(assets,'_build_wheel',lambda source,name,out:calls.append((source,name,out)) or wheel)
-    monkeypatch.setattr(assets.subprocess,'run',lambda *a,**kw:None)
-    assert assets.build_python_assets(tmp_path/'repo',tmp_path)==[wheel]
-    assert calls==[(tmp_path/'repo/tools/cli','traderesearch',tmp_path)]
+
+    repo = tmp_path / "repo"
+    wheel = tmp_path / "traderesearch-0.1.2-py3-none-any.whl"
+    builds = []
+
+    def build(source, name, output, *, extra_package_sources):
+        builds.append((source, name, output, extra_package_sources))
+        return wheel
+
+    monkeypatch.setattr(assets, "_build_wheel", build)
+    monkeypatch.setattr(assets.subprocess, "run", lambda *args, **kwargs: None)
+
+    assert assets.build_python_assets(repo, tmp_path) == [wheel]
+    assert builds == [(
+        repo / "tools" / "cli", "traderesearch", tmp_path,
+        ((repo / "tools" / "strategy_contract", "../strategy_contract"),),
+    )]
 
 
 def test_only_trade_research_skill_paths_are_packaged():
