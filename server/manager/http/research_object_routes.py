@@ -298,7 +298,7 @@ class ResearchObjectRoutesMixin:
         return self._post_evidence_route(parsed)
 
     def _post_direct_trial_plan(self) -> bool:
-        owner = self._research_owner()
+        owner = self._research_owner(close_on_failure=True)
         if owner is None:
             return True
         json_response(self, {
@@ -307,7 +307,7 @@ class ResearchObjectRoutesMixin:
                 "TrialPlan creation is retired; declare sample_use on the Run "
                 "submission instead"
             ),
-        }, 410)
+        }, 410, headers={"Connection": "close"})
         return True
 
     def _clone_run_workspace(self, run_id: str) -> bool:

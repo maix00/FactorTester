@@ -9,6 +9,7 @@ from tools.data.sqlite.db import connect_sqlite
 
 from server.modules.research import research_bp
 from tests.server.research_auth_support import bind_verified_research_identity
+from tests.server.research_http_support import manager_research_request
 from server.services import direct_trial_plan_registry, research_runs
 from tests.server.trial_plan_fixtures import trial_plan
 
@@ -38,28 +39,19 @@ def test_direct_trial_plan_write_is_retired_and_historical_binding_is_readable(
                 json.dumps(legacy_plan), time.time(),
             ),
         )
-    app = Flask(__name__)
-    app.secret_key = "direct-trial-test"
+    with manager_research_request(tmp_path, owner="owner-1") as request:
+        response = request("POST", "/api/trial-plans/direct", json={
+            "trial_plan": trial_plan(run_spec_hash),
+            "run_spec_hash": run_spec_hash,
+            "trial_role": "selection",
+            "comparison_id": "main-comparison",
+        })
+        assert response.status_code == 410
+        assert "sample_use" in response.json()["error"]
+        loaded = request("GET", "/api/trial-plans/direct/" + digest)
 
-    bind_verified_research_identity(app)
-    app.register_blueprint(research_bp)
-    client = app.test_client()
-    with client.session_transaction() as session:
-        session["username"] = "owner-1"
-    response = client.post("/api/trial-plans/direct", json={
-        "trial_plan": trial_plan(run_spec_hash),
-        "run_spec_hash": run_spec_hash,
-        "trial_role": "selection",
-        "comparison_id": "main-comparison",
-    })
-
-    assert response.status_code == 410
-    assert "sample_use" in response.get_json()["error"]
-    loaded = client.get(
-        "/api/trial-plans/direct/" + digest
-    )
     assert loaded.status_code == 200
-    assert loaded.get_json()["trial_plan"]["trial_plan_hash"] == (
+    assert loaded.json()["trial_plan"]["trial_plan_hash"] == (
         digest
     )
 

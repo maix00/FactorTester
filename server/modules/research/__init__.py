@@ -25,7 +25,6 @@ from . import (  # noqa: F401
     agent_flow_routes,
     category_routes,
     configuration_snapshot_routes,
-    direct_trial_routes,
     job_api,
     job_port_routes,
     research_jobs,
