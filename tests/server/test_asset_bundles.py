@@ -189,6 +189,16 @@ def test_legacy_page_paths_redirect_to_the_single_react_shell():
         assert handler.header("Cache-Control") == "no-store"
 
 
+def test_app_trailing_slash_redirect_preserves_react_launch_intent():
+    for suffix in ("", "?page=factors&object_ref=factor%3Av2%3Aabc&scope="):
+        handler = _Handler("")
+        assert CoreGetRoutesMixin._get_session_and_shell_routes(handler, urlparse(f"/app/{suffix}"))
+        assert handler.status == 302
+        assert handler.header("Location") == f"/app{suffix}"
+        assert handler.header("Cache-Control") == "no-store"
+        assert not handler.wfile.getvalue()
+
+
 def test_react_shell_and_service_worker_remain_available():
     shell = _Handler("")
     assert CoreGetRoutesMixin._get_session_and_shell_routes(shell, urlparse("/app"))

@@ -1,34 +1,26 @@
-# React page migration ledger
+# React migration verification
 
-Status is deliberately explicit. A native landing page with a legacy bridge is
-not the same as a fully migrated detail/editor route.
+Manager serves the interactive workspace at `/app`. React selects the page
+inside that shell. Its entry captures supported launch parameters in browser
+history and restores the visible URL to `/app`. The old shell and static
+asset prefixes return 404. The Manager's standalone authentication pages
+and the sandbox for viewing Job HTML reports have separate entry points.
 
-## Top-level
+| Surface | React implementation | Verification |
+| --- | --- | --- |
+| Research and reports | `pages/research.tsx`, `pages/research-detail.tsx`, `components/report-branch-reader.tsx` | Verify report read, edits, attachment opening and access using the report operation API. |
+| Tests, historical Jobs and replay | `pages/test-bench.tsx`, `pages/test-configuration.tsx`, `components/job-detail.tsx` | Verify submission, Job restore, artifacts and result projections. Check historical Jobs via the Job API. |
+| Products, factors and strategies | `pages/catalog.tsx`, `pages/product-detail.tsx`, `pages/source-detail.tsx` | Verify navigation, editor entry, and product and source selection across nodes. |
+| Settings and account | `components/settings-overlay.tsx`, `pages/mobile-settings.tsx`, `pages/account.tsx` | Verify device-specific sections and restored workspace tabs on desktop and mobile. |
+| Trading and documentation | `pages/trading.tsx`, `pages/technical-docs.tsx` | Verify paper and live account capabilities independently, and open a document through the workspace. |
 
-| Route | Status |
-| --- | --- |
-| `/research` | native landing; detail editor bridge |
-| `/jobs` | native list; native detail + run configuration drawer; input still legacy |
-| `/backtest` | native strategy-family landing; workbench bridge |
-| `/products` | native catalog with products/groups/factors/families/sets/strategies/sources/categories tabs; editors bridge |
-| `/settings` | native overlay; language/workspace/account/server/control-database/federation/devices/quota/updates read natively |
-| `/account` | native |
+Manager's redirect handling is in `server/manager/http/core_get_routes.py`.
+Old catalog links with supported object references can launch a React detail
+or editor. General old shell URLs redirect to `/app`, including retired
+backtest and test-template URLs. Browser workspaces open tests and Jobs
+through their React page IDs and object references.
 
-## Hidden/legacy routes still to migrate
-
-```text
-/researches/:id (native read; editor bridge)
-/reports/:id (native read; chapter/component insert/move/remove/batch via operation API)
-/ic-test
-/factor-series
-/product-category/:id
-/products/:id
-/mihomo
-/docs/:slug
-```
-
-## Rule
-
-Do not remove the legacy route until its native replacement covers read, write,
-permissions, error/empty/loading states, and deep links. Once covered, remove
-the bridge in the same change and update this ledger.
+Use `tests/server/test_asset_bundles.py` for shell URLs, retired assets and
+canonical redirects. Use `tests/scripts/test_react_surface_no_legacy_browser.py`
+to check restored tabs and settings without legacy frames. Check feature and
+data coverage separately from shell retirement.

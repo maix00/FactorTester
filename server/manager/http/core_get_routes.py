@@ -530,7 +530,15 @@ class CoreGetRoutesMixin:
             self.end_headers()
             self.wfile.write(body)
             return True
-        if parsed.path in {"/app", "/app/"}:
+        if parsed.path == "/app/":
+            query = urlencode(parse_qs(parsed.query, keep_blank_values=True), doseq=True)
+            self.send_response(302)
+            self.send_header("Location", f"/app?{query}" if query else "/app")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return True
+        if parsed.path == "/app":
             body, content_type = web_app_shell_bytes(), "text/html"
             self.send_response(200)
             self.send_header("Content-Type", content_type)
