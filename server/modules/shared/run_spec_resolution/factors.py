@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Any
 
 from server.modules.shared.factor_param_utils import unique_frozen_factor_records
@@ -23,15 +22,11 @@ class RunFactorResolver:
         owner: str,
         frozen_factors: Any = None,
         external_factor_artifacts: Any = None,
-        page_factors: Mapping[str, Any] | None = None,
-        page_uuid: str = "",
     ) -> None:
         self.owner = str(owner or "").strip()
         self.records = unique_frozen_factor_records(frozen_factors or [])
         self.frozen_by_ref = {record["ref"]: record for record in self.records}
         self.external_factor_artifacts = external_factor_artifacts
-        self.page_factors = page_factors or {}
-        self.page_uuid = str(page_uuid or "")
         self.resolved_by_ref: dict[str, Any] = {}
         self.source_cache: dict[tuple[str, str, str, str], dict] = {}
 
@@ -40,10 +35,6 @@ class RunFactorResolver:
 
         wanted_ref = str(factor_ref or "").strip()
         wanted_alias = str(alias or "").strip()
-        direct = self.page_factors.get(wanted_ref) or self.page_factors.get(wanted_alias)
-        if direct is not None:
-            return direct
-
         matches = [
             record for record in self.records
             if (record["ref"] == wanted_ref if wanted_ref else record["alias"] == wanted_alias)
@@ -78,9 +69,7 @@ class RunFactorResolver:
             return external
         from server.services.factor_registry import factor_from_alias
 
-        return factor_from_alias(
-            wanted_alias, username=self.owner, page_uuid=self.page_uuid,
-        )
+        return factor_from_alias(wanted_alias, username=self.owner)
 
     def resolve_refs(self, refs: list[str]) -> list[Any]:
         return [self.resolve(factor_ref=ref) for ref in refs]
