@@ -1,4 +1,5 @@
 import React from "react";
+import { RightOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { SettingsSection } from "../components/settings-section.tsx";
 import { visibleSettingsSections, settingsSectionLabelKey, type SettingsSectionID } from "../settings-model.ts";
@@ -12,16 +13,13 @@ export function MobileSettingsPage({ onOpen }: { onOpen: (section: MobileSetting
   const { t } = useTranslation();
   const {session}=useAuth();const sections: {id:MobileSettingSection;icon:string}[]=visibleSettingsSections({manager:Boolean(session?.capabilities?.manager),superAdmin:session?.role==="super_admin"}).filter(item=>item.id!=="workspace");
   return (
-    <section className="tr-mobile-workspace">
-      <header>
-        <p>{t("settingsPanel.mobileHint")}</p>
-      </header>
+    <section className="tr-mobile-workspace tr-mobile-settings-index" aria-label={t("settingsPanel.title")}>
       <div className="tr-mobile-open-list">
         {sections.map(({id:section,icon}) => (
           <button key={section} type="button" className="tr-mobile-open-row" onClick={() => onOpen(section)}>
             <span className="tr-mobile-open-icon"><PageIcon name={icon} /></span>
             <span>{t(settingsSectionLabelKey(section, window))}</span>
-            <span className="tr-mobile-open-route">›</span>
+            <RightOutlined className="tr-mobile-open-route" aria-hidden="true" />
           </button>
         ))}
       </div>
@@ -30,7 +28,6 @@ export function MobileSettingsPage({ onOpen }: { onOpen: (section: MobileSetting
 }
 
 export function MobileSettingDetail({ section }: { section: MobileSettingSection }): React.ReactElement {
-  const { t } = useTranslation();
   return (
     <ObjectReferenceProvider><div className="tr-mobile-settings-detail">
       <div className="tr-mobile-settings-body">

@@ -28,7 +28,7 @@ export function AccountSummary(): React.ReactElement {
   })) : [{ key: "administrative", label: t("accountPermissions.administrative"),
     value: t(reported ? "accountPermissions.none" : "accountPermissions.unreported") }];
   return <PropertyGroups controls groups={[
-    { key: "account", title: t("settingsPanel.sections.account"), items },
+    { key: "account", title: "", items },
     { key: "permissions", title: t("accountPermissions.title"), items: permissionItems },
   ]} />;
 }

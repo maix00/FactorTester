@@ -174,20 +174,20 @@ html.tr-mobile-runtime :is(input:not([type="checkbox"]):not([type="radio"]), tex
 .tr-settings-section { padding: 4px 0 18px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
 .tr-settings-section h3 { margin: 0 0 4px; font-size: 13px; }
 .tr-settings-section p { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.tr-settings-overlay .ant-modal-content { border-radius: 12px; }
-.tr-settings-overlay .ant-modal-header { border-radius: 12px 12px 0 0; }
+.tr-settings-overlay .ant-modal-content { padding: 0; border-radius: 16px; overflow: hidden; }
+.tr-settings-overlay .ant-modal-header { margin: 0; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .tr-page-surface { position: relative; isolation: isolate; }
 .tr-tab-layer { position: relative; isolation: isolate; height: 100%; min-height: 0; overflow: hidden; }
 /* Always-mounted Dockview panels retain state, but inactive descendants must
    not override inherited visibility and paint over the active panel. */
 .tr-tab-layer[hidden], .tr-dock-assistant-layer[hidden] { display: none; }
-.tr-settings-hub { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; min-height: 430px; margin: -8px -4px; }
-.tr-settings-nav { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
-.tr-settings-nav button { display: flex; align-items: center; gap: 8px; border: 0; border-radius: 8px; padding: 8px 10px; color: var(--text); background: transparent; font: inherit; font-size: 13px; text-align: left; }
+.tr-settings-hub { display: grid; grid-template-columns: 190px minmax(0, 1fr); min-height: 430px; }
+.tr-settings-nav { display: flex; flex-direction: column; gap: 3px; padding: 14px 10px; background: var(--sidebar); border-inline-end: 1px solid var(--line); }
+.tr-settings-nav button { display: flex; align-items: center; gap: 8px; border: 0; border-radius: 8px; padding: 8px 10px; color: var(--text); background: transparent; font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
 .tr-settings-nav button:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .tr-settings-nav button.is-active { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); font-weight: 600; }
-.tr-settings-content { min-width: 0; padding: 4px 4px 0 0; }
-.tr-settings-page-header { display: flex; align-items: flex-start; gap: 12px; padding: 4px 0 18px; }
+.tr-settings-content { min-width: 0; padding: 16px 24px 24px; background: var(--panel); }
+.tr-settings-page-header { display: flex; align-items: flex-start; gap: 12px; padding: 0 0 16px; }
 .tr-settings-page-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .tr-settings-page-header h2 { margin: 0; font-size: 17px; }
 .tr-settings-page-header p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
@@ -198,7 +198,8 @@ html.tr-mobile-runtime :is(input:not([type="checkbox"]):not([type="radio"]), tex
 .tr-appearance-dropdown .ant-select-item-option-content { white-space: nowrap; overflow: visible; text-overflow: clip; }
 .tr-settings-migrating p { margin: 0; color: var(--muted); font-size: 12px; }
 @media (max-width: 620px) {
-  .tr-settings-hub { grid-template-columns: 148px minmax(0, 1fr); gap: 10px; }
+  .tr-settings-hub { grid-template-columns: 126px minmax(0, 1fr); }
+  .tr-settings-content { padding-inline: 14px; }
   .tr-settings-nav button { padding: 8px 7px; font-size: 12px; }
 }
 .dv-inactive-tab .tr-dock-close { visibility: hidden; }
@@ -497,7 +498,7 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-config-test-type .ant-select { width:100%; }
 .tr-config-input-nav { border:0; width:100%; text-align:left; background:transparent; color:#334155; padding:16px; cursor:pointer; }
 .tr-config-results { padding:24px; }
-.tr-config-page > .ant-tabs { padding:0 24px; background:white; }
+.tr-config-page > .ant-tabs { padding: 0 clamp(16px, 3vw, 32px); background: var(--panel); }
 @media(max-width:767px) { .tr-function-header { min-height:72px; padding:20px; min-width:0; flex-wrap:wrap; } .tr-function-actions { max-width:100%; flex-wrap:wrap; justify-content:flex-end; } .tr-function-body { padding:16px; } .tr-function-header h1 { font-size:22px; } .tr-page-filters > .ant-select { min-width:0!important; width:100%; } .tr-config-results { padding:16px; } }
 
 .tr-mobile-open-row { grid-template-columns:32px 1fr 16px; text-align:left; }
@@ -561,7 +562,7 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-library-row-meta { display:block; margin-top:6px; color:#64748b; font-size:12px; overflow-wrap:anywhere; }
 .tr-function-body .ant-table-tbody > tr.ant-table-row-selected > td { background:#eaf2ff; }
 @media(max-width:767px) { .tr-function-body .ant-table { min-width:0; } .tr-function-body .ant-table-tbody > tr > td { height:72px; } .tr-library-filters .ant-select { flex-basis:calc(50% - 6px); } }
-.tr-settings-content .tr-settings-page-header { min-height:72px; box-sizing:border-box; align-items:center; }
+.tr-settings-content .tr-settings-page-header { min-height:52px; box-sizing:border-box; align-items:center; }
 .tr-settings-content .tr-settings-card { box-shadow:none; border-color:#e8ecf2; }
 .tr-settings-content h2 { font-size:22px; }
 .tr-device-settings { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; min-width:0; }
@@ -786,7 +787,7 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-job-state { padding:14px 18px; margin-bottom:20px; border-radius:8px; }
 .tr-job-state > .ant-tag { flex:none; width:auto; margin:0; }
 .tr-job-page-detail > .ant-tabs .tr-property-groups { max-width:840px; padding:12px 0 24px; }
-.tr-settings-content { max-height:75vh; overflow:auto; padding-right:8px; }
+.tr-settings-content { max-height:75vh; overflow:auto; }
 .tr-settings-card { padding:0; border:0; background:transparent; }
 .tr-settings-alert { margin: 10px 0; }
 @media(max-width:760px) {
@@ -936,3 +937,9 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-family-source { overflow: auto; max-height: 60dvh; padding: 16px; border: 1px solid var(--line); border-radius: 8px; margin-top: 16px; }
 
 .tr-settings-body { display:grid; gap:20px; min-width:0; }
+
+.tr-mobile-settings-index .tr-mobile-open-list { gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.tr-mobile-settings-index .tr-mobile-open-row { min-height: 46px; border: 0; border-radius: 0; font-size: 14px; cursor: pointer; }
+.tr-mobile-settings-index .tr-mobile-open-row + .tr-mobile-open-row { border-top: 1px solid var(--line); }
+.tr-mobile-settings-index .tr-mobile-open-row:hover { background: var(--sidebar); }
+.tr-mobile-settings-index .tr-mobile-open-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

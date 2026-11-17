@@ -103,7 +103,7 @@ setupIonicReact({{mode:'md'}});
                         page.screenshot(path=str(tmp_path / f"account-mobile-{locale}.png"))
                         header.get_by_role("button", name="返回" if zh else "Back", exact=True).click()
                         header.locator("ion-title").filter(has_text="设置" if zh else "Settings").wait_for()
-                        page.get_by_role("button", name="客户端 ›" if zh else "Client ›", exact=True).click()
+                        page.get_by_role("button", name="客户端" if zh else "Client", exact=True).click()
                         download = page.get_by_role("link", name="下载 macOS 客户端" if zh else "Download for macOS", exact=True)
                         download.wait_for()
                         assert download.get_attribute("href").endswith("/" + "a" * 64 + ".dmg")
