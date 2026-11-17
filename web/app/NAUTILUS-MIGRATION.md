@@ -7,7 +7,7 @@
 | 页面/对象 | 应使用的来源 | 当前状态 |
 |---|---|---|
 | Job 配置查看 | Job.run_spec_hash → /api/run-specs/:hash → configuration.payload.analyses.backtest.execution.nautilus_contract | 已接入；只展示有效 Nautilus 契约，不回退旧 configuration/job_spec/execution_plan |
-| Venue 与撮合枚举 | nautilus_bridge.native_configuration.native_configuration_schema；capabilities.simulated_venue_config | 数据源属性读取该 schema 的 BookType；完整原生 Venue 编辑尚未接入配置页 |
+| Venue 与撮合枚举 | nautilus_bridge.native_configuration.native_configuration_schema；capabilities.simulated_venue_config | 数据源属性读取该 schema 的 BookType；配置页按同一契约提供逐 Venue 编辑和策略路由 |
 | 数据源能力 | capabilities.market_data_sources.members，按 member_key 匹配；注册来源快照单独标注 | 已展示 frequency、mode_available、data_kind、market_depth、delivery_mode、supported_book_types 等实际字段 |
 | 产品静态属性 | 同一 Nautilus Instrument 转换/注册路径产生的投影 | 仍只有 product-fields 来源元数据，不能冒充完整 Instrument 详情 |
 | 历史交易规则 | Instrument 更新、费用/结算等现有规则的权威投影 | 尚无完整 React 审计视图，不在浏览器重算或复制规则 |
@@ -15,8 +15,8 @@
 
 ## 已证实的剩余依赖（不能只在前端隐藏后声称完成）
 
-1. `tools/testers/settings/json_schema.py` 从 authoring registry 投影字段，仍包括 initial_capital_major、strategy_book_mode、fee_mode 等。不是直接从 Nautilus 原生 schema 生成完整 Venue 表单。
-2. `nautilus_bridge/venues.py:freeze_native_venues` 仍在显式 Venue starting_balances 之外读取顶层 base_currency/initial_capital_major，并保留 nautilus_venue/nt_capacity_policy 等旧草稿继承分支。
+1. 有效 Venue 字段由原生契约投影到编辑器。统一初始资金和基础币种仍约束各 Venue 初始余额。
+2. `nautilus_bridge/venues.py:freeze_native_venues` 可将旧草稿映射到逐 Venue 的原生值。新冻结配置只保存逐 Venue 的有效容量、手续费和路由；已有冻结 Job 无需重写。
 3. `nautilus_bridge/run_spec.py:freeze_execution_contract` 仍含这些输入映射；不能先删前端必需输入而让提交断链。
 4. `catalog_staging.py` 从来源 point_value 生成 Instrument multiplier；产品元数据 API 目前没有复用该转换结果的完整 Instrument 投影。前端禁止自行另写字段映射器。
 5. 因子结果行情请求仍沿用已有 factor-series 纯模型的配置适配；尚需直接绑定冻结数据源与原生运行区间。不得把当前来源行情当作历史冻结数据。

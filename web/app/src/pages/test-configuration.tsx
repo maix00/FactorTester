@@ -10,6 +10,7 @@ import { usePageInstance } from "../page-instance.ts";
 import { JobDetail } from "../components/job-detail.tsx";
 import type { JobReference } from "../job-model.ts";
 import { TestInputs } from "../configuration/test-inputs.tsx";
+import { VenueEditor, type VenueEditorContract } from "../configuration/venue-editor.tsx";
 import { ExecutionTargetPicker } from "../configuration/execution-target.tsx";
 import { configurationDraft, replaceConfiguration, planFromConfiguration, planSchema, executionChoiceFromDocument, resolutionInputKey, applyResolution, type ExecutionChoice, type OutputChoice } from "../configuration/plan-document.ts";
 import { runRequest } from "../configuration/run.ts";
@@ -29,7 +30,7 @@ import "../configuration/editor.css";
 
 interface Workspace { workspace_id: string; title: string }
 interface Field { group_title?: string; scope_policy?: string; path: Path; key: string; analysis: string; group: string; title: string; description: string; value: unknown }
-interface Contract { outputs?: OutputChoice[]; input_schemas?: Record<string, JSONObject>; input_defaults?: Record<string, JSONObject>; schema: JSONObject; catalog: Field[] }
+interface Contract { venue_editor?: VenueEditorContract; outputs?: OutputChoice[]; input_schemas?: Record<string, JSONObject>; input_defaults?: Record<string, JSONObject>; schema: JSONObject; catalog: Field[] }
 interface Configuration { payload: JSONObject; execution_plan?: JSONObject; revision: number }
 
 
@@ -152,7 +153,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
 
   const catalog = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return (contract?.catalog ?? []).filter((field) => field.scope_policy !== "group_only" && (!executionSelection || !["data_source", "data_source_ref", "freq", "frequency"].includes(field.key)) && (!needle || `${field.title} ${field.key} ${field.description}`.toLowerCase().includes(needle)));
+    return (contract?.catalog ?? []).filter((field) => (field.key !== "venues" || !contract?.venue_editor) && field.scope_policy !== "group_only" && (!executionSelection || !["data_source", "data_source_ref", "freq", "frequency"].includes(field.key)) && (!needle || `${field.title} ${field.key} ${field.description}`.toLowerCase().includes(needle)));
   }, [contract, query]);
 
   const change = (text: string): void => setDraft((current) => current ? { ...current, text, source: "json" } : current);
@@ -232,7 +233,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
     },
     onChange: (text) => setDraft((current) => current ? { ...current, text, source: "form" } : current) });
   const selection = view.path;
-  const allFields = (contract?.catalog ?? []).filter((field) => field.analysis === analysis && field.scope_policy !== "group_only" && (!executionSelection || !["data_source", "data_source_ref", "freq", "frequency"].includes(field.key)) && (analysis !== "backtest" || !strategy.parameterKeys.has(field.key)));
+  const allFields = (contract?.catalog ?? []).filter((field) => field.analysis === analysis && (field.key !== "venues" || !contract?.venue_editor) && field.scope_policy !== "group_only" && (!executionSelection || !["data_source", "data_source_ref", "freq", "frequency"].includes(field.key)) && (analysis !== "backtest" || !strategy.parameterKeys.has(field.key)));
   const runtimeCatalog = catalog.filter((field) => field.analysis === analysis && (analysis !== "backtest" || !strategy.parameterKeys.has(field.key)));
   const order = ["data", "execution", "funds", "other"];
   const groups = [...new Map(runtimeCatalog.map((field) => [`${field.analysis}:${settingsSection(field.group)}`, field])).entries()].sort((a, b) => order.indexOf(settingsSection(a[1].group)) - order.indexOf(settingsSection(b[1].group)));
@@ -247,7 +248,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const testTypeOptions = supportedTypes.map(key => ({ value: key, label: t(`configuration.analysisNames.${key}`, { defaultValue: key }) }));
   if (planDraft && !supportedAnalysis) testTypeOptions.unshift({ value: analysis, label: t(`configuration.analysisNames.${analysis}`, { defaultValue: analysis }) });
   const detail = view.page !== "overview";
-  const panelTitle = view.page === "json" ? t("configuration.json") : view.page === "outputs" ? t("configuration.outputs") : ["strategy", "strategies", "catalog", "overview"].includes(view.page)
+  const panelTitle = view.page === "venues" ? t("venueEditor.title") : view.page === "json" ? t("configuration.json") : view.page === "outputs" ? t("configuration.outputs") : ["strategy", "strategies", "catalog", "overview"].includes(view.page)
     ? (analysis === "backtest" ? strategy.title : t("configuration.inputs")) : (groupName ? groupLabel(groupName) : t("configuration.runSettings"));
   const openField = (field: Field): void => {
     if (parsed.value && readPath(parsed.value, field.path) === undefined) edit(field.path, field.value);
@@ -310,6 +311,11 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
         <div className="tr-config-nav-heading tr-config-settings-heading"><button type="button" onClick={() => navigate({ page: "settings" })}>{t("configuration.runSettings")}</button></div>
         <Input.Search aria-label={t("configuration.search")} placeholder={t("configuration.search")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} allowClear />
         <div className="tr-config-nav-list">
+          {analysis === "backtest" && contract.venue_editor ? <button type="button" className={view.page === "venues" ? "is-selected" : ""}
+            aria-current={view.page === "venues" ? "page" : undefined} onClick={() => navigate({ page: "venues" })}>
+            <span className="tr-config-nav-item-label"><DatabaseOutlined aria-hidden="true" /><span>{t("venueEditor.title")}</span></span>
+            <span className="tr-config-chevron">›</span>
+          </button> : null}
           {outputChoices.length > 0 ? <button type="button" className={view.page === "outputs" ? "is-selected" : ""}
             aria-current={view.page === "outputs" ? "page" : undefined} onClick={() => navigate({ page: "outputs" })}>
             <span className="tr-config-nav-item-label"><FileTextOutlined aria-hidden="true" /><span>{t("configuration.outputs")}</span></span>
@@ -323,6 +329,16 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
         {view.page === "json" ? <CodeView text={planDraft!.text} schema={documentSchema!} path={view.path?["run_spec","configuration",...view.path]:undefined} onChange={text=>setPlanDraft(current=>current?{...current,text,source:"json"}:current)} applyExternal={planDraft!.source !== "json"} /> :
           parsed.error ? <Alert type="error" showIcon message={t("configuration.invalidJSON")} action={<Button onClick={() => navigate({ page: "json" })}>{t("configuration.json")}</Button>} /> :
           ["overview", "strategy", "strategies", "catalog"].includes(view.page) ? analysis === "backtest" ? strategy.content : <TestInputs schema={contract.input_schemas?.[analysis]} defaults={contract.input_defaults?.[analysis]} analysis={analysis} scopeKey={workspace} text={draft.text} onChange={change} /> :
+          view.page === "venues" && contract.venue_editor ? <VenueEditor
+            analysis={(readPath(parsed.value, ["analyses", "backtest"]) as JSONObject) || {}}
+            schema={fieldSchema(contract.schema, ["analyses", "backtest", "execution", "settings", "venues"])}
+            contract={contract.venue_editor}
+            strategyIDs={[
+              ...configurationStrategies(draft.text).map(({ binding }) => String(binding.strategy_id || binding.target_strategy_id || "").trim()),
+              ...[readPath(parsed.value, ["analyses", "backtest", "groups"])]
+                .flatMap(groups => Array.isArray(groups) ? groups.map(group => String(group?.id || "").trim()) : []),
+            ].filter(Boolean)}
+            onChange={value => edit(["analyses", "backtest"], value)} /> :
           view.page === "outputs" ? <fieldset className="tr-output-choices" aria-label={t("configuration.outputs")}>
             <Checkbox.Group value={Array.isArray(selectedOutputs) ? selectedOutputs : []} onChange={changeOutputs}
               options={outputChoices.map(item => ({
@@ -336,7 +352,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
           <ul>{validationErrors.map((item, index) => <li key={index}>{item.stack || item.message}</li>)}</ul></div> : null}
       </main>
     </div>}
-    {mobile && draft && tab === "configuration" ? <footer className="tr-config-mobile-actions">{["strategy", "field", "outputs", "json"].includes(view.page) ? saveAction : actions}</footer> : null}
+    {mobile && draft && tab === "configuration" ? <footer className="tr-config-mobile-actions">{["strategy", "field", "outputs", "venues", "json"].includes(view.page) ? saveAction : actions}</footer> : null}
     <Modal open={discard !== null} title={t("configuration.discardTitle")} onCancel={() => setDiscard(null)}
       okText={t("configuration.discard")} cancelText={t("configuration.keepEditing")} onOk={() => {
         const next = discard; setDiscard(null);

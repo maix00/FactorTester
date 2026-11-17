@@ -39,6 +39,8 @@ def _field_schema(field: dict, *, english: bool) -> dict:
     if field.get("nullable"):
         value = {"anyOf": [value, {"type": "null"}]}
     value["title"] = title
+    if "default" in field:
+        value["x-venue-default"] = field["default"]
     if field.get("editable") is False:
         value["readOnly"] = True
     return value
