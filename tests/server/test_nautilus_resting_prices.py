@@ -63,7 +63,7 @@ def test_native_resting_prices_follow_accept_replace_and_cancel(tmp_path):
         assert events["OrderUpdated"]["price"] == "102.930"
 
         receipt = export_backtest_reports(
-            engine, destination, venue=instrument.id.venue,
+            engine, destination,
             output_requests=frozenset({"backtest_resting_prices"}),
         )
         assert [item["name"] for item in receipt["artifacts"]] == ["resting_prices.csv.gz"]
@@ -78,7 +78,7 @@ def test_native_resting_prices_follow_accept_replace_and_cancel(tmp_path):
 
         with pytest.raises(RuntimeError, match="budget"):
             export_backtest_reports(
-                engine, tmp_path / "too-small", venue=instrument.id.venue, max_artifact_bytes=10,
+                engine, tmp_path / "too-small", max_artifact_bytes=10,
                 output_requests=frozenset({"backtest_resting_prices"}),
             )
         assert not (tmp_path / "too-small").exists()

@@ -741,7 +741,7 @@ def test_native_runspec_rejects_physical_only_catalogs(monkeypatch, tmp_path, pr
         run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
 
 
-def test_strategy_family_engine_uses_frozen_venue(monkeypatch):
+def test_strategy_family_engine_uses_frozen_venues(monkeypatch):
     plan = SimpleNamespace(
         venues=[{"name": "CFFEX"}, {"name": "SHFE"}],
         strategy_venue_bindings=[
@@ -751,14 +751,14 @@ def test_strategy_family_engine_uses_frozen_venue(monkeypatch):
     calls = {}
     monkeypatch.setattr(
         "server.services.nautilus_bridge.engine_factory.build_backtest_engine",
-        lambda plan, instruments, trader_id, bypass_logging=False, settlement_eligibility=None: calls.update(
+        lambda plan, instruments, trader_id, **kwargs: calls.update(
             plan=plan, instruments=instruments, trader_id=trader_id,
-            bypass_logging=bypass_logging,
+            **kwargs,
         ) or "engine",
     )
-    engine, venue = family_policy._build_strategy_family_engine(plan, ["i"])
+    engine = family_policy._build_strategy_family_engine(plan, ["i"])
     assert engine == "engine"
-    assert str(venue) == "CFFEX"
+    assert calls["plan"].venues == plan.venues
     assert calls["instruments"] == {"s1": ["i"]}
     assert calls["bypass_logging"] is False
 

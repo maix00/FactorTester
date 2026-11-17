@@ -143,14 +143,14 @@ def test_real_t_catalog_reports_native_returns_on_both_sides_of_sample_split(
     cutoff = pd.Timestamp("2024-01-04", tz="UTC")
     observations = {}
 
-    def export(engine, output, *, venue, output_requests):
+    def export(engine, output, *, output_requests):
         daily = _resolve_tearsheet_returns(engine)
         observations.update({
             "in_sample": daily.loc[daily.index < cutoff],
             "out_of_sample": daily.loc[daily.index >= cutoff],
         })
         return export_backtest_reports(
-            engine, output, venue=venue, output_requests=output_requests,
+            engine, output, output_requests=output_requests,
             evaluation_split_date=split_date,
             performance_window={
                 "performance_eligible": True, "settings": {"mode": "auto"},
@@ -231,9 +231,10 @@ def test_synthetic_order_probe_is_labeled_and_never_claims_factor_result(tmp_pat
         order_sink.write(orders.getvalue())
         fill_sink.write(fills.getvalue())
 
-    def verify_account(engine, venue, sink):
+    def verify_account(engine, sink):
+        venue, = engine.list_venues()
         account = StringIO()
-        write_account_ledger(engine, venue, account)
+        write_account_ledger(engine, account)
         expected = StringIO(engine.generate_account_report(venue=venue).to_csv())
         actual = StringIO(account.getvalue())
         assert next(csv.reader(actual)) == next(csv.reader(expected))

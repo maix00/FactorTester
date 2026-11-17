@@ -52,7 +52,7 @@ def precompute_factor_series(
 
     from nautilus_trader import _libnautilus as native
 
-    pre_engine, _pre_venue = build_engine()
+    pre_engine = build_engine()
     try:
         needs_physical_bars = bool(spec.get("adjustment_operators"))
         precompute_rows = replay_rows if needs_physical_bars else tuple(opened.values())

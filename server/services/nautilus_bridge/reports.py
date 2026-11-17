@@ -54,7 +54,6 @@ def export_backtest_reports(
     engine: Any,
     destination: Path,
     *,
-    venue: Any,
     max_artifact_bytes: int = 32 * 1024 * 1024,
     performance_window: dict | None = None,
     evaluation_split_date: str | None = None,
@@ -67,8 +66,8 @@ def export_backtest_reports(
     The caller owns a fresh, private Job artifact directory and runs this
     function in an isolated worker with a hard memory limit.  The receipt is
     published with the artifacts: a partial export must never be presented
-    as complete. ``venue`` is mandatory because NautilusTrader's account
-    report requires a venue or account ID.
+    as complete. Account rows are grouped by venue and preserve the native
+    order within each venue.
     This does not turn NautilusTrader's HTML into trusted Manager UI code.
     """
     selected = output_requests
@@ -76,8 +75,6 @@ def export_backtest_reports(
         raise ValueError("native report export requires registered output requests")
     if max_artifact_bytes <= 0:
         raise ValueError("max_artifact_bytes must be positive")
-    if venue is None:
-        raise ValueError("venue is required for account and margin history")
     if evaluation_split_date is not None and performance_window is None:
         raise ValueError("evaluation split requires a frozen performance window")
     destination = Path(destination)
@@ -144,7 +141,7 @@ def export_backtest_reports(
             if positions := ledgers.get("backtest_positions"):
                 write_position_ledger(engine, positions)
             if account := ledgers.get("backtest_account"):
-                write_account_ledger(engine, venue, account)
+                write_account_ledger(engine, account)
         files.extend(ledger.path for ledger in ledgers.values())
         turnover = (
             _write_turnover_report(

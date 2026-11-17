@@ -366,7 +366,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
         raise ValueError("native market inputs differ from the previous Job attempt")
 
     def build_engine():
-        result, result_venue = family_policy._build_strategy_family_engine(
+        result = family_policy._build_strategy_family_engine(
             execution_plan, instruments, by_strategy=by_strategy,
             bypass_logging=bypass_engine_logging,
             settlement_eligibility=settlement.eligibility if settlement else None,
@@ -385,7 +385,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
             if str(instrument.id) not in existing_ids:
                 result.add_instrument(instrument)
                 existing_ids.add(str(instrument.id))
-        return result, result_venue
+        return result
 
     from .factor_precompute import precompute_factor_series
 
@@ -413,7 +413,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
         check_cancelled()
     precomputed_series = precomputed.series
 
-    engine,venue=build_engine()
+    engine=build_engine()
     rule_scratch = None
     try:
         if historical_fee_schedules or margin_changes:
@@ -481,7 +481,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
                     if str(row[3].id) in execution_ids and row[2].get("contract_uid")
                 }
             reports = export_backtest_reports(
-                engine, Path(output_dir), venue=venue,
+                engine, Path(output_dir),
                 performance_window=warmup,
                 evaluation_split_date=evaluation_split_date,
                 strategy_runtime_ids=strategy_runtime_ids,

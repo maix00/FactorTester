@@ -6,6 +6,7 @@ import csv
 import json
 from datetime import UTC, datetime
 from importlib.util import module_from_spec, spec_from_file_location
+from io import StringIO
 from pathlib import Path
 
 import pytest
@@ -49,6 +50,13 @@ def test_real_engine_exports_execution_and_margin_history(tmp_path):
             fee_model=PerContractFeeModel(Money.from_str("2.50 USD")),
             starting_balances=[Money.from_str("1000000 USD")],
         )
+        other_venue = Venue("SIM2")
+        engine.add_venue(
+            venue=other_venue, oms_type=OmsType.NETTING,
+            account_type=AccountType.MARGIN, base_currency=module.USD,
+            fee_model=PerContractFeeModel(Money.from_str("0 USD")),
+            starting_balances=[Money.from_str("125000 USD")],
+        )
         instrument = module.create_6E_instrument(venue)
         engine.add_instrument(instrument)
         bar_type = BarType.from_str(f"{instrument.id}-1-MINUTE-LAST-EXTERNAL")
@@ -73,7 +81,7 @@ def test_real_engine_exports_execution_and_margin_history(tmp_path):
 
         destination = tmp_path / "native"
         receipt = export_backtest_reports(
-            engine, destination, venue=venue,
+            engine, destination,
             output_requests=frozenset({
                 "backtest_report", "backtest_orders", "backtest_fills", "backtest_order_events",
                 "backtest_positions", "backtest_account",
@@ -81,6 +89,14 @@ def test_real_engine_exports_execution_and_margin_history(tmp_path):
         )
         assert len((destination / "fills.csv").read_text().splitlines()) == 3
         assert "MarginBalance" in (destination / "account.csv").read_text()
+        with (destination / "account.csv").open(newline="", encoding="utf-8") as source:
+            account_rows = list(csv.DictReader(source))
+        assert len({row["account_id"] for row in account_rows}) == 2
+        for report_venue in (venue, other_venue):
+            reference_csv = engine.generate_account_report(venue=report_venue).to_csv()
+            reference = list(csv.DictReader(StringIO(reference_csv)))
+            assert reference
+            assert [row for row in account_rows if row["account_id"] == reference[0]["account_id"]] == reference
         assert (destination / "tearsheet.html").stat().st_size > 1000
         assert len(receipt["artifacts"]) == 6
         with (destination / "order_events.csv").open(newline="", encoding="utf-8") as source:
@@ -100,13 +116,13 @@ def test_real_engine_exports_execution_and_margin_history(tmp_path):
         assert not (destination / "portfolio_equity.json").exists()
         equity_only = tmp_path / "equity-only"
         equity_receipt = export_backtest_reports(
-            engine, equity_only, venue=venue,
+            engine, equity_only,
             output_requests=frozenset({"backtest_portfolio_equity"}),
         )
         assert [item["name"] for item in equity_receipt["artifacts"]] == ["portfolio_equity.json"]
         projection = json.loads((equity_only / "portfolio_equity.json").read_text())
-        curve, = projection["series"]
         account = engine.cache.account_for_venue(venue)
+        curve, = [series for series in projection["series"] if series["label"] == str(account.id)]
         snapshots = {item.ts_event: item for item in engine.portfolio.snapshots(account.id)}
         expected = [
             item.base_currency_equity.as_double()
@@ -123,14 +139,14 @@ def test_real_engine_exports_execution_and_margin_history(tmp_path):
         failed = tmp_path / "equity-too-large"
         with pytest.raises(RuntimeError, match="equity report exceeds the byte budget"):
             export_backtest_reports(
-                engine, failed, venue=venue, max_artifact_bytes=32,
+                engine, failed, max_artifact_bytes=32,
                 output_requests=frozenset({"backtest_portfolio_equity"}),
             )
         assert not failed.exists()
 
         events_only = tmp_path / "events-only"
         standalone = export_backtest_reports(
-            engine, events_only, venue=venue,
+            engine, events_only,
             output_requests=frozenset({"backtest_order_events"}),
         )
         assert standalone["output_requests"] == ["backtest_order_events"]

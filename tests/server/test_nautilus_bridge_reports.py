@@ -66,7 +66,7 @@ def _stub_visualization(monkeypatch, *, html: str = "<html>native</html>"):
     )
     monkeypatch.setattr(
         reports, "write_account_ledger",
-        lambda engine, venue, account: engine.generate_account_report(venue=venue).to_csv(account),
+        lambda engine, account: engine.generate_account_report(venue="CFFEX").to_csv(account),
     )
     monkeypatch.setitem(sys.modules, "nautilus_trader", types.ModuleType("nautilus_trader"))
     monkeypatch.setitem(sys.modules, "nautilus_trader.analysis", analysis)
@@ -78,7 +78,7 @@ def test_native_reports_are_published_with_verified_receipt(tmp_path, monkeypatc
     output = tmp_path / "job" / "nautilus"
 
     receipt = reports.export_backtest_reports(
-        _Engine(), output, venue="CFFEX",
+        _Engine(), output,
         output_requests=frozenset({
             "backtest_report", "backtest_orders", "backtest_fills",
             "backtest_positions", "backtest_account",
@@ -164,7 +164,7 @@ def test_full_receipt_publishes_sample_analysis_alongside_unfiltered_ledgers(tmp
     monkeypatch.setattr(reports, "_create_windowed_tearsheet", write_html)
     output = tmp_path / "reports"
     receipt = reports.export_backtest_reports(
-        _Engine(), output, venue="CFFEX", performance_window={},
+        _Engine(), output, performance_window={},
         evaluation_split_date="2026-01-03",
         output_requests=frozenset({
             "backtest_report", "backtest_orders", "backtest_fills",
@@ -188,7 +188,7 @@ def test_failed_export_does_not_expose_partial_results(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "generate_orders_report", lambda: pytest.fail("oversize HTML must stop export"))
     with pytest.raises(ValueError, match="per-artifact limit"):
         reports.export_backtest_reports(
-            engine, output, venue="CFFEX", max_artifact_bytes=20,
+            engine, output, max_artifact_bytes=20,
             output_requests=frozenset({"backtest_report"}),
         )
 
@@ -206,7 +206,7 @@ def test_full_export_stops_when_compressed_csv_exceeds_limit(tmp_path, monkeypat
     output = tmp_path / "nautilus"
     with pytest.raises(ValueError, match=r"orders\.csv\.gz exceeds 64 bytes"):
         reports.export_backtest_reports(
-            engine, output, venue="CFFEX", max_artifact_bytes=64,
+            engine, output, max_artifact_bytes=64,
             output_requests=frozenset({"backtest_orders", "backtest_fills", "backtest_positions"}),
         )
     assert not output.exists()
@@ -223,7 +223,7 @@ def test_full_export_compresses_large_csv_without_changing_rows(tmp_path, monkey
     output = tmp_path / "nautilus"
 
     receipt = reports.export_backtest_reports(
-        engine, output, venue="CFFEX", max_artifact_bytes=8192,
+        engine, output, max_artifact_bytes=8192,
         output_requests=frozenset({"backtest_orders", "backtest_fills"}),
     )
 
@@ -274,7 +274,7 @@ def test_orders_and_fills_alone_use_the_registered_artifact_contract(tmp_path, m
     output = tmp_path / "execution"
 
     receipt = reports.export_backtest_reports(
-        _Engine(), output, venue="CFFEX",
+        _Engine(), output,
         output_requests=frozenset({"backtest_orders", "backtest_fills"}),
     )
 
@@ -287,18 +287,13 @@ def test_orders_and_fills_alone_use_the_registered_artifact_contract(tmp_path, m
     assert json.loads((output / "nautilus_receipt.json").read_text()) == receipt
 
 
-def test_account_scope_and_existing_destination_are_rejected(tmp_path, monkeypatch):
+def test_existing_report_destination_is_rejected(tmp_path, monkeypatch):
     _stub_visualization(monkeypatch)
     output = tmp_path / "nautilus"
-    with pytest.raises(ValueError, match="venue is required"):
-        reports.export_backtest_reports(
-            _Engine(), output, venue=None,
-            output_requests=frozenset({"backtest_account"}),
-        )
     output.mkdir()
     with pytest.raises(FileExistsError):
         reports.export_backtest_reports(
-            _Engine(), output, venue="CFFEX",
+            _Engine(), output,
             output_requests=frozenset({"backtest_account"}),
         )
 

@@ -1927,6 +1927,20 @@ Nautilus 的 `BacktestEngine.enable_instrument_data_updates` 对已注册合约�
 的变化生成定义事件。Catalog 和共享 Data I/O 都在同一时刻先处理定义、再处理行情。
 Worker 验证用真实 T/TL 行情和显式配置的比率变更，检查账户账本的锁定保证金。
 
+多 Venue 回放由同一 Nautilus 引擎发布一份可选的 `account.csv`。导出遍历引擎
+的所有 Venue，每次读取一个账户的原生事件批次。账本按 Venue 排列，各账户内部按
+事件时间排列，以原生 `account_id` 和 `currency` 保留账户边界。双 Venue 引擎测试
+将每个账户的导出行与 Nautilus 自身报告逐行比对，包括无成交 Venue 的初始余额。
+
+2026-11-17 使用 LocalCNFutures 的 2025-05-19 至 2025-05-23 UTC 分钟数据，
+以 `bench_nautilus_real_t_tl_policy_matrix --case-offset 60 --limit-cases 1 --full-report
+--isolate-staging --input-transport data-io --query-memory-mib 256` 复测完整生成物。
+每种模式各运行一次，分别处理 6,120 根 Bar、1,028 笔订单和 1,028 笔成交，
+两轮各读回 2,173 条账户记录，因子、订单、成交与净值摘要相符。macOS arm64
+的回放、独立暂存及 Data I/O 进程 RSS 高水位分别为 336,887,808、979,484,672
+及 73,056,256 位元组。Polars 和 Rayon 各限两线程，OS 页缓存未控制，
+临时产物峰值 24,230,496 位元组并在运行结束时清理。
+
 本机 FieldHistory 的 T/TL 各只有一条以 2023-12-18 为基准的多头名义保证金记录。
 空头、逐手规则以及历史 Job 的账户加成尚无完整证据，原始保证金对账仍待补齐。
 

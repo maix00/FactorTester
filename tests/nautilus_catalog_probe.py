@@ -223,7 +223,7 @@ def run_small_catalog_replay(
         reports = {}
         if report_outputs:
             reports = export_backtest_reports(
-                engine, Path(output_dir), venue=venue, output_requests=report_outputs,
+                engine, Path(output_dir), output_requests=report_outputs,
             )
         receipt = ReplayReceipt(
             schema_version=3, engine=f"NautilusTrader {nt_version}",
