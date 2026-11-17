@@ -23,6 +23,7 @@ import { ResultView } from "./result-view.tsx";
 import { TRDataTable } from "./data-table.tsx";
 import { JobHtmlReport } from "./job-html-report.tsx";
 import { hasNautilusReportFiles, NautilusJobResults } from "./nautilus-job-results.tsx";
+import { FactorTypeResults } from "../job-results/factor-type-view.tsx";
 import { HistoricalEquityView } from "../job-results/historical-equity-view.tsx";
 import { historicalBacktestOutputs } from "../job-results/historical-backtest.ts";
 import { HistoricalBacktestTables } from "../job-results/historical-backtest-tables.tsx";
@@ -215,7 +216,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
         { key: "summary", label: t("jobs.overview"), children: <ResultView value={result ?? detail.result_summary} /> },
         ...(retainedFactorSeries ? [{ key: "factor-series", label: t("factorResults.title"),
           children: <FactorResults result={null} artifactName={retainedFactorSeries} job={job} configuration={detail.configuration || detail.run_spec || detail.job_spec} /> }] : []),
-      ]} /> : detail.kind === "factor_evaluation" ? <FactorResults result={result || detail.result_summary} artifactName={seriesArtifact(artifacts, true)} job={job} configuration={detail.configuration || detail.run_spec || detail.job_spec} /> : seriesArtifact(artifacts) ? <Tabs items={[
+      ]} /> : detail.kind === "factor_type_analysis" && (result ?? detail.result_summary) ? <FactorTypeResults key={jobURL(job)} value={result ?? detail.result_summary} /> : detail.kind === "factor_evaluation" ? <FactorResults result={result || detail.result_summary} artifactName={seriesArtifact(artifacts, true)} job={job} configuration={detail.configuration || detail.run_spec || detail.job_spec} /> : seriesArtifact(artifacts) ? <Tabs items={[
         { key: "summary", label: t("jobs.overview"), children: <ResultView value={result} /> },
         { key: "factor-series", label: t("factorResults.title"), children: <FactorResults result={null} artifactName={seriesArtifact(artifacts)} job={job} configuration={detail.configuration || detail.run_spec || detail.job_spec} /> },
       ]} /> : result ? <ResultView value={result} /> : <Empty description={t(terminalStatus(detail.status) ? "empty" : "jobs.waitingResults")} /> },

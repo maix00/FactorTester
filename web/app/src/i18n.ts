@@ -6,6 +6,14 @@ export const resources = {
   zh: {
     common: {
       dataSources: dataSourceMessages.zh,
+      factorType: { overview: "类型概览", target: "待测因子", bestMatch: "最匹配类型", method: "相关性方法",
+        productCount: "产品数", category: "类型", correlation: "相关系数", reference: "因子", references: "参照因子",
+        products: "产品画像", product: "产品", profiles: "画像", ranking: "类型排名", score: "匹配分",
+        productCorrelation: "产品相关性", compareWith: "对照产品", correlatedWith: "与 {{product}} 的相关系数",
+        pValue: "p 值", observations: "有效观测", insufficient: "数据不足", mean: "均值", deviation: "标准差",
+        coverage: "覆盖区间", start: "起点", end: "终点", rawDetails: "完整结果",
+        methods: { pearson: "Pearson", spearman: "Spearman" },
+        reasons: { asset_class_not_applicable: "资产类别不适用", calculation_failed: "计算失败", missing_data: "数据缺失" } },
       clientDownloads:{title:"客户端",version:"可用版本",downloadMac:"下载 macOS 客户端",preparing:"准备中",unavailable:"暂未发现可用客户端版本"},
       accountPermissions:{title:"会话级权限",administrative:"管理权限",granted:"已授予",none:"未授予",unreported:"服务器未提供明细",labels:{"admin_console:read":"读取管理控制台","admin_console:manage":"管理控制台","identity:manage":"管理机构身份","federation:manage":"管理服务器互联","public_server:login":"登录公网服务","factor:develop":"开发因子","agent_assistant:public:use":"使用公网智能体助手","agent_assistant:internal:use":"使用内网智能体助手","desktop_local_node:download":"下载个人桌面运行时"}},
       pageUnavailable:"此页面已移除，请从导航重新打开。",
@@ -103,6 +111,14 @@ export const resources = {
   en: {
     common: {
       dataSources: dataSourceMessages.en,
+      factorType: { overview: "Type overview", target: "Target factor", bestMatch: "Closest type", method: "Correlation method",
+        productCount: "Products", category: "Type", correlation: "Correlation", reference: "Factor", references: "Reference factors",
+        products: "Product profiles", product: "Product", profiles: "Profiles", ranking: "Type ranking", score: "Match score",
+        productCorrelation: "Product correlation", compareWith: "Comparison product", correlatedWith: "Correlation with {{product}}",
+        pValue: "p-value", observations: "Valid observations", insufficient: "Insufficient data", mean: "Mean", deviation: "Std. dev.",
+        coverage: "Coverage", start: "Start", end: "End", rawDetails: "Complete result",
+        methods: { pearson: "Pearson", spearman: "Spearman" },
+        reasons: { asset_class_not_applicable: "Asset class does not apply", calculation_failed: "Calculation failed", missing_data: "Missing data" } },
       clientDownloads:{title:"Client",version:"Available version",downloadMac:"Download for macOS",preparing:"Coming soon",unavailable:"No client release is currently available"},
       accountPermissions:{title:"Session permissions",administrative:"Admin permissions",granted:"Granted",none:"Not granted",unreported:"Not reported by server",labels:{"admin_console:read":"Admin console: read","admin_console:manage":"Admin console: manage","identity:manage":"Identity: manage","federation:manage":"Federation: manage","public_server:login":"Public server: login","factor:develop":"Develop factors","agent_assistant:public:use":"Public assistant","agent_assistant:internal:use":"Internal assistant","desktop_local_node:download":"Desktop runtime download"}},
       pageUnavailable:"This page is no longer available. Reopen it from navigation.",
