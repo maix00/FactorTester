@@ -15,7 +15,7 @@
 
 ## 已证实的剩余依赖（不能只在前端隐藏后声称完成）
 
-1. 有效 Venue 字段由原生契约投影到编辑器。统一初始资金和基础币种仍约束各 Venue 初始余额。
+1. 有效 Venue 字段由原生契约投影到编辑器。运行总资金和基础币种由各 Venue 明确的初始余额推导。保留旧草稿输入的读取与等价校验。
 2. `nautilus_bridge/venues.py:freeze_native_venues` 可将旧草稿映射到逐 Venue 的原生值。新冻结配置只保存逐 Venue 的有效容量、手续费和路由；已有冻结 Job 无需重写。
 3. `nautilus_bridge/run_spec.py:freeze_execution_contract` 仍含这些输入映射；不能先删前端必需输入而让提交断链。
 4. `catalog_staging.py` 从来源 point_value 生成 Instrument multiplier；产品元数据 API 目前没有复用该转换结果的完整 Instrument 投影。前端禁止自行另写字段映射器。

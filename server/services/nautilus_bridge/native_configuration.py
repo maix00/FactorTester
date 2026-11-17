@@ -187,7 +187,7 @@ def native_configuration_schema() -> dict[str, object]:
             "path": "base_currency", "native_parameter": "base_currency",
             "label": "账户基础币种", "type": "text", "section": "account",
             "default": "CNY", "editable": False,
-            "help": "当前由 RunSpec 的统一基础币种提供；多币种估值尚未接入。",
+            "help": "由 Venue 初始余额推导；同一次回测的 Venue 使用同一币种。",
         },
         {
             "path": "account_type", "native_parameter": "account_type",
@@ -210,7 +210,7 @@ def native_configuration_schema() -> dict[str, object]:
             "path": "starting_balances", "native_parameter": "starting_balances",
             "label": "初始余额（Nautilus Money）", "type": "money_array",
             "section": "account", "default": [],
-            "help": "每行一个 '<金额> <币种>'；TradeResearch 当前只接受 RunSpec 基础币种。",
+            "help": "每行一个 '<金额> <币种>'；同一次回测的 Venue 使用同一币种。",
         },
     ]
     native_parameters = [

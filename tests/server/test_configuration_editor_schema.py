@@ -55,6 +55,10 @@ def test_authenticated_authoring_dispatch_exposes_schema_without_workspace_reads
     assert any(item["visible_if"] == {"fill_model.type": ["volume_participation"]}
                for item in value["venue_editor"]["fields"])
     assert settings["strategy_venue_bindings"]["items"]["properties"]["venue_ids"]["uniqueItems"] is True
+    assert {"initial_capital_major", "base_currency"} <= set(settings)
+    assert {"initial_capital_major", "base_currency"}.isdisjoint(
+        row["key"] for row in value["catalog"] if row["analysis"] == "backtest"
+    )
     assert {item["name"] for item in value["outputs"] if "backtest" in item["analyses"]} == {
         "backtest_report", "backtest_orders", "backtest_fills", "backtest_positions",
         "backtest_account", "backtest_turnover", "backtest_factor_series",

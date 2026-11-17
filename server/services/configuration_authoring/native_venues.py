@@ -78,9 +78,17 @@ def backtest_editor_contract(*, locale: str) -> dict:
     settings = backtest["execution"]["properties"]["settings"]["properties"]
     settings["venues"]["items"] = item_schema
     settings["strategy_venue_bindings"] = bindings
+    # Historical drafts can contain a decimal as text, and currencies beyond the
+    # earlier editor's single suggestion. Venue freezing still validates both.
+    for key, types in (("initial_capital_major", ["number", "string"]), ("base_currency", "string")):
+        settings[key] = {"type": types, "title": settings[key]["title"]}
     # Older drafts place these values directly on the analysis. They remain
     # editable in their existing location until submitted and frozen.
     backtest.update(venues=settings["venues"], strategy_venue_bindings=bindings)
+    editor["catalog"] = [
+        row for row in editor["catalog"]
+        if row["analysis"] != "backtest" or row["key"] not in {"initial_capital_major", "base_currency"}
+    ]
     editor["venue_editor"] = {
         "fields": fields,
         "sections": [{"id": row["id"], "label": row["id"].capitalize() if english else row["label"]} for row in native["sections"]],

@@ -6,6 +6,7 @@ import type { RJSFSchema } from "@rjsf/utils";
 import { useTranslation } from "react-i18next";
 import { fieldSchema, readPath, type JSONObject } from "./draft.ts";
 import { NO_DEFAULTS } from "./form-options.ts";
+import { replaceVenueBalances } from "./venue-draft.ts";
 import validator from "./validator.ts";
 import "./venue-editor.css";
 
@@ -50,9 +51,8 @@ export function VenueEditor({ analysis, schema, contract, strategyIDs, onChange 
   const title = (value: string, position: number) => value || t("venueEditor.unnamed", { number: position + 1 });
 
   // Write a single authoritative copy using the existing draft location.
-  const update = (nextVenues: JSONObject[], nextBindings = bindings): void => {
+  const update = (nextVenues: JSONObject[], nextBindings = bindings, nextSettings = { ...settings }): void => {
     const next = { ...analysis };
-    const nextSettings = { ...settings };
     for (const [key, value] of [["venues", nextVenues], ["strategy_venue_bindings", nextBindings]] as const) {
       if (analysis[key] !== undefined && analysis[key] !== null) {
         next[key] = value;
@@ -81,16 +81,17 @@ export function VenueEditor({ analysis, schema, contract, strategyIDs, onChange 
     update([...venues, { name: "", native_config: { fee_model: { type: "unconfigured" } } }]);
     setActive(venues.length);
   };
-  const basic = (key: string) => {
-    const oldBalance = key === "starting_balances" && venue.starting_balance != null
-      ? [`${venue.starting_balance} ${venue.currency || settings.base_currency || "CNY"}`] : undefined;
-    return <VenueField key={key} schema={fieldSchema(item, [key])} value={venue[key] ?? oldBalance}
-      onChange={value => {
-        const next = { ...venue, [key]: value };
-        if (key === "starting_balances") { delete next.starting_balance; delete next.currency; }
-        patch(next);
-      }} />;
+  const basic = (key: string) => <VenueField key={key} schema={fieldSchema(item, [key])}
+    value={venue[key]} onChange={value => patch({ ...venue, [key]: value })} />;
+
+  const changeBalance = (value: string): void => {
+    const result = replaceVenueBalances(venues, index, value ? [value] : [], settings);
+    update(result.venues, bindings, result.settings);
   };
+  const legacyBalance = venue?.starting_balance ?? (venues.length === 1 ? settings.initial_capital_major : undefined);
+  const legacyCurrency = venue?.currency || venue?.base_currency || settings.base_currency;
+  const balances = venue?.starting_balances ?? (legacyBalance != null && legacyCurrency
+    ? [`${legacyBalance} ${legacyCurrency}`] : undefined);
   const updateNative = (path: string[], value: unknown): void => {
     const [key, child] = path;
     if (!child) { patch({ ...venue, native_config: { ...native, [key]: value } }); return; }
@@ -121,7 +122,11 @@ export function VenueEditor({ analysis, schema, contract, strategyIDs, onChange 
           label={String(fieldSchema(item, ["name"]).title || t("venueEditor.venue"))}
           valid={name => !labels.some((label, i) => i !== index && label.trim().toUpperCase() === name)}
           onChange={name => { const next = { ...venue, name }; delete (next as JSONObject).venue_id; patch(next, true); }} />
-        {["account_type", "oms_type", "starting_balances"].map(basic)}
+        {["account_type", "oms_type"].map(basic)}
+        <VenueBalanceField key={`${index}:${JSON.stringify(balances)}`}
+          label={String(fieldSchema(item, ["starting_balances"]).title)}
+          value={Array.isArray(balances) ? balances.join(" / ") : ""}
+          onChange={changeBalance} />
       </div>
       <Collapse key={index} destroyOnHidden items={contract.sections.map(section => ({
         key: section.id, label: section.label,
@@ -145,6 +150,23 @@ export function VenueEditor({ analysis, schema, contract, strategyIDs, onChange 
         </label>;
       })}
     </section> : null}
+  </div>;
+}
+
+function VenueBalanceField({ value, label, onChange }: {
+  value: string;
+  label: string;
+  onChange: (value: string) => void;
+}): React.ReactElement {
+  const id = useId();
+  return <div className="tr-venue-field">
+    <label htmlFor={id}>{label}</label>
+    <Input id={id} defaultValue={value} placeholder="1000000 CNY"
+      onPressEnter={event => event.currentTarget.blur()}
+      onBlur={event => {
+        const balance = event.target.value.trim();
+        if (balance !== value) onChange(balance);
+      }} />
   </div>;
 }
 
@@ -198,8 +220,6 @@ function VenueField({ schema, value, onChange }: {
       min={typeof field.minimum === "number" ? field.minimum : undefined}
       max={typeof field.maximum === "number" ? field.maximum : undefined}
       precision={type === "integer" ? 0 : undefined} onChange={next => onChange(next ?? undefined)} />;
-  } else if (type === "array" && readPath(schema, ["items", "type"]) === "string") {
-    control = <Select id={id} mode="tags" placeholder="1000000 CNY" value={Array.isArray(value) ? value : []} onChange={onChange} />;
   } else if (type === "array" || type === "object") {
     control = <Form idPrefix={id} schema={field as RJSFSchema} validator={validator} formData={value ?? undefined}
       experimental_defaultFormStateBehavior={NO_DEFAULTS}
