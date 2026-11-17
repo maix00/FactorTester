@@ -307,10 +307,18 @@ def _execution_plan(
     *,
     start_utc: str = START_UTC,
     end_utc: str = END_UTC,
+    historical_fee_ref: str | None = None,
 ):
     # Size positions so the source instrument's own Nautilus max_quantity=50
     # remains the active native risk rule, rather than manufacturing rejects.
     capital = "10000000"
+    fee_model = (
+        {"type": "historical_schedule", "schedule_ref": historical_fee_ref}
+        if historical_fee_ref else {"type": "zero"}
+    )
+    capabilities = {"native_bar_open_market_orders"}
+    if historical_fee_ref:
+        capabilities.add("historical_fee_schedule")
     settings = {
         "factor_mode": mode,
         "signal_schedule": {
@@ -337,7 +345,7 @@ def _execution_plan(
         "venues": [{
             "name": "CFFEX", "account_type": "MARGIN", "oms_type": "HEDGING",
             "starting_balances": [f"{capital} CNY"], "base_currency": "CNY",
-            "native_config": {"fee_model": {"type": "zero"}},
+            "native_config": {"fee_model": fee_model},
         }],
         "strategy_venue_bindings": [{
             "strategy_id": strategy_id,
@@ -348,7 +356,7 @@ def _execution_plan(
     return compile_frozen_execution_plan(
         settings,
         feed_kind="bar",
-        adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+        adapter_capabilities=frozenset(capabilities),
     )
 
 

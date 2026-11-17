@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import math
@@ -11,6 +12,7 @@ import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -113,12 +115,66 @@ def trace_summary(path: Path, *, start_ns: int, product_count: int) -> dict:
     return {"rows": rows, "finite_values": finite, "sha256": digest.hexdigest()}
 
 
+
+def bind_catalog_fees(catalogs: CatalogSet, database: Path):
+    import pandas as pd
+    from server.services.nautilus_bridge.catalog_fees import freeze_catalog_fee_schedule
+    from server.services.nautilus_bridge.historical_fees import (
+        native_fee_schedule_payload, native_fee_schedule_ref,
+    )
+    from server.services.nautilus_bridge.trading_fields import (
+        HistoricalTradingFieldBinding, bind_trading_field_source,
+    )
+    from tests.nautilus_source_fixture import resolved_contract_minute_source
+    from tools.data.field_history import HISTORICAL_FIELD_TABLE, load_market_rule_field_provider
+    from tools.data.sqlite.db import connect_sqlite
+
+    started = time.perf_counter()
+    resolved = resolved_contract_minute_source()
+    member = resolved.member
+    source = bind_trading_field_source(replace(
+        resolved, bundle_related_members=tuple(member.trading_field_related_members),
+    ))
+    with connect_sqlite(database, readonly=True) as connection:
+        frame = pd.read_sql_query(
+            f"SELECT * FROM {HISTORICAL_FIELD_TABLE} WHERE instrument IN ('T','TL')"
+            " OR (instrument = '*' AND exchange = 'CFFEX')", connection,
+        )
+    provider = load_market_rule_field_provider(frame=frame, include_openctp_latest=False)
+    binding = HistoricalTradingFieldBinding(
+        source, member.trading_field_provider_ref, member.trading_field_effective_clock, provider,
+    )
+    schedules = {}
+    for ref in catalogs.refs:
+        receipt = json.loads((Path(ref.catalog_dir) / "factor_tester_catalog_receipt.json").read_text())
+        if receipt["contract_uid"] != ref.contract_uid or receipt["member_id"] != ref.member_id:
+            raise ValueError("physical fee receipt differs from staged catalog reference")
+        schedules[receipt["instrument_id"]] = freeze_catalog_fee_schedule(binding=binding, receipt=receipt)
+    ref = native_fee_schedule_ref(native_fee_schedule_payload(schedules))
+    return {"CFFEX": schedules}, {
+        "fee_schedule_ref": ref, "provider": binding.provider_ref,
+        "contracts": len(schedules), "rules": sum(map(len, schedules.values())),
+        "seconds": round(time.perf_counter() - started, 3),
+    }
+
+
+def commission_total(path: Path) -> Decimal:
+    total = Decimal(0)
+    with path.open() as stream:
+        for row in csv.DictReader(stream):
+            amount, currency = row["commission"].split()
+            if currency != "CNY":
+                raise ValueError("unexpected T/TL commission currency")
+            total += Decimal(amount)
+    return total
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--factors", type=Path, required=True)
     parser.add_argument("--data-start", required=True)
     parser.add_argument("--compare-from", required=True)
     parser.add_argument("--end", required=True)
+    parser.add_argument("--historical-fee-db", type=Path)
     args = parser.parse_args()
     if not _ns(args.data_start) < _ns(args.compare_from) < _ns(args.end):
         parser.error("require data start < comparison start < end")
@@ -137,6 +193,10 @@ def main() -> None:
         artifact_peak = _dir_bytes(root)
         if artifact_peak > MAX_ARTIFACT_BYTES:
             raise ValueError("diagnostic catalogs exceed the acceptance disk budget")
+        fee_schedules, fee_metrics = (
+            bind_catalog_fees(catalogs, args.historical_fee_db)
+            if args.historical_fee_db else (None, {})
+        )
         inputs, execution_inputs, routes, typed = catalog_set_inputs(catalogs)
         products = tuple(inputs)
         prices, input_metrics = bind_native_roll_prices(factor.expr, typed.signal_refs, products)
@@ -159,7 +219,9 @@ def main() -> None:
                     strategies=[strategy], output_dir=reports,
                     execution_plan=_execution_plan(
                         (strategy_id,), mode, start_utc=args.data_start, end_utc=args.end,
+                        historical_fee_ref=fee_metrics.get("fee_schedule_ref"),
                     ),
+                    historical_fee_schedules=fee_schedules,
                     session_calendar=calendar, trace_path=trace, trace_max_bytes=64 * 1024**2,
                     max_total_bars=MAX_REPLAY_BARS, batch_minutes=2048,
                     adjustment_ratio_overrides=prices, adjustment_input_metrics=input_metrics,
@@ -176,7 +238,12 @@ def main() -> None:
                 artifact_peak = max(artifact_peak, _dir_bytes(root))
                 if artifact_peak > MAX_ARTIFACT_BYTES:
                     raise ValueError("duration replay artifacts exceed the acceptance disk budget")
+                total_fee = commission_total(paths["fills.csv"])
+                if fee_schedules and (total_fee <= 0 or result["additional_events"] <= 0):
+                    raise ValueError("exchange fee diagnostic requires commissions and close events")
                 results[mode] = {
+                    "commission_cny": str(total_fee),
+                    "inventory_roll_events": result["additional_events"],
                     "bars": result["bars"], "orders": result["orders"], "fills": fills["rows"],
                     "orders_sha256": orders["semantic_sha256"],
                     "fills_sha256": fills["semantic_sha256"],
@@ -189,13 +256,13 @@ def main() -> None:
                     ),
                 }
                 trace.unlink()
-        parity_fields = ("comparison", "orders_sha256", "fills_sha256")
+        parity_fields = ("comparison", "orders_sha256", "fills_sha256", "commission_cny")
         matches = {field: results["incremental"][field] == results["precomputed"][field]
                    for field in parity_fields}
         print(json.dumps({
             "scope": "locally re-frozen factors, native roll and diagnostic strategy",
             "roll_ratio_counts": {key: len(value) for key, value in prices.items()},
-            "adjustment_inputs": input_metrics, "modes": results, "parity": matches,
+            "adjustment_inputs": input_metrics, "fees": fee_metrics, "modes": results, "parity": matches,
             "staging_process_peak_rss": staging_peak, "temporary_artifact_bytes_peak": artifact_peak,
             "data_io_process_peak_rss": data_io["peak_rss_bytes"],
         }, indent=2))
