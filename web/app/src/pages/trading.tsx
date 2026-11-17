@@ -23,8 +23,13 @@ export function TradingPage(): React.ReactElement {
   const snapshot = tradingSnapshot(error ? null : capabilities, mode);
   const bridgeAvailable = hasDataSourceBridge(window);
   const managerStatus = snapshot.available ? "readOnly" : snapshot.reported ? "unavailable" : "unreported";
-  return <FunctionPage className="tr-workspace-surface tr-trading-workbench" title={t("nav.trading")} actions={<Space>{hasDesktopClientBridge(window) ? <LocalNodeAccess /> : null}<Button icon={<ReloadOutlined aria-hidden="true" />} loading={loading} onClick={() => setRevision((value) => value + 1)}>{t("configuration.reload")}</Button></Space>}>
+  const localClient = hasDesktopClientBridge(window);
+  const refresh = <Button icon={<ReloadOutlined aria-hidden="true" />} loading={loading} aria-label={t("configuration.reload")}
+    onClick={() => setRevision(value => value + 1)}>{instance.mobile ? null : t("configuration.reload")}</Button>;
+  return <FunctionPage className="tr-workspace-surface tr-trading-workbench" title={t("nav.trading")}
+    actions={instance.mobile && !localClient ? undefined : <Space>{localClient ? <LocalNodeAccess /> : null}{instance.mobile ? null : refresh}</Space>}>
     <Tabs className="tr-workbench-tabs tr-trading-modes" activeKey={mode} onChange={(value) => setMode(value as TradingMode)}
+      tabBarExtraContent={instance.mobile ? { right: refresh } : undefined}
       items={(["paper", "live"] as const).map(key => ({
         key,
         label: t(`trading.${key}`),

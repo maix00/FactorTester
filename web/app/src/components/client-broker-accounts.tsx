@@ -104,9 +104,10 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
     </Space>;
   };
 
+  const addAccount = <Button type="primary" disabled={sources.loading} icon={<PlusOutlined aria-hidden="true" />} onClick={() => setOpen(true)}>{t("dataSources.addAccount")}</Button>;
   return <div className="tr-broker-workspace"><Card className="tr-broker-accounts" title={<h2>{t(`dataSources.${mode}`)}</h2>} extra={<Space wrap size={8}>
     <Button type="text" icon={<DatabaseOutlined aria-hidden="true" />} onClick={() => setSetupOpen(true)}>{t("dataSources.title")}</Button>
-    <Button type="primary" disabled={sources.loading} icon={<PlusOutlined aria-hidden="true" />} onClick={() => setOpen(true)}>{t("dataSources.addAccount")}</Button>
+    {attached.length || error ? addAccount : null}
   </Space>}>
     {error}
     {readback ? <Alert type={readback.error ? "error" : "success"} message={readback.message} closable onClose={() => setReadback(null)}/> : null}
@@ -124,7 +125,7 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
       {title: t("jobs.action"), key: "actions", align: "right" as const, render: (_: unknown, row: typeof attached[number]) => accountActions(row)},
     ]} />) : sources.loading ? <div className="tr-broker-empty"><Spin /></div> :
       !error ? <Empty className="tr-broker-empty" image={<WalletOutlined aria-hidden="true" />}
-        description={t("dataSources.noAttachedAccounts")}/> : null}
+        description={t("dataSources.noAttachedAccounts")}>{addAccount}</Empty> : null}
     <Modal open={open} width={640} title={t("dataSources.selectAccount")}
       okText={t("dataSources.addAccount")} cancelText={t("dataSources.cancel")} onCancel={() => {setOpen(false); setSelected([]);}}
       onOk={() => void perform("attach", {account_ids: selectedIDs}, "attach")}
@@ -151,7 +152,7 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
       <Input value={instrument} placeholder={t("dataSources.symbol")} aria-label={t("dataSources.symbol")}
         maxLength={64} onChange={event => setInstrument(event.target.value)}/>
     </Modal>
-    <Drawer open={setupOpen} title={t("dataSources.title")} width="min(720px, 100vw)"
+    <Drawer open={setupOpen} rootClassName="tr-source-drawer" title={t("dataSources.title")} width="min(640px, 100vw)"
       onClose={() => setSetupOpen(false)} destroyOnHidden>
       <DataSourceSettings/>
     </Drawer>
