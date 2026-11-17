@@ -8,8 +8,10 @@ from __future__ import annotations
 from bisect import bisect_right
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import date
 import json
 from pathlib import Path, PurePosixPath
+import re
 from types import MappingProxyType
 from typing import Literal, Protocol
 
@@ -523,6 +525,51 @@ class CatalogHistoryRequirement:
 
 
 @dataclass(frozen=True, slots=True)
+class CatalogSettlementPin:
+    """One physical contract's official settlement coverage and content identity."""
+
+    contract_uid: str
+    source_sha256: str
+    trading_days: tuple[str, ...]
+    settlement_records_sha256: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.contract_uid, str) or not self.contract_uid.strip():
+            raise ValueError("invalid settlement contract identity")
+        if any(not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None
+               for value in (self.source_sha256, self.settlement_records_sha256)):
+            raise ValueError("invalid frozen settlement hash")
+        try:
+            days = self.trading_days
+            if (not isinstance(days, tuple) or not days or tuple(sorted(set(days))) != days
+                    or any(date.fromisoformat(day).isoformat() != day for day in days)):
+                raise ValueError
+        except (TypeError, ValueError) as exc:
+            raise ValueError("invalid frozen settlement dates") from exc
+
+    @classmethod
+    def from_manifest(cls, value: Mapping[str, object]) -> CatalogSettlementPin:
+        if not isinstance(value, Mapping) or set(value) != {
+            "contract_uid", "source_sha256", "trading_days", "settlement_records_sha256",
+        } or not isinstance(value["trading_days"], list):
+            raise ValueError("invalid settlement pin")
+        return cls(
+            contract_uid=value["contract_uid"],
+            source_sha256=value["source_sha256"],
+            trading_days=tuple(value["trading_days"]),
+            settlement_records_sha256=value["settlement_records_sha256"],
+        )
+
+    def manifest(self) -> dict[str, object]:
+        return {
+            "contract_uid": self.contract_uid,
+            "source_sha256": self.source_sha256,
+            "trading_days": list(self.trading_days),
+            "settlement_records_sha256": self.settlement_records_sha256,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class CatalogLoadRequest:
     """Immutable request; a loader must enforce the total Bar budget while staging."""
 
@@ -618,6 +665,7 @@ __all__ = [
     "CatalogMemberRef",
     "CatalogSet",
     "CatalogLoadRequest",
+    "CatalogSettlementPin",
     "CatalogHistoryRequirement",
     "ContinuousAdjustmentPolicy",
     "CatalogLoadResult",

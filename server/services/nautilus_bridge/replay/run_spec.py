@@ -73,10 +73,10 @@ def _run_strategy_family_run_spec(
         NATIVE_BAR_REPLAY_CAPABILITIES,
         compile_frozen_execution_plan,
     )
-    from .settlement import validate_settlement_pins
+    from .settlement import parse_settlement_pins
 
     settlement_pins = plan.get("settlement_inputs")
-    validate_settlement_pins(settlement_pins)
+    parse_settlement_pins(settlement_pins)
     capabilities = NATIVE_BAR_REPLAY_CAPABILITIES
     if settlement_pins is not None:
         capabilities = capabilities | {"daily_settlement"}

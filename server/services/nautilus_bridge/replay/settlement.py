@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
 from decimal import Decimal
 from pathlib import Path
-import re
 from typing import Any
 
 import pandas as pd
+
+from traderesearch_data.nautilus import CatalogSettlementPin
 
 from ..catalog import catalog_settlement_stream_manifest, validate_catalog_settlement_records
 from ..config import FrozenExecutionPlan, UnsupportedExecutionConfig
@@ -24,33 +24,21 @@ class SettlementReplay:
     enabled_ids: tuple[str, ...]
 
 
-def validate_settlement_pins(pins: Mapping[str, dict[str, Any] | None] | None) -> None:
+def parse_settlement_pins(pins: object) -> dict[str, CatalogSettlementPin | None] | None:
     """Check the frozen input manifest before resolving or reading data sources."""
     if pins is None:
-        return
+        return None
     if not isinstance(pins, Mapping):
         raise UnsupportedExecutionConfig(_FIELD, "frozen settlement inputs must map physical instrument identities")
+    parsed = {}
     for instrument_id, pin in pins.items():
         if not isinstance(instrument_id, str) or not instrument_id.strip():
             raise UnsupportedExecutionConfig(_FIELD, "invalid frozen settlement instrument identity")
-        if pin is None:
-            continue
-        if (not isinstance(pin, Mapping) or set(pin) != {
-            "contract_uid", "source_sha256", "trading_days", "settlement_records_sha256",
-        } or not isinstance(pin["contract_uid"], str) or not pin["contract_uid"].strip()):
-            raise UnsupportedExecutionConfig(_FIELD, f"invalid settlement pin for {instrument_id}")
-        for key in ("source_sha256", "settlement_records_sha256"):
-            value = pin[key]
-            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
-                raise UnsupportedExecutionConfig(_FIELD, f"invalid frozen settlement hash for {instrument_id}")
-        days = pin["trading_days"]
         try:
-            if not isinstance(days, list) or not days or sorted(set(days)) != days:
-                raise ValueError
-            if any(date.fromisoformat(day).isoformat() != day for day in days):
-                raise ValueError
-        except (TypeError, ValueError) as exc:
-            raise UnsupportedExecutionConfig(_FIELD, f"invalid frozen settlement dates for {instrument_id}") from exc
+            parsed[instrument_id] = None if pin is None else CatalogSettlementPin.from_manifest(pin)
+        except ValueError as exc:
+            raise UnsupportedExecutionConfig(_FIELD, f"{exc} for {instrument_id}") from exc
+    return parsed
 
 
 def resolve_settlement_instruments(
@@ -64,7 +52,7 @@ def resolve_settlement_instruments(
     A null pin is explicit ineligibility under the frozen exchange rules. A
     missing pin means planning did not supply exchange-rule evidence.
     """
-    validate_settlement_pins(pins)
+    parsed_pins = parse_settlement_pins(pins)
     policy = plan.instrument_execution_policy
     if not policy.requires_daily_settlement_adapter:
         if pins is not None:
@@ -79,9 +67,9 @@ def resolve_settlement_instruments(
         str(instrument.id) for instruments in instruments_by_strategy.values()
         for instrument in instruments
     }
-    if not isinstance(pins, Mapping) or set(pins) != ids:
+    if parsed_pins is None or set(parsed_pins) != ids:
         raise UnsupportedExecutionConfig(_FIELD, "frozen settlement inputs must cover every physical instrument")
-    eligibility = {instrument_id: pin is not None for instrument_id, pin in pins.items()}
+    eligibility = {instrument_id: pin is not None for instrument_id, pin in parsed_pins.items()}
     decisions: dict[str, bool] = {}
     for strategy, instruments in instruments_by_strategy.items():
         for instrument in instruments:
@@ -105,14 +93,16 @@ def resolve_settlement_instruments(
     for instrument_id, enabled in decisions.items():
         if not enabled:
             continue
-        pin = pins[instrument_id]
+        pin = parsed_pins[instrument_id]
+        if pin is None:
+            raise UnsupportedExecutionConfig(_FIELD, f"enabled settlement has no pin for {instrument_id}")
         matching = catalogs_by_id.get(instrument_id, ())
         if len(matching) != 1:
             raise UnsupportedExecutionConfig(_FIELD, f"expected one frozen settlement catalog for {instrument_id}")
         receipt = matching[0]
         records = validate_catalog_settlement_records(receipt)
         actual = catalog_settlement_stream_manifest(receipt, records)
-        if actual != {**pin, "rule_set_ref": policy.settlement_rule_set_ref}:
+        if actual != {**pin.manifest(), "rule_set_ref": policy.settlement_rule_set_ref}:
             raise UnsupportedExecutionConfig(_FIELD, f"settlement catalog differs from its frozen input for {instrument_id}")
         if records[0]["event_ns"] < run_start_ns:
             raise UnsupportedExecutionConfig(_FIELD, f"settlement event is before the frozen run for {instrument_id}")

@@ -88,3 +88,20 @@ def test_malformed_frozen_settlement_pin_is_rejected_before_catalog_staging(tmp_
             catalog_stager=lambda **_: pytest.fail("invalid pin must fail before source reads"),
         )
     assert not list(tmp_path.iterdir())
+
+
+
+def test_typed_settlement_pin_preserves_the_frozen_manifest():
+    from dataclasses import FrozenInstanceError
+    from traderesearch_data.nautilus import CatalogSettlementPin
+
+    manifest = {
+        "contract_uid": "CFFEX|F|T|2403", "source_sha256": "a" * 64,
+        "settlement_records_sha256": "b" * 64, "trading_days": ["2024-01-02"],
+    }
+    pin = CatalogSettlementPin.from_manifest(manifest)
+    assert pin.manifest() == manifest
+    manifest["trading_days"].append("2024-01-03")
+    assert pin.trading_days == ("2024-01-02",)
+    with pytest.raises(FrozenInstanceError):
+        pin.contract_uid = "other"
