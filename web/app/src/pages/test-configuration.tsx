@@ -14,7 +14,7 @@ import { ExecutionTargetPicker } from "../configuration/execution-target.tsx";
 import { configurationDraft, replaceConfiguration, planFromConfiguration, planSchema, executionChoiceFromDocument, resolutionInputKey, applyResolution, type ExecutionChoice, type OutputChoice } from "../configuration/plan-document.ts";
 import { runRequest } from "../configuration/run.ts";
 import { request } from "../configuration/api.ts";
-import { PlusOutlined, ReloadOutlined, ArrowLeftOutlined, CodeOutlined, CalendarOutlined, BarChartOutlined, DatabaseOutlined } from "@ant-design/icons";
+import { PlusOutlined, ReloadOutlined, ArrowLeftOutlined, CodeOutlined, CalendarOutlined, BarChartOutlined, DatabaseOutlined, FileTextOutlined } from "@ant-design/icons";
 import { settingsSection } from "../configuration/settings-navigation.ts";
 import { useCompactLayout } from "../configuration/layout.ts";
 import { useConfigurationNavigation, type ConfigurationView } from "../configuration/navigation.ts";
@@ -247,7 +247,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const testTypeOptions = supportedTypes.map(key => ({ value: key, label: t(`configuration.analysisNames.${key}`, { defaultValue: key }) }));
   if (planDraft && !supportedAnalysis) testTypeOptions.unshift({ value: analysis, label: t(`configuration.analysisNames.${analysis}`, { defaultValue: analysis }) });
   const detail = view.page !== "overview";
-  const panelTitle = view.page === "json" ? t("configuration.json") : ["strategy", "strategies", "catalog", "overview"].includes(view.page)
+  const panelTitle = view.page === "json" ? t("configuration.json") : view.page === "outputs" ? t("configuration.outputs") : ["strategy", "strategies", "catalog", "overview"].includes(view.page)
     ? (analysis === "backtest" ? strategy.title : t("configuration.inputs")) : (groupName ? groupLabel(groupName) : t("configuration.runSettings"));
   const openField = (field: Field): void => {
     if (parsed.value && readPath(parsed.value, field.path) === undefined) edit(field.path, field.value);
@@ -309,28 +309,34 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
         {strategy.navigation}</> : <button className="tr-config-input-nav" onClick={() => navigate({ page: "overview" })}>{t("configuration.inputs")}</button>}
         <div className="tr-config-nav-heading tr-config-settings-heading"><button type="button" onClick={() => navigate({ page: "settings" })}>{t("configuration.runSettings")}</button></div>
         <Input.Search aria-label={t("configuration.search")} placeholder={t("configuration.search")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} allowClear />
-        <div className="tr-config-nav-list">{groups.map(([id, field]) => <button type="button" key={id} className={groupID === id ? "is-selected" : ""}
+        <div className="tr-config-nav-list">
+          {outputChoices.length > 0 ? <button type="button" className={view.page === "outputs" ? "is-selected" : ""}
+            aria-current={view.page === "outputs" ? "page" : undefined} onClick={() => navigate({ page: "outputs" })}>
+            <span className="tr-config-nav-item-label"><FileTextOutlined /><span>{t("configuration.outputs")}</span></span>
+            <span className="tr-config-chevron">›</span>
+          </button> : null}
+          {groups.map(([id, field]) => <button type="button" key={id} className={groupID === id ? "is-selected" : ""}
           onClick={() => navigate(view.page === "json" ? { page: "json", path: field.path.slice(0, -1) } : { page: "settings", id })}><span className="tr-config-nav-item-label">{settingsSection(field.group) === "data" ? <CalendarOutlined /> : settingsSection(field.group) === "funds" ? <DatabaseOutlined /> : <BarChartOutlined />}<span>{groupLabel(field)}</span></span><span className="tr-config-chevron">›</span></button>)}</div>
       </aside>
       <main className="tr-config-content" hidden={mobile && !detail}>
         {!mobile || detail ? <div className="tr-config-panel-heading"><h2>{panelTitle}</h2></div> : null}
         {view.page === "json" ? <CodeView text={planDraft!.text} schema={documentSchema!} path={view.path?["run_spec","configuration",...view.path]:undefined} onChange={text=>setPlanDraft(current=>current?{...current,text,source:"json"}:current)} applyExternal={planDraft!.source !== "json"} /> :
           parsed.error ? <Alert type="error" showIcon message={t("configuration.invalidJSON")} action={<Button onClick={() => navigate({ page: "json" })}>{t("configuration.json")}</Button>} /> :
-          ["overview", "strategy", "strategies", "catalog"].includes(view.page) ? analysis === "backtest" ? strategy.content : <TestInputs schema={contract.input_schemas?.[analysis]} defaults={contract.input_defaults?.[analysis]} analysis={analysis} scopeKey={workspace} text={draft.text} onChange={change} /> : groupFields.length ? <div className="tr-config-field-editor">{groupFields.map(fieldRow)}</div> :
-          <div className="tr-config-setting-catalog">{outputChoices.length ? <fieldset className="tr-output-choices">
-            <legend>{t("configuration.outputs")}</legend>
+          ["overview", "strategy", "strategies", "catalog"].includes(view.page) ? analysis === "backtest" ? strategy.content : <TestInputs schema={contract.input_schemas?.[analysis]} defaults={contract.input_defaults?.[analysis]} analysis={analysis} scopeKey={workspace} text={draft.text} onChange={change} /> :
+          view.page === "outputs" ? <fieldset className="tr-output-choices" aria-label={t("configuration.outputs")}>
             <Checkbox.Group value={Array.isArray(selectedOutputs) ? selectedOutputs : []} onChange={changeOutputs}
               options={outputChoices.map(item => ({
                 value: item.name, label: i18n.language.startsWith("en") ? item.label_en || item.label : item.label,
               }))} />
-          </fieldset> : null}<Input.Search aria-label={t("configuration.search")} placeholder={t("configuration.search")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} allowClear />
+          </fieldset> : groupFields.length ? <div className="tr-config-field-editor">{groupFields.map(fieldRow)}</div> :
+          <div className="tr-config-setting-catalog"><Input.Search aria-label={t("configuration.search")} placeholder={t("configuration.search")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} allowClear />
             <div className="tr-config-choice-list">{runtimeCatalog.slice((page - 1) * 12, page * 12).map((field) => <button type="button" key={field.path.join(".")} onClick={() => openField(field)}><span>{field.title}</span><span className="tr-config-chevron">{readPath(parsed.value, field.path) === undefined ? "＋" : "›"}</span></button>)}</div>
             <Pagination simple size="small" current={page} total={runtimeCatalog.length} pageSize={12} onChange={setPage} hideOnSinglePage /></div>}
         {validationErrors.length ? <div className="tr-config-validation" role="status"><strong>{t("configuration.validation", { count: validationErrors.length })}</strong>
           <ul>{validationErrors.map((item, index) => <li key={index}>{item.stack || item.message}</li>)}</ul></div> : null}
       </main>
     </div>}
-    {mobile && draft && tab === "configuration" ? <footer className="tr-config-mobile-actions">{["strategy", "field", "json"].includes(view.page) ? saveAction : actions}</footer> : null}
+    {mobile && draft && tab === "configuration" ? <footer className="tr-config-mobile-actions">{["strategy", "field", "outputs", "json"].includes(view.page) ? saveAction : actions}</footer> : null}
     <Modal open={discard !== null} title={t("configuration.discardTitle")} onCancel={() => setDiscard(null)}
       okText={t("configuration.discard")} cancelText={t("configuration.keepEditing")} onOk={() => {
         const next = discard; setDiscard(null);
