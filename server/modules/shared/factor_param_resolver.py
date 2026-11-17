@@ -424,19 +424,21 @@ def _find_visible_factor(alias: str, *, username: str | None = None) -> dict:
     return matches[0]
 
 
-def register_factor_param_resolver_for_user(
+@contextmanager
+def frozen_factor_param_scope(
     username: str, frozen_factors: list[dict] | None = None,
-) -> None:
-    """Bind FactorParam resolution to a frozen job owner in worker processes."""
+):
+    """Bind FactorParam resolution to this Job's owner and frozen records."""
     owner = str(username or '').strip()
     if not owner:
         raise ValueError('FactorParam worker resolver requires an owner')
-    frozen_by_ref = {}
-    for value in unique_frozen_factor_records(frozen_factors or []):
-        frozen_by_ref[value['ref']] = value
-    register_factor_param_resolver(lambda value: resolve_factor_param_value(
+    frozen_by_ref = {
+        value["ref"]: value for value in unique_frozen_factor_records(frozen_factors or [])
+    }
+    with factor_param_resolver_scope(lambda value: resolve_factor_param_value(
         value, username=owner, frozen_by_ref=frozen_by_ref,
-    ))
+    )):
+        yield
 
 
 def _params_list_to_dict(params: list) -> dict:

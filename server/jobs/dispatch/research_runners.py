@@ -9,9 +9,10 @@ from typing import Any
 from tools.factors.formula_identity import require_frozen_factor
 
 
+@contextmanager
 def _factor_runtime_scope(payload: dict[str, Any]):
     from server.modules.shared.factor_param_resolver import (
-        register_factor_param_resolver_for_user,
+        frozen_factor_param_scope,
     )
     from server.services.factor_registry import (
         run_factor_source_policy_scope,
@@ -22,21 +23,16 @@ def _factor_runtime_scope(payload: dict[str, Any]):
     frozen_factors = (run_spec.get("configuration") or {}).get(
         "shared", {},
     ).get("factors") or payload.get("factors") or []
-    register_factor_param_resolver_for_user(
-        str(payload.get("_owner") or ""), frozen_factors,
-    )
-    @contextmanager
-    def scope():
-        with transient_factor_source_scope(
+    owner = str(payload.get("_owner") or "").strip()
+    with (
+        frozen_factor_param_scope(owner, frozen_factors),
+        transient_factor_source_scope(
             str(payload.get("transient_factor_source_scope_id") or ""),
-            owner=str(payload.get("_owner") or "").strip(),
-        ):
-            with run_factor_source_policy_scope(
-                run_spec, owner=str(payload.get("_owner") or "").strip(),
-            ):
-                yield
-
-    return scope()
+            owner=owner,
+        ),
+        run_factor_source_policy_scope(run_spec, owner=owner),
+    ):
+        yield
 
 
 def _run_analysis(payload: dict[str, Any], sink: Any, cancel_event: Any, *, kind: str) -> None:
