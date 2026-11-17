@@ -11,13 +11,9 @@ import pandas as pd
 from alpha.factor import SignalAlign as AlphaSignalAlign
 from alpha.factor import walk_expression
 
-from tools.factors.adapters.alpha.errors import UnsupportedStreamingFactor
+from tools.factors.adapters.alpha.errors import UnsupportedByAlphaPlan
 from tools.factors.adapters.alpha.execution.incremental import AlphaIncrementalExecutor
 from alpha.factor.compiler.plan_spec import PlanSpecMergeError, merge_plan_specs
-
-
-class UnsupportedByAlphaPlan(UnsupportedStreamingFactor):
-    pass
 
 
 def _is_daily_signal(expression: Any) -> bool:
@@ -35,37 +31,6 @@ def _is_daily_signal(expression: Any) -> bool:
     return interval_ns >= day_ns and interval_ns % day_ns == 0
 
 
-def _realtime_input_blockers(expressions: Mapping[str, Any]) -> tuple[str, ...]:
-    from alpha.factor import ColumnRef
-    from tools.data.types import DataColumn, DataColumnRef, normalize_data_column
-
-    adjusted_native = {
-        DataColumn.OPEN_ADJUSTED, DataColumn.HIGH_ADJUSTED,
-        DataColumn.LOW_ADJUSTED, DataColumn.CLOSE_ADJUSTED,
-        DataColumn.ADJUSTMENT_MUL, DataColumn.ADJUSTMENT_ADD,
-    }
-    blockers = []
-    for expression in expressions.values():
-        for node in walk_expression(expression):
-            if not isinstance(node, ColumnRef):
-                continue
-            try:
-                column = normalize_data_column(node.column)
-            except (TypeError, ValueError):
-                continue
-            if isinstance(column, DataColumnRef):
-                if dict(column.adjustment).get("state") != "raw":
-                    blockers.append(
-                        "precomputed or unspecified Bundle adjustment columns are backtest-only"
-                    )
-                continue
-            if column in adjusted_native:
-                blockers.append(
-                    f"precomputed adjustment input {column.name} is backtest-only"
-                )
-    return tuple(dict.fromkeys(blockers))
-
-
 def shared_factor_plan_spec(
     expressions: Mapping[str, Any], products: tuple[Any, ...], *, source_freq=None,
     session_calendar=None, event_line=None, factor_mode: str | None = None,
@@ -79,15 +44,6 @@ def shared_factor_plan_spec(
         # Native adjusted columns resolve to Alpha's adjustment operator here;
         # no host operator plan is needed for SignalAlign or its child.
         expression = expression.resolve()
-        if execution_mode in {"paper", "live"}:
-            # Resolved parameters may introduce Bundle columns. The native
-            # adjusted aliases have already expanded to Alpha operators.
-            blockers = _realtime_input_blockers({alias: expression})
-            if blockers:
-                raise UnsupportedByAlphaPlan(
-                    f"{execution_mode} factor plan cannot use historical adjustment inputs: "
-                    + "; ".join(blockers)
-                )
         from alpha.factor import ConstExpr
         from alpha.factor.operators.cross_sectional import CrossSectionalExpr
 
@@ -108,6 +64,7 @@ def shared_factor_plan_spec(
         spec = alpha_plan_spec(
             expression, products=products, source_freq=source_freq,
             session_calendar=session_calendar, factor_mode=factor_mode,
+            execution_mode=execution_mode,
         )
         if spec is None:
             if _is_daily_signal(expression):

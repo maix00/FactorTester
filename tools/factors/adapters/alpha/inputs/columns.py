@@ -6,7 +6,38 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from tools.data.types import DataColumnRef
+from tools.data.types import DataColumn, DataColumnRef, normalize_data_column
+
+
+def is_raw_bundle_column(column: DataColumnRef) -> bool:
+    adjustment = dict(column.adjustment)
+    return (
+        adjustment.get("state") == "raw"
+        and adjustment.get("method") in {None, "none"}
+        and adjustment.get("direction") in {None, "none"}
+        and adjustment.get("price_basis") in {None, "raw_close"}
+        and adjustment.get("anchor") in {None, "none"}
+    )
+
+
+def realtime_input_blockers(expression: Any) -> tuple[str, ...]:
+    """Only active columns in the lowered real-time graph must be raw."""
+    from alpha.factor import ColumnRef, walk_expression
+
+    blockers = []
+    for node in walk_expression(expression):
+        if not isinstance(node, ColumnRef):
+            continue
+        try:
+            column = normalize_data_column(node.column)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(column, DataColumnRef):
+            if not is_raw_bundle_column(column):
+                blockers.append("precomputed or unspecified Bundle adjustment columns are backtest-only")
+        elif column in {DataColumn.ADJUSTMENT_MUL, DataColumn.ADJUSTMENT_ADD}:
+            blockers.append(f"precomputed adjustment input {column.name} is backtest-only")
+    return tuple(dict.fromkeys(blockers))
 
 
 def evaluate_column_input(column_ref: Any, ctx: Any) -> pd.DataFrame:

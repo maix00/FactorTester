@@ -28,7 +28,7 @@ def lower_alpha_host_expressions(
     preserve_adjustments: bool = False,
 ) -> tuple[FactorExpr | None, ...]:
     """Lower host scope wrappers once per node shared by these roots."""
-    from alpha.factor import FactorExpr as AlphaFactorExpr
+    from alpha.factor import FactorExpr as AlphaFactorExpr, walk_expression
     from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
     from alpha.factor import ConstExpr as AlphaConstExpr, ShiftOp as AlphaShiftOp
     from alpha.factor.operators.rolling import (
@@ -160,24 +160,21 @@ def lower_alpha_host_expressions(
                 memo[identity] = result
                 return result
             if preserve_adjustments or callable(getattr(ctx, "resolve_adjustment_rolls", None)):
-                values = {
-                    name: lower_value(getattr(node, name))
-                    for name in (
-                        "operand", "direction", "ratio_numerator",
-                        "ratio_denominator", "bundle_adjusted_data",
-                        "reuse_source_data",
-                    )
-                }
-                if any(
-                    getattr(node, name) is not None and values[name] is None
-                    for name in (
-                        "operand", "direction", "ratio_numerator",
-                        "ratio_denominator", "bundle_adjusted_data",
-                        "reuse_source_data",
-                    )
-                ):
+                fields = ("operand", "direction", "ratio_numerator", "ratio_denominator")
+                realtime = getattr(ctx, "execution_mode", "backtest") in {"paper", "live"}
+                if not realtime:
+                    fields += ("bundle_adjusted_data", "reuse_source_data")
+                values = {name: lower_value(getattr(node, name)) for name in fields}
+                if any(getattr(node, name) is not None and values[name] is None for name in fields):
                     memo[identity] = None
                     return None
+                for name in ("ratio_numerator", "ratio_denominator"):
+                    if values[name] is not getattr(node, name) and any(
+                        isinstance(child, ContinuousAdjustmentExpr) for child in walk_expression(values[name])
+                    ):
+                        raise ValueError("continuous adjustment ratio inputs cannot contain another continuous adjustment operator")
+                if realtime:
+                    values.update(bundle_adjusted_data=None, reuse_source_data=False)
                 result = ContinuousAdjustmentExpr(
                     values["operand"], node.operator,
                     direction=values["direction"],

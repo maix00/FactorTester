@@ -13,6 +13,7 @@ from typing import Any
 def alpha_plan_spec(
     expression: Any, *, source_freq=None, products=(), session_calendar=None,
     factor_mode: str | None = None, warmup_only: bool = False,
+    execution_mode: str = "backtest",
 ) -> dict[str, Any] | None:
     from alpha.factor import FactorExpr as AlphaFactorExpr
     from alpha.factor.compiler.spec import to_plan_spec
@@ -29,13 +30,24 @@ def alpha_plan_spec(
             if session_calendar is not None or not warmup_only
             else object()
         ),
-        execution_mode="incremental",
+        execution_mode=execution_mode,
     )
     vendor_expression = lower_alpha_host_expression(
         expression, conversion_context, preserve_adjustments=True,
     )
     if not isinstance(vendor_expression, AlphaFactorExpr):
         return None
+    if execution_mode in {"paper", "live"}:
+        from tools.factors.adapters.alpha.inputs.columns import realtime_input_blockers
+        from tools.factors.adapters.alpha.errors import UnsupportedByAlphaPlan
+
+        blockers = realtime_input_blockers(vendor_expression)
+        if blockers:
+            raise UnsupportedByAlphaPlan(
+                f"{execution_mode} factor plan cannot use historical adjustment inputs: "
+                + "; ".join(blockers)
+            )
+        factor_mode = "incremental"
     return to_plan_spec(
         [vendor_expression], products=product_universe,
         factor_mode=factor_mode, source_freq=source_freq,

@@ -47,6 +47,11 @@ _NATIVE_ADJUSTED_RAW_COLUMNS = {
     DataColumn.LOW_ADJUSTED: DataColumn.LOW,
     DataColumn.CLOSE_ADJUSTED: DataColumn.CLOSE,
 }
+_NATIVE_ADJUSTED_NAMES = {
+    alias: column
+    for column in _NATIVE_ADJUSTED_RAW_COLUMNS
+    for alias in (column.name, column.value, f"DataColumn.{column.name}")
+}
 
 
 @lru_cache(maxsize=1)
@@ -98,15 +103,9 @@ def _validate_column_execution_mode(
         return
 
     if isinstance(column, DataColumnRef):
-        adjustment = dict(column.adjustment)
-        raw = (
-            adjustment.get("state") == "raw"
-            and adjustment.get("method") in {None, "none"}
-            and adjustment.get("direction") in {None, "none"}
-            and adjustment.get("price_basis") in {None, "raw_close"}
-            and adjustment.get("anchor") in {None, "none"}
-        )
-        if not raw:
+        from tools.factors.adapters.alpha.inputs.columns import is_raw_bundle_column
+
+        if not is_raw_bundle_column(column):
             raise ValueError(
                 f"precomputed or unspecified Bundle adjustment column "
                 f"{column.bundle_id}/{column.member_id}/{column.column_key} "
@@ -237,7 +236,7 @@ def expand_native_adjusted_column(node: AlphaFactorExpr) -> AlphaFactorExpr:
         return node
     column = node.column
     if isinstance(column, str):
-        column = DataColumn.__members__.get(column)
+        column = _NATIVE_ADJUSTED_NAMES.get(column)
     if not isinstance(column, DataColumn) or column not in _NATIVE_ADJUSTED_RAW_COLUMNS:
         return node
     if isinstance(node, ColumnRef):

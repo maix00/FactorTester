@@ -232,6 +232,16 @@ def test_backtest_reuses_adjusted_bundle_column_only_for_exact_policy_when_enabl
     assert plan["adjustment_operators"] == []
     assert plan["column_reuse_policies"][0]["reuse_source_data"] is True
 
+    for mode in ("paper", "live"):
+        current, _ = shared_factor_plan_spec(
+            {"adjusted": expression}, ("A",), source_freq=DataFreq.MIN1,
+            factor_mode="precomputed", execution_mode=mode,
+        )
+        assert current["columns"] == ["CLOSE"]
+        assert not any(current["column_refs"])
+        assert not any(current["column_reuse_policies"])
+        assert len(current["adjustment_operators"]) == 1
+
 
 def test_generate_main_default_matches_source_metadata_including_ratio_selectors():
     from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
@@ -377,9 +387,8 @@ def test_incremental_realtime_mode_rejects_precomputed_but_plans_raw_adjustment(
         },
     ).rolling(2).mean()
     from tools.factors.adapters.alpha.planning.incremental import (
-        _realtime_input_blockers, shared_factor_plan_spec,
+        shared_factor_plan_spec,
     )
-    assert _realtime_input_blockers({"nested": nested}) == ()
     plan, _ = shared_factor_plan_spec(
         {"nested": nested}, ("A",), source_freq=DataFreq.MIN1,
         factor_mode="incremental",
@@ -418,9 +427,28 @@ def test_realtime_checks_alpha_columns_after_parameter_resolution(mode):
                 execution_mode=mode,
             )
 
-    plan, _ = shared_factor_plan_spec(
-        {"adjusted": ColumnRef(DataColumn.CLOSE_ADJUSTED)}, ("A",),
-        source_freq=DataFreq.MIN1, execution_mode=mode,
+    for column in (
+        ColumnRef(DataColumn.CLOSE_ADJUSTED),
+        AlphaColumnRef(DataColumn.CLOSE_ADJUSTED),
+        AlphaColumnRef("CA"),
+    ):
+        plan, _ = shared_factor_plan_spec(
+            {"adjusted": column}, ("A",),
+            source_freq=DataFreq.MIN1, execution_mode=mode,
+        )
+        assert plan["adjustment_operators"]
+        assert plan["columns"] == ["CLOSE"]
+
+
+def test_alpha_native_adjusted_alias_cannot_hide_a_nested_adjustment_in_ratio_input():
+    from alpha.factor import ColumnRef as NativeColumnRef, ContinuousAdjustmentOperator, adjust_column
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
+
+    close = NativeColumnRef(DataColumn.CLOSE)
+    expression = adjust_column(
+        close, ContinuousAdjustmentOperator(),
+        ratio_numerator=NativeColumnRef("CA") + close, ratio_denominator=close,
     )
-    assert plan["adjustment_operators"]
-    assert plan["columns"] == ["CLOSE"]
+
+    with pytest.raises(ValueError, match="ratio inputs cannot contain another continuous adjustment"):
+        alpha_plan_spec(expression, products=("T",), source_freq=DataFreq.MIN1)
