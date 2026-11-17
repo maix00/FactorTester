@@ -296,8 +296,14 @@ def test_custom_analysis_snapshots_keep_each_version(client, monkeypatch):
         "title": "Analysis", "source": "result = 1",
     })
     assert created.status_code == 201
-    tab = created.get_json()["analysis"]["tab_id"]
-    request = {"kind": "custom_python_analysis", "params": {"tab_id": tab}}
+    original = created.get_json()["analysis"]
+    tab = original["tab_id"]
+    listed = client.get(f"{base}/custom-analyses").get_json()
+    assert listed["can_manage"] is True and listed["can_run"] is True
+    assert listed["analyses"][0] == original
+    request = {"kind": "custom_python_analysis", "params": {
+        "tab_id": tab, "expected_updated_at": original["updated_at"],
+    }}
 
     def submit():
         return client.post(
@@ -307,8 +313,17 @@ def test_custom_analysis_snapshots_keep_each_version(client, monkeypatch):
     first_response = submit()
     assert first_response.status_code == 201, first_response.get_json()
     first_id = first_response.get_json()["job"]["job_id"]
-    assert client.patch(f"{base}/custom-analyses/{tab}", json={"source": "result = 2"}).status_code == 200
+    change = client.patch(f"{base}/custom-analyses/{tab}", json={
+        "source": "result = 2", "expected_updated_at": original["updated_at"],
+    })
+    assert change.status_code == 200
+    stale = client.patch(f"{base}/custom-analyses/{tab}", json={
+        "source": "result = 3", "expected_updated_at": original["updated_at"],
+    })
+    assert stale.status_code == 409 and stale.get_json()["code"] == "custom_analysis_changed"
     assert submit().status_code == 409
+    request["params"]["expected_updated_at"] = change.get_json()["analysis"]["updated_at"]
+    assert submit().status_code == 409  # the previous source version is still queued
 
     dispatch = DispatchOutbox(Settings.CACHE_DB_PATH).get((first_id, 1))
     outcome = execute_dispatch_payload(

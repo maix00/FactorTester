@@ -6,6 +6,10 @@ import time
 from typing import Any
 
 
+class CustomAnalysisConflict(RuntimeError):
+    """The saved draft changed since the client opened it."""
+
+
 class JobCustomAnalysisImplementation:
     def create_custom_analysis(
         self,
@@ -100,6 +104,7 @@ class JobCustomAnalysisImplementation:
         tab_id: str,
         title: str,
         source: str,
+        expected_updated_at: float | None = None,
     ) -> dict[str, Any]:
         normalized_title = str(title).strip()[:120]
         if not normalized_title:
@@ -110,6 +115,7 @@ class JobCustomAnalysisImplementation:
                 UPDATE research_job_custom_analyses
                 SET title=?, draft_source=?, updated_at=?
                 WHERE parent_job_id=? AND tab_id=?
+                  AND (? IS NULL OR updated_at=?)
                   AND parent_job_id IN (
                     SELECT job_id FROM research_jobs
                     WHERE owner=? AND job_role='primary'
@@ -117,10 +123,13 @@ class JobCustomAnalysisImplementation:
                 """,
                 (
                     normalized_title, str(source), time.time(),
-                    str(parent_job_id), str(tab_id), str(owner),
+                    str(parent_job_id), str(tab_id),
+                    expected_updated_at, expected_updated_at, str(owner),
                 ),
             )
             if cursor.rowcount != 1:
+                if expected_updated_at is not None:
+                    raise CustomAnalysisConflict("自定义分析已被修改，请重新读取")
                 raise KeyError("custom analysis tab not found")
         return self.require_custom_analysis(
             parent_job_id=parent_job_id, owner=owner, tab_id=tab_id,

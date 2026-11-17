@@ -82,6 +82,8 @@ def prepare(repository, parent, params: dict[str, Any]) -> dict[str, Any]:
     tab = repository.require_custom_analysis(
         parent_job_id=parent.job_id, owner=parent.owner, tab_id=tab_id,
     )
+    if "expected_updated_at" in params and params["expected_updated_at"] != tab["updated_at"]:
+        raise LookupError("自定义分析已被修改，请重新读取")
     active = next((
         job for job in repository.list_supplemental(
             parent_job_id=parent.job_id, owner=parent.owner, limit=200,

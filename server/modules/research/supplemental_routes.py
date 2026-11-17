@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 import uuid
 
@@ -10,6 +11,7 @@ from flask import jsonify, request, session
 from server.jobs.artifacts import artifact_root
 from server.jobs.ports import detect_port
 from server.jobs.report_outputs import OUTPUT_DEFINITIONS
+from server.jobs.repository.custom_analyses import CustomAnalysisConflict
 from server.jobs.states import JobStatus
 from server.jobs.supplemental import SupplementalRequest, request_supplemental
 from server.modules.research import research_bp
@@ -133,7 +135,9 @@ def list_job_custom_analyses(parent_job_id: str):
     analyses = repository().list_custom_analyses(
         parent_job_id=parent.job_id, owner=parent.owner,
     )
-    if session.get("manager_gateway_public_jobs"):
+    public = bool(session.get("manager_gateway_public_jobs"))
+    actor = require_user()
+    if public:
         analyses = [
             {key: value for key, value in item.items() if key != "source"}
             for item in analyses
@@ -141,6 +145,8 @@ def list_job_custom_analyses(parent_job_id: str):
     return jsonify({
         "success": True,
         "analyses": analyses,
+        "can_manage": not public and _can_manage(actor, parent.owner),
+        "can_run": not public and actor == parent.owner,
     })
 
 
@@ -177,13 +183,20 @@ def update_job_custom_analysis(parent_job_id: str, tab_id: str):
         )
         title = str(data.get("title", current["title"]))
         source = str(data.get("source", current["source"]))
+        expected = data.get("expected_updated_at")
+        if expected is not None and (
+            type(expected) not in (int, float) or not math.isfinite(expected) or expected <= 0
+        ):
+            raise ValueError("expected_updated_at must be a valid timestamp")
         from server.jobs.supplemental.custom_python import validate_source
 
         validate_source(source)
         value = repository().update_custom_analysis(
             parent_job_id=parent.job_id, owner=parent.owner, tab_id=tab_id,
-            title=title, source=source,
+            title=title, source=source, expected_updated_at=expected,
         )
+    except CustomAnalysisConflict as exc:
+        return jsonify({"success": False, "error": str(exc), "code": "custom_analysis_changed"}), 409
     except KeyError:
         return jsonify({"success": False, "error": "custom analysis tab not found"}), 404
     except (TypeError, ValueError) as exc:
@@ -252,6 +265,8 @@ def create_job_supplemental(parent_job_id: str):
             "success": False, "error": "kind and object params are required",
         }), 400
     actor = require_user()
+    if kind == "custom_python_analysis" and actor != parent.owner:
+        return jsonify({"success": False, "error": "无权执行该任务的自定义分析"}), 403
     try:
         result = request_supplemental(
             repository(), parent,
