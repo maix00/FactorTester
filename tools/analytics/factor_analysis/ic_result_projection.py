@@ -1,9 +1,7 @@
 """Dependency-free IC result projection contract.
 
-The report-output layer imports this module while the tester settings package
-may still be composing its application registry.  Keep this source contract
-free of settings imports; the IC registration slice turns it into typed
-``ResultProjectionDefinition`` objects for the public manifest.
+Report declarations and the application registry share these projection
+definitions. The contracts describe persisted artifacts and presentation.
 """
 
 from __future__ import annotations

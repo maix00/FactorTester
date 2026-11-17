@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any, Literal
 
+from tools.analytics.factor_analysis.ic_result_projection import ic_result_projection_contracts
+
 from .factor_evaluation_definitions import (
     FACTOR_EVALUATION_OUTPUT_DEFINITIONS,
     HISTORICAL_FACTOR_OUTPUTS,
@@ -127,13 +129,6 @@ def output_capabilities() -> list[dict[str, Any]]:
 
 
 def _ic_result_tabs_for_requests(requests: Iterable[str]) -> list[dict[str, Any]]:
-    # Import lazily: the tester settings package composes its application
-    # registries at import time, so importing its IC registration slice from
-    # this low-level report-definition module would create a cycle.
-    from tools.testers.ic_test.result_projection_contract import (
-        ic_result_projection_contracts,
-    )
-
     requested = set(requests)
     if not requested:
         return []

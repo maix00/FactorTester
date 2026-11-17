@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tools.testers.ic_test.result_projection_contract import (
+from tools.analytics.factor_analysis.ic_result_projection import (
     ic_result_projection_contracts,
 )
 from tools.testers.settings.contracts import (
