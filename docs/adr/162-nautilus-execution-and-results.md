@@ -397,6 +397,20 @@ FactorTester 历史零费模型中位 340.864 ms，分别约 273.3/273.3 MB 峰�
 这只量化最密集成交情况下的 Python 回调开销，不是 T/TL 真实数据峰值、
 生产 p95 或浏览器耗时；真实冻结数据和资金/持仓事件仍须单独验收。
 
+历史费率工作路径现由 Nautilus 的 Rust FeeModel 执行。冻结时，配置的
+`execution.settings.historical_fee_schedules` 按 Venue 和实盘合约 ID 提供
+`[effective_ns, multiplier, [[open_money, open_volume], [close_money, close_volume],
+[close_today_money, close_today_volume]]]`。金额和乘数使用精确十进制文本。
+各 Venue 的 `schedule_ref` 是其合约映射的 `fee-schedule:sha256:` 内容标识，
+由 `native_fee_schedule_ref` 计算。冻结体保存规范化费率表，执行计划引用 RunSpec
+的哈希。回放校验交易场所、全部撮合合约、内容哈希和费率合约乘数。
+
+本机 Worker 用实际 T/TL 分钟行情和测试费率验证增量、预计算两条路径，
+逐笔读回成交手续费。独立性能复测使用 Apple arm64、Python 3.14、10,000 根
+合成 1m Bar 和 10,000 笔成交，分别启动进程并丢弃首次样本，保留各三个样本。
+内置零费、Python 参考回调、Rust 历史费率中位耗时为 422.798、453.884、421.004 ms。
+这些数据覆盖费率执行路径。公告费率自动绑定、动态保证金和原始 T/TL Job 对账仍需验收。
+
 ## 回测配置迁移合同
 
 配置能力的权威流向为 **当次已验收 Nautilus fork 构建的 API/配置类型 → FactorTester 能力目录与 RunSpec 编译器 → 前端**。前端只能呈现当前服务返回的能力目录；不能自行维护第二份 Nautilus 参数列表，也不能凭旧字段名称推断等价语义。RunSpec 冻结解析后的参数值和实际执行构建身份（包括 fork commit/产物摘要），供该次运行重放；这不是要求所有客户端、Manager 与执行节点使用同一个上游版本。执行器必须消费这些冻结值；不能消费的参数应标明 `unsupported` 并阻止提交，服务进程负责的运维选项应标明 `service-owned`，不得伪装成用户可选配置。
