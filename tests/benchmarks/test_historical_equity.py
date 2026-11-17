@@ -1,0 +1,78 @@
+from decimal import Decimal
+
+import pytest
+
+from tests.benchmarks.verify_historical_equity import compare_equity, complete_equity
+
+
+def page(job, timestamps, values, *, total=3, visible=None):
+    return {
+        "job_id": job, "artifact_name": "equity_curve_data", "storage_server_id": "manager",
+        "data": {
+            "query_mode": "series",
+            "series": [{
+                "currency": "CNY", "timestamps": timestamps, "values": values,
+                "drawdown": [0] * len(timestamps), "max_drawdown": [0] * len(timestamps),
+            }],
+            "sampling": {
+                "source_points": total, "returned_points": len(timestamps),
+                "visible_points": len(timestamps) if visible is None else visible,
+            },
+        },
+    }
+
+
+def test_equity_comparison_accepts_disjoint_unsampled_pages_in_any_order():
+    reference = [page("T", [1, 2], [100, 101]), page("T", [3], [103])]
+    replay = [page("new-T", [1, 2, 3], [100, 101, 103])]
+    report = compare_equity(reversed(reference), replay)
+    assert report["exact"]
+    assert report["matching_timestamps"] == 3
+    assert report["reference_job"] == "T"
+    assert report["replay_job"] == "new-T"
+
+
+def test_equity_comparison_reports_clock_and_value_mismatches():
+    reference = [page("TL", [1, 2, 3], [100, Decimal("101.000000000000001"), 103])]
+    replay = [page("new-TL", [1, 2, 4], [100, 101, 103])]
+    report = compare_equity(reference, replay)
+    assert not report["exact"]
+    assert report["missing_timestamps"] == report["extra_timestamps"] == 1
+    assert report["value_mismatches"] == {"values": 1, "drawdown": 0, "max_drawdown": 0}
+
+
+@pytest.mark.parametrize(("pages", "error"), [
+    ([page("T", [1, 3], [100, 103], visible=3)], "sampled"),
+    ([page("T", [1, 2], [100, 101])], "missing source points"),
+    ([page("T", [1, 2], [100, 101]), page("T", [2], [101])], "duplicate"),
+    ([page("T", [1, 2], [100, 101]), page("TL", [3], [103])], "inconsistent"),
+    ([page("T", [1, 2, 3], [100, None, 103])], "nonfinite"),
+])
+def test_equity_comparison_rejects_incomplete_evidence(pages, error):
+    with pytest.raises(ValueError, match=error):
+        complete_equity(pages)
+
+
+def test_full_windows_from_manager_projection_cover_all_2702_observations():
+    from server.manager.services.job_artifact_query import query_artifact_value
+
+    count = 2702
+    reference = page("original-T", list(range(count)), [100] * count, total=count)
+    replay = {**reference, "job_id": "replayed-T"}
+    request = {"mode": "series", "max_points": 2000}
+
+    sampled = {**reference, "data": query_artifact_value(reference["data"], request)}
+    with pytest.raises(ValueError, match="sampled"):
+        complete_equity([sampled])
+
+    def project(job):
+        return [
+            {**job, "data": query_artifact_value(job["data"], {**request, **bounds})}
+            for bounds in ({"to": 1351}, {"from": 1352})
+        ]
+
+    report = compare_equity(project(reference), project(replay))
+    assert report["exact"]
+    assert report["matching_timestamps"] == count
+    with pytest.raises(ValueError, match="distinct Jobs"):
+        compare_equity(project(reference), project(reference))

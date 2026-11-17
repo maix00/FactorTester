@@ -1781,3 +1781,22 @@ macOS arm64 上用完整正式 Worker 路徑重跑。隔離驗收只覆蓋來源
 的同名連續序列，成交只落在選定的實物合約。期限結構只接受有回執的
 來源目錄。兩種 T/TL 策略基準也直接選用正式註冊的訂單及成交生成物，
 共用正式寫出、壓縮及回執格式。
+
+### 公網歷史淨值的完整性與差分檢查
+
+`traderesearch job query-artifact JOB equity_curve_data --file QUERY.json`
+沿用 React 的 Manager 投影端點。以 `mode=series`、`max_points=2000`
+和不重疊的毫秒時間窗查詢，保留每窗的 Job、生成物、儲存節點及抽樣回執。
+兩份歷史 Job 應各自和依自身凍結配置重放的 Job 比對。
+
+```bash
+python -m tests.benchmarks.verify_historical_equity \
+  --reference original-window-1.json original-window-2.json \
+  --replay replay-window-1.json replay-window-2.json
+```
+
+比對要求每窗無抽樣、時間戳不重疊、合計點數等於源點數。兩邊須使用同一
+時間戳編碼。差異依缺少或多出的時間戳、淨值、回撤及歷史最大回撤分別計數。
+目前測試用 Manager 的實際投影程式處理 2,702 筆合成資料。這項比對只驗證
+淨值曲線，原始 Job 未保留的逐筆資料仍無法由此驗證，正式凍結配置重放
+也仍需產生同頻率的可比較輸出。
