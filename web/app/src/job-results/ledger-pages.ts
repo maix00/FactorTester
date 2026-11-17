@@ -1,13 +1,12 @@
 import type { LedgerRow } from "./execution-ledger.ts";
 
-export type LedgerPage = { rows: LedgerRow[]; hasMore: boolean };
-const PAGE_SIZE = 25;
+export type LedgerPage<T = LedgerRow> = { rows: T[]; hasMore: boolean };
 const BUFFERED_PAGES = 4;
 
-async function* ledgerPages(rows: AsyncIterable<LedgerRow>): AsyncGenerator<LedgerPage> {
-  let page: LedgerRow[] = [];
+async function* ledgerPages<T>(rows: AsyncIterable<T>, size: number): AsyncGenerator<LedgerPage<T>> {
+  let page: T[] = [];
   for await (const row of rows) {
-    if (page.length === PAGE_SIZE) {
+    if (page.length === size) {
       yield { rows: page, hasMore: true };
       page = [];
     }
@@ -17,26 +16,28 @@ async function* ledgerPages(rows: AsyncIterable<LedgerRow>): AsyncGenerator<Ledg
 }
 
 /** Retain four pages and one lookahead row. Old pages can be revisited by replaying the stream. */
-export class LedgerPager {
-  private cursor: AsyncGenerator<LedgerPage> | undefined;
-  private recent = new Map<number, LedgerPage>();
+export class LedgerPager<T = LedgerRow> {
+  private cursor: AsyncGenerator<LedgerPage<T>> | undefined;
+  private recent = new Map<number, LedgerPage<T>>();
   private latest = 0;
   private closed = false;
 
-  private readonly open: () => AsyncIterable<LedgerRow>;
+  private readonly open: () => AsyncIterable<T>;
+  private readonly size: number;
 
-  constructor(open: () => AsyncIterable<LedgerRow>) {
+  constructor(open: () => AsyncIterable<T>, size = 25) {
     this.open = open;
+    this.size = size;
   }
 
-  async get(page: number): Promise<LedgerPage> {
+  async get(page: number): Promise<LedgerPage<T>> {
     if (this.closed) throw new Error("ledger_reader_closed");
     const cached = this.recent.get(page);
     if (cached) return cached;
     if (!this.cursor || page <= this.latest) {
       await this.cursor?.return(undefined);
       if (this.closed) throw new Error("ledger_reader_closed");
-      this.cursor = ledgerPages(this.open());
+      this.cursor = ledgerPages(this.open(), this.size);
       this.latest = 0;
       this.recent.clear();
     }

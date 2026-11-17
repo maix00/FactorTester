@@ -1,0 +1,131 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Alert, Button, Checkbox, Empty, Select, Space, Spin } from "antd";
+import { useTranslation } from "react-i18next";
+import { MarketChart } from "../components/market-chart.tsx";
+import { jobURL, type JobReference } from "../job-model.ts";
+import type { PriceMarker, RangeBand } from "../charts/runtime.ts";
+import { LedgerPager, type LedgerPage } from "./ledger-pages.ts";
+import { loadReplayMarketSeries, openReplayBars, replayFillMarkers, type FrozenReplayBar, type ReplayMarketSeries } from "./replay-market.ts";
+import "./replay-market.css";
+
+const EMPTY_BANDS: RangeBand[] = [];
+const noop = (): void => {};
+const FILE_PAGE_SIZE = 640;
+
+export function ReplayMarketView({ job, files, fills, expectedHash }: {
+  job: JobReference; files: string[]; fills?: string; expectedHash?: string;
+}): React.ReactElement {
+  const { t } = useTranslation();
+  const [series, setSeries] = useState<ReplayMarketSeries[] | null>(null);
+  const [selected, setSelected] = useState("");
+  const [showFills, setShowFills] = useState(false);
+  const [error, setError] = useState("");
+  const [epoch, setEpoch] = useState(0);
+  const fileKey = JSON.stringify(files);
+  const jobKey = jobURL(job);
+  useEffect(() => {
+    const controller = new AbortController();
+    setSeries(null);
+    setError("");
+    void loadReplayMarketSeries(job, files, controller.signal, expectedHash).then(data => {
+      if (!controller.signal.aborted) setSeries(data);
+    }).catch(reason => {
+      if (!controller.signal.aborted) setError(String(reason.message || reason));
+    });
+    return () => controller.abort();
+  }, [fileKey, jobKey, expectedHash, epoch]);
+  if (error) return <Alert type="error" showIcon message={t("replayMarket.loadFailed")} description={error}
+    action={<Button size="small" onClick={() => setEpoch(value => value + 1)}>{t("retry")}</Button>} />;
+  if (!series) return <Spin />;
+  const stream = series.find(item => item.artifact === selected) ?? series[0];
+  if (!stream) return <Empty description={t("empty")} />;
+  const source = [stream.bundle_id, stream.member_id, stream.source_manager_id, stream.source_node_id].filter(Boolean);
+  return <section className="tr-replay-market">
+    <div className="tr-replay-market-identity">
+      <Select aria-label={t("executionLedger.instrument")} value={stream.artifact} onChange={setSelected}
+        options={series.map(item => ({ value: item.artifact, label: item.instrument_id }))} />
+      {source.length ? <span>{source.join(" · ")}</span> : null}
+    </div>
+    <ReplayMarketChart key={JSON.stringify([jobKey, stream.artifact, expectedHash])} job={job} stream={stream} fills={fills} showFills={showFills} setShowFills={setShowFills} />
+  </section>;
+}
+
+function ReplayMarketChart({ job, stream, fills, showFills, setShowFills }: {
+  job: JobReference; stream: ReplayMarketSeries; fills?: string;
+  showFills: boolean; setShowFills: (value: boolean) => void;
+}): React.ReactElement {
+  const { t } = useTranslation();
+  const [state, setState] = useState<(LedgerPage<FrozenReplayBar> & { page: number }) | null>(null);
+  const [markers, setMarkers] = useState<PriceMarker[]>();
+  const [markerError, setMarkerError] = useState("");
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState("");
+  const [epoch, setEpoch] = useState(0);
+  const reader = useRef<{ pager: LedgerPager<FrozenReplayBar>; signal: AbortSignal; busy: boolean } | null>(null);
+
+  const read = async (page: number): Promise<void> => {
+    const current = reader.current;
+    if (!current || current.busy || page < 1) return;
+    current.busy = true;
+    setBusy(true);
+    setError("");
+    try {
+      const next = await current.pager.get(page);
+      if (!current.signal.aborted) setState({ ...next, page });
+    } catch (reason) {
+      if (!current.signal.aborted) setError(String((reason as Error).message || reason));
+    } finally {
+      current.busy = false;
+      if (!current.signal.aborted) setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const pager = new LedgerPager(() => openReplayBars(job, stream, controller.signal), FILE_PAGE_SIZE);
+    reader.current = { pager, signal: controller.signal, busy: false };
+    void read(1);
+    return () => {
+      controller.abort();
+      reader.current = null;
+      void pager.close().catch(() => {});
+    };
+  }, [epoch]); // The parent key scopes the reader to a single frozen file.
+
+  const bars = state?.rows;
+  useEffect(() => {
+    setMarkers(undefined);
+    setMarkerError("");
+    if (!showFills || !fills || !bars?.length) return;
+    const controller = new AbortController();
+    void replayFillMarkers(job, fills, stream, bars, controller.signal).then(rows => {
+      if (!controller.signal.aborted) setMarkers(rows);
+    }).catch(reason => {
+      if (!controller.signal.aborted) setMarkerError(String(reason.message || reason));
+    });
+    return () => controller.abort();
+  }, [bars, fills, showFills]);
+
+  return <>
+    <div className="tr-replay-market-controls">
+      {fills ? <Checkbox checked={showFills} onChange={event => setShowFills(event.target.checked)}>{t("replayMarket.showFills")}</Checkbox> : null}
+      {state && (state.page > 1 || state.hasMore) ? <Space size={6}>
+        <Button size="small" disabled={busy || !!error || !state || state.page <= 1}
+          onClick={() => state && void read(state.page - 1)}>{t("pagination.previous")}</Button>
+        {state ? <span>{t("pagination.page", { page: state.page })}</span> : null}
+        <Button size="small" disabled={busy || !!error || !state?.hasMore}
+          onClick={() => state && void read(state.page + 1)}>{t("pagination.next")}</Button>
+      </Space> : null}
+    </div>
+    {error || markerError ? <Alert type="error" showIcon message={t("replayMarket.loadFailed")} description={error || markerError}
+      action={error ? <Button size="small" onClick={() => setEpoch(value => value + 1)}>{t("retry")}</Button> : undefined} /> : null}
+    {bars?.length ? <Spin spinning={busy}><MarketChart bars={bars} markers={showFills ? markers : undefined}
+      hasOI={false} zone="UTC" bands={EMPTY_BANDS} selectedBand="" onUnavailable={noop} /></Spin> : busy ? <Spin /> : null}
+    {showFills && fills && bars?.length ? <div className="tr-replay-market-legend" role="status">
+      {markerError ? null : markers === undefined ? <Spin size="small" /> : markers.length ? <>
+        <span className="tr-replay-buy">{t("replayMarket.buy")}</span>
+        <span className="tr-replay-sell">{t("replayMarket.sell")}</span>
+      </> : t("replayMarket.noFills")}
+    </div> : null}
+  </>;
+}

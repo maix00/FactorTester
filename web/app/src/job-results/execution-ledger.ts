@@ -5,7 +5,7 @@ export type LedgerKind = "orders" | "fills" | "events";
 type LedgerColumn = "client_order_id" | "instrument_id" | "strategy_id" | "account_id" |
   "side" | "quantity" | "price" | "filled_qty" | "status" | "timestamp" | "trade_id" | "sequence" | "event_type" | "reason";
 export type LedgerRow = Partial<Record<LedgerColumn, string>> & { index: number };
-export type LedgerFilter = { query: string; order?: string };
+export type LedgerFilter = { query: string; order?: string; instrument?: string };
 export const LEDGER_KINDS: LedgerKind[] = ["orders", "fills", "events"];
 const FILE_BASE: Record<LedgerKind, string> = { orders: "orders", fills: "fills", events: "order_events" };
 const MAX_RECORD_CHARS = 256 * 1024;
@@ -18,7 +18,7 @@ export function executionLedgerFiles(files: string[]): Partial<Record<LedgerKind
   }));
 }
 
-async function* csvRows(stream: ReadableStream<Uint8Array<ArrayBuffer>>): AsyncGenerator<string[]> {
+export async function* csvRows(stream: ReadableStream<Uint8Array<ArrayBuffer>>): AsyncGenerator<string[]> {
   const reader = stream.pipeThrough(new TextDecoderStream("utf-8", { fatal: true })).getReader();
   let fields: string[] = [], field = "", state: "empty" | "bare" | "quoted" | "closed" = "empty";
   let skipLF = false, recordSize = 0, exhausted = false;
@@ -104,6 +104,7 @@ export async function* executionLedgerRows(
     const row: LedgerRow = { index: index++ };
     for (const [column, position] of columns) if (fields[position]) row[column] = fields[position];
     if (filter.order && row.client_order_id !== filter.order) continue;
+    if (filter.instrument && row.instrument_id !== filter.instrument) continue;
     if (query && ![row.client_order_id, row.instrument_id, row.strategy_id, row.account_id, row.trade_id, row.event_type]
       .some(value => value?.toLowerCase().includes(query))) continue;
     yield row;

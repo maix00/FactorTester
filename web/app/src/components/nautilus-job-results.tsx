@@ -4,6 +4,8 @@ import type { TableProps } from "antd";
 import { useTranslation } from "react-i18next";
 import type { JobReference } from "../job-model.ts";
 import { TRDataTable } from "./data-table.tsx";
+import { ReplayMarketView } from "../job-results/replay-market-view.tsx";
+import { MARKET_BARS_MANIFEST } from "../job-results/replay-market.ts";
 import { ExecutionLedgerView } from "../job-results/execution-ledger-view.tsx";
 import { executionLedgerFiles } from "../job-results/execution-ledger.ts";
 import { JobHtmlReport } from "./job-html-report.tsx";
@@ -28,7 +30,7 @@ const TEARSHEET = "tearsheet.html";
 
 export function hasNautilusReportFiles(names: string[], result: unknown): boolean {
   const report = reportOf(result);
-  return names.includes(TEARSHEET) || names.includes("nautilus_receipt.json") ||
+  return names.includes(TEARSHEET) || names.includes("nautilus_receipt.json") || names.includes(MARKET_BARS_MANIFEST) ||
     Boolean(report && (report.return_segments || report.turnover || Object.keys(executionLedgerFiles(names)).length));
 }
 
@@ -108,6 +110,11 @@ export function NautilusJobResults({ job, result, files, download }: {
     ]} />,
   });
   const executionFiles = executionLedgerFiles(files);
+  if (files.includes(MARKET_BARS_MANIFEST)) tabs.push({
+    key: "market", label: t("replayMarket.title"), children: <ReplayMarketView job={job} files={files}
+      fills={executionFiles.fills} expectedHash={result && typeof result === "object" &&
+        "market_inputs_sha256" in result && typeof result.market_inputs_sha256 === "string" ? result.market_inputs_sha256 : undefined} />,
+  });
   if (Object.keys(executionFiles).length) tabs.push({
     key: "execution", label: t("executionLedger.title"),
     children: <ExecutionLedgerView job={job} files={executionFiles} download={download} />,

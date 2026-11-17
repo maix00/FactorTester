@@ -15,6 +15,7 @@ type Bar = {
   openInterest: number | null;
 };
 type ChartRange = {from: number; to: number};
+export type PriceMarker = { timestamp: number; buy: number; sell: number };
 type RangeBand = {id: string; start: number; end: number; label?: string};
 type ChartApi = {
   applyOptions: (options: Record<string, unknown>) => void;
@@ -62,6 +63,7 @@ type Options = {
     fitContent: () => void;
     setTimeZone: (timeZone: string) => void;
     setRangeBands: (ranges: RangeBand[]) => void;
+    setMarkers: (markers: PriceMarker[]) => void;
     selectRangeBand: (id: string) => boolean;
   }) => void;
 };
@@ -196,6 +198,18 @@ function MarketChart({bars, hasOpenInterest, timeZone, loadRange, onReady,
     };
     let cached = overview;
     let indexed = apply(cached);
+    let fillsLayer: ReturnType<NonNullable<LightweightChartsApi["createSeriesMarkers"]>> | undefined;
+    const setMarkers = (markers: PriceMarker[]) => {
+      const symbols = markers.flatMap(({timestamp, buy, sell}) => {
+        const time = Math.floor(timestamp / 1000);
+        return [
+          ...(buy ? [{time, position: "belowBar", shape: "arrowUp", color: "#00866a", text: buy > 1 ? String(buy) : ""}] : []),
+          ...(sell ? [{time, position: "aboveBar", shape: "arrowDown", color: "#d54255", text: sell > 1 ? String(sell) : ""}] : []),
+        ];
+      });
+      if (fillsLayer) fillsLayer.setMarkers(symbols);
+      else if (symbols.length) fillsLayer = api.createSeriesMarkers?.(candle, symbols, {autoScale: false});
+    };
     let displayed = cached;
     const bandLayer = document.createElement("div");
     bandLayer.className = "ft-lightweight-range-bands";
@@ -475,6 +489,7 @@ function MarketChart({bars, hasOpenInterest, timeZone, loadRange, onReady,
             localTick(time, kind, locale, activeTimeZone)},
         localization: {timeFormatter: formatTime}});
       },
+      setMarkers,
       setRangeBands(ranges) {
         rangeBands = ranges;
         bandLayer.replaceChildren();
@@ -560,6 +575,7 @@ type PriceChartHandle = (() => void) & {
   fitContent: () => void;
   setTimeZone: (timeZone: string) => void;
   setRangeBands: (ranges: RangeBand[]) => void;
+  setMarkers: (markers: PriceMarker[]) => void;
   selectRangeBand: (id: string) => boolean;
 };
 
@@ -571,11 +587,13 @@ export function mountPriceChart(target: HTMLElement, options: Options): PriceCha
   let pending: [number, number] | null = null;
   let pendingOverview: Bar[] | null = null;
   let pendingBands: RangeBand[] | null = null;
+  let pendingMarkers: PriceMarker[] | null = null;
   let pendingBandID = "";
   root.render(<MarketChart {...options} onReady={ready => {
     controls = ready;
     if (pendingOverview) { ready.mergeOverview(pendingOverview); pendingOverview = null; }
     if (pendingBands) { ready.setRangeBands(pendingBands); pendingBands = null; }
+    if (pendingMarkers) { ready.setMarkers(pendingMarkers); pendingMarkers = null; }
     if (pendingBandID) { ready.selectRangeBand(pendingBandID); pendingBandID = ""; }
     if (pending) { ready.focusRange(...pending); pending = null; }
   }} />);
@@ -588,6 +606,7 @@ export function mountPriceChart(target: HTMLElement, options: Options): PriceCha
     pending = null;
     pendingOverview = null;
     pendingBands = null;
+    pendingMarkers = null;
     pendingBandID = "";
   }) as PriceChartHandle;
   dispose.focusRange = (minimum, maximum) => {
@@ -603,6 +622,10 @@ export function mountPriceChart(target: HTMLElement, options: Options): PriceCha
   dispose.setRangeBands = ranges => {
     if (controls) controls.setRangeBands(ranges);
     else pendingBands = ranges;
+  };
+  dispose.setMarkers = markers => {
+    if (controls) controls.setMarkers(markers);
+    else pendingMarkers = markers;
   };
   dispose.selectRangeBand = id => {
     if (controls) return controls.selectRangeBand(id);

@@ -1,0 +1,8 @@
+.tr-replay-market { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.tr-replay-market-identity, .tr-replay-market-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.tr-replay-market-identity > .ant-select { min-width: 10rem; max-width: 100%; }
+.tr-replay-market-identity > span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.tr-replay-market-controls > .ant-space { margin-inline-start: auto; }
+.tr-replay-market-legend { min-height: 20px; display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.tr-replay-buy { color: #00866a; }
+.tr-replay-sell { color: #d54255; }
