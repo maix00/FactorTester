@@ -1,7 +1,7 @@
 """Dependency-free IC result projection contract.
 
-Report declarations and the application registry share these projection
-definitions. The contracts describe persisted artifacts and presentation.
+Job output declarations use these projections for persisted artifacts and
+result presentation.
 """
 
 from __future__ import annotations

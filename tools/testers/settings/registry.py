@@ -10,8 +10,6 @@ from tools.testers.configuration_schema import RESEARCH_CONFIGURATION_SCHEMA_VER
 from .audit import audit_application_mounts
 from .contracts import (
     ChipDefinition,
-    ResultProjectionDefinition,
-    ResultTabDefinition,
     RunFieldDefinition,
     ScopePolicy,
     SettingDefinition,
@@ -29,8 +27,6 @@ class ApplicationSettings:
     tabs: dict[str, SettingTab] = field(default_factory=dict)
     settings: dict[str, SettingDefinition] = field(default_factory=dict)
     chip_fields: dict[str, ChipDefinition] = field(default_factory=dict)
-    result_tabs: dict[str, ResultTabDefinition] = field(default_factory=dict)
-    result_projections: dict[str, ResultProjectionDefinition] = field(default_factory=dict)
     run_fields: dict[str, RunFieldDefinition] = field(default_factory=dict)
     manifest_extensions: dict[str, dict[str, Any]] = field(default_factory=dict)
     accepted_global_default_keys: tuple[str, ...] = ()
@@ -157,25 +153,6 @@ class ApplicationSettings:
             )
         self.chip_fields[chip.key] = chip
 
-    def register_result_tab(self, tab: ResultTabDefinition) -> None:
-        if tab.key in self.result_tabs:
-            raise ValueError(f"duplicate result tab: {tab.key}")
-        if tab.module not in self.modules:
-            raise ValueError(
-                f"result tab {tab.key} references unknown module {tab.module}"
-            )
-        self.result_tabs[tab.key] = tab
-
-    def register_result_projection(self, projection: ResultProjectionDefinition) -> None:
-        if projection.key in self.result_projections:
-            raise ValueError(f"duplicate result projection: {projection.key}")
-        if projection.module not in self.modules:
-            raise ValueError(
-                f"result projection {projection.key} references unknown module "
-                f"{projection.module}"
-            )
-        self.result_projections[projection.key] = projection
-
     def register_run_field(self, run_field: RunFieldDefinition) -> None:
         if run_field.key in self.run_fields:
             raise ValueError(f"duplicate run field: {run_field.key}")
@@ -260,17 +237,6 @@ class ApplicationSettings:
             "chip_fields": [
                 chip.to_dict()
                 for chip in sorted(self.chip_fields.values(), key=lambda item: item.order)
-            ],
-            "result_tabs": [
-                tab.to_dict()
-                for tab in sorted(self.result_tabs.values(), key=lambda item: item.order)
-            ],
-            "result_projections": [
-                projection.to_dict()
-                for projection in sorted(
-                    self.result_projections.values(),
-                    key=lambda item: (item.order, item.key),
-                )
             ],
             "run_fields": [
                 run_field.to_dict()

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from .contracts import (
     ChipDefinition,
-    ResultTabDefinition,
     RunFieldDefinition,
     ScopePolicy,
     SettingDefinition,

@@ -10,7 +10,6 @@ from tools.testers.ic_test.registration import (
     register_analysis_fields,
     register_authoring_shell,
     register_core_fields,
-    register_result_contracts,
 )
 from tools.testers.settings.registry import ApplicationSettings
 
@@ -53,4 +52,3 @@ def register_ic_test_settings(app: ApplicationSettings) -> None:
     register_authoring_shell(app)
     register_core_fields(app)
     register_analysis_fields(app)
-    register_result_contracts(app)

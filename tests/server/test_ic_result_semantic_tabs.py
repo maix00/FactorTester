@@ -5,16 +5,11 @@ from __future__ import annotations
 import json
 
 from server.jobs.report_outputs import build_report_artifacts, output_declarations
+from tools.analytics.factor_analysis.ic_result_projection import ic_result_projection_contracts
 from tools.testers.settings.applications import (
     analysis_settings_registry,
     nautilus_configuration_registry,
 )
-
-
-def _ic_result_projections():
-    from tools.testers.ic_test.registration.results import ic_result_projections
-
-    return ic_result_projections()
 
 
 def _result_with_cached_ic_categories() -> dict:
@@ -87,12 +82,9 @@ def test_ic_and_nautilus_group_settings_have_separate_tabs_and_shared_run_contra
     assert ic.audit_mounts(client="web") == []
 
 
-def test_ic_projection_manifest_is_backend_owned_and_ordered() -> None:
-    manifest = analysis_settings_registry.get("ic_test").manifest()
-    projections = manifest["result_projections"]
-    assert [item["key"] for item in projections] == [
-        item.key for item in _ic_result_projections()
-    ]
+def test_ic_job_projection_contract_is_backend_owned_and_ordered() -> None:
+    projections = ic_result_projection_contracts()
+    assert len({item["key"] for item in projections}) == len(projections)
     assert all(item["source_artifacts"] for item in projections)
     assert all(item["output_requests"] for item in projections)
     assert [item["order"] for item in projections] == sorted(
@@ -100,12 +92,12 @@ def test_ic_projection_manifest_is_backend_owned_and_ordered() -> None:
     )
     by_key = {item["key"]: item for item in projections}
     assert "holding_half_life" not in by_key
-    assert by_key["decay"]["source_artifacts"] == [
+    assert by_key["decay"]["source_artifacts"] == (
         "ic_statistics_data", "ic_holding_half_life_data",
-    ]
-    assert by_key["decay"]["output_requests"] == [
+    )
+    assert by_key["decay"]["output_requests"] == (
         "ic_statistics", "ic_holding_half_life",
-    ]
+    )
 
 
 def test_ic_output_declarations_carry_the_same_projection() -> None:
@@ -118,11 +110,11 @@ def test_ic_output_declarations_carry_the_same_projection() -> None:
     assert len(projection_lists) == 1
     keys = [item["key"] for item in projection_lists[0]]
     expected = {
-        item.key for item in _ic_result_projections()
-        if {"ic_series", "ic_statistics"}.intersection(item.output_requests)
+        item["key"] for item in ic_result_projection_contracts()
+        if {"ic_series", "ic_statistics"}.intersection(item["output_requests"])
     }
     assert keys == [
-        item.key for item in _ic_result_projections() if item.key in expected
+        item["key"] for item in ic_result_projection_contracts() if item["key"] in expected
     ]
     assert len(keys) == len(set(keys))
 

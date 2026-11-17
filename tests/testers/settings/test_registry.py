@@ -323,16 +323,6 @@ def test_ic_setting_manifest_is_registered_and_lazy_loaded() -> None:
         "factor_candidates",
         "product_path_selection",
     }
-    assert [tab["key"] for tab in index["result_tabs"]][:3] == [
-        "cross_sectional_rank_ic",
-        "cross_sectional_pearson_ic",
-        "ic_summary",
-    ]
-    assert index["result_tabs"][0]["default"] is True
-    assert index["result_tabs"][0]["requires"] == {"ic_correlation": ["rank", "both"]}
-    assert {"by_group_ic", "coverage_missing"}.isdisjoint(
-        tab["key"] for tab in index["result_tabs"]
-    )
     assert [setting["key"] for setting in product_tab["settings"]] == [
         "product_path_candidates", "product_path_selections",
     ]
@@ -548,11 +538,6 @@ def test_factor_type_analysis_reuses_product_path_selection_setting() -> None:
     assert [setting["key"] for setting in method_tab["settings"]] == [
         "correlation_method",
         "min_periods",
-    ]
-    assert [tab["key"] for tab in index["result_tabs"]] == [
-        "type_overview",
-        "reference_factors",
-        "product_profiles",
     ]
 
 
