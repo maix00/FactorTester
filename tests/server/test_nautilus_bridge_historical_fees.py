@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from server.services.nautilus_bridge.historical_fees import (
+    FEE_FIELDS,
     FeeRuleAt,
     freeze_fee_schedule,
     freeze_fee_schedule_from_history,
@@ -225,7 +226,21 @@ def test_sparse_fee_freeze_queries_boundaries_not_every_minute(monkeypatch):
         provider=provider, rules=_rules(),
     )
     assert len(schedule) == 2
-    assert lookups < 100
+    assert lookups == 3 * (1 + len(FEE_FIELDS))
+
+
+def test_fee_freeze_requires_only_multiplier_and_commission_history():
+    events = [_event(20, 59, date(2025, 1, 2)), _event(21, 1, date(2025, 1, 3))]
+    schedule = freeze_fee_schedule_from_history(
+        source=SOURCE, instrument="AU.SHFE", events=events,
+        provider=_provider(missing="LongMarginRatioByMoney"), rules=_rules(),
+    )
+    assert [rule.rates[2][1] for rule in schedule] == [1, 4]
+    with pytest.raises(ValueError, match="missing OpenRatioByMoney"):
+        freeze_fee_schedule_from_history(
+            source=SOURCE, instrument="AU.SHFE", events=events,
+            provider=_provider(missing="OpenRatioByMoney"), rules=_rules(),
+        )
 
 
 def test_sparse_fee_freeze_rejects_day_only_change_without_session_boundary():

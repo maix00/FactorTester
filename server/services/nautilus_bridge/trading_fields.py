@@ -314,8 +314,9 @@ def _field_evidence(
 def resolve_trading_fields_at(
     *, source: TradingFieldSource, instrument: str, event: TradingFieldEvent,
     provider: TradingFieldProvider, rules: Iterable[EffectiveRule],
+    fields: tuple[str, ...] = MARKET_RULE_FIELDS,
 ) -> FrozenTradingFields:
-    """Resolve every execution field against the event's exact trading day/time."""
+    """Resolve the requested fields against the event's exact trading day/time."""
     if not instrument or not source.adapter_id:
         raise TradingFieldContractError("instrument and admitted source are required")
     timestamp = _local_timestamp(event.timestamp, source.timezone)
@@ -326,8 +327,8 @@ def resolve_trading_fields_at(
     sessions = _rule_at(frozen_rules, "trading_sessions", timestamp, source.timezone)
     settlement = _rule_at(frozen_rules, "daily_settlement", timestamp, source.timezone)
     resolver = _ExactDayResolver(timestamp, day.date())
-    fields: list[FieldEvidence] = []
-    for name in MARKET_RULE_FIELDS:
+    evidence: list[FieldEvidence] = []
+    for name in fields:
         try:
             resolved = provider.resolve_at(
                 instrument, name, timestamp,
@@ -338,13 +339,14 @@ def resolve_trading_fields_at(
             raise TradingFieldContractError(
                 f"{source.member_key}/{instrument}: missing {name} at {timestamp.isoformat()}: {exc}"
             ) from exc
-        fields.append(_field_evidence(name, resolved, source))
-    values = {field.name: field.value for field in fields}
-    if values["MinLimitOrderVolume"] > values["MaxLimitOrderVolume"]:
-        raise TradingFieldContractError("minimum order volume exceeds maximum")
+        evidence.append(_field_evidence(name, resolved, source))
+    if "MinLimitOrderVolume" in fields and "MaxLimitOrderVolume" in fields:
+        values = {field.name: field.value for field in evidence}
+        if values["MinLimitOrderVolume"] > values["MaxLimitOrderVolume"]:
+            raise TradingFieldContractError("minimum order volume exceeds maximum")
     return FrozenTradingFields(
         source, instrument, timestamp.isoformat(), day.date().isoformat(),
-        tuple(fields), sessions, settlement,
+        tuple(evidence), sessions, settlement,
     )
 
 
@@ -352,8 +354,11 @@ def iter_trading_field_timeline(
     *, source: TradingFieldSource, instrument: str,
     events: Iterable[TradingFieldEvent], provider: TradingFieldProvider,
     rules: Iterable[EffectiveRule],
+    fields: tuple[str, ...] = MARKET_RULE_FIELDS,
 ) -> Iterator[FrozenTradingFields]:
     """Stream source-aligned rules without retaining every bar's full snapshot."""
+    if "VolumeMultiple" not in fields:
+        raise TradingFieldContractError("a timeline requires the contract's VolumeMultiple")
     frozen_rules = tuple(rules)
     previous: pd.Timestamp | None = None
     contract_multiplier: Decimal | None = None
@@ -364,7 +369,7 @@ def iter_trading_field_timeline(
         previous = timestamp
         frozen = resolve_trading_fields_at(
             source=source, instrument=instrument, event=event,
-            provider=provider, rules=frozen_rules,
+            provider=provider, rules=frozen_rules, fields=fields,
         )
         multiplier = frozen.value("VolumeMultiple")
         if contract_multiplier is None:

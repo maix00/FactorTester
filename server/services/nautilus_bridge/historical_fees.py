@@ -19,7 +19,6 @@ from typing import Literal
 import pandas as pd
 
 from server.services.nautilus_bridge.trading_fields import (
-    MARKET_RULE_FIELDS,
     EffectiveRule,
     FrozenTradingFields,
     TradingFieldEvent,
@@ -119,9 +118,10 @@ def freeze_fee_schedule_from_history(
     there is no market bar at that instant. A day-only change still fails
     closed in ``freeze_fee_schedule`` until a session boundary is supplied.
     """
+    fields = ("VolumeMultiple", *FEE_FIELDS)
     boundaries = tuple(
         _event_ns(value, source.timezone)
-        for value in provider.effective_timestamps(instrument, MARKET_RULE_FIELDS)
+        for value in provider.effective_timestamps(instrument, fields)
     )
 
     def sparse_events():
@@ -156,7 +156,7 @@ def freeze_fee_schedule_from_history(
 
     return freeze_fee_schedule(iter_trading_field_timeline(
         source=source, instrument=instrument, events=sparse_events(),
-        provider=provider, rules=rules,
+        provider=provider, rules=rules, fields=fields,
     ))
 
 
