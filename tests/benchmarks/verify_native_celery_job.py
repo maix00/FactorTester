@@ -1,8 +1,9 @@
 """Opt-in real Celery/RabbitMQ/native-strategy acceptance; localhost only.
 
 Stages real T/TL Bundle inputs from the frozen Job.
-Creates an isolated Job DB, worker process, queue and CouchDB database. No eager tasks, mock executor or source
-registry writes. Broker/CouchDB must be dedicated test instances, not production.
+Creates an isolated Job DB, worker process, queue and CouchDB database.
+Report publication uses a dedicated localhost Keycloak realm and CouchDB.
+The Worker and source reads use the ordinary execution path.
 """
 from __future__ import annotations
 import argparse
@@ -266,7 +267,8 @@ def _verify_job(cleanup: ExitStack):
     parser.add_argument('--root',type=Path,required=True)
     parser.add_argument('--broker',type=localhost,required=True)
     parser.add_argument('--couch-url',type=localhost,required=True)
-    parser.add_argument('--credentials-file',type=Path,required=True)
+    parser.add_argument('--credentials-file', type=Path, required=True,
+                        help="fixture credentials and local Keycloak realm/client/owner binding")
     parser.add_argument('--expect-warmup-failure',action='store_true',help='verify insufficient history fails before producing reports')
     parser.add_argument('--trading-start',help='formal start; earlier catalog Bars are warmup only')
     parser.add_argument('--diagnostic-only',action='store_true',help='explicitly disable warmup; no formal performance')
@@ -314,8 +316,23 @@ def _verify_job(cleanup: ExitStack):
     env = isolated_worker_environment()
     if args.minimum_bars > int(env["TR_MAX_INPUT_BARS"]):
         parser.error("--minimum-bars exceeds TR_MAX_INPUT_BARS")
+    credentials = json.loads(args.credentials_file.read_text())
+    try:
+        identity = credentials["identity"]
+        owner_issuer = localhost(identity["issuer"])
+        client_id = identity["client_id"]
+        owner_subject = str(uuid.UUID(identity["owner_subject"]))
+        secret_file = Path(identity["client_secret_file"]).resolve(strict=True)
+        if not client_id or not secret_file.is_file():
+            raise ValueError("missing Keycloak client identity or credential file")
+    except (argparse.ArgumentTypeError, KeyError, OSError, TypeError, ValueError) as exc:
+        parser.error(f"invalid isolated Keycloak fixture binding: {exc}")
+    env.update(
+        TR_USER_OIDC_ISSUER=owner_issuer,
+        TR_USER_OIDC_CLIENT_ID=client_id,
+        TR_USER_OIDC_CLIENT_SECRET_FILE=str(secret_file),
+    )
     args.root.mkdir(parents=True, exist_ok=False)
-    credentials=json.loads(args.credentials_file.read_text())
     token = base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()
 
     def open_response(method, path, data=None):
@@ -353,7 +370,7 @@ def _verify_job(cleanup: ExitStack):
     repo=JobRepository(env['FACTORTESTER_JOB_DB']);job_id=deployment+'-native'
     record=JobRecord(job_id=job_id,run_id=deployment+'-run',owner='alice',workspace_id=deployment,
         kind='backtest',status=JobStatus.SUBMITTED,deployment_id=deployment,service_port=8000,
-        owner_issuer='https://identity.invalid/realms/acceptance', owner_subject='alice-acceptance',
+        owner_issuer=owner_issuer, owner_subject=owner_subject,
         runner_path='server.services.nautilus_bridge.job_executor:execute_nautilus_job',retention_mode='full',
         job_spec=job_spec,job_spec_hash=canonical_hash(job_spec),run_spec_hash=hash_run_spec(run_spec),
         execution_plan=plan,execution_plan_hash=canonical_hash(plan))

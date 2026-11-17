@@ -98,12 +98,23 @@ def test_full_window_qualification_rejects_underloaded_jobs():
         verify_replay_workload({"bars": 128, "orders": 148_278}, **floors)
 def test_native_acceptance_drops_its_couch_database_if_dispatch_setup_fails(tmp_path, monkeypatch):
     import io
+    import json
     import sys
     from tests.benchmarks import verify_native_celery_job as verifier
     from server.jobs.repository import sqlite
 
     credentials = tmp_path / "credentials.json"
-    credentials.write_text('{"username":"isolated","password":"test"}')
+    secret = tmp_path / "oidc-secret"
+    secret.write_text("test-secret")
+    credentials.write_text(json.dumps({
+        "username": "isolated", "password": "test",
+        "identity": {
+            "issuer": "http://127.0.0.1:8080/realms/acceptance",
+            "client_id": "resources",
+            "owner_subject": "00000000-0000-0000-0000-000000000001",
+            "client_secret_file": str(secret),
+        },
+    }))
     monkeypatch.setattr(sys, "argv", [
         "verify_native_celery_job", "--t-tl-window", "2024-02-19", "2024-02-21",
         "--root", str(tmp_path / "run"), "--broker", "amqp://127.0.0.1",
