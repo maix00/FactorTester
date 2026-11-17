@@ -9,6 +9,7 @@ import pytest
 
 from server.services.nautilus_bridge.replay.catalog_replay import (
     ReplayInput,
+    _load_input,
     preflight_catalogs,
 )
 from tests.nautilus_catalog_fixture import stage_real_contract_catalog
@@ -110,6 +111,21 @@ def test_real_small_window_market_replay_and_native_reports(tmp_path, code, mont
         "tearsheet.html", "account.csv", "portfolio_equity.json",
         "nautilus_receipt.json", "replay_receipt.json",
     }
+
+
+def test_physical_catalog_records_observed_day_closes_without_a_terminal_guess(tmp_path):
+    require_nautilus()
+    item = stage_real_contract_catalog(tmp_path, count=720, batch_bars=256)
+    _, catalog, receipt, _ = _load_input(item)
+    sessions = receipt["session_summaries"]
+    closes = receipt["trading_day_closes"]
+    assert len(closes) == len(sessions) - 1 > 0
+    for close, day, next_day in zip(closes, sessions[:-1], sessions[1:], strict=True):
+        assert close["trading_day"] == day["trading_day"]
+        at = close["last_available_ns"]
+        assert at == day["end_ns"] < next_day["start_ns"]
+        bar, = catalog.query_bars(identifiers=[receipt["bar_type"]], start=at - 1, end=at + 1)
+        assert bar.close.as_decimal() == Decimal(close["close_price"])
 
 
 def test_real_t_catalog_reports_native_returns_on_both_sides_of_sample_split(

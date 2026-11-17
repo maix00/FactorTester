@@ -112,6 +112,7 @@ class CatalogReceipt:
     source_installation_ref: str = ""
     source_ordinal_start: int | None = None
     selected_clock_sha256: str = ""
+    trading_day_closes: tuple[dict[str, str | int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -234,6 +235,7 @@ def _stage_contract_catalog(
         selected_count = 0
         settlement_records: list[dict[str, str | int]] = []
         settlement_events = []
+        trading_day_closes: list[dict[str, str | int]] = []
         batch: list[MarketBar] = []
         from server.services.nautilus_bridge.session_calendar import TradingSessionSummary
         session_summary = TradingSessionSummary()
@@ -284,6 +286,12 @@ def _stage_contract_catalog(
                 ))
             session_summary.add(bar.trading_day, bar.clock.interval_open_ns,
                                 bar.clock.interval_end_ns)
+            if last is not None and last.trading_day != bar.trading_day:
+                trading_day_closes.append({
+                    "trading_day": last.trading_day.isoformat(),
+                    "last_available_ns": last.clock.available_at_ns,
+                    "close_price": str(last.close),
+                })
             if first is None:
                 first = bar
             last = bar
@@ -338,6 +346,7 @@ def _stage_contract_catalog(
                 "bar_count": item.bar_count,
             } for item in session_summary.sessions()),
             settlement_records=tuple(settlement_records),
+            trading_day_closes=tuple(trading_day_closes),
             settlement_input=settlement_input.manifest() if settlement_input else None,
             bundle_id=bundle_id, bundle_version=bundle_version,
             bundle_fingerprint=bundle_fingerprint, member_id=member_id,
