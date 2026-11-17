@@ -943,3 +943,11 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-mobile-settings-index .tr-mobile-open-row + .tr-mobile-open-row { border-top: 1px solid var(--line); }
 .tr-mobile-settings-index .tr-mobile-open-row:hover { background: var(--sidebar); }
 .tr-mobile-settings-index .tr-mobile-open-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+
+.tr-job-output-actions { margin-bottom: 12px; }
+.tr-job-output-actions [role="status"] { color: var(--muted); }
+.tr-job-output-choices.ant-checkbox-group { display: grid; border: 1px solid var(--line); border-radius: 10px; margin: 12px 0 4px; }
+.tr-job-output-choices .ant-checkbox-wrapper { align-items: center; min-height: 40px; padding: 7px 12px; }
+.tr-job-output-choices .ant-checkbox-wrapper + .ant-checkbox-wrapper { border-top: 1px solid var(--line); }
+.tr-job-output-choices .ant-checkbox-wrapper:has(input:checked) { background: color-mix(in srgb, var(--accent) 6%, transparent); }

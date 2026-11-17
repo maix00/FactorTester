@@ -3,6 +3,8 @@ import { Alert, Button, Empty, Progress, Select, Spin, Tabs, Tag } from "antd";
 import { useTranslation } from "react-i18next";
 import { request } from "../configuration/api.ts";
 import { partitionJobArtifacts, jobURL, jobDetailOf, progressPercent, terminalStatus, type JobReference } from "../job-model.ts";
+import { useAuth } from "../auth.tsx";
+import { JobOutputRequest } from "./job-output-request.tsx";
 import { usePageInstance } from "../page-instance.ts";
 import { readJobArtifact } from "../artifacts.ts";
 import { FactorResults } from "./factor-results.tsx";
@@ -17,6 +19,7 @@ import { hasNautilusReportFiles, NautilusJobResults } from "./nautilus-job-resul
 
 export function JobDetail({ job, readOnly = false }: { job: JobReference; readOnly?:boolean }): React.ReactElement {
   const { t } = useTranslation();
+  const { session } = useAuth();
   const instance = usePageInstance();
   const [detail, setDetail] = useState<Record<string, any> | null>(null);
   const [progress, setProgress] = useState<Record<string, unknown> | null>(null);
@@ -119,6 +122,13 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
   const percent = progressPercent(progress, detail.status);
   const retained = partitionJobArtifacts(artifacts.length ? artifacts : detail.artifacts || [], detail.input_artifacts || []);
   const outputNames = retained.outputs.map(item => String(item.name));
+  const htmlOptions = retained.outputs.filter(item => /\.html?$/i.test(item.name || ""))
+    .map(item => ({ label: item.name, value: item.name }));
+  const canGenerateOutputs = !readOnly && !!session?.username && !session.visitor_login &&
+    detail.status === "succeeded" && ["ic", "ic_test"].includes(detail.kind) &&
+    detail.job_role !== "supplemental" && !detail.local_run &&
+    (retained.outputs.some(item => item.name === "result") || Boolean(detail.result_summary));
+
   const artifactTable = (rows: Record<string, any>[]): React.ReactElement => <TRDataTable rows={rows} rowKey="name" columns={[
     { title: t("jobs.artifactName"), dataIndex: "name" },
     { title: t("jobs.download"), key: "download", render: (_, item) => <Button type="link" onClick={() => void downloadArtifact(String(item.name))}>{t("jobs.download")}</Button> },
@@ -150,7 +160,11 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
       ]} /> : result ? <ResultView value={result} /> : <Empty description={t(terminalStatus(detail.status) ? "empty" : "jobs.waitingResults")} /> },
       { key: "configuration", label: t("jobs.configuration"), children: <FrozenRunSpec hash={detail.run_spec_hash} serverID={job.server_id} /> },
       { key: "inputs", label: t("jobs.inputs"), children: artifactTable(retained.inputs) },
-      { key: "outputs", label: t("jobs.output"), children: <>{artifactTable(retained.outputs)}<Select aria-label={t("jobs.preview")} placeholder={t("jobs.preview")} style={{ width: "100%", marginTop: 16 }} value={artifactName || undefined} options={retained.outputs.filter((item) => /\.html?$/i.test(item.name || "")).map((item) => ({ label: item.name, value: item.name }))} onChange={setArtifactName} />
+      { key: "outputs", label: t("jobs.output"), children: <>
+        {canGenerateOutputs ? <JobOutputRequest key={jobURL(job)} job={job} /> : null}
+        {artifactTable(retained.outputs)}
+        {htmlOptions.length ? <Select aria-label={t("jobs.preview")} placeholder={t("jobs.preview")} style={{ width: "100%", marginTop: 16 }}
+          value={artifactName || undefined} options={htmlOptions} onChange={setArtifactName} /> : null}
         {artifactName ? <JobHtmlReport job={job} name={artifactName} /> : null}</> },
     ]} /></div>;
 }
