@@ -19,8 +19,8 @@ def test_evaluation_resolves_primary_and_nested_factor_from_run_snapshot(monkeyp
                         lambda value, **kwargs: calls.append((value, kwargs)) or 'resolved')
     monkeypatch.setattr('server.services.factor_registry.factor_from_alias',
                         lambda *args, **kwargs: pytest.fail('must not consult the mutable catalog'))
-    evaluation = FactorEvaluation(selection=None, factor_family_alias='Parent',
-                                  factor_alias=parent['alias'], page_uuid='', owner='alice',
+    evaluation = FactorEvaluation(selection=None, factor_alias=parent['alias'],
+                                  owner='alice', run_id='run-1',
                                   frozen_factors=[child, parent], factor_ref=parent['ref'])
     assert evaluation._resolve_run_factor() == 'resolved'
     value, kwargs = calls[0]

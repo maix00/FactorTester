@@ -19,17 +19,16 @@ import pandas as pd
 
 from server.jobs.factor_analysis.evaluation_support import (
     clip_series_to_session_range,
-    find_factor as _find_factor,
     match_product_column as _match_product_column,
 )
-from server.modules.shared.factor_evaluation_runtime import create_evaluation_session_for_run
 from server.modules.shared.factor_evaluation_runtime import create_isolated_evaluation_session_for_run
 from server.modules.shared.factor_evaluation_runtime import require_run_window
 from server.modules.shared.factor_data_coverage import require_factor_data_coverage
+from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
 from server.modules.shared.run_spec_resolution.products import selection_from_request
 from tools.products.product_path_selection import ProductPathSelection
-from server.services.factor_registry import factor_from_alias, get_factor_family_instance, get_page_factor, page_factors
-from server.services.session_runtime import current_user_obj, user_obj_for_name
+from server.services.factor_registry import factor_from_alias
+from server.services.session_runtime import user_obj_for_name
 from tools.data.types import DataTime, finest_index
 from tools.factors.runtime_context import _active_evaluation_session
 from tools.factors.tester_calc.single_factor_test.factor_type_analysis import (
@@ -98,69 +97,12 @@ def _product_series_from_session(
     return series_by_product
 
 
-def _load_and_calc_factor(
-    session,
-    factor_family_alias: str,
-    factor_alias: str,
-    page_uuid: str,
-    *,
-    allow_default_factor: bool = False,
-    owner: str = "",
-    isolated: bool = False,
-    external_factor_artifacts: list[dict[str, Any]] | None = None,
-) -> Any:
-    """
-    加载因子族 → 获取因子定义 → 在 session 上计算因子。
-    返回计算后的 factor 对象。
-    """
-    if isolated:
-        from server.services.external_factor_artifacts import factor_by_alias
-
-        factor = factor_by_alias(
-            external_factor_artifacts, factor_alias,
-        ) or factor_from_alias(factor_alias, username=owner)
-        token = _active_evaluation_session.set(session)
-        try:
-            session.calc_factor(factor)
-        finally:
-            _active_evaluation_session.reset(token)
-        return factor
-
-    factor_family = get_factor_family_instance(factor_family_alias, page_uuid=page_uuid)
-    # Populate factor_family.factors from page_factors (single source of truth)
-    from server.services.factor_registry import page_factors
-    page_dict = page_factors.get(str(page_uuid), {})
-    family_alias = getattr(factor_family, 'alias', factor_family_alias)
-    factors = [
-        f for alias, f in page_dict.items()
-        if getattr(getattr(f, 'family', None), 'alias', None) == family_alias
-    ]
-    factor_family.factors = factors
-    factor = _find_factor(factors, factor_alias, factor_alias)
-    if factor is None and allow_default_factor:
-        try:
-            generated = factor_family.get_factors(page_uuid=page_uuid)
-            factors = list(getattr(factor_family, "factors", []) or [])
-            factor = _find_factor(factors, factor_alias, factor_alias)
-            if factor is None and factor_alias == str(getattr(factor_family, "alias", factor_family_alias)):
-                if isinstance(generated, list) and generated:
-                    factor = generated[0]
-                elif generated is not None and not isinstance(generated, list):
-                    factor = generated
-                elif factors:
-                    factor = factors[0]
-        except Exception:
-            factor = None
-    if factor is None:
-        raise LookupError(f"因子 {factor_alias} 未找到，请先在配置中提交")
-
+def _calculate_factor(session, factor: Any) -> None:
     token = _active_evaluation_session.set(session)
     try:
         session.calc_factor(factor)
     finally:
         _active_evaluation_session.reset(token)
-
-    return factor
 
 
 def _run_window_datetimes(
@@ -221,17 +163,21 @@ class FactorTypeAnalysisRun:
     selection: ProductPathSelection
     factor_family_alias: str
     factor_alias: str
-    page_uuid: str
+    owner: str
+    run_id: str
     settings: dict[str, Any] | None = None
     method: str = "pearson"
     min_periods: int = 30
-    owner: str = ""
-    run_id: str = ""
-    isolated: bool = False
     external_factor_artifacts: list[dict[str, Any]] | None = None
+    frozen_factors: list[dict[str, Any]] | None = None
+    factor_ref: str = ""
 
     @classmethod
-    def from_request(cls, data: dict[str, Any], *, page_uuid: str) -> "FactorTypeAnalysisRun":
+    def from_run_spec(cls, data: dict[str, Any]) -> "FactorTypeAnalysisRun":
+        owner = str(data.get("_owner") or data.get("owner_username") or "").strip()
+        run_id = str(data.get("run_id") or data.get("run_token") or "").strip()
+        if not owner or not run_id:
+            raise ValueError("factor type analysis RunSpec requires owner and run_id")
         factor_family_alias = str(data.get("factor_family_alias") or "").strip()
         factor_alias = str(data.get("factor_alias") or data.get("factor_name") or "").strip()
         if not factor_family_alias or not factor_alias:
@@ -251,67 +197,43 @@ class FactorTypeAnalysisRun:
         except (TypeError, ValueError):
             min_periods = 30
         try:
-            selection = selection_from_request(data, page_uuid=page_uuid)
+            selection = selection_from_request(data, page_uuid="")
         except AssertionError as exc:
             raise ValueError(str(exc) or "请先选择产品路径") from exc
         return cls(
             selection=selection,
             factor_family_alias=factor_family_alias,
             factor_alias=factor_alias,
-            page_uuid=page_uuid,
+            owner=owner,
+            run_id=run_id,
             settings=settings,
             method=method,
             min_periods=min_periods,
+            external_factor_artifacts=list(data.get("external_factor_artifacts") or ()),
+            frozen_factors=list(data.get("factors") or
+                ((data.get("run_spec") or {}).get("configuration") or {}).get("shared", {}).get("factors") or ()),
+            factor_ref=str(data.get("factor_ref") or ""),
         )
-
-    @classmethod
-    def from_run_spec(cls, data: dict[str, Any]) -> "FactorTypeAnalysisRun":
-        owner = str(data.get("_owner") or data.get("owner_username") or "").strip()
-        run_id = str(data.get("run_id") or data.get("run_token") or "").strip()
-        if not owner or not run_id:
-            raise ValueError("factor type analysis RunSpec requires owner and run_id")
-        base = cls.from_request(data, page_uuid="")
-        base.owner = owner
-        base.run_id = run_id
-        base.isolated = True
-        base.external_factor_artifacts = list(
-            data.get("external_factor_artifacts") or []
-        )
-        return base
 
     def run(self) -> dict[str, Any]:
         started_at = time.time()
         start_dt, end_dt = _run_window_datetimes(self.settings)
 
         # 1) 创建隔离求值会话
-        session = (
-            create_isolated_evaluation_session_for_run(
-                self.selection,
-                run_id=self.run_id,
-                start_dt=start_dt,
-                end_dt=end_dt,
-                user=user_obj_for_name(self.owner),
-            )
-            if self.isolated
-            else create_evaluation_session_for_run(
-                self.selection,
-                page_uuid=self.page_uuid,
-                start_dt=start_dt,
-                end_dt=end_dt,
-                user=current_user_obj(),
-            )
+        session = create_isolated_evaluation_session_for_run(
+            self.selection,
+            run_id=self.run_id,
+            start_dt=start_dt,
+            end_dt=end_dt,
+            user=user_obj_for_name(self.owner),
         )
 
-        # 2) 计算目标因子
-        target_factor = _load_and_calc_factor(
-            session,
-            self.factor_family_alias,
-            self.factor_alias,
-            self.page_uuid,
+        target_factor = RunFactorResolver(
             owner=self.owner,
-            isolated=self.isolated,
+            frozen_factors=self.frozen_factors,
             external_factor_artifacts=self.external_factor_artifacts,
-        )
+        ).resolve(factor_ref=self.factor_ref, alias=self.factor_alias)
+        _calculate_factor(session, target_factor)
         require_factor_data_coverage(
             session.products,
             target_factor,
@@ -342,15 +264,8 @@ class FactorTypeAnalysisRun:
                 })
                 continue
             try:
-                ref_factor = _load_and_calc_factor(
-                    session,
-                    ref_def.factor_family_alias or self.factor_family_alias,
-                    ref_def.factor_alias,
-                    self.page_uuid,
-                    allow_default_factor=getattr(ref_def, "reference_source", "") == "public_factor",
-                    owner=self.owner,
-                    isolated=self.isolated,
-                )
+                ref_factor = factor_from_alias(ref_def.factor_alias, username=self.owner)
+                _calculate_factor(session, ref_factor)
                 ref_series = _product_series_from_session(session, ref_factor)
                 if ref_series:
                     # 取与目标因子代表性产品相同的产品

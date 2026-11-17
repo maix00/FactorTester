@@ -83,8 +83,8 @@ def _frame(with_interest: bool = True) -> pd.DataFrame:
 
 def _evaluation(monkeypatch) -> FactorEvaluation:
     evaluation = FactorEvaluation(
-        selection=None, factor_family_alias="family", factor_alias="alias",
-        page_uuid="page", settings={"price_type": "adjusted"},
+        selection=None, factor_alias="alias", owner="alice",
+        run_id="run-1", settings={"price_type": "adjusted"},
     )
     monkeypatch.setattr(
         FactorEvaluation, "_run_window_datetimes", lambda self: (None, None),

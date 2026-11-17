@@ -867,10 +867,11 @@ Alpha 批计算和 Nautilus 多因子计划在同一上下文中共享表达式�
 并入通用设置审计。已保存模板里的旧设置键只在 `backend_settings_migration` 中作为读取输入
 映射，不再进入运行设置解析或客户端 schema。
 
-同日，因子类型分析的 RunSpec/会话编排从 `tools/factors/tester_calc` 移到
-`server/jobs/factor_analysis/factor_type_analysis.py`；`FactorTypeAnalyzer`、参照因子
-目录和相关性计算仍归计算模块所有。这样 `tools` 不再反向导入服务层，旧因子页面专用的
-`server/modules/factors` 路由包也已退役。
+同日，因子类型分析的 RunSpec/会话编排移出 `tools/factors/tester_calc`。
+`FactorTypeAnalyzer`、参照因子目录和相关性计算仍由计算模块维护。
+后续把因子序列、因子类型分析和信号时程诊断归入 `server/jobs/factor_analysis`，
+删除两种分析的旧页面同步求值入口。Job 在隔离会话中通过同一个 RunSpec 解析器
+重建冻结的目标因子和参数依赖。因子类型分析的参照因子仍由参照因子目录选择。
 
 ### 2026-11-13：全历史 T/TL 策略矩阵复验
 

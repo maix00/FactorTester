@@ -26,19 +26,6 @@ def match_product_column(table: pd.DataFrame | None, product) -> object | None:
     return None
 
 
-def find_factor(factors, factor_name: str | None, factor_alias: str | None):
-    if factor_alias not in (None, ''):
-        by_alias = next((factor for factor in factors if factor.alias == factor_alias), None)
-        if by_alias is not None:
-            return by_alias
-    if factor_name not in (None, ''):
-        return next(
-            (factor for factor in factors if factor.name == factor_name or factor.alias == factor_name),
-            None,
-        )
-    return None
-
-
 def clip_series_to_session_range(series, session):
     def _get_idx(value):
         return finest_index(value.index) if isinstance(value.index, pd.MultiIndex) else value.index

@@ -1,4 +1,4 @@
-"""Runtime FactorEvaluation object for direct factor-series inspection."""
+"""Evaluate factor series from a frozen research Job."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import pandas as pd
 
 from server.jobs.factor_analysis.evaluation_support import (
     clip_series_to_session_range,
-    find_factor as _find_factor,
     match_product_column as _match_product_column,
     series_to_frontend,
 )
@@ -21,15 +20,13 @@ from server.jobs.factor_analysis.signal_schedule_diagnostics import (
 from server.modules.shared.factor_data_coverage import require_factor_data_coverage, apply_factor_data_coverage
 from server.modules.shared.factor_warmup import resolve_factor_warmup_policy
 from server.modules.shared.factor_evaluation_runtime import (
-    create_evaluation_session_for_run,
     create_isolated_evaluation_session_for_run,
     require_run_window,
 )
 from server.modules.shared.run_spec_resolution.products import selection_from_request
 from server.modules.shared.submission_helpers import product_attrs
 from tools.products.product_path_selection import ProductPathSelection
-from server.services.factor_registry import get_factor_family_instance
-from server.services.session_runtime import current_user_obj, user_obj_for_name
+from server.services.session_runtime import user_obj_for_name
 from tools.data.types import DataTime
 from tools.data.types import finest_index
 from tools.factors.formula_identity import require_frozen_factor
@@ -37,50 +34,17 @@ from tools.factors.formula_identity import require_frozen_factor
 
 @dataclass(slots=True)
 class FactorEvaluation:
-    """Evaluate one factor on a product path selection.
-
-    This runtime-only object sits beside the IC and group test modules. It owns
-    the direct factor-series evaluation flow and creates its page- or
-    worker-local factor-evaluation session only for the run.
-    """
+    """Evaluate a frozen factor in an isolated Job session."""
 
     selection: ProductPathSelection
-    factor_family_alias: str
     factor_alias: str
-    page_uuid: str
+    owner: str
+    run_id: str
     product_name: str = ""
     settings: dict[str, Any] | None = None
-    owner: str = ""
-    run_id: str = ""
-    isolated: bool = False
     external_factor_artifacts: list[dict[str, Any]] | None = None
     frozen_factors: list[dict[str, Any]] | None = None
     factor_ref: str = ""
-
-    @classmethod
-    def from_request(cls, data: dict[str, Any], *, page_uuid: str) -> "FactorEvaluation":
-        paths = data.get("paths") or data.get("selected_paths") or []
-        if not isinstance(paths, list) or not paths:
-            raise ValueError("请先从产品树选择产品或路径")
-        factor_family_alias = str(data.get("factor_family_alias") or "").strip()
-        factor_alias = str(data.get("factor_alias") or data.get("factor_name") or "").strip()
-        if not factor_family_alias or not factor_alias:
-            raise ValueError("请先选择因子")
-        selection = ProductPathSelection.from_paths(
-            "factor-evaluation",
-            paths,
-            label="因子评估",
-            source_type="factor_evaluation",
-            page_uuid=page_uuid,
-        )
-        return cls(
-            selection=selection,
-            factor_family_alias=factor_family_alias,
-            factor_alias=factor_alias,
-            page_uuid=page_uuid,
-            product_name=str(data.get("product") or "").strip(),
-            settings=data.get("settings") if isinstance(data.get("settings"), dict) else None,
-        )
 
     @classmethod
     def from_run_spec(cls, data: dict[str, Any]) -> "FactorEvaluation":
@@ -100,14 +64,11 @@ class FactorEvaluation:
         settings = nested_settings if isinstance(nested_settings, dict) else data
         return cls(
             selection=selection,
-            factor_family_alias=factor_family_alias,
             factor_alias=factor_alias,
-            page_uuid="",
             product_name=str(data.get("product") or "").strip(),
             settings=settings,
             owner=owner,
             run_id=run_id,
-            isolated=True,
             external_factor_artifacts=list(data.get("external_factor_artifacts") or []),
             frozen_factors=list(data.get('factors') or
                 ((data.get('run_spec') or {}).get('configuration') or {}).get('shared', {}).get('factors') or []),
@@ -126,45 +87,14 @@ class FactorEvaluation:
     def run(self, *, include_series: bool = True) -> dict[str, Any]:
         started_at = time.time()
         start_dt, end_dt = self._run_window_datetimes()
-        session = (
-            create_isolated_evaluation_session_for_run(
-                self.selection,
-                run_id=self.run_id,
-                start_dt=start_dt,
-                end_dt=end_dt,
-                user=user_obj_for_name(self.owner),
-            )
-            if self.isolated
-            else create_evaluation_session_for_run(
-                self.selection,
-                page_uuid=self.page_uuid,
-                start_dt=start_dt,
-                end_dt=end_dt,
-                user=current_user_obj(),
-            )
+        session = create_isolated_evaluation_session_for_run(
+            self.selection,
+            run_id=self.run_id,
+            start_dt=start_dt,
+            end_dt=end_dt,
+            user=user_obj_for_name(self.owner),
         )
-        if self.isolated:
-            factor = self._resolve_run_factor()
-        else:
-            factor = None
-        if factor is None:
-            factor_family = get_factor_family_instance(
-                self.factor_family_alias,
-                username=self.owner or None,
-                page_uuid=self.page_uuid,
-            )
-            # Legacy synchronous pages still resolve submitted page factors.
-            from server.services.factor_registry import page_factors
-            page_dict = page_factors.get(str(self.page_uuid), {})
-            family_alias = getattr(factor_family, 'alias', '')
-            factors = [
-                item for item in page_dict.values()
-                if getattr(getattr(item, 'family', None), 'alias', None) == family_alias
-            ]
-            factor_family.factors = factors
-            factor = _find_factor(factors, self.factor_alias, self.factor_alias)
-        if factor is None:
-            raise LookupError("请先提交参数设置，或从模板加载已有因子")
+        factor = self._resolve_run_factor()
 
         resolved_math_expr = self._display_formula(factor)
 
