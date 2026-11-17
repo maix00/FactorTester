@@ -209,3 +209,19 @@ def test_research_objects_have_no_retired_execution_blueprint_routes() -> None:
         "/api/runs/<run_id>/clone-workspace", "/api/trial-plans/direct",
         "/api/trial-plans/direct/<trial_plan_hash>",
     })
+
+
+def test_worker_has_no_old_product_browser_routes() -> None:
+    from flask import Flask
+    from server.modules import shared
+
+    shared.register_routes()
+    app = Flask(__name__)
+    app.register_blueprint(shared.shared_bp)
+    assert find_spec("server.modules.shared.price_data") is None
+    registered = {rule.rule for rule in app.url_map.iter_rules()}
+    assert all(not path.startswith("/api/internal/product-library/") for path in registered)
+    assert registered.isdisjoint({
+        "/api/internal/market-data/prices",
+        "/api/product-library/product-fields",
+    })
