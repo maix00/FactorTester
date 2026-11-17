@@ -50,12 +50,12 @@ def stage(base_manifest,root,rows):
 
 def stage_real(root, rows, contract_month=None):
     """Unaltered local T/TL minute prices and clocks; isolated metadata probe."""
-    from tests.server.test_nautilus_catalog_replay import _real_catalog
+    from tests.nautilus_catalog_fixture import stage_real_contract_catalog
     root.mkdir(exist_ok=False, parents=True)
     products=[]
     for code, month in (("T", "2403"), ("TL", "2406")):
         folder=root/code; folder.mkdir()
-        replay_input=_real_catalog(folder, code=code, month=contract_month or month, count=rows, batch_bars=2048)
+        replay_input=stage_real_contract_catalog(folder, code=code, month=contract_month or month, count=rows, batch_bars=2048)
         _,catalog,receipt,_=_load_input(replay_input)
         # Only the small real acceptance fixture is retained by this benchmark's
         # independent oracle; production replay and long stress retain no history.

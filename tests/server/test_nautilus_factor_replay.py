@@ -25,7 +25,7 @@ from tests.server.strategy_replay_support import (
 from tests.server.strategy_replay_support import (
     sizing_execution_plan as _sizing_execution_plan,
 )
-from tests.server.test_nautilus_catalog_replay import _real_catalog
+from tests.nautilus_catalog_fixture import stage_real_contract_catalog
 from tools.data.types import DataColumn
 
 CLOSE_RAW = AlphaColumnRef(DataColumn.CLOSE)
@@ -45,7 +45,7 @@ def test_precomputed_and_incremental_modes_match_native_factor_and_trade_replay(
 
     require_nautilus()
     (tmp_path / "shared-source").mkdir()
-    source = _real_catalog(tmp_path / "shared-source", count=8)
+    source = stage_real_contract_catalog(tmp_path / "shared-source", count=8)
     executions = {}
     traces = {}
     for mode in ("incremental", "precomputed"):
@@ -98,7 +98,7 @@ def test_frozen_daily_signal_schedule_has_exact_event_freshness_in_both_modes(tm
     from server.services.nautilus_bridge.replay.catalog_replay import _load_input
 
     (tmp_path / "daily-schedule").mkdir()
-    source = _real_catalog(tmp_path / "daily-schedule", count=8)
+    source = stage_real_contract_catalog(tmp_path / "daily-schedule", count=8)
     _folder, catalog, receipt, _instrument = _load_input(source)
     bars = catalog.query_bars(identifiers=[receipt["bar_type"]])
     times = [int(bar.ts_event) for bar in bars]
@@ -153,7 +153,7 @@ def test_alpha_vendor_factor_graph_matches_both_native_modes(
     """Alpha-owned plans and the compatibility graph share one native contract."""
     require_nautilus()
     (tmp_path / "alpha-source").mkdir()
-    source = _real_catalog(tmp_path / "alpha-source", count=8)
+    source = stage_real_contract_catalog(tmp_path / "alpha-source", count=8)
     expression = getattr(
         CLOSE_RAW.rolling(3).semantics(min_periods=2), operation,
     )(OPEN_RAW)
@@ -182,7 +182,7 @@ def test_alpha_vendor_adjustment_matches_compatibility_operator_in_both_modes(tm
     require_nautilus()
 
     (tmp_path / "alpha-adjustment-source").mkdir()
-    source = _real_catalog(tmp_path / "alpha-adjustment-source", count=8)
+    source = stage_real_contract_catalog(tmp_path / "alpha-adjustment-source", count=8)
     alpha_expression = adjust_column(
         CLOSE_RAW, ContinuousAdjustmentOperator(), direction="forward",
         ratio_numerator=CLOSE_RAW, ratio_denominator=CLOSE_RAW,
@@ -218,7 +218,7 @@ def test_term_curve_custom_data_matches_precomputed_and_incremental_native_repla
     from traderesearch_data.nautilus import TermCurveCatalogRef
 
     (tmp_path / "term-source").mkdir()
-    source = _real_catalog(tmp_path / "term-source", count=8)
+    source = stage_real_contract_catalog(tmp_path / "term-source", count=8)
     first_available = int(_load_input(source)[2]["first_available_ns"])
     snapshot_time = first_available - 1
     initial_curve = make_term_curve_snapshot(
@@ -318,7 +318,7 @@ def test_precomputed_bridge_replays_pair_rolling_factor_in_rust(tmp_path, operat
     """Pair rolling factors use the same native plan in precompute and live replay."""
     require_nautilus()
     (tmp_path / "shared-source").mkdir()
-    source = _real_catalog(tmp_path / "shared-source", count=8)
+    source = stage_real_contract_catalog(tmp_path / "shared-source", count=8)
     expression = getattr(
         CLOSE_RAW.rolling(3).semantics(min_periods=2), operation,
     )(OPEN_RAW)
@@ -353,7 +353,7 @@ def test_precomputed_bridge_replays_single_rolling_factor_in_rust(tmp_path, oper
     """Single-input extrema and regression share native precompute/live semantics."""
     require_nautilus()
     (tmp_path / "shared-source").mkdir()
-    source = _real_catalog(tmp_path / "shared-source", count=8)
+    source = stage_real_contract_catalog(tmp_path / "shared-source", count=8)
     expression = getattr(CLOSE_RAW.rolling(3), operation)()
     outcomes = {}
     for mode in ("incremental", "precomputed"):
@@ -382,7 +382,7 @@ def test_precomputed_bridge_replays_alpha_session_scope_factor_in_rust(tmp_path)
 
     require_nautilus()
     (tmp_path / "shared-source").mkdir()
-    source = _real_catalog(tmp_path / "shared-source", count=8)
+    source = stage_real_contract_catalog(tmp_path / "shared-source", count=8)
     receipt = json.loads(
         (source.catalog_dir / "factor_tester_catalog_receipt.json").read_text(
             encoding="utf-8",
@@ -429,7 +429,7 @@ def test_precomputed_bridge_replays_alpha_daily_signal_align_in_rust(
 
     require_nautilus()
     (tmp_path / "daily-signal-source").mkdir()
-    source = _real_catalog(tmp_path / "daily-signal-source", count=8)
+    source = stage_real_contract_catalog(tmp_path / "daily-signal-source", count=8)
     receipt = json.loads(
         (source.catalog_dir / "factor_tester_catalog_receipt.json").read_text(
             encoding="utf-8",
@@ -499,7 +499,7 @@ def test_bridge_replays_clock_anchored_signal_causally_in_both_rust_modes(
 
     require_nautilus()
     (tmp_path / "clock-signal-source").mkdir()
-    source = _real_catalog(tmp_path / "clock-signal-source", count=8)
+    source = stage_real_contract_catalog(tmp_path / "clock-signal-source", count=8)
     _folder, catalog, receipt, _instrument = _load_input(source)
     source_bars = catalog.query_bars(identifiers=[receipt["bar_type"]])
     anchor_index = 3

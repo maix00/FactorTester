@@ -14,7 +14,7 @@ from alpha.factor import (
 )
 
 from tests.nautilus_runtime import require_nautilus
-from tests.server.test_nautilus_catalog_replay import ROOT, _real_catalog
+from tests.nautilus_catalog_fixture import LOCAL_CNFUTURES_ROOT, stage_real_contract_catalog
 from tests.server.strategy_replay_support import (
     run_strategy_family_replay,
     sizing_execution_plan as _sizing_execution_plan,
@@ -478,8 +478,8 @@ def test_real_group_strategy_runs_across_two_products(tmp_path):
     (tmp_path / "T").mkdir()
     (tmp_path / "TL").mkdir()
     inputs = {
-        "T": _real_catalog(tmp_path / "T", code="T", month="2403"),
-        "TL": _real_catalog(tmp_path / "TL", code="TL", month="2406"),
+        "T": stage_real_contract_catalog(tmp_path / "T", code="T", month="2403"),
+        "TL": stage_real_contract_catalog(tmp_path / "TL", code="TL", month="2406"),
     }
     from server.services.nautilus_bridge.replay import catalog_replay
     assert not hasattr(catalog_replay, "iter_catalog_bar_batches")
@@ -537,7 +537,7 @@ def test_precompute_and_trading_replay_share_explicit_catalog_memory_budget(
     require_nautilus()
     pytest.importorskip("pyarrow")
     (tmp_path / "T").mkdir()
-    catalog = _real_catalog(tmp_path / "T", code="T", month="2403")
+    catalog = stage_real_contract_catalog(tmp_path / "T", code="T", month="2403")
     from server.services.nautilus_bridge.replay import factor_precompute, strategy as bridge
 
     monkeypatch.delenv("TR_DATA_IO_SOCKET_PATH", raising=False)
@@ -613,8 +613,8 @@ def test_real_group_position_policies_are_consumed_in_both_factor_modes(
     (tmp_path / "T").mkdir()
     (tmp_path / "TL").mkdir()
     inputs = {
-        "T": _real_catalog(tmp_path / "T", code="T", month="2403"),
-        "TL": _real_catalog(tmp_path / "TL", code="TL", month="2406"),
+        "T": stage_real_contract_catalog(tmp_path / "T", code="T", month="2403"),
+        "TL": stage_real_contract_catalog(tmp_path / "TL", code="TL", month="2406"),
     }
     outcomes = {}
     for mode in ("incremental", "precomputed"):
@@ -662,7 +662,7 @@ def test_real_group_factor_sizing_role_runs_in_both_factor_modes(tmp_path, trans
         ("TF", "TF", "2403"), ("TS", "TS", "2403"),
     ):
         (tmp_path / label).mkdir()
-        inputs[label] = _real_catalog(tmp_path / label, code=code, month=month)
+        inputs[label] = stage_real_contract_catalog(tmp_path / label, code=code, month=month)
     outcomes = {}
     for mode in ("incremental", "precomputed"):
         output = tmp_path / f"factor-sizing-{transform}-{mode}"
@@ -705,7 +705,7 @@ def test_real_inverse_volatility_weights_are_rust_factor_outputs_in_both_modes(t
         ("TF", "TF", "2403"), ("TS", "TS", "2403"),
     ):
         (tmp_path / label).mkdir()
-        inputs[label] = _real_catalog(tmp_path / label, code=code, month=month)
+        inputs[label] = stage_real_contract_catalog(tmp_path / label, code=code, month=month)
     outcomes = {}
     for mode in ("incremental", "precomputed"):
         output = tmp_path / f"inverse-volatility-{mode}"
@@ -748,7 +748,7 @@ def test_real_equal_margin_allocation_runs_in_both_factor_modes(tmp_path):
         ("TF", "TF", "2403"), ("TS", "TS", "2403"),
     ):
         (tmp_path / label).mkdir()
-        inputs[label] = _real_catalog(tmp_path / label, code=code, month=month)
+        inputs[label] = stage_real_contract_catalog(tmp_path / label, code=code, month=month)
     outcomes = {}
     for mode in ("incremental", "precomputed"):
         output = tmp_path / f"equal-margin-{mode}"
@@ -776,7 +776,7 @@ def test_real_group_membership_change_trigger_is_consumed_by_rust_family(tmp_pat
     require_nautilus()
     pytest.importorskip("pyarrow")
     (tmp_path / "T").mkdir()
-    catalog = _real_catalog(tmp_path / "T", code="T", month="2403")
+    catalog = stage_real_contract_catalog(tmp_path / "T", code="T", month="2403")
     result = run_strategy_family_replay(
         inputs={"T": catalog},
         factor_bindings={"signal": CLOSE},
@@ -804,7 +804,7 @@ def test_real_t_group_target_weight_uses_instrument_lot_rounding(tmp_path):
     pytest.importorskip("pyarrow")
     (tmp_path / "T").mkdir()
     inputs = {
-        "T": _real_catalog(tmp_path / "T", code="T", month="2403", count=8),
+        "T": stage_real_contract_catalog(tmp_path / "T", code="T", month="2403", count=8),
     }
 
     import pandas as pd
@@ -848,8 +848,8 @@ def test_real_group_screen_filters_before_ranking_and_matches_factor_mode(
     (tmp_path / "T").mkdir()
     (tmp_path / "TL").mkdir()
     inputs = {
-        "T": _real_catalog(tmp_path / "T", code="T", month="2403"),
-        "TL": _real_catalog(tmp_path / "TL", code="TL", month="2406"),
+        "T": stage_real_contract_catalog(tmp_path / "T", code="T", month="2403"),
+        "TL": stage_real_contract_catalog(tmp_path / "TL", code="TL", month="2406"),
     }
     baseline_plan = _sizing_execution_plan(
         10_000_000, ("FactorFamily-000",), factor_mode="incremental",
@@ -909,7 +909,7 @@ def test_real_group_ranking_role_uses_its_own_alpha_output_in_both_modes(tmp_pat
     inputs = {}
     for label, code, month in (("T", "T", "2403"), ("TL", "TL", "2406")):
         (tmp_path / label).mkdir()
-        inputs[label] = _real_catalog(tmp_path / label, code=code, month=month)
+        inputs[label] = stage_real_contract_catalog(tmp_path / label, code=code, month=month)
     bindings = {"signal": CLOSE, "ranking": -CLOSE}
     refs = {
         "signal": "factor:v2:" + "1" * 43,
@@ -948,7 +948,7 @@ def test_real_threshold_family_consumes_signal_and_creates_orders(tmp_path):
     import pandas as pd
     from server.services.nautilus_bridge.replay.catalog_replay import _load_input
 
-    source = _real_catalog(tmp_path, count=8)
+    source = stage_real_contract_catalog(tmp_path, count=8)
     _folder, catalog, receipt, instrument = _load_input(source)
     first_close = Decimal(str(catalog.query_bars(identifiers=[receipt["bar_type"]])[0].close))
     lot_size = Decimal(str(instrument.lot_size or instrument.size_increment))
@@ -978,7 +978,7 @@ def test_real_threshold_family_consumes_signal_and_creates_orders(tmp_path):
 
 def test_real_threshold_family_binds_distinct_entry_and_exit_factor_outputs(tmp_path):
     require_nautilus()
-    source = _real_catalog(tmp_path, count=8)
+    source = stage_real_contract_catalog(tmp_path, count=8)
     result = run_strategy_family_replay(
         inputs={"T": source},
         factor_bindings={
@@ -1012,8 +1012,8 @@ def test_native_quantile_threshold_replay_matches_precomputed_and_incremental_t_
     (tmp_path / "T").mkdir()
     (tmp_path / "TL").mkdir()
     inputs = {
-        "T": _real_catalog(tmp_path / "T", code="T", month="2403", count=64),
-        "TL": _real_catalog(tmp_path / "TL", code="TL", month="2406", count=64),
+        "T": stage_real_contract_catalog(tmp_path / "T", code="T", month="2403", count=64),
+        "TL": stage_real_contract_catalog(tmp_path / "TL", code="TL", month="2406", count=64),
     }
     close = AlphaColumnRef(DataColumn.CLOSE)
     open_ = AlphaColumnRef(DataColumn.OPEN)
@@ -1108,7 +1108,7 @@ def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
     require_nautilus()
     shared_source = tmp_path / "shared-source"
     shared_source.mkdir()
-    source = _real_catalog(shared_source, count=8)
+    source = stage_real_contract_catalog(shared_source, count=8)
     catalogs = routed_test_catalogs([source.catalog_dir])
     monkeypatch.setattr(
         "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs",
@@ -1195,7 +1195,7 @@ def test_real_actor_preserves_source_sampling_phase_for_suffix(tmp_path):
     from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     from tests.nautilus_source_fixture import resolved_contract_minute_source
     require_nautilus()
-    source = ROOT / 'data_mink_product/CFFEX_F_T_2403.parquet'
+    source = LOCAL_CNFUTURES_ROOT / 'data_mink_product/CFFEX_F_T_2403.parquet'
     if not source.is_file():
         pytest.skip('read-only local T source unavailable')
     bars = list(islice(iter_minute_bars(source, batch_size=7), 7))
@@ -1245,7 +1245,7 @@ def test_unsupported_python_family_cannot_register_a_callback(tmp_path):
             raise AssertionError("Python decision must never execute")
     with pytest.raises(ValueError, match="unsupported native"):
         run_strategy_family_replay(
-            inputs={"T": _real_catalog(tmp_path,count=8)}, factor_bindings={"signal":CLOSE},
+            inputs={"T": stage_real_contract_catalog(tmp_path,count=8)}, factor_bindings={"signal":CLOSE},
             factor_refs={"signal":"factor:v2:" + "a"*43}, family=PythonFamily(),
             output_dir=tmp_path/"invalid-reports", max_bars=8)
     assert not (tmp_path/"invalid-reports").exists()
@@ -1257,8 +1257,8 @@ def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
     from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     require_nautilus()
     for p in ('T','TL'):(tmp_path/p).mkdir()
-    inputs={'T':_real_catalog(tmp_path/'T',code='T',month='2403',count=32),
-            'TL':_real_catalog(tmp_path/'TL',code='TL',month='2406',count=32)}
+    inputs={'T':stage_real_contract_catalog(tmp_path/'T',code='T',month='2403',count=32),
+            'TL':stage_real_contract_catalog(tmp_path/'TL',code='TL',month='2406',count=32)}
     mean=CLOSE.rolling(20).semantics(min_periods=1).mean()
     ref='factor:v2:'+'a'*43
     strategies=[dict(strategy_id=f'Group-{i}',factor_bindings={'signal':mean},factor_refs={'signal':ref},
@@ -1316,7 +1316,7 @@ def test_rust_factor_trace_stops_before_exceeding_disk_budget(tmp_path):
     trace = tmp_path / "bounded.jsonl.gz"
     with pytest.raises(RuntimeError, match="factor output|byte budget"):
         run_strategy_families_replay(
-            inputs={"T": _real_catalog(tmp_path, count=8)},
+            inputs={"T": stage_real_contract_catalog(tmp_path, count=8)},
             strategies=[{
                 "strategy_id": "Bounded-1", "family": ThresholdState(entry=1, exit=0),
                 "factor_bindings": {"signal": CLOSE},
@@ -1333,8 +1333,8 @@ def test_real_consumers_cannot_trade_outside_their_frozen_product_scope(tmp_path
     import pandas as pd
     require_nautilus()
     for p in ('T','TL'):(tmp_path/p).mkdir()
-    inputs={'T':_real_catalog(tmp_path/'T',code='T',month='2403'),
-            'TL':_real_catalog(tmp_path/'TL',code='TL',month='2406')}
+    inputs={'T':stage_real_contract_catalog(tmp_path/'T',code='T',month='2403'),
+            'TL':stage_real_contract_catalog(tmp_path/'TL',code='TL',month='2406')}
     strategies=[dict(strategy_id=f'Scope-{i}',factor_bindings={'signal':CLOSE},
         factor_refs={'signal':'factor:v2:'+'a'*43},family=ThresholdState(1,0),products=[p])
         for i,p in enumerate(('T','TL'))]
@@ -1367,8 +1367,8 @@ def test_real_cross_factor_uses_each_strategy_universe(tmp_path):
     from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     require_nautilus()
     for p in ('T','TL'):(tmp_path/p).mkdir()
-    inputs={'T':_real_catalog(tmp_path/'T',code='T',month='2403'),
-            'TL':_real_catalog(tmp_path/'TL',code='TL',month='2406')}
+    inputs={'T':stage_real_contract_catalog(tmp_path/'T',code='T',month='2403'),
+            'TL':stage_real_contract_catalog(tmp_path/'TL',code='TL',month='2406')}
     expression=CLOSE.cs_rank()
     strategies=[dict(strategy_id=f'Cross-{i}',products=[p],factor_bindings={'signal':expression},
         factor_refs={'signal':'factor:v2:'+'a'*43},family=ThresholdState(.25,0))
@@ -1408,8 +1408,8 @@ def test_group_and_threshold_with_same_suffix_have_traceable_unique_runtime_ids(
     from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     require_nautilus()
     for p in ('T','TL'):(tmp_path/p).mkdir()
-    inputs={'T':_real_catalog(tmp_path/'T',code='T',month='2403'),
-            'TL':_real_catalog(tmp_path/'TL',code='TL',month='2406')}
+    inputs={'T':stage_real_contract_catalog(tmp_path/'T',code='T',month='2403'),
+            'TL':stage_real_contract_catalog(tmp_path/'TL',code='TL',month='2406')}
     specs=[dict(strategy_id=name,family=family,factor_bindings={'signal':CLOSE},
                 factor_refs={'signal':'factor:v2:'+'a'*43}) for name,family in
            [('Group-1',CrossSectionalGroup(2,1)),('Group-2',CrossSectionalGroup(2,2)),('Threshold-1',ThresholdState(1,0))]]
@@ -1447,7 +1447,7 @@ def test_hedging_target_reversals_close_existing_native_position(tmp_path):
     strategies=[dict(strategy_id=f'Reverse-{i}',factor_bindings={'signal':signal},
         factor_refs={'signal':'factor:v2:'+'a'*43},family=ThresholdState(entry=1,exit=0)) for i in (1,2)]
     execution_plan=_sizing_execution_plan(10_000_000, ('Reverse-1','Reverse-2'))
-    result=run_strategy_families_replay(inputs={'T':_real_catalog(tmp_path,count=32)},
+    result=run_strategy_families_replay(inputs={'T':stage_real_contract_catalog(tmp_path,count=32)},
         strategies=strategies,output_dir=output,max_bars=32,batch_minutes=8,execution_plan=execution_plan,
         report_outputs=frozenset({"backtest_positions"}))
     positions=pd.read_csv(output/'positions.csv')

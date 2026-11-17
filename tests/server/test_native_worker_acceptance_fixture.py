@@ -27,7 +27,9 @@ from server.services.research_run_identity import hash_run_spec
 from tests.benchmarks.verify_native_celery_job import build_strategy_job, checked_data_io_socket
 from tests.nautilus_runtime import require_nautilus
 from tests.nautilus_strategy_job_fixture import use_routed_test_catalogs
-from tests.server.test_nautilus_catalog_replay import _real_catalog
+from tests.nautilus_catalog_fixture import (
+    LOCAL_CNFUTURES_ROOT, real_settlement_catalog_input, stage_real_contract_catalog,
+)
 
 
 @dataclass
@@ -80,9 +82,8 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         folder.mkdir()
         if profile == "settlement":
             from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
-            from tests.server.test_nautilus_bridge_dmtm import _real_settlement_catalog_input
 
-            source, official, options, _price = _real_settlement_catalog_input(code, month)
+            source, official, options, _price = real_settlement_catalog_input(code, month)
             catalog_dir = folder / "catalog"
             receipt = stage_contract_minute_catalog(source, catalog_dir, settlement_input=official, **options)
             settlement_inputs[receipt.instrument_id] = {
@@ -92,7 +93,7 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
             }
             rule_ref = official.rule_set_ref
         else:
-            catalog_dir = _real_catalog(folder, code=code, month=month, count=64).catalog_dir
+            catalog_dir = stage_real_contract_catalog(folder, code=code, month=month, count=64).catalog_dir
         catalog_dirs.append(catalog_dir)
         catalog_receipts.append(json.loads(
             (catalog_dir / "factor_tester_catalog_receipt.json").read_text()
@@ -251,11 +252,10 @@ def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode):
     from sources.OpenCTP import client as openctp
     from tools.data.sqlite.db import connect_sqlite
     from tests.benchmarks.native_t_tl_job import verified_execution_instruments
-    from tests.server.test_nautilus_catalog_replay import ROOT
 
     require_nautilus()
     for symbol in ("T", "TL"):
-        if not (ROOT / "data_mink_product" / f"CFFEX_F_{symbol}_2403.parquet").is_file():
+        if not (LOCAL_CNFUTURES_ROOT / "data_mink_product" / f"CFFEX_F_{symbol}_2403.parquet").is_file():
             pytest.skip("read-only local T/TL source unavailable")
     source_metadata = Path(load_runtime_settings()["sqlite_db_path"]).expanduser()
     if not source_metadata.is_file():

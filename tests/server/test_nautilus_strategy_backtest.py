@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from tests.nautilus_runtime import require_nautilus
-from tests.server.test_nautilus_catalog_replay import _real_catalog
+from tests.nautilus_catalog_fixture import stage_real_contract_catalog
 from tests.server.strategy_replay_support import run_strategy_family_replay
 from server.services.nautilus_bridge.strategy_families import ThresholdState
 from tools.factors.adapters.alpha.columns import CLOSE
@@ -11,7 +11,7 @@ def test_real_nautilus_strategy_run(tmp_path):
     require_nautilus()
     import pytest
     pytest.importorskip("pyarrow")
-    item = _real_catalog(tmp_path, count=8)
+    item = stage_real_contract_catalog(tmp_path, count=8)
     result = run_strategy_family_replay(
         inputs={"T": item},
         factor_bindings={"signal": CLOSE},

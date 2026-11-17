@@ -123,7 +123,7 @@ def test_partial_native_shutdown_does_not_publish_a_complete_receipt():
 @pytest.mark.parametrize("cap", [1, 4])
 def test_native_two_product_timestamp_group_and_hard_cap(tmp_path, cap):
     from tests.nautilus_runtime import require_nautilus
-    from tests.server.test_nautilus_catalog_replay import _real_catalog
+    from tests.nautilus_catalog_fixture import stage_real_contract_catalog
     from server.services.nautilus_bridge.replay.catalog_replay import _load_input
     require_nautilus()
     from nautilus_trader.backtest import BacktestEngine
@@ -135,7 +135,7 @@ def test_native_two_product_timestamp_group_and_hard_cap(tmp_path, cap):
     for code, month in (("T", "2403"), ("TL", "2406")):
         folder = tmp_path / code
         folder.mkdir()
-        rows.append(_load_input(_real_catalog(folder, code=code, month=month, count=8)))
+        rows.append(_load_input(stage_real_contract_catalog(folder, code=code, month=month, count=8)))
     engine = BacktestEngine(config=BacktestEngineConfig(bypass_logging=True, run_analysis=False))
     try:
         engine.add_venue(venue=Venue("CFFEX"), oms_type=OmsType.NETTING,

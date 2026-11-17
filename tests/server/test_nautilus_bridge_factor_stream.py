@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from tests.nautilus_runtime import require_nautilus
-from tests.server.test_nautilus_catalog_replay import _real_catalog
+from tests.nautilus_catalog_fixture import stage_real_contract_catalog
 from server.services.nautilus_bridge.replay.catalog_replay import _load_input, replay_catalog_batches
 from tests.server.strategy_replay_support import run_strategy_family_replay
 from server.services.nautilus_bridge.replay.factor_planning import _frozen_shared_plan
@@ -56,7 +56,7 @@ def _inputs(tmp_path):
     inputs={}
     for code,month in (("T","2403"),("TL","2406")):
         folder=tmp_path/code; folder.mkdir()
-        inputs[code]=_real_catalog(folder,code=code,month=month,count=8)
+        inputs[code]=stage_real_contract_catalog(folder,code=code,month=month,count=8)
     return inputs
 
 

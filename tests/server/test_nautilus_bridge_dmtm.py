@@ -10,6 +10,7 @@ from server.services.nautilus_bridge.replay.catalog_replay import ReplayInput
 from server.services.nautilus_bridge.catalog import stage_contract_daily_catalog
 from server.services.nautilus_bridge.market_data import FuturesContractSpec
 from tests.nautilus_source_fixture import resolved_contract_minute_source
+from tests.nautilus_catalog_fixture import real_settlement_catalog_input
 from tests.nautilus_catalog_probe import run_small_catalog_replay
 from tests.nautilus_runtime import require_nautilus
 
@@ -194,67 +195,13 @@ def test_live_source_change_between_runs_is_not_rejected(tmp_path):
     assert first_source["source_sha256"] != second_source["source_sha256"]
 
 
-def _real_settlement_catalog_input(product, month):
-    from pathlib import Path
-    from zoneinfo import ZoneInfo
-
-    import pyarrow.dataset as ds
-
-    from server.services.nautilus_bridge.market_data import DailySettlementRule, iter_minute_bars
-    from server.services.nautilus_bridge.settlement_input import SettlementCatalogInput
-    from sources.LocalCNFutures import TERM_STRUCTURE_PATH
-    from tests.server.test_nautilus_catalog_replay import ROOT
-
-    require_nautilus()
-    minute_path = ROOT / f"data_mink_product/CFFEX_F_{product}_{month}.parquet"
-    daily_path = Path(TERM_STRUCTURE_PATH)
-    if not minute_path.is_file() or not daily_path.is_file():
-        pytest.skip("read-only local T/TL minute or settlement source unavailable")
-    first_bar = next(iter_minute_bars(minute_path, batch_size=4))
-    uid = f"CFFEX|F|{product}|{month}"
-    day = first_bar.trading_day
-    zone = ZoneInfo("Asia/Shanghai")
-    close = datetime.combine(day, time(15), tzinfo=zone)
-    end_ns = int(close.timestamp()) * 1_000_000_000
-    daily = ds.dataset(daily_path)
-    rows = daily.to_table(
-        columns=["SETTLEMENT_PRICE"],
-        filter=(ds.field("CONTRACT_UID") == uid) & (ds.field("TRADING_DAY") == datetime.combine(day, time())),
-    ).column("SETTLEMENT_PRICE")
-    assert len(rows) == 1
-    expected_price = Decimal(str(rows[0].as_py()))
-    spec = FuturesContractSpec(
-        f"{product}{month}", "CFFEX", product, Decimal("0.005"), 3, Decimal("10000"),
-        "CNY", 1, 2_000_000_000_000_000_000, Decimal("0.02"),
-        Decimal("0.02"), "fixture instrument metadata", resolved_contract_minute_source(),
-    )
-    with daily_path.open("rb") as handle:
-        daily_sha = hashlib.file_digest(handle, "sha256").hexdigest()
-    rule = DailySettlementRule(
-        True, "settlement_price", time(15), "Asia/Shanghai",
-        "exchange_calendar", "fixture:CFFEX:session-close", "fixture:rules-v1",
-    )
-    official = SettlementCatalogInput(
-        source_path=daily_path, source_sha256=daily_sha, rule_set_ref=rule.rule_set_ref,
-        product_codes=frozenset({f"{product}.CFE"}),
-        trading_days=frozenset({day}),
-        rule_for_day=lambda uid, day: rule,
-        session_for_day=lambda uid, day: (datetime.combine(day, time(9, 30), tzinfo=zone), close),
-    )
-    options = dict(
-        contract_uid=uid, instrument_spec=spec, start_ns=first_bar.clock.interval_end_ns,
-        end_ns=end_ns, max_bars=300,
-    )
-    return minute_path, official, options, expected_price
-
-
 @pytest.mark.parametrize("product,month", [("T", "2403"), ("TL", "2406")])
 def test_real_minute_catalog_uses_distinct_daily_settlement_source(tmp_path, product, month):
     from dataclasses import replace
 
     from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
 
-    minute_path, official, options, expected_price = _real_settlement_catalog_input(product, month)
+    minute_path, official, options, expected_price = real_settlement_catalog_input(product, month)
     uid = options["contract_uid"]
     day, = official.trading_days
     target = tmp_path / "with-official-settlement"

@@ -6,10 +6,10 @@ def test_staged_calendar_reuses_frozen_day_summary_without_source_access(tmp_pat
     from datetime import date
     from tests.nautilus_runtime import require_nautilus
     from tests.nautilus_strategy_job_fixture import routed_test_catalogs
-    from tests.server.test_nautilus_catalog_replay import _real_catalog
+    from tests.nautilus_catalog_fixture import stage_real_contract_catalog
     from server.services.nautilus_bridge.catalog_staging import build_run_spec_session_calendar
     require_nautilus()
-    item = _real_catalog(tmp_path, count=8)
+    item = stage_real_contract_catalog(tmp_path, count=8)
     catalogs = routed_test_catalogs([item.catalog_dir])
     def forbidden(*args, **kwargs):
         raise AssertionError("calendar must not scan source prices again")

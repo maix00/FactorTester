@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from itertools import islice
-from pathlib import Path
 
 import pytest
 
@@ -12,55 +10,9 @@ from server.services.nautilus_bridge.replay.catalog_replay import (
     ReplayInput,
     preflight_catalogs,
 )
-from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
-from server.services.nautilus_bridge.market_data import (
-    FuturesContractSpec,
-    iter_minute_bars,
-)
+from tests.nautilus_catalog_fixture import stage_real_contract_catalog
 from tests.nautilus_catalog_probe import run_small_catalog_replay
 from tests.nautilus_runtime import require_nautilus
-from tests.nautilus_source_fixture import resolved_contract_minute_source
-
-ROOT = Path("/Users/maxdeux/Documents/GTHT/data/sources/LocalCNFutures")
-
-
-def _real_catalog(tmp_path, code="T", month="2403", count=8, *, batch_bars=3, **source_identity):
-    source = ROOT / f"data_mink_product/CFFEX_F_{code}_{month}.parquet"
-    if not source.is_file():
-        pytest.skip("read-only local T/TL source unavailable")
-    original = list(islice(iter_minute_bars(source, batch_size=max(4, batch_bars)), count))
-    assert len(original) == count
-    prices = (
-        value
-        for bar in original
-        for value in (bar.open, bar.high, bar.low, bar.close)
-    )
-    price_precision = max(
-        max(0, -value.normalize().as_tuple().exponent)
-        for value in prices
-    )
-    spec = FuturesContractSpec(
-        instrument_code=f"{code}{month}", venue="CFFEX", underlying=code,
-        # This synthetic execution probe only needs a valid Decimal grid for
-        # the source bars. Its metadata is not exchange tick-size authority.
-        price_increment=Decimal(1).scaleb(-price_precision),
-        price_precision=price_precision,
-        multiplier=Decimal("10000"), currency="CNY",
-        activation_ns=1, expiration_ns=2_000_000_000_000_000_000,
-        margin_init=Decimal("0.02"), margin_maint=Decimal("0.02"),
-        provenance="synthetic replay probe metadata, not exchange authority",
-        resolved_source=resolved_contract_minute_source(),
-    )
-    catalog = tmp_path / "catalog"
-    receipt = stage_contract_minute_catalog(
-        source, catalog, contract_uid=f"CFFEX|F|{code}|{month}",
-        instrument_spec=spec,
-        start_ns=original[0].clock.interval_end_ns,
-        end_ns=original[-1].clock.interval_end_ns,
-        batch_bars=batch_bars, max_bars=count, **source_identity,
-    )
-    return ReplayInput(catalog, receipt.contract_uid)
-
 
 @pytest.mark.parametrize("changed_field", [
     "source_sha256", "bundle_version", "bundle_fingerprint", "source_node_id",
@@ -79,7 +31,7 @@ def test_reopened_physical_catalog_matches_typed_source_identity(tmp_path, chang
         "source_manager_id": "manager-a", "source_node_id": "node-a",
         "source_installation_ref": "fixture-installation",
     }
-    physical = _real_catalog(tmp_path, **identity)
+    physical = stage_real_contract_catalog(tmp_path, **identity)
     receipt_path = physical.catalog_dir / "factor_tester_catalog_receipt.json"
     receipt = json.loads(receipt_path.read_text())
     assert {name: receipt[name] for name in identity} == identity
@@ -110,7 +62,7 @@ def test_replay_rejects_a_catalog_outside_its_frozen_file_inventory(tmp_path, ch
     from server.services.nautilus_bridge.replay.catalog_replay import _load_input
 
     require_nautilus()
-    physical = _real_catalog(tmp_path)
+    physical = stage_real_contract_catalog(tmp_path)
     receipt_path = physical.catalog_dir / "factor_tester_catalog_receipt.json"
     receipt = json.loads(receipt_path.read_text())
     first = receipt["catalog_files"][0]
@@ -134,7 +86,7 @@ def test_replay_rejects_a_catalog_outside_its_frozen_file_inventory(tmp_path, ch
 def test_real_small_window_market_replay_and_native_reports(tmp_path, code, month):
     require_nautilus()
     pytest.importorskip("pyarrow")
-    item = _real_catalog(tmp_path, code, month)
+    item = stage_real_contract_catalog(tmp_path, code, month)
     out = tmp_path / "reports"
     result = run_small_catalog_replay(
         (item,), out, max_input_bars=8, batch_minutes=3,
@@ -163,7 +115,7 @@ def test_real_t_catalog_reports_native_returns_on_both_sides_of_sample_split(
     from server.services.nautilus_bridge.reports import export_backtest_reports
     from tests import nautilus_catalog_probe
 
-    item = _real_catalog(tmp_path, count=720, batch_bars=256)
+    item = stage_real_contract_catalog(tmp_path, count=720, batch_bars=256)
     split_date = "2024-01-03"
     cutoff = pd.Timestamp("2024-01-04", tz="UTC")
     observations = {}
@@ -210,7 +162,7 @@ def test_real_t_turnover_counts_native_fills_and_uses_opening_equity(tmp_path):
     import csv
 
     require_nautilus()
-    item = _real_catalog(tmp_path)
+    item = stage_real_contract_catalog(tmp_path)
     destination = tmp_path / "turnover-reports"
     replay = run_small_catalog_replay(
         (item,), destination, max_input_bars=8, synthetic_order_probe=True,
@@ -307,7 +259,7 @@ def test_synthetic_order_probe_is_labeled_and_never_claims_factor_result(tmp_pat
     monkeypatch.setattr(reports, "write_order_ledgers", verify_ledgers)
     monkeypatch.setattr(reports, "write_account_ledger", verify_account)
     monkeypatch.setattr(reports, "write_position_ledger", verify_positions)
-    item = _real_catalog(tmp_path)
+    item = stage_real_contract_catalog(tmp_path)
     result = run_small_catalog_replay(
         (item,), tmp_path / "reports", max_input_bars=8,
         batch_minutes=3, synthetic_order_probe=True,
@@ -331,8 +283,8 @@ def test_t_and_tl_share_one_native_replay_clock_without_second_panel(tmp_path):
     pytest.importorskip("pyarrow")
     (tmp_path / "t").mkdir()
     (tmp_path / "tl").mkdir()
-    t = _real_catalog(tmp_path / "t", "T", "2403")
-    tl = _real_catalog(tmp_path / "tl", "TL", "2406")
+    t = stage_real_contract_catalog(tmp_path / "t", "T", "2403")
+    tl = stage_real_contract_catalog(tmp_path / "tl", "TL", "2406")
     result = run_small_catalog_replay(
         (t, tl), tmp_path / "reports", max_input_bars=16, batch_minutes=3,
         position_cost_basis="WEIGHTED_AVERAGE",
@@ -373,7 +325,7 @@ def test_preflight_checks_each_receipt_before_aggregating(invalid_fields, error)
 def test_native_catalog_batch_binding_matches_frozen_range_and_can_close_early(tmp_path):
     require_nautilus()
     from server.services.nautilus_bridge.replay.catalog_replay import _load_input
-    _, catalog, receipt, _ = _load_input(_real_catalog(tmp_path))
+    _, catalog, receipt, _ = _load_input(stage_real_contract_catalog(tmp_path))
     args = dict(identifiers=[receipt["bar_type"]], start=receipt["first_available_ns"],
                 end=receipt["last_available_ns"])
     expected = catalog.query_bars(**args)

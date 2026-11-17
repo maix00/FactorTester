@@ -251,6 +251,15 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_strategy_family_replay.py",
         "tests/server/test_catalog_streaming_limits.py",
     ),
+    "tests/nautilus_catalog_fixture.py": (
+        "tests/server/test_nautilus_catalog_replay.py",
+        "tests/server/test_nautilus_bridge_dmtm.py",
+        "tests/server/test_native_worker_acceptance_fixture.py",
+    ),
+    "tests/nautilus_catalog_probe.py": (
+        "tests/server/test_nautilus_catalog_replay.py",
+        "tests/server/test_nautilus_bridge_dmtm.py",
+    ),
     "server/services/nautilus_bridge/replay/catalog_replay.py": (
         "tests/server/test_catalog_streaming_limits.py",
         "tests/server/test_nautilus_catalog_replay.py",

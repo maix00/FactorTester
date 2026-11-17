@@ -14,10 +14,10 @@ def strategy_job_inputs(tmp_path, monkeypatch):
     from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION
     from tests.nautilus_runtime import require_nautilus
     from tests.server.test_nautilus_bridge_config import _minimal_frozen
-    from tests.server.test_nautilus_catalog_replay import _real_catalog
+    from tests.nautilus_catalog_fixture import stage_real_contract_catalog
 
     require_nautilus()
-    catalog = _real_catalog(tmp_path, count=8)
+    catalog = stage_real_contract_catalog(tmp_path, count=8)
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
 
     strategy_id = "threshold-treasury"

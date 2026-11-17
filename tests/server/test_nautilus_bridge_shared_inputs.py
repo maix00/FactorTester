@@ -78,7 +78,7 @@ def test_actual_shared_replay_matches_catalog_engine(tmp_path, monkeypatch):
     import json
     from nautilus_trader import _libnautilus as native
     assert callable(getattr(native,'replay_shared_inputs',None)), 'rebuild composed Nautilus extension'
-    from tests.server.test_nautilus_catalog_replay import _real_catalog
+    from tests.nautilus_catalog_fixture import stage_real_contract_catalog
     from tests.server.test_nautilus_bridge_factor_stream import _engine
     from server.services.nautilus_bridge.replay.catalog_replay import _load_input, replay_catalog_batches
     from server.services.nautilus_bridge.replay.factor_planning import _frozen_shared_plan
@@ -88,7 +88,7 @@ def test_actual_shared_replay_matches_catalog_engine(tmp_path, monkeypatch):
     rows = []
     for code, month in [('T','2403'),('TL','2406')]:
         folder = tmp_path/code; folder.mkdir()
-        rows.append(_load_input(_real_catalog(folder,code=code,month=month,count=8)))
+        rows.append(_load_input(stage_real_contract_catalog(folder,code=code,month=month,count=8)))
     results = []
     rss_high_water = []
     products = ['T','TL']
@@ -132,7 +132,7 @@ def test_actual_nautilus_replay_consumes_data_io_socket_handles(tmp_path, monkey
     from server.data_io.service import DataIOService
     from server.services.nautilus_bridge.replay.catalog_replay import _load_input, replay_catalog_batches
     from server.services.nautilus_bridge.replay.factor_planning import _frozen_shared_plan
-    from tests.server.test_nautilus_catalog_replay import _real_catalog
+    from tests.nautilus_catalog_fixture import stage_real_contract_catalog
     from tests.server.test_nautilus_bridge_factor_stream import _engine
     from tools.factors.adapters.alpha.columns import CLOSE
 
@@ -145,7 +145,7 @@ def test_actual_nautilus_replay_consumes_data_io_socket_handles(tmp_path, monkey
     rows = []
     for code, month in [('T','2403'),('TL','2406')]:
         folder = tmp_path/code; folder.mkdir()
-        rows.append(_load_input(_real_catalog(folder,code=code,month=month,count=8)))
+        rows.append(_load_input(stage_real_contract_catalog(folder,code=code,month=month,count=8)))
 
     socket_path = Path('/tmp') / f"ft-dataio-{uuid4().hex[:8]}.sock"
     service = DataIOService(socket_path=socket_path, allowed_roots=[tmp_path],

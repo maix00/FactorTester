@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests.nautilus_runtime import require_nautilus
-from tests.server.test_nautilus_catalog_replay import _real_catalog
+from tests.nautilus_catalog_fixture import stage_real_contract_catalog
 
 
 def _semantic_fills(path):
@@ -56,7 +56,7 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
         for product, month in (("T", "2403"), ("TL", "2406")):
             folder = root / product
             folder.mkdir(parents=True)
-            catalog = _real_catalog(folder, code=product, month=month, count=8)
+            catalog = stage_real_contract_catalog(folder, code=product, month=month, count=8)
             directories.append(catalog.catalog_dir)
         return routed_test_catalogs(directories)
 

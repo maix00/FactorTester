@@ -832,13 +832,13 @@ def test_two_sources_share_one_identical_physical_tape(tmp_path, factor_mode):
     from traderesearch_data.nautilus import CatalogMemberRef, CatalogSet
 
     from tests.server.strategy_replay_support import sizing_execution_plan
-    from tests.server.test_nautilus_catalog_replay import ROOT, _real_catalog
+    from tests.nautilus_catalog_fixture import LOCAL_CNFUTURES_ROOT, stage_real_contract_catalog
 
     require_nautilus()
-    physical = _real_catalog(tmp_path, count=8)
+    physical = stage_real_contract_catalog(tmp_path, count=8)
     second_dir = tmp_path / "other-installation"
     shutil.copytree(physical.catalog_dir, second_dir)
-    source = ROOT / "data_mink_product/CFFEX_F_T_2403.parquet"
+    source = LOCAL_CNFUTURES_ROOT / "data_mink_product/CFFEX_F_T_2403.parquet"
     bars = list(islice(iter_minute_bars(source, batch_size=8), 8))
     inputs, routes, strategies, execution_inputs = {}, [], [], {}
     physical_refs = []
