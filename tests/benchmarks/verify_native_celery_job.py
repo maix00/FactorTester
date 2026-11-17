@@ -321,9 +321,15 @@ def _verify_job(cleanup: ExitStack):
         identity = credentials["identity"]
         owner_issuer = localhost(identity["issuer"])
         client_id = identity["client_id"]
+        admin_client_id = identity["admin_client_id"]
         owner_subject = str(uuid.UUID(identity["owner_subject"]))
         secret_file = Path(identity["client_secret_file"]).resolve(strict=True)
-        if not client_id or not secret_file.is_file():
+        admin_secret_file = Path(identity["admin_client_secret_file"]).resolve(strict=True)
+        if not (
+            client_id and admin_client_id and client_id != admin_client_id
+            and secret_file != admin_secret_file
+            and secret_file.is_file() and admin_secret_file.is_file()
+        ):
             raise ValueError("missing Keycloak client identity or credential file")
     except (argparse.ArgumentTypeError, KeyError, OSError, TypeError, ValueError) as exc:
         parser.error(f"invalid isolated Keycloak fixture binding: {exc}")
@@ -331,6 +337,8 @@ def _verify_job(cleanup: ExitStack):
         TR_USER_OIDC_ISSUER=owner_issuer,
         TR_USER_OIDC_CLIENT_ID=client_id,
         TR_USER_OIDC_CLIENT_SECRET_FILE=str(secret_file),
+        TRADERESEARCH_KEYCLOAK_ADMIN_CLIENT_ID=admin_client_id,
+        TRADERESEARCH_KEYCLOAK_ADMIN_CLIENT_SECRET_FILE=str(admin_secret_file),
     )
     args.root.mkdir(parents=True, exist_ok=False)
     token = base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()

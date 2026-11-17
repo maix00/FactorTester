@@ -106,6 +106,8 @@ def test_native_acceptance_drops_its_couch_database_if_dispatch_setup_fails(tmp_
     credentials = tmp_path / "credentials.json"
     secret = tmp_path / "oidc-secret"
     secret.write_text("test-secret")
+    admin_secret = tmp_path / "admin-secret"
+    admin_secret.write_text("test-admin-secret")
     credentials.write_text(json.dumps({
         "username": "isolated", "password": "test",
         "identity": {
@@ -113,6 +115,8 @@ def test_native_acceptance_drops_its_couch_database_if_dispatch_setup_fails(tmp_
             "client_id": "resources",
             "owner_subject": "00000000-0000-0000-0000-000000000001",
             "client_secret_file": str(secret),
+            "admin_client_id": "owner-lookup",
+            "admin_client_secret_file": str(admin_secret),
         },
     }))
     monkeypatch.setattr(sys, "argv", [
