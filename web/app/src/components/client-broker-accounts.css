@@ -77,9 +77,11 @@
 }
 
 .tr-paper-order-panel {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 10px;
   margin-block-start: 12px;
   padding-block-start: 12px;
   border-top: 1px solid var(--line);
@@ -87,7 +89,13 @@
 }
 
 .tr-paper-order-lookup {
-  inline-size: min(100%, 32rem);
+  flex: 0 1 26rem;
+  min-inline-size: min(100%, 16rem);
+  max-inline-size: 100%;
+}
+
+.tr-paper-order-panel > .ant-alert {
+  flex-basis: 100%;
 }
 
 .tr-paper-order-lookup > .ant-input {
