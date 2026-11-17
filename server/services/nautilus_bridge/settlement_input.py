@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
-from server.jobs.assurance import canonical_hash
+import orjson
 
 from .market_data import (
     DailySettlementRecord,
@@ -56,6 +56,13 @@ class SettlementCatalogInput:
     def records(
         self, *, contract_uid: str, instrument_id: str, start_ns: int, end_ns: int,
     ) -> Iterator[DailySettlementRecord]:
+        yield from self._verified_records(
+            {contract_uid: instrument_id}, start_ns=start_ns, end_ns=end_ns,
+        )
+
+    def _verified_records(
+        self, instruments: Mapping[str, str], *, start_ns: int, end_ns: int,
+    ) -> Iterator[DailySettlementRecord]:
         source = self.source_path.resolve(strict=True)
         before = source.stat()
         with source.open("rb") as handle:
@@ -63,20 +70,24 @@ class SettlementCatalogInput:
         if digest != self.source_sha256:
             raise ValueError("official settlement source differs from its frozen hash")
 
-        received_days = set()
+        received_days: dict[str, set[date]] = {uid: set() for uid in instruments}
         for record in iter_daily_settlement_records(
-            source, instrument_ids_by_contract_uid={contract_uid: instrument_id},
+            source, instrument_ids_by_contract_uid=instruments,
             product_codes=self.product_codes, trading_days=self.trading_days,
             rule_for_day=self.rule_for_day, session_for_day=self.session_for_day,
             start_ns=start_ns, end_ns=end_ns,
         ):
             if record.rule_set_ref != self.rule_set_ref:
                 raise ValueError("official settlement rule differs from its frozen reference")
-            received_days.add(record.trading_day)
+            days = received_days[record.contract_uid]
+            if record.trading_day in days:
+                raise ValueError(f"{record.contract_uid}: duplicate official settlement")
+            days.add(record.trading_day)
             yield record
-        if received_days != self.trading_days:
-            missing = sorted(self.trading_days - received_days)
-            raise ValueError(f"{contract_uid}: missing official settlement for {missing[0].isoformat()}")
+        for uid, dates in received_days.items():
+            if dates != self.trading_days:
+                missing = min(self.trading_days - dates)
+                raise ValueError(f"{uid}: missing official settlement for {missing.isoformat()}")
         after = source.stat()
         if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
             after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns,
@@ -90,19 +101,39 @@ class SettlementCatalogInput:
     def freeze_pin(
         self, *, contract_uid: str, instrument_id: str, start_ns: int, end_ns: int,
     ) -> dict[str, object]:
-        """Freeze the exact source-owned close times and prices before staging."""
-        rows = [
-            settlement_record_payload(
-                record.contract_uid, record.trading_day, record.timestamp_ns, record.settlement_price,
-            )
-            for record in self.records(
-                contract_uid=contract_uid, instrument_id=instrument_id,
-                start_ns=start_ns, end_ns=end_ns,
-            )
-        ]
-        return {
-            "contract_uid": contract_uid,
-            "source_sha256": self.source_sha256,
-            "trading_days": [row["trading_day"] for row in rows],
-            "settlement_records_sha256": canonical_hash(rows),
-        }
+        return self.freeze_pins(
+            {contract_uid: instrument_id}, start_ns=start_ns, end_ns=end_ns,
+        )[instrument_id]
+
+    def freeze_pins(
+        self, instruments: Mapping[str, str], *, start_ns: int, end_ns: int,
+    ) -> dict[str, dict[str, object]]:
+        """Pin contracts sharing this source and trading-day coverage in one scan."""
+        if (not instruments or any(
+            not isinstance(uid, str) or not uid or not isinstance(instrument, str) or not instrument
+            for uid, instrument in instruments.items()
+        ) or len(set(instruments.values())) != len(instruments)):
+            raise ValueError("settlement pinning requires distinct non-empty contract and instrument identities")
+        # Stream the same canonical JSON array hashed by the catalog receipt.
+        digests = {uid: hashlib.sha256(b"[") for uid in instruments}
+        started: set[str] = set()
+        for record in self._verified_records(instruments, start_ns=start_ns, end_ns=end_ns):
+            uid = record.contract_uid
+            digest = digests[uid]
+            if uid in started:
+                digest.update(b",")
+            started.add(uid)
+            row = settlement_record_payload(uid, record.trading_day, record.timestamp_ns, record.settlement_price)
+            digest.update(orjson.dumps(row, option=orjson.OPT_SORT_KEYS))
+        days = sorted(day.isoformat() for day in self.trading_days)
+        result = {}
+        for uid, instrument in instruments.items():
+            digest = digests[uid]
+            digest.update(b"]")
+            result[instrument] = {
+                "contract_uid": uid,
+                "source_sha256": self.source_sha256,
+                "trading_days": days.copy(),
+                "settlement_records_sha256": digest.hexdigest(),
+            }
+        return result

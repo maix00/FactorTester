@@ -34,6 +34,48 @@ def _official_settlements(source, days):
     )
 
 
+def test_batch_settlement_pins_match_receipts_with_one_source_digest(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from server.jobs.assurance import canonical_hash
+    from server.services.nautilus_bridge.settlement_input import settlement_record_payload
+
+    path = tmp_path / "daily.parquet"
+    days = [date(2024, 1, 2), date(2024, 1, 3)]
+    instruments = {"CFFEX|F|T|2403": "T2403.CFFEX", "CFFEX|F|TL|2406": "TL2406.CFFEX"}
+    pq.write_table(pa.Table.from_pylist([
+        {"TRADING_DAY": day, "PRODUCT": code, "CONTRACT_UID": uid, "SETTLEMENT_PRICE": 102 + index}
+        for index, day in enumerate(days)
+        for uid, code in zip(instruments, ("T", "TL"), strict=True)
+    ]), path)
+    settlement = replace(_official_settlements(path, days), product_codes=frozenset({"T", "TL"}))
+    bounds = {"start_ns": 0, "end_ns": 2_000_000_000_000_000_000}
+    expected = {}
+    for uid, instrument in instruments.items():
+        rows = [
+            settlement_record_payload(uid, row.trading_day, row.timestamp_ns, row.settlement_price)
+            for row in settlement.records(contract_uid=uid, instrument_id=instrument, **bounds)
+        ]
+        expected[instrument] = {
+            "contract_uid": uid, "source_sha256": settlement.source_sha256,
+            "trading_days": [day.isoformat() for day in days],
+            "settlement_records_sha256": canonical_hash(rows),
+        }
+    calls = []
+    original_digest = hashlib.file_digest
+
+    def count_digest(*args, **kwargs):
+        calls.append(1)
+        return original_digest(*args, **kwargs)
+
+    monkeypatch.setattr(hashlib, "file_digest", count_digest)
+    assert settlement.freeze_pins(instruments, **bounds) == expected
+    assert len(calls) == 1
+
+    with pytest.raises(ValueError, match="CFFEX[|]F[|]TF[|]2403: missing official settlement"):
+        settlement.freeze_pins({**instruments, "CFFEX|F|TF|2403": "TF2403.CFFEX"}, **bounds)
+
+
 @pytest.mark.parametrize("settlement_enabled", [False, True])
 def test_daily_settlement_events_require_explicit_instrument_policy(
     tmp_path, settlement_enabled,
