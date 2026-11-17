@@ -16,7 +16,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from itertools import pairwise
-from typing import Literal
+from typing import Any, Literal
 
 import pandas as pd
 
@@ -78,6 +78,75 @@ def native_fee_schedule_payload(
 def native_fee_schedule_ref(payload: Mapping[str, object]) -> str:
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return "fee-schedule:sha256:" + hashlib.sha256(encoded).hexdigest()
+
+
+def fee_schedules_for_venues(
+    venues: Iterable[Mapping[str, Any]], payload: object,
+) -> dict[str, dict[str, tuple[FeeRuleAt, ...]]]:
+    """Verify and decode the fee bytes retained in an immutable execution contract."""
+    refs = {
+        venue["name"]: fee["schedule_ref"]
+        for venue in venues
+        if (fee := venue["native_config"]["fee_model"])["type"] == "historical_schedule"
+    }
+    if payload is None and not refs:
+        return {}
+    if not isinstance(payload, Mapping) or set(payload) != set(refs):
+        raise ValueError("frozen fee schedules must match the historical fee Venues")
+
+    def exact_decimal(value: object) -> Decimal:
+        if not isinstance(value, str) or len(value) > 64:
+            raise ValueError("fee amounts must be exact decimal text")
+        try:
+            result = Decimal(value)
+        except ArithmeticError as exc:
+            raise ValueError("invalid decimal fee amount") from exc
+        if not result.is_finite() or result < 0 or str(result) != value:
+            raise ValueError("fee amount is outside the canonical native decimal range")
+        _, digits, exponent = result.as_tuple()
+        max_coefficient = 79228162514264337593543950335
+        if (exponent < -28 or exponent > 28
+                or int("".join(map(str, digits))) * 10**max(exponent, 0) > max_coefficient):
+            raise ValueError("fee amount is outside the canonical native decimal range")
+        return result
+
+    def parse_rows(rows: object) -> tuple[FeeRuleAt, ...]:
+        if not isinstance(rows, (list, tuple)) or not rows:
+            raise ValueError("physical fee schedule is empty")
+        rules: list[FeeRuleAt] = []
+        for row in rows:
+            if not isinstance(row, (list, tuple)) or len(row) != 3:
+                raise ValueError("invalid historical fee row")
+            at, raw_multiplier, rates = row
+            if type(at) is not int or not 0 <= at < 2**64 or (rules and at <= rules[-1].effective_ns):
+                raise ValueError("fee effective times must be strictly ordered Unix nanoseconds")
+            multiplier = exact_decimal(raw_multiplier)
+            if not multiplier or (rules and rules[-1].multiplier != multiplier):
+                raise ValueError("physical fee schedule requires a constant positive multiplier")
+            if not isinstance(rates, (list, tuple)) or len(rates) != 3:
+                raise ValueError("fee row must define open, close, and close-today rates")
+            parsed = []
+            for rate in rates:
+                if not isinstance(rate, (list, tuple)) or len(rate) != 2:
+                    raise ValueError("fee rate requires notional and per-contract amounts")
+                parsed.append((exact_decimal(rate[0]), exact_decimal(rate[1])))
+            rules.append(FeeRuleAt(at, multiplier, (parsed[0], parsed[1], parsed[2])))
+        return tuple(rules)
+
+    result = {}
+    for venue, ref in refs.items():
+        contracts = payload[venue]
+        if not isinstance(contracts, Mapping) or not contracts:
+            raise ValueError(f"{venue} requires frozen physical fee schedules")
+        schedules = {}
+        for instrument, rows in contracts.items():
+            if not isinstance(instrument, str) or not instrument.endswith(f".{venue}"):
+                raise ValueError(f"historical fee schedule has an instrument outside {venue}")
+            schedules[instrument] = parse_rows(rows)
+        if native_fee_schedule_ref(native_fee_schedule_payload(schedules)) != ref:
+            raise ValueError(f"{venue} fee schedule differs from the frozen ref")
+        result[venue] = schedules
+    return result
 
 
 def freeze_fee_schedule(timeline: Iterable[FrozenTradingFields]) -> tuple[FeeRuleAt, ...]:

@@ -136,6 +136,21 @@ def freeze_execution_contract(
         )
     else:
         mapped("venues.native_config.fee_model", "每个 Venue 均冻结为明确的 Nautilus FeeModel")
+    from .historical_fees import fee_schedules_for_venues, native_fee_schedule_payload
+
+    try:
+        fee_schedules = fee_schedules_for_venues(
+            target["venues"], settings.get("historical_fee_schedules"),
+        )
+    except ValueError as error:
+        blocked("historical_fee_schedules", str(error))
+    else:
+        if fee_schedules:
+            contract["historical_fee_schedules"] = {
+                venue: native_fee_schedule_payload(schedule)
+                for venue, schedule in fee_schedules.items()
+            }
+            mapped("historical_fee_schedules")
     settings = {**settings, "venues": target["venues"], "base_currency": target["base_currency"]}
 
     source_adapter = None

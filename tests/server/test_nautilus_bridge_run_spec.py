@@ -162,6 +162,29 @@ def test_legacy_draft_freezes_the_same_plan_as_explicit_venue_settings():
     }
 
 
+def test_historical_fee_schedules_freeze_exact_decimal_bytes_and_reject_tampering():
+    import json
+    from server.services.nautilus_bridge.historical_fees import native_fee_schedule_ref
+
+    rules = {"T2506.CFFEX": [[1, "10000", [["0.0000123", "0"], ["0", "1"], ["0", "3"]]]]}
+    backtest = _backtest()
+    backtest["venues"][0]["native_config"] = {"fee_model": {
+        "type": "historical_schedule", "schedule_ref": native_fee_schedule_ref(rules),
+    }}
+    schedules = {"CFFEX": rules}
+    contract = _compile(_settings(historical_fee_schedules=schedules), backtest)
+    assert contract["blockers"] == []
+    assert json.loads(json.dumps(contract["historical_fee_schedules"])) == schedules
+    assert "historical_fee_schedules" not in contract["settings"]
+
+    rules["T2506.CFFEX"][0][2][0][1] = "2"
+    rejected = _compile(_settings(historical_fee_schedules=schedules), backtest)
+    assert rejected["blockers"] == [{
+        "path": "historical_fee_schedules",
+        "reason": "CFFEX fee schedule differs from the frozen ref",
+    }]
+
+
 def test_authoring_freezes_native_fee_models_before_compiling_execution():
     backtest = _backtest()
     backtest["venues"][0]["native_config"] = {"fee_model": {"type": "inherit"}}

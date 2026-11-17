@@ -78,6 +78,11 @@ def backtest_editor_contract(*, locale: str) -> dict:
     settings = backtest["execution"]["properties"]["settings"]["properties"]
     settings["venues"]["items"] = item_schema
     settings["strategy_venue_bindings"] = bindings
+    settings["historical_fee_schedules"] = {
+        "type": "object",
+        "title": "Historical fee schedules" if english else "历史费率表",
+        "additionalProperties": {"type": "object", "additionalProperties": {"type": "array"}},
+    }
     # Historical drafts can contain a decimal as text, and currencies beyond the
     # earlier editor's single suggestion. Venue freezing still validates both.
     for key, types in (("initial_capital_major", ["number", "string"]), ("base_currency", "string")):

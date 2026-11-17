@@ -205,8 +205,14 @@ def freeze_nautilus_execution_policy(
 
     from server.services.nautilus_bridge.run_spec import freeze_execution_contract
 
+    prior_contract = execution.get("nautilus_contract")
+    settings_for_contract = dict(settings)
+    if isinstance(prior_contract, dict) and "historical_fee_schedules" in prior_contract:
+        settings_for_contract.setdefault(
+            "historical_fee_schedules", prior_contract["historical_fee_schedules"],
+        )
     execution["nautilus_contract"] = freeze_execution_contract(
-        settings,
+        settings_for_contract,
         product_scope_refs=list(scopes),
         native_venue_plan=native_venue_plan,
         instrument_execution_policy=policy_manifest,
@@ -222,6 +228,8 @@ def freeze_nautilus_execution_policy(
         "strategy_book_mode", "initial_capital_major", "base_currency", "fee_mode", "fee_per_contract", "fee_currency", "fee_schedule_ref",
     ):
         settings.pop(key, None)
+    if "historical_fee_schedules" in execution["nautilus_contract"]:
+        settings.pop("historical_fee_schedules", None)
     custom_fields = settings.get("custom_product_fields")
     if isinstance(custom_fields, list):
         remaining = [
