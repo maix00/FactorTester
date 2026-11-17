@@ -158,8 +158,17 @@ def use_routed_test_catalogs(job_spec, plan, directories, monkeypatch):
     contract["settings"]["data_source_ref"] = "fixture-minute"
     contract["source_adapter"] = {"frequency": "MIN1"}
     contract["report_analysis"] = {"selection": "explicit"}
-    plan.pop("catalog_inputs", None)
-    plan["max_input_bars"] *= 2
+    job_spec["run_spec"].pop("data_requirements", None)
+    binding = job_spec.get("execution_binding")
+    if binding:
+        binding.pop("inputs", None)
+    count = sum(receipt["selected_count"] for receipt in (
+        json.loads((ref.catalog_dir / "factor_tester_catalog_receipt.json").read_text())
+        for ref in physical
+    )) * 2
+    plan["max_input_bars"] = count
+    if "resolved" in plan:
+        plan["resolved"]["max_input_bars"] = count
     monkeypatch.setattr(
         "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs",
         lambda **_request: catalogs,

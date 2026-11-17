@@ -241,13 +241,10 @@ result.engine_version = 2.0.0rc8
 Job status = succeeded
 ```
 
-`NautilusJobExecutor` accepts an execution plan with
-`kind=nautilus_catalog_replay`; catalog paths are confined to
-`FACTORTESTER_NAUTILUS_CATALOG_ROOT`, receipts and hashes are verified by the
-existing replay runner, and the Job result stores the replay receipt plus the
-artifact directory. This is a real engine replay, not a factor-strategy
-backtest and not a claim of factor performance. The public app image does not
-ship the Nautilus runtime, so public acceptance of this path remains pending.
+`nautilus_catalog_replay` was the diagnostic Job plan used for this initial
+probe. The current `nautilus_strategy_family` Job stages catalogs from the
+frozen RunSpec product scopes and validates the receipts before opening the
+native replay.
 
 ## 2026-10-25 Celery planning cutover
 

@@ -97,24 +97,15 @@ def main():
     bundle=next(bundle for bundle in installed_bundles() if bundle.bundle_id=='Local')
     installation=BundleInstallation(manager,node,'local-fixture','Local',bundle.version,bundle_content_fingerprint(bundle),'platform')
     target=ServiceDeployment(manager,node,'native-backtest','candidate-v1',('backtest',))
-    coverage = {}
-    for item in old_plan['catalog_inputs'].values():
-        receipt = json.loads((Path(item['catalog_dir']) / 'factor_tester_catalog_receipt.json').read_text())
-        venue, kind, root_symbol, _ = item['contract_uid'].split('|')
-        if (venue, kind) != ("CFFEX", "F") or root_symbol not in {"T", "TL"}:
-            raise ValueError("the remote T/TL acceptance fixture must contain listed Treasury futures")
-        product = f"Product/Futures/ContinuousSeries/_products/{root_symbol}.CFE::primary_raw"
-        first, last = int(receipt["first_available_ns"]), int(receipt["last_available_ns"])
-        previous = coverage.get(product, (first, last))
-        coverage[product] = min(first, previous[0]), max(last, previous[1])
+    from tests.benchmarks.native_t_tl_job import T_TL_SIGNAL_PATHS
 
-    requirements = [
-        BarRequirement(
-            product, "1-MINUTE-LAST-EXTERNAL", "raw", "interval-end-available-at-close",
-            ("open", "high", "low", "close", "volume"), start, end,
-        )
-        for product, (start, end) in sorted(coverage.items())
-    ]
+    frozen_requirements = fixture.job_spec["run_spec"].get("data_requirements") or ()
+    requirements = [BarRequirement(**{**row, "fields": tuple(row["fields"])})
+                    for row in frozen_requirements]
+    if len(requirements) != len(T_TL_SIGNAL_PATHS) or {
+        req.product_ref for req in requirements
+    } != set(T_TL_SIGNAL_PATHS):
+        raise ValueError("remote acceptance requires a Job created by --t-tl-window")
     offers = [
         BarOffer(
             installation, "LocalCNFuturesContractMIN1", req.product_ref, req.bar_spec,
@@ -280,7 +271,7 @@ def main():
         TR_OIDC_CLIENT_SECRET_FILE=str(args.oidc_fixture_dir/(args.node_client+'.secret')),
         TR_NODE_DESCRIPTOR_FILE=str(descriptor_path),TR_NODE_STATE_DIR=str(args.root/'node-private'),
         FACTORTESTER_BROKER_URL=args.broker,FACTORTESTER_JOB_QUEUE='tr.remote.acceptance',
-        FACTORTESTER_NAUTILUS_CATALOG_ROOT='/tmp',GTHT_JOB_ARTIFACT_ROOT=str(args.root/'node-artifacts'))
+        GTHT_JOB_ARTIFACT_ROOT=str(args.root/'node-artifacts'))
     publisher=KombuPublisher(args.broker,queue='tr.remote.acceptance')
     planner=PlanningDispatcher(repo,publisher,target_online=repo.worker_target_online)
     outbox=DispatchOutbox(repo.db_path);outbox.ensure_schema()

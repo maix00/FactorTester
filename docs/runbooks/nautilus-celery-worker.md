@@ -8,7 +8,6 @@ FACTORTESTER_JOB_QUEUE=factortester.jobs
 FACTORTESTER_JOB_DB=/data/sqlite/research-jobs.sqlite
 FACTORTESTER_DEPLOYMENT_ID=<deployment>
 FACTORTESTER_SERVICE_PORT=<port>
-FACTORTESTER_NAUTILUS_CATALOG_ROOT=<catalog root>
 FACTORTESTER_COUCHDB_URL=http://...
 FACTORTESTER_COUCHDB_DB=ft_objects
 FACTORTESTER_COUCHDB_USER=...
@@ -73,11 +72,12 @@ Stop workers gracefully; queued outbox rows remain durable.  Do not delete
 
 GTHT declares `celery==5.6.3`. Build both alpha and the composed Nautilus extension
 before validating a changed gitlink. Use dedicated localhost RabbitMQ/CouchDB
-instances, an existing real staged T/TL manifest, and a new temporary output root:
+instances, an installed Local Bundle with T/TL data, and a new temporary output root:
 
 ```bash
 conda run -n GTHT python -m tests.benchmarks.verify_native_celery_job \
-  --manifest /tmp/real-t-tl/manifest.json --root /tmp/native-job-check \
+  --t-tl-window 2024-02-19T06:30:00Z 2024-02-21T02:30:00Z \
+  --trading-start 2024-02-19T07:00:00Z --root /tmp/native-job-check \
   --broker "$LOCAL_ACCEPTANCE_BROKER_URL" --couch-url "$LOCAL_ACCEPTANCE_COUCH_URL" \
   --credentials-file /tmp/local-acceptance-credentials.json --family-mode mixed
 ```

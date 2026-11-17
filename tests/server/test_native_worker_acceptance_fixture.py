@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import os
 from dataclasses import dataclass
@@ -10,6 +11,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 
 from server.jobs.dispatch import DispatchMessage, DispatchOutbox
@@ -68,8 +70,8 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     tmp_path, monkeypatch, request, profile, mode, transport,
 ):
     require_nautilus()
-    path = tmp_path / "manifest.json"
-    products = []
+    catalog_dirs = []
+    catalog_receipts = []
     settlement_inputs = {}
     expected_bars = 128
     rule_ref = None
@@ -91,24 +93,19 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
             rule_ref = official.rule_set_ref
         else:
             catalog_dir = _real_catalog(folder, code=code, month=month, count=64).catalog_dir
-        products.append({"product": code, "catalog_path": str(catalog_dir)})
-    path.write_text(json.dumps({"products": products}))
+        catalog_dirs.append(catalog_dir)
+        catalog_receipts.append(json.loads(
+            (catalog_dir / "factor_tester_catalog_receipt.json").read_text()
+        ))
     args = SimpleNamespace(
-        manifest=path, complex_match=False, frozen_factors_file=None,
-        family_mode="threshold", factor_mode=mode, trading_start=None, diagnostic_only=True,
+        t_tl_window=(
+            pd.Timestamp(min(row["first_available_ns"] for row in catalog_receipts), tz="UTC").isoformat(),
+            pd.Timestamp(max(row["last_available_ns"] for row in catalog_receipts), tz="UTC").isoformat(),
+        ),
+        complex_match=False, frozen_factors_file=None, family_mode="threshold",
+        factor_mode=mode, trading_start=None, diagnostic_only=True,
     )
-    job_spec, plan, _, catalog_receipts, _, _ = build_strategy_job(args, "acceptance-unit")
-    if mode == "incremental":
-        from server.jobs.planning.nautilus_strategy_families import freeze_strategy_families
-
-        shared = job_spec["run_spec"]["configuration"]["shared"]
-        strategy = plan["strategy_families"][0]
-        plan["strategy_families"] = freeze_strategy_families([{
-            "strategy_id": strategy["strategy_id"],
-            "strategy_kind": strategy["kind"],
-            "parameters": strategy["parameters"],
-            "requirements": {"factor_bindings": {"signal": shared["factors"][0]["ref"]}},
-        }], shared)
+    job_spec, plan, _, _ = build_strategy_job(args, "acceptance-unit")
 
     backtest = job_spec["run_spec"]["configuration"]["analyses"]["backtest"]
     settings = backtest["execution"]["nautilus_contract"]["settings"]
@@ -123,7 +120,7 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         plan["settlement_inputs"] = settlement_inputs
         expected_bars = sum(receipt["selected_count"] for receipt in catalog_receipts)
     use_routed_test_catalogs(
-        job_spec, plan, [item["catalog_path"] for item in products], monkeypatch,
+        job_spec, plan, catalog_dirs, monkeypatch,
     )
     expected_bars *= 2
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
@@ -213,9 +210,7 @@ def test_t_tl_window_freezes_the_bundle_and_requests_both_catalog_roles(monkeypa
         complex_match=False, frozen_factors_file=None, family_mode="threshold",
         factor_mode="incremental", trading_start="2024-02-19T07:00:00Z", diagnostic_only=False,
     )
-    job_spec, plan, manifest, receipts, _, _ = build_strategy_job(args, "isolated-acceptance")
-    assert manifest == {"input_kind": "local_t_tl_bundle"}
-    assert receipts == []
+    job_spec, plan, _, _ = build_strategy_job(args, "isolated-acceptance")
     assert "catalog_inputs" not in plan
     assert plan["max_input_bars"] == 2_000_000
     assert plan["run_window"]["start"] == "2024-02-19T06:30:00+00:00"
@@ -227,3 +222,91 @@ def test_t_tl_window_freezes_the_bundle_and_requests_both_catalog_roles(monkeypa
         assert item["offer"]["installation"]["bundle_id"] == "Local"
         assert item["offer"]["installation"]["node_id"] == "isolated-acceptance"
         assert item["runtime_adapter"]["member_key"] == "LocalCNFuturesContractMIN1"
+
+
+@pytest.mark.parametrize("mode", ["precomputed", "incremental"])
+def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode):
+    from scripts.data_dir import load_runtime_settings
+    from sources.ContractLifecycle import lifecycle
+    from sources.OpenCTP import client as openctp
+    from tools.data.sqlite.db import connect_sqlite
+    from tests.benchmarks.native_t_tl_job import verified_execution_instruments
+    from tests.server.test_nautilus_catalog_replay import ROOT
+
+    require_nautilus()
+    for symbol in ("T", "TL"):
+        if not (ROOT / "data_mink_product" / f"CFFEX_F_{symbol}_2403.parquet").is_file():
+            pytest.skip("read-only local T/TL source unavailable")
+    source_metadata = Path(load_runtime_settings()["sqlite_db_path"]).expanduser()
+    if not source_metadata.is_file():
+        pytest.skip("read-only local contract lifecycle metadata unavailable")
+    # The normal suite isolates its metadata DB. This integration test opens
+    # only the Local Bundle's lifecycle table via the read-only source API.
+    monkeypatch.setattr(lifecycle, "CACHE_DB_PATH", source_metadata)
+    # OpenCTP initializes its SQLite schema on reads. Seed its isolated test
+    # cache with only the latest domestic Treasury contract specifications.
+    table = openctp.SRC_CONTRACT_SPECS_TABLE
+    with connect_sqlite(source_metadata, readonly=True) as source:
+        schema = source.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", (table,),
+        ).fetchone()
+        if schema is None:
+            pytest.skip("read-only local Treasury contract specifications unavailable")
+        specs = source.execute(
+            f"SELECT * FROM {table} WHERE ExchangeID = 'CFFEX' AND ProductID IN ('T', 'TL')"
+            f" AND snapshot_date = (SELECT max(snapshot_date) FROM {table})"
+        ).fetchall()
+    if not specs:
+        pytest.skip("read-only local Treasury contract specifications unavailable")
+    isolated_specs = tmp_path / "treasury-specs.sqlite"
+    with connect_sqlite(isolated_specs) as target:
+        target.execute(schema["sql"])
+        placeholders = ", ".join("?" for _ in specs[0])
+        target.executemany(f"INSERT INTO {table} VALUES ({placeholders})", specs)
+    monkeypatch.setattr(openctp, "CACHE_DB_PATH", isolated_specs)
+    monkeypatch.setattr(openctp, "sync_cnfutures_contract_specs_from_fee_parquet", lambda **_: None)
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    monkeypatch.delenv("FACTORTESTER_COUCHDB_URL", raising=False)
+    monkeypatch.delenv("TR_DATA_IO_SOCKET_PATH", raising=False)
+    args = SimpleNamespace(
+        t_tl_window=("2024-02-19T06:30:00Z", "2024-02-21T02:30:00Z"),
+        complex_match=False, frozen_factors_file=None, family_mode="threshold",
+        factor_mode=mode, trading_start="2024-02-19T07:00:00Z", diagnostic_only=False,
+    )
+    deployment = "bound-treasury-test"
+    job_spec, plan, _, _ = build_strategy_job(args, deployment)
+    repository = JobRepository(tmp_path / "jobs.sqlite")
+    record = repository.create(JobRecord(
+        job_id=deployment, run_id=deployment, owner="alice",
+        owner_issuer="https://identity.invalid/realms/acceptance",
+        owner_subject="alice-acceptance", workspace_id=deployment,
+        kind="backtest", status=JobStatus.SUBMITTED, deployment_id=deployment,
+        service_port=8000, runner_path=NAUTILUS_BACKTEST_RUNNER_PATH,
+        job_spec=job_spec, run_spec_hash=hash_run_spec(job_spec["run_spec"]),
+        execution_plan=plan,
+    ))
+    repository.transition(record.job_id, JobStatus.PLANNING)
+    repository.transition(record.job_id, JobStatus.QUEUED)
+    message = DispatchOutbox(repository.db_path).get((record.job_id, record.attempt)).message
+    DispatchWorker(repository).execute(message, NautilusJobExecutor())
+
+    completed = repository.require(record.job_id)
+    assert completed.status is JobStatus.SUCCEEDED, completed.error
+    result = completed.result_summary
+    assert result["factor_mode"] == mode
+    assert result["warmup"]["performance_eligible"]
+    assert result["orders"] > 0
+    instruments = verified_execution_instruments(result, job_spec["execution_binding"])
+    assert instruments == {"T2403.CFFEX", "T2406.CFFEX", "TL2403.CFFEX", "TL2406.CFFEX"}
+    assert all(
+        row["last_available_ns"] <= result["warmup"]["performance_end_ns"]
+        for row in result["warmup"]["sources"].values()
+    )
+    from server.jobs.artifacts import resolve_artifact_path
+
+    fills = repository.load_artifact(job_id=record.job_id, name="fills.csv", owner=record.owner)
+    with resolve_artifact_path(fills["relative_path"], expected_hash=fills["content_hash"]).open() as stream:
+        fill_rows = list(csv.DictReader(stream))
+    assert fill_rows
+    assert {row["instrument_id"] for row in fill_rows} <= instruments
+    assert not list((tmp_path / "artifacts").rglob(".nautilus-catalogs-*"))
