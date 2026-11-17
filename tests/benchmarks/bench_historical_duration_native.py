@@ -195,10 +195,17 @@ def main() -> None:
     parser.add_argument("--compare-from", required=True, help="formal trading and comparison start")
     parser.add_argument("--end", required=True)
     parser.add_argument("--historical-fee-db", type=Path)
+    parser.add_argument("--entry-threshold", type=float, default=0.0)
+    parser.add_argument("--exit-threshold", type=float, default=0.0)
+    parser.add_argument("--side-mode", choices=("long_only", "short_only", "long_short"), default="long_only")
     args = parser.parse_args()
     start_ns, end_ns = _ns(args.compare_from), _ns(args.end)
     if not _ns(args.data_start) < start_ns < end_ns:
         parser.error("require data start < comparison start < end")
+    try:
+        family = ThresholdState(entry=args.entry_threshold, exit=args.exit_threshold, side_mode=args.side_mode)
+    except ValueError as exc:
+        parser.error(str(exc))
     frozen = json.loads(args.factors.read_text())
     records = {row["ref"]: row for row in frozen["factors"]}
     factor = _resolve_frozen_factor(
@@ -227,7 +234,7 @@ def main() -> None:
             "strategy_id": strategy_id, "products": products,
             "factor_bindings": {"signal": factor.expr},
             "factor_refs": {"signal": frozen["signal_ref"]},
-            "family": ThresholdState(entry=0.0, exit=0.0, side_mode="long_only"),
+            "family": family,
         }
         results = {}
         with _isolated_shared_cache(root), _local_data_io(root) as data_io:
@@ -290,6 +297,7 @@ def main() -> None:
                    for field in parity_fields}
         print(json.dumps({
             "scope": "locally re-frozen factors, native roll and diagnostic strategy",
+            "threshold": {"entry": family.entry, "exit": family.exit, "side_mode": family.side_mode},
             "data_start_utc": args.data_start, "formal_window_utc": [args.compare_from, args.end],
             "roll_ratio_counts": {key: len(value) for key, value in prices.items()},
             "adjustment_inputs": input_metrics, "fees": fee_metrics, "modes": results, "parity": matches,
