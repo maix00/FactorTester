@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from tools.data.types.time_index import DataIndex
-from tools.factors.tester_calc.single_factor_test.portfolio_metrics import (
+from tools.analytics.factor_analysis.portfolio_metrics import (
     compute_return_metrics,
     portfolio_metric_semantics_catalog,
 )

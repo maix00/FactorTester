@@ -8,7 +8,7 @@ import pandas as pd
 
 from tools.data.types import DataFreq, DataTime
 from tools.factors.Parameters import FactorNextPeriodReturns
-from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
+from tools.analytics.factor_analysis.ic_diagnostics import (
     normalize_ic_metric_selection,
 )
 from server.jobs.ic_analysis.rolling_params import (

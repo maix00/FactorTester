@@ -20,7 +20,6 @@ def test_retired_grouped_research_planner_is_absent() -> None:
 
 
 def test_retired_group_page_paths_are_absent() -> None:
-    assert importlib.util.find_spec(
-        "tools.factors.tester_calc.single_factor_test.group"
-    ) is None
+    retired = importlib.util.find_spec("tools.factors.tester_calc")
+    assert retired is None or retired.loader is None
     assert importlib.util.find_spec("server.modules.single_factor_test.group") is None

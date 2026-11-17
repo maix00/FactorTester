@@ -1,7 +1,7 @@
 """Server-side serialization and period diagnostics for IC results.
 
 The numerical definitions live in
-``tools.factors.tester_calc.single_factor_test.ic_diagnostics``.  This module
+``tools.analytics.factor_analysis.ic_diagnostics``.  This module
 owns response shaping only: explicit field names, configurable calendar
 blocks, and JSON-safe values shared by the JSON and SSE IC endpoints.
 """
@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from tools.factors.temporal_support import TemporalSupport
-from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
+from tools.analytics.factor_analysis.ic_diagnostics import (
     filter_ic_metric_mapping,
     summarize_ic_series,
 )

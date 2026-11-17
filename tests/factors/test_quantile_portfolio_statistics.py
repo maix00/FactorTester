@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from tools.factors.tester_calc.single_factor_test.quantile_portfolio import (
+from tools.analytics.factor_analysis.quantile_portfolio import (
     compare_quantile_portfolio_statistics,
     compute_quantile_portfolio_statistics,
     formal_group_statistics,

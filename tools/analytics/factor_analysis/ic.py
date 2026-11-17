@@ -7,11 +7,11 @@ import numpy as np
 import pandas as pd
 
 from tools.factors import Factor
-from tools.factors.tester_calc import CrossSectionIC
+from tools.analytics.factor_analysis.expressions import CrossSectionIC
 from tools.factors.adapters.alpha.evaluation.time_alignment import align_timestamp_to_reference
 from tools.data.types import DataFreq
 from tools.data.types import finest_index
-from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
+from tools.analytics.factor_analysis.ic_diagnostics import (
     expected_sign_for_factor,
     summarize_ic_series,
 )

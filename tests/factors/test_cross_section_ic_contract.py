@@ -5,9 +5,9 @@ from typing import Any
 from tools.data.types import DataColumn
 from tools.factors.adapters.alpha.shift import ShiftOp
 from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
-from tools.factors.tester_calc.CrossSectionIC import CrossSectionIC
-from tools.factors.tester_calc.CrossSectionPearsonIC import CrossSectionPearsonIC
-from tools.factors.tester_calc.NextReturns import NextReturns
+from tools.analytics.factor_analysis.expressions import CrossSectionIC
+from tools.analytics.factor_analysis.expressions import CrossSectionPearsonIC
+from tools.analytics.factor_analysis.expressions import NextReturns
 from tools.factors.authoring import ColumnRef
 
 

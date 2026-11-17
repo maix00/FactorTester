@@ -21,18 +21,18 @@ import pandas as pd
 import pytest
 
 import server.jobs.factor_analysis.factor_type_analysis as server_facade
-from tools.factors.tester_calc.single_factor_test.factor_type_analysis import (
+from tools.analytics.factor_analysis.factor_type_analysis import (
     FactorTypeAnalyzer,
     ReferenceFactorRegistry,
 )
-from tools.factors.tester_calc.single_factor_test.factor_type_analysis.correlation import (
+from tools.analytics.factor_analysis.factor_type_analysis.correlation import (
     best_category_match,
     compute_product_correlation_matrix,
     compute_time_series_correlation,
     product_category_profiles,
     categorize_correlation_strength,
 )
-from tools.factors.tester_calc.single_factor_test.factor_type_analysis.registry import (
+from tools.analytics.factor_analysis.factor_type_analysis.registry import (
     FactorCategory,
     ReferenceFactorDef,
     create_default_registry,

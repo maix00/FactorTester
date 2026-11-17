@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from tools.factors.temporal_support import TemporalSupport, resolve_hac_lag
-from tools.factors.tester_calc.single_factor_test.ic_half_life import (
+from tools.analytics.factor_analysis.ic_half_life import (
     fit_ic_series_ar1_half_life,
 )
 

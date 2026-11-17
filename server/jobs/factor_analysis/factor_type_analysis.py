@@ -31,11 +31,11 @@ from server.services.factor_registry import factor_from_alias
 from server.services.session_runtime import user_obj_for_name
 from tools.data.types import DataTime, finest_index
 from tools.factors.runtime_context import _active_evaluation_session
-from tools.factors.tester_calc.single_factor_test.factor_type_analysis import (
+from tools.analytics.factor_analysis.factor_type_analysis import (
     FactorTypeAnalyzer,
     default_registry,
 )
-from tools.factors.tester_calc.single_factor_test.factor_type_analysis.correlation import (
+from tools.analytics.factor_analysis.factor_type_analysis.correlation import (
     compute_time_series_correlation,
     compute_product_correlation_matrix,
 )

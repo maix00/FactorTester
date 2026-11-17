@@ -356,7 +356,7 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_bridge_reports.py",
         "tests/server/test_nautilus_strategy_family_replay.py",
     ),
-    "tools/factors/tester_calc/single_factor_test/quantile_portfolio.py": (
+    "tools/analytics/factor_analysis/quantile_portfolio.py": (
         "tests/factors/test_ic_semantic_diagnostics.py",
         "tests/factors/test_quantile_portfolio_statistics.py",
         "tests/server/test_report_outputs.py",
@@ -966,7 +966,7 @@ for _path in (
     "tools/factors/FactorFamily.py", "tools/factors/adapters/alpha/evaluation/factor.py",
     "tools/factors/adapters/alpha/evaluation/run_result.py", "tools/factors/FactorTester.py",
     "tools/factors/evaluation/batch.py",
-    "tools/factors/tester_calc/single_factor_test/ic.py",
+    "tools/analytics/factor_analysis/ic.py",
     "server/jobs/ic_analysis/execution.py", "server/jobs/factor_analysis/evaluation.py",
     "tools/factors/host/presentation.py", "tools/factors/host/expression.py",
     "tools/factors/host/bar_search.py", "tools/factors/host/composite.py",
@@ -1208,6 +1208,13 @@ for _path in (
     EXACT_PATH_TESTS[_path] = DEVICE_CONNECTOR_TESTS
 
 PREFIX_PATH_TESTS = {
+    "tools/analytics/factor_analysis/": (
+        "tests/factors/test_cross_section_ic_contract.py",
+        "tests/factors/test_factor_type_analysis.py",
+        "tests/factors/test_ic_semantic_diagnostics.py",
+        "tests/factors/test_quantile_portfolio_statistics.py",
+        "tests/server/test_ic_real_market_job.py",
+    ),
     "server/jobs/report_outputs/strategy_analysis/": (
         "tests/server/test_backtest_retirement.py",
         "tests/server/test_job_supplemental_api.py",
@@ -1583,11 +1590,11 @@ EXACT_PATH_TESTS["server/modules/shared/factor_data_coverage.py"] = (
 EXACT_PATH_TESTS["server/modules/templates/summary.py"] = (
     "tests/templates/test_legacy_group_setting_migration.py",
 )
-EXACT_PATH_TESTS["tools/factors/tester_calc/single_factor_test/ic.py"] = (
+EXACT_PATH_TESTS["tools/analytics/factor_analysis/ic.py"] = (
     "tests/factors/test_ic_batch_evaluation.py",
     "tests/factors/test_factor_evaluation_session.py",
 )
-EXACT_PATH_TESTS["tools/factors/tester_calc/__init__.py"] = (
+EXACT_PATH_TESTS["tools/analytics/factor_analysis/__init__.py"] = (
     "tests/factors/test_factor_evaluation_session.py",
 )
 # The deleted registry has no runtime consumers; retain a narrow guard so it

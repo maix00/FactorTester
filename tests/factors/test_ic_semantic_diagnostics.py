@@ -21,14 +21,14 @@ from server.jobs.ic_analysis.response import (
 )
 from tools.data.types import DataFreq
 from tools.factors.temporal_support import TemporalSupport
-from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
+from tools.analytics.factor_analysis.ic_diagnostics import (
     _acf_half_life_diagnostic,
     filter_ic_metric_mapping,
     metric_semantics_catalog,
     normalize_ic_metric_selection,
     summarize_ic_series,
 )
-from tools.factors.tester_calc.single_factor_test.ic_half_life import (
+from tools.analytics.factor_analysis.ic_half_life import (
     evaluate_forward_ic_decay_curve,
     fit_forward_ic_half_life,
     fit_ic_series_ar1_half_life,

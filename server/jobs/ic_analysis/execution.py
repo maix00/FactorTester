@@ -48,17 +48,19 @@ from tools.factors.formula_identity import (
     require_frozen_factor,
 )
 from tools.factors.temporal_support import temporal_support_for_ic
-from tools.factors.tester_calc.CrossSectionIC import CrossSectionIC
-from tools.factors.tester_calc.CrossSectionPearsonIC import CrossSectionPearsonIC
-from tools.factors.tester_calc.NextReturns import NextReturns
-from tools.factors.tester_calc.single_factor_test.ic import (
+from tools.analytics.factor_analysis.expressions import (
+    CrossSectionIC,
+    CrossSectionPearsonIC,
+    NextReturns,
+)
+from tools.analytics.factor_analysis.ic import (
     annotate_ic_temporal_support,
     build_ic_factor,
     collect_ic_result,
     discard_ic_factor,
     ic_evaluation_end_dt,
 )
-from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
+from tools.analytics.factor_analysis.ic_diagnostics import (
     expected_sign_for_factor,
     normalize_ic_metric_selection,
 )

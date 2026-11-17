@@ -192,7 +192,7 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
             "tests/testers/settings/test_registry.py",
         ],
     )
-    assert selector.select({"tools/factors/tester_calc/__init__.py"}) == (
+    assert selector.select({"tools/analytics/factor_analysis/__init__.py"}) == (
         "SCOPED", ["tests/factors/test_factor_evaluation_session.py"],
     )
     assert selector.select({"tools/factors/adapters/alpha/evaluation/run_result.py"}) == (

@@ -26,7 +26,7 @@ def test_historical_strategy_analysis_has_no_executable_module() -> None:
         "server.jobs.report_outputs.strategy_analysis",
         "server.jobs.supplemental.backtest_strategy_analysis",
         "server.modules.single_factor_test.group",
-        "tools.factors.tester_calc.single_factor_test.group",
+        "tools.factors.tester_calc",
     ):
         spec = find_spec(name)
         assert spec is None or spec.loader is None

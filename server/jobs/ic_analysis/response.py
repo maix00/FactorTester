@@ -8,17 +8,17 @@ import numpy as np
 import pandas as pd
 
 from tools.data.types import DataFreq
-from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
+from tools.analytics.factor_analysis.ic_diagnostics import (
     expected_sign_for_factor,
     ic_metric_selected,
     ic_metric_selection_catalog,
     metric_semantics_catalog,
     normalize_ic_metric_selection,
 )
-from tools.factors.tester_calc.single_factor_test.ic_half_life import (
+from tools.analytics.factor_analysis.ic_half_life import (
     fit_forward_ic_half_life,
 )
-from tools.factors.tester_calc.single_factor_test.quantile_portfolio import (
+from tools.analytics.factor_analysis.quantile_portfolio import (
     DEFAULT_QUANTILE_PORTFOLIO,
     QUANTILE_PORTFOLIO_SCHEMA,
     compute_quantile_portfolio_statistics,

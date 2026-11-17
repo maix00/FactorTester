@@ -8,7 +8,7 @@ from typing import Any
 from tools.cli.release.research_reporting.authoring.inline_links import (
     typed_markdown_link,
 )
-from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
+from tools.analytics.factor_analysis.ic_diagnostics import (
     metric_semantics_catalog,
 )
 
