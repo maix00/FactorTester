@@ -130,6 +130,7 @@ class _StrategyRunner:
         backtest = (configuration.get("analyses") or {}).get("backtest") or {}
         binding = self.record.job_spec.get("execution_binding") or {}
         bound_sources = bool(binding.get("inputs"))
+        had_prebuilt_catalog = "catalog_inputs" in plan
         plan.pop("catalog_inputs", None)
         plan.pop("execution_binding", None)
         if bound_sources:
@@ -145,8 +146,9 @@ class _StrategyRunner:
             )
 
             check_cancelled()
-            if plan.get("catalog_staging") is None:
-                # Early native plans stored the scopes only in the RunSpec.
+            if had_prebuilt_catalog or plan.get("catalog_staging") is None:
+                # Early plans mixed node-local paths with staging hints.
+                # Their authoritative scope survives in the frozen RunSpec.
                 plan["catalog_staging"] = catalog_staging_requests(run_spec)
             if not plan["catalog_staging"]:
                 raise ValueError("native backtest requires frozen signal and execution product scopes")

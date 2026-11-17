@@ -214,6 +214,9 @@ def test_formal_job_stages_frozen_products_instead_of_prebuilt_catalog(
     assert "catalog_inputs" not in plan
     assert plan["max_input_bars"] == effective_budget
     assert record.execution_plan["resolved"]["max_input_bars"] == frozen_budget
+    assert record.execution_plan["resolved"]["catalog_staging"] == [
+        {"role": "execution", "paths": ["/obsolete"]},
+    ]
     if bound:
         assert plan["execution_binding"] == binding
         assert plan["source_adapter"] == {"frequency": "MIN1"}
