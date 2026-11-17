@@ -260,7 +260,21 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
             preset="custom", settlement_rule_set_ref=rule_ref,
             cost_basis_instrument_overrides={"T2403.CFFEX": "FIFO"},
         ).manifest()
-        plan["settlement_inputs"] = settlement_inputs
+        from server.jobs.planning.research_execution import build_execution_plan, verify_execution_plan
+
+        run_spec = job_spec["run_spec"]
+        run_spec["settlement_inputs"] = settlement_inputs
+        plan = build_execution_plan("backtest", job_spec)
+        verify_execution_plan("backtest", {**job_spec, "execution_plan": plan})
+        assert plan["resolved"]["run_spec_sha256"] == hash_run_spec(run_spec)
+        assert "settlement_inputs" not in plan
+        changed_run = {
+            **run_spec, "settlement_inputs": {key: None for key in settlement_inputs},
+        }
+        with pytest.raises(RuntimeError, match="execution inputs changed"):
+            verify_execution_plan("backtest", {
+                **job_spec, "run_spec": changed_run, "execution_plan": plan,
+            })
         expected_bars = sum(receipt["selected_count"] for receipt in catalog_receipts)
     use_routed_test_catalogs(
         job_spec, plan, catalog_dirs, monkeypatch,

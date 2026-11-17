@@ -78,17 +78,39 @@ def test_malformed_frozen_settlement_pin_is_rejected_before_catalog_staging(tmp_
         "server.services.nautilus_bridge.runtime_status.nautilus_runtime_status",
         lambda: {"compatible": True},
     )
-    job_spec = {"run_spec": {"configuration": {"analyses": {"backtest": {
-        "execution": {"nautilus_contract": {"settings": {}}},
-    }}}}}
+    job_spec = {"run_spec": {
+        "settlement_inputs": {"T2403.CFFEX": pin},
+        "configuration": {"analyses": {"backtest": {
+            "execution": {"nautilus_contract": {"settings": {}}},
+        }}},
+    }}
     with pytest.raises(ValueError, match="settlement"):
         run_strategy_family_run_spec(
-            job_spec=job_spec, plan={"settlement_inputs": {"T2403.CFFEX": pin}},
+            job_spec=job_spec, plan={},
             output_dir=tmp_path / "out",
             catalog_stager=lambda **_: pytest.fail("invalid pin must fail before source reads"),
         )
     assert not list(tmp_path.iterdir())
 
+
+
+def test_replay_rejects_unfrozen_settlement_inputs_before_source_reads(tmp_path, monkeypatch):
+    from server.services.nautilus_bridge.replay.run_spec import run_strategy_family_run_spec
+
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.runtime_status.nautilus_runtime_status",
+        lambda: {"compatible": True},
+    )
+    job_spec = {"run_spec": {"configuration": {"analyses": {"backtest": {
+        "execution": {"nautilus_contract": {"settings": {}}},
+    }}}}}
+    with pytest.raises(ValueError, match="settlement inputs must be frozen in the RunSpec"):
+        run_strategy_family_run_spec(
+            job_spec=job_spec, plan={"settlement_inputs": {"T2403.CFFEX": None}},
+            output_dir=tmp_path / "out",
+            catalog_stager=lambda **_: pytest.fail("unfrozen inputs must fail before source reads"),
+        )
+    assert not list(tmp_path.iterdir())
 
 
 def test_typed_settlement_pin_preserves_the_frozen_manifest():

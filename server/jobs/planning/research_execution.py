@@ -152,6 +152,11 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
     )
 
     capabilities = NATIVE_BAR_REPLAY_CAPABILITIES
+    if "settlement_inputs" in run_spec:
+        from server.services.nautilus_bridge.replay.settlement import frozen_run_settlement_inputs
+
+        frozen_run_settlement_inputs(run_spec)
+        capabilities = capabilities | {"daily_settlement"}
     venues = settings.get("venues") or ()
     fee_payload = contract.get("historical_fee_schedules")
     fee_schedules_for_venues(venues, fee_payload, allow_bound_source=portable)
@@ -165,6 +170,10 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
         )
     except UnsupportedExecutionConfig as exc:
         raise ValueError(f"invalid NautilusTrader execution contract: {exc}") from exc
+
+    if ("settlement_inputs" in run_spec
+            and not compiled.instrument_execution_policy.requires_daily_settlement_adapter):
+        raise ValueError("settlement inputs were supplied for a disabled policy")
 
     if "historical_margin_schedules" in contract:
         from server.services.nautilus_bridge.replay.margin_schedule import parse_margin_schedules

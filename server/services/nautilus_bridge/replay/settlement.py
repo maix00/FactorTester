@@ -41,6 +41,18 @@ def parse_settlement_pins(pins: object) -> dict[str, CatalogSettlementPin | None
     return parsed
 
 
+def frozen_run_settlement_inputs(
+    run_spec: Mapping[str, Any],
+) -> Mapping[str, dict[str, Any] | None] | None:
+    """Read the server-frozen input included in the immutable RunSpec hash."""
+    if "settlement_inputs" not in run_spec:
+        return None
+    pins = run_spec["settlement_inputs"]
+    if not parse_settlement_pins(pins):
+        raise UnsupportedExecutionConfig(_FIELD, "frozen settlement input coverage is empty")
+    return pins
+
+
 def resolve_settlement_instruments(
     plan: FrozenExecutionPlan,
     instruments_by_strategy: Mapping[str, Sequence[Any]],
