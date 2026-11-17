@@ -31,7 +31,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
     trace_max_bytes=None,
     inspect_outputs=False,execution_inputs=None,execution_routes=(),factor_mode=None,
     signal_schedule=None,
-    term_curve_events=(),term_curve_catalogs=(),adjustment_ratio_overrides=None,
+    term_curve_catalogs=(),adjustment_ratio_overrides=None,
     adjustment_input_metrics=None,query_memory_limit_bytes=None,input_transport="catalog",
     max_batch_bars=250_000,report_format=None,bypass_engine_logging=False,
     evaluation_split_date=None, report_outputs=frozenset(), settlement_pins=None,
@@ -58,7 +58,6 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
     if signal_schedule is not None and signal_schedule != schedule_manifest:
         raise ValueError("signal_schedule differs from the frozen RunSpec")
     signal_schedule = schedule_manifest
-    term_curve_events = tuple(term_curve_events)
     term_curve_catalogs = tuple(term_curve_catalogs)
     products=tuple(inputs)
     product_index=None
@@ -249,21 +248,11 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
             spec, slots, scheduled_refs, signal_schedule, session_calendar,
             source_freq=source_freq,
         )
-    if (term_curve_events or term_curve_catalogs) and not spec.get("term_columns"):
+    if term_curve_catalogs and not spec.get("term_columns"):
         raise ValueError("term-curve snapshots were supplied to a plan without term operators")
-    if term_curve_events and term_curve_catalogs:
-        raise ValueError("term-curve events and source catalogs cannot be mixed")
-    if spec.get("term_columns") and not (term_curve_events or term_curve_catalogs):
+    if spec.get("term_columns") and not term_curve_catalogs:
         raise ValueError("term-curve factors require source snapshots in the frozen replay inputs")
-    additional_catalogs = ()
-    if term_curve_events:
-        import tempfile
-        from ..term_curve_data import register_term_curve_snapshot_type, write_term_curve_catalog
-
-        register_term_curve_snapshot_type()
-        term_curve_tmp = tempfile.TemporaryDirectory(prefix="tr-term-curve-")
-        additional_catalogs = (write_term_curve_catalog(term_curve_events, term_curve_tmp.name),)
-    elif term_curve_catalogs:
+    if term_curve_catalogs:
         required_columns = set(map(str, spec["term_columns"]))
         covered_products = set()
         for item in term_curve_catalogs:
@@ -279,8 +268,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
             covered_products.update(map(str, item.get("product_refs", ())))
         if not set(map(str, products)) <= covered_products:
             raise ValueError("source term curve catalogs do not cover every frozen signal product")
-        additional_catalogs = term_curve_catalogs
-    if additional_catalogs:
+
         from ..term_curve_data import register_term_curve_snapshot_type
 
         register_term_curve_snapshot_type()
@@ -353,7 +341,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
         adjustment_ratio_overrides=adjustment_ratio_overrides,
     )
     market_inputs_sha256 = market_input_digest(
-        opened, execution_opened, execution_routes, route_provenance, additional_catalogs,
+        opened, execution_opened, execution_routes, route_provenance, term_curve_catalogs,
         bar_types=signal_bar_types, subscription_params=bar_subscription_params_json,
         field_streams=bar_input_streams_json,
     )
@@ -403,7 +391,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
         input_transport=input_transport,
         batch_minutes=batch_minutes,
         max_batch_bars=max_batch_bars,
-        additional_catalogs=additional_catalogs,
+        additional_catalogs=term_curve_catalogs,
         check_cancelled=check_cancelled,
     )
     if check_cancelled is not None:
@@ -434,7 +422,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
                 daily_settlement_instrument_ids=settlement.enabled_ids if settlement else (),
                 check_cancelled=check_cancelled,
                 additional_catalogs=(
-                    () if factor_mode == "precomputed" else additional_catalogs
+                    () if factor_mode == "precomputed" else term_curve_catalogs
                 ))
         except CancelledError:
             raise
