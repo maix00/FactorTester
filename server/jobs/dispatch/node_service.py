@@ -19,6 +19,7 @@ from traderesearch_data.execution import (
 )
 
 _SAFE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+_RESULT_FILE_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}")
 
 
 def target_route(target: dict) -> str:
@@ -267,7 +268,7 @@ class ExecutionNodeService:
         if not _SAFE.fullmatch(record.job_id):
             raise ValueError("unsafe Job identity")
         name = payload["name"]
-        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}", name):
+        if not isinstance(name, str) or not _RESULT_FILE_NAME.fullmatch(name):
             raise ValueError("invalid result file name")
         size, offset = payload["size"], payload["offset"]
         digest = payload["sha256"]
@@ -317,22 +318,30 @@ class ExecutionNodeService:
         from server.jobs.artifacts import artifact_root
         from server.jobs.storage.couchdb_reports import publish_job_report
         record = self._record(node_id, payload)
-        if record.status is not JobStatus.RUNNING:
-            raise ValueError("report requires an active JobAttempt")
-        folder = artifact_root() / record.job_id / f"node-results-{record.attempt}"
+        if record.status is not JobStatus.RUNNING or self.repository.cancel_requested(record.job_id, record.attempt):
+            raise ValueError("report requires an active uncancelled JobAttempt")
+        root = artifact_root()
+        folder = root / record.job_id / f"node-results-{record.attempt}"
         names = payload.get("files")
-        if not isinstance(names, list) or not names or len(names) > 32:
+        if (not isinstance(names, list) or not 1 <= len(names) <= 32
+                or any(not isinstance(name, str) or not _RESULT_FILE_NAME.fullmatch(name) for name in names)
+                or len(set(names)) != len(names)):
             raise ValueError("bounded verified report files required")
         registered = self.repository.list_artifacts(job_id=record.job_id, owner=record.owner)
-        expected = {item["name"] for item in registered if item.get("state") == "active"}
-        if not set(names).issubset(expected):
-            raise ValueError("report contains unverified files")
-        if {path.name for path in folder.iterdir() if path.is_file()} != set(names):
-            raise ValueError("report has incomplete or unverified files")
-        ref = publish_job_report(job_id=record.job_id, attempt=record.attempt,
-                                 owner=record.owner, reports_dir=str(folder),
-                                 metadata={"node_id": node_id, "engine": "nautilus_trader"},
-                                 owner_subject=record.owner_subject)
+        verified = {item["name"]: item for item in registered if item.get("state") == "active"}
+        for name in names:
+            path = folder / name
+            item = verified.get(name)
+            if (item is None or item["relative_path"] != path.relative_to(root).as_posix()
+                    or not path.is_file() or path.is_symlink()
+                    or item["size_bytes"] != path.stat().st_size):
+                raise ValueError("report contains unverified files for this attempt")
+        ref = publish_job_report(
+            job_id=record.job_id, attempt=record.attempt, owner=record.owner,
+            reports_dir=str(folder), file_names=names,
+            metadata={"node_id": node_id, "engine": "nautilus_trader"},
+            owner_subject=record.owner_subject,
+        )
         if ref:
             self.repository.set_report_ref(record.job_id, ref)
         return {"report_ref": ref}

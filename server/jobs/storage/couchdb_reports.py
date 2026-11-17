@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import urllib.request
+from collections.abc import Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -208,7 +209,8 @@ def write_report(store: CouchDBObjectStore, *, job_id: str, owner: str,
 def publish_job_report(*, job_id: str, attempt: int, owner: str,
                        reports_dir: str, metadata: dict[str, Any] | None = None,
                        store: CouchDBObjectStore | None = None,
-                       owner_subject: str = "") -> str | None:
+                       owner_subject: str = "",
+                       file_names: Iterable[str] | None = None) -> str | None:
     """Publish a completed Job report directory; None when CouchDB is not configured."""
     if store is None:
         url = os.environ.get("FACTORTESTER_COUCHDB_URL", "").strip()
@@ -221,7 +223,16 @@ def publish_job_report(*, job_id: str, attempt: int, owner: str,
         )
     root = Path(reports_dir)
     files = {}
-    for path in sorted(root.iterdir()):
+    if file_names is None:
+        paths = sorted(root.iterdir())
+    else:
+        names = sorted(file_names)
+        if any(Path(name).name != name or name in {"", ".", ".."} for name in names):
+            raise ValueError("report files require plain names")
+        paths = [root / name for name in names]
+        if any(not path.is_file() or path.is_symlink() for path in paths):
+            raise ValueError("report selection contains a missing or non-regular file")
+    for path in paths:
         if path.is_file():
             content_type = {
                 ".html": "text/html",

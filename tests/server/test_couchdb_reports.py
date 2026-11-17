@@ -116,3 +116,14 @@ def test_report_directory_upload_streams_file_with_fixed_length(tmp_path, monkey
     assert received[1] == (
         f"/reports/report:job-1:1/{expected}.csv?rev=1-a", size, 0, expected, None,
     )
+
+
+def test_explicit_report_subset_excludes_other_result_files(tmp_path):
+    store = FakeStore()
+    (tmp_path / "orders.csv").write_text("id,status\n")
+    (tmp_path / "factor_series_manifest.json").write_text("{}")
+    ref = publish_job_report(
+        job_id="job-1", attempt=1, owner="alice", reports_dir=str(tmp_path),
+        file_names=["orders.csv"], store=store,
+    )
+    assert set(store.docs[ref].attachments) == {"orders.csv"}

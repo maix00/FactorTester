@@ -183,6 +183,39 @@ def test_complete_result_upload_retries_registration(transport, tmp_path, monkey
     remote._upload("node-test", result, result.name)
 
 
+def test_report_retry_can_publish_its_verified_files_after_factor_upload(transport, tmp_path, monkeypatch):
+    repo, remote, service, binding, _ = transport
+    _job(repo, binding)
+    remote.attempts["node-test"] = 1
+    remote.set_execution_plan("node-test", plan={"kind": "backtest"}, notices=[], requires_confirmation=False)
+    remote.claim_attempt("node-test", 1)
+
+    from server.jobs.storage import couchdb_reports
+
+    reports = []
+    monkeypatch.setattr(couchdb_reports, "publish_job_report",
+                        lambda **report: reports.append(report) or "report:node-test:1")
+    reports_dir = tmp_path / "node-report"
+    reports_dir.mkdir()
+    source = reports_dir / "orders.csv"
+    source.write_text("client_order_id,status\norders-1,ACCEPTED\n")
+    assert remote.publish_report(job_id="node-test", reports_dir=reports_dir) == "report:node-test:1"
+    remote._upload("node-test", source, "factor_series.jsonl.gz")
+
+    assert remote.publish_report(job_id="node-test", reports_dir=reports_dir) == "report:node-test:1"
+    assert [entry["file_names"] for entry in reports] == [["orders.csv"], ["orders.csv"]]
+    assert repo.require("node-test").report_ref == "report:node-test:1"
+
+    job = {"job_id": "node-test", "attempt": 1}
+    for files, expected in (
+        (["orders.csv", "orders.csv"], "bounded verified"),
+        (["unregistered.json"], "unverified files"),
+        (["../orders.csv"], "bounded verified"),
+    ):
+        with pytest.raises(ValueError, match=expected):
+            service.publish_report("node-b", {**job, "files": files})
+
+
 def test_execution_api_rejects_invalid_oidc_bearer(transport):
     from urllib.request import Request, urlopen
     _, remote, _, _, _=transport
