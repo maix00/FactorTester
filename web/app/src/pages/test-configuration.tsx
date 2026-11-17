@@ -17,7 +17,7 @@ import { ExecutionTargetPicker } from "../configuration/execution-target.tsx";
 import { configurationDraft, replaceConfiguration, planFromConfiguration, planSchema, executionChoiceFromDocument, resolutionInputKey, applyResolution, hasUnsavedAuthoringChanges, type ExecutionChoice, type OutputChoice } from "../configuration/plan-document.ts";
 import { runRequest } from "../configuration/run.ts";
 import { request } from "../configuration/api.ts";
-import { PlusOutlined, ReloadOutlined, ArrowLeftOutlined, CodeOutlined, CalendarOutlined, BarChartOutlined, DatabaseOutlined, FileTextOutlined, FolderOpenOutlined } from "@ant-design/icons";
+import { PlusOutlined, ReloadOutlined, ArrowLeftOutlined, CodeOutlined, CalendarOutlined, BarChartOutlined, DatabaseOutlined, FileTextOutlined, FolderOpenOutlined, RightOutlined } from "@ant-design/icons";
 import { settingsSection } from "../configuration/settings-navigation.ts";
 import { useCompactLayout } from "../configuration/layout.ts";
 import { useConfigurationNavigation, type ConfigurationView } from "../configuration/navigation.ts";
@@ -381,15 +381,15 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
           {analysis === "backtest" && contract.venue_editor ? <button type="button" className={view.page === "venues" ? "is-selected" : ""}
             aria-current={view.page === "venues" ? "page" : undefined} onClick={() => navigate({ page: "venues" })}>
             <span className="tr-config-nav-item-label"><DatabaseOutlined aria-hidden="true" /><span>{t("venueEditor.title")}</span></span>
-            <span className="tr-config-chevron">›</span>
+            <span className="tr-config-chevron"><RightOutlined aria-hidden="true" /></span>
           </button> : null}
           {outputChoices.length > 0 ? <button type="button" className={view.page === "outputs" ? "is-selected" : ""}
             aria-current={view.page === "outputs" ? "page" : undefined} onClick={() => navigate({ page: "outputs" })}>
             <span className="tr-config-nav-item-label"><FileTextOutlined aria-hidden="true" /><span>{t("configuration.outputs")}</span></span>
-            <span className="tr-config-chevron">›</span>
+            <span className="tr-config-chevron"><RightOutlined aria-hidden="true" /></span>
           </button> : null}
-          {groups.map(([id, field]) => <button type="button" key={id} className={groupID === id ? "is-selected" : ""}
-          onClick={() => navigate(view.page === "json" ? { page: "json", path: field.path.slice(0, -1) } : { page: "settings", id })}><span className="tr-config-nav-item-label">{settingsSection(field.group) === "data" ? <CalendarOutlined /> : settingsSection(field.group) === "funds" ? <DatabaseOutlined /> : <BarChartOutlined />}<span>{groupLabel(field)}</span></span><span className="tr-config-chevron">›</span></button>)}</div>
+          {groups.map(([id, field]) => <button type="button" key={id} className={groupID === id ? "is-selected" : ""} aria-current={groupID === id ? "page" : undefined}
+          onClick={() => navigate(view.page === "json" ? { page: "json", path: field.path.slice(0, -1) } : { page: "settings", id })}><span className="tr-config-nav-item-label">{settingsSection(field.group) === "data" ? <CalendarOutlined /> : settingsSection(field.group) === "funds" ? <DatabaseOutlined /> : <BarChartOutlined />}<span>{groupLabel(field)}</span></span><span className="tr-config-chevron"><RightOutlined aria-hidden="true" /></span></button>)}</div>
       </aside>
       <div className="tr-config-content" hidden={mobile && !detail}>
         {(view.page !== "outputs" || parsed.error) && (!mobile || detail) ? <div className="tr-config-panel-heading"><h2>{panelTitle}</h2></div> : null}
@@ -412,7 +412,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
               value: item.name, label: i18n.language.startsWith("en") ? item.label_en || item.label : item.label,
             }))} /> : groupFields.length ? <div className="tr-config-field-editor">{groupFields.map(fieldRow)}</div> :
           <div className="tr-config-setting-catalog"><Input.Search aria-label={t("configuration.search")} placeholder={t("configuration.search")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} allowClear />
-            <div className="tr-config-choice-list">{runtimeCatalog.slice((page - 1) * 12, page * 12).map((field) => <button type="button" key={field.path.join(".")} onClick={() => openField(field)}><span>{field.title}</span><span className="tr-config-chevron">{readPath(parsed.value, field.path) === undefined ? "＋" : "›"}</span></button>)}</div>
+            <div className="tr-config-choice-list">{runtimeCatalog.slice((page - 1) * 12, page * 12).map((field) => <button type="button" key={field.path.join(".")} onClick={() => openField(field)}><span>{field.title}</span><span className="tr-config-chevron">{readPath(parsed.value, field.path) === undefined ? <PlusOutlined aria-hidden="true" /> : <RightOutlined aria-hidden="true" />}</span></button>)}</div>
             <Pagination simple size="small" current={page} total={runtimeCatalog.length} pageSize={12} onChange={setPage} hideOnSinglePage /></div>}
         {validationErrors.length ? <details className="tr-config-validation tr-config-validation-details"><summary>{t("configuration.validation", { count: validationErrors.length })}</summary>
           <ul>{validationErrors.map((item, index) => <li key={index}>{item.stack || item.message}</li>)}</ul></details> : null}

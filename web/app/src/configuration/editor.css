@@ -1,5 +1,5 @@
 .tr-config-page { --tr-config-line: var(--line); --tr-config-muted: var(--muted); display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; color: var(--text); background: var(--panel); }
-.tr-config-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 17px 32px; border-bottom: 1px solid var(--tr-config-line); background: var(--panel); }
+.tr-config-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 28px; border-bottom: 1px solid var(--tr-config-line); background: var(--panel); }
 .tr-config-topbar h1 { margin: 0; font-size: 23px; font-weight: 680; line-height: 32px; white-space: nowrap; }
 .tr-config-workspace { display: flex; align-items: center; gap: 2px; }
 .tr-config-test-type-control { display: flex; flex-direction: column; gap: 3px; width: 205px; min-width: 0; }
@@ -10,7 +10,7 @@
 .tr-config-top-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .tr-config-top-actions > [aria-pressed="true"] { color: #1677ff; background: #edf4ff; }
 .tr-config-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 224px minmax(0, 1fr); }
-.tr-config-sidebar { padding: 23px 14px; border-right: 1px solid var(--tr-config-line); background: var(--sidebar); overflow: auto; min-width: 0; }
+.tr-config-sidebar { padding: 18px 12px; border-right: 1px solid var(--tr-config-line); background: var(--sidebar); overflow: auto; min-width: 0; }
 .tr-config-sidebar[hidden], .tr-config-content[hidden] { display: none; }
 .tr-config-nav-heading { display: flex; align-items: center; justify-content: space-between; padding: 0 9px; margin-bottom: 10px; }
 .tr-config-nav-heading > button:first-child { border: 0; background: none; padding: 0; font-size: 13px; font-weight: 650; color: var(--text); cursor: pointer; }
@@ -18,12 +18,12 @@
 .tr-config-settings-heading { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--tr-config-line); }
 .tr-config-sidebar > .ant-input-search { margin: 0 0 12px; }
 .tr-config-nav-list { display: flex; flex-direction: column; gap: 2px; }
-.tr-config-nav-list > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; border-radius: 8px; padding: 9px 12px; min-height: 40px; color: var(--text); background: none; cursor: pointer; text-align: left; font-size: 13px; }
+.tr-config-nav-list > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; border-radius: 8px; padding: 7px 10px; min-height: 36px; color: var(--text); background: none; cursor: pointer; text-align: left; font-size: 13px; }
 .tr-config-nav-list > button > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .tr-config-nav-list > button:hover { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
 .tr-config-nav-list > button.is-selected { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 600; }
-.tr-config-chevron { color: #9aa4b3; flex: none; }
-.tr-config-content { padding: 26px 32px 40px; min-width: 0; overflow: auto; }
+.tr-config-chevron { color: var(--muted); flex: none; font-size: 10px; }
+.tr-config-content { padding: 24px 28px 36px; min-width: 0; overflow: auto; }
 .tr-config-panel-heading { display: flex; align-items: center; margin-bottom: 18px; }
 .tr-config-panel-heading h2 { font-size: 22px; line-height: 1.3; margin: 0; font-weight: 650; letter-spacing: -.015em; overflow-wrap: anywhere; }
 .tr-config-strategy-form, .tr-config-field-editor, .tr-config-overview-list, .tr-config-strategy-catalog, .tr-config-setting-catalog { max-width: 940px; }
