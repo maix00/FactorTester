@@ -80,6 +80,16 @@ def test_replay_budget_counts_only_enabled_native_streams(monkeypatch, transport
     instrument = SimpleNamespace(id="A.TEST")
     settle_count = int(enable_settlement)
     expected_counts = [8, 1] if enable_settlement else [8]
+    from server.services.nautilus_bridge.replay import settlement
+
+    verified = []
+
+    def verify_native_closes(folder_arg, catalog_arg, receipt_arg, records):
+        assert (folder_arg, catalog_arg, receipt_arg) == (folder, catalog, receipt)
+        assert records == tuple(receipt["settlement_records"])
+        verified.append(records)
+
+    monkeypatch.setattr(settlement, "verify_catalog_settlement_events", verify_native_closes)
 
     def assert_streams(streams, budget):
         assert len(streams) == len(expected_counts)
@@ -101,6 +111,7 @@ def test_replay_budget_counts_only_enabled_native_streams(monkeypatch, transport
     )
     assert result["bars"] == 8
     assert result["settlements"] == settle_count
+    assert len(verified) == settle_count
 
 
 def test_enabled_instrument_requires_a_frozen_settlement_stream():
