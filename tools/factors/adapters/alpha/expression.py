@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any, Dict, NamedTuple, Optional, Sequence, Tup
 import numpy as np
 import pandas as pd
 from alpha.factor import FactorExpr as AlphaFactorExpr
-from alpha.factor.identity import semantic_structural_key
 from alpha.factor.semantics import DEFAULT_NAN_POLICY, NanPolicy
 
 from tools.data.types import DataFreq
@@ -16,7 +15,6 @@ from tools.decorators import factor_workspace
 
 if TYPE_CHECKING:
     from tools.data.providers import DataProviderProductTS as DataSource
-    from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
     from tools.factors.adapters.alpha.rolling.builder import RollingBuilderAdapter
     from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
     from tools.parameters.Parameter import Parameter
@@ -49,15 +47,12 @@ def _lazy():
     """Import host adapters only when a graph operation needs one."""
     global _LAZY
     if _LAZY is None:
-        from .refs import _to_expr, ConstExpr, ColumnRef, ParamRef
+        from .refs import _to_expr
         from tools.factors.adapters.alpha.rolling.builder import RollingBuilderAdapter
         from tools.factors.adapters.alpha.shift import ShiftOp
         from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
         _LAZY = {
             "_to_expr": _to_expr,
-            "ConstExpr": ConstExpr,
-            "ColumnRef": ColumnRef,
-            "ParamRef": ParamRef,
             "RollingBuilderAdapter": RollingBuilderAdapter,
             "ShiftOp": ShiftOp,
             "CrossSectionalExprAdapter": CrossSectionalExprAdapter,
@@ -117,13 +112,13 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
             )
 
         cache = ctx.cache
-        structural_key = self._structural_key()
-        cacheable = (
-            ctx.shared_cache_keys is not None
-            and structural_key in ctx.shared_cache_keys
-        )
-        if cacheable and cache is not None and structural_key in cache:
-            return cache[structural_key]
+        cache_key = None
+        if cache is not None and ctx.shared_cache_keys:
+            structural_key = self._structural_key()
+            if structural_key in ctx.shared_cache_keys:
+                cache_key = structural_key
+                if cache_key in cache:
+                    return cache[cache_key]
 
         from .refs import ColumnRef, ConstExpr, ParamRef
         from alpha.factor import MatchValueRef
@@ -154,8 +149,8 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
                     "factor expression has no Alpha Rust execution plan; " + details
                 )
 
-        if cacheable and cache is not None:
-            cache[structural_key] = result
+        if cache_key is not None:
+            cache[cache_key] = result
         from tools.factors.eval_progress import bump
 
         bump()

@@ -333,7 +333,7 @@ def test_batch_and_incremental_plans_share_node_identity():
     close = ColumnRef(DataColumn.CLOSE)
     first = close.rolling(20).mean()
     second = first.rolling(10).std()
-    from tools.factors.adapters.alpha.expression import semantic_structural_key
+    from alpha.factor.identity import semantic_structural_key
 
     batch_keys = {
         semantic_structural_key(key)

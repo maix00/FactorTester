@@ -5,7 +5,6 @@ import pandas as pd
 import pytest
 
 from alpha.factor import FactorExpr as AlphaFactorExpr
-from alpha.factor.identity import semantic_structural_key as alpha_semantic_structural_key
 from alpha.factor import (
     BarSinceExpr as AlphaBarSinceExpr,
     ColumnRef as AlphaColumnRef,
@@ -23,10 +22,7 @@ from tools.data.types import DataFreq
 from tools.factors.adapters.alpha.composite import CompositeExprAdapter
 from tools.factors.adapters.alpha.conditional import WhereOp as HostWhereOp
 from tools.factors.adapters.alpha.shift import ShiftOp as HostShiftOp
-from tools.factors.adapters.alpha.expression import (
-    TradeResearchFactorExpr,
-    semantic_structural_key,
-)
+from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
 from tools.factors.authoring import (
     ColumnRef,
     ConstExpr,
@@ -73,7 +69,6 @@ def test_structural_key_changes_when_formula_changes():
 
 
 def test_trade_research_uses_alpha_structural_identity_contract():
-    assert semantic_structural_key is alpha_semantic_structural_key
     assert FactorExpr is AlphaFactorExpr
     assert issubclass(TradeResearchFactorExpr, AlphaFactorExpr)
     assert FactorExpr._SYMMETRIC_OPS is SYMMETRIC_FACTOR_OPS

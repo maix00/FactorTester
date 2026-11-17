@@ -67,12 +67,13 @@ def lower_alpha_host_expressions(
     def lower_value(value: Any) -> Any:
         if isinstance(value, AlphaFactorExpr):
             return lower(value)
-        if isinstance(value, tuple):
-            mapped = tuple(lower_value(item) for item in value)
-            return value if all(a is b for a, b in zip(value, mapped, strict=True)) else mapped
-        if isinstance(value, list):
+        if isinstance(value, (tuple, list)):
             mapped = [lower_value(item) for item in value]
-            return value if all(a is b for a, b in zip(value, mapped, strict=True)) else mapped
+            if any(before is not None and after is None for before, after in zip(value, mapped, strict=True)):
+                return None
+            if all(before is after for before, after in zip(value, mapped, strict=True)):
+                return value
+            return tuple(mapped) if isinstance(value, tuple) else mapped
         return value
 
     def resolved_window(node: Any) -> int | None:
@@ -433,6 +434,9 @@ def lower_alpha_host_expressions(
                     )
                     memo[identity] = result
                     return result
+            # A host window has to become a native window before execution.
+            memo[identity] = None
+            return None
 
         if isinstance(node, HostGroupByScopeOp):
             operator = node._alpha_op

@@ -14,7 +14,7 @@ from alpha.factor import FactorExpr
 from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.adapters.alpha.refs import ColumnRef, ConstExpr
 from tools.factors.adapters.alpha.planning import (
-    alpha_batch_plan_context, alpha_batch_plan_eligible,
+    alpha_batch_plan_context,
     lower_alpha_host_expression, lower_alpha_host_expressions,
 )
 
@@ -41,20 +41,19 @@ def evaluate_alpha_batch_plan(expressions: list[FactorExpr], ctx: EvaluateContex
         )
     if not expressions or any(isinstance(e, (ConstExpr, AlphaConstExpr)) for e in expressions):
         return None
+    from alpha.factor.compiler import compile_plan
+    from alpha.factor.compiler.inspect import plan_blockers
+
     alpha_expressions = lower_alpha_host_expressions(expressions, ctx)
-    if all(
-        expression is not None and alpha_batch_plan_eligible(expression)
+    if any(
+        expression is None or plan_blockers(expression, execution="batch")
+        or _input_binding_blockers(expression, ctx)
         for expression in alpha_expressions
     ):
-        if any(_input_binding_blockers(expression, ctx) for expression in alpha_expressions):
-            return None
-        from alpha.factor.compiler import compile_plan
-
-        planned = compile_plan(
-            alpha_expressions, alpha_batch_plan_context(ctx, alpha_expressions),
-        )
-        return planned
-    return None
+        return None
+    return compile_plan(
+        alpha_expressions, alpha_batch_plan_context(ctx, alpha_expressions),
+    )
 
 
 def try_evaluate_alpha_batch_plan(expression: FactorExpr, ctx: EvaluateContext) -> pd.DataFrame | None:
