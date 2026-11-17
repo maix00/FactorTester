@@ -7,7 +7,6 @@ import click
 from tools.cli.client import FactorTesterClient
 from tools.cli.agent_auth import load_capability
 from tools.cli.http import ClientConfig, HttpSession, load_config
-from tools.cli.state import CliState
 
 
 def requested_ports() -> tuple[int, ...]:
@@ -49,9 +48,7 @@ def client_from_config(
     )
 
 
-def ensure_child_available(parent: str | None, key: str) -> None:
-    modules = client_from_config().list_modules(parent=parent)
-    if any(module.get("key") == key for module in modules):
+def ensure_home_module_available(key: str) -> None:
+    if any(module["key"] == key for module in client_from_config().list_modules()):
         return
-    location = CliState(current_parent=parent).location_label
-    raise RuntimeError(f"当前位置 {location} 下没有 {key}；请先 traderesearch list 查看可进入项。")
+    raise RuntimeError(f"首页没有 {key}；请先运行 traderesearch list 查看可用模块。")

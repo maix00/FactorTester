@@ -16,16 +16,36 @@ def test_changing_manager_clears_workspace_without_copying_credentials(monkeypat
     monkeypatch.setenv('FACTORTESTER_HOME', str(tmp_path / 'home'))
     previous, target = 'https://old.example:7998', 'https://new.example:7998'
     save_config(ClientConfig(previous))
-    save_state(CliState(current_parent='research', stack=['home'], workspace_id='old', configuration_revision=7))
+    save_state(CliState(workspace_id='old', configuration_revision=7))
     old_cookie = cookie_path_for(previous)
     old_cookie.parent.mkdir(parents=True)
     old_cookie.write_text('old session')
     result = CliRunner().invoke(configure, ['--base-url', target])
     assert result.exit_code == 0, result.output
     state = load_state()
-    assert state.current_parent is None and state.workspace_id == '' and state.configuration_revision == 0
+    assert state.workspace_id == '' and state.configuration_revision == 0
     assert old_cookie.read_text() == 'old session'
     assert not cookie_path_for(target).exists()
+
+
+def test_workspace_selection_loads_state_written_by_retired_navigation(tmp_path):
+    import json
+
+    from tools.cli.state import load_state, save_state
+
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps({
+        "current_parent": "research", "stack": [None],
+        "workspace_id": "workspace", "configuration_revision": 7,
+    }), encoding="utf-8")
+
+    state = load_state(path)
+    assert state.workspace_id == "workspace"
+    assert state.configuration_revision == 7
+    save_state(state, path)
+    assert json.loads(path.read_text(encoding="utf-8")) == {
+        "workspace_id": "workspace", "configuration_revision": 7,
+    }
 
 
 def test_cli_service_port_selection_does_not_rewrite_manager_origin(

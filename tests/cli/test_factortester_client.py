@@ -205,13 +205,6 @@ def fake_server() -> Iterator[str]:
             next_cursor=None,
         )
 
-    @app.get("/api/test-authoring/modules")
-    def modules():
-        parent = request.args.get("parent")
-        if parent == "single_factor_page":
-            return jsonify(success=True, parent=parent, modules=[{"key": "single_factor_page/setting_template", "label": "模板", "kind": "tab"}])
-        return jsonify(success=True, modules=[{"key": "single_factor_page", "label": "因子家族测试设置", "kind": "module", "has_children": True}])
-
     @app.get("/api/modules")
     def home_modules():
         return jsonify(version=2, modules=[
@@ -495,7 +488,6 @@ def test_client_uses_real_http_and_cookies(fake_server: str, tmp_path) -> None:
         "order_group_id"
     ] == "G1"
     assert [module["key"] for module in client.list_modules()] == ["jobs"]
-    assert client.list_modules(parent="single_factor_page")[0]["kind"] == "tab"
     assert client.data_availability(
         products=["A.DCE"],
         sources=["Local"],
@@ -633,16 +625,3 @@ def test_client_fetches_registered_candidates(fake_server: str, tmp_path) -> Non
     with pytest.raises(ValueError, match="暂不支持候选列表类型"):
         client.list_candidates("product_path_selection")
     assert client.list_candidates("factor_candidates")[0]["alias"] == "SgCCS|N:2m"
-
-
-def test_client_detects_old_module_endpoint_when_parent_is_ignored(tmp_path) -> None:
-    app = Flask(__name__)
-
-    @app.get("/api/test-authoring/modules")
-    def modules():
-        return jsonify(success=True, modules=[{"key": "single_factor_family_test"}])
-
-    with running_server(app) as url:
-        client = FactorTesterClient(HttpSession(url, cookies=tmp_path / "cookies.lwp"))
-        with pytest.raises(RuntimeError, match="分层导航版本"):
-            client.list_modules(parent="single_factor_family_test")
