@@ -93,12 +93,10 @@ def backfill_current_factor_source_versions(
             *list_factor_sources("custom"),
         ]
     if fingerprint_resolver is None:
-        from server.modules.custom_factors.catalog import (
-            _load_factor_family_from_source,
-        )
+        from tools.factors.source_loading import load_factor_family_from_source
 
         def fingerprint_resolver(source_code: str, factor_id: str) -> str:
-            factor_cls, _ = _load_factor_family_from_source(
+            factor_cls, _ = load_factor_family_from_source(
                 source_code, f"_formula_snapshot_{factor_id}",
             )
             if factor_cls is None:

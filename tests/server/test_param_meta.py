@@ -363,7 +363,7 @@ def test_runtime_restores_nested_factor_from_flattened_frozen_dependencies(
 
     monkeypatch.setattr(factor_param_resolver, "FactorSourceCatalog", Catalog)
     monkeypatch.setattr(
-        factor_param_resolver, "_load_factor_family_from_source",
+        factor_param_resolver, "load_factor_family_from_source",
         lambda source, _alias: (
             LeafFamily if source == "inline Leaf source" else OuterFamily, None,
         ),

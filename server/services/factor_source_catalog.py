@@ -5,7 +5,7 @@ from __future__ import annotations
 from hashlib import sha256
 from typing import Any
 
-from server.modules.custom_factors.catalog import _load_factor_family_from_source
+from tools.factors.source_loading import load_factor_family_from_source
 from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 from tools.data.factor_workspace.storage import (
     load_factor_source,
@@ -57,7 +57,7 @@ class FactorSourceCatalog:
         module_name: str,
         metadata: dict[str, str],
     ) -> dict[str, Any]:
-        factor_cls, _ = _load_factor_family_from_source(source_code, module_name)
+        factor_cls, _ = load_factor_family_from_source(source_code, module_name)
         if factor_cls is None:
             return {
                 "source_code": source_code,

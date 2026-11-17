@@ -4,7 +4,7 @@ import importlib.util
 
 import pytest
 
-from server.modules.custom_factors.catalog import _load_factor_family_from_source
+from tools.factors.source_loading import load_factor_family_from_source
 from tools.factors.source_imports import normalize_factor_source_imports
 
 
@@ -49,7 +49,7 @@ class SavedFactor(FactorFamily):
         return CLOSE
 """
 
-    factor_type, _ = _load_factor_family_from_source(source, "saved_factor_import")
+    factor_type, _ = load_factor_family_from_source(source, "saved_factor_import")
 
     assert factor_type is not None
     assert factor_type().expr is not None

@@ -15,7 +15,7 @@ import subprocess
 
 def test_math_latex_safe_js(tmp_path):
     root = Path(__file__).resolve().parents[2]
-    from server.modules.custom_factors.catalog import _load_factor_family_from_source
+    from tools.factors.source_loading import load_factor_family_from_source
     import settings
 
     fixture = tmp_path / "families.json"
@@ -28,7 +28,7 @@ def test_math_latex_safe_js(tmp_path):
     assert len(sources) >= 50, "expected the real public family source set"
     for factor_id, source_code in sources:
         factor_id = str(factor_id or "")
-        family_class, _ = _load_factor_family_from_source(
+        family_class, _ = load_factor_family_from_source(
             str(source_code or ""), factor_id,
         )
         if family_class is not None:

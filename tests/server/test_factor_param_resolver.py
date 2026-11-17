@@ -24,7 +24,7 @@ class VersionProbe(FactorFamily):
 
 
 def _frozen_probe(source: str, parameters: dict | None = None) -> dict:
-    factor_cls, _ = factor_param_resolver._load_factor_family_from_source(
+    factor_cls, _ = factor_param_resolver.load_factor_family_from_source(
         source, "VersionProbe",
     )
     assert factor_cls is not None

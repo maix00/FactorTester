@@ -20,7 +20,7 @@ def test_explicit_family_selects_its_source_and_parameters(tmp_path,monkeypatch,
     calls.append((name,params))
     return SimpleNamespace(alias=name,expr=Expr())
   return Family,None
- monkeypatch.setattr(module,'_load_factor_family_from_source',load)
+ monkeypatch.setattr(module,'load_factor_family_from_source',load)
  monkeypatch.setattr(module,'normalize_factor_param_row',lambda family,params:params)
  result=module.freeze(database,'20d',deviation_family=selected)
  assert [name for name,_ in calls]==['SgChgPct','SgChgDurDay',selected,'TsHistCmp']

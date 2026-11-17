@@ -8,7 +8,6 @@ from flask import jsonify, request
 
 from server.modules.custom_factors import factor_library_internal_bp
 from server.modules.custom_factors.catalog import (
-    _load_factor_family_from_source,
     list_custom_factors,
     list_public_factors,
 )
@@ -20,6 +19,7 @@ from server.services.factor_registry import (
 from server.services.http_auth import login_required
 from server.services.research_configurations import rename_factor_family_alias
 from server.services.session_runtime import current_user
+from tools.factors.source_loading import load_factor_family_from_source
 from tools.data.account_manage import (
     delete_factor_family_configs,
     list_factor_family_dependency_configs,
@@ -126,7 +126,7 @@ def _username():
 
 
 def _family_formula_fingerprint(source_code: str, factor_id: str) -> str:
-    factor_cls, _ = _load_factor_family_from_source(
+    factor_cls, _ = load_factor_family_from_source(
         source_code, f"_factor_formula_{factor_id}"
     )
     if factor_cls is None:

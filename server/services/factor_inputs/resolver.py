@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from typing import cast
 
 from server.modules.custom_factors.factor_library_service import build_factor_library_overview
-from server.modules.custom_factors.catalog import _load_factor_family_from_source
+from tools.factors.source_loading import load_factor_family_from_source
 from server.services.factor_inputs.frozen_records import (
     frozen_factor_record,
     hydrate_frozen_factor_params,
@@ -172,7 +172,7 @@ def _resolve_frozen_factor(
                         owner_username='' if is_public else owner_username,
                     )
                 family_source_cache[source_key] = source
-        factor_cls, _ = _load_factor_family_from_source(
+        factor_cls, _ = load_factor_family_from_source(
             str(source.get('source_code') or ''), family_alias,
         )
         if factor_cls is None:
@@ -219,7 +219,7 @@ def _resolve_frozen_factor(
 def _source_family_fingerprint(source_code: str, family_alias: str) -> str:
     if not source_code.strip():
         raise ValueError(f'因子家族源码为空: {family_alias}')
-    factor_cls, _ = _load_factor_family_from_source(source_code, family_alias)
+    factor_cls, _ = load_factor_family_from_source(source_code, family_alias)
     if factor_cls is None:
         raise ValueError(f'因子家族源码无法加载: {family_alias}')
     family = factor_cls()

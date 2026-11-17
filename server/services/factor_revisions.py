@@ -168,13 +168,11 @@ def _assert_dependency_factor_current(
     identity = frozen["identity"]
     family_alias = identity["family_alias"]
     if str(raw.get("source_kind") or "") == "transient":
-        from server.modules.custom_factors.catalog import (
-            _load_factor_family_from_source,
-        )
+        from tools.factors.source_loading import load_factor_family_from_source
         source_code = str(raw.get("source_code") or "").strip()
         if not source_code:
             raise ValueError(f"inline factor source is unavailable: {family_alias}")
-        factor_cls, _ = _load_factor_family_from_source(source_code, family_alias)
+        factor_cls, _ = load_factor_family_from_source(source_code, family_alias)
         if factor_cls is None:
             raise ValueError(f"inline factor source cannot be loaded: {family_alias}")
         family = factor_cls()

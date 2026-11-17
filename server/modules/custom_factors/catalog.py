@@ -2,52 +2,13 @@
 
 from __future__ import annotations
 
-import importlib.util
-import os
-import tempfile
-import time
-
 from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 from tools.data.factor_workspace.storage import load_public_factor_source
 from tools.data.sqlite.factor_source_store import (
     get_factor_source_metadata,
     list_factor_sources,
 )
-from tools.factors import FactorFamily
-from tools.factors.source_imports import normalize_factor_source_imports
-
-
-def _factor_family_name(factor_cls: type, default: str = 'FactorFamily') -> str:
-    for base in factor_cls.__bases__:
-        if base is not FactorFamily and issubclass(base, FactorFamily):
-            return base.__name__
-    return default
-
-
-def _load_factor_family_from_source(source_code: str, module_name: str) -> tuple[type | None, object | None]:
-    if not source_code:
-        return None, None
-    tmpdir = tempfile.mkdtemp(prefix='factor_catalog_')
-    tmpfile = os.path.join(tmpdir, f'{module_name}.py')
-    try:
-        with open(tmpfile, 'w', encoding='utf-8') as file:
-            file.write(normalize_factor_source_imports(source_code))
-        spec = importlib.util.spec_from_file_location(module_name, tmpfile)
-        if spec is None or spec.loader is None:
-            return None, None
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        from tools.factors import FactorFamily
-        for attr_name in dir(module):
-            obj = getattr(module, attr_name)
-            if isinstance(obj, type) and issubclass(obj, FactorFamily) and obj is not FactorFamily:
-                return obj, module
-        return None, module
-    except Exception:
-        return None, None
-    finally:
-        import shutil
-        shutil.rmtree(tmpdir, ignore_errors=True)
+from tools.factors.source_loading import load_factor_family_from_source
 
 
 def list_custom_factors(username: str) -> list:
@@ -66,7 +27,7 @@ def get_public_factor_detail(factor_name: str) -> dict | None:
     """Return public factor source and expression metadata."""
     try:
         source_code = load_public_factor_source(factor_name) or ''
-        factor_cls, _ = _load_factor_family_from_source(source_code, factor_name)
+        factor_cls, _ = load_factor_family_from_source(source_code, factor_name)
         if factor_cls is None:
             return None
         ff = factor_cls()

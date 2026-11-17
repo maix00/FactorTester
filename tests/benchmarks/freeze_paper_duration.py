@@ -9,7 +9,8 @@ import hashlib
 import json
 from pathlib import Path
 import sqlite3
-from server.services.factor_inputs.resolver import _load_factor_family_from_source,_resolve_frozen_factor
+from server.services.factor_inputs.resolver import _resolve_frozen_factor
+from tools.factors.source_loading import load_factor_family_from_source
 from server.services.factor_inputs.rows import (
     normalize_factor_param_row,
     factor_param_value_storage,
@@ -40,7 +41,7 @@ def freeze(
                     raise ValueError(f"expected one unambiguous stored source for {name}")
                 source = rows[0][0]
             sources[name] = hashlib.sha256(source.encode()).hexdigest()
-            cls,_=_load_factor_family_from_source(source,name)
+            cls,_=load_factor_family_from_source(source,name)
             if cls is None:raise ValueError(f'could not load stored source {name}')
             family=cls();normalized=normalize_factor_param_row(family,params)
             refs={r['ref']:r for r in records}

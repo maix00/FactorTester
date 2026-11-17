@@ -12,7 +12,7 @@ from server.manager.services.test_authoring import TestAuthoringError as Authori
 @pytest.mark.parametrize("current_fingerprint", ["a" * 64, "b" * 64])
 def test_historical_hydration_keeps_current_head_and_source(monkeypatch, current_fingerprint):
     from types import SimpleNamespace
-    from server.modules.custom_factors import catalog
+    from tools.factors import source_loading
     source = b'class Historical:\n    pass\n'
     fingerprint = 'a' * 64
     metadata = {'source_kind':'custom', 'owner_username':'alice', 'factor_id':'Historical',
@@ -24,7 +24,7 @@ def test_historical_hydration_keeps_current_head_and_source(monkeypatch, current
     state = SimpleNamespace(server_id='peer', account_domain_sync=sync,
                             prepare_object_download=lambda **kwargs:{'url':'http://example.test/source','bearer':'ticket'})
     family = SimpleNamespace(expr=SimpleNamespace(semantic_fingerprint=lambda:fingerprint))
-    monkeypatch.setattr(catalog, '_load_factor_family_from_source', lambda *args:(lambda:family, None))
+    monkeypatch.setattr(source_loading, 'load_factor_family_from_source', lambda *args:(lambda:family, None))
     monkeypatch.setattr(factor_source_hydration, 'urlopen', lambda *args, **kwargs:_Response(source))
     writes, versions = [], []
     monkeypatch.setattr(factor_source_hydration, 'upsert_factor_source', lambda *args, **kwargs:writes.append(args))
@@ -184,7 +184,7 @@ def test_run_context_retries_after_hydrating_missing_source(monkeypatch) -> None
     assert len(calls) == 2
 
 
-def test_run_context_passes_direct_child_source_authority() -> None:
+def test_run_context_does_not_grant_source_authority_from_the_local_account_tree() -> None:
     calls = []
 
     class Accounts:
@@ -225,7 +225,7 @@ def test_run_context_passes_direct_child_source_authority() -> None:
 
     assert result == {"prepared": True}
     assert calls[0]["authorized_factor_owners"] == [
-        "parent", "principal:parent", "child", "principal:child",
+        "parent", "principal:parent",
     ]
 
 
