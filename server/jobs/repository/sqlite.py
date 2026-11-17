@@ -31,6 +31,7 @@ from ..states import (
 from .artifacts import JobArtifactImplementation
 from .custom_analyses import JobCustomAnalysisImplementation
 from .detail import JobDetailQueryImplementation
+from .history import JobHistoryImplementation
 from .queries import JobQueryImplementation
 from .schema import ensure_job_schema, index_job_subjects
 from .terminal import evaluate_terminal_assurance
@@ -51,6 +52,7 @@ class JobRepository(
     JobQueryImplementation,
     JobDetailQueryImplementation,
     JobArtifactImplementation,
+    JobHistoryImplementation,
     JobCustomAnalysisImplementation,
 ):
     """Own the durable queue and terminal metadata, never live progress."""

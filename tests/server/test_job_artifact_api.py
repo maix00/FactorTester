@@ -815,3 +815,47 @@ def test_terminal_job_stream_replays_durable_terminal_state(tmp_path, monkeypatc
 
     assert "event: result" in body
     assert '"status":"succeeded"' in body
+
+
+def test_workspace_history_routes_pin_identity_and_reject_stale_previews(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
+    monkeypatch.setenv("FACTORTESTER_SERVER_ID", "storage-zone")
+    client = _artifact_test_client()
+    with client.session_transaction() as session:
+        session["username"] = "alice"
+    repo = JobRepository()
+    _create_job(repo, job_id="done")
+    _create_job(repo, job_id="active", status=JobStatus.RUNNING)
+    _create_job(repo, job_id="other-workspace", workspace_id="workspace-2")
+    _create_job(repo, job_id="other-owner", owner="bob")
+    path = "/api/jobs/history?workspace_id=workspace-1&server_id=storage-zone"
+    history = client.get(path).get_json()
+    assert history["storage_server_id"] == "storage-zone"
+    assert {job["job_id"] for job in history["jobs"]} == {"done", "active"}
+    assert not history["has_more"]
+    assert client.get(path + "&page=2").get_json()["jobs"] == []
+    assert client.get(path.replace("storage-zone", "execution-zone")).status_code == 409
+    assert client.delete(path).status_code == 409
+
+    state = client.get(path + "&view=cleanup").get_json()["cleanup"]
+    assert state["job_count"] == 1
+    delete = path + f"&expected_count=1&expected_token={state['token']}"
+    assert client.delete(delete.replace("workspace-1", "workspace-2")).status_code == 409
+
+    child = replace(repo.load("done"), job_id="supplement", job_role="supplemental",
+                    parent_job_id="done", supplemental_kind="report_output_generation",
+                    supplemental_identity="test", status=JobStatus.QUEUED, terminal_assurance=None)
+    repo.create_or_load_supplemental(child)
+    assert client.get(path + "&view=cleanup").get_json()["cleanup"]["active_supplemental"]
+    assert client.delete(delete).status_code == 409
+    repo.transition("supplement", JobStatus.CANCELLED)
+    assert client.delete(delete).status_code == 409
+    state = client.get(path + "&view=cleanup").get_json()["cleanup"]
+    assert state["job_count"] == 2
+    fresh = path + f"&expected_count=2&expected_token={state['token']}"
+    assert client.delete(fresh).get_json()["deleted_jobs"] == 2
+    assert client.delete(fresh).status_code == 409
+    assert [job["job_id"] for job in client.get(path).get_json()["jobs"]] == ["active"]
+    assert repo.load("other-workspace") and repo.load("other-owner")

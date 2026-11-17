@@ -39,6 +39,7 @@ _SERVICE_WRITE_PATTERNS = {
 _JOB_COLLECTION_DELETE_PATHS = frozenset({
     "/api/jobs",
     "/api/jobs/artifacts",
+    "/api/jobs/history",
 })
 _PRODUCT_DATA_POST_PATHS = frozenset({
     "/api/data-availability",
@@ -1212,8 +1213,9 @@ class JobProxyRoutesMixin:
         this branch the request falls through to the Manager shell and the
         caller receives an HTML page instead of JSON.
         """
-        storage_read = parsed.path == "/api/jobs/storage" and method == "GET"
-        storage_delete = parsed.path == "/api/jobs/artifacts" and method == "DELETE"
+        history = parsed.path == "/api/jobs/history"
+        storage_read = (history or parsed.path == "/api/jobs/storage") and method == "GET"
+        storage_delete = (history or parsed.path == "/api/jobs/artifacts") and method == "DELETE"
         if parsed.path not in _JOB_COLLECTION_DELETE_PATHS and not storage_read:
             return False
         # These collection paths must never be parsed as a job whose id is
@@ -1236,6 +1238,11 @@ class JobProxyRoutesMixin:
             )
             if storage_read or storage_delete:
                 selected = str(parse_qs(parsed.query).get("server_id", [""])[0]).strip()
+                if history and not selected:
+                    json_response(self, {"success": False, "error": "storage server is required"}, 400)
+                    return True
+                if history:
+                    routes = [route for route in routes if route.server_id == selected]
                 if not selected:
                     routes = [
                         route for route in routes

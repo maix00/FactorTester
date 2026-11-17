@@ -25,6 +25,7 @@ from server.jobs.input_artifacts import (
 from server.jobs.run_input_dependencies import dependency_input_bytes
 from server.jobs.models import JobRecord
 from server.jobs.ports import detect_port
+from server.jobs.repository.artifacts import _control_server_id
 from server.jobs.states import JobStatus, TERMINAL_STATUSES
 from server.modules.research import research_bp
 from server.modules.research.job_api.support import (
@@ -78,6 +79,47 @@ def _remove_retained_files(root: Path, rows: list[dict]) -> dict[str, int]:
         "disk_removed_bytes": removed_bytes,
         "failed_files": failed,
     }
+
+
+@research_bp.route("/api/jobs/history", methods=["GET", "DELETE"])
+def workspace_job_history():
+    owner = require_user()
+    workspace_id = str(request.args.get("workspace_id") or "").strip()
+    server_id = str(request.args.get("server_id") or "").strip()
+    if not workspace_id or len(workspace_id) > 256 or not server_id:
+        return jsonify({"success": False, "error": "workspace and storage server are required"}), 400
+    if server_id != _control_server_id():
+        return jsonify({"success": False, "error": "storage server identity mismatch"}), 409
+    scope = {"workspace_id": workspace_id, "storage_server_id": server_id}
+    job_repository = repository()
+    if request.method == "GET":
+        if request.args.get("view") == "cleanup":
+            preview = job_repository.workspace_history_cleanup_preview(
+                owner=owner, workspace_id=workspace_id,
+            )
+            return jsonify({"success": True, **scope, "cleanup": preview})
+        try:
+            page = int(request.args.get("page") or 1)
+            if not 1 <= page <= 1_000_000:
+                raise ValueError
+        except ValueError:
+            return jsonify({"success": False, "error": "invalid history page"}), 400
+        history = job_repository.workspace_history(
+            owner=owner, workspace_id=workspace_id, limit=20, offset=(page - 1) * 20,
+        )
+        return jsonify({"success": True, **scope, "page": page, **history})
+    try:
+        count = int(request.args.get("expected_count") or 0)
+        token = str(request.args.get("expected_token") or "")
+        if count < 1 or len(token) != 64:
+            raise ValueError("a fresh workspace history preview is required")
+        job_ids, artifacts = job_repository.delete_terminal_history(
+            owner=owner, workspace_id=workspace_id, expected_count=count, expected_token=token,
+        )
+    except (ValueError, RuntimeError) as exc:
+        return jsonify({"success": False, "error": str(exc)}), 409
+    files = _remove_retained_files(artifact_root(), artifacts)
+    return jsonify({"success": True, **scope, "deleted_jobs": len(job_ids), **files})
 
 
 @research_bp.delete("/api/jobs")

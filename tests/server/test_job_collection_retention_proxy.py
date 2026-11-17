@@ -134,3 +134,20 @@ def test_retired_continue_write_is_not_forwarded(monkeypatch):
         urlparse("/api/jobs/job-1/continue"), method="POST",
     ) is False
     assert calls == []
+
+
+@pytest.mark.parametrize("method", ["GET", "DELETE"])
+def test_workspace_history_is_forwarded_only_to_selected_storage_server(monkeypatch, method):
+    calls = []
+    monkeypatch.setattr(job_proxy_routes, "json_response",
+                        lambda handler, body, code: calls.append(code))
+    handler = _handler(calls, session={"username": "alice"},
+                       routes=[_route("local", 8122), _route("remote", 8123)])
+    path = "/api/jobs/history?workspace_id=w1"
+    assert handler._proxy_job_request(urlparse(path), method=method)
+    assert calls.pop() == 400
+    selected = path + "&server_id=remote"
+    assert handler._proxy_job_request(urlparse(selected), method=method)
+    assert handler.sent[-1]["route"].server_id == "remote"
+    assert handler.sent[-1]["route"].port == 0
+    assert calls == [{"path": selected, "principal": "alice", "method": method}]
