@@ -222,6 +222,7 @@ def test_worker_has_no_old_product_browser_routes() -> None:
     app.register_blueprint(shared.shared_bp)
     assert find_spec("server.modules.shared.price_data") is None
     assert find_spec("server.modules.shared.price_data_helpers") is None
+    assert find_spec("server.modules.shared.price_services") is None
     registered = {rule.rule for rule in app.url_map.iter_rules()}
     assert all(not path.startswith("/api/internal/product-library/") for path in registered)
     assert registered.isdisjoint({

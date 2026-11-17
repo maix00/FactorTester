@@ -9,7 +9,7 @@ import time
 from typing import Any
 
 import settings as Settings
-from server.modules.shared.price_services import cached_products
+from server.services.product_catalog import cached_products
 from tools.data.availability import build_availability_profile
 from tools.data.availability.model import (
     PROFILE_SCHEMA_VERSION,

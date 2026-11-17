@@ -6,7 +6,7 @@ from server.modules.products.product_path_selection import resolve_selection_pro
 
 
 def test_parent_product_and_continuous_series_are_separate_selectable_paths():
-    from server.modules.shared.price_services import cached_product_tree, cached_products
+    from server.services.product_catalog import cached_product_tree, cached_products
 
     parent = cached_products()[0]
     series = ProductSeriesRef(
@@ -39,7 +39,7 @@ def test_parent_product_and_continuous_series_are_separate_selectable_paths():
 
 
 def test_real_tree_path_selection_keeps_one_series_distinct_from_its_parent():
-    from server.modules.shared.price_services import cached_product_tree, cached_products
+    from server.services.product_catalog import cached_product_tree, cached_products
 
     parent = next(
         product for product in cached_products() if product.name == "SI.GFE"

@@ -18,7 +18,7 @@ import time
 import tracemalloc
 
 from server.manager.services.client_product_catalog import ClientProductCatalogMixin
-from server.modules.shared.price_services import cached_products
+from server.services.product_catalog import cached_products
 from server.services.product_catalog_projection import (
     product_source_descriptors,
     source_ids_by_product_path,

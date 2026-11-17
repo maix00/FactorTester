@@ -1,6 +1,6 @@
 import pytest
 
-from server.modules.shared.price_services import (
+from server.services.product_catalog import (
     CN_FUTURES_COMPOSITE_CATEGORY_ID,
     CN_FUTURES_DAY_NIGHT_CATEGORY_ID,
     CN_FUTURES_SECTOR_CATEGORY_ID,
@@ -17,7 +17,7 @@ from server.modules.products.product_category_views import (
     tree_for_path,
 )
 from server.services.product_tree import find_node_by_path
-from server.services.product_tree import convert_to_fancytree
+from server.services.product_tree import serialize_product_tree
 from tools.products.classifier_paths import (
     classifier_object_path,
     classifier_series_path,
@@ -76,7 +76,7 @@ def test_generated_path_is_legal_in_the_existing_classifier_tree():
 
 def test_default_product_tree_contains_only_classifier_levels():
     """Category projections are opt-in and must not leak into the base tree."""
-    tree = convert_to_fancytree(cached_product_tree().tree, checkbox_default=False)
+    tree = serialize_product_tree(cached_product_tree().tree, checkbox_default=False)
 
     def titles(nodes):
         for node in nodes:
@@ -97,7 +97,7 @@ def test_explicit_product_category_composition_is_canonical_and_projected():
     with pytest.raises(ValueError):
         normalize_product_category_id("行业×日夜盘")
 
-    tree = convert_to_fancytree(
+    tree = serialize_product_tree(
         cached_product_tree_for_category(CN_FUTURES_COMPOSITE_CATEGORY_ID).tree,
         checkbox_default=False,
     )

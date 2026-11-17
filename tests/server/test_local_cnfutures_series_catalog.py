@@ -29,7 +29,7 @@ def test_series_file_inventory_scans_once_per_directory_revision(monkeypatch, tm
 
 
 def test_registered_series_names_distinguish_roll_adjustment_basis():
-    from server.modules.shared.price_services import cached_products
+    from server.services.product_catalog import cached_products
 
     product = next(item for item in cached_products() if item.name == "T.CFE")
     labels = {

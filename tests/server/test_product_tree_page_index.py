@@ -154,7 +154,7 @@ def test_member_family_mapping_does_not_project_product_availability(monkeypatch
 def test_series_path_uses_its_declared_member_for_source_filtering(monkeypatch):
     from server.services import product_catalog_projection as projection
     from tools.products.series import ProductSeriesRef
-    from server.modules.shared.price_services import cached_products
+    from server.services.product_catalog import cached_products
 
     parent = cached_products()[0]
     series = ProductSeriesRef(
@@ -183,7 +183,7 @@ def test_source_member_descriptor_declares_the_continuous_series_path(monkeypatc
     from server.services import product_catalog_projection as projection
     from tools.products.classifier_paths import CONTINUOUS_SERIES_CLASS_PATH
     from tools.products.series import ProductSeriesRef
-    from server.modules.shared.price_services import cached_products
+    from server.services.product_catalog import cached_products
 
     parent = cached_products()[0]
     series = ProductSeriesRef(

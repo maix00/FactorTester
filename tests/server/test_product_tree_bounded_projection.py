@@ -6,15 +6,15 @@ from server.manager.services.client_product_catalog import ClientProductCatalogM
 @pytest.fixture
 def directory(monkeypatch):
     from server.modules.products import product_category_views
-    from server.modules.shared import price_services
+    from server.services import product_catalog
     from server.services import product_catalog_projection,product_tree
     from tools.products import classifier_paths
     rows=[SimpleNamespace(name=f'P{i:05d}',code=str(i),exchange='TEST') for i in range(5000)]
     calls=[]
     monkeypatch.setattr(product_category_views,'tree_for_path',lambda *a,**k:({},''))
     monkeypatch.setattr(product_category_views,'category_products_for_path',lambda *a,**k:None)
-    monkeypatch.setattr(price_services,'cached_contracts',lambda:rows)
-    monkeypatch.setattr(price_services,'available_sources_for_product',lambda p:calls.append(p.name) or [{'alias':'source'}])
+    monkeypatch.setattr(product_catalog,'cached_contracts',lambda:rows)
+    monkeypatch.setattr(product_catalog,'available_sources_for_product',lambda p:calls.append(p.name) or [{'alias':'source'}])
     monkeypatch.setattr(product_catalog_projection,'catalog_product_description',lambda p,name:name)
     monkeypatch.setattr(product_catalog_projection,'source_family_ids_for_member_ids',lambda refs:('family',))
     monkeypatch.setattr(classifier_paths,'classifier_object_path',lambda p:'Product/'+p.name)
@@ -48,9 +48,9 @@ def test_warm_search_reuses_metadata_and_empty_scope_does_not_fall_back(director
 
 def test_explicit_catalog_search_includes_non_contract_products(directory, monkeypatch):
     from server.modules.products import product_category_views
-    from server.modules.shared import price_services
-    rows = price_services.cached_contracts()
-    monkeypatch.setattr(price_services, 'cached_contracts', lambda: ())
+    from server.services import product_catalog
+    rows = product_catalog.cached_contracts()
+    monkeypatch.setattr(product_catalog, 'cached_contracts', lambda: ())
     monkeypatch.setattr(product_category_views, 'tree_for_path', lambda *a, **k: (
         {'Product': {'$OBJECTS$': rows}}, '',
     ))
@@ -65,10 +65,10 @@ def test_continuous_series_projection_uses_its_declared_member_without_provider_
     from tools.products.classifier_paths import classifier_object_path
     from tools.products.series import ProductSeriesRef
     from server.modules.products import product_category_views
-    from server.modules.shared import price_services
+    from server.services import product_catalog
     from server.services import product_catalog_projection
 
-    parent = price_services.cached_products()[0]
+    parent = product_catalog.cached_products()[0]
     series = ProductSeriesRef(
         parent, 'primary_raw', '主序列 · 原始', parent.name,
         selectable_product=True, source_member_id='LocalCNFuturesMIN1',
@@ -82,8 +82,8 @@ def test_continuous_series_projection_uses_its_declared_member_without_provider_
     }}}}}
     monkeypatch.setattr(product_category_views, 'tree_for_path', lambda path, *a, **k: (tree, path))
     monkeypatch.setattr(product_category_views, 'category_products_for_path', lambda *a, **k: None)
-    monkeypatch.setattr(price_services, 'cached_contracts', lambda: ())
-    monkeypatch.setattr(price_services, 'available_sources_for_product', lambda _p: (_ for _ in ()).throw(AssertionError('series provider probe')))
+    monkeypatch.setattr(product_catalog, 'cached_contracts', lambda: ())
+    monkeypatch.setattr(product_catalog, 'available_sources_for_product', lambda _p: (_ for _ in ()).throw(AssertionError('series provider probe')))
     monkeypatch.setattr(product_catalog_projection, 'product_catalog_revision', lambda: 991)
     monkeypatch.setattr(product_catalog_projection, 'source_member_families', lambda: {
         'LocalCNFuturesMIN1': 'LocalCNFutures',

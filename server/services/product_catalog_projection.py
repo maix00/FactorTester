@@ -406,7 +406,7 @@ def _member_descriptor(
 def product_source_descriptors() -> tuple[dict[str, Any], ...]:
     """Return source-owned declarations registered by this server."""
     load_all_sources()
-    from server.modules.shared.price_services import (
+    from server.services.product_catalog import (
         available_product_categories,
         cached_contracts,
         cached_products,
@@ -518,7 +518,7 @@ def _catalog_nautilus_capability(
 def catalog_product_records() -> tuple[dict[str, Any], ...]:
     """Return stable product rows and their server source declarations."""
     load_all_sources()
-    from server.modules.shared.price_services import cached_products
+    from server.services.product_catalog import cached_products
 
     sources = tuple(_visible_source_index().values())
     rows: list[dict[str, Any]] = []

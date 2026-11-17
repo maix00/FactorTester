@@ -2562,7 +2562,7 @@ def test_catalog_description_does_not_fallback_to_machine_identifier() -> None:
 
 
 def test_catalog_exposes_only_base_category_dimensions() -> None:
-    from server.modules.shared.price_services import available_product_categories
+    from server.services.product_catalog import available_product_categories
 
     categories = available_product_categories()
     assert {item["id"] for item in categories} == {
@@ -2572,7 +2572,7 @@ def test_catalog_exposes_only_base_category_dimensions() -> None:
 
 def test_product_tree_explicit_refresh_invalidates_local_metadata(tmp_path, monkeypatch) -> None:
     from server.services import product_catalog_projection as projection
-    from server.modules.shared import price_services
+    from server.services import product_catalog
     state = authenticated_state(tmp_path)
     calls = []
     monkeypatch.setattr(catalog_routes, "product_library_source_ids", lambda _query: ())
@@ -2581,7 +2581,7 @@ def test_product_tree_explicit_refresh_invalidates_local_metadata(tmp_path, monk
                         lambda: calls.append("projections"))
     for name in ("cached_products", "cached_contracts", "cached_product_tree",
                  "cached_product_tree_for_category"):
-        monkeypatch.setattr(getattr(price_services, name), "cache_clear",
+        monkeypatch.setattr(getattr(product_catalog, name), "cache_clear",
                             lambda name=name: calls.append(name))
     with running_manager(state) as base_url:
         for suffix in ("", "?refresh=1"):

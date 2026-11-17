@@ -25,7 +25,7 @@ from tools.products.product_path_selection import ProductPathSelection
 
 
 def _resolve_group_products(paths: list) -> list:
-    from server.modules.shared.price_services import cached_product_tree
+    from server.services.product_catalog import cached_product_tree
 
     tree = cached_product_tree().tree
     _, products = resolve_selection_products(paths, tree)

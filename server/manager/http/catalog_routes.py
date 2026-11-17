@@ -73,7 +73,7 @@ class CatalogRoutesMixin:
         if session is None:
             json_response(self, {"success": False, "error": "login required"}, 401)
             return True
-        from server.modules.shared.price_services import (
+        from server.services.product_catalog import (
             cached_contracts,
             cached_products,
         )
@@ -132,7 +132,7 @@ class CatalogRoutesMixin:
         source metadata visible, so this check must happen again at the byte
         serving boundary.
         """
-        from server.modules.shared.price_services import find_contract_product
+        from server.services.product_catalog import find_contract_product
 
         product_name = str(payload.get("product_name") or "").strip()
         if not product_name and payload.get("contract_uid"):
@@ -297,7 +297,7 @@ class CatalogRoutesMixin:
                         json_response(self, {"success": False,
                                              "error": "login required for catalog refresh"}, 403)
                         return True
-                    from server.modules.shared.price_services import (
+                    from server.services.product_catalog import (
                         cached_products, cached_contracts, cached_product_tree,
                         cached_product_tree_for_category,
                     )

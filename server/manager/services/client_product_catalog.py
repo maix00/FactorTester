@@ -378,7 +378,7 @@ class ClientProductCatalogMixin:
         from server.modules.products.product_category_store import (
             list_product_categories,
         )
-        from server.modules.shared.price_services import available_product_categories
+        from server.services.product_catalog import available_product_categories
 
         # Keep the old no-principal service contract for callers that only
         # need the built-in source dimensions.  An authenticated Manager
@@ -454,7 +454,7 @@ class ClientProductCatalogMixin:
 
     @staticmethod
     def product_fields(name: str) -> dict[str, Any] | None:
-        from server.modules.shared.price_services import (
+        from server.services.product_catalog import (
             cached_products,
             find_contract_product,
             find_product,
@@ -593,7 +593,7 @@ class ClientProductCatalogMixin:
             category_products_for_path,
             tree_for_path,
         )
-        from server.modules.shared.price_services import (
+        from server.services.product_catalog import (
             available_sources_for_product,
             cached_contracts,
         )

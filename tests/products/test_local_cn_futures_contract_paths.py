@@ -58,7 +58,7 @@ def test_catalog_contract_cannot_use_another_bundles_minute_file(tmp_path, monke
     from sources import LocalCNFutures
     from sources.LocalCNFutures import CNFutures
     from tools.data.providers import DataProviderProductTS
-    from server.modules.shared import price_services
+    from server.services import product_catalog
 
     uid = "CFFEX|F|T|2403"
     other_file = tmp_path / "third-party.parquet"
@@ -70,7 +70,7 @@ def test_catalog_contract_cannot_use_another_bundles_minute_file(tmp_path, monke
     monkeypatch.setattr(DataProviderProductTS, "available_for_product", lambda _: [
         SimpleNamespace(key="third-party", get_path=lambda _: other_file),
     ])
-    assert price_services.contract_data_path_for(uid, SimpleNamespace()) == str(other_file)
+    assert product_catalog.contract_data_path_for(uid, SimpleNamespace()) == str(other_file)
     assert find_catalog_contract(uid) is None
 
     local_file = local_dir / "CFFEX_F_T_2403.parquet"

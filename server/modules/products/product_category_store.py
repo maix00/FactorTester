@@ -93,7 +93,7 @@ def product_group_references(
 
 def list_product_categories(username: str) -> list[dict[str, Any]]:
     """Return source categories followed by categories owned by ``username``."""
-    from server.modules.shared.price_services import available_product_categories
+    from server.services.product_catalog import available_product_categories
 
     overrides = _load_source_category_overrides()
     source = []

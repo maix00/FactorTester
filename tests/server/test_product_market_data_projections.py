@@ -459,7 +459,7 @@ def test_manager_product_fields_resolves_contracts_for_independent_detail_tabs(
     monkeypatch,
 ) -> None:
     from server.manager.services.client_state import ClientStateService
-    from server.modules.shared import price_services
+    from server.services import product_catalog
     from server.services import product_catalog_projection
 
     class Parent:
@@ -469,15 +469,15 @@ def test_manager_product_fields_resolves_contracts_for_independent_detail_tabs(
         name = "DCE|A|2501"
         parent_product = Parent()
 
-    monkeypatch.setattr(price_services, "cached_products", lambda: ())
+    monkeypatch.setattr(product_catalog, "cached_products", lambda: ())
     monkeypatch.setattr(
-        price_services, "find_contract_product", lambda value: Contract(),
+        product_catalog, "find_contract_product", lambda value: Contract(),
     )
     monkeypatch.setattr(
-        price_services, "find_product", lambda products, value: None,
+        product_catalog, "find_product", lambda products, value: None,
     )
     monkeypatch.setattr(
-        price_services, "product_public_fields",
+        product_catalog, "product_public_fields",
         lambda value: {"contract_uid": {"value": value.name}},
     )
     monkeypatch.setattr(

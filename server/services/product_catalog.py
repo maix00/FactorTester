@@ -1,4 +1,4 @@
-"""Service helpers for price viewer and price-series APIs."""
+"""Local product catalog, classification and public field projections."""
 
 from __future__ import annotations
 

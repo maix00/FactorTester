@@ -1,4 +1,4 @@
-"""Product tree construction and Fancytree conversion helpers."""
+"""Build product trees and serialize their catalog nodes."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def build_classifier_tree(objects):
     return CategoryTree(tree)
 
 
-def convert_to_fancytree(tree_dict, checkbox_default=True):
+def serialize_product_tree(tree_dict, checkbox_default=True):
     def iter_child_entries(value):
         entries = []
         processed_keys = set()

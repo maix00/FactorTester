@@ -1458,7 +1458,7 @@ def test_importing_staging_does_not_load_concrete_sources():
     code = """
 import sys
 from server.services.nautilus_bridge.catalog_staging import stage_run_spec_catalogs
-assert 'server.modules.shared.price_services' not in sys.modules
+assert 'server.services.product_catalog' not in sys.modules
 assert 'server.services.nautilus_bridge.market_data' not in sys.modules
 assert not any(name.startswith(('tools.', 'sources.LocalCNFutures', 'nautilus_trader.')) for name in sys.modules)
 """
