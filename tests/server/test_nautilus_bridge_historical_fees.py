@@ -293,3 +293,29 @@ def test_sparse_fee_freeze_rejects_day_only_change_without_session_boundary():
             source=SOURCE, instrument="AU.SHFE", events=events,
             provider=FieldHistoryProvider.from_records(rows),
         )
+
+
+def test_catalog_fee_schedule_uses_observed_trading_day_and_source_member():
+    from server.services.nautilus_bridge.catalog_fees import freeze_catalog_fee_schedule
+    from server.services.nautilus_bridge.trading_fields import HistoricalTradingFieldBinding
+
+    before = pd.Timestamp("2025-01-02 20:59", tz="Asia/Shanghai").value
+    after = pd.Timestamp("2025-01-02 21:01", tz="Asia/Shanghai").value
+    binding = HistoricalTradingFieldBinding(
+        SOURCE, "test:exchange", "effective_timestamp_or_trading_day", _provider(),
+    )
+    receipt = {
+        "member_id": SOURCE.member_key, "instrument_id": "AU2506.SHFE", "contract_uid": "SHFE|F|AU|2506",
+        "first_event_ns": before, "last_event_ns": after, "selected_count": 2,
+        "session_summaries": [
+            {"trading_day": "2025-01-02", "start_ns": before - 60_000_000_000, "end_ns": before, "bar_count": 1},
+            {"trading_day": "2025-01-03", "start_ns": after - 60_000_000_000, "end_ns": after, "bar_count": 1},
+        ],
+    }
+    schedule = freeze_catalog_fee_schedule(binding=binding, receipt=receipt)
+    assert [rule.rates[2][1] for rule in schedule] == [1, 4]
+    assert schedule[1].effective_ns == after - 60_000_000_000
+    with pytest.raises(ValueError, match="same market member"):
+        freeze_catalog_fee_schedule(binding=binding, receipt={**receipt, "member_id": "different"})
+    with pytest.raises(ValueError, match="selected bars"):
+        freeze_catalog_fee_schedule(binding=binding, receipt={**receipt, "selected_count": 3})

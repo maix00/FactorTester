@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -60,11 +60,46 @@ def worker_data_io(tmp_path):
             thread.join(timeout=2)
 
 
+@pytest.fixture
+def treasury_fee_history():
+    from scripts.data_dir import load_runtime_settings
+    from server.services.nautilus_bridge.trading_fields import (
+        HistoricalTradingFieldBinding, bind_trading_field_source,
+    )
+    from tests.nautilus_source_fixture import resolved_contract_minute_source
+    from tools.data.field_history import HISTORICAL_FIELD_TABLE, load_market_rule_field_provider
+    from tools.data.sqlite.db import connect_sqlite
+
+    database = Path(load_runtime_settings()["sqlite_db_path"]).expanduser()
+    if not database.is_file():
+        pytest.skip("local CFFEX historical notices unavailable")
+    resolved = resolved_contract_minute_source()
+    member = resolved.member
+    provider_ref = member.trading_field_provider_ref
+    source = bind_trading_field_source(replace(
+        resolved, bundle_related_members=tuple(member.trading_field_related_members),
+    ))
+    with connect_sqlite(database, readonly=True) as db:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (HISTORICAL_FIELD_TABLE,)).fetchone() is None:
+            pytest.skip("local CFFEX historical notices unavailable")
+        frame = pd.read_sql_query(
+            f"SELECT * FROM {HISTORICAL_FIELD_TABLE} "
+            "WHERE instrument IN ('T', 'TL') OR (instrument = '*' AND exchange = 'CFFEX')",
+            db,
+        )
+    if not {"T", "TL"} <= set(frame["instrument"]):
+        pytest.skip("local CFFEX historical notices unavailable")
+    provider = load_market_rule_field_provider(frame=frame, include_openctp_latest=False)
+    return HistoricalTradingFieldBinding(source, provider_ref, member.trading_field_effective_clock, provider)
+
+
 @pytest.mark.parametrize(("profile", "mode", "transport"), [
     ("baseline", "precomputed", "catalog"),
     ("bar_volume", "precomputed", "catalog"),
     ("historical_fees", "precomputed", "catalog"),
     ("historical_fees", "incremental", "catalog"),
+    ("historical_notices", "precomputed", "catalog"),
+    ("historical_notices", "incremental", "catalog"),
     ("settlement", "precomputed", "socket"),
     ("baseline", "incremental", "socket"),
     ("baseline", "precomputed", "socket"),
@@ -83,6 +118,8 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     settlement_inputs = {}
     expected_bars = 128
     rule_ref = None
+    fee_history = request.getfixturevalue("treasury_fee_history") if profile == "historical_notices" else None
+    source_identity = {"bundle_id": "Local", "member_id": fee_history.source.member_key} if fee_history else {}
     for code, month in (("T", "2403"), ("TL", "2406")):
         folder = tmp_path / code
         folder.mkdir()
@@ -99,7 +136,9 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
             }
             rule_ref = official.rule_set_ref
         else:
-            catalog_dir = stage_real_contract_catalog(folder, code=code, month=month, count=64).catalog_dir
+            catalog_dir = stage_real_contract_catalog(
+                folder, code=code, month=month, count=64, **source_identity,
+            ).catalog_dir
         catalog_dirs.append(catalog_dir)
         catalog_receipts.append(json.loads(
             (catalog_dir / "factor_tester_catalog_receipt.json").read_text()
@@ -117,17 +156,28 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     backtest = job_spec["run_spec"]["configuration"]["analyses"]["backtest"]
     settings = backtest["execution"]["nautilus_contract"]["settings"]
     settings["venues"][0]["native_config"]["liquidity_consumption"] = profile == "bar_volume"
-    if profile == "historical_fees":
-        from server.services.nautilus_bridge.historical_fees import native_fee_schedule_ref
+    if profile in {"historical_fees", "historical_notices"}:
+        from server.services.nautilus_bridge.historical_fees import (
+            native_fee_schedule_payload, native_fee_schedule_ref,
+        )
 
         venue = settings["venues"][0]
-        contracts = {
-            row["instrument_id"]: [[
-                row["first_event_ns"] - 60_000_000_000, "10000",
-                [["0", rate]] * 3,
-            ]]
-            for row, rate in zip(catalog_receipts, ("6", "9"), strict=True)
-        }
+        if fee_history:
+            from server.services.nautilus_bridge.catalog_fees import freeze_catalog_fee_schedule
+
+            rules_by_contract = {
+                row["instrument_id"]: freeze_catalog_fee_schedule(binding=fee_history, receipt=row)
+                for row in catalog_receipts
+            }
+            contracts = native_fee_schedule_payload(rules_by_contract)
+        else:
+            contracts = {
+                row["instrument_id"]: [[
+                    row["first_event_ns"] - 60_000_000_000, "10000",
+                    [["0", rate]] * 3,
+                ]]
+                for row, rate in zip(catalog_receipts, ("6", "9"), strict=True)
+            }
         venue["native_config"]["fee_model"] = {
             "type": "historical_schedule", "schedule_ref": native_fee_schedule_ref(contracts),
         }
@@ -258,19 +308,38 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         "tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv",
         "nautilus_receipt.json", "portfolio_equity.json",
     }
-    if profile == "historical_fees":
+    if profile in {"historical_fees", "historical_notices"}:
         from decimal import Decimal
         from server.jobs.artifacts import resolve_artifact_path
 
         fills = repository.load_artifact(job_id=record.job_id, name="fills.csv", owner=record.owner)
         with resolve_artifact_path(fills["relative_path"], expected_hash=fills["content_hash"]).open() as stream:
             rows = list(csv.DictReader(stream))
-        assert rows
-        for row in rows:
+        assert {row["instrument_id"] for row in rows} == set(contracts)
+        positions = {}
+        for row in sorted(rows, key=lambda item: pd.Timestamp(item["ts_event"])):
             fee, currency = row["commission"].split()
-            rate = Decimal(contracts[row["instrument_id"]][0][2][0][1])
-            assert Decimal(fee) == rate * Decimal(row["last_qty"])
+            instrument = row["instrument_id"]
+            quantity = Decimal(row["last_qty"])
+            if fee_history:
+                # All fixture fills are on a single trading day. Independently
+                # derive open/close-today lots from the actual fill sequence.
+                assert pd.Timestamp(row["ts_event"]).tz_convert("Asia/Shanghai").date().isoformat() == "2024-01-02"
+                from tests.nautilus_fee_reference import reference_commission
+
+                signed = quantity if row["order_side"] == "BUY" else -quantity
+                previous = positions.get(instrument, Decimal(0))
+                closing = min(quantity, abs(previous)) if previous * signed < 0 else Decimal(0)
+                positions[instrument] = previous + signed
+                rule, = rules_by_contract[instrument]
+                price = Decimal(row["last_px"])
+                expected = (reference_commission(rule, "open", quantity - closing, price)
+                            + reference_commission(rule, "close_today", closing, price))
+            else:
+                expected = Decimal(contracts[instrument][0][2][0][1]) * quantity
+            assert Decimal(fee) == expected.quantize(Decimal("0.01"))
             assert currency == "CNY"
+
 
 def test_market_inputs_digest_survives_result_projection():
     from server.jobs.result_projection import _bounded_summary
