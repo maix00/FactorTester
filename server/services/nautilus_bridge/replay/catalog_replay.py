@@ -217,7 +217,8 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
     if any(not isinstance(value, str) or not value for value in settlement_instruments):
         raise ValueError("daily settlement instrument IDs must be nonempty strings")
     first, last, expected = preflight_catalogs(rows, max_input_bars=max_input_bars)
-    additional_catalogs = (*additional_catalogs, *_trading_end_catalogs(rows))
+    final_sessions = tuple(_trading_end_catalogs(rows))
+    additional_catalogs = (*additional_catalogs, *final_sessions)
     instrument_catalogs = tuple(item for item in additional_catalogs if item["type_name"] == "FuturesContract")
     trailing_catalogs = tuple(item for item in additional_catalogs if item["type_name"] != "FuturesContract")
     # Custom factor streams require the shared merge. Native closes work with
@@ -350,6 +351,11 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
     return {"bars": total, "settlements": settlement_count,
             "input_transport": input_transport,
             "additional_events": additional_count,
+            **({"final_trading_sessions": tuple({
+                "contract_uid": item["receipt"]["contract_uid"],
+                "instrument_id": item["instrument_id"],
+                "trading_end_ns": item["last_available_ns"],
+            } for item in final_sessions)} if final_sessions else {}),
             "additional_inputs": tuple({
                 "type_name": str(item["type_name"]),
                 "count": int(item["count"]),

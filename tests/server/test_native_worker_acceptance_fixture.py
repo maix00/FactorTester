@@ -744,6 +744,18 @@ sys.exit(_main(*sys.argv[3:]))
         assert len({slots["entry"], slots["exit"], slots["signal"]}) == 3
         assert result["rank_passes"] == 0
     if expiry:
+        import pandas as pd
+
+        final_close = pd.Timestamp("2024-03-08T03:30:00Z")
+        expiring = {"T2403.CFFEX", "TL2403.CFFEX"}
+        assert sorted(result["final_trading_sessions"], key=lambda row: row["instrument_id"]) == [
+            {
+                "contract_uid": f"CFFEX|F|{underlying}|2403",
+                "instrument_id": f"{underlying}2403.CFFEX",
+                "trading_end_ns": final_close.value,
+            }
+            for underlying in ("T", "TL")
+        ]
         assert result["additional_events"] == 2
         assert result["settlements"] == 60
     elif settlement:
@@ -764,10 +776,6 @@ sys.exit(_main(*sys.argv[3:]))
     assert fill_rows
     assert {row["instrument_id"] for row in fill_rows} <= instruments
     if expiry:
-        import pandas as pd
-
-        expiring = {"T2403.CFFEX", "TL2403.CFFEX"}
-        final_close = pd.Timestamp("2024-03-08T03:30:00Z")
         assert expiring <= {row["instrument_id"] for row in fill_rows}
         assert all(
             pd.Timestamp(row["ts_event"]) <= final_close
