@@ -41,3 +41,15 @@ def test_duration_comparison_requires_finite_post_warmup_output_for_both_product
     report = benchmark.trace_summary(path, start_ns=2, product_count=2)
     assert report["rows"] == 2
     assert report["finite_values"] == [2, 1]
+
+
+@pytest.mark.parametrize("field,event", [
+    ("ts_init", "10"),
+    ("ts_event", "1970-01-01T00:00:00.000000010Z"),
+])
+def test_diagnostic_refuses_ledger_activity_during_warmup(tmp_path, field, event):
+    ledger = tmp_path / "ledger.csv"
+    ledger.write_text(f"{field}\n{event}\n")
+    assert benchmark.checked_ledger_bounds(ledger, field=field, start_ns=10, end_ns=20) == (10, 10)
+    with pytest.raises(ValueError, match="outside the formal trading window"):
+        benchmark.checked_ledger_bounds(ledger, field=field, start_ns=11, end_ns=20)

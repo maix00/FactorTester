@@ -35,6 +35,7 @@ from tests.benchmarks.bench_nautilus_real_t_tl_policy_matrix import (
     _execution_plan,
     _isolated_shared_cache,
     _local_data_io,
+    _open_csv,
     _peak_rss_bytes,
     _request,
     _summarize_ledgers,
@@ -160,7 +161,7 @@ def bind_catalog_fees(catalogs: CatalogSet, database: Path):
 
 def commission_total(path: Path) -> Decimal:
     total = Decimal(0)
-    with path.open() as stream:
+    with _open_csv(path) as stream:
         for row in csv.DictReader(stream):
             amount, currency = row["commission"].split()
             if currency != "CNY":
@@ -168,15 +169,35 @@ def commission_total(path: Path) -> Decimal:
             total += Decimal(amount)
     return total
 
+
+def checked_ledger_bounds(path: Path, *, field: str, start_ns: int, end_ns: int) -> tuple[int, int]:
+    first, last = None, None
+    with _open_csv(path) as stream:
+        for row in csv.DictReader(stream):
+            value = row[field]
+            at = int(value) if value.isdecimal() else _ns(value)
+            if not start_ns <= at <= end_ns:
+                raise ValueError(
+                    f"{path.name} contains an event outside the formal trading window: "
+                    f"{at} is outside [{start_ns}, {end_ns}]"
+                )
+            first = at if first is None else min(first, at)
+            last = at if last is None else max(last, at)
+    if first is None or last is None:
+        raise ValueError(f"{path.name} has no event clocks to verify")
+    return first, last
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--factors", type=Path, required=True)
     parser.add_argument("--data-start", required=True)
-    parser.add_argument("--compare-from", required=True)
+    parser.add_argument("--compare-from", required=True, help="formal trading and comparison start")
     parser.add_argument("--end", required=True)
     parser.add_argument("--historical-fee-db", type=Path)
     args = parser.parse_args()
-    if not _ns(args.data_start) < _ns(args.compare_from) < _ns(args.end):
+    start_ns, end_ns = _ns(args.compare_from), _ns(args.end)
+    if not _ns(args.data_start) < start_ns < end_ns:
         parser.error("require data start < comparison start < end")
     frozen = json.loads(args.factors.read_text())
     records = {row["ref"]: row for row in frozen["factors"]}
@@ -218,7 +239,7 @@ def main() -> None:
                     inputs=inputs, execution_inputs=execution_inputs, execution_routes=routes,
                     strategies=[strategy], output_dir=reports,
                     execution_plan=_execution_plan(
-                        (strategy_id,), mode, start_utc=args.data_start, end_utc=args.end,
+                        (strategy_id,), mode, start_utc=args.compare_from, end_utc=args.end,
                         historical_fee_ref=fee_metrics.get("fee_schedule_ref"),
                     ),
                     historical_fee_schedules=fee_schedules,
@@ -235,6 +256,12 @@ def main() -> None:
                 orders, fills = _summarize_ledgers(paths["orders.csv"], paths["fills.csv"])
                 if not fills["rows"] or orders["rows"] != result["orders"]:
                     raise ValueError("duration replay requires nonempty native fills and verified orders")
+                order_bounds = checked_ledger_bounds(
+                    paths["orders.csv"], field="ts_init", start_ns=start_ns, end_ns=end_ns,
+                )
+                fill_bounds = checked_ledger_bounds(
+                    paths["fills.csv"], field="ts_event", start_ns=start_ns, end_ns=end_ns,
+                )
                 artifact_peak = max(artifact_peak, _dir_bytes(root))
                 if artifact_peak > MAX_ARTIFACT_BYTES:
                     raise ValueError("duration replay artifacts exceed the acceptance disk budget")
@@ -247,12 +274,14 @@ def main() -> None:
                     "bars": result["bars"], "orders": result["orders"], "fills": fills["rows"],
                     "orders_sha256": orders["semantic_sha256"],
                     "fills_sha256": fills["semantic_sha256"],
+                    "order_clock_bounds_ns": order_bounds,
+                    "fill_clock_bounds_ns": fill_bounds,
                     "native_plan_nodes": result["factor_plan_nodes"],
                     "precompute_passes": result["factor_precompute_passes"],
                     "seconds": round(time.perf_counter() - started, 3),
                     "process_peak_rss": _peak_rss_bytes(),
                     "comparison": trace_summary(
-                        trace, start_ns=_ns(args.compare_from), product_count=len(products),
+                        trace, start_ns=start_ns, product_count=len(products),
                     ),
                 }
                 trace.unlink()
@@ -261,6 +290,7 @@ def main() -> None:
                    for field in parity_fields}
         print(json.dumps({
             "scope": "locally re-frozen factors, native roll and diagnostic strategy",
+            "data_start_utc": args.data_start, "formal_window_utc": [args.compare_from, args.end],
             "roll_ratio_counts": {key: len(value) for key, value in prices.items()},
             "adjustment_inputs": input_metrics, "fees": fee_metrics, "modes": results, "parity": matches,
             "staging_process_peak_rss": staging_peak, "temporary_artifact_bytes_peak": artifact_peak,
