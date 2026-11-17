@@ -286,7 +286,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
         <Button type="text" icon={<ReloadOutlined />} aria-label={t("configuration.reload")} onClick={() => dirty ? setDiscard({ reload: true }) : setReload((value) => value + 1)} disabled={!workspace || saving} />
         {planDraft ? <span className={`tr-config-status ${dirty ? "is-dirty" : ""}`} role="status" aria-label={dirty ? t("configuration.unsaved") : t("configuration.savedState")} title={dirty ? t("configuration.unsaved") : t("configuration.savedState")} /> : null}
       </div> : null}
-      <div className="tr-config-top-actions">{tab !== "results" ? mobile ? <Button type="text" aria-label={t("configuration.json")} icon={<CodeOutlined />} disabled={!draft} onClick={() => {setTab("configuration");view.page === "json" ? back() : navigate({ page: "json" });}}>{t("configuration.json")}</Button> :
+      <div className="tr-config-top-actions">{tab !== "results" ? mobile ? <Button type="text" aria-label={t("configuration.json")} title={t("configuration.json")} icon={<CodeOutlined />} disabled={!draft} onClick={() => {setTab("configuration");view.page === "json" ? back() : navigate({ page: "json" });}} /> :
         <label className="tr-config-json-toggle"><Switch size="small" aria-label={t("configuration.json")} disabled={!draft} checked={view.page === "json"} onChange={(checked) => {setTab("configuration");navigate(checked ? { page: "json" } : lastFormView.current);}} /><span>{t("configuration.json")}</span></label> : null}{!mobile && tab === "configuration" ? actions : tab === "execution" ? saveAction : null}</div>
     </header>
     {conflict ? <Alert type="warning" showIcon message={t("configuration.conflict")} /> : null}
@@ -295,12 +295,12 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
     {workspaceError ? <Alert type="error" showIcon message={t("configuration.workspaceLoadFailed")} description={workspaceError} action={<Button onClick={() => setReload(value => value + 1)}>{t("retry")}</Button>} /> : null}
     {instance.args.factorRef ? <Alert type="info" showIcon message={t("configuration.factorReady",{factor:instance.args.factorAlias||instance.args.factorRef})} action={<Button size="small" disabled={saving||loading} onClick={()=>dirty?setDiscard({factorTest:true}):void create(true)}>{t("configuration.createFactorTest")}</Button>} /> : null}
     {loading ? <p className="tr-config-loading" role="status">{t("configuration.loading")}</p> : null}
-    <Tabs activeKey={tab} onChange={setTab} items={[
+    <Tabs className="tr-config-tabs" activeKey={tab} onChange={setTab} items={[
       {key:"execution",label:t("executionTopology.tab")},
       {key:"configuration",label:t("configuration.setup"),disabled:!supportedAnalysis},
       {key:"results",label:t("jobs.results"),disabled:!jobs.length},
     ]} />
-    <div hidden={tab !== "execution"}>{!planDraft && !loading ? <Alert type="info" showIcon message={t("executionTopology.createFirst")} action={<Button onClick={()=>void create()}>{t("configuration.create")}</Button>} /> : null}<ExecutionTargetPicker initialize={planDraft?.source==="load"} disabled={!planDraft || !!planValue.error || loading || saving} value={executionChoice} onChange={changeExecution} onCapabilities={changeCapabilities} onRefresh={()=>setResolutionEpoch(value=>value+1)} resolving={resolving} error={resolutionError} /></div>
+    <div className="tr-config-execution" hidden={tab !== "execution"}>{!planDraft && !loading ? <Alert type="info" showIcon message={t("executionTopology.createFirst")} action={<Button onClick={()=>void create()}>{t("configuration.create")}</Button>} /> : null}<ExecutionTargetPicker initialize={planDraft?.source==="load"} disabled={!planDraft || !!planValue.error || loading || saving} value={executionChoice} onChange={changeExecution} onCapabilities={changeCapabilities} onRefresh={()=>setResolutionEpoch(value=>value+1)} resolving={resolving} error={resolutionError} /></div>
     {tab === "execution" ? null : tab === "results" ? <div className="tr-config-results">{jobs.length > 1 ? <Select value={selectedJob} options={jobs.map((job, index) => ({ value: index, label: job.task_name || job.job_id }))} onChange={setSelectedJob} /> : null}{jobs[selectedJob] ? <JobDetail job={jobs[selectedJob]} /> : null}</div> :
      !draft ? !loading ? <Empty description={false} /> : null : !contract ? <p role="status">{t("configuration.loading")}</p> : <div className="tr-config-layout">
       <aside className="tr-config-sidebar" hidden={mobile && detail}>

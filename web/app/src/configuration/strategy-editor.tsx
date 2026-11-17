@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { PlusOutlined } from "@ant-design/icons";
 import { Button, Input, Pagination, Select, Spin } from "antd";
 import Form from "@rjsf/antd";
 import validator from "./validator.ts";
@@ -174,7 +175,7 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
       }}><span /></Form> : null}
     {errors}<Button danger type="text" onClick={() => { onChange(writePath(text, selected.path, (readPath(parseDraft(text).value, selected.path) as JSONObject[]).filter((item) => item.binding_id !== selected.binding.binding_id))); navigate({ page: "strategies" }); }}>{t("configuration.removeStrategy")}</Button>
   </div>;
-  else content = <div className="tr-config-overview-list">{navigation}<Button type="dashed" block onClick={() => navigate({ page: "catalog" })}>{t("configuration.addStrategy")}</Button>{errors}</div>;
+  else content = <div className="tr-config-overview-list">{navigation}<Button icon={<PlusOutlined />} onClick={() => navigate({ page: "catalog" })}>{t("configuration.addStrategy")}</Button>{errors}</div>;
   const parameterKeys = new Set(templates.flatMap((item) => item.configuration_schema?.fields.map((field) => field.key) || []));
   return { navigation, content, parameterKeys, title: catalog ? t("configuration.addStrategy") : selected ? String(selected.binding.strategy_id || selected.binding.target_strategy_id) : t("configuration.strategies"), busy: pending > 0, invalid };
 }

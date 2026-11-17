@@ -1,15 +1,31 @@
-.tr-execution-target { display:grid; gap:12px; padding:24px; margin:0; border:0; border-radius:0; background:var(--tr-surface,#fff); }
-.tr-execution-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-.tr-execution-row { display:grid; grid-template-columns:168px minmax(0,1fr); align-items:center; gap:12px; min-width:0; }
-.tr-execution-row .ant-select { min-width:0; width:100%; }
-@media(max-width:700px) { .tr-execution-target { padding:12px; } .tr-execution-row { grid-template-columns:minmax(0,1fr); gap:6px; } }
+.tr-execution-target {
+  display: grid;
+  gap: 14px;
+  max-width: 840px;
+  box-sizing: border-box;
+  padding: clamp(16px, 3vw, 28px);
+  margin: clamp(14px, 4vw, 32px) auto;
+  width: calc(100% - 2 * clamp(14px, 4vw, 32px));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.tr-execution-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tr-execution-heading h2 { margin: 0; font-size: 20px; font-weight: 650; line-height: 28px; }
+.tr-execution-row { display: grid; grid-template-columns: minmax(135px, 24%) minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; }
+.tr-execution-row .ant-select { min-width: 0; width: 100%; }
 
-.tr-execution-heading h2 { margin:0; font-size:18px; font-weight:600; line-height:28px; }
-
-.tr-execution-resolved { padding-top: 12px; border-top: 1px solid var(--tr-border, #e1e6ed); }
-.tr-execution-resolved dl { display: grid; gap: 12px; margin: 0; }
-.tr-execution-resolved dt { color: var(--tr-text-secondary, #566379); }
+.tr-execution-resolved { padding: 14px; border-radius: 8px; background: var(--sidebar); }
+.tr-execution-resolved dl { display: grid; gap: 10px; margin: 0; }
+.tr-execution-resolved dt { color: var(--muted); }
 .tr-execution-resolved dd { margin: 0; overflow-wrap: anywhere; }
 .tr-execution-resolved ul { list-style: none; padding: 0; margin: 0; }
 .tr-execution-resolved li + li { margin-top: 4px; }
 .tr-execution-resolved [role="status"] { display: flex; gap: 8px; align-items: center; }
+
+@media (max-width: 640px) {
+  .tr-execution-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
+@container tr-panel (max-width: 550px) {
+  .tr-execution-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
