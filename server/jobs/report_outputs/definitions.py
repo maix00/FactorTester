@@ -254,6 +254,15 @@ def validate_test_output_requests(
     return requested
 
 
+def selected_outputs_for_run(run_spec: dict[str, Any], analysis: str) -> list[str]:
+    """Validate the complete selection, then project only this Job's outputs."""
+    analyses = run_spec.get("analyses") or [analysis]
+    if not isinstance(analyses, list) or analysis not in analyses:
+        raise ValueError(f"RunSpec does not declare analysis {analysis!r}")
+    requested = validate_test_output_requests(run_spec.get("output_requests"), analyses)
+    return [name for name in requested if name in _TEST_OUTPUTS[analysis]]
+
+
 def output_requests_for_analysis(
     requests: Iterable[str], analysis: str,
 ) -> list[str]:

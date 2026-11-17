@@ -582,6 +582,8 @@ sys.exit(_main(*sys.argv[3:]))
         from server.jobs.planning.research_execution import build_execution_plan
 
         run_spec = job_spec["run_spec"]
+        run_spec["analyses"] = ["backtest", "ic"]
+        run_spec["output_requests"].append("ic_series")
         backtest = run_spec["configuration"]["analyses"]["backtest"]
         threshold = backtest["factor_strategy_bindings"].pop()
         assert threshold["strategy_id"] == "Threshold-1"

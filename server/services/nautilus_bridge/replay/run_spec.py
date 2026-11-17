@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
-from server.jobs.report_outputs.definitions import validate_test_output_requests
+from server.jobs.report_outputs.definitions import selected_outputs_for_run
 from server.jobs.report_outputs.native_backtest import (
     FACTOR_SERIES, FACTOR_SERIES_FILE, NATIVE_REPORT_FILES,
 )
@@ -69,7 +69,7 @@ def _run_strategy_family_run_spec(
     report_analysis = contract.get("report_analysis") or {}
     requested_outputs = run_spec_value.get("output_requests")
     if report_analysis.get("selection") == "explicit":
-        requested_outputs = validate_test_output_requests(requested_outputs, ("backtest",))
+        requested_outputs = selected_outputs_for_run(run_spec_value, "backtest")
     selected_outputs = frozenset(requested_outputs or ())
     report_outputs = selected_outputs.intersection(NATIVE_REPORT_FILES)
     from server.services.nautilus_bridge.config import (

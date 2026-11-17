@@ -608,3 +608,16 @@ def test_post_run_selection_only_accepts_outputs_registered_for_that_phase(monke
     assert validate_test_output_requests(["ic_series"], ["ic"], phase="after_run") == ["ic_series"]
     with pytest.raises(ValueError, match="unavailable for a new test"):
         validate_test_output_requests(["ic_series"], ["ic"])
+
+
+def test_frozen_output_selection_is_validated_across_analyses_then_projected():
+    from server.jobs.report_outputs.definitions import selected_outputs_for_run
+
+    run_spec = {
+        "analyses": ["backtest", "ic"],
+        "output_requests": ["ic_series", "backtest_fills"],
+    }
+    assert selected_outputs_for_run(run_spec, "backtest") == ["backtest_fills"]
+    assert selected_outputs_for_run(run_spec, "ic") == ["ic_series"]
+    with pytest.raises(ValueError, match="requires one of analyses: ic"):
+        selected_outputs_for_run({**run_spec, "analyses": ["backtest"]}, "backtest")
