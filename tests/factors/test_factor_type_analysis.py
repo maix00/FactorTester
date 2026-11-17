@@ -914,3 +914,13 @@ class TestApiSimulation:
             assert "category_label" in d
             assert d["category"] in ("trend", "volatility", "momentum")
             assert d["category_label"] in ("趋势跟踪", "波动率", "动量")
+
+
+
+def test_product_summary_uses_json_null_for_unavailable_statistics():
+    index = pd.date_range("2026-01-01", periods=2, tz="UTC")
+    missing = server_facade._product_summary("T.CFE", pd.Series([np.nan, np.nan], index=index))
+    one = server_facade._product_summary("TL.CFE", pd.Series([0.0, np.nan], index=index))
+    assert (missing["count"], missing["mean"], missing["std"]) == (0, None, None)
+    assert (one["count"], one["mean"], one["std"]) == (1, 0.0, None)
+    json.dumps([missing, one], allow_nan=False)

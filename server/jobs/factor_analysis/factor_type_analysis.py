@@ -97,6 +97,20 @@ def _product_series_from_session(
     return series_by_product
 
 
+def _product_summary(product: str, series: pd.Series) -> dict[str, Any]:
+    count = int(series.count())
+    mean = float(series.mean()) if count else None
+    std = float(series.std()) if count > 1 else None
+    return {
+        "product": product,
+        "count": count,
+        "start": str(series.index[0]) if len(series) else "",
+        "end": str(series.index[-1]) if len(series) else "",
+        "mean": round(mean, 6) if mean is not None and np.isfinite(mean) else None,
+        "std": round(std, 6) if std is not None and np.isfinite(std) else None,
+    }
+
+
 def _calculate_factor(session, factor: Any) -> None:
     token = _active_evaluation_session.set(session)
     try:
@@ -321,16 +335,9 @@ class FactorTypeAnalysisRun:
 
         # 7) 把原始时序也返回（方便前端展示）
         # 只返回产品层面的数据摘要，避免数据量过大
-        product_summaries = []
-        for prod_name, series in target_series.items():
-            product_summaries.append({
-                "product": prod_name,
-                "count": int(series.dropna().count()),
-                "start": str(series.index[0]) if len(series) else "",
-                "end": str(series.index[-1]) if len(series) else "",
-                "mean": round(float(series.mean()), 6) if len(series) else None,
-                "std": round(float(series.std()), 6) if len(series) else None,
-            })
+        product_summaries = [
+            _product_summary(product, series) for product, series in target_series.items()
+        ]
 
         from server.services.external_factor_artifacts import result_metadata
 
