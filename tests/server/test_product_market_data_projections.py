@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 from types import SimpleNamespace
 
-from server.modules.shared.price_data_helpers import open_interest_column
+from server.services.product_market_data.rows import open_interest_column
 from server.services.product_market_data.errors import ProductMarketDataError
 from server.services.product_market_data.products import _price_rows
 from server.services.product_market_data import products as product_projection

@@ -350,7 +350,7 @@ class FactorEvaluation:
         reason: str, timezone: str, limit: int = 1200, recent: int = 1500,
         trading_day_close_time: str | None = None,
     ) -> dict[str, Any]:
-        from server.modules.shared.price_data_helpers import (
+        from server.services.product_market_data.rows import (
             format_price_row, open_interest_column,
         )
         if frame is None or getattr(frame, "empty", True):
@@ -396,7 +396,7 @@ class FactorEvaluation:
         timezone: str, *, key: str, reason: str = "",
         trading_day_close_time: str | None = None,
     ) -> dict[str, Any]:
-        from server.modules.shared.price_data_helpers import format_price_row
+        from server.services.product_market_data.rows import format_price_row
 
         emitted = frame.copy()
         # A product view can hand back a MultiIndex (instrument, time); taking the

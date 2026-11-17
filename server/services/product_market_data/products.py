@@ -6,7 +6,7 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-from server.modules.shared.price_data_helpers import (
+from server.services.product_market_data.rows import (
     format_price_row,
     open_interest_column,
 )
