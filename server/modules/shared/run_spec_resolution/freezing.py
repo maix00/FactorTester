@@ -100,6 +100,10 @@ def freeze_nautilus_execution_policy(
     settings["account_model"] = native_venue_plan["account_model"]
     settings["execution_model"] = native_venue_plan["execution_model"]
     settings["shared_market_data"] = native_venue_plan["shared_market_data"]
+    # The validated native rows now own the values. Keeping the authoring
+    # aliases would make a restored RunSpec read those stale rows first.
+    backtest.pop("venues", None)
+    backtest.pop("strategy_venue_bindings", None)
 
     from server.services.nautilus_bridge.config import (
         UnsupportedExecutionConfig,
@@ -231,6 +235,18 @@ def freeze_nautilus_execution_policy(
         else:
             settings.pop("custom_product_fields", None)
     settings.pop("nautilus_venue", None)
+    coverage = {
+        key: row.get("status")
+        for row in execution["nautilus_contract"]["fields"]
+        for key in str(row.get("path") or "").split("/")
+    }
+    for key in (
+        "matching_model", "liquidity_mode", "participation_rate",
+        "volume_execution_price_basis", "nt_capacity_policy",
+        "nt_price_protection_points",
+    ):
+        if coverage.get(key) in {"mapped", "not_applicable"}:
+            settings.pop(key, None)
     if data_requirements:
         for key in ("data_source", "data_source_mode", "freq_fixed", "freq_mode"):
             settings.pop(key, None)

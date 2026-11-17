@@ -366,6 +366,10 @@ def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_ex
                     "fee_mode": "per_contract",
                     "fee_per_contract": "2",
                     "fee_currency": "CNY",
+                    "matching_model": "bar_volume_limited",
+                    "liquidity_mode": "infinite",
+                    "nt_capacity_policy": "bar_volume",
+                    "nt_price_protection_points": 3,
                     "accounting_mode": "Custom",
                     "initial_capital_major": "1000000",
                     "base_currency": "CNY",
@@ -409,9 +413,21 @@ def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_ex
     }}
 
     frozen = freeze_nautilus_execution_policy(configuration)
-    settings = frozen["payload"]["analyses"]["backtest"]["execution"]["settings"]
+    backtest = frozen["payload"]["analyses"]["backtest"]
+    settings = backtest["execution"]["settings"]
     policy = settings["instrument_execution_policy"]
 
+    assert "venues" not in backtest
+    assert "strategy_venue_bindings" not in backtest
+    assert {"matching_model", "liquidity_mode", "nt_capacity_policy",
+            "nt_price_protection_points"}.isdisjoint(settings)
+    assert all(venue["native_config"]["liquidity_consumption"] is True
+               and venue["native_config"]["price_protection_points"] == 3
+               for venue in settings["venues"])
+    refrozen = freeze_nautilus_execution_policy(frozen)
+    assert refrozen["payload"]["analyses"]["backtest"]["execution"]["nautilus_contract"]["settings"] == (
+        backtest["execution"]["nautilus_contract"]["settings"]
+    )
     assert settings["product_scope_refs"] == ["selection-a", "selection-b"]
     assert "instrument_ids" not in settings
     assert "engine_mode" not in settings
