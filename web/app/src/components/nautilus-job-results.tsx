@@ -14,40 +14,10 @@ import { ExecutionLedgerView } from "../job-results/execution-ledger-view.tsx";
 import { executionLedgerFiles } from "../job-results/execution-ledger.ts";
 import { EquityCurveView } from "../job-results/equity-curve-view.tsx";
 import { JobHtmlReport } from "./job-html-report.tsx";
+import {
+  nativeReportDownloads, nativeReportOf, PORTFOLIO_EQUITY, SEGMENTS, TEARSHEET,
+} from "../job-results/nautilus-report.ts";
 import "./nautilus-job-results.css";
-
-const SEGMENTS = ["full", "in_sample", "out_of_sample"] as const;
-type Segment = (typeof SEGMENTS)[number];
-type ReturnStatistics = { observations: number; statistics: Record<string, number | null> };
-type Turnover = { account_id: string; fill_days: number; observations: number; average: number | null };
-type NativeReport = {
-  engine: "nautilus_trader";
-  evaluation_split_date?: string;
-  return_segments?: Partial<Record<Segment, ReturnStatistics>>;
-  turnover?: { accounts: Turnover[] };
-};
-const FILE_LABELS: Record<string, string> = {
-  "orders.csv": "nautilusReport.orders", "fills.csv": "nautilusReport.fills",
-  "order_events.csv": "nautilusReport.events",
-  "resting_prices.csv": "replayMarket.resting",
-  "positions.csv": "nautilusReport.positions", "account.csv": "nautilusReport.account",
-  "turnover.csv": "nautilusReport.turnover", "nautilus_receipt.json": "nautilusReport.receipt",
-};
-const TEARSHEET = "tearsheet.html";
-const PORTFOLIO_EQUITY = "portfolio_equity.json";
-
-export function hasNautilusReportFiles(names: string[], result: unknown): boolean {
-  const report = reportOf(result);
-  return names.includes(PORTFOLIO_EQUITY) || names.includes(TEARSHEET) || names.includes("nautilus_receipt.json") || names.includes(MARKET_BARS_MANIFEST) || hasReplaySignals(names) ||
-    Boolean(report && (report.return_segments || report.turnover || Object.keys(executionLedgerFiles(names)).length));
-}
-
-function reportOf(result: unknown): NativeReport | undefined {
-  if (!result || typeof result !== "object" || !("reports" in result)) return undefined;
-  const report = result.reports;
-  if (!report || typeof report !== "object" || !("engine" in report) || report.engine !== "nautilus_trader") return undefined;
-  return report as NativeReport;
-}
 
 function ReportTable<T extends object>({ rows, columns, rowKey }: {
   rows: T[]; columns: TableProps<T>["columns"]; rowKey: TableProps<T>["rowKey"];
@@ -60,16 +30,13 @@ export function NautilusJobResults({ job, result, files, download }: {
   job: JobReference; result: unknown; files: string[]; download: (name: string) => void;
 }): React.ReactElement {
   const { t, i18n } = useTranslation();
-  const report = reportOf(result);
+  const report = nativeReportOf(result);
   const segments = SEGMENTS.flatMap(segment => {
     const row = report?.return_segments?.[segment];
     return row ? [{ ...row, segment }] : [];
   });
   const accounts = Array.isArray(report?.turnover?.accounts) ? report.turnover.accounts : [];
-  const retainedFiles = files.flatMap(name => {
-    const label = FILE_LABELS[name.replace(/\.gz$/, "")];
-    return typeof label === "string" ? [{ name, label }] : [];
-  });
+  const retainedFiles = nativeReportDownloads(files);
   const percent = new Intl.NumberFormat(i18n.language, { style: "percent", maximumFractionDigits: 2 });
   const decimal = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
   const format = (value: unknown, formatter: Intl.NumberFormat) => (
