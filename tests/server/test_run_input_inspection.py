@@ -4,14 +4,16 @@ import hashlib
 
 from flask import Flask
 
-from server.modules.single_factor_test import sft_bp
-from server.modules.single_factor_test import run_input_routes
+from server.modules.research import research_bp
+from tests.server.research_auth_support import bind_verified_research_identity
+from server.modules.research import run_input_routes
 
 
 def _app() -> Flask:
     app = Flask(__name__)
     app.secret_key = "run-input-inspection"
-    app.register_blueprint(sft_bp)
+    bind_verified_research_identity(app)
+    app.register_blueprint(research_bp)
     return app
 
 

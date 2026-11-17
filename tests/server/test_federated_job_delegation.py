@@ -151,7 +151,7 @@ def test_federated_run_flask_adapter_preserves_only_verified_identity(monkeypatc
     from flask import g, jsonify
     from server.identity.request_context import bind_verified_identity, identity_request
     from server.manager.services.test_authoring import TestAuthoringService
-    from server.modules.single_factor_test import research_jobs
+    from server.modules.research import research_jobs
 
     identity = {"username": "target-name", "keycloak_issuer": "https://target/realms/t",
                 "keycloak_subject": "subject"}
@@ -177,7 +177,7 @@ def test_federated_run_flask_adapter_preserves_only_verified_identity(monkeypatc
 
 def test_federated_frozen_context_keeps_source_owner_for_validation(monkeypatch):
     from flask import Flask, g
-    from server.modules.single_factor_test import research_jobs
+    from server.modules.research import research_jobs
 
     captured = []
     monkeypatch.setattr(research_jobs, "load_manager_run_context", lambda value, *, owner:
@@ -194,7 +194,7 @@ def test_federated_frozen_context_keeps_source_owner_for_validation(monkeypatch)
 def test_federated_node_access_uses_target_account_without_rewriting_source_context(monkeypatch):
     from flask import Flask, g
     from server.modules.nautilus_workbench import execution_nodes
-    from server.modules.single_factor_test import research_jobs
+    from server.modules.research import research_jobs
 
     run_spec = {"owner": "source-name", "nested": {"owner": "source-name"}}
     prepared = {"owner": "source-name", "run_spec": run_spec,

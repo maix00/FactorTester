@@ -27,7 +27,7 @@ def test_node_job_cancel_uses_shared_job_repository(monkeypatch):
     # Cancellation must not import the read-only Job HTTP projection.
     monkeypatch.setitem(
         sys.modules,
-        "server.modules.single_factor_test.job_api.read_routes",
+        "server.modules.research.job_api.read_routes",
         None,
     )
 
@@ -82,7 +82,7 @@ def test_node_job_approval_reuses_owner_scoped_post_handler(monkeypatch):
 
     monkeypatch.setattr("server.jobs.repository.sqlite.JobRepository", FakeRepository)
     monkeypatch.setattr(
-        "server.modules.single_factor_test.job_api.write_routes.approve_test_job", approve,
+        "server.modules.research.job_api.write_routes.approve_test_job", approve,
     )
     seen = []
     monkeypatch.setattr("server.manager.http.job_proxy_routes.json_response",

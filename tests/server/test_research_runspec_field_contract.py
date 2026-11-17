@@ -4,7 +4,7 @@ from flask import Flask
 import pytest
 
 import settings as Settings
-from server.modules.single_factor_test import research_jobs, sft_bp
+from server.modules.research import research_jobs, research_bp
 import server.modules.products.product_path_selection  # noqa: F401 - product resolver
 from server.modules.shared.factor_preview_latex import RESOLVED_MATH_EXPR_VERSION
 from server.services import factor_registry
@@ -57,7 +57,7 @@ class {family}(FactorFamily):
     )
     app = Flask(__name__)
     app.secret_key = "test"
-    app.register_blueprint(sft_bp)
+    app.register_blueprint(research_bp)
     test_client = app.test_client()
     with test_client.session_transaction() as session:
         session["username"] = "alice"

@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from flask import jsonify
 
-from server.modules.single_factor_test import sft_bp
+from server.modules.research import research_bp
 from server.services import direct_trial_plan_registry
 from server.services.session_runtime import require_user
 
 
-@sft_bp.post("/api/trial-plans/direct")
+@research_bp.post("/api/trial-plans/direct")
 def create_direct_trial_plan():
     require_user()
     return jsonify({
@@ -21,7 +21,7 @@ def create_direct_trial_plan():
     }), 410
 
 
-@sft_bp.get("/api/trial-plans/direct/<trial_plan_hash>")
+@research_bp.get("/api/trial-plans/direct/<trial_plan_hash>")
 def get_direct_trial_plan(trial_plan_hash: str):
     value = direct_trial_plan_registry.load(
         owner=require_user(),

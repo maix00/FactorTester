@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from flask import Flask
 
 from server.modules.nautilus_workbench import nautilus_workbench_bp
-from server.modules.single_factor_test.research_jobs import (
+from server.modules.research.research_jobs import (
     _RunRequestError,
     _reject_unavailable_nautilus_run,
 )

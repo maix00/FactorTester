@@ -24,8 +24,8 @@ from server.jobs.report_outputs import (
 )
 from server.jobs.repository import JobRepository
 from server.jobs.states import TERMINAL_STATUSES, JobStatus
-from server.modules.single_factor_test import sft_bp
-from server.modules.single_factor_test.job_api.support import (
+from server.modules.research import research_bp
+from server.modules.research.job_api.support import (
     job_evidence,
     job_owner_for_gateway,
     job_research_binding,
@@ -406,7 +406,7 @@ def _task_detail(
     }
 
 
-@sft_bp.get("/api/jobs")
+@research_bp.get("/api/jobs")
 def list_test_jobs():
     try:
         statuses = _statuses()
@@ -623,7 +623,7 @@ def list_test_jobs():
     })
 
 
-@sft_bp.get("/api/jobs/<job_id>")
+@research_bp.get("/api/jobs/<job_id>")
 def get_test_job(job_id: str):
     detail, error = require_job_detail(job_id)
     if error:
@@ -727,7 +727,7 @@ def _can_read_report(actor: str, document: dict, report_ref: str) -> bool | None
     return _keycloak_resource_decision(document, "read")
 
 
-@sft_bp.post("/api/objects")
+@research_bp.post("/api/objects")
 def put_versioned_object():
     actor = require_user()
     import os
@@ -778,7 +778,7 @@ def put_versioned_object():
     return jsonify({"success": True, "ref": ref, "owner": actor})
 
 
-@sft_bp.get("/api/objects/<path:object_ref>")
+@research_bp.get("/api/objects/<path:object_ref>")
 def get_versioned_object(object_ref: str):
     actor = require_user()
     import os
@@ -799,7 +799,7 @@ def get_versioned_object(object_ref: str):
     return jsonify({"success": True, "document": document})
 
 
-@sft_bp.get("/api/reports/<report_ref>/conflicts")
+@research_bp.get("/api/reports/<report_ref>/conflicts")
 def get_report_conflicts(report_ref: str):
     actor = require_user()
     import os
@@ -819,7 +819,7 @@ def get_report_conflicts(report_ref: str):
     return jsonify({"success": True, "conflicts": store.conflicts(report_ref)})
 
 
-@sft_bp.post("/api/reports/<report_ref>/conflicts/resolve")
+@research_bp.post("/api/reports/<report_ref>/conflicts/resolve")
 def resolve_report_conflicts(report_ref: str):
     actor = require_user()
     import os
@@ -856,8 +856,8 @@ def resolve_report_conflicts(report_ref: str):
     return jsonify({"success": True, "conflicts": remaining})
 
 
-@sft_bp.get("/api/job-test-reports/<report_ref>/attachments")
-@sft_bp.get("/api/reports/<report_ref>/attachments")
+@research_bp.get("/api/job-test-reports/<report_ref>/attachments")
+@research_bp.get("/api/reports/<report_ref>/attachments")
 def list_report_attachments(report_ref: str):
     actor = require_user()
     import os
@@ -882,8 +882,8 @@ def list_report_attachments(report_ref: str):
     ]})
 
 
-@sft_bp.get("/api/job-test-reports/<report_ref>/attachments/<path:name>")
-@sft_bp.get("/api/reports/<report_ref>/attachments/<path:name>")
+@research_bp.get("/api/job-test-reports/<report_ref>/attachments/<path:name>")
+@research_bp.get("/api/reports/<report_ref>/attachments/<path:name>")
 def get_report_attachment(report_ref: str, name: str):
     """Stream one content-addressed CouchDB report attachment."""
     actor = require_user()
@@ -914,7 +914,7 @@ def get_report_attachment(report_ref: str, name: str):
     return Response(data, mimetype=mime, headers={"Content-Disposition": f'inline; filename="{name}"'})
 
 
-@sft_bp.post("/api/research-reports/<publication_id>/operations")
+@research_bp.post("/api/research-reports/<publication_id>/operations")
 def apply_research_report_operation(publication_id: str):
     actor = require_user()
     import os
@@ -1020,7 +1020,7 @@ def apply_research_report_operation(publication_id: str):
                     "components": result["chapter"].get("components") or []})
 
 
-@sft_bp.get("/api/research-reports/<publication_id>/conflicts")
+@research_bp.get("/api/research-reports/<publication_id>/conflicts")
 def get_research_report_conflicts(publication_id: str):
     actor = require_user()
     import os
@@ -1043,7 +1043,7 @@ def get_research_report_conflicts(publication_id: str):
     return jsonify({"success": True, "conflicts": store.conflicts(document_id(publication_id))})
 
 
-@sft_bp.post("/api/research-reports/<publication_id>/conflicts/resolve")
+@research_bp.post("/api/research-reports/<publication_id>/conflicts/resolve")
 def resolve_research_report_conflicts(publication_id: str):
     actor = require_user()
     import os
@@ -1079,7 +1079,7 @@ def resolve_research_report_conflicts(publication_id: str):
     return jsonify({"success": True, "conflicts": remaining})
 
 
-@sft_bp.get("/api/research-reports/<publication_id>/chapters/<chapter_id>")
+@research_bp.get("/api/research-reports/<publication_id>/chapters/<chapter_id>")
 def get_research_report_chapter(publication_id: str, chapter_id: str):
     actor = require_user()
     import os
@@ -1107,7 +1107,7 @@ def get_research_report_chapter(publication_id: str, chapter_id: str):
     return jsonify({"success": True, "chapter": _json.loads(store.get_attachment(document["_id"], name))})
 
 
-@sft_bp.get("/api/strategy-families")
+@research_bp.get("/api/strategy-families")
 def get_public_strategy_families():
     require_user()
     from server.services.strategy_family_catalog import (
@@ -1118,7 +1118,7 @@ def get_public_strategy_families():
                     "families": list_public_strategy_families()})
 
 
-@sft_bp.get("/api/research-reports/<publication_id>/agent")
+@research_bp.get("/api/research-reports/<publication_id>/agent")
 def get_research_report_agent(publication_id: str):
     actor = require_user()
     import os
@@ -1145,7 +1145,7 @@ def get_research_report_agent(publication_id: str):
     return jsonify({"success": True, "manifest": agent_manifest(document, index_value), "markdown": agent_markdown(store, document, index_value)})
 
 
-@sft_bp.get("/api/research-reports/<publication_id>/agent.md")
+@research_bp.get("/api/research-reports/<publication_id>/agent.md")
 def get_research_report_agent_markdown(publication_id: str):
     actor = require_user()
     import os
@@ -1172,7 +1172,7 @@ def get_research_report_agent_markdown(publication_id: str):
     return Response(agent_markdown(store, document, index_value), mimetype="text/markdown")
 
 
-@sft_bp.get("/api/research-reports/<publication_id>/projection")
+@research_bp.get("/api/research-reports/<publication_id>/projection")
 def get_research_report_projection(publication_id: str):
     actor = require_user()
     import os
@@ -1194,7 +1194,7 @@ def get_research_report_projection(publication_id: str):
     return jsonify({"success": True, "projection": value})
 
 
-@sft_bp.get("/api/research-reports/<publication_id>/attachments")
+@research_bp.get("/api/research-reports/<publication_id>/attachments")
 def list_research_report_attachments(publication_id: str):
     actor = require_user()
     import os
@@ -1218,7 +1218,7 @@ def list_research_report_attachments(publication_id: str):
     ]})
 
 
-@sft_bp.get("/api/research-reports/<publication_id>/attachments/<path:name>")
+@research_bp.get("/api/research-reports/<publication_id>/attachments/<path:name>")
 def get_research_report_attachment(publication_id: str, name: str):
     actor = require_user()
     import os
@@ -1248,7 +1248,7 @@ def get_research_report_attachment(publication_id: str, name: str):
     return response
 
 
-@sft_bp.get("/api/research-reports/<publication_id>")
+@research_bp.get("/api/research-reports/<publication_id>")
 def get_research_report_document(publication_id: str):
     actor = require_user()
     import os
@@ -1270,8 +1270,8 @@ def get_research_report_document(publication_id: str):
                     "access": {"can_write": _keycloak_resource_decision(document, "write")}})
 
 
-@sft_bp.get("/api/job-test-reports/<path:report_ref>")
-@sft_bp.get("/api/reports/<path:report_ref>")
+@research_bp.get("/api/job-test-reports/<path:report_ref>")
+@research_bp.get("/api/reports/<path:report_ref>")
 def get_report_document(report_ref: str):
     """Read one CouchDB report document, scoped to its owner."""
     actor = require_user()
@@ -1296,7 +1296,7 @@ def get_report_document(report_ref: str):
     return jsonify({"success": True, "document": document})
 
 
-@sft_bp.get("/api/dispatch/status")
+@research_bp.get("/api/dispatch/status")
 def dispatch_status():
     """Read-only dispatch/worker projection for the operations panel."""
     require_user()
@@ -1323,7 +1323,7 @@ def dispatch_status():
     })
 
 
-@sft_bp.get("/api/jobs/<job_id>/stream")
+@research_bp.get("/api/jobs/<job_id>/stream")
 def stream_test_job(job_id: str):
     """Stream the durable Job progress projection.
 
@@ -1378,7 +1378,7 @@ def stream_test_job(job_id: str):
     )
 
 
-@sft_bp.get("/api/jobs/<job_id>/result")
+@research_bp.get("/api/jobs/<job_id>/result")
 def get_test_job_result(job_id: str):
     detail, error = require_job_detail(job_id)
     if error:
@@ -1432,7 +1432,7 @@ def get_test_job_result(job_id: str):
     }), 202
 
 
-@sft_bp.get("/api/jobs/storage")
+@research_bp.get("/api/jobs/storage")
 def get_job_storage():
     owner = job_owner_for_gateway()
     if not owner:
@@ -1472,7 +1472,7 @@ def get_job_storage():
     })
 
 
-@sft_bp.get("/api/jobs/<job_id>/artifacts")
+@research_bp.get("/api/jobs/<job_id>/artifacts")
 def list_test_job_artifacts(job_id: str):
     job, error = require_job(job_id)
     if error:

@@ -12,7 +12,7 @@ from flask import jsonify
 
 from server.services.http_auth import login_required
 
-from . import sft_bp
+from . import research_bp
 
 # 这些数据源 Category 应用到的产品路径（中国期货品种 + 合约）。
 _CN_FUTURES_PRODUCT_PATHS = ["CNFutures", "CNFuturesContract"]
@@ -61,7 +61,7 @@ def list_data_source_categories() -> list[dict[str, Any]]:
     return out
 
 
-@sft_bp.route(
+@research_bp.route(
     "/api/internal/product-library/data-source-categories", methods=["GET"],
 )
 @login_required

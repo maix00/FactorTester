@@ -3,8 +3,8 @@ from __future__ import annotations
 from flask import Flask
 
 import settings as Settings
-from server.modules.single_factor_test import sft_bp
-from server.modules.single_factor_test import research_evidence_routes as _legacy_routes  # noqa: F401
+from server.modules.research import research_bp
+from server.modules.research import research_evidence_routes as _legacy_routes  # noqa: F401
 from tests.server.test_server_admission import ORG, SERVER, auth
 
 
@@ -19,7 +19,7 @@ def _client(monkeypatch, auth):
                         verified if token == "verified-test-token" else None)
     app = Flask(__name__)
     app.secret_key = "test-secret"
-    app.register_blueprint(sft_bp)
+    app.register_blueprint(research_bp)
     client = app.test_client()
     client.environ_base["HTTP_AUTHORIZATION"] = "Bearer verified-test-token"
     with client.session_transaction() as session:

@@ -12,7 +12,7 @@ import settings as Settings
 from server.jobs.models import JobRecord, SchedulingEntitlement
 from server.jobs.repository import JobRepository
 from server.jobs.states import JobStatus
-from server.modules.single_factor_test import research_jobs, sft_bp
+from server.modules.research import research_jobs, research_bp
 from server.services import (
     factor_registry,
     research_configuration_snapshots,
@@ -218,7 +218,7 @@ class {family}(FactorFamily):
     )
     app = Flask(__name__)
     app.secret_key = "test"
-    app.register_blueprint(sft_bp)
+    app.register_blueprint(research_bp)
     @app.before_request
     def _verified_keycloak_fixture():
         name = request.cookies.get("tr-test-principal", "alice")
@@ -1829,7 +1829,7 @@ def test_submission_snapshots_server_side_scheduling_entitlement(client, monkeyp
     workspace = _create_workspace(client)
     _update(client, workspace, _payload(workspace))
     monkeypatch.setattr(
-        "server.modules.single_factor_test.research_jobs.entitlement_for_owner",
+        "server.modules.research.research_jobs.entitlement_for_owner",
         lambda owner: SchedulingEntitlement(
             priority_class="high", weight=2.0,
             reserved_capacity_class="research-admin", max_concurrency=2,

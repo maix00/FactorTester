@@ -13,8 +13,8 @@ from server.jobs.models import JobRecord
 from server.jobs.artifacts import cleanup_staging_files
 from server.jobs.repository import JobRepository
 from server.jobs.states import JobStatus
-from server.modules.single_factor_test import sft_bp
-from server.modules.single_factor_test.job_api.read_routes import _public_job_spec
+from server.modules.research import research_bp
+from server.modules.research.job_api.read_routes import _public_job_spec
 
 
 ISSUER = "https://identity.invalid/realms/traderesearch"
@@ -23,7 +23,7 @@ ISSUER = "https://identity.invalid/realms/traderesearch"
 def _artifact_test_client():
     app = Flask(__name__)
     app.secret_key = "test"
-    app.register_blueprint(sft_bp)
+    app.register_blueprint(research_bp)
 
     @app.before_request
     def bind_verified_session():

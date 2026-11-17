@@ -467,14 +467,14 @@ EXACT_PATH_TESTS = {
         "tests/server/test_backtest_retirement.py",
         "tests/server/test_research_job_lifecycle.py",
     ),
-    "server/modules/single_factor_test/job_api/write_routes.py": (
+    "server/modules/research/job_api/write_routes.py": (
         "tests/server/test_backtest_retirement.py",
         "tests/server/test_research_job_lifecycle.py",
     ),
-    "server/modules/single_factor_test/job_api/support.py": (
+    "server/modules/research/job_api/support.py": (
         "tests/server/test_backtest_retirement.py",
     ),
-    "server/modules/single_factor_test/job_api/__init__.py": (
+    "server/modules/research/job_api/__init__.py": (
         "tests/server/test_backtest_retirement.py",
     ),
     "server/modules/single_factor_test/backtest_job_support.py": (
@@ -483,10 +483,10 @@ EXACT_PATH_TESTS = {
     "server/modules/single_factor_test/backtest_job_reads.py": (
         "tests/server/test_backtest_retirement.py",
     ),
-    "server/modules/single_factor_test/job_api/read_routes.py": (
+    "server/modules/research/job_api/read_routes.py": (
         "tests/server/test_backtest_retirement.py",
     ),
-    "server/modules/single_factor_test/supplemental_routes.py": (
+    "server/modules/research/supplemental_routes.py": (
         "tests/server/test_backtest_retirement.py",
     ),
     "server/modules/single_factor_test/group.py": (
@@ -504,7 +504,7 @@ EXACT_PATH_TESTS = {
         "tests/server/test_factor_evaluation_frozen_input.py",
         "tests/server/test_job_runner_import_boundary.py",
     ),
-    "server/modules/single_factor_test/research_jobs.py": (
+    "server/modules/research/research_jobs.py": (
         "tests/server/test_research_job_lifecycle.py",
         "tests/server/test_research_run_sample_use.py",
     ),
@@ -1561,7 +1561,7 @@ EXACT_PATH_TESTS["tools/factors/PrecomputedFactorArtifact.py"] = (
     "tests/factors/test_precomputed_factor_artifact.py",
     "tests/factors/test_factor_evaluation_batch.py",
 )
-EXACT_PATH_TESTS["server/modules/single_factor_test/research_jobs.py"] = (
+EXACT_PATH_TESTS["server/modules/research/research_jobs.py"] = (
     "tests/server/test_research_job_lifecycle.py",
 )
 EXACT_PATH_TESTS["server/jobs/factor_analysis/evaluation.py"] = (

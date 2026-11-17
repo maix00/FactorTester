@@ -26,13 +26,13 @@ from server.jobs.run_input_dependencies import dependency_input_bytes
 from server.jobs.models import JobRecord
 from server.jobs.ports import detect_port
 from server.jobs.states import JobStatus, TERMINAL_STATUSES
-from server.modules.single_factor_test import sft_bp
-from server.modules.single_factor_test.job_api.support import (
+from server.modules.research import research_bp
+from server.modules.research.job_api.support import (
     job_urls,
     repository,
     require_job,
 )
-from server.modules.single_factor_test.research_jobs import (
+from server.modules.research.research_jobs import (
     _deployment_id,
 )
 from server.services.nautilus_bridge.job_executor import nautilus_backtest_plan_kind
@@ -80,7 +80,7 @@ def _remove_retained_files(root: Path, rows: list[dict]) -> dict[str, int]:
     }
 
 
-@sft_bp.delete("/api/jobs")
+@research_bp.delete("/api/jobs")
 def delete_terminal_test_job_history():
     owner = require_user()
     workspace_id = str(request.args.get("workspace_id") or "").strip()
@@ -112,7 +112,7 @@ def delete_terminal_test_job_history():
     })
 
 
-@sft_bp.delete("/api/jobs/artifacts")
+@research_bp.delete("/api/jobs/artifacts")
 def delete_user_test_job_artifacts():
     owner = require_user()
     cleanup = str(request.args.get("cleanup") or "").strip()
@@ -177,7 +177,7 @@ def delete_user_test_job_artifacts():
     })
 
 
-@sft_bp.delete("/api/jobs/<job_id>/artifacts")
+@research_bp.delete("/api/jobs/<job_id>/artifacts")
 def delete_test_job_artifacts(job_id: str):
     job, error = require_job(job_id)
     if error:
@@ -197,7 +197,7 @@ def delete_test_job_artifacts(job_id: str):
     return jsonify({"success": True, "job_id": job_id, "deleted_files": deleted})
 
 
-@sft_bp.route(
+@research_bp.route(
     "/api/jobs/<job_id>/artifacts/<artifact_name>",
     methods=["GET", "DELETE"],
 )
@@ -239,7 +239,7 @@ def delete_test_job_artifact(job_id: str, artifact_name: str):
     })
 
 
-@sft_bp.post("/api/jobs/<job_id>/cancel")
+@research_bp.post("/api/jobs/<job_id>/cancel")
 def cancel_test_job(job_id: str):
     try:
         job = repository().request_cancel(
@@ -250,7 +250,7 @@ def cancel_test_job(job_id: str):
     return jsonify({"success": True, "job_id": job_id, "status": job.status.value})
 
 
-@sft_bp.post("/api/jobs/<job_id>/approve")
+@research_bp.post("/api/jobs/<job_id>/approve")
 def approve_test_job(job_id: str):
     try:
         owner = require_user()
@@ -273,7 +273,7 @@ def approve_test_job(job_id: str):
     })
 
 
-@sft_bp.post("/api/jobs/<job_id>/pin")
+@research_bp.post("/api/jobs/<job_id>/pin")
 def pin_test_job(job_id: str):
     try:
         job = repository().pin(job_id, owner=require_user())
@@ -284,13 +284,13 @@ def pin_test_job(job_id: str):
     return jsonify({"success": True, **job.summary(pinned=True)})
 
 
-@sft_bp.delete("/api/jobs/pin")
+@research_bp.delete("/api/jobs/pin")
 def unpin_test_job():
     repository().unpin(owner=require_user())
     return jsonify({"success": True})
 
 
-@sft_bp.post("/api/jobs/<job_id>/retry")
+@research_bp.post("/api/jobs/<job_id>/retry")
 def retry_test_job(job_id: str):
     old, error = require_job(job_id)
     if error:

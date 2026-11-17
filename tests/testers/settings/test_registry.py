@@ -5,7 +5,7 @@ import pytest
 from flask import Flask
 
 from server.manager.http.page_assistance_routes import validate_document
-from server.modules.single_factor_test import sft_bp
+from server.modules.research import research_bp
 from tools.testers.settings import analysis_settings_registry
 from tests.testers.settings.application_registry import (
     group_test_application,
@@ -15,7 +15,7 @@ from tests.testers.settings.application_registry import (
 
 def test_retired_single_factor_html_entry_is_not_registered() -> None:
     app = Flask(__name__)
-    app.register_blueprint(sft_bp)
+    app.register_blueprint(research_bp)
 
     response = app.test_client().get("/single_factor_test")
 

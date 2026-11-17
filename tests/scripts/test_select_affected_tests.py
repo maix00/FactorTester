@@ -611,7 +611,7 @@ def test_nautilus_execution_bridge_selects_only_its_focused_tests():
         "server/services/nautilus_bridge/venues.py",
         "server/services/research_run_identity.py",
         "server/services/research_runs.py",
-        "server/modules/single_factor_test/research_jobs.py",
+        "server/modules/research/research_jobs.py",
         "server/modules/single_factor_test/backtest_jobs.py",
         "server/jobs/dispatch/research_runners.py",
         "server/jobs/planning/research_execution.py",
@@ -676,8 +676,8 @@ def test_unwired_backtest_artifact_projector_selects_retirement_test():
 def test_research_job_support_rename_selects_job_api_tests():
     mode, targets = selector.select({
         "server/modules/single_factor_test/backtest_job_support.py",
-        "server/modules/single_factor_test/job_api/support.py",
-        "server/modules/single_factor_test/job_api/__init__.py",
+        "server/modules/research/job_api/support.py",
+        "server/modules/research/job_api/__init__.py",
     })
 
     assert mode == "SCOPED"
@@ -689,8 +689,8 @@ def test_research_job_support_rename_selects_job_api_tests():
 def test_research_job_route_support_moves_select_retirement_guard():
     mode, targets = selector.select({
         "server/modules/single_factor_test/backtest_job_reads.py",
-        "server/modules/single_factor_test/job_api/read_routes.py",
-        "server/modules/single_factor_test/supplemental_routes.py",
+        "server/modules/research/job_api/read_routes.py",
+        "server/modules/research/supplemental_routes.py",
     })
 
     assert mode == "SCOPED"
@@ -700,7 +700,7 @@ def test_research_job_route_support_moves_select_retirement_guard():
 def test_research_job_write_routes_move_select_lifecycle_and_retirement():
     mode, targets = selector.select({
         "server/modules/single_factor_test/backtest_jobs.py",
-        "server/modules/single_factor_test/job_api/write_routes.py",
+        "server/modules/research/job_api/write_routes.py",
     })
 
     assert mode == "SCOPED"
@@ -873,7 +873,7 @@ def test_factor_batch_and_parameter_resolution_select_direct_consumers():
 
 
 def test_research_job_route_run_window_uses_the_shared_evaluation_contract():
-    assert selector.select({"server/modules/single_factor_test/research_jobs.py"}) == (
+    assert selector.select({"server/modules/research/research_jobs.py"}) == (
         "SCOPED", ["tests/server/test_research_job_lifecycle.py"],
     )
 

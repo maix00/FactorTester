@@ -10,9 +10,9 @@ from flask import jsonify, request, session
 from server.jobs.artifacts import artifact_root
 from server.jobs.states import JobStatus
 from server.jobs.supplemental import SupplementalRequest, request_supplemental
-from server.modules.single_factor_test import sft_bp
-from server.modules.single_factor_test.job_api.support import repository
-from server.modules.single_factor_test.research_jobs import (
+from server.modules.research import research_bp
+from server.modules.research.job_api.support import repository
+from server.modules.research.research_jobs import (
     _deployment_id,
 )
 from server.services.session_runtime import require_user
@@ -113,7 +113,7 @@ def _analysis_parent(parent_job_id: str):
     return parent, None
 
 
-@sft_bp.get("/api/jobs/<parent_job_id>/custom-analyses")
+@research_bp.get("/api/jobs/<parent_job_id>/custom-analyses")
 def list_job_custom_analyses(parent_job_id: str):
     parent, error = _parent(parent_job_id)
     if error:
@@ -132,7 +132,7 @@ def list_job_custom_analyses(parent_job_id: str):
     })
 
 
-@sft_bp.post("/api/jobs/<parent_job_id>/custom-analyses")
+@research_bp.post("/api/jobs/<parent_job_id>/custom-analyses")
 def create_job_custom_analysis(parent_job_id: str):
     parent, error = _analysis_parent(parent_job_id)
     if error:
@@ -153,7 +153,7 @@ def create_job_custom_analysis(parent_job_id: str):
     return jsonify({"success": True, "analysis": value}), 201
 
 
-@sft_bp.patch("/api/jobs/<parent_job_id>/custom-analyses/<tab_id>")
+@research_bp.patch("/api/jobs/<parent_job_id>/custom-analyses/<tab_id>")
 def update_job_custom_analysis(parent_job_id: str, tab_id: str):
     parent, error = _analysis_parent(parent_job_id)
     if error:
@@ -179,7 +179,7 @@ def update_job_custom_analysis(parent_job_id: str, tab_id: str):
     return jsonify({"success": True, "analysis": value})
 
 
-@sft_bp.delete("/api/jobs/<parent_job_id>/custom-analyses/<tab_id>")
+@research_bp.delete("/api/jobs/<parent_job_id>/custom-analyses/<tab_id>")
 def delete_job_custom_analysis(parent_job_id: str, tab_id: str):
     parent, error = _analysis_parent(parent_job_id)
     if error:
@@ -227,7 +227,7 @@ def _status_filter() -> set[JobStatus] | None:
         raise ValueError("unsupported supplemental job status") from exc
 
 
-@sft_bp.post("/api/jobs/<parent_job_id>/supplementals")
+@research_bp.post("/api/jobs/<parent_job_id>/supplementals")
 def create_job_supplemental(parent_job_id: str):
     parent, error = _parent(parent_job_id, mutate=True)
     if error:
@@ -265,7 +265,7 @@ def create_job_supplemental(parent_job_id: str):
     }), 201 if result["created"] else 202
 
 
-@sft_bp.get("/api/jobs/<parent_job_id>/supplementals")
+@research_bp.get("/api/jobs/<parent_job_id>/supplementals")
 def list_job_supplementals(parent_job_id: str):
     parent, error = _parent(parent_job_id)
     if error:
@@ -293,7 +293,7 @@ def list_job_supplementals(parent_job_id: str):
     })
 
 
-@sft_bp.get("/api/jobs/<parent_job_id>/supplementals/<supplemental_job_id>")
+@research_bp.get("/api/jobs/<parent_job_id>/supplementals/<supplemental_job_id>")
 def get_job_supplemental(parent_job_id: str, supplemental_job_id: str):
     parent, error = _parent(parent_job_id)
     if error:

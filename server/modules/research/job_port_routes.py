@@ -5,7 +5,7 @@ from __future__ import annotations
 from flask import jsonify, request
 
 from server.jobs.ports import detect_port
-from server.modules.single_factor_test import sft_bp
+from server.modules.research import research_bp
 from server.services.manager_control import manager_snapshot
 from server.services.session_runtime import require_user
 
@@ -18,7 +18,7 @@ def _valid_port(value: object) -> int:
     return port if 1 <= port <= 65535 else 0
 
 
-@sft_bp.get("/api/jobs/ports")
+@research_bp.get("/api/jobs/ports")
 def list_job_ports():
     """Return only listener ports visible to the authenticated user.
 

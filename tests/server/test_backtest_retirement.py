@@ -11,7 +11,7 @@ def test_python_backtest_framework_and_unwired_projector_are_retired() -> None:
     assert find_spec("tools.testers.backtest") is None
     assert find_spec("server.services.backtest_runs") is None
     assert find_spec(
-        "server.modules.single_factor_test.backtest_research_artifacts"
+        "server.modules.research.backtest_research_artifacts"
     ) is None
     assert not (ROOT / "tools" / "testers" / "backtest").exists()
     assert not (ROOT / "tests" / "backtest").exists()
@@ -25,7 +25,7 @@ def test_historical_strategy_analysis_has_no_executable_module() -> None:
     for name in (
         "server.jobs.report_outputs.strategy_analysis",
         "server.jobs.supplemental.backtest_strategy_analysis",
-        "server.modules.single_factor_test.group",
+        "server.modules.research.group",
         "tools.factors.tester_calc",
     ):
         spec = find_spec(name)
@@ -44,6 +44,8 @@ def test_old_factor_operator_package_and_manager_frontend_are_retired() -> None:
     assert find_spec("tools.factors.expr") is None
     assert find_spec("tools.factors.operators") is None
     assert not (ROOT / "server" / "manager" / "web").exists()
+    retired = find_spec("server.modules.single_factor_test")
+    assert retired is None or retired.loader is None
 
 
 def test_alpha_factor_evaluation_state_has_no_flat_legacy_import_paths() -> None:
@@ -95,24 +97,24 @@ def test_shared_catalog_inputs_have_no_flat_legacy_import_path() -> None:
 
 def test_research_job_routes_have_no_backtest_named_import_paths() -> None:
     for legacy_path in (
-        "server.modules.single_factor_test.backtest_job_support",
-        "server.modules.single_factor_test.backtest_job_reads",
-        "server.modules.single_factor_test.backtest_jobs",
+        "server.modules.research.backtest_job_support",
+        "server.modules.research.backtest_job_reads",
+        "server.modules.research.backtest_jobs",
     ):
         assert find_spec(legacy_path) is None
     for job_api_path in (
-        "server.modules.single_factor_test.job_api.support",
-        "server.modules.single_factor_test.job_api.read_routes",
-        "server.modules.single_factor_test.job_api.write_routes",
+        "server.modules.research.job_api.support",
+        "server.modules.research.job_api.read_routes",
+        "server.modules.research.job_api.write_routes",
     ):
         assert find_spec(job_api_path) is not None
 
     from flask import Flask
 
-    from server.modules.single_factor_test import sft_bp
+    from server.modules.research import research_bp
 
     app = Flask(__name__)
-    app.register_blueprint(sft_bp)
+    app.register_blueprint(research_bp)
     registered_paths = {rule.rule for rule in app.url_map.iter_rules()}
     assert {
         "/api/jobs",
@@ -140,7 +142,7 @@ def test_unreferenced_legacy_backtest_frontend_fixtures_are_retired() -> None:
 
 def test_python_backtest_factor_series_reevaluator_is_retired() -> None:
     for module in ("evaluation", "evaluation_support", "factor_type_analysis", "signal_schedule_diagnostics"):
-        assert find_spec(f"server.modules.single_factor_test.{module}") is None
+        assert find_spec(f"server.modules.research.{module}") is None
         assert find_spec(f"server.jobs.factor_analysis.{module}") is not None
 
     from server.jobs.factor_analysis import evaluation
@@ -152,7 +154,7 @@ def test_python_backtest_factor_series_reevaluator_is_retired() -> None:
 def test_ic_worker_and_result_projection_have_no_old_blueprint_imports() -> None:
     for name in ("ic", "ic_params", "ic_diagnostics", "ic_response", "ic_rolling",
                  "ic_rolling_fast", "ic_rolling_params"):
-        assert find_spec(f"server.modules.single_factor_test.{name}") is None
+        assert find_spec(f"server.modules.research.{name}") is None
 
     from server.jobs.ic_analysis.execution import execute_ic_run_spec
     from server.jobs.ic_analysis.response import build_ic_response

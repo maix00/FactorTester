@@ -3,11 +3,12 @@ from __future__ import annotations
 import json
 import time
 
-from flask import Flask, session
+from flask import Flask
 import settings as Settings
 from tools.data.sqlite.db import connect_sqlite
 
-from server.modules.single_factor_test import sft_bp
+from server.modules.research import research_bp
+from tests.server.research_auth_support import bind_verified_research_identity
 from server.services import direct_trial_plan_registry, research_runs
 from tests.server.trial_plan_fixtures import trial_plan
 
@@ -40,12 +41,12 @@ def test_direct_trial_plan_write_is_retired_and_historical_binding_is_readable(
     app = Flask(__name__)
     app.secret_key = "direct-trial-test"
 
-    @app.before_request
-    def _authenticate() -> None:
+    bind_verified_research_identity(app)
+    app.register_blueprint(research_bp)
+    client = app.test_client()
+    with client.session_transaction() as session:
         session["username"] = "owner-1"
-
-    app.register_blueprint(sft_bp)
-    response = app.test_client().post("/api/trial-plans/direct", json={
+    response = client.post("/api/trial-plans/direct", json={
         "trial_plan": trial_plan(run_spec_hash),
         "run_spec_hash": run_spec_hash,
         "trial_role": "selection",
@@ -54,7 +55,7 @@ def test_direct_trial_plan_write_is_retired_and_historical_binding_is_readable(
 
     assert response.status_code == 410
     assert "sample_use" in response.get_json()["error"]
-    loaded = app.test_client().get(
+    loaded = client.get(
         "/api/trial-plans/direct/" + digest
     )
     assert loaded.status_code == 200
@@ -82,12 +83,12 @@ def test_run_spec_endpoint_returns_an_owned_immutable_run_spec(
     app = Flask(__name__)
     app.secret_key = "run-spec-test"
 
-    @app.before_request
-    def _authenticate() -> None:
+    bind_verified_research_identity(app)
+    app.register_blueprint(research_bp)
+    client = app.test_client()
+    with client.session_transaction() as session:
         session["username"] = "owner-1"
-
-    app.register_blueprint(sft_bp)
-    response = app.test_client().get(
+    response = client.get(
         "/api/run-specs/" + run["run_spec_hash"]
     )
 
@@ -118,12 +119,12 @@ def test_run_spec_endpoint_does_not_expose_another_users_run_spec(
     app = Flask(__name__)
     app.secret_key = "private-run-spec-test"
 
-    @app.before_request
-    def _authenticate() -> None:
+    bind_verified_research_identity(app)
+    app.register_blueprint(research_bp)
+    client = app.test_client()
+    with client.session_transaction() as session:
         session["username"] = "owner-1"
-
-    app.register_blueprint(sft_bp)
-    response = app.test_client().get(
+    response = client.get(
         "/api/run-specs/" + run["run_spec_hash"]
     )
 

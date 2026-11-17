@@ -1,21 +1,14 @@
-"""
-single_factor_test Blueprint package.
-Registers the IC/backtest service APIs onto a single Blueprint.
-
-The historical ``/single_factor_test`` HTML application was retired after the
-IC and backtest workbenches became first-class client modules.  The execution
-APIs remain here because both clients consume the same service contract.
-"""
+"""Research authoring and Job HTTP routes."""
 from urllib.parse import urlsplit
 
 from flask import Blueprint, request
 
-sft_bp = Blueprint('sft', __name__)
+research_bp = Blueprint("research", __name__)
 
 
-@sft_bp.after_request
+@research_bp.after_request
 def allow_same_host_job_reads(response):
-    """Allow the Job page to aggregate authenticated sibling FactorTester ports."""
+    """Allow the Job page to aggregate authenticated sibling execution ports."""
     if not request.path.startswith("/api/jobs"):
         return response
     origin = str(request.headers.get("Origin") or "")

@@ -2,7 +2,7 @@
 
 from flask import jsonify, request
 
-from server.modules.single_factor_test import sft_bp
+from server.modules.research import research_bp
 from server.services.research_evidence_registry import (
     admit_evidence,
     get_evidence,
@@ -27,7 +27,7 @@ from server.services.research_evidence_catalog import (
 from server.services.session_runtime import require_user
 
 
-@sft_bp.post("/api/research-evidence")
+@research_bp.post("/api/research-evidence")
 def create_research_evidence():
     require_user()
     return jsonify({
@@ -39,7 +39,7 @@ def create_research_evidence():
     }), 410
 
 
-@sft_bp.post("/api/research-evidence/sources")
+@research_bp.post("/api/research-evidence/sources")
 def create_research_evidence_source():
     data = request.get_json(silent=True) or {}
     try:
@@ -56,7 +56,7 @@ def create_research_evidence_source():
     return jsonify({"success": True, "source": value}), 201
 
 
-@sft_bp.post("/api/research-evidence/sources/job")
+@research_bp.post("/api/research-evidence/sources/job")
 def create_job_evidence_source():
     data = request.get_json(silent=True) or {}
     try:
@@ -68,7 +68,7 @@ def create_job_evidence_source():
     return jsonify({"success": True, "source": value}), 201
 
 
-@sft_bp.post("/api/research-evidence/sources/<path:source_ref>/fragments")
+@research_bp.post("/api/research-evidence/sources/<path:source_ref>/fragments")
 def create_research_evidence_fragment(source_ref: str):
     data = request.get_json(silent=True) or {}
     try:
@@ -87,7 +87,7 @@ def create_research_evidence_fragment(source_ref: str):
     return jsonify({"success": True, "fragment": value}), 201
 
 
-@sft_bp.get("/api/research-evidence/sources/<path:source_ref>/fragments")
+@research_bp.get("/api/research-evidence/sources/<path:source_ref>/fragments")
 def read_research_evidence_fragments(source_ref: str):
     try:
         value = list_source_fragments(
@@ -98,7 +98,7 @@ def read_research_evidence_fragments(source_ref: str):
     return jsonify({"success": True, "fragments": value})
 
 
-@sft_bp.post("/api/research-evidence/compositions")
+@research_bp.post("/api/research-evidence/compositions")
 def create_fragment_bound_research_evidence():
     data = request.get_json(silent=True) or {}
     try:
@@ -119,7 +119,7 @@ def create_fragment_bound_research_evidence():
     return jsonify({"success": True, "evidence": value}), 201
 
 
-@sft_bp.get("/api/research-evidence/facets")
+@research_bp.get("/api/research-evidence/facets")
 def read_research_evidence_facets():
     return jsonify({
         "success": True,
@@ -127,7 +127,7 @@ def read_research_evidence_facets():
     })
 
 
-@sft_bp.get("/api/research-evidence/search")
+@research_bp.get("/api/research-evidence/search")
 def search_research_evidence():
     try:
         value = search_evidence(
@@ -148,7 +148,7 @@ def search_research_evidence():
     return jsonify({"success": True, "result": value})
 
 
-@sft_bp.get("/api/research-evidence/tags")
+@research_bp.get("/api/research-evidence/tags")
 def read_research_evidence_tags():
     return jsonify({
         "success": True,
@@ -159,7 +159,7 @@ def read_research_evidence_tags():
     })
 
 
-@sft_bp.post("/api/research-evidence/tags/proposals")
+@research_bp.post("/api/research-evidence/tags/proposals")
 def propose_research_evidence_tag():
     data = request.get_json(silent=True) or {}
     try:
@@ -175,7 +175,7 @@ def propose_research_evidence_tag():
     return jsonify({"success": True, "proposal": value}), 201
 
 
-@sft_bp.post("/api/research-evidence/tags")
+@research_bp.post("/api/research-evidence/tags")
 def create_research_evidence_tag():
     data = request.get_json(silent=True) or {}
     try:
@@ -188,7 +188,7 @@ def create_research_evidence_tag():
     return jsonify({"success": True, "tag": value}), 201
 
 
-@sft_bp.patch("/api/research-evidence/tags/<path:tag_ref>")
+@research_bp.patch("/api/research-evidence/tags/<path:tag_ref>")
 def update_research_evidence_tag(tag_ref: str):
     data = request.get_json(silent=True) or {}
     try:
@@ -203,7 +203,7 @@ def update_research_evidence_tag(tag_ref: str):
     return jsonify({"success": True, "tag": value})
 
 
-@sft_bp.post("/api/research-evidence/tags/<path:tag_ref>/retire")
+@research_bp.post("/api/research-evidence/tags/<path:tag_ref>/retire")
 def retire_research_evidence_tag(tag_ref: str):
     try:
         value = retire_tag(owner=require_user(), tag_ref=tag_ref)
@@ -212,7 +212,7 @@ def retire_research_evidence_tag(tag_ref: str):
     return jsonify({"success": True, "tag": value})
 
 
-@sft_bp.post("/api/research-evidence/<path:evidence_ref>/tags")
+@research_bp.post("/api/research-evidence/<path:evidence_ref>/tags")
 def attach_research_evidence_tag(evidence_ref: str):
     data = request.get_json(silent=True) or {}
     try:
@@ -226,7 +226,7 @@ def attach_research_evidence_tag(evidence_ref: str):
     return jsonify({"success": True, "attachment": value}), 201
 
 
-@sft_bp.delete("/api/research-evidence/<path:evidence_ref>/tags/<path:tag_ref>")
+@research_bp.delete("/api/research-evidence/<path:evidence_ref>/tags/<path:tag_ref>")
 def detach_research_evidence_tag(evidence_ref: str, tag_ref: str):
     try:
         value = detach_tag(
@@ -237,7 +237,7 @@ def detach_research_evidence_tag(evidence_ref: str, tag_ref: str):
     return jsonify({"success": True, "attachment": value})
 
 
-@sft_bp.get("/api/research-evidence/<path:evidence_ref>")
+@research_bp.get("/api/research-evidence/<path:evidence_ref>")
 def read_research_evidence(evidence_ref: str):
     try:
         value = get_evidence(owner=require_user(), evidence_ref=evidence_ref)
@@ -246,7 +246,7 @@ def read_research_evidence(evidence_ref: str):
     return jsonify({"success": True, "evidence": value})
 
 
-@sft_bp.post("/api/research-evidence/<path:evidence_ref>/admissions")
+@research_bp.post("/api/research-evidence/<path:evidence_ref>/admissions")
 def admit_research_evidence(evidence_ref: str):
     data = request.get_json(silent=True) or {}
     try:
@@ -262,7 +262,7 @@ def admit_research_evidence(evidence_ref: str):
     return jsonify({"success": True, "admission": value}), 201
 
 
-@sft_bp.post("/api/research-evidence/<path:evidence_ref>/status")
+@research_bp.post("/api/research-evidence/<path:evidence_ref>/status")
 def change_research_evidence_status(evidence_ref: str):
     data = request.get_json(silent=True) or {}
     try:

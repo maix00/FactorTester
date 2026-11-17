@@ -11,7 +11,7 @@ import settings as Settings
 from server.jobs.models import JobRecord
 from server.jobs.repository import JobRepository
 from server.jobs.states import JobStatus
-from server.modules.single_factor_test import sft_bp
+from server.modules.research import research_bp
 
 
 def test_supplemental_adapters_are_owned_by_job_domain():
@@ -28,7 +28,7 @@ def test_supplemental_adapters_are_owned_by_job_domain():
         adapter("backtest_strategy_analysis")
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module(
-            "server.modules.single_factor_test.supplemental.backtest_strategy_analysis"
+            "server.modules.research.supplemental.backtest_strategy_analysis"
         )
 
 
@@ -42,7 +42,7 @@ def client(tmp_path, monkeypatch):
     _parent(JobRepository(), tmp_path / "artifacts")
     app = Flask(__name__)
     app.secret_key = "supplemental"
-    app.register_blueprint(sft_bp)
+    app.register_blueprint(research_bp)
 
     @app.before_request
     def bind_verified_session():

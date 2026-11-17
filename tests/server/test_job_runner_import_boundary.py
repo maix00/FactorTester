@@ -14,7 +14,7 @@ def test_job_dispatch_import_does_not_load_legacy_runner_path() -> None:
             (
                 "import sys; "
                 "from server.jobs.dispatch import research_runners; "
-                "assert 'server.modules.single_factor_test.process_runners' not in sys.modules"
+                "assert 'server.modules.research.process_runners' not in sys.modules"
             ),
         ],
         cwd=repository_root,

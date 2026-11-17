@@ -6,7 +6,7 @@ import pytest
 
 from server.jobs.ic_analysis import execution as ic
 from server.jobs.ic_analysis.params import parse_ic_params
-from server.modules.single_factor_test.research_jobs import _execution_payload
+from server.modules.research.research_jobs import _execution_payload
 from tools.factors.formula_identity import freeze_factor_identity
 
 

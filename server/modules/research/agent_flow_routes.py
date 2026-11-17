@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from flask import jsonify, request
 
-from server.modules.single_factor_test import sft_bp
+from server.modules.research import research_bp
 from server.services.agent_execution import get_store
 from server.services.agent_flow.authorization import (
     require_execution_authority,
@@ -14,7 +14,7 @@ from server.services.agent_flow.resume import build_agent_resume_packet
 from server.services.session_runtime import require_user
 
 
-@sft_bp.post("/api/agent-flow/agents/<agent_id>/resume")
+@research_bp.post("/api/agent-flow/agents/<agent_id>/resume")
 def resume_agent(agent_id: str):
     data = request.get_json(silent=True) or {}
     role = str(data.get("role") or "")
@@ -54,7 +54,7 @@ def resume_agent(agent_id: str):
     return jsonify({"success": True, "resume": packet})
 
 
-@sft_bp.post("/api/research-agent-executions")
+@research_bp.post("/api/research-agent-executions")
 def register_research_agent_execution():
     data = request.get_json(silent=True) or {}
     owner = require_user()

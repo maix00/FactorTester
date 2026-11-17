@@ -39,7 +39,7 @@ from server.jobs.run_input_dependencies import (
     validate_entries as validate_run_input_dependencies,
 )
 from server.jobs.states import JobStatus
-from server.modules.single_factor_test import sft_bp
+from server.modules.research import research_bp
 from server.jobs.planning.run_window import require_run_window
 from server.services import (
     external_factor_artifacts,
@@ -1025,7 +1025,7 @@ def _execution_payload(configuration: dict, kind: str) -> dict:
     return execution
 
 
-@sft_bp.post("/api/test-authoring/workspaces")
+@research_bp.post("/api/test-authoring/workspaces")
 def create_research_workspace():
     data = request.get_json(silent=True) or {}
     factors = data.get("factors") or []
@@ -1039,7 +1039,7 @@ def create_research_workspace():
     return jsonify({"success": True, "workspace": workspace}), 201
 
 
-@sft_bp.get("/api/jobs/artifact-capabilities")
+@research_bp.get("/api/jobs/artifact-capabilities")
 def get_job_artifact_capabilities():
     """Declare outputs that can be requested before or after a Job."""
     return jsonify({
@@ -1049,7 +1049,7 @@ def get_job_artifact_capabilities():
     })
 
 
-@sft_bp.get("/api/test-authoring/workspaces")
+@research_bp.get("/api/test-authoring/workspaces")
 def list_research_workspaces():
     return jsonify({
         "success": True,
@@ -1057,7 +1057,7 @@ def list_research_workspaces():
     })
 
 
-@sft_bp.get("/api/test-authoring/workspaces/<workspace_id>")
+@research_bp.get("/api/test-authoring/workspaces/<workspace_id>")
 def get_research_workspace(workspace_id: str):
     workspace = research_workspaces.load_workspace(
         workspace_id=workspace_id, owner=require_user(),
@@ -1067,7 +1067,7 @@ def get_research_workspace(workspace_id: str):
     return jsonify({"success": True, "workspace": workspace})
 
 
-@sft_bp.delete("/api/test-authoring/workspaces/<workspace_id>")
+@research_bp.delete("/api/test-authoring/workspaces/<workspace_id>")
 def delete_research_workspace(workspace_id: str):
     value = research_workspaces.delete_draft_workspace(
         workspace_id=workspace_id, owner=require_user(),
@@ -1077,7 +1077,7 @@ def delete_research_workspace(workspace_id: str):
     return jsonify({"success": True, **value})
 
 
-@sft_bp.get("/api/test-authoring/workspaces/<workspace_id>/configuration")
+@research_bp.get("/api/test-authoring/workspaces/<workspace_id>/configuration")
 def get_workspace_configuration(workspace_id: str):
     value = research_configurations.load_workspace_configuration(
         workspace_id=workspace_id, owner=require_user(),
@@ -1087,7 +1087,7 @@ def get_workspace_configuration(workspace_id: str):
     return jsonify({"success": True, "configuration": value})
 
 
-@sft_bp.post("/api/external-factor-artifacts/validate")
+@research_bp.post("/api/external-factor-artifacts/validate")
 def validate_external_factor_artifact():
     require_user()
     data = request.get_json(silent=True) or {}
@@ -1101,7 +1101,7 @@ def validate_external_factor_artifact():
     return jsonify({"success": True, "artifact": artifact})
 
 
-@sft_bp.put("/api/test-authoring/workspaces/<workspace_id>/configuration")
+@research_bp.put("/api/test-authoring/workspaces/<workspace_id>/configuration")
 def update_workspace_configuration(workspace_id: str):
     data = request.get_json(silent=True) or {}
     try:
@@ -1128,7 +1128,7 @@ def update_workspace_configuration(workspace_id: str):
     return jsonify({"success": True, "configuration": value})
 
 
-@sft_bp.get("/api/test-authoring/configuration-templates")
+@research_bp.get("/api/test-authoring/configuration-templates")
 def list_configuration_templates():
     return jsonify({
         "success": True,
@@ -1136,7 +1136,7 @@ def list_configuration_templates():
     })
 
 
-@sft_bp.post("/api/test-authoring/workspaces/<workspace_id>/configuration/templates")
+@research_bp.post("/api/test-authoring/workspaces/<workspace_id>/configuration/templates")
 def save_configuration_template(workspace_id: str):
     data = request.get_json(silent=True) or {}
     name = str(data.get("name") or "").strip()
@@ -1151,7 +1151,7 @@ def save_configuration_template(workspace_id: str):
     return jsonify({"success": True, "template": template}), 201
 
 
-@sft_bp.post("/api/test-authoring/workspaces/<workspace_id>/configuration/load-template")
+@research_bp.post("/api/test-authoring/workspaces/<workspace_id>/configuration/load-template")
 def load_configuration_template(workspace_id: str):
     data = request.get_json(silent=True) or {}
     configuration_id = str(data.get("configuration_id") or "").strip()
@@ -1175,7 +1175,7 @@ def load_configuration_template(workspace_id: str):
     return jsonify({"success": True, "configuration": value})
 
 
-@sft_bp.put("/api/test-authoring/configuration-templates/<configuration_id>")
+@research_bp.put("/api/test-authoring/configuration-templates/<configuration_id>")
 def overwrite_configuration_template(configuration_id: str):
     workspace_id = str((request.get_json(silent=True) or {}).get("workspace_id") or "").strip()
     if not workspace_id:
@@ -1191,7 +1191,7 @@ def overwrite_configuration_template(configuration_id: str):
     return jsonify({"success": True, "template": value})
 
 
-@sft_bp.delete("/api/test-authoring/configuration-templates/<configuration_id>")
+@research_bp.delete("/api/test-authoring/configuration-templates/<configuration_id>")
 def delete_configuration_template(configuration_id: str):
     if not research_configurations.delete_template(
         configuration_id=configuration_id, owner=require_user(),
@@ -1200,7 +1200,7 @@ def delete_configuration_template(configuration_id: str):
     return jsonify({"success": True, "configuration_id": configuration_id})
 
 
-@sft_bp.post("/api/runs")
+@research_bp.post("/api/runs")
 def submit_research_run():
     data = request.get_json(silent=True) or {}
     owner = require_user()
@@ -1410,7 +1410,7 @@ def submit_research_run():
     }), 202
 
 
-@sft_bp.post("/api/runs/preview")
+@research_bp.post("/api/runs/preview")
 def preview_research_run():
     """Derive the exact frozen RunSpec identity without creating state."""
     data = request.get_json(silent=True) or {}
@@ -1486,7 +1486,7 @@ def preview_research_run():
     })
 
 
-@sft_bp.post("/api/runs/capability-preview")
+@research_bp.post("/api/runs/capability-preview")
 def preview_research_run_capabilities():
     """Validate a run against this service's product/data capabilities.
 
@@ -1520,7 +1520,7 @@ def preview_research_run_capabilities():
     })
 
 
-@sft_bp.get("/api/runs/<run_id>")
+@research_bp.get("/api/runs/<run_id>")
 def get_research_run(run_id: str):
     owner = require_user()
     run = research_runs.load_run(run_id=run_id, owner=owner)
@@ -1530,7 +1530,7 @@ def get_research_run(run_id: str):
     return jsonify({"success": True, "run": run, "jobs": [job.summary() for job in jobs]})
 
 
-@sft_bp.get("/api/run-specs/<run_spec_hash>")
+@research_bp.get("/api/run-specs/<run_spec_hash>")
 def get_research_run_spec(run_spec_hash: str):
     try:
         run_spec = research_runs.load_run_spec(
@@ -1544,7 +1544,7 @@ def get_research_run_spec(run_spec_hash: str):
     return jsonify({"success": True, "run_spec": run_spec})
 
 
-@sft_bp.post("/api/runs/<run_id>/clone-workspace")
+@research_bp.post("/api/runs/<run_id>/clone-workspace")
 def clone_research_run_workspace(run_id: str):
     owner = require_user()
     run = research_runs.load_run(run_id=run_id, owner=owner)

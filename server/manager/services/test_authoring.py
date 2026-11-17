@@ -120,7 +120,7 @@ class TestAuthoringService:
         strategy_library=None,
     ) -> dict[str, Any]:
         """Freeze local authoring state into a portable execution context."""
-        from server.modules.single_factor_test.research_jobs import (
+        from server.modules.research.research_jobs import (
             prepare_manager_run_context,
         )
         from server.services.factor_registry import (
@@ -173,7 +173,7 @@ class TestAuthoringService:
                 "outputs": output_capabilities(),
             })
         if path == "/api/product-library/data-source-categories":
-            from server.modules.single_factor_test.category_routes import (
+            from server.modules.research.category_routes import (
                 list_data_source_categories,
             )
             return TestAuthoringResponse({
@@ -273,13 +273,13 @@ class TestAuthoringService:
             })
         from flask import Flask, session
         if suffix == "/approve":
-            from server.modules.single_factor_test.job_api.write_routes import approve_test_job
+            from server.modules.research.job_api.write_routes import approve_test_job
 
             action, method = approve_test_job, "POST"
         else:
             if suffix not in {"", "/result", "/artifacts"}:
                 raise ValueError("unsupported node Job operation")
-            from server.modules.single_factor_test.job_api.read_routes import (
+            from server.modules.research.job_api.read_routes import (
                 get_test_job, get_test_job_result, list_test_job_artifacts,
             )
 
@@ -334,7 +334,7 @@ class TestAuthoringService:
             # Adapt the existing control API functions; never start a Flask
             # listener or import/run an execution engine in the Manager.
             from flask import Flask, g, session
-            from server.modules.single_factor_test.research_jobs import (
+            from server.modules.research.research_jobs import (
                 submit_research_run, preview_research_run,
             )
             if not trusted_context:

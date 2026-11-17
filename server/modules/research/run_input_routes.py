@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from flask import jsonify, request
 
-from server.modules.single_factor_test import sft_bp
+from server.modules.research import research_bp
 from server.services.http_auth import login_required
 from server.services.run_input_inspection import inspect_strategy_source
 
 
-@sft_bp.post("/api/run-inputs/strategy/inspect")
+@research_bp.post("/api/run-inputs/strategy/inspect")
 @login_required
 def inspect_strategy_run_input():
     try:

@@ -24,7 +24,7 @@ from server.modules.shared.run_spec_resolution.products import (
     selection_for_product_path_selection,
     selection_from_request,
 )
-from server.modules.single_factor_test.research_jobs import _execution_payload
+from server.modules.research.research_jobs import _execution_payload
 from server.services.frozen_product_scope import freeze_product_scope
 
 
