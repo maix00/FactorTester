@@ -336,6 +336,54 @@ def test_business_groups_and_whole_job_cleanup_preserve_inputs(tmp_path, monkeyp
     assert repository.load_artifact(job_id="other", owner="alice", name="results.json")["state"] == "deleted"
 
 
+def test_scoped_cleanup_only_reads_and_deletes_selected_terminal_output(tmp_path, monkeypatch):
+    monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    client = _artifact_test_client()
+    with client.session_transaction() as session:
+        session["username"] = "alice"
+    repository = JobRepository()
+    for job_id, owner in (("job", "alice"), ("peer", "bob"), ("running", "alice")):
+        _create_job(repository, job_id=job_id, owner=owner, status=JobStatus.RUNNING)
+        for name, role in (("orders.csv", "output"), ("fills.csv", "output"), ("run.json", "input")):
+            path = tmp_path / "artifacts" / job_id / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"data")
+            repository.record_artifact(
+                job_id=job_id, name=name, relative_path=f"{job_id}/{name}",
+                content_type="text/plain", content_hash=hashlib.sha256(b"data").hexdigest(),
+                size_bytes=4, artifact_role=role,
+            )
+        if job_id != "running":
+            repository.transition(job_id, JobStatus.SUCCEEDED, result_summary={"success": True})
+
+    def forbidden_inventory(*args, **kwargs):
+        raise AssertionError("scoped preview must not scan the complete account inventory")
+
+    monkeypatch.setattr(JobRepository, "storage_inventory", forbidden_inventory)
+    endpoint = "/api/jobs/storage?view=cleanup"
+    for scope in ("job_id=peer&artifact_name=orders.csv", "job_id=running&artifact_name=orders.csv",
+                  "job_id=job&artifact_name=run.json"):
+        assert client.get(f"{endpoint}&{scope}").get_json()["job_cleanup_preview"]["artifact_count"] == 0
+    assert client.get(f"{endpoint}&artifact_name=orders.csv").status_code == 400
+    preview = client.get(f"{endpoint}&job_id=job&artifact_name=orders.csv").get_json()["job_cleanup_preview"]
+    assert (preview["job_id"], preview["artifact_name"]) == ("job", "orders.csv")
+    assert (preview["artifact_count"], preview["bytes"]) == (1, 4)
+    delete = ("/api/jobs/artifacts?cleanup=eligible&job_id=job&expected_count=1&expected_bytes=4"
+              f"&expected_token={preview['token']}")
+    assert client.delete(delete + "&artifact_name=fills.csv").status_code == 409
+    assert client.delete(delete + "&artifact_name=orders.csv").get_json()["deleted_files"] == 1
+    assert client.delete(delete + "&artifact_name=orders.csv").status_code == 409
+    remaining = client.get(f"{endpoint}&job_id=job&artifact_name=fills.csv").get_json()["job_cleanup_preview"]
+    whole_job = client.get(f"{endpoint}&job_id=job").get_json()["job_cleanup_preview"]
+    assert remaining["artifact_count"] == whole_job["artifact_count"] == 1
+    assert remaining["token"] != whole_job["token"]
+    assert client.delete(delete.replace(preview["token"], remaining["token"])).status_code == 409
+    assert not (tmp_path / "artifacts/job/orders.csv").exists()
+    for path in ("artifacts/job/fills.csv", "artifacts/job/run.json", "artifacts/peer/orders.csv"):
+        assert (tmp_path / path).is_file()
+
+
 def test_cleanup_rejects_same_size_replaced_artifact(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     client = _artifact_test_client()

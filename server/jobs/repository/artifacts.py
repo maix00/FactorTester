@@ -60,15 +60,59 @@ class JobArtifactImplementation:
     })
 
     @staticmethod
-    def _cleanup_token(rows: list[Any]) -> str:
+    def _cleanup_token(rows: list[Any], *, artifact_name: str = "") -> str:
         identity = [
             [str(row["category"]), str(row["job_id"]), str(row["name"]),
              str(row["content_hash"]), int(row["size_bytes"])]
             for row in rows
         ]
         return hashlib.sha256(json.dumps(
-            identity, ensure_ascii=False, separators=(",", ":")
+            [artifact_name, identity] if artifact_name else identity,
+            ensure_ascii=False, separators=(",", ":")
         ).encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _validate_cleanup_scope(job_id: str, artifact_name: str) -> None:
+        if job_id and (len(job_id) > 128 or not all(
+            char.isalnum() or char in "._-" for char in job_id
+        )):
+            raise ValueError("invalid job id")
+        if artifact_name and (not job_id or len(artifact_name) > 255 or "\x00" in artifact_name):
+            raise ValueError("invalid artifact scope")
+
+    def scoped_cleanup_preview(
+        self, *, owner: str, job_id: str, artifact_name: str = "",
+    ) -> dict[str, Any]:
+        """Read only the requested Job's eligible output metadata."""
+        if not job_id:
+            raise ValueError("job id is required")
+        self._validate_cleanup_scope(job_id, artifact_name)
+        label = self._QUOTA_CATEGORY_SQL
+        terminal = tuple(status.value for status in TERMINAL_STATUSES)
+        name_filter = "AND artifacts.name=?" if artifact_name else ""
+        args = (str(owner), job_id, *terminal, *((artifact_name,) if artifact_name else ()))
+        with self._connection() as conn:
+            rows = conn.execute(f"""
+                SELECT {label} AS category, artifacts.job_id, artifacts.name,
+                       artifacts.content_hash, artifacts.size_bytes
+                FROM research_job_artifacts AS artifacts
+                JOIN research_jobs AS jobs ON jobs.job_id=artifacts.job_id
+                WHERE jobs.owner=? AND artifacts.job_id=? AND artifacts.state='active'
+                  AND artifacts.artifact_role='output'
+                  AND jobs.status IN ({','.join('?' for _ in terminal)})
+                  {name_filter}
+                ORDER BY category, artifacts.job_id, artifacts.name
+            """, args).fetchall()
+        return {
+            "storage_server_id": _control_server_id(),
+            "job_cleanup_preview": {
+                "job_id": job_id,
+                "artifact_name": artifact_name or None,
+                "artifact_count": len(rows),
+                "bytes": sum(int(row["size_bytes"]) for row in rows),
+                "token": self._cleanup_token(rows, artifact_name=artifact_name),
+            },
+        }
 
     def storage_inventory(
         self, *, owner: str, category: str = "", limit: int = 50,
@@ -228,7 +272,7 @@ class JobArtifactImplementation:
 
     def mark_cleanup_outputs_deleted(
         self, *, owner: str, category: str = "", group: str = "",
-        job_id: str = "",
+        job_id: str = "", artifact_name: str = "",
         expected_count: int, expected_bytes: int, expected_token: str,
     ) -> list[dict[str, Any]]:
         """Atomically clear a previewed set of terminal output artifacts only."""
@@ -241,10 +285,9 @@ class JobArtifactImplementation:
             raise ValueError("only output groups can be cleared")
         if category and group:
             raise ValueError("choose a category or group")
-        if job_id and (len(job_id) > 128 or not all(
-            char.isalnum() or char in '._-' for char in job_id
-        )):
-            raise ValueError("invalid job id")
+        self._validate_cleanup_scope(job_id, artifact_name)
+        if artifact_name and (category or group):
+            raise ValueError("choose an artifact or an output category or group")
         if expected_count < 0 or expected_bytes < 0:
             raise ValueError("invalid cleanup preview")
         if len(expected_token) != 64 or any(char not in "0123456789abcdef" for char in expected_token):
@@ -264,6 +307,9 @@ class JobArtifactImplementation:
         if job_id:
             clauses.append('artifacts.job_id=?')
             args.append(job_id)
+        if artifact_name:
+            clauses.append("artifacts.name=?")
+            args.append(artifact_name)
         where = " AND ".join(clauses)
         with self._connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -275,7 +321,7 @@ class JobArtifactImplementation:
             """, args).fetchall()
             actual_bytes = sum(int(row["size_bytes"]) for row in rows)
             if (len(rows) != expected_count or actual_bytes != expected_bytes
-                    or self._cleanup_token(rows) != expected_token):
+                    or self._cleanup_token(rows, artifact_name=artifact_name) != expected_token):
                 raise ValueError("cleanup preview changed; refresh before deleting")
             for row in rows:
                 conn.execute("""

@@ -135,6 +135,7 @@ def delete_user_test_job_artifacts():
         category = str(request.args.get("category") or "").strip()
         group = str(request.args.get("group") or "").strip()
         job_id = str(request.args.get("job_id") or "").strip()
+        artifact_name = str(request.args.get("artifact_name") or "")
         try:
             expected_count = int(request.args["expected_count"])
             expected_bytes = int(request.args["expected_bytes"])
@@ -142,7 +143,7 @@ def delete_user_test_job_artifacts():
             job_repository = repository()
             artifacts = job_repository.mark_cleanup_outputs_deleted(
                 owner=owner, category=category, group=group, job_id=job_id,
-                expected_count=expected_count, expected_bytes=expected_bytes,
+                artifact_name=artifact_name, expected_count=expected_count, expected_bytes=expected_bytes,
                 expected_token=expected_token,
             )
         except (KeyError, TypeError, ValueError) as exc:

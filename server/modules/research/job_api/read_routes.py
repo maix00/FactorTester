@@ -1452,6 +1452,16 @@ def get_job_storage():
             "error": "visitor job owner is unavailable",
         }), 401
     job_repository = repository()
+    if request.args.get("view") == "cleanup":
+        try:
+            preview = job_repository.scoped_cleanup_preview(
+                owner=owner,
+                job_id=str(request.args.get("job_id") or "").strip(),
+                artifact_name=str(request.args.get("artifact_name") or ""),
+            )
+        except ValueError as exc:
+            return jsonify({"success": False, "error": str(exc)}), 400
+        return jsonify({"success": True, **preview})
     breakdown = job_repository.storage_breakdown(owner=owner)
     usage = job_repository.storage_usage(owner=owner, job_bytes=breakdown["artifact_bytes"])
     quota = job_repository.storage_quota(
