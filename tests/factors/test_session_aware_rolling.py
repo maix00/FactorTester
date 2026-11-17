@@ -9,7 +9,6 @@ from tools.data.types import DataColumn
 from tools.factors.authoring import ConstExpr
 from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 from tools.factors.adapters.alpha.expression import EvaluateContext
-from tools.factors.adapters.alpha.shift import ShiftOp
 from tools.factors.adapters.alpha.rolling.builder import RollingBuilderAdapter
 from tools.factors.adapters.alpha.refs import ColumnRef
 
@@ -94,7 +93,7 @@ def test_shift_zero_is_current_bar_not_invalid_window():
     data = pd.DataFrame({product: [1.0, 2.0, 3.0]})
 
     result = _evaluate(
-        ShiftOp("shift", ConstExpr(0), ColumnRef(DataColumn.CLOSE)),
+        ColumnRef(DataColumn.CLOSE).shift(0),
         [product], data=data,
     )
 
@@ -106,7 +105,7 @@ def test_shift_negative_bar_count_is_forward_shift():
     data = pd.DataFrame({product: [1.0, 2.0, 3.0]})
 
     result = _evaluate(
-        ShiftOp("shift", ConstExpr(-1), ColumnRef(DataColumn.CLOSE)),
+        ColumnRef(DataColumn.CLOSE).shift(-1),
         [product], data=data,
     )
 

@@ -38,13 +38,11 @@ from tools.data.types import DataTime
 from tools.data.types import finest_index
 from tools.data.types import DataColumn
 from tools.data.types import DataFreq
-from tools.factors.adapters.alpha.shift import ShiftOp
 from tools.factors.authoring import ColumnRef
 from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.factors.FactorFamily import FactorFamily
 from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 from tools.factors.adapters.alpha.rolling.windows import _resolve_windows
-from tools.factors.adapters.alpha.refs import ConstExpr
 
 from tests.calc import (
     HEADER_FILL,
@@ -352,7 +350,7 @@ def _backend_shift(product: CNFutures, shift_val, times: list) -> pd.Series:
     factor.evaluate([product], start_dt=start_dt, end_dt=end_dt)
 
     col_ref = ColumnRef(DataColumn.OPEN_ADJUSTED)
-    shift_expr = ShiftOp('shift', ConstExpr(shift_val), col_ref)
+    shift_expr = col_ref.shift(shift_val)
 
     freq = DataFreq('1min')
     ctx = EvaluateContext(products=[product], freq=freq)

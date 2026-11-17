@@ -1,47 +1,12 @@
-"""TradeResearch execution-context adapter for Alpha's ShiftOp."""
+"""Bind an Alpha shift node to the TradeResearch evaluation context."""
 
-from alpha.factor import FactorExpr, ShiftOp as AlphaShiftOp
+from alpha.factor import ShiftOp as AlphaShiftOp
+
 from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
-from tools.factors.adapters.alpha.refs import ConstExpr, _to_expr
 
 
-class ShiftOp(TradeResearchFactorExpr, AlphaShiftOp):
-    """Preserve the host constructor and presentation around Alpha semantics."""
+class ShiftOp(AlphaShiftOp, TradeResearchFactorExpr):
+    """Use Alpha's node with host context and column bindings."""
 
-    def __init__(self, *args):
-        if len(args) == 3:
-            op, periods, operand = args
-        elif len(args) == 2:
-            periods, operand = args
-            op = "shift"
-        else:
-            raise TypeError("ShiftOp requires periods and data")
-        if op != "shift":
-            raise ValueError(f"unsupported shift operation: {op!r}")
-        period_expr = _to_expr(periods)
-        operand_expr = _to_expr(operand)
-        AlphaShiftOp.__init__(self, period_expr, operand_expr)
-        self.op = "shift"
-        self.operands = (period_expr, operand_expr)
-
-    @classmethod
-    def from_alpha(cls, expression):
-        if not isinstance(expression, AlphaShiftOp):
-            raise TypeError("expected an Alpha ShiftOp")
-        result = cls.__new__(cls)
-        result.__dict__.update(vars(expression))
-        result.op = "shift"
-        result.operands = (expression.periods, expression.data)
-        return result
-
-    @property
-    def operand(self) -> FactorExpr:
-        return self.data
-
-    @property
-    def op_name(self) -> str:
-        period = self.periods
-        label = str(period.value) if isinstance(period, ConstExpr) else str(period)
-        return f"SHIFT_{label}"
 
 __all__ = ["ShiftOp"]

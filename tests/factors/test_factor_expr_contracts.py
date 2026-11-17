@@ -54,7 +54,7 @@ def _source_context(products, columns, index=None):
 
 def _expr(seed: int = 1):
     base = ColumnRef(DataColumn.CLOSE)
-    shifted = HostShiftOp("shift", ConstExpr(1), base)
+    shifted = base.shift(1)
     rolled = HostRollingOp("rolling_mean", ConstExpr(5), shifted)
     assert rolled._structural_key()[0] == "RollingOp"
     return rolled if seed == 1 else CompositeExprAdapter("mul", rolled, ConstExpr(seed))
@@ -96,9 +96,7 @@ def test_trade_research_composite_is_an_alpha_node_with_local_identity():
 
 def test_trade_research_shift_is_an_alpha_node_and_resolves_period_input():
     period = FactorParam("ShiftPeriod", default_value=1)
-    expression = HostShiftOp(
-        "shift", ParamRef(period), ColumnRef(DataColumn.CLOSE),
-    )
+    expression = ColumnRef(DataColumn.CLOSE).shift(ParamRef(period))
 
     assert isinstance(expression, AlphaShiftOp)
     assert isinstance(ParamRef(period), AlphaParamRef)

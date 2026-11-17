@@ -211,8 +211,10 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
     ) -> "AlphaFactorExpr":
         """Return an Alpha shift node with the TradeResearch period adapter."""
         period_expr = _lazy()["_to_expr"](periods)
-        expression = AlphaFactorExpr.shift(self, period_expr)
-        return _lazy()["ShiftOp"].from_alpha(expression)
+        return super().shift(period_expr)
+
+    def _make_shift(self, periods: Any) -> "AlphaFactorExpr":
+        return _lazy()["ShiftOp"](periods, self)
 
     @factor_workspace
     def delta(
