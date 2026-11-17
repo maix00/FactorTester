@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from server.services.run_spec_resolution.factors import RunFactorResolver
 from server.jobs.dispatch.research_runners import _typed_ic_execution_payload
 from tools.factors.formula_identity import freeze_factor_identity
@@ -44,6 +46,29 @@ def test_shared_resolver_passes_complete_multilevel_graph(monkeypatch):
     assert result.alias == parent["alias"]
     assert set(captured["index"]) == {parent["ref"], child["ref"], leaf["ref"]}
     assert captured["record"]["factor_dependencies"][0]["ref"] == child["ref"]
+
+
+def test_frozen_reference_disambiguates_aliases_without_scanning_graph(monkeypatch):
+    first = frozen("Momentum", "Momentum", {}, owner="principal:alice")
+    second = frozen("Momentum", "Momentum", {}, owner="principal:bob")
+    resolver = RunFactorResolver(owner="alice", frozen_factors=[first, second])
+
+    with pytest.raises(ValueError, match="不能唯一确定冻结因子: Momentum"):
+        resolver.resolve(alias="Momentum")
+
+    class LookupOnlyRecords(list):
+        def __iter__(self):
+            raise AssertionError("an explicit factor ref should only use the ref index")
+
+    resolver.records = LookupOnlyRecords(resolver.records)
+    monkeypatch.setattr(
+        "server.services.factor_inputs.resolver.resolve_factor_param_value",
+        lambda record, **_kwargs: record["ref"],
+    )
+
+    assert resolver.resolve(factor_ref=second["ref"], alias="Momentum") == second["ref"]
+    with pytest.raises(ValueError, match="不能唯一确定冻结因子: factor:v2:missing"):
+        resolver.resolve(factor_ref="factor:v2:missing", alias="Momentum")
 
 
 def test_external_artifact_precedes_registry_for_frozen_factor(monkeypatch):

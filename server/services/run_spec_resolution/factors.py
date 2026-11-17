@@ -35,15 +35,16 @@ class RunFactorResolver:
 
         wanted_ref = str(factor_ref or "").strip()
         wanted_alias = str(alias or "").strip()
-        matches = [
-            record for record in self.records
-            if (record["ref"] == wanted_ref if wanted_ref else record["alias"] == wanted_alias)
-        ]
         if wanted_ref or self.records:
-            if len(matches) != 1:
-                target = wanted_ref or wanted_alias
-                raise ValueError(f"运行配置不能唯一确定冻结因子: {target}")
-            record = matches[0]
+            if wanted_ref:
+                record = self.frozen_by_ref.get(wanted_ref)
+                if record is None:
+                    raise ValueError(f"运行配置不能唯一确定冻结因子: {wanted_ref}")
+            else:
+                matches = [record for record in self.records if record["alias"] == wanted_alias]
+                if len(matches) != 1:
+                    raise ValueError(f"运行配置不能唯一确定冻结因子: {wanted_alias}")
+                record = matches[0]
             descriptor = require_frozen_factor(record)
             resolved_alias = str(descriptor["alias"] or "").strip()
             external = factor_by_alias(
