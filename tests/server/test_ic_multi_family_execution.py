@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from server.jobs.ic_analysis import execution as ic
+from server.jobs.ic_analysis.params import parse_ic_params
 from server.modules.single_factor_test.research_jobs import _execution_payload
 from tools.factors.formula_identity import freeze_factor_identity
 
@@ -104,7 +105,7 @@ def test_ic_run_spec_resolves_factors_across_families(monkeypatch) -> None:
         "end_date": "2024-01-31",
     }
 
-    parsed = ic._parse_ic_params(payload)
+    parsed = parse_ic_params(payload)
     assert parsed[1] == ""
     assert [item["alias"] for item in parsed[2]] == aliases
 

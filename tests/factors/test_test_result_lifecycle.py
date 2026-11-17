@@ -7,7 +7,8 @@ import weakref
 import numpy as np
 import pandas as pd
 
-from server.jobs.ic_analysis.execution import _ICComputeResult, _build_ic_response
+from server.jobs.ic_analysis.execution import _ICComputeResult
+from server.jobs.ic_analysis.response import build_ic_response
 from tools.data.types import DataFreq
 from tools.factors.adapters.alpha.evaluation.run_result import FactorRunResult
 from tools.factors.tester_calc.single_factor_test import ic as ic_module
@@ -103,7 +104,7 @@ def test_ic_response_replacement_discards_previous_alias_result():
         "overlap_lag_signal_steps": 3,
     }}
 
-    response = _build_ic_response(
+    response = build_ic_response(
         tester,
         [new_factor.alias],
         [],

@@ -17,7 +17,6 @@ from server.modules.shared.factor_warmup import resolve_factor_warmup_policy
 from server.jobs.ic_analysis.params import (
     SCALE_AWARE_HORIZON_BASE,
     describe_forward_horizon_sampling,
-    parse_forward_horizon_bases,
     parse_ic_params,
     resolve_forward_horizons,
     run_window_datetimes,
@@ -38,7 +37,6 @@ from server.services.eval_progress import (
 from server.services.eval_progress import (
     teardown as teardown_progress,
 )
-from server.services.factor_registry import factor_from_alias
 from server.services.session_runtime import user_obj_for_name
 from tools.data.types import DataFreq
 from tools.data.types.time_index import DataIndex
@@ -130,13 +128,6 @@ def _evaluation_batch_size(
         except (AttributeError, TypeError, ValueError):
             pass
     return max(1, configured)
-
-# Compatibility aliases for internal callers that imported the pre-split names.
-_parse_ic_params = parse_ic_params
-_forward_horizon_bases = parse_forward_horizon_bases
-_resolve_forward_horizons = resolve_forward_horizons
-_run_window_datetimes = run_window_datetimes
-
 
 def _factor_execution_refs(data: dict[str, Any]) -> dict[str, str]:
     """Return exact committed factor identities frozen at submission.
@@ -657,15 +648,6 @@ def _compute_ic_groups(
 
 
 # ═══════════════════════════════════════════════════════════════
-# 结果构建（共享：把中间状态转为 JSON dict）
-# ═══════════════════════════════════════════════════════════════
-
-# Keep the historical private entry name while the response builder lives in
-# its own bounded module; existing tests and internal callers remain stable.
-_build_ic_response = build_ic_response
-
-
-# ═══════════════════════════════════════════════════════════════
 # IC 计算核心（共享预处理 + 调度）
 # ═══════════════════════════════════════════════════════════════
 
@@ -837,7 +819,7 @@ def _run_ic_compute_to_sink(
             raise _ICAdjustmentInputsChanged(
                 "IC roll inputs differ from the previous attempt; submit a new Run to use the updated data"
             )
-        response = _build_ic_response(
+        response = build_ic_response(
             session, display_columns, all_products, compute,
             paths_hash, ic_lags, primary_ic_lag, ic_decay_lags, rolling_window,
             forward_horizons, primary_horizons,

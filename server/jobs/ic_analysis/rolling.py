@@ -49,7 +49,6 @@ ROLLING_DETAIL_MAX_OBSERVATIONS = 5_000
 
 # Re-export the request types for old internal imports.  The implementation
 # lives in ``ic_rolling_params``; this module owns only numerical diagnostics.
-_signal_interval_seconds = signal_interval_seconds
 
 
 def _finite_metric_values(rows: Iterable[dict[str, Any]], field: str) -> list[float]:
@@ -342,7 +341,7 @@ def build_rolling_window_payload(
     metric_selection: dict[str, Any] | None,
     precomputed_fast_metrics: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    interval, interval_source = _signal_interval_seconds(
+    interval, interval_source = signal_interval_seconds(
         support_payload, fallback_signal_interval_seconds,
     )
     resolution = resolve_window_spec(
@@ -496,7 +495,7 @@ def build_factor_rolling_ic(
             except (AttributeError, TypeError, ValueError):
                 available = 0
             if available > ROLLING_DETAIL_MAX_OBSERVATIONS and window_specs:
-                interval, interval_source = _signal_interval_seconds(
+                interval, interval_source = signal_interval_seconds(
                     support_payload, fallback_seconds,
                 )
                 resolutions = [

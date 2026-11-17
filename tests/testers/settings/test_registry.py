@@ -343,7 +343,8 @@ def test_ic_setting_manifest_is_registered_and_lazy_loaded() -> None:
 
 
 def test_ic_prepare_uses_registered_settings_for_both_methods() -> None:
-    from server.jobs.ic_analysis.execution import _parse_ic_params, _prepare_ic_compute
+    from server.jobs.ic_analysis.execution import _prepare_ic_compute
+    from server.jobs.ic_analysis.params import parse_ic_params
     from tools.factors.Parameters import FactorNextPeriodReturns
 
     from tools.data.types import DataFreq
@@ -385,7 +386,7 @@ def test_ic_prepare_uses_registered_settings_for_both_methods() -> None:
         "return_price_basis": "next_close_to_close_adjusted",
     }
 
-    parsed = _parse_ic_params(data)
+    parsed = parse_ic_params(data)
     assert parsed[-4] == "both"
     assert parsed[-3] is FactorNextPeriodReturns.THIS_CLOSE_TO_CLOSE_ADJUSTED
     assert parsed[-2:] == (["__scale_aware__"], [1])
@@ -407,10 +408,10 @@ def test_ic_prepare_uses_registered_settings_for_both_methods() -> None:
 
 
 def test_ic_registered_decay_default_reaches_execution_as_a_lag_list() -> None:
-    from server.jobs.ic_analysis.execution import _parse_ic_params
+    from server.jobs.ic_analysis.params import parse_ic_params
 
     defaults = analysis_settings_registry.get("ic_test").manifest()["defaults"]
-    parsed = _parse_ic_params({
+    parsed = parse_ic_params({
         "product_path_selection_id": "manual",
         "factors": [{"alias": "F1"}],
         "ic_decay_lags": defaults["ic_decay_lags"]["value"],
