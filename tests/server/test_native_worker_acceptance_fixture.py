@@ -547,6 +547,8 @@ def test_t_tl_window_freezes_the_bundle_and_requests_both_catalog_roles(monkeypa
 ] + [
     ("incremental", "threshold", True),
     ("precomputed", "threshold", True),
+    ("incremental", "threshold", "expiry"),
+    ("precomputed", "threshold", "expiry"),
 ])
 def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode, family, settlement):
     from scripts.data_dir import load_runtime_settings
@@ -614,15 +616,17 @@ sys.exit(_main(*sys.argv[3:]))
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
     monkeypatch.delenv("FACTORTESTER_COUCHDB_URL", raising=False)
     monkeypatch.delenv("TR_DATA_IO_SOCKET_PATH", raising=False)
+    expiry = settlement == "expiry"
+    end = "2024-03-08T07:30:00Z" if expiry else "2024-02-21T02:30:00Z"
     args = SimpleNamespace(
-        t_tl_window=("2024-02-19T06:30:00Z", "2024-02-21T02:30:00Z"),
+        t_tl_window=("2024-02-19T06:30:00Z", end),
         complex_match=False, frozen_factors_file=None, family_mode=family,
         factor_mode=mode, trading_start="2024-02-19T07:00:00Z", diagnostic_only=False,
     )
     deployment = "bound-treasury-test"
     job_spec, plan, _, strategy_ids = build_strategy_job(args, deployment)
     if settlement:
-        from datetime import date
+        from datetime import date, timedelta
         from server.jobs.dispatch.node_settlement import read_settlement_plan
         from server.jobs.dispatch.node_service import target_route
         from server.jobs.planning.research_execution import build_execution_plan
@@ -636,10 +640,27 @@ sys.exit(_main(*sys.argv[3:]))
         artifacts.mkdir()
         for source in (Path(ROLLER_INFO_PATH), Path(TERM_STRUCTURE_PATH)):
             (artifacts / source.name).symlink_to(source.resolve(strict=True))
-        calendar_ref, _ = write_rule_snapshot(
-            artifacts, monkeypatch,
-            treasury_calendars(tuple(date(2024, 2, day) for day in (19, 20, 21))),
+        first_day = date(2024, 2, 19)
+        final_day = date.fromisoformat(end[:10])
+        days = tuple(
+            day for offset in range((final_day - first_day).days + 1)
+            if (day := first_day + timedelta(days=offset)).weekday() < 5
         )
+        calendars = treasury_calendars(days)
+        if expiry:
+            for product, calendar in calendars.items():
+                for session in calendar["sessions"]:
+                    session["available_at"] = session["close"]
+                # Exercise a later publication on the final day; this frozen
+                # fixture does not attest the historical publication time.
+                root = product.split(".")[0]
+                final = calendar["sessions"][-1]
+                calendar["contract_sessions"] = {f"CFFEX|F|{root}|2403": [{
+                    **final,
+                    "close": final["close"].replace("T15:15:", "T11:30:"),
+                    "available_at": final["close"].replace("T15:15:", "T15:20:"),
+                }]}
+        calendar_ref, _ = write_rule_snapshot(artifacts, monkeypatch, calendars, version=2 if expiry else 1)
         run_spec = job_spec["run_spec"]
         execution = run_spec["configuration"]["analyses"]["backtest"]["execution"]
         contract = execution["nautilus_contract"]
@@ -722,7 +743,10 @@ sys.exit(_main(*sys.argv[3:]))
         slots = result["strategy_output_slots"]["Threshold-1"]
         assert len({slots["entry"], slots["exit"], slots["signal"]}) == 3
         assert result["rank_passes"] == 0
-    if settlement:
+    if expiry:
+        assert result["additional_events"] == 2
+        assert result["settlements"] == 60
+    elif settlement:
         assert result["settlements"] == 8
     assert result["warmup"]["performance_eligible"]
     assert result["orders"] > 0
@@ -739,4 +763,14 @@ sys.exit(_main(*sys.argv[3:]))
         fill_rows = list(csv.DictReader(stream))
     assert fill_rows
     assert {row["instrument_id"] for row in fill_rows} <= instruments
+    if expiry:
+        import pandas as pd
+
+        expiring = {"T2403.CFFEX", "TL2403.CFFEX"}
+        final_close = pd.Timestamp("2024-03-08T03:30:00Z")
+        assert expiring <= {row["instrument_id"] for row in fill_rows}
+        assert all(
+            pd.Timestamp(row["ts_event"]) <= final_close
+            for row in fill_rows if row["instrument_id"] in expiring
+        )
     assert not list((tmp_path / "artifacts").rglob(".nautilus-catalogs-*"))
