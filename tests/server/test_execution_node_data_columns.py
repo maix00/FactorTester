@@ -180,6 +180,41 @@ def test_adjustment_inputs_bind_same_product_column_by_bundle_and_node_identity(
         "node-a", "node-b",
     ]
 
+    # Selecting only Local for executable Bars must not drop a qualified
+    # adjustment leaf from LocalAlt on a second authorized node.
+    from types import SimpleNamespace
+
+    calls = []
+
+    def bind(**values):
+        calls.append(values)
+        return {"target": values["target"], "inputs": []}
+
+    monkeypatch.setattr(execution_nodes, "node_service", lambda: SimpleNamespace(bind=bind))
+    monkeypatch.setattr(
+        execution_nodes, "_prepared_adjustment_input_sources",
+        lambda _prepared: ((second_option["value"],), ()),
+    )
+    prepared = {
+        "owner": "alice", "analyses": ["backtest"],
+        "run_spec": {
+            "data_requirements": [{"product_ref": PRODUCT_REF}],
+            "configuration": {"shared": {"product_selections": {"scope": {"paths": [PRODUCT_REF]}}}},
+        },
+    }
+    selection = {
+        "mode": "manual", "target": rows[0]["target"],
+        "bundles": [{"bundle_id": "Local", "owner": "platform"}],
+        "sources": {PRODUCT_REF: first_offer["source_ref"]},
+    }
+    execution = execution_nodes.bind_prepared_execution(prepared, selection)
+    assert execution["adjustment_inputs"] == [bound[1]]
+    assert calls[0]["selections"] == {PRODUCT_REF: first_offer["source_ref"]}
+
+    monkeypatch.setattr(execution_nodes, "visible_targets", lambda _owner: rows[:1])
+    with pytest.raises(PermissionError, match="unavailable, ambiguous, or unauthorized"):
+        execution_nodes.bind_prepared_execution(prepared, selection)
+
 
 def test_prepared_backtest_binds_only_selected_factors_roll_input_columns(monkeypatch):
     from types import SimpleNamespace

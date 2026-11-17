@@ -478,7 +478,8 @@ def bind_prepared_execution(prepared, selection):
         raise ValueError("an execution target requires exactly one test type")
     requirements = prepared["run_spec"].get("data_requirements") or []
     owner = prepared.get("owner") or require_user()
-    rows = visible_targets(owner)
+    authorized_rows = visible_targets(owner)
+    rows = authorized_rows
     bundles = selection.get("bundles")
     if bundles is not None:
         keys = {(item["bundle_id"],item["owner"]) for item in bundles}
@@ -541,11 +542,11 @@ def bind_prepared_execution(prepared, selection):
     )
     adjustment_columns, native_columns = _prepared_adjustment_input_sources(prepared)
     adjustment_inputs = bind_adjustment_input_columns(
-        adjustment_columns, rows, owner=owner,
+        adjustment_columns, authorized_rows, owner=owner,
     ) if adjustment_columns else []
     if native_columns:
         adjustment_inputs.extend(bind_native_adjustment_input_columns(
-            native_columns, bound["inputs"], rows, owner=owner,
+            native_columns, bound["inputs"], authorized_rows, owner=owner,
         ))
     if len(adjustment_inputs) > 128:
         raise ValueError("frozen adjustment input binding exceeds the 128-column limit")
