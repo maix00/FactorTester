@@ -10,7 +10,7 @@ from tools.cli.commands.assist import assist
 from tools.cli.commands.client_release import client
 from tools.cli.commands.navigation import list_modules
 from tools.cli.commands.protocol import protocol
-from tools.cli.commands.settings import describe, edit
+from tools.cli.commands.configuration import describe
 from tools.cli.commands.strategy_intent import strategy_intent
 from tools.cli.commands.strategy import strategy
 from tools.cli.commands.strategy_library import strategy_library
@@ -63,7 +63,6 @@ cli.add_command(factor_plan)
 cli.add_command(list_modules)
 cli.add_command(protocol)
 cli.add_command(describe)
-cli.add_command(edit)
 cli.add_command(strategy)
 cli.add_command(strategy_library)
 strategy.add_command(strategy_intent)

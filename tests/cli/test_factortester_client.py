@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 import pytest
+from click.testing import CliRunner
 from flask import Flask, Response, jsonify, request, session
 from werkzeug.serving import make_server
 
@@ -218,23 +220,15 @@ def fake_server() -> Iterator[str]:
             {"id": "backtest", "title": "回测", "sidebarVisible": False, "homeVisible": False},
         ])
 
-    @app.get("/api/test-authoring/modules/<application>")
-    def settings(application: str):
-        return jsonify(
-            success=True,
-            application=application,
-            tab_lists={"local-settings": [{"key": "engine", "label": "执行引擎"}]},
-            defaults={"engine_mode": {"value": "auto", "label": "执行模式", "editor": "select", "tab_key": "engine"}},
-        )
+    @app.get("/api/test-authoring/configuration-schema")
+    def configuration_schema():
+        from server.manager.services.test_authoring import TestAuthoringService
 
-    @app.get("/api/test-authoring/modules/<application>/tabs/<tab_key>")
-    def tab(application: str, tab_key: str):
-        return jsonify(
-            success=True,
-            application=application,
-            tab={"key": tab_key, "label": "执行引擎"},
-            settings=[{"key": "engine_mode", "label": "执行模式", "editor": "select", "default": "auto", "tab": tab_key}],
+        assert session.get("username") == "alice"
+        response = TestAuthoringService().get(
+            request.path, owner="alice", query=request.args.to_dict(flat=False),
         )
+        return jsonify(response.payload), response.status
 
     @app.get("/api/product-library/product-groups")
     def product_groups():
@@ -599,12 +593,42 @@ def test_client_discards_corrupt_cookie_jar_without_traceback(fake_server: str, 
     assert cookie_file.read_text(encoding="utf-8").startswith("#LWP-Cookies-2.0")
 
 
-def test_client_fetches_settings_and_candidates(fake_server: str, tmp_path) -> None:
+def test_cli_describes_current_configuration_contract(fake_server: str, tmp_path, monkeypatch) -> None:
+    from tools.cli.app import cli
+    from tools.cli.commands import configuration
+
+    client = FactorTesterClient(HttpSession(fake_server, cookies=tmp_path / "cookies.lwp"))
+    _authenticate_test_client(client)
+    monkeypatch.setattr(configuration, "client_from_config", lambda: client)
+    runner = CliRunner()
+
+    result = runner.invoke(cli, ["describe", "backtest", "--locale", "en"])
+    assert result.exit_code == 0, result.output
+    backtest = json.loads(result.output)
+    assert backtest["analysis"] == "backtest"
+    fields = backtest["schema"]["properties"]["execution"]["properties"]["settings"]["properties"]
+    assert "venues" in fields
+    assert backtest["venue_editor"]
+    assert backtest["outputs"]
+    assert all("backtest" in output["analyses"] for output in backtest["outputs"])
+
+    result = runner.invoke(cli, ["describe", "ic_test", "--locale", "en"])
+    assert result.exit_code == 0, result.output
+    ic = json.loads(result.output)
+    assert ic["analysis"] == "ic"
+    assert ic["input_schema"]["properties"]["methods"]["title"] == "IC methods"
+    assert ic["input_defaults"]["horizon"]["sampling"] == "scale_aware"
+    assert "venue_editor" not in ic
+
+    result = runner.invoke(cli, ["describe", "unknown"])
+    assert result.exit_code == 1
+    assert "factor_type_analysis" in result.output
+
+
+def test_client_fetches_registered_candidates(fake_server: str, tmp_path) -> None:
     client = FactorTesterClient(HttpSession(fake_server, cookies=tmp_path / "cookies.lwp"))
     _authenticate_test_client(client)
 
-    assert client.manifest("group_test")["application"] == "group_test"
-    assert client.tab_manifest("group_test", "engine")["tab"]["key"] == "engine"
     assert client.product_group_catalog()["groups"][0]["id"] == "pg-1"
     with pytest.raises(ValueError, match="暂不支持候选列表类型"):
         client.list_candidates("product_path_selection")

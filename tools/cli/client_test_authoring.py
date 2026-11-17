@@ -8,16 +8,9 @@ from .client_base import ClientMixinBase
 
 
 class TestAuthoringClientMixin(ClientMixinBase):
-    def manifest(self, application: str) -> dict[str, Any]:
+    def configuration_schema(self, *, locale: str = "zh") -> dict[str, Any]:
         return self._expect_success(self.session.get(
-            f"/api/test-authoring/modules/{application}"
-        ))
-
-    def tab_manifest(
-        self, application: str, tab_key: str,
-    ) -> dict[str, Any]:
-        return self._expect_success(self.session.get(
-            f"/api/test-authoring/modules/{application}/tabs/{tab_key}"
+            "/api/test-authoring/configuration-schema", query={"locale": locale},
         ))
 
     def create_workspace(

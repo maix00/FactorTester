@@ -30,7 +30,9 @@ traderesearch workspace create \
   --factor 'SgCCS=SgCCS|P:CA|N:10d'
 traderesearch workspace templates
 traderesearch workspace load-template <configuration_id>
-# Or replace the active configuration from a complete JSON object:
+# Inspect the same configuration contract used by the Web editor.
+traderesearch describe backtest --locale en
+# Replace the active configuration from a complete JSON object:
 traderesearch workspace update --file research-configuration.json
 
 # Inspect policy roles, then configure one strategy atomically.
