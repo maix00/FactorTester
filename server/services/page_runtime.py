@@ -238,7 +238,6 @@ def set_runtime_time(page_uuid: str, start, end, start_calc=None):
 
 
 def register_page(page_uuid: str, owner: str | None = None, **state: Any) -> None:
-    from server.services.factor_registry import register_page as _reg_page
     page_uuid = str(page_uuid).strip()
     if not page_uuid:
         return
@@ -257,7 +256,6 @@ def register_page(page_uuid: str, owner: str | None = None, **state: Any) -> Non
         timer = _page_lease_timers.pop(page_uuid, None)
         if timer is not None:
             timer.cancel()
-    _reg_page(page_uuid)
 
 
 def heartbeat_page(page_uuid: str, owner: str | None = None) -> None:
@@ -309,8 +307,6 @@ def mark_page_detaching(page_uuid: str, *, grace_seconds: float | None = None) -
 
 def _finalize_unregistered_page(page_uuid: str) -> None:
     clear_page(page_uuid, delete=True)
-    from server.services.factor_registry import unregister_page as _unreg_page
-    _unreg_page(page_uuid)
     with page_time_store_lock:
         page_time_store.pop(page_uuid, None)
     with page_objects_lock:

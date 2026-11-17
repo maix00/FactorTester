@@ -254,16 +254,12 @@ def test_public_source_applied_requires_superadmin_and_verifies_source(
     source = "class PublicAlpha:\n    pass\n"
     raw = source.encode()
     digest = hashlib.sha256(raw).hexdigest()
-    invalidated: list[str] = []
     monkeypatch.setattr(
         crud_routes, "_current_user_is_super_admin",
         lambda: "admin_console:manage" in tuple(session.get("test_keycloak_roles") or ()),
     )
     monkeypatch.setattr(
         editor_routes, "load_public_factor_source", lambda factor_id: source,
-    )
-    monkeypatch.setattr(
-        editor_routes, "invalidate_factor_family_cache", invalidated.append,
     )
     client = _app().test_client()
     payload = {"factors": [{
@@ -285,7 +281,6 @@ def test_public_source_applied_requires_superadmin_and_verifies_source(
 
     assert response.status_code == 200
     assert response.get_json()["applied"] == ["PublicAlpha"]
-    assert invalidated == ["PublicAlpha"]
 
 
 def test_embedded_library_api_is_sanitized_and_redacts_local_paths(

@@ -22,7 +22,6 @@ from server.modules.shared.factor_param_resolver import resolve_factor_param_val
 from server.modules.shared.param_meta import serialize_param_meta
 from server.services.factor_registry import (
     get_factor_family_instance,
-    invalidate_factor_family_cache,
 )
 from server.services.factor_workspace import (
     push_factor_workspace,
@@ -135,7 +134,6 @@ def api_public_source_applied():
                 'success': False,
                 'error': f'公共因子源码校验失败: {factor_id}',
             }), 409
-        invalidate_factor_family_cache(factor_id)
         applied.append(factor_id)
     return jsonify({'success': True, 'applied': applied})
 

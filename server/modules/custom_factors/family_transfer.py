@@ -141,8 +141,8 @@ def transfer_family(kind,principal,alias,*,expected_revision):
         record_factor_formula_version(kind,principal if kind=='custom' else '',alias,source['source_code'],
             family_formula_fingerprint=fingerprint,connection=conn,mirror=mirror)
         delete_factor_source(kind,principal if kind=='custom' else '',alias,connection=conn,mirror=mirror)
-    from server.services.factor_registry import invalidate_custom_factor_cache, invalidate_factor_family_cache
-    invalidate_custom_factor_cache(principal,alias);invalidate_factor_family_cache(alias)
+    from server.services.factor_registry import invalidate_custom_factor_cache
+    invalidate_custom_factor_cache(principal, alias)
     return {'success':True,'target_kind':target_kind,'preserved_factors':len(replacements[principal]),
             'affected_factor_sets':len(sets),'affected_users':sorted({u for u,_,_ in configs}|{s['username'] for s in sets}|{'__public__'})}
 
@@ -172,6 +172,6 @@ def delete_family(kind,principal,alias,*,expected_revision):
         apply_set_family_change(conn,mirror,owner_ref=principal if kind=='custom' else 'public',family_alias=alias)
         if source:
             delete_factor_source(kind,principal if kind=='custom' else '',alias,connection=conn,mirror=mirror)
-    from server.services.factor_registry import invalidate_custom_factor_cache,invalidate_factor_family_cache
-    invalidate_custom_factor_cache(principal,alias);invalidate_factor_family_cache(alias)
+    from server.services.factor_registry import invalidate_custom_factor_cache
+    invalidate_custom_factor_cache(principal, alias)
     return {'success':True,'affected_users':sorted({u for u,_,_ in configs}|{s['username'] for s in sets}|{'__public__'})}

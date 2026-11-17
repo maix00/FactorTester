@@ -189,7 +189,6 @@ def test_deleted_family_retry_cleans_residual_registrations(monkeypatch, public)
     monkeypatch.setattr(routes, 'delete_factor_family_configs',
                         lambda *a, **k: calls.append((a, k)) or {'config_count': 1, 'factor_count': 1})
     monkeypatch.setattr(routes, 'invalidate_custom_factor_cache', lambda *a: None)
-    monkeypatch.setattr(routes, 'invalidate_factor_family_cache', lambda *a: None)
     method = routes.api_delete_public_factor if public else routes.api_delete_factor
     with app.test_request_context():
         response = method.__wrapped__('CA')
