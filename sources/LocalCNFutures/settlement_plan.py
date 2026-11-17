@@ -103,6 +103,15 @@ def freeze_settlement_plan(
         first_ns = max(start_ns, lifecycle["start_ts"] * 1_000_000)
         last_ns = min(end_ns, lifecycle["expiration_exclusive_ts"] * 1_000_000 - 1)
         calendar = calendars[product_code_from_contract_uid(uid)]
+        cutoff = lifecycle.get("trading_end_ns")
+        if cutoff is not None and first_ns <= last_ns:
+            first_day = datetime.fromtimestamp(first_ns // 1_000_000_000, calendar.timezone).date()
+            last_day = datetime.fromtimestamp(last_ns // 1_000_000_000, calendar.timezone).date()
+            expiry_day = datetime.fromtimestamp(cutoff // 1_000_000_000, calendar.timezone).date()
+            if first_day <= expiry_day <= last_day and (
+                expiry_day not in calendar.sessions or calendar.session(uid, expiry_day).closed_ns != cutoff
+            ):
+                raise ValueError(f"{uid}: settlement calendar differs from the exchange's final trading session")
         days = calendar.settlement_days(uid, first_ns, last_ns)
         if days or (first_ns <= last_ns and calendar.eligible_during(uid, first_ns, last_ns)):
             instruments[uid] = instrument

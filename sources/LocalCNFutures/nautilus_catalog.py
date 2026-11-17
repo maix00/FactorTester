@@ -39,6 +39,7 @@ from server.modules.shared.price_services import (
 from server.services.nautilus_bridge.settlement_input import SettlementCatalogInput, settlement_digest_scope
 from server.services.nautilus_bridge.source_registry import from_server_sources
 from .instrument_fields import instrument_fields
+from .treasury_sessions import final_treasury_session
 
 logger = logging.getLogger(__name__)
 _MAX_SIGNAL_ROW_GROUP_ROWS = 100_000
@@ -84,10 +85,17 @@ def _physical_lifecycle(contract_uid: str) -> dict[str, Any]:
         end = datetime.combine(last_trade + timedelta(days=1), time.min, tzinfo=zone)
     except (ValueError, OverflowError) as exc:
         raise ValueError(f"invalid physical contract lifecycle: {contract_uid}") from exc
+    trading_end = final_treasury_session(exchange, product, last_trade)
+    if trading_end is None:
+        trading_limit = {}
+    else:
+        close_ns, rule_source = trading_end
+        trading_limit = {"trading_end_ns": close_ns, "trading_end_source": rule_source}
     return {
         "start_ts": int(start.timestamp()) * 1000,
         "expiration_exclusive_ts": int(end.timestamp()) * 1000,
         "lifecycle_source": f"{record['source_function']} {listed}..{last_trade}",
+        **trading_limit,
     }
 
 
@@ -1466,8 +1474,14 @@ def _stage_contract_catalogs(
             target = target_root / str(contract_uid).replace("|", "_")
             performance_start = request.performance_start_ns or start_ns
             clipped_end = min(end_ns, spec.expiration_ns)
-            active_start = performance_start if performance_start <= clipped_end else start_ns
+            trading_end_ns = row.get("trading_end_ns") if frequency == "MIN1" else None
+            last_bar_bound = clipped_end if trading_end_ns is None else min(clipped_end, trading_end_ns)
+            active_start = performance_start if performance_start <= last_bar_bound else start_ns
             clipped_start = max(active_start, spec.activation_ns)
+            if trading_end_ns is not None and clipped_start <= trading_end_ns <= clipped_end:
+                spec = replace(spec, provenance=(
+                    f"{spec.provenance}; final trading session: {row['trading_end_source']}"
+                ))
             if remaining is not None and remaining <= 0:
                 raise ValueError("catalog staging exceeds the total Bar budget")
             budget = min(100_000, remaining) if remaining is not None else 100_000
@@ -1482,6 +1496,7 @@ def _stage_contract_catalogs(
                     contract_uid=contract_uid, instrument_spec=spec,
                     start_ns=clipped_start, end_ns=clipped_end,
                     max_bars=budget, settlement_input=settlement_input,
+                    **({"trading_end_ns": trading_end_ns} if trading_end_ns is not None else {}),
                     **bundle_identity,
                 )
             else:

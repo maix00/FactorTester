@@ -324,12 +324,13 @@ def _stage_contract_catalog(
                 record_settlement(record.trading_day, record.timestamp_ns, record.settlement_price)
         if settlement_events:
             catalog.write_instrument_closes(settlement_events)
-        if trading_end_ns is not None and start_ns <= trading_end_ns < end_ns:
+        if trading_end_ns is not None and start_ns <= trading_end_ns <= end_ns:
             from nautilus_trader.model import InstrumentStatus, MarketStatusAction
 
-            # Let the inclusive final Bar finish before closing the matching engine.
+            # Replay registers Bar streams first for equal timestamps. Close
+            # after the final Bar and before the later continuous signal.
             catalog.write_instrument_statuses([InstrumentStatus(
-                instrument.id, MarketStatusAction.CLOSE, trading_end_ns, trading_end_ns + 1,
+                instrument.id, MarketStatusAction.CLOSE, trading_end_ns, trading_end_ns,
                 reason="final trading session ended", is_trading=False, is_quoting=False,
             )])
         else:
@@ -380,7 +381,10 @@ def _stage_contract_catalog(
             source_installation_ref=source_installation_ref,
         )
         receipt_path = staged / "factor_tester_catalog_receipt.json"
-        receipt_path.write_text(json.dumps(asdict(receipt), ensure_ascii=False,
+        manifest = asdict(receipt)
+        if receipt.trading_end_ns is None:
+            manifest.pop("trading_end_ns")
+        receipt_path.write_text(json.dumps(manifest, ensure_ascii=False,
                                           sort_keys=True, indent=2) + "\n", encoding="utf-8")
         os.replace(staged, target)
         return receipt

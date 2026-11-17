@@ -161,7 +161,6 @@ def preflight_catalogs(opened, *, max_input_bars: int) -> tuple[int, int, int]:
 from traderesearch_data.shared_cache import batch_input_budget
 
 
-@batch_input_budget
 def _trading_end_catalogs(rows):
     """Verify one native final-session closure against each physical receipt."""
     from nautilus_trader.model import MarketStatusAction, NautilusDataType
@@ -184,16 +183,17 @@ def _trading_end_catalogs(rows):
             raise ValueError("missing frozen final trading session event")
         event, = events
         if (event.instrument_id != instrument.id or event.action != MarketStatusAction.CLOSE
-                or event.ts_event != close_ns or event.ts_init != close_ns + 1
-                or event.is_trading or event.is_quoting):
+                or event.ts_event != close_ns or event.ts_init != close_ns
+                or event.is_trading is not False or event.is_quoting is not False):
             raise ValueError("native closure differs from the frozen trading session")
         yield {
             "type_name": "InstrumentStatus", "root": folder, "receipt": receipt,
             "instrument_id": str(instrument.id), "count": 1,
-            "first_available_ns": close_ns + 1, "last_available_ns": close_ns + 1,
+            "first_available_ns": close_ns, "last_available_ns": close_ns,
         }
 
 
+@batch_input_budget
 def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes: int = 20,
                            max_batch_bars: int = 250_000,
                            query_memory_limit_bytes: int = 128 * 1024 * 1024,

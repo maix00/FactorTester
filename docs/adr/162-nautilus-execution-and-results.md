@@ -477,9 +477,12 @@ LocalCNFutures 的规则快照位于数据源丛的派生产物目录 `settlemen
 
 版本 2 可用 `contract_sessions` 按完整合约 UID 覆盖指定交易日的开盘、收盘、资格及
 结算价可用时刻。[中金所 T 合约交易细则](https://www.e-cffex.com.cn/u/cms/www/202007/08152235b2ys.pdf)
-区分普通交易日和到期合约最后交易日的连续竞价收市。Local 在 2024-03-08 的
-T2403 行情中读到 135 条 11:30 之后的分钟行，合计成交量字段为 44。快照读回测试
-保留这一原始行情，并验证结算价延后可用时，staging 仍报告合约收市冲突。
+和[中金所 TL 合约交易细则](https://np-newsimg.dfcfw.com/download/A2_cms_f_20230414214217120692?abc9304.pdf=&direct=1)
+都区分普通交易日和到期合约最后交易日的连续竞价收市。Local 在 2024-03-08 的
+T2403、TL2403 原始月分片和衍生合约数据中均读到相同的 135 条 11:30 后分钟行，
+其中 T2403 的成交量字段合计 44，全部在 15:15 行。Local 按合约生命周期日期截断
+物理行情至 11:30，并在最后一根 Bar 后发布 Nautilus 原生收市状态。独立的结算价
+可用时刻仍由冻结日历决定。
 
 动态生成的 `fee_custom_product_fields`、`margin_custom_product_fields`、
 `trading_rule_custom_product_fields` 也必须校验。策略 Hook、附加源码和运行时输入
