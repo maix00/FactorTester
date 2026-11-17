@@ -337,6 +337,7 @@ def test_localcn_bound_provider_stages_real_official_settlement(tmp_path, monkey
         related_members=("FieldHistory:market_rules:exchange",),
         staging_requests=(), start_utc="", end_utc="", target_root=tmp_path / "catalogs",
         max_input_bars=300, settlement_inputs={instrument_id: pin},
+        performance_start_ns=bounds["start_ns"] + 1,
         settlement_rule_set_ref=official.rule_set_ref,
         settlement_input_provider="fixture.settlements:resolve",
         **bounds,
@@ -360,7 +361,10 @@ def test_localcn_bound_provider_stages_real_official_settlement(tmp_path, monkey
     receipt = json.loads((Path(catalog["catalog_dir"]) / "factor_tester_catalog_receipt.json").read_text())
     assert receipt["settlement_input"] == official.manifest()
     assert Decimal(receipt["settlement_records"][0]["settlement_price"]) == price
-    assert calls == [{"pin": pin, "rule_set_ref": official.rule_set_ref, **bounds}]
+    assert calls == [{
+        "pin": pin, "rule_set_ref": official.rule_set_ref,
+        "start_ns": request.performance_start_ns, "end_ns": bounds["end_ns"],
+    }]
 
     drift = replace(pin, settlement_records_sha256="b" * 64)
     changed = replace(request, target_root=tmp_path / "drift", settlement_inputs={instrument_id: drift})

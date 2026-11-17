@@ -256,14 +256,36 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     if settlement_inputs:
         from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
 
-        settings["instrument_execution_policy"] = freeze_instrument_execution_policy(
-            preset="custom", settlement_rule_set_ref=rule_ref,
-            cost_basis_instrument_overrides={"T2403.CFFEX": "FIFO"},
-        ).manifest()
         from server.jobs.planning.research_execution import build_execution_plan, verify_execution_plan
+        from server.manager.services import execution_settlement
+        from server.modules.nautilus_workbench import execution_nodes
 
+        settings["instrument_execution_policy"] = freeze_instrument_execution_policy(
+            preset="custom", cost_basis_instrument_overrides={"T2403.CFFEX": "FIFO"},
+        ).manifest()
+        execution = backtest["execution"]
+        execution["settings"] = dict(settings)
+        execution["nautilus_contract"].update(
+            blockers=[{"path": "instrument_execution_policy.daily_settlement"}],
+            fields=[{"path": "instrument_execution_policy.daily_settlement", "status": "unsupported"}],
+        )
         run_spec = job_spec["run_spec"]
-        run_spec["settlement_inputs"] = settlement_inputs
+        prepared = {**job_spec, "frozen_configuration": {"payload": run_spec["configuration"]}}
+        binding = job_spec["execution_binding"]
+
+        def fixture_settlement_plan(service, *, principal, binding, start_ns, end_ns):
+            assert principal == "alice"
+            assert [row["requirement"]["product_ref"] for row in binding["inputs"]] == [
+                row["product_ref"] for row in run_spec["data_requirements"]
+            ]
+            assert start_ns == pd.Timestamp(settings["start_utc"]).value
+            assert end_ns == pd.Timestamp(settings["end_utc"]).value
+            return {"rule_set_ref": rule_ref, "settlement_inputs": settlement_inputs}
+
+        monkeypatch.setattr(execution_settlement, "_read_bound_plan", fixture_settlement_plan)
+        monkeypatch.setattr(execution_nodes, "node_service", lambda: None)
+        execution_settlement.freeze_bound_settlement(prepared, principal="alice")
+        assert job_spec["execution_binding"] == binding
         plan = build_execution_plan("backtest", job_spec)
         verify_execution_plan("backtest", {**job_spec, "execution_plan": plan})
         assert plan["resolved"]["run_spec_sha256"] == hash_run_spec(run_spec)

@@ -362,8 +362,8 @@ def native_configuration_schema() -> dict[str, object]:
             "runspec_path": "instrument_execution_policy.daily_settlement",
             "native_parameters": "InstrumentClose(DAILY_SETTLEMENT)",
             "note": (
-                "Worker 支持已冻结官方结算输入的逐日盯市。当前提交入口尚未从选定数据源丛"
-                "解析官方结算与规则快照，因此此配置不可提交。"
+                "逐日盯市需要选定数据源丛提供官方结算和交易规则快照。"
+                "提交时由绑定的执行节点解析。"
             ),
         },
     ]

@@ -178,8 +178,7 @@ def freeze_nautilus_execution_policy(
         try:
             policy = freeze_instrument_execution_policy(
                 preset=preset,
-                # No verified ruleset is currently registered. The policy
-                # remains explicit, and the execution compiler blocks DMTM.
+                # Resolve this only after the authorized node binding is known.
                 settlement_rule_set_ref=None,
                 daily_settlement_default=daily_value,
                 daily_settlement_scope_overrides=settlement_overrides,

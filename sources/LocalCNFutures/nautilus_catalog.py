@@ -1465,7 +1465,9 @@ def _stage_contract_catalogs(
                 raise ValueError("catalog staging exceeds the total Bar budget")
             budget = min(100_000, remaining) if remaining is not None else 100_000
             settlement_input = _official_settlement_input(
-                request, contract_uid, spec, start_ns=clipped_start, end_ns=clipped_end,
+                request, contract_uid, spec,
+                start_ns=max(clipped_start, request.performance_start_ns or clipped_start),
+                end_ns=clipped_end,
             )
             if frequency == "MIN1":
                 receipt = stage_contract_minute_catalog(

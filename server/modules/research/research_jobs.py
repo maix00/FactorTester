@@ -711,6 +711,17 @@ def _prepare_research_run_request(data: dict, *, owner: str) -> dict:
         if expected and expected != canonical_hash(prepared["execution_binding"]):
             raise _RunRequestError("execution installation changed; refresh matching and save the updated plan",
                 status_code=409, details={"code":"execution_binding_changed"})
+        if "backtest" in prepared["analyses"]:
+            from server.manager.services.execution_settlement import freeze_bound_settlement
+
+            try:
+                freeze_bound_settlement(prepared, principal=owner)
+            except (KeyError, TypeError, ValueError, PermissionError) as exc:
+                raise _RunRequestError(str(exc), status_code=422,
+                    details={"code": "official_settlement_unavailable"}) from exc
+            except RuntimeError as exc:
+                raise _RunRequestError(str(exc), status_code=503,
+                    details={"code": "official_settlement_unavailable"}) from exc
     if not prepared.get("execution_binding"):
         _reject_unavailable_nautilus_run(prepared)
         _validate_mounted_run_windows(prepared)

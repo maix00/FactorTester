@@ -390,8 +390,8 @@ def _append_execution_policy_fields(
     """Project native timing, cost-basis and settlement policy branches.
 
     The capability descriptors are shared with the frontend.  DMTM remains
-    frozen in RunSpec for review. The authoring path still needs to resolve
-    and pin official settlement inputs from the bound source installation.
+    frozen in RunSpec for review. The target Manager resolves and pins official
+    settlement inputs from the bound source installation after authoring.
     """
     from server.services.nautilus_bridge.native_configuration import native_configuration_schema
 

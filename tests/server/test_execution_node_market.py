@@ -225,3 +225,58 @@ def test_node_freezes_settlement_only_for_the_bound_installation(node, monkeypat
     bound, = invoked["inputs"]
     assert bound.offer == offer
     assert (invoked["start_ns"], invoked["end_ns"]) == (100, 200)
+
+    from server.manager.services import execution_settlement
+    from server.modules.nautilus_workbench import execution_nodes
+    from server.modules.research import research_jobs
+    from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
+    from server.services.research_run_context import RunRequestError
+    from server.services.research_run_identity import hash_run_spec
+
+    binding = service.bind(
+        target=asdict(_target()), requirements=[selected["requirement"]],
+        selections={offer.product_ref: offer.source_ref}, test_type="backtest",
+    )
+    policy = freeze_instrument_execution_policy(preset="custom").manifest()
+    policy_path = "instrument_execution_policy.daily_settlement"
+    settings = {
+        "instrument_execution_policy": policy,
+        "start_utc": "1970-01-01T00:00:00.000000100Z",
+        "end_utc": "1970-01-01T00:00:00.000000200Z",
+    }
+    contract = {
+        "settings": dict(settings),
+        "blockers": [{"path": policy_path, "reason": "unresolved"}],
+        "fields": [{"path": policy_path, "status": "unsupported"}],
+    }
+    configuration = {"analyses": {"backtest": {"execution": {
+        "nautilus_contract": contract, "settings": dict(settings),
+    }}}}
+    from copy import deepcopy
+
+    pending = {
+        "analyses": ["backtest"], "run_spec": {"configuration": configuration},
+        "frozen_configuration": {"payload": deepcopy(configuration)},
+    }
+    initial_hash = hash_run_spec(pending["run_spec"])
+    monkeypatch.setattr(research_jobs, "_prepare_local_research_run_request", lambda *_a, **_k: deepcopy(pending))
+    monkeypatch.setattr(execution_nodes, "bind_prepared_execution", lambda *_a: binding)
+    monkeypatch.setattr(execution_nodes, "node_service", lambda: service)
+    monkeypatch.setattr(execution_settlement, "configured_client", lambda _: identity)
+    submitted = research_jobs._prepare_research_run_request({
+        "execution_selection": {"mode": "manual"},
+    }, owner="alice")
+    finalized = submitted["run_spec"]
+    assert hash_run_spec(finalized) != initial_hash
+    assert finalized["settlement_inputs"] == result["plan"]["settlement_inputs"]
+    assert finalized["configuration"] == submitted["frozen_configuration"]["payload"]
+    frozen = finalized["configuration"]["analyses"]["backtest"]["execution"]
+    assert frozen["settings"]["instrument_execution_policy"]["settlement_rule_set_ref"] == result["plan"]["rule_set_ref"]
+    assert frozen["nautilus_contract"]["blockers"] == []
+    assert frozen["nautilus_contract"]["fields"][0]["status"] == "mapped"
+    assert len(calls) == 2
+    with pytest.raises(RunRequestError, match="authorization was denied"):
+        research_jobs._prepare_research_run_request({
+            "execution_selection": {"mode": "manual"},
+        }, owner="bob")
+    assert len(calls) == 2
