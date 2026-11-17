@@ -1,6 +1,6 @@
 .tr-output-choices {
   inline-size: 100%;
-  max-inline-size: 52rem;
+  max-inline-size: 47rem;
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -30,15 +30,20 @@
   color: var(--muted);
   padding: 4px 10px;
   border-radius: 999px;
-  background: var(--sidebar);
+  background: var(--panel);
+  border: 1px solid var(--line);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
 .tr-output-list.ant-checkbox-group {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 6px 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
 }
 
 .tr-output-list .ant-checkbox-wrapper {
@@ -46,11 +51,11 @@
   align-items: center;
   gap: 10px;
   box-sizing: border-box;
-  min-block-size: 42px;
+  min-block-size: 38px;
   margin: 0;
   padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
   background: var(--panel);
   font-size: 14px;
   line-height: 1.4;

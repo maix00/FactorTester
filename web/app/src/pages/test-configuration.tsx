@@ -336,7 +336,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
         <Button type="text" icon={<FolderOpenOutlined />} aria-label={t("configurationTemplates.title")}
           title={t("configurationTemplates.title")} disabled={!workspace || !draft || loading || saving || running || strategy.busy}
           onClick={() => setTemplatesOpen(true)}>{mobile ? null : t("configurationTemplates.title")}</Button>
-        {planDraft ? <span className={`tr-config-status ${dirty ? "is-dirty" : ""}`} role="status" aria-label={dirty ? t("configuration.unsaved") : t("configuration.savedState")} title={dirty ? t("configuration.unsaved") : t("configuration.savedState")} /> : null}
+        {planDraft && dirty ? <span className="tr-config-status" role="status">{t("configuration.unsaved")}</span> : null}
       </div> : null}
       <div className="tr-config-top-actions">{tab !== "results" ? mobile ? <Button type="text" aria-label={t("configuration.json")} title={t("configuration.json")} icon={<CodeOutlined />} disabled={!draft} onClick={() => {setTab("configuration");view.page === "json" ? back() : navigate({ page: "json" });}} /> :
         <label className="tr-config-json-toggle"><Switch size="small" aria-label={t("configuration.json")} disabled={!draft} checked={view.page === "json"} onChange={(checked) => {setTab("configuration");navigate(checked ? { page: "json" } : lastFormView.current);}} /><span>{t("configuration.json")}</span></label> : null}{!mobile && tab === "configuration" ? actions : tab === "execution" ? saveAction : null}</div>
