@@ -31,3 +31,65 @@
   min-inline-size: min(10rem, 100%);
   max-inline-size: 100%;
 }
+
+.tr-factor-type-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 1px;
+  margin: 0 0 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--line);
+}
+
+.tr-factor-type-metrics > div {
+  min-inline-size: 0;
+  padding: 14px 16px;
+  background: var(--panel);
+}
+
+.tr-factor-type-metrics > .tr-factor-type-match {
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+}
+
+.tr-factor-type-metrics dt,
+.tr-factor-type-match-score {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.tr-factor-type-metrics dd {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tr-factor-type-match dd:first-of-type {
+  font-size: 20px;
+}
+
+.tr-factor-type-metrics .tr-factor-type-match-score {
+  font-size: 13px;
+}
+
+.tr-factor-type-match-score > span {
+  margin-inline-end: 4px;
+  font-weight: 400;
+}
+
+.tr-factor-type-comparison {
+  margin-block-end: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.tr-factor-type-comparison .ant-table-tbody > tr:last-child > td {
+  border-block-end: 0;
+}

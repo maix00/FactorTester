@@ -177,7 +177,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
         <span className="tr-job-id">{detail.job_id || job.job_id}</span>
       </div>
       <div className="tr-job-actions">
-        <Tag color={detail.status === "succeeded" ? "green" : detail.status === "failed" ? "red" : "blue"}>{t(`jobs.states.${detail.status}`, { defaultValue: detail.status })}</Tag>
+        <Tag className="tr-job-status" color={detail.status === "succeeded" ? "green" : detail.status === "failed" ? "red" : "blue"}>{t(`jobs.states.${detail.status}`, { defaultValue: detail.status })}</Tag>
         {!readOnly && awaitingApproval ? <Button type="primary" loading={approving} onClick={() => void approve()}>{t("jobs.approve")}</Button> : null}
         {!readOnly && !terminal ? <Button danger disabled={approving} onClick={() => { void request(jobURL(job, "/cancel"), { method: "POST" }).then(() => setRefresh((value) => value + 1)).catch((reason) => setError(reason.message)); }}>{t("jobs.cancel")}</Button> : null}
       </div>
@@ -190,7 +190,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
     {awaitingApproval && approvalError ? <Alert type="error" showIcon message={approvalError} /> : null}
     {detail.error ? <Alert type="error" showIcon message={typeof detail.error === "string" ? detail.error : detail.error.message || JSON.stringify(detail.error)} /> : null}
     {outputError ? <Alert type="error" showIcon message={outputError} action={<Button onClick={() => setRefresh(value => value + 1)}>{t("retry")}</Button>} /> : null}
-    <Tabs activeKey={activeTab} destroyOnHidden onChange={(key) => { setActiveTab(key); setArtifactPage(1); }} items={[
+    <Tabs className="tr-job-tabs" activeKey={activeTab} destroyOnHidden onChange={(key) => { setActiveTab(key); setArtifactPage(1); }} items={[
       { key: "overview", label: t("jobs.overview"), children: <><PropertyGroups groups={[{key:"job",title:t("jobs.overview"),items:[
         {key:"kind",label:t("configuration.testKind"),value:detail.kind,render:value => t(`configuration.analysisNames.${value}`,{defaultValue:String(value)})},
         {key:"status",label:t("jobs.status"),value:detail.status,render:value => t(`jobs.states.${value}`,{defaultValue:String(value)})},

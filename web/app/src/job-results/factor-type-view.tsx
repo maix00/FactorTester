@@ -107,20 +107,35 @@ export function FactorTypeResults({ value }: { value: unknown }): React.ReactEle
   const { best, meta } = result;
 
   return <section className="tr-factor-type">
-    <Tabs className="tr-nautilus-tabs" destroyOnHidden items={[
+    <Tabs className="tr-nautilus-tabs" tabBarGutter={0} destroyOnHidden items={[
       { key: "overview", label: t("factorType.overview"), children: <div className="tr-factor-type-summary">
-        <PropertyGroups groups={[{ key: "summary", title: "", items: [
-          { key: "target", label: t("factorType.target"), value: result.target },
-          { key: "best", label: t("factorType.bestMatch"), value: best.best_category,
-            render: category => <>{String(category)} · {analysisNumber(best.best_corr, 4)}</> },
-          { key: "method", label: t("factorType.method"), value: meta.method,
-            render: method => t(`factorType.methods.${method}`, { defaultValue: String(method) }) },
-          { key: "products", label: t("factorType.productCount"), value: meta.product_count },
-        ] }]} />
-        <Table rows={result.categories} columns={[
-          { title: t("factorType.category"), dataIndex: "category" },
-          NumberColumn(t("factorType.correlation"), "correlation", 4),
-        ]} />
+        <dl className="tr-factor-type-metrics">
+          <div className="tr-factor-type-match">
+            <dt>{t("factorType.bestMatch")}</dt>
+            <dd>{String(best.best_category || "—")}</dd>
+            <dd className="tr-factor-type-match-score">
+              <span>{t("factorType.correlation")}</span> {analysisNumber(best.best_corr, 4)}
+            </dd>
+          </div>
+          <div>
+            <dt>{t("factorType.target")}</dt>
+            <dd>{result.target}</dd>
+          </div>
+          <div>
+            <dt>{t("factorType.method")}</dt>
+            <dd>{meta.method ? t(`factorType.methods.${meta.method}`, { defaultValue: String(meta.method) }) : "—"}</dd>
+          </div>
+          <div>
+            <dt>{t("factorType.productCount")}</dt>
+            <dd>{analysisNumber(meta.product_count, 0)}</dd>
+          </div>
+        </dl>
+        <div className="tr-factor-type-comparison">
+          <Table rows={result.categories} columns={[
+            { title: t("factorType.category"), dataIndex: "category" },
+            NumberColumn(t("factorType.correlation"), "correlation", 4),
+          ]} />
+        </div>
         <Collapse size="small" destroyOnHidden items={[{
           key: "details", label: t("factorType.rawDetails"), children: <ResultView value={value} />,
         }]} />
