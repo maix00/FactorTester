@@ -157,8 +157,8 @@ def test_factor_workspace_build_refreshes_and_prunes_stale_files(monkeypatch, tm
     assert (workspace_root / "pandas" / "__init__.pyi").exists()
     assert (workspace_root / "FACTOR_WORKSPACE.md").exists()
     assert (workspace_root / "policies" / "README.md").exists()
-    assert (workspace_root / "policies" / "strategy_book_policy_example.py").exists()
-    assert "StrategyBook" in (workspace_root / "policies" / "README.md").read_text(encoding="utf-8")
+    assert not (workspace_root / "policies" / "strategy_book_policy_example.py").exists()
+    assert "Nautilus" in (workspace_root / "policies" / "README.md").read_text(encoding="utf-8")
     extensions = json.loads((workspace_root / ".vscode" / "extensions.json").read_text(encoding="utf-8"))
     assert extensions["recommendations"] == ["ms-python.vscode-pylance"]
     assert not (workspace_root / "tools" / "factors" / "FactorExpr.py").exists()
@@ -187,6 +187,29 @@ def test_factor_workspace_sdk_prunes_retired_backtest_stubs(tmp_path):
     assert not (workspace_root / "tools" / "testers" / "__init__.pyi").exists()
     assert not (retired / "strategy_book.pyi").exists()
     assert not (retired / "volume_capacity.pyi").exists()
+
+
+def test_factor_workspace_policy_migration_preserves_user_edits(tmp_path, monkeypatch):
+    from hashlib import sha256
+
+    policies = tmp_path / "policies"
+    policies.mkdir()
+    example = policies / "strategy_book_policy_example.py"
+    readme = policies / "README.md"
+    readme.write_text("My research notes\n", encoding="utf-8")
+    example.write_text("# the generated example\n", encoding="utf-8")
+    monkeypatch.setattr(
+        factor_workspace_construct, "_RETIRED_POLICY_EXAMPLE_DIGEST",
+        sha256(example.read_bytes()).hexdigest(),
+    )
+
+    assert factor_workspace_construct._sync_policy_workspace(str(tmp_path)) is True
+    assert not example.exists()
+    assert readme.read_text(encoding="utf-8") == "My research notes\n"
+
+    example.write_text("# user edits\n", encoding="utf-8")
+    assert factor_workspace_construct._sync_policy_workspace(str(tmp_path)) is False
+    assert example.read_text(encoding="utf-8") == "# user edits\n"
 
 
 def test_factor_workspace_build_refuses_root_owned_by_another_profile(monkeypatch, tmp_path):

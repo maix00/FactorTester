@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import os
 import shutil
@@ -16,6 +17,10 @@ from tools.decorators.factor_workspace import (
 )
 
 from .sdk import AUTHOR_SDK_MODULES
+
+
+_RETIRED_POLICY_EXAMPLE_DIGEST = "c81b47f47aee047b2f2711af31b02930733b97a74c8935ba7b838988ff2660fb"
+_RETIRED_POLICY_README_DIGEST = "c61356791895c48636daf2c8b3381408baeba3b734e06ce031af7ef50eb89f07"
 
 
 def _workspace_root(username: str) -> str:
@@ -545,58 +550,44 @@ def _sync_workspace_guide(root: str) -> bool:
         "Pylance extension. Type checking and completion use the generated `.pyi` files; "
         "no local GTHT conda environment is required.\n\n"
         "Edit files under `custom_factors/`. Factor execution and data access happen on "
-        "the FactorTester server after synchronization. Generated SDK files under `tools/` "
-        "and `pandas/` should not be edited.\n\n"
-        "Use `policies/` for local StrategyBook policy experiments and research notes. "
-        "Policy files are versioned with the workspace Git repository, but they are not "
-        "executed by the server unless a reviewed runtime adapter explicitly wires them in.\n",
+        "the TradeResearch execution node after synchronization. Generated SDK files under "
+        "`tools/` and `pandas/` should not be edited.\n\n"
+        "Choose a registered Nautilus strategy and its policy settings in the test configuration. "
+        "Keep research notes under `policies/`.\n",
     )
     return extensions_changed or guide_changed
 
 
+def _matches_generated_file(path: Path, digest: str) -> bool:
+    if path.is_symlink() or not path.is_file():
+        return False
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest() == digest
+
+
 def _sync_policy_workspace(root: str) -> bool:
-    policies_dir = _workspace_policies_dir(root)
-    Path(policies_dir).mkdir(parents=True, exist_ok=True)
-    readme_changed = _write_text_if_changed(
-        os.path.join(policies_dir, "README.md"),
-        "# StrategyBook Policies\n\n"
-        "This directory is for local policy research that travels with the private factor "
-        "workspace Git history. Keep these files small, reviewable, and explicit.\n\n"
-        "Supported policy surfaces are declared by the backend StrategyBook registry. "
-        "Typical examples include order sizing, cash availability, order routing, pending "
-        "order conflict handling, and strategy-intent precomputation.\n\n"
-        "Current runtime note: these files are authoring artifacts. The server will not "
-        "import or execute arbitrary workspace policy code unless a reviewed adapter maps "
-        "a named policy to a registered StrategyBook field.\n\n"
-        "Research loop:\n\n"
-        "1. Define or edit factors in `custom_factors/` and parameter candidates through "
-        "the CLI factor-library commands.\n"
-        "2. Draft policy ideas in `policies/`.\n"
-        "3. Use ordinary `git status`, `git diff`, and `git commit` in the Profile "
-        "worktree to keep the experiment reproducible.\n"
-        "4. Run CLI backtests against selected product groups and compare results.\n",
+    policies = Path(_workspace_policies_dir(root))
+    policies.mkdir(parents=True, exist_ok=True)
+    if policies.is_symlink():
+        return False
+
+    example = policies / "strategy_book_policy_example.py"
+    removed = _matches_generated_file(example, _RETIRED_POLICY_EXAMPLE_DIGEST)
+    if removed:
+        example.unlink()
+
+    readme = policies / "README.md"
+    if readme.is_symlink() or (readme.exists() and not _matches_generated_file(readme, _RETIRED_POLICY_README_DIGEST)):
+        return removed
+
+    updated = _write_text_if_changed(
+        str(readme),
+        "# Strategy notes\n\n"
+        "Use this directory for research notes. Select the strategy and configure its registered "
+        "policies in the TradeResearch test workspace. Nautilus runs the selected strategy on "
+        "the execution node.\n",
     )
-    example_changed = _write_text_if_changed(
-        os.path.join(policies_dir, "strategy_book_policy_example.py"),
-        '"""Example StrategyBook policy helpers for local research.\n\n'
-        "These functions document the shape of policy hooks. They are not imported by the "
-        "server automatically; wire them through an explicit backend/CLI adapter before "
-        "using them in production backtests.\n"
-        '"""\n\n'
-        "from __future__ import annotations\n\n"
-        "from typing import Any\n\n\n"
-        "def order_sizing_identity(state: Any, ctx: Any, strategy: Any, deltas: dict[Any, float]) -> dict[Any, float]:\n"
-        "    \"\"\"Return target deltas unchanged.\n\n"
-        "    Use this as the smallest possible starting point when comparing a custom "
-        "    sizing idea against the backend default sizing policy.\n"
-        "    \"\"\"\n"
-        "    return dict(deltas)\n\n\n"
-        "def reserve_cash_ratio(state: Any, ledger: Any, cash_available: float, currency: str, *, reserve: float = 0.10) -> float:\n"
-        "    \"\"\"Keep a fraction of cash unavailable for new orders.\"\"\"\n"
-        "    reserve = min(max(float(reserve), 0.0), 1.0)\n"
-        "    return float(cash_available) * (1.0 - reserve)\n",
-    )
-    return readme_changed or example_changed
+    return removed or updated
 
 
 def _sync_vscode_settings(root: str) -> bool:
