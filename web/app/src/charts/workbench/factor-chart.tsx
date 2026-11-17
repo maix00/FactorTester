@@ -58,6 +58,7 @@ function FactorChart({bars, indicators, product, loadRange, controller,
   const chartNode = useRef<HTMLDivElement>(null);
   const chart = useRef<Chart | null>(null);
   const sourceBars = useRef(normalizeBars(bars));
+  const hasPrices = bars.length > 0;
   const candle = useRef<Series | null>(null);
   const volume = useRef<Series | null>(null);
   const interest = useRef<Series | null>(null);
@@ -92,13 +93,14 @@ function FactorChart({bars, indicators, product, loadRange, controller,
     });
     chart.current = instance;
     controller.current = instance;
-    candle.current = instance.addSeries(api.CandlestickSeries, {
+    if (hasPrices) candle.current = instance.addSeries(api.CandlestickSeries, {
       upColor: "#19a47b", downColor: "#e14f5b", borderVisible: false,
       wickUpColor: "#19a47b", wickDownColor: "#e14f5b",
     });
     const hasVolume = sourceBars.current.some(bar => bar.volume !== null);
     const hasInterest = sourceBars.current.some(bar => bar.openInterest !== null);
-    let pane = 1;
+    const firstIndicatorPane = hasPrices ? 1 : 0;
+    let pane = firstIndicatorPane;
     for (const [index, item] of indicators.entries()) {
       const series = instance.addSeries(api.LineSeries, {
         color: indicatorColors[index % indicatorColors.length], lineWidth: 2,
@@ -111,9 +113,10 @@ function FactorChart({bars, indicators, product, loadRange, controller,
       {color: "#8aa4c8", priceFormat: {type: "volume"}, priceLineVisible: false}, pane++);
     if (hasInterest) interest.current = instance.addSeries(api.LineSeries,
       {color: "#d97706", lineWidth: 2, priceLineVisible: false}, pane);
-    instance.panes()[0]?.setStretchFactor(4);
-    for (let index = 1; index < instance.panes().length; index += 1) {
-      instance.panes()[index]?.setStretchFactor(index <= indicators.length ? 1.8 : 1);
+    const panes = instance.panes();
+    if (hasPrices) panes[0]?.setStretchFactor(4);
+    for (let index = firstIndicatorPane; index < panes.length; index += 1) {
+      panes[index].setStretchFactor(index < firstIndicatorPane + indicators.length ? 1.8 : 1);
     }
     const applyBars = (source: Bar[]) => {
       sourceBars.current = normalizeBars(source);
@@ -176,11 +179,11 @@ function FactorChart({bars, indicators, product, loadRange, controller,
         }
       }, 160);
     };
-    instance.timeScale().subscribeVisibleTimeRangeChange(onRange);
+    if (hasPrices) instance.timeScale().subscribeVisibleTimeRangeChange(onRange);
     return () => {
       generation.current += 1;
       if (timer) clearTimeout(timer);
-      instance.timeScale().unsubscribeVisibleTimeRangeChange(onRange);
+      if (hasPrices) instance.timeScale().unsubscribeVisibleTimeRangeChange(onRange);
       instance.remove();
       cleanupRotatedInput();
       chart.current = null;
@@ -207,8 +210,8 @@ function FactorChart({bars, indicators, product, loadRange, controller,
     </div>
     <div className="ft-chart-popover-host">
       <div ref={chartNode} className="ft-factor-chart-canvas"
-        style={{height: Math.max(620, 340 + indicators.length * 130)}}
-        aria-label={`${product} · ${translate("价格与因子指标")}`} />
+        style={{height: hasPrices ? Math.max(620, 340 + indicators.length * 130) : Math.max(320, 160 + indicators.length * 130)}}
+        aria-label={`${product} · ${translate(hasPrices ? "价格与因子指标" : "因子指标")}`} />
       {selected && <ChartPopover anchor={selected.anchor}
         title={new Date(selected.timestamp).toLocaleString()}
         onClose={() => setSelected(null)}>
