@@ -35,6 +35,8 @@ from tests.benchmarks.bench_nautilus_real_t_tl_policy_matrix import (
     _local_data_io,
     _peak_rss_bytes,
     _request,
+    _summarize_ledgers,
+    _verify_report_artifacts,
 )
 from traderesearch_data.nautilus import CatalogSet
 
@@ -52,7 +54,7 @@ def stage_raw_catalogs(root: Path, start: str, end: str) -> tuple:
             executions,
         ),
     ))
-    return catalogs.refs, catalogs.signal_refs, catalogs.execution_routes
+    return (catalogs.refs, catalogs.signal_refs, catalogs.execution_routes), _peak_rss_bytes()
 
 
 def bind_native_roll_prices(expression, signal_refs, products):
@@ -128,9 +130,12 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="tr443-duration-native-", dir="/tmp") as scratch:
         root = Path(scratch)
         with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
-            refs = pool.submit(stage_raw_catalogs, root / "catalogs", args.data_start, args.end).result()
+            refs, staging_peak = pool.submit(
+                stage_raw_catalogs, root / "catalogs", args.data_start, args.end,
+            ).result()
         catalogs = CatalogSet(*refs)
-        if _dir_bytes(root) > MAX_ARTIFACT_BYTES:
+        artifact_peak = _dir_bytes(root)
+        if artifact_peak > MAX_ARTIFACT_BYTES:
             raise ValueError("diagnostic catalogs exceed the acceptance disk budget")
         inputs, execution_inputs, routes, typed = catalog_set_inputs(catalogs)
         products = tuple(inputs)
@@ -147,10 +152,11 @@ def main() -> None:
         with _isolated_shared_cache(root), _local_data_io(root) as data_io:
             for mode in ("incremental", "precomputed"):
                 trace = root / f"{mode}.jsonl"
+                reports = root / f"reports-{mode}"
                 started = time.perf_counter()
                 result = run_strategy_families_replay(
                     inputs=inputs, execution_inputs=execution_inputs, execution_routes=routes,
-                    strategies=[strategy], output_dir=root / f"reports-{mode}",
+                    strategies=[strategy], output_dir=reports,
                     execution_plan=_execution_plan(
                         (strategy_id,), mode, start_utc=args.data_start, end_utc=args.end,
                     ),
@@ -159,9 +165,21 @@ def main() -> None:
                     adjustment_ratio_overrides=prices, adjustment_input_metrics=input_metrics,
                     query_memory_limit_bytes=96 * 1024**2, input_transport="shared",
                     bypass_engine_logging=True,
+                    report_outputs=frozenset({"backtest_orders", "backtest_fills"}),
                 )
+                if result["factor_precompute_passes"] != (mode == "precomputed"):
+                    raise ValueError("duration replay took the wrong factor execution path")
+                paths = _verify_report_artifacts(reports, {"orders.csv", "fills.csv"})
+                orders, fills = _summarize_ledgers(paths["orders.csv"], paths["fills.csv"])
+                if not fills["rows"] or orders["rows"] != result["orders"]:
+                    raise ValueError("duration replay requires nonempty native fills and verified orders")
+                artifact_peak = max(artifact_peak, _dir_bytes(root))
+                if artifact_peak > MAX_ARTIFACT_BYTES:
+                    raise ValueError("duration replay artifacts exceed the acceptance disk budget")
                 results[mode] = {
-                    "bars": result["bars"], "orders": result["orders"],
+                    "bars": result["bars"], "orders": result["orders"], "fills": fills["rows"],
+                    "orders_sha256": orders["semantic_sha256"],
+                    "fills_sha256": fills["semantic_sha256"],
                     "native_plan_nodes": result["factor_plan_nodes"],
                     "precompute_passes": result["factor_precompute_passes"],
                     "seconds": round(time.perf_counter() - started, 3),
@@ -171,15 +189,18 @@ def main() -> None:
                     ),
                 }
                 trace.unlink()
-        matches = results["incremental"]["comparison"] == results["precomputed"]["comparison"]
+        parity_fields = ("comparison", "orders_sha256", "fills_sha256")
+        matches = {field: results["incremental"][field] == results["precomputed"][field]
+                   for field in parity_fields}
         print(json.dumps({
             "scope": "locally re-frozen factors, native roll and diagnostic strategy",
             "roll_ratio_counts": {key: len(value) for key, value in prices.items()},
-            "adjustment_inputs": input_metrics, "modes": results, "factor_parity": matches,
+            "adjustment_inputs": input_metrics, "modes": results, "parity": matches,
+            "staging_process_peak_rss": staging_peak, "temporary_artifact_bytes_peak": artifact_peak,
             "data_io_process_peak_rss": data_io["peak_rss_bytes"],
         }, indent=2))
-        if not matches:
-            raise SystemExit("native duration factor outputs differ across modes")
+        if not all(matches.values()):
+            raise SystemExit("native duration outputs or ledgers differ across modes")
 
 
 if __name__ == "__main__":

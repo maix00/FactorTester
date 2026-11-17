@@ -17,9 +17,11 @@ def test_raw_diagnostic_stages_one_physical_and_one_unadjusted_scope_per_product
         return benchmark.CatalogSet(())
 
     monkeypatch.setattr(benchmark.source_catalog, "stage_catalogs", stage)
-    assert benchmark.stage_raw_catalogs(
+    refs, peak = benchmark.stage_raw_catalogs(
         tmp_path, "2024-01-01T00:00:00Z", "2025-05-30T00:00:00Z",
-    ) == ((), (), ())
+    )
+    assert refs == ((), (), ())
+    assert peak > 0
 
 
 def test_duration_comparison_requires_finite_post_warmup_output_for_both_products(tmp_path):
