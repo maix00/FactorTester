@@ -62,6 +62,7 @@ class SettlementCatalogInput:
 
     def _verified_records(
         self, instruments: Mapping[str, str], *, start_ns: int, end_ns: int,
+        trading_days_by_contract: Mapping[str, frozenset[date]] | None = None,
     ) -> Iterator[DailySettlementRecord]:
         source = self.source_path.resolve(strict=True)
         before = source.stat()
@@ -70,10 +71,14 @@ class SettlementCatalogInput:
         if digest != self.source_sha256:
             raise ValueError("official settlement source differs from its frozen hash")
 
+        expected = (
+            dict.fromkeys(instruments, self.trading_days)
+            if trading_days_by_contract is None else trading_days_by_contract
+        )
         received_days: dict[str, set[date]] = {uid: set() for uid in instruments}
         for record in iter_daily_settlement_records(
             source, instrument_ids_by_contract_uid=instruments,
-            product_codes=self.product_codes, trading_days=self.trading_days,
+            product_codes=self.product_codes, trading_days_by_contract=expected,
             rule_for_day=self.rule_for_day, session_for_day=self.session_for_day,
             start_ns=start_ns, end_ns=end_ns,
         ):
@@ -85,8 +90,8 @@ class SettlementCatalogInput:
             days.add(record.trading_day)
             yield record
         for uid, dates in received_days.items():
-            if dates != self.trading_days:
-                missing = min(self.trading_days - dates)
+            if missing_days := expected[uid] - dates:
+                missing = min(missing_days)
                 raise ValueError(f"{uid}: missing official settlement for {missing.isoformat()}")
         after = source.stat()
         if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
@@ -107,17 +112,29 @@ class SettlementCatalogInput:
 
     def freeze_pins(
         self, instruments: Mapping[str, str], *, start_ns: int, end_ns: int,
+        trading_days_by_contract: Mapping[str, frozenset[date]] | None = None,
     ) -> dict[str, dict[str, object]]:
-        """Pin contracts sharing this source and trading-day coverage in one scan."""
+        """Pin contracts sharing this source in one scan, including staggered lifecycles."""
         if (not instruments or any(
             not isinstance(uid, str) or not uid or not isinstance(instrument, str) or not instrument
             for uid, instrument in instruments.items()
         ) or len(set(instruments.values())) != len(instruments)):
             raise ValueError("settlement pinning requires distinct non-empty contract and instrument identities")
+        if trading_days_by_contract is None:
+            trading_days_by_contract = dict.fromkeys(instruments, self.trading_days)
+        elif (trading_days_by_contract.keys() != instruments.keys()
+                or any(
+                    not isinstance(days, frozenset) or not days or not days <= self.trading_days
+                    for days in trading_days_by_contract.values()
+                )):
+            raise ValueError("settlement days must cover every contract within the frozen calendar")
         # Stream the same canonical JSON array hashed by the catalog receipt.
         digests = {uid: hashlib.sha256(b"[") for uid in instruments}
         started: set[str] = set()
-        for record in self._verified_records(instruments, start_ns=start_ns, end_ns=end_ns):
+        for record in self._verified_records(
+            instruments, start_ns=start_ns, end_ns=end_ns,
+            trading_days_by_contract=trading_days_by_contract,
+        ):
             uid = record.contract_uid
             digest = digests[uid]
             if uid in started:
@@ -125,7 +142,6 @@ class SettlementCatalogInput:
             started.add(uid)
             row = settlement_record_payload(uid, record.trading_day, record.timestamp_ns, record.settlement_price)
             digest.update(orjson.dumps(row, option=orjson.OPT_SORT_KEYS))
-        days = sorted(day.isoformat() for day in self.trading_days)
         result = {}
         for uid, instrument in instruments.items():
             digest = digests[uid]
@@ -133,7 +149,7 @@ class SettlementCatalogInput:
             result[instrument] = {
                 "contract_uid": uid,
                 "source_sha256": self.source_sha256,
-                "trading_days": days.copy(),
+                "trading_days": sorted(day.isoformat() for day in trading_days_by_contract[uid]),
                 "settlement_records_sha256": digest.hexdigest(),
             }
         return result

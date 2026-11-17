@@ -372,7 +372,7 @@ def iter_daily_settlement_records(
     session_for_day: Callable[[str, date], tuple[datetime, datetime]],
     start_ns: int | None = None, end_ns: int | None = None,
     batch_size: int = 2048,
-    trading_days: frozenset[date] | None = None,
+    trading_days_by_contract: Mapping[str, frozenset[date]] | None = None,
 ) -> Iterator[DailySettlementRecord]:
     """Read official settlement prices and timestamp them with frozen rules.
 
@@ -407,12 +407,12 @@ def iter_daily_settlement_records(
             row_number += 1
             raw_day = row["TRADING_DAY"]
             day = raw_day.date() if isinstance(raw_day, datetime) else raw_day
-            if trading_days is not None and day not in trading_days:
-                continue
             uid = str(row["CONTRACT_UID"] or "")
             instrument_id = instrument_ids_by_contract_uid.get(uid)
             if instrument_id is None:
                 raise ValueError(f"settlement row contains an unfrozen contract {uid!r}")
+            if trading_days_by_contract is not None and day not in trading_days_by_contract[uid]:
+                continue
             price = _decimal(row["SETTLEMENT_PRICE"], "SETTLEMENT_PRICE", optional=True)
             if price is None or price <= 0:
                 raise ValueError(f"{uid}/{day}: official settlement price is missing or invalid")

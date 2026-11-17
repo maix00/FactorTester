@@ -73,6 +73,25 @@ def test_batch_settlement_pins_match_receipts_with_one_source_digest(tmp_path, m
     assert settlement.freeze_pins(instruments, **bounds) == expected
     assert len(calls) == 1
 
+    staggered_days = {
+        uid: frozenset({day}) for uid, day in zip(instruments, days, strict=True)
+    }
+    staggered = settlement.freeze_pins(
+        instruments, trading_days_by_contract=staggered_days, **bounds,
+    )
+    assert len(calls) == 2
+    for uid, instrument in instruments.items():
+        separate = replace(settlement, trading_days=staggered_days[uid])
+        assert staggered[instrument] == separate.freeze_pin(
+            contract_uid=uid, instrument_id=instrument, **bounds,
+        )
+
+    with pytest.raises(ValueError, match="within the frozen calendar"):
+        settlement.freeze_pins(
+            instruments, trading_days_by_contract={next(iter(instruments)): frozenset(days)},
+            **bounds,
+        )
+
     with pytest.raises(ValueError, match="CFFEX[|]F[|]TF[|]2403: missing official settlement"):
         settlement.freeze_pins({**instruments, "CFFEX|F|TF|2403": "TF2403.CFFEX"}, **bounds)
 
