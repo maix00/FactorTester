@@ -466,7 +466,7 @@ def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
             "parameters": {"entry_threshold": 0.5, "exit_threshold": 0.5},
             "factor_roles": {"signal": {"ref": factor_ref}},
         }],
-        "catalog_inputs": catalogs if staged else {},
+        "catalog_inputs": catalogs if staged else None,
         "catalog_staging": [{"role": "signal", "paths": [PRODUCT]}],
         "execution_binding": {"adjustment_inputs": bound},
         "run_window": {

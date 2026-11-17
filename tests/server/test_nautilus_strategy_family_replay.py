@@ -1102,19 +1102,21 @@ def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
 
     from server.services.nautilus_bridge.replay.run_spec import run_strategy_family_run_spec
     from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
+    from tests.nautilus_strategy_job_fixture import routed_test_catalogs
     from tests.server.test_nautilus_bridge_config import _minimal_frozen
 
     require_nautilus()
     shared_source = tmp_path / "shared-source"
     shared_source.mkdir()
     source = _real_catalog(shared_source, count=8)
+    catalogs = routed_test_catalogs([source.catalog_dir])
 
     class Resolver:
         def __init__(self, **kwargs):
             pass
 
         def resolve(self, *, factor_ref="", alias=""):
-            return SimpleNamespace(expr=CLOSE.rolling(3).semantics(min_periods=1).mean())
+            return SimpleNamespace(expr=CLOSE_RAW.rolling(3).semantics(min_periods=1).mean())
 
     monkeypatch.setattr(
         "server.modules.shared.run_spec_resolution.factors.RunFactorResolver", Resolver,
@@ -1145,11 +1147,8 @@ def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
                 "parameters": {"entry_threshold": 1, "exit_threshold": 0},
                 "factor_roles": {"signal": {"ref": factor_ref}},
             }],
-            "catalog_inputs": {"T": {
-                "catalog_dir": str(source.catalog_dir),
-                "contract_uid": source.expected_contract_uid,
-            }},
-            "max_input_bars": 8,
+            "catalog_inputs": catalogs,
+            "max_input_bars": 16,
         }
         result = run_strategy_family_run_spec(
             job_spec=job_spec,

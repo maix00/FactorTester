@@ -374,13 +374,47 @@ def test_frozen_node_bar_budget_is_total_across_products(monkeypatch, tmp_path):
         )
 
 
+def _typed_treasury_catalogs(root):
+    """Write the route receipt; these plan tests replace the native reader."""
+    import json
+    from traderesearch_data.nautilus import (
+        CatalogMemberRef, CatalogSet, ExecutionRouteRef, SignalCatalogRef,
+    )
+
+    folder = root / "signal"
+    folder.mkdir()
+    signal = SignalCatalogRef(
+        authority="fixture", bundle_id="fixture", member_id="signal",
+        series_ref="T", product_ref="T", source_product_ref="T",
+        instrument_id="T.SIGNAL", catalog_dir=folder, bar_type="signal-bar", price_basis="raw",
+    )
+    contract = CatalogMemberRef(
+        authority="fixture", bundle_id="fixture", member_id="physical",
+        product_ref="T", source_product_ref="T", contract_uid="CFFEX|F|T|2403",
+        catalog_dir=root / "physical", bar_type="physical-bar",
+    )
+    observed = {
+        "effective_at_ns": 1, "observed_at_ns": 2, "mapping_ref": "fixture-map",
+        "availability_basis": "source_timestamp",
+    }
+    route = ExecutionRouteRef(signal_ref=signal, execution_ref=contract, **observed)
+    (folder / "factor_tester_signal_catalog_receipt.json").write_text(json.dumps({
+        "bundle_id": signal.bundle_id, "member_id": signal.member_id,
+        "instrument_id": signal.instrument_id, "bar_type": signal.bar_type,
+        "signal_product_ref": signal.product_ref, "series_ref": signal.series_ref,
+        "price_basis": signal.price_basis,
+        "route_observations": [{**observed, "contract_uid": contract.contract_uid}],
+    }))
+    return CatalogSet((contract,), (signal,), (route,))
+
+
 def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
     class Resolver:
         def __init__(self, **kwargs):
             self.kwargs = kwargs
 
         def resolve(self, *, factor_ref="", alias=""):
-            return SimpleNamespace(expr=CLOSE)
+            return SimpleNamespace(expr=CLOSE_RAW)
 
     monkeypatch.setattr(
         "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
@@ -409,9 +443,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
                 "screen": {"ref": "factor:v2:" + "c" * 43},
             },
         }],
-        "catalog_inputs": {
-            "T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"},
-        },
+        "catalog_inputs": _typed_treasury_catalogs(tmp_path),
         "max_input_bars": 8,
     }
     result = run_spec_replay.run_strategy_family_run_spec(
@@ -439,7 +471,7 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
             self.kwargs = kwargs
 
         def resolve(self, *, factor_ref="", alias=""):
-            return SimpleNamespace(expr=CLOSE)
+            return SimpleNamespace(expr=CLOSE_RAW)
 
     monkeypatch.setattr(
         "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
@@ -474,9 +506,7 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
                 role: {"ref": ref} for role, ref in refs.items()
             },
         }],
-        "catalog_inputs": {
-            "T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"},
-        },
+        "catalog_inputs": _typed_treasury_catalogs(tmp_path),
         "max_input_bars": 8,
     }
 
@@ -521,9 +551,7 @@ def test_run_spec_requires_explicit_signal_role(monkeypatch, tmp_path, kind, rol
             "parameters": parameters,
             "factor_roles": {role: {"ref": ref}},
         }],
-        "catalog_inputs": {
-            "T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"},
-        },
+        "catalog_inputs": _typed_treasury_catalogs(tmp_path),
         "max_input_bars": 8,
     }
 
@@ -543,7 +571,7 @@ def test_strategy_family_compiles_run_spec_execution_plan(
     class Resolver:
         def __init__(self, **kwargs): pass
         def resolve(self, *, factor_ref="", alias=""):
-            return SimpleNamespace(expr=CLOSE)
+            return SimpleNamespace(expr=CLOSE_RAW)
 
     monkeypatch.setattr(
         "server.modules.shared.run_spec_resolution.factors.RunFactorResolver", Resolver,
@@ -572,7 +600,7 @@ def test_strategy_family_compiles_run_spec_execution_plan(
             "kind": "threshold", "parameters": {"entry_threshold": 1, "exit_threshold": 0},
             "factor_roles": {"signal": {"ref": "factor:v2:" + "a" * 43}},
         }],
-        "catalog_inputs": {"T": {"catalog_dir": str(tmp_path / "T"), "contract_uid": "CFFEX|F|T|2403"}},
+        "catalog_inputs": _typed_treasury_catalogs(tmp_path),
         "max_input_bars": 8,
     }
     run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
@@ -592,7 +620,7 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
 
     class Resolver:
         def __init__(self, **kwargs): pass
-        def resolve(self, **kwargs): return SimpleNamespace(expr=CLOSE)
+        def resolve(self, **kwargs): return SimpleNamespace(expr=CLOSE_RAW)
 
     monkeypatch.setattr(
         "server.modules.shared.run_spec_resolution.factors.RunFactorResolver", Resolver,
@@ -600,9 +628,7 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
     calls = {}
     monkeypatch.setattr(
         "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs",
-        lambda **kwargs: calls.update(kwargs) or {
-            "T": {"catalog_dir": str(tmp_path), "contract_uid": "CFFEX|F|T|2403"}
-        },
+        lambda **kwargs: calls.update(kwargs) or _typed_treasury_catalogs(tmp_path),
     )
     monkeypatch.setattr(run_spec_replay, "run_strategy_families_replay", lambda **kwargs: kwargs)
     settings = _strategy_frozen_settings(factor_warmup=warmup)
@@ -616,7 +642,8 @@ def test_frozen_warmup_controls_staging_window(monkeypatch, tmp_path, warmup, ex
                      "factor_roles": {"signal": {"ref": "factor:v2:" + "a" * 43}}}],
         "source_adapter": {"member_key": "source", "frequency": "MIN1"},
         "run_window": {"start": settings["start_utc"], "end": settings["end_utc"]},
-        "catalog_staging": [{"paths": ["CFFEX|F|T|2403"]}],
+        "catalog_staging": [{"role": "signal", "paths": ["T"]},
+                            {"role": "execution", "paths": ["T"]}],
         "session_calendar": object(),
         "max_input_bars": 1234,
         "execution_binding": source_binding,
@@ -646,15 +673,13 @@ def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_p
 
     class Resolver:
         def __init__(self, **kwargs): pass
-        def resolve(self, **kwargs): return SimpleNamespace(expr=CLOSE)
+        def resolve(self, **kwargs): return SimpleNamespace(expr=CLOSE_RAW)
 
     monkeypatch.setattr("server.modules.shared.run_spec_resolution.factors.RunFactorResolver", Resolver)
     captured = {}
     monkeypatch.setattr(
         "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs",
-        lambda **kwargs: captured.update(kwargs) or {
-            "T": {"catalog_dir": str(tmp_path), "contract_uid": "CFFEX|F|T|2403"}
-        },
+        lambda **kwargs: captured.update(kwargs) or _typed_treasury_catalogs(tmp_path),
     )
     monkeypatch.setattr(run_spec_replay, "run_strategy_families_replay", lambda **kwargs: kwargs)
     settings = _strategy_frozen_settings(factor_warmup={"mode": "custom", "data_start_utc": "2024-01-02T01:30:00Z"})
@@ -667,12 +692,42 @@ def test_custom_warmup_preserves_earlier_frozen_portable_tape(monkeypatch, tmp_p
                      "factor_roles": {"signal": {"ref": "factor:v2:" + "a" * 43}}}],
         "source_adapter": {"member_key": "source", "frequency": "MIN1"},
         "run_window": {"start": "2023-11-01T00:00:00Z", "end": settings["end_utc"]},
-        "catalog_staging": [{"paths": ["CFFEX|F|T|2403"]}],
+        "catalog_staging": [{"role": "signal", "paths": ["T"]},
+                            {"role": "execution", "paths": ["T"]}],
         "session_calendar": object(),
     }
     result = run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
     assert captured["start_utc"] == "2023-11-01T00:00:00Z"
     assert result["execution_plan"].start_utc == "2025-04-01T01:00:00+00:00"
+
+
+@pytest.mark.parametrize("pre_staged", [False, True])
+def test_native_runspec_rejects_physical_only_catalogs(monkeypatch, tmp_path, pre_staged):
+    layout = {"T": {"catalog_dir": str(tmp_path / "physical"), "contract_uid": "CFFEX|F|T|2403"}}
+    monkeypatch.setattr(
+        "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
+        lambda **_: SimpleNamespace(resolve=lambda **_: SimpleNamespace(expr=CLOSE_RAW)),
+    )
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs",
+        lambda **_: layout,
+    )
+    settings = _strategy_frozen_settings(factor_warmup={"mode": "disabled", "diagnostic_only": True})
+    plan = {
+        "strategy_families": [{
+            "kind": "threshold", "parameters": {}, "strategy_id": "t",
+            "factor_roles": {"signal": {"ref": "factor:v2:" + "a" * 43}},
+        }],
+        "catalog_staging": [{"role": "signal", "paths": ["T"]}],
+        "run_window": {"start": settings["start_utc"], "end": settings["end_utc"]},
+    }
+    if pre_staged:
+        plan["catalog_inputs"] = layout
+    job_spec = {"run_spec": {"configuration": {"shared": {}, "analyses": {
+        "backtest": {"execution": {"nautilus_contract": {"settings": settings}}},
+    }}}}
+    with pytest.raises(ValueError, match="requires typed signal catalogs and physical execution routes"):
+        run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
 
 
 def test_strategy_family_engine_uses_frozen_venue(monkeypatch):
@@ -701,13 +756,13 @@ def test_multiple_strategy_run_spec_resolves_same_frozen_factor_once(monkeypatch
     calls=[];captured={}
     class Resolver:
         def __init__(self,**kwargs):pass
-        def resolve(self,**kwargs):calls.append(kwargs);return SimpleNamespace(expr=CLOSE)
+        def resolve(self,**kwargs):calls.append(kwargs);return SimpleNamespace(expr=CLOSE_RAW)
     monkeypatch.setattr('server.modules.shared.run_spec_resolution.factors.RunFactorResolver',Resolver)
     monkeypatch.setattr(run_spec_replay,'run_strategy_families_replay',lambda **kwargs:captured.update(kwargs) or {'ok':True})
     ref='factor:v2:'+'a'*43
     plan={'strategy_families':[dict(strategy_id=f'Group-{i}',kind='cross_sectional_group',
         parameters={'split_count':2,'group_index':i},factor_roles={'signal':{'ref':ref}}) for i in (1,2)],
-        'catalog_inputs':{'T':{'catalog_dir':str(tmp_path),'contract_uid':'CFFEX|F|T|2403'}},'max_input_bars':8}
+        'catalog_inputs':_typed_treasury_catalogs(tmp_path),'max_input_bars':8}
     job_spec={'_owner':'alice','run_spec':{'configuration':{'shared':{'factors':[{'ref':ref}]},
         'analyses':{'backtest':{'execution':{'nautilus_contract':{'settings':_strategy_frozen_settings()}}}}}}}
     result=run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec,plan=plan,output_dir=tmp_path/'out')

@@ -44,17 +44,21 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
 
     require_nautilus()
 
+    from tests.nautilus_strategy_job_fixture import routed_test_catalogs
+
+    product_paths = [
+        f"Product/Futures/ContinuousSeries/_products/{symbol}.CFE::primary_raw"
+        for symbol in ("T", "TL")
+    ]
+
     def make_catalogs(root):
-        catalogs = {}
+        directories = []
         for product, month in (("T", "2403"), ("TL", "2406")):
             folder = root / product
             folder.mkdir(parents=True)
             catalog = _real_catalog(folder, code=product, month=month, count=8)
-            catalogs[product] = {
-                "catalog_dir": str(catalog.catalog_dir),
-                "contract_uid": catalog.expected_contract_uid,
-            }
-        return catalogs
+            directories.append(catalog.catalog_dir)
+        return routed_test_catalogs(directories)
 
     stage_roots = []
     if stage_inputs:
@@ -65,7 +69,7 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
         monkeypatch.setattr(
             "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs", stage,
         )
-        catalogs = {}
+        catalogs = None
     else:
         catalogs = make_catalogs(tmp_path / "frozen")
 
@@ -139,7 +143,7 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
             "run_spec": {"output_requests": requested_outputs, "configuration": {
                 "shared": {
                     "factors": [{"ref": factor_ref}],
-                    "product_selections": {"product-group:treasuries": {"paths": ["T", "TL"]}},
+                    "product_selections": {"product-group:treasuries": {"paths": product_paths}},
                 },
                 "analyses": {"backtest": {"execution": {
                     "nautilus_contract": {
@@ -156,19 +160,20 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
                     "kind": "cross_sectional_group",
                     "parameters": {"split_count": 2, "group_index": 1},
                     "factor_roles": {"signal": {"ref": factor_ref}},
-                    "products": ["T"],
+                    "products": product_paths[:1],
                 },
                 {
                     "strategy_id": threshold_id,
                     "kind": "threshold",
                     "parameters": {"entry_threshold": 1, "exit_threshold": 0},
                     "factor_roles": {"signal": {"ref": factor_ref}},
-                    "products": ["TL"],
+                    "products": product_paths[1:],
                 },
             ],
             "catalog_inputs": catalogs,
-            "max_input_bars": 16,
-            "catalog_staging": [{"paths": ["CFFEX|F|T|2403", "CFFEX|F|TL|2406"]}],
+            "max_input_bars": 32,
+            "catalog_staging": [{"role": "signal", "paths": product_paths},
+                                {"role": "execution", "paths": product_paths}],
             "run_window": {"start": execution_settings["start_utc"], "end": execution_settings["end_utc"]},
         }
 
@@ -195,7 +200,7 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
             manifest = json.loads((directory / "factor_series_manifest.json").read_text())
             data = (directory / "factor_series.jsonl.gz").read_bytes()
             assert hashlib.sha256(data).hexdigest() == manifest["file"]["sha256"]
-            assert manifest["products"] == ["T", "TL"]
+            assert manifest["products"] == product_paths
             assert manifest["strategy_outputs"][group_id]["roles"]["signal"]["factor_ref"] == factor_ref
             trace = [json.loads(line) for line in gzip.decompress(data).splitlines()]
             assert len(trace) == manifest["rows"] == 8

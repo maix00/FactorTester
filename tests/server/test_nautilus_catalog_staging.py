@@ -5,16 +5,16 @@ from server.services.nautilus_bridge.catalog_staging import _ns
 def test_staged_calendar_reuses_frozen_day_summary_without_source_access(tmp_path, monkeypatch):
     from datetime import date
     from tests.nautilus_runtime import require_nautilus
+    from tests.nautilus_strategy_job_fixture import routed_test_catalogs
     from tests.server.test_nautilus_catalog_replay import _real_catalog
     from server.services.nautilus_bridge.catalog_staging import build_run_spec_session_calendar
     require_nautilus()
     item = _real_catalog(tmp_path, count=8)
+    catalogs = routed_test_catalogs([item.catalog_dir])
     def forbidden(*args, **kwargs):
         raise AssertionError("calendar must not scan source prices again")
     monkeypatch.setattr("server.services.nautilus_bridge.market_data.iter_minute_bars", forbidden)
-    calendar = build_run_spec_session_calendar(catalogs={"T": {
-        "catalog_dir": str(item.catalog_dir), "contract_uid": item.expected_contract_uid,
-    }})
+    calendar = build_run_spec_session_calendar(catalogs=catalogs)
     assert len(calendar.sessions) == 1
     session = calendar.sessions[0]
     assert session.trading_day == date(2024, 1, 2)

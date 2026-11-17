@@ -9,11 +9,9 @@ from ..catalog_identity import catalog_receipt_identity, read_signal_catalog_rec
 from .catalog_replay import ReplayInput, SignalReplayInput
 
 
-def catalog_set_inputs(catalogs):
+def catalog_set_inputs(catalogs: CatalogSet):
     """Build factor inputs, unique execution catalogs and source-bound routes."""
 
-    if not isinstance(catalogs, CatalogSet):
-        return None
     if not catalogs.signal_refs or not catalogs.refs or not catalogs.execution_routes:
         raise ValueError("formal RunSpec requires signal, physical and route references")
 

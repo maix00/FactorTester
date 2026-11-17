@@ -84,8 +84,8 @@ def strategy_job_inputs(tmp_path, monkeypatch):
     return job_spec, plan, catalogs
 
 
-def use_routed_test_catalogs(job_spec, plan, directories, monkeypatch):
-    """Supply typed test tapes at the same staging boundary used by durable Jobs."""
+def routed_test_catalogs(directories):
+    """Build typed signal and physical tapes from selected fixture Bars."""
     from pathlib import Path
 
     from server.services.nautilus_bridge.catalog import stage_signal_minute_catalog
@@ -143,14 +143,19 @@ def use_routed_test_catalogs(job_spec, plan, directories, monkeypatch):
                     "effective_at_ns", "observed_at_ns", "mapping_ref", "availability_basis",
                 )},
             ))
-    catalogs = CatalogSet(tuple(physical), tuple(signals), tuple(routes))
+    return CatalogSet(tuple(physical), tuple(signals), tuple(routes))
+
+
+def use_routed_test_catalogs(job_spec, plan, directories, monkeypatch):
+    """Supply typed test tapes at the same staging boundary used by durable Jobs."""
+    catalogs = routed_test_catalogs(directories)
     configuration = job_spec["run_spec"]["configuration"]
     backtest = configuration["analyses"]["backtest"]
     contract = backtest["execution"]["nautilus_contract"]
     families = plan.get("resolved", plan)["strategy_families"]
     scope = "product-group:treasuries"
     configuration["shared"]["product_selections"] = {
-        scope: {"paths": [signal.product_ref for signal in signals]},
+        scope: {"paths": [signal.product_ref for signal in catalogs.signal_refs]},
     }
     backtest["groups"] = [
         {"id": family["strategy_id"], "product_scope_ref": scope} for family in families
@@ -164,7 +169,7 @@ def use_routed_test_catalogs(job_spec, plan, directories, monkeypatch):
         binding.pop("inputs", None)
     count = sum(receipt["selected_count"] for receipt in (
         json.loads((ref.catalog_dir / "factor_tester_catalog_receipt.json").read_text())
-        for ref in physical
+        for ref in catalogs.refs
     )) * 2
     plan["max_input_bars"] = count
     if "resolved" in plan:

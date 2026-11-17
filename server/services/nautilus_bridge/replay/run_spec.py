@@ -11,7 +11,6 @@ from server.jobs.report_outputs.definitions import validate_test_output_requests
 from server.jobs.report_outputs.native_backtest import (
     FACTOR_SERIES, FACTOR_SERIES_FILE, NATIVE_REPORT_FILES,
 )
-from .catalog_replay import ReplayInput
 from .routed_catalogs import catalog_set_inputs, signal_catalog_aliases, term_curve_inputs
 from server.services.nautilus_bridge.replay import family_policy, factor_planning
 from server.services.nautilus_bridge.replay.strategy import (
@@ -150,12 +149,12 @@ def _run_strategy_family_run_spec(
     source_adapter = plan.get("source_adapter") or {}
     window = plan.get("run_window") or {}
     staging_requests = plan.get("catalog_staging")
-    needs_staging = not (isinstance(catalogs, CatalogSet) or isinstance(catalogs, dict) and catalogs)
+    if catalogs is not None and not isinstance(catalogs, CatalogSet):
+        raise ValueError("RunSpec replay requires typed signal catalogs and physical execution routes")
+    needs_staging = catalogs is None
     if needs_staging:
         from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
 
-        if not isinstance(run_spec_value, dict):
-            raise ValueError("strategy plan has no product catalogs and no RunSpec")
         staging_requests = staging_requests or catalog_staging_requests(run_spec_value)
     signal_products = tuple(dict.fromkeys(
         str(path)
@@ -236,16 +235,8 @@ def _run_strategy_family_run_spec(
             performance_start_utc=performance_start,
             history_requirement=history_requirement,
         )
-        plan = {**plan, "catalog_inputs": catalogs}
-    requires_dual_plane = (
-        isinstance(staging_requests, (list, tuple))
-        and any(isinstance(item, dict) and item.get("role") == "signal"
-                for item in staging_requests)
-    )
-    if requires_dual_plane and not isinstance(catalogs, CatalogSet):
-        raise ValueError(
-            "formal RunSpec staging requires typed signal catalogs and physical execution routes"
-        )
+    if not isinstance(catalogs, CatalogSet):
+        raise ValueError("RunSpec replay requires typed signal catalogs and physical execution routes")
     if plan.get("session_calendar") is None:
         try:
             from server.services.nautilus_bridge.catalog_staging import (
@@ -262,27 +253,10 @@ def _run_strategy_family_run_spec(
             # A fixed-window factor can still run.  A session-window factor
             # must fail its own compilation instead of silently using 1 bar.
             plan["session_calendar_error"] = str(error)
-    typed_inputs = catalog_set_inputs(catalogs)
-    if typed_inputs is None:
-        inputs = {
-            product: ReplayInput(
-                Path(str(value["catalog_dir"])).resolve(),
-                str(value["contract_uid"]),
-            )
-            for product, value in catalogs.items()
-        }
-        execution_inputs = None
-        execution_routes = ()
-        aliases={key:key for key in inputs}
-        aliases.update({value.expected_contract_uid:key for key,value in inputs.items()})
-        ambiguous_aliases = set()
-        term_curve_catalogs = ()
-        signal_refs = ()
-    else:
-        inputs, execution_inputs, execution_routes, catalog_set = typed_inputs
-        signal_refs = tuple(catalog_set.signal_refs)
-        term_curve_catalogs = term_curve_inputs(catalog_set)
-        aliases, ambiguous_aliases = signal_catalog_aliases(catalog_set)
+    inputs, execution_inputs, execution_routes, catalog_set = catalog_set_inputs(catalogs)
+    signal_refs = catalog_set.signal_refs
+    term_curve_catalogs = term_curve_inputs(catalog_set)
+    aliases, ambiguous_aliases = signal_catalog_aliases(catalog_set)
     selections = shared.get("product_selections")
     routes = {row["strategy_id"]: row for row in execution_plan.strategy_venue_bindings}
     for consumer in consumers:

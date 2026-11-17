@@ -33,7 +33,7 @@ def _ns(value: str) -> int:
 
 
 def build_run_spec_session_calendar(
-    *, catalogs: Any, timezone: str | None = None,
+    *, catalogs: CatalogSet, timezone: str | None = None,
 ) -> Any:
     """Reuse day summaries frozen by catalog staging; never reread source Bars."""
     from server.services.nautilus_bridge.session_calendar import (
@@ -41,60 +41,37 @@ def build_run_spec_session_calendar(
     )
 
     summary = TradingSessionSummary()
-    seen: set[Path] = set()
-    if isinstance(catalogs, CatalogSet):
-        if not catalogs.signal_refs:
-            raise ValueError("typed catalog set has no frozen signal calendars")
-        clock_identities = set()
-        for value in catalogs.signal_refs:
-            receipt = read_signal_catalog_receipt(value)
-            count = receipt.get("selected_count")
-            clock = receipt.get("selected_clock_sha256")
-            if (type(count) is not int or count < 1 or not isinstance(clock, str)
-                    or len(clock) != 64):
-                raise ValueError("signal calendar has no verified source clock receipt")
-            clock_identities.add((count, clock))
-            sessions = receipt.get("session_summaries")
-            if not sessions:
-                raise ValueError("signal catalog has no frozen session summaries")
-            total = 0
-            for item in sessions:
-                start, end, bars = (
-                    int(item[key]) for key in ("start_ns", "end_ns", "bar_count")
-                )
-                summary.add(
-                    date.fromisoformat(item["trading_day"]), start, end,
-                    contract=value.product_ref, count=bars,
-                )
-                total += bars
-            if total != count:
-                raise ValueError("signal calendar count differs from its frozen receipt")
-        if len(clock_identities) != 1:
-            raise ValueError(
-                "shared FactorActor requires identical signal source clocks; "
-                "asynchronous product calendars are not supported"
-            )
-        return TradingCalendarWindow(summary.sessions(), timezone=timezone)
-
-    for value in catalogs.values():
-        folder = Path(value["catalog_dir"]).resolve(strict=True)
-        if folder in seen:
-            continue
-        seen.add(folder)
-        receipt = json.loads((folder / "factor_tester_catalog_receipt.json").read_text())
-        if receipt.get("contract_uid") != value["contract_uid"]:
-            raise ValueError("calendar catalog identity differs from frozen input")
+    if not catalogs.signal_refs:
+        raise ValueError("typed catalog set has no frozen signal calendars")
+    clock_identities = set()
+    for value in catalogs.signal_refs:
+        receipt = read_signal_catalog_receipt(value)
+        count = receipt.get("selected_count")
+        clock = receipt.get("selected_clock_sha256")
+        if (type(count) is not int or count < 1 or not isinstance(clock, str)
+                or len(clock) != 64):
+            raise ValueError("signal calendar has no verified source clock receipt")
+        clock_identities.add((count, clock))
         sessions = receipt.get("session_summaries")
         if not sessions:
-            raise ValueError("catalog has no frozen session summaries; restage this input")
+            raise ValueError("signal catalog has no frozen session summaries")
         total = 0
         for item in sessions:
-            start, end, count = (int(item[key]) for key in ("start_ns", "end_ns", "bar_count"))
-            summary.add(date.fromisoformat(item["trading_day"]), start, end,
-                        contract=value["contract_uid"], count=count)
-            total += count
-        if total != int(receipt["selected_count"]):
-            raise ValueError("calendar summary count differs from frozen input")
+            start, end, bars = (
+                int(item[key]) for key in ("start_ns", "end_ns", "bar_count")
+            )
+            summary.add(
+                date.fromisoformat(item["trading_day"]), start, end,
+                contract=value.product_ref, count=bars,
+            )
+            total += bars
+        if total != count:
+            raise ValueError("signal calendar count differs from its frozen receipt")
+    if len(clock_identities) != 1:
+        raise ValueError(
+            "shared FactorActor requires identical signal source clocks; "
+            "asynchronous product calendars are not supported"
+        )
     return TradingCalendarWindow(summary.sessions(), timezone=timezone)
 
 
