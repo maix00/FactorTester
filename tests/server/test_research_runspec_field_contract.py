@@ -223,18 +223,16 @@ def test_execution_plan_freezes_and_submits_current_nautilus_contract(client, mo
     workspace = _create_workspace(client)
     _update(client, workspace)
     configuration = workspace["configuration"]["payload"]
-    configuration["analyses"]["backtest"]["venues"] = [{
-        "name": "CFFEX",
-        "account_type": "MARGIN",
-        "oms_type": "NETTING",
-        "starting_balance": "1000000",
-        "currency": "CNY",
-    }]
-    configuration["analyses"]["backtest"]["strategy_venue_bindings"] = [{
-        "strategy_id": "A1",
-        "venue_ids": ["CFFEX"],
-    }]
-    configuration["analyses"]["backtest"]["execution"]["settings"].update({
+    settings = configuration["analyses"]["backtest"]["execution"]["settings"]
+    settings.update({
+        "venues": [{
+            "name": "CFFEX",
+            "account_type": "MARGIN",
+            "oms_type": "NETTING",
+            "starting_balances": ["1000000 CNY"],
+            "native_config": {"fee_model": {"type": "per_contract", "commission": "3.5 CNY"}},
+        }],
+        "strategy_venue_bindings": [{"strategy_id": "A1", "venue_ids": ["CFFEX"]}],
         "data_source_mode": "list",
         "data_source": ["Local"],
         "freq_mode": "fixed",
@@ -244,14 +242,10 @@ def test_execution_plan_freezes_and_submits_current_nautilus_contract(client, mo
         "time_precision": "exact",
         "timezone": "Asia/Shanghai",
         "order_type": "market",
-        "matching_model": "auto",
-        "liquidity_mode": "infinite",
-        "fee_mode": "zero",
-        "slippage_mode": "none",
-        "initial_capital_major": "1000000",
-        "base_currency": "CNY",
         "account_currency": "CNY",
     })
+    settings.pop("base_currency", None)
+    settings.pop("initial_capital_major", None)
     from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
     configuration["analyses"]["backtest"]["execution"]["settings"][
         "instrument_execution_policy"
@@ -309,6 +303,14 @@ def test_execution_plan_freezes_and_submits_current_nautilus_contract(client, mo
         NAUTILUS_BRIDGE_CONTRACT_VERSION
     )
     assert execution["nautilus_contract"]["blockers"] == []
+    effective = execution["nautilus_contract"]["settings"]
+    assert effective["initial_capital_major"] == "1000000"
+    assert effective["base_currency"] == "CNY"
+    assert effective["strategy_venue_bindings"][0]["venue_ids"] == ["CFFEX"]
+    assert effective["venues"][0]["native_config"]["fee_model"] == {
+        "type": "per_contract", "commission": "3.5 CNY",
+    }
+    assert {"initial_capital_major", "base_currency"}.isdisjoint(execution["settings"])
 
     monkeypatch.setattr(
         "server.modules.nautilus_workbench.execution_nodes.bind_prepared_execution",

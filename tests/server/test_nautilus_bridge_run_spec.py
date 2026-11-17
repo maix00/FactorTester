@@ -390,6 +390,28 @@ def test_run_spec_never_copies_total_capital_to_each_venue_or_implicitly_transfe
     assert "transfer_policy" not in frozen
 
 
+def test_native_venue_balances_supply_capital_without_legacy_global_fields():
+    backtest = _backtest(
+        venues=[
+            {"name": "CFFEX", "starting_balances": ["600000.25 CNY"]},
+            {"name": "SHFE", "starting_balances": ["399999.75 CNY"]},
+        ],
+        routes=[{"strategy_id": "strategy:a", "venue_ids": ["CFFEX", "SHFE"]}],
+    )
+    settings = _settings()
+    del settings["initial_capital_major"], settings["base_currency"]
+    contract = _compile(settings, backtest)
+    assert not contract["blockers"]
+    assert contract["settings"]["initial_capital_major"] == "1000000.00"
+    assert contract["settings"]["base_currency"] == "CNY"
+    for row in contract["settings"]["venues"]:
+        assert row["base_currency"] == "CNY"
+
+    backtest["venues"][1]["starting_balances"] = ["399999.75 USD"]
+    with pytest.raises(UnsupportedVenuePlan, match="must use the RunSpec base_currency"):
+        freeze_native_venues(backtest, settings)
+
+
 def test_venue_plan_rejects_balance_mismatch_and_unconfigured_routes():
     backtest = _backtest(venues=[{
         "name": "CFFEX", "starting_balance": "900000", "currency": "CNY",

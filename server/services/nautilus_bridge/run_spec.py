@@ -52,8 +52,8 @@ def freeze_execution_contract(
             "account_model": native_venue_plan["account_model"],
             "execution_model": native_venue_plan["execution_model"],
             "shared_market_data": native_venue_plan["shared_market_data"],
-            "initial_capital_major": str(_positive_decimal(settings.get("initial_capital_major")) or ""),
-            "base_currency": str(settings.get("base_currency") or "").strip().upper(),
+            "initial_capital_major": native_venue_plan["initial_capital_major"],
+            "base_currency": native_venue_plan["base_currency"],
             "instrument_execution_policy": instrument_execution_policy,
         },
         "fields": [],
@@ -136,7 +136,7 @@ def freeze_execution_contract(
         )
     else:
         mapped("venues.native_config.fee_model", "每个 Venue 均冻结为明确的 Nautilus FeeModel")
-    settings = {**settings, "venues": target["venues"]}
+    settings = {**settings, "venues": target["venues"], "base_currency": target["base_currency"]}
 
     source_adapter = None
     if data_requirements:
@@ -266,7 +266,7 @@ def freeze_execution_contract(
         {"path": "strategy_venue_bindings", "status": "mapped",
          "note": "策略实例可绑定多个 Venue；同 Venue 策略共用账户和撮合状态"},
         {"path": "initial_capital_major/base_currency", "status": "mapped",
-         "note": "所有 Venue 初始余额之和校验为 RunSpec 总资金"},
+         "note": "从各 Venue 初始余额推导 RunSpec 总资金与基础币种"},
     ))
     _append_native_venue_fields(target["venues"], fields, blockers)
     _append_execution_policy_fields(target, fields, blockers)
@@ -425,14 +425,6 @@ def _append_execution_policy_fields(
             "type": "enum" if key == "position_cost_basis" else "object",
             "note": descriptor["note"],
         })
-
-
-def _positive_decimal(value: object) -> Decimal | None:
-    try:
-        amount = Decimal(str(value))
-    except (InvalidOperation, ValueError):
-        return None
-    return amount if amount.is_finite() and amount > 0 else None
 
 
 def _complete_authoring_field_coverage(
