@@ -343,6 +343,30 @@ def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode, fa
         target.executemany(f"INSERT INTO {table} VALUES ({placeholders})", specs)
     monkeypatch.setattr(openctp, "CACHE_DB_PATH", isolated_specs)
     monkeypatch.setattr(openctp, "sync_cnfutures_contract_specs_from_fee_parquet", lambda **_: None)
+    # The actual staging child also needs the isolated test metadata.
+    import subprocess
+    from server.services.nautilus_bridge import catalog_stage_process
+
+    launcher = """
+import sys
+from pathlib import Path
+from sources.ContractLifecycle import lifecycle
+from sources.OpenCTP import client as openctp
+from server.services.nautilus_bridge.catalog_stage_process import _main
+
+lifecycle.CACHE_DB_PATH = Path(sys.argv[1])
+openctp.CACHE_DB_PATH = Path(sys.argv[2])
+openctp.sync_cnfutures_contract_specs_from_fee_parquet = lambda **_: None
+sys.exit(_main(*sys.argv[3:]))
+"""
+    popen = subprocess.Popen
+
+    def start_with_isolated_metadata(argv, **kwargs):
+        if argv[1:3] == ["-m", catalog_stage_process._MODULE]:
+            argv = [argv[0], "-c", launcher, str(source_metadata), str(isolated_specs), *argv[3:]]
+        return popen(argv, **kwargs)
+
+    monkeypatch.setattr(catalog_stage_process.subprocess, "Popen", start_with_isolated_metadata)
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
     monkeypatch.delenv("FACTORTESTER_COUCHDB_URL", raising=False)
     monkeypatch.delenv("TR_DATA_IO_SOCKET_PATH", raising=False)

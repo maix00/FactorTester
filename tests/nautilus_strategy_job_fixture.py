@@ -174,6 +174,12 @@ def use_routed_test_catalogs(job_spec, plan, directories, monkeypatch):
     plan["max_input_bars"] = count
     if "resolved" in plan:
         plan["resolved"]["max_input_bars"] = count
+    from server.services.nautilus_bridge import catalog_staging
+
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.catalog_stage_process.stage_catalogs_for_job",
+        lambda *, check_cancelled, **request: catalog_staging.stage_run_spec_catalogs(**request),
+    )
     monkeypatch.setattr(
         "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs",
         lambda **_request: catalogs,

@@ -25,7 +25,7 @@ from traderesearch_data.nautilus import CatalogSet
 
 def run_strategy_family_run_spec(
     *, job_spec: dict[str, Any], plan: dict[str, Any], output_dir: Path,
-    adjustment_reader=None, check_cancelled=None,
+    adjustment_reader=None, check_cancelled=None, catalog_stager=None,
 ) -> dict[str, Any]:
     """Resolve frozen factor roles and stage product catalogs from a Job RunSpec."""
     if "catalog_inputs" in plan:
@@ -34,13 +34,13 @@ def run_strategy_family_run_spec(
         return _run_strategy_family_run_spec(
             job_spec=job_spec, plan=plan, output_dir=Path(output_dir),
             adjustment_reader=adjustment_reader, staging_scope=staging_scope,
-            check_cancelled=check_cancelled,
+            check_cancelled=check_cancelled, catalog_stager=catalog_stager,
         )
 
 
 def _run_strategy_family_run_spec(
     *, job_spec: dict[str, Any], plan: dict[str, Any], output_dir: Path,
-    adjustment_reader, staging_scope: ExitStack, check_cancelled,
+    adjustment_reader, staging_scope: ExitStack, check_cancelled, catalog_stager,
 ) -> dict[str, Any]:
     from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
     from server.services.nautilus_bridge.runtime_status import nautilus_runtime_status
@@ -209,7 +209,8 @@ def _run_strategy_family_run_spec(
     )))
     if check_cancelled is not None:
         check_cancelled()
-    catalogs = stage_run_spec_catalogs(
+    stage_catalogs = catalog_stager or stage_run_spec_catalogs
+    catalogs = stage_catalogs(
         staging_requests=staging_requests,
         source_key=str(source_adapter.get("member_key") or ""),
         frequency=str(source_adapter.get("frequency") or ""),

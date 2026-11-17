@@ -110,6 +110,7 @@ class _StrategyRunner:
         self.context = context
 
     def __call__(self, payload: dict[str, Any], sink: Any, cancel_event: Any) -> None:
+        from server.services.nautilus_bridge.catalog_stage_process import stage_catalogs_for_job
         from server.services.nautilus_bridge.replay.run_spec import (
             run_strategy_family_run_spec,
         )
@@ -194,6 +195,9 @@ class _StrategyRunner:
                     job_spec={**self.record.job_spec, "_owner": self.record.owner},
                     plan=plan, output_dir=staged_output,
                     adjustment_reader=adjustment_reader, check_cancelled=check_cancelled,
+                    catalog_stager=lambda **request: stage_catalogs_for_job(
+                        check_cancelled=check_cancelled, **request,
+                    ),
                 )
                 check_cancelled()
                 if result.get("reports"):
