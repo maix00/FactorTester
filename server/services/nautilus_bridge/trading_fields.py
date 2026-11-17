@@ -195,12 +195,23 @@ def _immutable_mapping(value: Mapping[str, Any]) -> Mapping[str, Any]:
 
 
 @dataclass(frozen=True, slots=True)
-class FrozenTradingFields:
+class TradingFieldSnapshot:
     source: TradingFieldSource
     instrument: str
     timestamp: str
     trading_day: str
     fields: tuple[FieldEvidence, ...]
+
+    def value(self, name: str) -> Decimal:
+        for item in self.fields:
+            if item.name == name:
+                return item.value
+        raise KeyError(name)
+
+
+
+@dataclass(frozen=True, slots=True)
+class FrozenTradingFields(TradingFieldSnapshot):
     trading_sessions: EffectiveRule
     daily_settlement: EffectiveRule
 
@@ -219,13 +230,6 @@ class FrozenTradingFields:
         if run_policy not in {"eligible_products", "disabled"}:
             raise TradingFieldContractError(f"unknown daily settlement policy {run_policy!r}")
         return run_policy == "eligible_products" and self.daily_settlement_eligible
-
-    def value(self, name: str) -> Decimal:
-        for item in self.fields:
-            if item.name == name:
-                return item.value
-        raise KeyError(name)
-
 
 class _ExactDayResolver:
     def __init__(self, timestamp: pd.Timestamp, trading_day: date) -> None:
@@ -311,21 +315,17 @@ def _field_evidence(
     )
 
 
-def resolve_trading_fields_at(
+def resolve_trading_field_values_at(
     *, source: TradingFieldSource, instrument: str, event: TradingFieldEvent,
-    provider: TradingFieldProvider, rules: Iterable[EffectiveRule],
-    fields: tuple[str, ...] = MARKET_RULE_FIELDS,
-) -> FrozenTradingFields:
-    """Resolve the requested fields against the event's exact trading day/time."""
+    provider: TradingFieldProvider, fields: tuple[str, ...],
+) -> TradingFieldSnapshot:
+    """Resolve source-owned values at an exact market clock observation."""
     if not instrument or not source.adapter_id:
         raise TradingFieldContractError("instrument and admitted source are required")
     timestamp = _local_timestamp(event.timestamp, source.timezone)
     day = pd.Timestamp(event.trading_day)
     if pd.isna(day) or day != day.normalize():
         raise TradingFieldContractError("source trading_day must be an exact date")
-    frozen_rules = tuple(rules)
-    sessions = _rule_at(frozen_rules, "trading_sessions", timestamp, source.timezone)
-    settlement = _rule_at(frozen_rules, "daily_settlement", timestamp, source.timezone)
     resolver = _ExactDayResolver(timestamp, day.date())
     evidence: list[FieldEvidence] = []
     for name in fields:
@@ -344,9 +344,25 @@ def resolve_trading_fields_at(
         values = {field.name: field.value for field in evidence}
         if values["MinLimitOrderVolume"] > values["MaxLimitOrderVolume"]:
             raise TradingFieldContractError("minimum order volume exceeds maximum")
+    return TradingFieldSnapshot(source, instrument, timestamp.isoformat(), day.date().isoformat(), tuple(evidence))
+
+
+def resolve_trading_fields_at(
+    *, source: TradingFieldSource, instrument: str, event: TradingFieldEvent,
+    provider: TradingFieldProvider, rules: Iterable[EffectiveRule],
+) -> FrozenTradingFields:
+    """Resolve execution fields and separately sourced sessions and settlement rules."""
+    timestamp = _local_timestamp(event.timestamp, source.timezone)
+    frozen_rules = tuple(rules)
+    sessions = _rule_at(frozen_rules, "trading_sessions", timestamp, source.timezone)
+    settlement = _rule_at(frozen_rules, "daily_settlement", timestamp, source.timezone)
+    snapshot = resolve_trading_field_values_at(
+        source=source, instrument=instrument, event=event, provider=provider,
+        fields=MARKET_RULE_FIELDS,
+    )
     return FrozenTradingFields(
-        source, instrument, timestamp.isoformat(), day.date().isoformat(),
-        tuple(evidence), sessions, settlement,
+        snapshot.source, snapshot.instrument, snapshot.timestamp, snapshot.trading_day,
+        snapshot.fields, sessions, settlement,
     )
 
 
@@ -354,11 +370,8 @@ def iter_trading_field_timeline(
     *, source: TradingFieldSource, instrument: str,
     events: Iterable[TradingFieldEvent], provider: TradingFieldProvider,
     rules: Iterable[EffectiveRule],
-    fields: tuple[str, ...] = MARKET_RULE_FIELDS,
 ) -> Iterator[FrozenTradingFields]:
     """Stream source-aligned rules without retaining every bar's full snapshot."""
-    if "VolumeMultiple" not in fields:
-        raise TradingFieldContractError("a timeline requires the contract's VolumeMultiple")
     frozen_rules = tuple(rules)
     previous: pd.Timestamp | None = None
     contract_multiplier: Decimal | None = None
@@ -369,7 +382,7 @@ def iter_trading_field_timeline(
         previous = timestamp
         frozen = resolve_trading_fields_at(
             source=source, instrument=instrument, event=event,
-            provider=provider, rules=frozen_rules, fields=fields,
+            provider=provider, rules=frozen_rules,
         )
         multiplier = frozen.value("VolumeMultiple")
         if contract_multiplier is None:

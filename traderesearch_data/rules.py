@@ -24,4 +24,11 @@ class TradingFieldProvider(Protocol):
     def resolve_at(self, *args: Any, **kwargs: Any) -> Any: ...
 
 
-__all__ = ["TradingFieldProvider", "TradingFieldValue"]
+@runtime_checkable
+class EffectiveTradingFieldProvider(TradingFieldProvider, Protocol):
+    """History that exposes candidate timestamps for sparse replay planning."""
+
+    def effective_timestamps(self, instrument: str, fields: tuple[str, ...]) -> tuple[Any, ...]: ...
+
+
+__all__ = ["EffectiveTradingFieldProvider", "TradingFieldProvider", "TradingFieldValue"]

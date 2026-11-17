@@ -12,13 +12,12 @@ from typing import Any
 import pandas as pd
 
 from server.services.nautilus_bridge.trading_fields import (
-    EffectiveRule,
-    FrozenTradingFields,
+    TradingFieldSnapshot,
     TradingFieldEvent,
     TradingFieldSource,
-    iter_trading_field_timeline,
+    resolve_trading_field_values_at,
 )
-from tools.data.field_history import FieldHistoryProvider
+from traderesearch_data.rules import EffectiveTradingFieldProvider
 
 FEE_FIELDS = (
     "OpenRatioByMoney", "OpenRatioByVolume",
@@ -133,7 +132,7 @@ def fee_schedules_for_venues(
     return result
 
 
-def freeze_fee_schedule(timeline: Iterable[FrozenTradingFields]) -> tuple[FeeRuleAt, ...]:
+def freeze_fee_schedule(timeline: Iterable[TradingFieldSnapshot]) -> tuple[FeeRuleAt, ...]:
     """Compress streamed rule snapshots to fee changes without retaining bars."""
     instrument = None
     source = None
@@ -184,8 +183,7 @@ def freeze_fee_schedule(timeline: Iterable[FrozenTradingFields]) -> tuple[FeeRul
 
 def freeze_fee_schedule_from_history(
     *, source: TradingFieldSource, instrument: str,
-    events: Iterable[TradingFieldEvent], provider: FieldHistoryProvider,
-    rules: Iterable[EffectiveRule],
+    events: Iterable[TradingFieldEvent], provider: EffectiveTradingFieldProvider,
 ) -> tuple[FeeRuleAt, ...]:
     """Resolve only historical rule boundaries, scanning market events once.
 
@@ -229,7 +227,10 @@ def freeze_fee_schedule_from_history(
             # Validate the last observed trading day and source coverage.
             yield event
 
-    return freeze_fee_schedule(iter_trading_field_timeline(
-        source=source, instrument=instrument, events=sparse_events(),
-        provider=provider, rules=rules, fields=fields,
-    ))
+    return freeze_fee_schedule(
+        resolve_trading_field_values_at(
+            source=source, instrument=instrument, event=event,
+            provider=provider, fields=fields,
+        )
+        for event in sparse_events()
+    )

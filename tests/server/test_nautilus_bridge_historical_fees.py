@@ -213,7 +213,7 @@ def test_sparse_fee_freeze_inserts_exact_rule_event_between_bars():
         source=SOURCE, instrument="AU.SHFE",
         events=[_event(20, 59, date(2025, 1, 2)),
                 _event(21, 1, date(2025, 1, 3))],
-        provider=_provider(), rules=_rules(),
+        provider=_provider(),
     )
     assert len(schedule) == 2
     assert schedule[1].effective_ns == pd.Timestamp(
@@ -254,7 +254,7 @@ def test_sparse_fee_freeze_queries_boundaries_not_every_minute(monkeypatch):
     )
     schedule = freeze_fee_schedule_from_history(
         source=SOURCE, instrument="AU.SHFE", events=events,
-        provider=provider, rules=_rules(),
+        provider=provider,
     )
     assert len(schedule) == 2
     assert lookups == 3 * (1 + len(FEE_FIELDS))
@@ -264,13 +264,13 @@ def test_fee_freeze_requires_only_multiplier_and_commission_history():
     events = [_event(20, 59, date(2025, 1, 2)), _event(21, 1, date(2025, 1, 3))]
     schedule = freeze_fee_schedule_from_history(
         source=SOURCE, instrument="AU.SHFE", events=events,
-        provider=_provider(missing="LongMarginRatioByMoney"), rules=_rules(),
+        provider=_provider(missing="LongMarginRatioByMoney"),
     )
     assert [rule.rates[2][1] for rule in schedule] == [1, 4]
     with pytest.raises(ValueError, match="missing OpenRatioByMoney"):
         freeze_fee_schedule_from_history(
             source=SOURCE, instrument="AU.SHFE", events=events,
-            provider=_provider(missing="OpenRatioByMoney"), rules=_rules(),
+            provider=_provider(missing="OpenRatioByMoney"),
         )
 
 
@@ -291,5 +291,5 @@ def test_sparse_fee_freeze_rejects_day_only_change_without_session_boundary():
     with pytest.raises(ValueError, match="outside an exact replay boundary"):
         freeze_fee_schedule_from_history(
             source=SOURCE, instrument="AU.SHFE", events=events,
-            provider=FieldHistoryProvider.from_records(rows), rules=_rules(),
+            provider=FieldHistoryProvider.from_records(rows),
         )
