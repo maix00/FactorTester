@@ -33,9 +33,11 @@ export function progressPercent(progress: Record<string, unknown> | null, status
 /** Current Manager envelope: routing metadata and task_detail.job stay distinct. */
 export function jobDetailOf(payload: Record<string, any>): Record<string, any> {
   const task = payload.task_detail || payload;
-  return { ...task, ...(task.job || {}),
-    progress: task.progress ?? task.job?.progress,
-    run_spec_hash: task.job?.run_spec_hash ?? task.run_spec_hash,
+  return { ...payload, ...task, ...(task.job || {}),
+    progress: task.progress ?? task.job?.progress ?? payload.progress,
+    run_spec_hash: task.job?.run_spec_hash ?? task.run_spec_hash ?? payload.run_spec_hash,
+    result_summary: task.results?.summary ?? task.result_summary ?? payload.result_summary,
+    error: task.results?.error ?? task.error ?? payload.error,
   };
 }
 export function runSpecURL(hash: string, serverID?: string): string {

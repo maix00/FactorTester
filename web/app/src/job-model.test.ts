@@ -19,8 +19,21 @@ test("job reads retain execution route identity and never invent progress", () =
 });
 
 test("Manager job envelope uses canonical inner Job fields without losing task metadata", () => {
- const actual=jobDetailOf({task_detail:{job:{job_id:"j",status:"succeeded",run_spec_hash:"frozen"},progress:{phase:"complete"},result_summary:{count:0}},status:"running"});
- assert.equal(actual.status,"succeeded");assert.equal(actual.run_spec_hash,"frozen");assert.deepEqual(actual.result_summary,{count:0});assert.equal(actual.progress.phase,"complete");
+ const plan = { kind: "nautilus_strategy_family" };
+ const actual = jobDetailOf({
+   task_detail: {
+     job: { job_id: "j", status: "failed", run_spec_hash: "frozen" },
+     progress: { phase: "complete" },
+     results: { summary: { count: 0 }, error: { message: "Node disconnected" } },
+   },
+   status: "running", result_summary: { count: 7 }, execution_plan: plan,
+ });
+ assert.equal(actual.status, "failed");
+ assert.equal(actual.run_spec_hash, "frozen");
+ assert.deepEqual(actual.result_summary, { count: 0 });
+ assert.equal(actual.error.message, "Node disconnected");
+ assert.equal(actual.progress.phase, "complete");
+ assert.equal(actual.execution_plan, plan);
 });
 
 test("RunSpec reads use the manager frozen reference and retain server scope", () => {

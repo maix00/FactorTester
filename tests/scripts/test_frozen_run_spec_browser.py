@@ -66,9 +66,13 @@ createRoot(document.getElementById('root')!).render(<JobDetail
                             data = {success: true, status: 'queued'};
                           }
                         } else {
-                          data = {job_id: 'job-1', status: window.approvals.length === 2
-                            ? 'queued' : 'awaiting_confirmation',
-                            plan_notices: [{severity: 'confirmation_required', message: '请核对冻结配置'}]};
+                          data = {
+                            execution_plan: {kind: 'nautilus_strategy_family', execution_mode: 'process'},
+                            job_spec: {execution_binding: {target: {node_id: 'runner-1'}}},
+                            task_detail: {job: {job_id: 'job-1', status: window.approvals.length === 2
+                              ? 'queued' : 'awaiting_confirmation',
+                              plan_notices: [{severity: 'confirmation_required', message: '请核对冻结配置'}]}},
+                          };
                         }
                         return new Response(JSON.stringify(data), {
                           status, headers: {'Content-Type': 'application/json'},
@@ -91,6 +95,12 @@ createRoot(document.getElementById('root')!).render(<JobDetail
                         assert page.evaluate("window.approvals") == [
                             ["/api/jobs/job-1/approve?server_id=peer-manager&node_execution=1", "POST"],
                         ] * 2
+                    page.get_by_role("tab", name="运行配置", exact=True).click()
+                    expect(page.get_by_text("nautilus_strategy_family", exact=True)).to_have_count(0)
+                    page.get_by_role("button", name="冻结执行计划").click()
+                    expect(page.get_by_text("nautilus_strategy_family", exact=True)).to_be_visible()
+                    page.get_by_role("button", name="冻结执行绑定").click()
+                    expect(page.get_by_text("runner-1", exact=True)).to_be_visible()
                     assert errors == []
                     page.close()
             finally:

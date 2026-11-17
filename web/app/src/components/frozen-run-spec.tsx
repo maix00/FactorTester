@@ -5,6 +5,14 @@ import { request } from "../configuration/api.ts";
 import { runSpecURL } from "../job-model.ts";
 import { frozenRunSpecSections } from "../frozen-run-spec-model.ts";
 import { ResultView } from "./result-view.tsx";
+export function FrozenJobExecution({ plan, binding }: { plan?: unknown; binding?: unknown }): React.ReactElement | null {
+ const { t } = useTranslation();
+ const items = [
+   ...(binding ? [{ key: "binding", label: t("jobs.specExecutionBinding"), children: <ResultView value={binding} /> }] : []),
+   ...(plan ? [{ key: "plan", label: t("jobs.specExecutionPlan"), children: <ResultView value={plan} /> }] : []),
+ ];
+ return items.length ? <div className="tr-frozen-spec"><Collapse ghost destroyOnHidden items={items} /></div> : null;
+}
 export function FrozenRunSpec({hash,serverID}:{hash?:string;serverID?:string}):React.ReactElement {
  const {t}=useTranslation();const [value,setValue]=useState<Record<string,any>|null>(null),[error,setError]=useState(""),[retry,setRetry]=useState(0);
  useEffect(() => {setValue(null);setError("");if(!hash)return;const abort=new AbortController();

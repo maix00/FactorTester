@@ -13,7 +13,7 @@ import { usePageInstance } from "../page-instance.ts";
 import { readJobArtifact } from "../artifacts.ts";
 import { FactorResults } from "./factor-results.tsx";
 import { seriesArtifact } from "../charts/factor-result.ts";
-import { FrozenRunSpec } from "./frozen-run-spec.tsx";
+import { FrozenJobExecution, FrozenRunSpec } from "./frozen-run-spec.tsx";
 import { PropertyGroups } from "./property-groups.tsx";
 import { ObjectReference } from "./object-reference.tsx";
 import { ResultView } from "./result-view.tsx";
@@ -163,7 +163,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
     </header>
     {confirmationMessages.length ? <Alert type="warning" showIcon message={confirmationMessages.join(" · ")} /> : null}
     {awaitingApproval && approvalError ? <Alert type="error" showIcon message={approvalError} /> : null}
-    {detail.error ? <Alert type="error" showIcon message={typeof detail.error === "string" ? detail.error : JSON.stringify(detail.error)} /> : null}
+    {detail.error ? <Alert type="error" showIcon message={typeof detail.error === "string" ? detail.error : detail.error.message || JSON.stringify(detail.error)} /> : null}
     {outputError ? <Alert type="error" showIcon message={outputError} action={<Button onClick={() => setRefresh(value => value + 1)}>{t("retry")}</Button>} /> : null}
     <Tabs activeKey={activeTab} destroyOnHidden onChange={(key) => { setActiveTab(key); setArtifactPage(1); }} items={[
       { key: "overview", label: t("jobs.overview"), children: <><PropertyGroups groups={[{key:"job",title:t("jobs.overview"),items:[
@@ -183,7 +183,10 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
         { key: "summary", label: t("jobs.overview"), children: <ResultView value={result} /> },
         { key: "factor-series", label: t("factorResults.title"), children: <FactorResults result={null} artifactName={seriesArtifact(artifacts)} job={job} configuration={detail.configuration || detail.run_spec || detail.job_spec} /> },
       ]} /> : result ? <ResultView value={result} /> : <Empty description={t(terminalStatus(detail.status) ? "empty" : "jobs.waitingResults")} /> },
-      { key: "configuration", label: t("jobs.configuration"), children: <FrozenRunSpec hash={detail.run_spec_hash} serverID={job.server_id} /> },
+      { key: "configuration", label: t("jobs.configuration"), children: <>
+        <FrozenJobExecution plan={detail.execution_plan} binding={detail.job_spec?.execution_binding} />
+        <FrozenRunSpec hash={detail.run_spec_hash} serverID={job.server_id || detail.server_id} />
+      </> },
       { key: "inputs", label: t("jobs.inputs"), children: artifactTable(retained.inputs) },
       ...(canViewSupplementals ? [{ key: "custom-analyses", label: t("customAnalysis.title"),
         children: <JobCustomAnalyses key={jobURL(job)} job={job} />,
