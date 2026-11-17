@@ -148,6 +148,8 @@ class FakeClient:
         )
 
     def list_job_artifacts(self, job_id):
+        if job_id == "job-orders":
+            return [{"name": "order_audit", "state": "active"}]
         assert job_id == "job-curve"
         return [{
             "name": "equity_curve_report",

@@ -55,3 +55,55 @@ def test_bad_ledger_rows_fail_and_temporary_download_is_cleaned():
     with pytest.raises(ValueError, match="malformed ledger row"):
         execution_ledger_page(client, "job", "orders.csv", limit=10)
     assert not client.paths[0].exists()
+
+
+def test_cli_prefers_native_ledgers_and_joins_exact_order_across_outputs(monkeypatch):
+    import json
+
+    from click.testing import CliRunner
+    from tools.cli.app import cli
+    from tools.cli.commands import job_orders
+
+    client = LedgerClient({
+        "orders.csv": b"client_order_id,strategy_id,status\nO1,A,FILLED\nO10,A,ACCEPTED\nO2,B,REJECTED\n",
+        "fills.csv.gz": gzip.compress(b"client_order_id,trade_id,last_px\nO1,F1,99.123456789012\nO10,F10,12.1\n"),
+        "order_events.csv": b"client_order_id,sequence,type\nO1,0,OrderInitialized\nO1,1,OrderFilled\n",
+    })
+    monkeypatch.setattr(client, "list_job_artifacts", lambda _: [
+        *({"name": name} for name in client.artifacts), {"name": "order_audit"},
+    ], raising=False)
+    monkeypatch.setattr(job_orders, "client_from_config", lambda: client)
+    runner = CliRunner()
+
+    response = runner.invoke(cli, ["job", "orders", "job", "--json", "--strategy", "A", "--limit", "1"])
+    assert response.exit_code == 0, response.output
+    result = json.loads(response.output)
+    assert [row["client_order_id"] for row in result["orders"]] == ["O1"]
+    assert result["next_offset"] == 1
+
+    response = runner.invoke(cli, ["job", "order", "job", "O1", "--json", "--limit", "1"])
+    assert response.exit_code == 0, response.output
+    result = json.loads(response.output)
+    assert result["client_order_id"] == "O1"
+    assert [row["trade_id"] for row in result["ledgers"]["fills"]] == ["F1"]
+    assert result["ledgers"]["fills"][0]["last_px"] == "99.123456789012"
+    assert result["next_offsets"] == {"orders": None, "fills": None, "events": 1}
+    assert not any(path.exists() for path in client.paths)
+
+
+def test_cli_does_not_treat_missing_native_orders_as_historical_audit(monkeypatch):
+    from click.testing import CliRunner
+    from tools.cli.app import cli
+    from tools.cli.commands import job_orders
+
+    client = LedgerClient({})
+    monkeypatch.setattr(client, "list_job_artifacts", lambda _: [
+        {"name": "orders.csv", "state": "deleted"},
+        {"name": "order_audit", "state": "deleted"},
+    ], raising=False)
+    monkeypatch.setattr(job_orders, "client_from_config", lambda: client)
+
+    response = CliRunner().invoke(cli, ["job", "orders", "job"])
+    assert response.exit_code == 1
+    assert "--output backtest_orders" in response.output
+    assert not client.paths

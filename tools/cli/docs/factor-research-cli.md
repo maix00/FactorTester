@@ -82,7 +82,7 @@ traderesearch run submit \
 traderesearch job list
 traderesearch job watch <job_id>
 traderesearch job orders <job_id>
-traderesearch job order <job_id> <order_group_id>
+traderesearch job order <job_id> <client_order_id>
 traderesearch job status <job_id>
 traderesearch job config <job_id>
 traderesearch job progress <job_id>
@@ -126,12 +126,13 @@ fallback.
 
 CLI jobs use the `durable` lifecycle and do not depend on `page_uuid` or a browser view lease. Web observer-bound jobs may be cancelled after their view lease expires; refresh can reclaim the same view UUID during its grace period.
 
-`job orders` reads the retained `order_audit` artifact and prints compact
-OrderGroup status, requested quantity, cumulative fills, and active leaves.
-`job order` expands atomic Orders, attempts, Fills, settlements, and actions;
-use `--order-id` to select one atomic Order. Both commands support `--json` and
-apply to historical Jobs that retained `order_audit`. For a new Nautilus
-backtest, explicitly select `backtest_orders` and `backtest_fills` to retain the ledgers.
+`job orders` lists Nautilus orders and can filter by strategy. `job order`
+shows the matching order, fills and events from the ledgers retained for the
+Job. Both support `--json`, `--limit` and `--offset` for native ledger pages.
+Select `backtest_orders`, `backtest_fills` and `backtest_order_events`
+individually when submitting a new backtest. For historical Jobs with a
+retained `order_audit`, pass the OrderGroup ID to `job order` and optionally
+use `--order-id` to narrow to one historical order.
 
 Every comparison must keep the ranking universe/product mask, signal visibility, forward-return window, next-open execution, fees, capacity, and sample slices aligned. Failed jobs retain their traceback, cancelled jobs retain a reason, and terminal records remain queryable until the configured TTL.
 
