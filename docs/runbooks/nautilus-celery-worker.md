@@ -120,9 +120,13 @@ and execution Bar ceiling when launching the verifier. It forwards that ceiling
 to the isolated worker. The default is 1,000,000 Bars. To reproduce the high-turnover T/TL memory
 workload, set `TR_MAX_INPUT_BARS=2000000` and use
 `--t-tl-window 2024-01-01T00:00:00Z 2026-05-28T00:00:00Z
---family-mode threshold-quantile`. The Job freezes separate close-to-close
-entry and open-to-open exit signals with 0.8 and 0.6 cross-sectional
-quantiles. Use a separate cgroup and output root for each factor mode.
+--family-mode threshold-quantile --diagnostic-only --minimum-bars 1154130
+--minimum-orders 148278`. The Job freezes separate close-to-close entry
+and open-to-open exit signals with 0.8 and 0.6 cross-sectional quantiles.
+The diagnostic exercises the high-turnover workload starting at the available
+data boundary. For a formal performance run, supply sufficient data before
+`--trading-start` to satisfy the frozen factors' warmup requirements.
+Use a separate cgroup and output root for each factor mode.
 
 For the Linux memory acceptance, run the same command in the isolated worker
 container with a fresh cgroup v2 hard memory limit and add
