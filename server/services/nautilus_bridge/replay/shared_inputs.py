@@ -1,6 +1,9 @@
 """Catalog → shared immutable Arrow handles; no Python event construction."""
-from pathlib import Path
+from concurrent.futures import CancelledError
+from contextlib import closing
 import os
+from pathlib import Path
+from time import monotonic
 
 from traderesearch_data.shared_cache import host_input_cache
 
@@ -43,15 +46,39 @@ def catalog_input_handles(folder, receipt, event_type):
 
 def replay_shared_catalogs(engine, rows, *, chunk_size, max_chunk_events,
                            max_input_events, start, end, query_memory_limit_bytes,
-                           additional_catalogs=(), settlement_rows=()):
+                           additional_catalogs=(), settlement_rows=(), check_cancelled=None):
     from nautilus_trader._libnautilus import replay_shared_inputs
     from nautilus_trader.model import NautilusDataType
-    sources = [(NautilusDataType.Bar, catalog_input_handles(folder, receipt, 'Bar'))
+    next_check = 0.0
+    cancellation = None
+
+    def checked_handles(handles):
+        nonlocal next_check, cancellation
+        with closing(handles):
+            while True:
+                now = monotonic()
+                if now >= next_check:
+                    next_check = now + 0.25
+                    try:
+                        check_cancelled()
+                    except CancelledError as exc:
+                        cancellation = exc
+                        raise
+                try:
+                    yield next(handles)
+                except StopIteration:
+                    return
+
+    def source(folder, receipt, event_type):
+        handles = catalog_input_handles(folder, receipt, event_type)
+        return checked_handles(handles) if check_cancelled is not None else handles
+
+    sources = [(NautilusDataType.Bar, source(folder, receipt, "Bar"))
                for folder, _catalog, receipt, _instrument in rows]
-    sources.extend((NautilusDataType.InstrumentClose, catalog_input_handles(folder, receipt, 'InstrumentClose'))
+    sources.extend((NautilusDataType.InstrumentClose, source(folder, receipt, "InstrumentClose"))
         for folder, _catalog, receipt, _instrument in settlement_rows)
-    sources.extend((NautilusDataType.Custom(str(item['type_name'])),
-                    catalog_input_handles(item['root'], item['receipt'], item['type_name']))
+    sources.extend((NautilusDataType.Custom(str(item["type_name"])),
+                    source(item["root"], item["receipt"], item["type_name"]))
                    for item in additional_catalogs)
     try:
         memory_per_stream = query_memory_limit_bytes // len(sources)
@@ -61,6 +88,11 @@ def replay_shared_catalogs(engine, rows, *, chunk_size, max_chunk_events,
             max_chunk_events=max_chunk_events, max_input_events=max_input_events,
             max_input_batch_bytes=memory_per_stream,
             start=start, end=end)
+    except Exception:
+        # The PyO3 replay binding wraps input exceptions as RuntimeError.
+        if cancellation is not None:
+            raise cancellation from None
+        raise
     finally:
-        for _kind, source in sources:
-            source.close()
+        for _kind, handles in sources:
+            handles.close()

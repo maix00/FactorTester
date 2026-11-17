@@ -1,6 +1,7 @@
 """Frozen Job control plane over one native factor/strategy runtime."""
 from __future__ import annotations
 
+from concurrent.futures import CancelledError
 from decimal import Decimal
 import json
 from pathlib import Path
@@ -431,6 +432,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         batch_minutes=batch_minutes,
         max_batch_bars=max_batch_bars,
         additional_catalogs=additional_catalogs,
+        check_cancelled=check_cancelled,
     )
     if check_cancelled is not None:
         check_cancelled()
@@ -458,9 +460,12 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                 input_transport=input_transport,
                 max_batch_bars=max_batch_bars,
                 daily_settlement_instrument_ids=settlement.enabled_ids if settlement else (),
+                check_cancelled=check_cancelled,
                 additional_catalogs=(
                     () if factor_mode == "precomputed" else additional_catalogs
                 ))
+        except CancelledError:
+            raise
         except Exception:
             runtime.raise_if_failed();raise
         runtime.ensure_success()

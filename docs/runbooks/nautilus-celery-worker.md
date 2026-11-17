@@ -75,6 +75,14 @@ unfinished files. A retry fails while another worker still holds the lock.
 Completed reports and factor artifacts are promoted out of scratch before
 registration, so a later retry preserves them.
 
+Cancellation is checked around catalog staging, factor preparation, replay,
+and report publication. When the worker uses the Data I/O socket, both the
+Rust precompute and trading passes also check cancellation between Arrow
+handles, with repository polling throttled across all streams. A cancelled
+pass closes its readers and discards unregistered scratch artifacts. In the
+direct Nautilus Catalog path, a running native call completes before the next
+checkpoint.
+
 
 ## Isolated real-worker acceptance
 

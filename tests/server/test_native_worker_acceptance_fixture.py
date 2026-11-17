@@ -68,6 +68,9 @@ def worker_data_io(tmp_path):
     ("baseline", "precomputed", "socket"),
     ("baseline", "precomputed", "missing_socket"),
     ("cancel_after_staging", "precomputed", "catalog"),
+    ("cancel_after_export", "incremental", "catalog"),
+    ("cancel_in_replay", "incremental", "socket"),
+    ("cancel_in_replay", "precomputed", "socket"),
 ])
 def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports(
     tmp_path, monkeypatch, request, profile, mode, transport,
@@ -165,13 +168,48 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
 
         monkeypatch.setattr(catalog_staging, "stage_run_spec_catalogs", stage_then_cancel)
 
+    if profile == "cancel_after_export":
+        from server.services.nautilus_bridge.replay import strategy
+
+        export = strategy.export_backtest_reports
+
+        def export_then_cancel(*args, **kwargs):
+            report = export(*args, **kwargs)
+            repository.request_cancel(record.job_id, owner=record.owner, reason="test cancellation")
+            return report
+
+        monkeypatch.setattr(strategy, "export_backtest_reports", export_then_cancel)
+
+    handles_received = 0
+    if profile == "cancel_in_replay":
+        from itertools import count
+
+        from server.data_io.client import DataIOClient
+        from server.services.nautilus_bridge.replay import shared_inputs
+
+        monkeypatch.setattr(shared_inputs, "monotonic", count().__next__)
+        original = DataIOClient.iter_parquet_handles
+
+        def cancel_after_first_handle(self, *args, **kwargs):
+            nonlocal handles_received
+            for handle in original(self, *args, **kwargs):
+                handles_received += 1
+                if handles_received == 1:
+                    repository.request_cancel(record.job_id, owner=record.owner, reason="test stream cancellation")
+                yield handle
+
+        monkeypatch.setattr(DataIOClient, "iter_parquet_handles", cancel_after_first_handle)
+
     assert isinstance(message, DispatchMessage)
     result = DispatchWorker(repository).execute(message, NautilusJobExecutor())
     terminal = repository.require(record.job_id)
-    if profile == "cancel_after_staging":
+    if profile.startswith("cancel_"):
+        if profile == "cancel_in_replay":
+            assert handles_received == 1
         assert result["status"] == terminal.status.value == "cancelled"
         assert not terminal.result_summary
         assert not repository.list_artifacts(job_id=record.job_id, owner=record.owner)
+        assert not list((tmp_path / "artifacts").rglob("nautilus_receipt.json"))
         assert not list((tmp_path / "artifacts").rglob(".nautilus-catalogs-*"))
         return
     if transport == "missing_socket":

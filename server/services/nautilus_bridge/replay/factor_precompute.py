@@ -38,6 +38,7 @@ def precompute_factor_series(
     batch_minutes: int,
     max_batch_bars: int,
     additional_catalogs: Sequence[Any],
+    check_cancelled: Callable[[], None] | None = None,
 ) -> FactorPrecomputeResult:
     """Compute one bounded Alpha Rust factor series for precomputed mode.
 
@@ -84,7 +85,10 @@ def precompute_factor_series(
             input_transport=input_transport,
             max_batch_bars=max_batch_bars,
             additional_catalogs=additional_catalogs,
+            check_cancelled=check_cancelled,
         )
+        if check_cancelled is not None:
+            check_cancelled()
         runtime.ensure_success()
         series = runtime.take_precomputed_series()
         return FactorPrecomputeResult(

@@ -572,6 +572,7 @@ def test_nautilus_adjustment_and_node_routes_select_contract_tests():
         "vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_runtime.py",
         "vendor/py-alpha-lib/py-binding/python/tests/factor/test_identity_and_spec.py",
         "tests/server/test_nautilus_bridge_shared_inputs.py",
+        "tests/server/test_native_worker_acceptance_fixture.py",
         "tests/factors/test_alpha_plan_bundle_adjustment.py",
         "tests/factors/test_bundle_data_column_refs.py",
         "tests/factors/test_generic_term_curve_batch.py",

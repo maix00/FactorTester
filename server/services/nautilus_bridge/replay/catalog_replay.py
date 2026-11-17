@@ -164,7 +164,8 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
                            query_memory_limit_bytes: int = 128 * 1024 * 1024,
                            input_transport: str = "catalog",
                            additional_catalogs=(),
-                           daily_settlement_instrument_ids: tuple[str, ...] = ()):
+                           daily_settlement_instrument_ids: tuple[str, ...] = (),
+                           check_cancelled=None):
     """Use Nautilus' native Catalog merge/replay on the configured engine.
 
     Only frozen receipt validation/configuration crosses Python here. Market
@@ -251,7 +252,8 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
             max_input_events=expected + settlement_count + additional_count,
             start=query_start, end=query_end,
             query_memory_limit_bytes=query_memory_limit_bytes,
-            additional_catalogs=additional_catalogs, settlement_rows=settlement_rows)
+            additional_catalogs=additional_catalogs, settlement_rows=settlement_rows,
+            check_cancelled=check_cancelled)
     else:
         memory_per_stream = query_memory_limit_bytes // len(data)
         if memory_per_stream == 0:
