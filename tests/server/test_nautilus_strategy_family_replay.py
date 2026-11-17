@@ -1110,6 +1110,10 @@ def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
     shared_source.mkdir()
     source = _real_catalog(shared_source, count=8)
     catalogs = routed_test_catalogs([source.catalog_dir])
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs",
+        lambda **_: catalogs,
+    )
 
     class Resolver:
         def __init__(self, **kwargs):
@@ -1147,7 +1151,7 @@ def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
                 "parameters": {"entry_threshold": 1, "exit_threshold": 0},
                 "factor_roles": {"signal": {"ref": factor_ref}},
             }],
-            "catalog_inputs": catalogs,
+            "catalog_staging": [{"role": "signal", "paths": [catalogs.signal_refs[0].product_ref]}],
             "max_input_bars": 16,
         }
         result = run_strategy_family_run_spec(

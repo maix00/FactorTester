@@ -408,6 +408,19 @@ def _typed_treasury_catalogs(root):
     return CatalogSet((contract,), (signal,), (route,))
 
 
+def _mock_treasury_staging(monkeypatch, root):
+    catalogs = _typed_treasury_catalogs(root)
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs",
+        lambda **_: catalogs,
+    )
+    return {
+        "catalog_staging": [{"role": "signal", "paths": ["T"]}],
+        "source_adapter": {"frequency": "MIN1"},
+        "max_input_bars": 8,
+    }
+
+
 def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
     class Resolver:
         def __init__(self, **kwargs):
@@ -443,8 +456,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
                 "screen": {"ref": "factor:v2:" + "c" * 43},
             },
         }],
-        "catalog_inputs": _typed_treasury_catalogs(tmp_path),
-        "max_input_bars": 8,
+        **_mock_treasury_staging(monkeypatch, tmp_path),
     }
     result = run_spec_replay.run_strategy_family_run_spec(
         job_spec=job_spec, plan=plan, output_dir=tmp_path / "out",
@@ -506,8 +518,7 @@ def test_threshold_run_spec_resolves_entry_and_exit_factor_roles(monkeypatch, tm
                 role: {"ref": ref} for role, ref in refs.items()
             },
         }],
-        "catalog_inputs": _typed_treasury_catalogs(tmp_path),
-        "max_input_bars": 8,
+        **_mock_treasury_staging(monkeypatch, tmp_path),
     }
 
     assert run_spec_replay.run_strategy_family_run_spec(
@@ -551,8 +562,7 @@ def test_run_spec_requires_explicit_signal_role(monkeypatch, tmp_path, kind, rol
             "parameters": parameters,
             "factor_roles": {role: {"ref": ref}},
         }],
-        "catalog_inputs": _typed_treasury_catalogs(tmp_path),
-        "max_input_bars": 8,
+        **_mock_treasury_staging(monkeypatch, tmp_path),
     }
 
     with pytest.raises(ValueError, match="explicit signal factor role"):
@@ -600,8 +610,7 @@ def test_strategy_family_compiles_run_spec_execution_plan(
             "kind": "threshold", "parameters": {"entry_threshold": 1, "exit_threshold": 0},
             "factor_roles": {"signal": {"ref": "factor:v2:" + "a" * 43}},
         }],
-        "catalog_inputs": _typed_treasury_catalogs(tmp_path),
-        "max_input_bars": 8,
+        **_mock_treasury_staging(monkeypatch, tmp_path),
     }
     run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
     assert captured["execution_plan"] is not None
@@ -726,7 +735,9 @@ def test_native_runspec_rejects_physical_only_catalogs(monkeypatch, tmp_path, pr
     job_spec = {"run_spec": {"configuration": {"shared": {}, "analyses": {
         "backtest": {"execution": {"nautilus_contract": {"settings": settings}}},
     }}}}
-    with pytest.raises(ValueError, match="requires typed signal catalogs and physical execution routes"):
+    error = ("cannot accept prebuilt catalog inputs" if pre_staged
+             else "requires typed signal catalogs and physical execution routes")
+    with pytest.raises(ValueError, match=error):
         run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=tmp_path)
 
 
@@ -762,7 +773,7 @@ def test_multiple_strategy_run_spec_resolves_same_frozen_factor_once(monkeypatch
     ref='factor:v2:'+'a'*43
     plan={'strategy_families':[dict(strategy_id=f'Group-{i}',kind='cross_sectional_group',
         parameters={'split_count':2,'group_index':i},factor_roles={'signal':{'ref':ref}}) for i in (1,2)],
-        'catalog_inputs':_typed_treasury_catalogs(tmp_path),'max_input_bars':8}
+        **_mock_treasury_staging(monkeypatch, tmp_path)}
     job_spec={'_owner':'alice','run_spec':{'configuration':{'shared':{'factors':[{'ref':ref}]},
         'analyses':{'backtest':{'execution':{'nautilus_contract':{'settings':_strategy_frozen_settings()}}}}}}}
     result=run_spec_replay.run_strategy_family_run_spec(job_spec=job_spec,plan=plan,output_dir=tmp_path/'out')

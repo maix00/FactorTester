@@ -61,17 +61,15 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
         return routed_test_catalogs(directories)
 
     stage_roots = []
-    if stage_inputs:
-        def stage(**kwargs):
-            stage_roots.append(kwargs["target_root"])
-            return make_catalogs(stage_roots[-1])
+    cached_catalogs = None if stage_inputs else make_catalogs(tmp_path / "frozen")
 
-        monkeypatch.setattr(
-            "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs", stage,
-        )
-        catalogs = None
-    else:
-        catalogs = make_catalogs(tmp_path / "frozen")
+    def stage(**kwargs):
+        stage_roots.append(kwargs["target_root"])
+        return cached_catalogs if cached_catalogs is not None else make_catalogs(stage_roots[-1])
+
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs", stage,
+    )
 
     factor_ref = "factor:v2:" + "e" * 43
     group_id = "strategy:group-treasuries"
@@ -170,7 +168,7 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
                     "products": product_paths[1:],
                 },
             ],
-            "catalog_inputs": catalogs,
+            "source_adapter": {"frequency": "MIN1"},
             "max_input_bars": 32,
             "catalog_staging": [{"role": "signal", "paths": product_paths},
                                 {"role": "execution", "paths": product_paths}],
@@ -228,10 +226,9 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
         slots = result["strategy_output_slots"]
         assert slots[group_id]["signal"] == slots[threshold_id]["signal"]
 
-    if stage_inputs:
-        assert len(stage_roots) == 2
-        assert all(not path.exists() for path in stage_roots)
-    else:
+    assert len(stage_roots) == 2
+    assert all(not path.exists() for path in stage_roots)
+    if not stage_inputs:
         assert (tmp_path / "frozen" / "T" / "catalog").is_dir()
     assert len(resolver_instances) == 2
     assert all(resolver.resolutions == 1 for resolver in resolver_instances)

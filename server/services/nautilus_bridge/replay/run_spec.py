@@ -27,7 +27,9 @@ def run_strategy_family_run_spec(
     *, job_spec: dict[str, Any], plan: dict[str, Any], output_dir: Path,
     adjustment_reader=None,
 ) -> dict[str, Any]:
-    """Resolve frozen factor roles and product catalogs from one Job RunSpec."""
+    """Resolve frozen factor roles and stage product catalogs from a Job RunSpec."""
+    if "catalog_inputs" in plan:
+        raise ValueError("RunSpec replay cannot accept prebuilt catalog inputs")
     with ExitStack() as staging_scope:
         return _run_strategy_family_run_spec(
             job_spec=job_spec, plan=plan, output_dir=Path(output_dir),
@@ -145,25 +147,17 @@ def _run_strategy_family_run_spec(
         for consumer in consumers
         for expression in consumer["factor_bindings"].values()
     )
-    catalogs = plan.get("catalog_inputs")
+    from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
+
     source_adapter = plan.get("source_adapter") or {}
     window = plan.get("run_window") or {}
-    staging_requests = plan.get("catalog_staging")
-    if catalogs is not None and not isinstance(catalogs, CatalogSet):
-        raise ValueError("RunSpec replay requires typed signal catalogs and physical execution routes")
-    needs_staging = catalogs is None
-    if needs_staging:
-        from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
-
-        staging_requests = staging_requests or catalog_staging_requests(run_spec_value)
+    staging_requests = plan.get("catalog_staging") or catalog_staging_requests(run_spec_value)
     signal_products = tuple(dict.fromkeys(
         str(path)
-        for request in (staging_requests or ())
+        for request in staging_requests
         if isinstance(request, dict) and request.get("role") == "signal"
         for path in request.get("paths", ())
     ))
-    if not signal_products and isinstance(catalogs, CatalogSet):
-        signal_products = tuple(ref.product_ref for ref in catalogs.signal_refs)
     factor_expressions = family_policy._family_factor_expressions(consumers)
     adjustment_roots = factor_planning.adjustment_planning_roots(
         factor_expressions, factor_mode=execution_plan.factor_mode,
@@ -179,62 +173,61 @@ def _run_strategy_family_run_spec(
     adjustment_operators = factor_planning._required_adjustment_operators(
         adjustment_roots, factor_mode=execution_plan.factor_mode,
     )
-    if needs_staging:
-        from server.services.nautilus_bridge.catalog_staging import stage_run_spec_catalogs
-        from server.services.nautilus_bridge.warmup import (
-            derive_catalog_history_requirement, freeze_warmup_settings,
-        )
+    from server.services.nautilus_bridge.catalog_staging import stage_run_spec_catalogs
+    from server.services.nautilus_bridge.warmup import (
+        derive_catalog_history_requirement, freeze_warmup_settings,
+    )
 
-        data_start = str(window.get("start") or "")
-        performance_start = str(
-            execution_plan.start_utc if execution_plan is not None
-            else data_start
+    data_start = str(window.get("start") or "")
+    performance_start = str(
+        execution_plan.start_utc if execution_plan is not None
+        else data_start
+    )
+    history_requirement = None
+    warmup_policy = (
+        execution_plan.factor_warmup if execution_plan is not None
+        and execution_plan.factor_warmup is not None
+        else freeze_warmup_settings()
+    )
+    if execution_plan is not None and warmup_policy.mode == "auto":
+        frequency = str(source_adapter.get("frequency") or "")
+        if not frequency:
+            raise ValueError("automatic factor warmup requires a frozen source frequency")
+        history_requirement = derive_catalog_history_requirement(
+            factor_expressions,
+            source_freq=DataFreq(frequency),
+            products=signal_products,
+            factor_mode=execution_plan.factor_mode,
         )
-        history_requirement = None
-        warmup_policy = (
-            execution_plan.factor_warmup if execution_plan is not None
-            and execution_plan.factor_warmup is not None
-            else freeze_warmup_settings()
-        )
-        if execution_plan is not None and warmup_policy.mode == "auto":
-            frequency = str(source_adapter.get("frequency") or "")
-            if not frequency:
-                raise ValueError("automatic factor warmup requires a frozen source frequency")
-            history_requirement = derive_catalog_history_requirement(
-                factor_expressions,
-                source_freq=DataFreq(frequency),
-                products=signal_products,
-                factor_mode=execution_plan.factor_mode,
-            )
-        if execution_plan is not None and warmup_policy.mode == "custom":
-            from server.services.nautilus_bridge.catalog_staging import _ns
+    if execution_plan is not None and warmup_policy.mode == "custom":
+        from server.services.nautilus_bridge.catalog_staging import _ns
 
-            custom_start = execution_plan.factor_warmup.data_start_utc
-            if _ns(custom_start) > _ns(execution_plan.start_utc):
-                raise ValueError("custom warmup starts after the run window")
-            # The portable plan can already require an earlier frozen tape.
-            # Keep it intact: trimming can change periodic scope anchors even
-            # when the remaining bars satisfy a window's nominal history.
-            if _ns(custom_start) < _ns(data_start):
-                data_start = custom_start
-        output_dir.parent.mkdir(parents=True, exist_ok=True)
-        catalog_root = Path(staging_scope.enter_context(TemporaryDirectory(
-            prefix=".nautilus-catalogs-", dir=output_dir.parent,
-        )))
-        catalogs = stage_run_spec_catalogs(
-            staging_requests=staging_requests,
-            source_key=str(source_adapter.get("member_key") or ""),
-            frequency=str(source_adapter.get("frequency") or ""),
-            start_utc=data_start,
-            end_utc=str(window.get("end") or ""),
-            target_root=catalog_root,
-            max_input_bars=plan.get('max_input_bars'),
-            execution_binding=plan.get("execution_binding"),
-            job_owner=str(job_spec.get("_owner") or job_spec.get("owner") or ""),
-            term_columns=term_columns,
-            performance_start_utc=performance_start,
-            history_requirement=history_requirement,
-        )
+        custom_start = execution_plan.factor_warmup.data_start_utc
+        if _ns(custom_start) > _ns(execution_plan.start_utc):
+            raise ValueError("custom warmup starts after the run window")
+        # The portable plan can already require an earlier frozen tape.
+        # Keep it intact: trimming can change periodic scope anchors even
+        # when the remaining bars satisfy a window's nominal history.
+        if _ns(custom_start) < _ns(data_start):
+            data_start = custom_start
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
+    catalog_root = Path(staging_scope.enter_context(TemporaryDirectory(
+        prefix=".nautilus-catalogs-", dir=output_dir.parent,
+    )))
+    catalogs = stage_run_spec_catalogs(
+        staging_requests=staging_requests,
+        source_key=str(source_adapter.get("member_key") or ""),
+        frequency=str(source_adapter.get("frequency") or ""),
+        start_utc=data_start,
+        end_utc=str(window.get("end") or ""),
+        target_root=catalog_root,
+        max_input_bars=plan.get('max_input_bars'),
+        execution_binding=plan.get("execution_binding"),
+        job_owner=str(job_spec.get("_owner") or job_spec.get("owner") or ""),
+        term_columns=term_columns,
+        performance_start_utc=performance_start,
+        history_requirement=history_requirement,
+    )
     if not isinstance(catalogs, CatalogSet):
         raise ValueError("RunSpec replay requires typed signal catalogs and physical execution routes")
     if plan.get("session_calendar") is None:

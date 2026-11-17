@@ -373,9 +373,8 @@ def test_shared_physical_adjustment_panels_are_loaded_once_for_series_variants(
     assert metrics["source_rows"] == 8
 
 
-@pytest.mark.parametrize("staged", [False, True], ids=["stage-source", "reuse-catalogs"])
 def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
-    tmp_path: Path, monkeypatch, staged,
+    tmp_path: Path, monkeypatch,
 ):
     from server.services.nautilus_bridge.replay import run_spec as bridge
     from traderesearch_data.nautilus import CatalogSet, SignalCatalogRef
@@ -427,13 +426,8 @@ def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
             factor_warmup=SimpleNamespace(mode="fixed"), start_utc="2024-01-01T00:00:00Z",
         ),
     )
-    def stage(**_kwargs):
-        if staged:
-            pytest.fail("already staged catalog inputs were loaded again")
-        return catalogs
-
     monkeypatch.setattr(
-        "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs", stage,
+        "server.services.nautilus_bridge.catalog_staging.stage_run_spec_catalogs", lambda **_: catalogs,
     )
     monkeypatch.setattr(
         "server.modules.shared.run_spec_resolution.factors.RunFactorResolver",
@@ -466,7 +460,6 @@ def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
             "parameters": {"entry_threshold": 0.5, "exit_threshold": 0.5},
             "factor_roles": {"signal": {"ref": factor_ref}},
         }],
-        "catalog_inputs": catalogs if staged else None,
         "catalog_staging": [{"role": "signal", "paths": [PRODUCT]}],
         "execution_binding": {"adjustment_inputs": bound},
         "run_window": {
