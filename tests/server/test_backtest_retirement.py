@@ -40,6 +40,15 @@ def test_external_backtest_framework_bootstrap_and_environments_are_retired() ->
     )
 
 
+def test_legacy_python_book_policies_are_retired() -> None:
+    package = ROOT / "tools" / "strategies" / "policies"
+    assert not list(package.rglob("*.py"))
+
+    from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
+
+    assert CrossSectionalGroup(2, 1).allocation_policy == "equal_notional"
+
+
 def test_old_factor_operator_package_and_manager_frontend_are_retired() -> None:
     assert find_spec("tools.factors.expr") is None
     assert find_spec("tools.factors.operators") is None
