@@ -35,15 +35,19 @@ class StrategyLibraryRoutesMixin:
             if method != "GET":
                 json_response(self, {"success": False, "error": "public factor strategies are read-only"}, 405)
                 return True
-            from server.services.factor_strategy_templates import factor_strategy_catalog
-
-            catalog = factor_strategy_catalog()
+            from server.services.factor_strategy_templates import factor_strategy_catalog, factor_strategy_template
             if len(parts) == 3:
-                json_response(self, catalog)
+                json_response(self, factor_strategy_catalog())
                 return True
-            item = next((value for value in catalog["items"]
-                         if value["template_ref"] == parts[3]), None)
-            if item is None or len(parts) != 4:
+            revision_refs = parse_qs(parsed.query, keep_blank_values=True).get("revision_ref", [])
+            if len(revision_refs) > 1 or revision_refs == [""]:
+                json_response(self, {"success": False, "error": "one strategy revision is required"}, 400)
+                return True
+            item = (
+                factor_strategy_template(parts[3], revision_refs[0] if revision_refs else None)
+                if len(parts) == 4 else None
+            )
+            if item is None:
                 json_response(self, {"success": False, "error": "factor strategy template not found"}, 404)
                 return True
             json_response(self, {"success": True, "template": item})

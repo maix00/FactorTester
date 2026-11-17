@@ -392,8 +392,25 @@ def test_public_factor_templates_are_a_distinct_read_only_library_scope() -> Non
         ("volatility_lookback", "integer"),
         ("volatility_warmup", "enum"),
         ("quantity_rounding_policy", "enum"),
+        ("margin_target_ratio", "number"),
     ]
-    assert group["family_revision_ref"].endswith(":4")
+    latest = next(item for item in catalog["items"] if item["kind"] == "cross_sectional_group")
+    assert group["family_revision_ref"] == latest["family_revision_ref"]
+
+
+def test_historical_factor_strategy_schema_uses_the_exact_revision() -> None:
+    from server.services.factor_strategy_templates import factor_strategy_catalog, factor_strategy_template
+
+    latest = next(item for item in factor_strategy_catalog()["items"] if item["kind"] == "threshold")
+    older_ref = "nautilus-factor-strategy-revision:threshold:4"
+    older = factor_strategy_template(latest["template_ref"], older_ref)
+    assert older is not None
+    assert older["revision_ref"] == older_ref
+    assert older["family_revision_ref"].endswith(":4")
+    assert "margin_target_ratio" not in {row["key"] for row in older["configuration_schema"]["fields"]}
+    assert "margin_target_ratio" in {row["key"] for row in latest["configuration_schema"]["fields"]}
+    assert factor_strategy_template(latest["template_ref"], "missing") is None
+    assert factor_strategy_template("unrelated", older_ref) is None
 
 
 def test_current_group_template_policy_schema_matches_strategy_contract() -> None:

@@ -309,33 +309,37 @@ def _family_catalog() -> list[dict[str, Any]]:
     return families
 
 
+def _public_strategy(template: Mapping[str, Any]) -> dict[str, Any]:
+    family = _FAMILY_DEFINITIONS[template["kind"]]
+    return {
+        **template,
+        "object_kind": "strategy",
+        "strategy_ref": template["template_ref"],
+        "strategy_revision_ref": template["revision_ref"],
+        "family_ref": family["family_ref"],
+        "family_revision_ref": template.get("family_revision_ref", family["family_revision_ref"]),
+        "configuration_schema": _configuration_schema(template),
+        "library_scope": "public",
+        "library_kind": "factor_strategy_template",
+        "read_only": True,
+    }
+
+
+def factor_strategy_template(template_ref: str, revision_ref: str | None = None) -> dict[str, Any] | None:
+    """Project one exact revision using the same definition as the RunSpec compiler."""
+    template = _BY_REF.get(template_ref) if revision_ref is None else _BY_REVISION.get(revision_ref)
+    if template is None or template["template_ref"] != template_ref:
+        return None
+    return _public_strategy(template)
+
+
 def factor_strategy_catalog() -> dict[str, Any]:
     """Return versioned public families and their strategies without reading user data."""
-    families = _family_catalog()
-    family_by_kind = {
-        kind: definition for kind, definition in _FAMILY_DEFINITIONS.items()
-    }
-    family_refs = {item["family_ref"]: item for item in families}
-    strategies = []
-    for item in _TEMPLATES:
-        family = family_by_kind[item["kind"]]
-        strategies.append({
-            **item,
-            "object_kind": "strategy",
-            "strategy_ref": item["template_ref"],
-            "strategy_revision_ref": item["revision_ref"],
-            "family_ref": family["family_ref"],
-            "family_revision_ref": family["family_revision_ref"],
-            "configuration_schema": family_refs[family["family_ref"]]["configuration_schema"],
-            "library_scope": "public",
-            "library_kind": "factor_strategy_template",
-            "read_only": True,
-        })
     return {
         "success": True,
         "scope": "public",
-        "families": families,
-        "items": strategies,
+        "families": _family_catalog(),
+        "items": [_public_strategy(template) for template in _TEMPLATES],
     }
 
 
