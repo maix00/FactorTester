@@ -111,7 +111,7 @@ def freeze_settlement_plan(
         last_ns = min(end_ns, lifecycle["expiration_exclusive_ts"] * 1_000_000 - 1)
         closes, trading_days = eligible_sessions[product_code(uid)]
         days = frozenset(trading_days[bisect_left(closes, first_ns):bisect_right(closes, last_ns)])
-        if days:
+        if days or (first_ns <= last_ns and calendars[product_code(uid)].eligible_during(first_ns, last_ns)):
             instruments[uid] = instrument
             days_by_contract[uid] = days
 

@@ -539,7 +539,7 @@ def test_dual_plane_staging_keeps_series_refs_and_shares_one_physical_catalog(
     physical_starts = []
     def stage_physical(request, contracts):
         physical_budgets.append(request.max_input_bars)
-        physical_starts.append(request.start_ns)
+        physical_starts.append((request.start_ns, request.performance_start_ns))
         result = {}
         target = request.target_root / "CFFEX_F_T_2403"
         target.mkdir()
@@ -575,7 +575,7 @@ def test_dual_plane_staging_keeps_series_refs_and_shares_one_physical_catalog(
     assert signal_budgets == [6]
     assert physical_budgets == [2]
     assert signal_ranges == [75]
-    assert physical_starts == [5_000]
+    assert physical_starts == [(75, 5_000)]
 
 
 def test_same_named_series_from_different_nodes_keep_distinct_source_identity(tmp_path):

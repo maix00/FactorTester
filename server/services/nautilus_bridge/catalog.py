@@ -428,7 +428,7 @@ def same_physical_catalog(first: dict, second: dict) -> bool:
 def catalog_settlement_stream_manifest(receipt: dict, records: tuple) -> dict[str, object]:
     """Project only the source and calendar identities needed by the worker."""
     source = receipt.get("settlement_input")
-    if not isinstance(source, dict) or not records:
+    if not isinstance(source, dict):
         return {}
     source_sha = source.get("source_sha256")
     rule_ref = source.get("rule_set_ref")

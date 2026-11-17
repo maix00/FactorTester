@@ -48,7 +48,7 @@ class SettlementCatalogInput:
             not isinstance(code, str) or not code for code in self.product_codes
         ):
             raise ValueError("settlement input requires frozen product codes")
-        if not isinstance(self.trading_days, frozenset) or not self.trading_days or any(
+        if not isinstance(self.trading_days, frozenset) or any(
             type(day) is not date for day in self.trading_days
         ):
             raise ValueError("settlement input requires frozen trading days")
@@ -75,6 +75,8 @@ class SettlementCatalogInput:
             dict.fromkeys(instruments, self.trading_days)
             if trading_days_by_contract is None else trading_days_by_contract
         )
+        if not any(expected.values()):
+            return
         received_days: dict[str, set[date]] = {uid: set() for uid in instruments}
         for record in iter_daily_settlement_records(
             source, instrument_ids_by_contract_uid=instruments,
@@ -124,7 +126,7 @@ class SettlementCatalogInput:
             trading_days_by_contract = dict.fromkeys(instruments, self.trading_days)
         elif (trading_days_by_contract.keys() != instruments.keys()
                 or any(
-                    not isinstance(days, frozenset) or not days or not days <= self.trading_days
+                    not isinstance(days, frozenset) or not days <= self.trading_days
                     for days in trading_days_by_contract.values()
                 )):
             raise ValueError("settlement days must cover every contract within the frozen calendar")

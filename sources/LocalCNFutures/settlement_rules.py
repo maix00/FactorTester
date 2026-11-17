@@ -20,6 +20,7 @@ _RULE_REF = re.compile(r"settlement-rules:sha256:([0-9a-f]{64})")
 class SettlementSession:
     opened: datetime
     closed: datetime
+    opened_ns: int
     closed_ns: int
     rule: DailySettlementRule | None
 
@@ -30,6 +31,13 @@ class ProductSettlementCalendar:
     last_day: date
     timezone: ZoneInfo
     sessions: dict[date, SettlementSession]
+
+    def eligible_during(self, start_ns: int, end_ns: int) -> bool:
+        return any(
+            session.rule is not None and session.opened_ns <= end_ns
+            and session.closed_ns >= start_ns
+            for session in self.sessions.values()
+        )
 
 
 def _read_bounded(path, *, maximum):
@@ -98,9 +106,9 @@ def read_rule_snapshot(reference: str, products: frozenset[str]) -> dict[str, Pr
                 True, "settlement_price", closed.time(), rows["timezone"],
                 authority, source_key, reference,
             ) if row["eligible"] else None
-            closed_ns = daily_clock(
-                day, session_open=opened, session_close=closed, timezone=zone,
-            ).interval_end_ns
-            sessions[day] = SettlementSession(opened, closed, closed_ns, rule)
+            clock = daily_clock(day, session_open=opened, session_close=closed, timezone=zone)
+            sessions[day] = SettlementSession(
+                opened, closed, clock.interval_open_ns, clock.interval_end_ns, rule,
+            )
         result[product] = ProductSettlementCalendar(first, last, zone, sessions)
     return result

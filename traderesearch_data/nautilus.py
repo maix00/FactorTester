@@ -9,6 +9,7 @@ from bisect import bisect_right
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
+from hashlib import sha256
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -541,11 +542,13 @@ class CatalogSettlementPin:
             raise ValueError("invalid frozen settlement hash")
         try:
             days = self.trading_days
-            if (not isinstance(days, tuple) or not days or tuple(sorted(set(days))) != days
+            if (not isinstance(days, tuple) or tuple(sorted(set(days))) != days
                     or any(date.fromisoformat(day).isoformat() != day for day in days)):
                 raise ValueError
         except (TypeError, ValueError) as exc:
             raise ValueError("invalid frozen settlement dates") from exc
+        if not days and self.settlement_records_sha256 != sha256(b"[]").hexdigest():
+            raise ValueError("empty settlement coverage requires the empty record hash")
 
     @classmethod
     def from_manifest(cls, value: Mapping[str, object]) -> CatalogSettlementPin:

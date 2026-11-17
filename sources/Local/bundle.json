@@ -97,7 +97,9 @@
       "integrations": {
         "nautilus_catalog": "sources.LocalCNFutures.nautilus_catalog:stage_catalogs",
         "execution_inventory": "sources.LocalCNFutures.execution_inventory:inventory_contract_bars",
-        "nautilus_signal_member": "sources.LocalCNFutures.nautilus_catalog:signal_member_id"
+        "nautilus_signal_member": "sources.LocalCNFutures.nautilus_catalog:signal_member_id",
+        "nautilus_settlement_plan": "sources.LocalCNFutures.settlement_plan:freeze_settlement_plan",
+        "nautilus_settlement_input": "sources.LocalCNFutures.settlement:read_settlement_input"
       },
       "update_policy": {
         "mode": "mutable_history",

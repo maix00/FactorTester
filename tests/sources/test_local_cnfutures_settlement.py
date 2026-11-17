@@ -24,6 +24,25 @@ def write_rule_snapshot(tmp_path, monkeypatch, calendars):
     return reference, snapshot
 
 
+def treasury_calendars(days):
+    from datetime import datetime, time
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo("Asia/Shanghai")
+    return {
+        product: {
+            "first_day": days[0].isoformat(), "last_day": days[-1].isoformat(),
+            "timezone": str(zone), "authority": "exchange_calendar",
+            "source_key": "acceptance calendar fixture",
+            "sessions": [{
+                "day": day.isoformat(), "eligible": True,
+                "open": datetime.combine(day, time(9, 30), zone).isoformat(),
+                "close": datetime.combine(day, time(15, 15), zone).isoformat(),
+            } for day in days],
+        } for product in ("T.CFE", "TL.CFE")
+    }
+
+
 def fixture_sessions(official, uid):
     day, = official.trading_days
     opened, closed = official.session_for_day(uid, day)
@@ -73,8 +92,7 @@ def test_frozen_snapshot_reader_resolves_real_official_prices(tmp_path, monkeypa
 
 
 def test_local_provider_pins_real_treasury_rolls(tmp_path, monkeypatch):
-    from datetime import date, datetime, time
-    from zoneinfo import ZoneInfo
+    from datetime import date, datetime
 
     from scripts.data_dir import load_runtime_settings
     from sources.ContractLifecycle import lifecycle
@@ -90,22 +108,10 @@ def test_local_provider_pins_real_treasury_rolls(tmp_path, monkeypatch):
         pytest.skip("read-only local contract lifecycle metadata unavailable")
     monkeypatch.setattr(lifecycle, "CACHE_DB_PATH", metadata)
 
-    zone = ZoneInfo("Asia/Shanghai")
     days = (date(2024, 2, 19), date(2024, 2, 20), date(2024, 2, 21))
     start_ns = int(datetime.fromisoformat("2024-02-19T06:30:00+00:00").timestamp()) * 10**9
     end_ns = int(datetime.fromisoformat("2024-02-21T02:30:00+00:00").timestamp()) * 10**9
-    calendars = {
-        product: {
-            "first_day": days[0].isoformat(), "last_day": days[-1].isoformat(),
-            "timezone": str(zone), "authority": "exchange_calendar",
-            "source_key": "acceptance calendar fixture",
-            "sessions": [{
-                "day": day.isoformat(), "eligible": True,
-                "open": datetime.combine(day, time(9, 30), zone).isoformat(),
-                "close": datetime.combine(day, time(15), zone).isoformat(),
-            } for day in days],
-        } for product in ("T.CFE", "TL.CFE")
-    }
+    calendars = treasury_calendars(days)
     ref, _ = write_rule_snapshot(tmp_path, monkeypatch, calendars)
     binding, _ = source_binding("treasury-settlement-plan", start_ns=start_ns, end_ns=end_ns)
     target = ServiceDeployment(
@@ -143,6 +149,13 @@ def test_local_provider_pins_real_treasury_rolls(tmp_path, monkeypatch):
         inputs=after_roll_inputs, start_ns=after_roll, end_ns=end_ns, max_instruments=8,
     )
     assert set(no_history["settlement_inputs"]) == {"T2406.CFFEX", "TL2406.CFFEX"}
+    for raw_pin in no_history["settlement_inputs"].values():
+        pin = CatalogSettlementPin.from_manifest(raw_pin)
+        assert pin.trading_days == ()
+        calendar_reader = read_settlement_input(
+            pin=pin, rule_set_ref=ref, start_ns=after_roll, end_ns=end_ns,
+        )
+        assert calendar_reader.trading_days == frozenset()
     with_history = freeze_settlement_plan(
         inputs=after_roll_inputs, start_ns=after_roll, end_ns=end_ns, max_instruments=8,
         history_requirement=CatalogHistoryRequirement(trading_days=2),

@@ -116,11 +116,14 @@ def resolve_settlement_instruments(
         actual = catalog_settlement_stream_manifest(receipt, records)
         if actual != {**pin.manifest(), "rule_set_ref": policy.settlement_rule_set_ref}:
             raise UnsupportedExecutionConfig(_FIELD, f"settlement catalog differs from its frozen input for {instrument_id}")
-        if records[0]["event_ns"] < run_start_ns:
+        if records and records[0]["event_ns"] < run_start_ns:
             raise UnsupportedExecutionConfig(_FIELD, f"settlement event is before the frozen run for {instrument_id}")
-        if records[-1]["event_ns"] > run_end_ns:
+        if records and records[-1]["event_ns"] > run_end_ns:
             raise UnsupportedExecutionConfig(_FIELD, f"settlement event is after the frozen run for {instrument_id}")
-    return SettlementReplay(eligibility, tuple(sorted(key for key, enabled in decisions.items() if enabled)))
+    enabled_ids = tuple(sorted(
+        key for key, enabled in decisions.items() if enabled and parsed_pins[key].trading_days
+    ))
+    return SettlementReplay(eligibility, enabled_ids)
 
 
 def verify_catalog_settlement_events(

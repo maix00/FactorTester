@@ -1168,7 +1168,8 @@ def _stage_signal_execution_catalogs(request: CatalogLoadRequest) -> CatalogSet:
             raise ValueError("physical catalogs exceed the total Bar budget")
         physical_request = replace(
             request,
-            start_ns=request.performance_start_ns or request.start_ns,
+            start_ns=min(history_starts.values()),
+            performance_start_ns=request.performance_start_ns or request.start_ns,
             max_input_bars=remaining,
         )
         staged_physical = _stage_contract_catalogs(physical_request, contracts)
@@ -1463,8 +1464,10 @@ def _stage_contract_catalogs(
                 spec_fields=fields, source_key=source_key, frequency=frequency,
             )
             target = target_root / str(contract_uid).replace("|", "_")
-            clipped_start = max(start_ns, spec.activation_ns)
+            performance_start = request.performance_start_ns or start_ns
             clipped_end = min(end_ns, spec.expiration_ns)
+            active_start = performance_start if performance_start <= clipped_end else start_ns
+            clipped_start = max(active_start, spec.activation_ns)
             if remaining is not None and remaining <= 0:
                 raise ValueError("catalog staging exceeds the total Bar budget")
             budget = min(100_000, remaining) if remaining is not None else 100_000

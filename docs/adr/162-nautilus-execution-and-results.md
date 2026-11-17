@@ -464,14 +464,14 @@ ExecutionPlan v2 的部署选择指向 Manager、执行节点和 Bundle；它不
 
 物理合约 Catalog 可以接收独立的结算价输入。写入前核对结算文件 SHA-256、规则快照引用和所需交易日，逐笔按规则和日历生成 Nautilus `InstrumentClose(DailySettlement)`。只在声明启用的合约上调度该流，并将结算来源哈希及规则引用写进 Catalog 回执。策略 Worker 可消费任务计划预先冻结的物理合约结算输入，校验价格来源哈希、规则引用、交易日以及逐笔结算价格和时点的摘要。结算流仅进入策略的交易回放。DAY1 行情中的结算观察值保留在回执中。只有带来源哈希及结算规则引用的官方输入才写成原生结算事件。结算事件必须在合约有效期内，且位于当日已收录 Bar 的末尾到下一交易日首个区间之间。Manager 自动从执行位置绑定的数据源丛解析和冻结这项输入的路径仍待接通。 Worker 在原生回放前按回执的结算事件数限制读取规模，比对 Nautilus 解码后的合约、事件类型、价格与两个时钟。正式回测窗口以外的结算事件会被拒绝，即使事件哈希和冻结输入一致。
 
-逐合约结算输入纳入冻结 RunSpec 的摘要。规划和 Worker 都核对该覆盖清单；Worker 将逐合约资料摘要、交易日和规则快照引用传给绑定数据源丛成员的 Catalog loader。LocalCNFutures 从该成员的 `nautilus_settlement_input` 集成取得读取函数。函数接收 `pin`、`rule_set_ref`、`start_ns` 和 `end_ns`，并返回 `SettlementCatalogInput`。Loader 核对来源摘要、规则引用和交易日，生成原生事件后再核对逐笔摘要。空 pin 表示已冻结为不适用。目标 Manager 通过已认证的市场数据节点服务请求该成员登记的 `nautilus_settlement_plan`。节点将同一安装成员的产品要求一并交给规划函数，只返回规则快照引用和逐合约摘要。正式生产仍须登记可解析的权威规则快照及对应提供方。
+逐合约结算输入纳入冻结 RunSpec 的摘要。规划和 Worker 都核对该覆盖清单；Worker 将逐合约资料摘要、交易日和规则快照引用传给绑定数据源丛成员的 Catalog loader。LocalCNFutures 从该成员的 `nautilus_settlement_input` 集成取得读取函数。函数接收 `pin`、`rule_set_ref`、`start_ns` 和 `end_ns`，并返回 `SettlementCatalogInput`。Loader 核对来源摘要、规则引用和交易日，生成原生事件后再核对逐笔摘要。null pin 表示已冻结为不适用；空交易日清单表示有结算资格、但正式窗口内没有结算事件。目标 Manager 通过已认证的市场数据节点服务请求该成员登记的 `nautilus_settlement_plan`。节点将同一安装成员的产品要求一并交给规划函数，只返回规则快照引用和逐合约摘要。Local 数据源丛已登记这两个提供方。正式生产仍须安装可核验的权威日历快照。
 
 LocalCNFutures 的规则快照位于数据源丛的派生产物目录 `settlement_rules/`。
 `active` 指向 `settlement-rules:sha256:<digest>`，同目录的 `<digest>.json`
 按文件字节核验。版本 1 按产品登记覆盖日期、时区、交易所日历或通知来源及逐交易日
 的开收市时刻与结算资格。Worker 按 RunSpec 引用直接重读对应快照。来源规划器从
 冻结窗口的连续行情只投影时间、交易日与合约映射，使用真实合约生命周期裁剪官方
-结算窗口。其余行情和因子仍由独立执行阶段读取。
+结算窗口。Manager 与 Worker 使用相同的 Alpha 自动预热需求，预热历史只扩展读取窗口。其余行情和因子仍由独立执行阶段读取。
 
 动态生成的 `fee_custom_product_fields`、`margin_custom_product_fields`、
 `trading_rule_custom_product_fields` 也必须校验。策略 Hook、附加源码和运行时输入

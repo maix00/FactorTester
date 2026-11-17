@@ -230,7 +230,7 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
         if instrument_id not in settlement_instruments:
             continue
         records = validate_catalog_settlement_records(receipt)
-        if not catalog_settlement_stream_manifest(receipt, records):
+        if not records or not catalog_settlement_stream_manifest(receipt, records):
             raise ValueError(f"{instrument_id} has no frozen official settlement input")
         if instrument_id in scheduled_settlements:
             raise ValueError(f"multiple settlement streams for {instrument_id}")

@@ -540,9 +540,15 @@ def test_t_tl_window_freezes_the_bundle_and_requests_both_catalog_roles(monkeypa
         assert item["runtime_adapter"]["member_key"] == "LocalCNFuturesContractMIN1"
 
 
-@pytest.mark.parametrize("mode", ["precomputed", "incremental"])
-@pytest.mark.parametrize("family", ["threshold", "threshold-quantile", "mixed"])
-def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode, family):
+@pytest.mark.parametrize("mode,family,settlement", [
+    (mode, family, False)
+    for mode in ("precomputed", "incremental")
+    for family in ("threshold", "threshold-quantile", "mixed")
+] + [
+    ("incremental", "threshold", True),
+    ("precomputed", "threshold", True),
+])
+def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode, family, settlement):
     from scripts.data_dir import load_runtime_settings
     from sources.ContractLifecycle import lifecycle
     from sources.OpenCTP import client as openctp
@@ -615,6 +621,60 @@ sys.exit(_main(*sys.argv[3:]))
     )
     deployment = "bound-treasury-test"
     job_spec, plan, _, strategy_ids = build_strategy_job(args, deployment)
+    if settlement:
+        from datetime import date
+        from server.jobs.dispatch.node_settlement import read_settlement_plan
+        from server.jobs.dispatch.node_service import target_route
+        from server.jobs.planning.research_execution import build_execution_plan
+        from server.manager.services import execution_settlement
+        from server.modules.nautilus_workbench import execution_nodes
+        from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
+        from sources.LocalCNFutures import ROLLER_INFO_PATH, TERM_STRUCTURE_PATH
+        from tests.sources.test_local_cnfutures_settlement import treasury_calendars, write_rule_snapshot
+
+        artifacts = tmp_path / "local-source"
+        artifacts.mkdir()
+        for source in (Path(ROLLER_INFO_PATH), Path(TERM_STRUCTURE_PATH)):
+            (artifacts / source.name).symlink_to(source.resolve(strict=True))
+        calendar_ref, _ = write_rule_snapshot(
+            artifacts, monkeypatch,
+            treasury_calendars(tuple(date(2024, 2, day) for day in (19, 20, 21))),
+        )
+        run_spec = job_spec["run_spec"]
+        execution = run_spec["configuration"]["analyses"]["backtest"]["execution"]
+        contract = execution["nautilus_contract"]
+        settings = contract["settings"]
+        settings["instrument_execution_policy"] = freeze_instrument_execution_policy(preset="custom").manifest()
+        execution["settings"] = dict(settings)
+        contract["fields"] = []
+        binding = job_spec["execution_binding"]
+        binding["target"].update(service_id="tests", deployment_ref="fixture", test_types=["backtest"])
+        binding["route_id"] = target_route(binding["target"])
+        descriptor = {"target": binding["target"], "offers": [row["offer"] for row in binding["inputs"]]}
+
+        def node_plan(_service, *, principal, binding, start_ns, end_ns, history_requirement):
+            assert history_requirement is not None
+            return read_settlement_plan(descriptor, principal=principal, payload={
+                "principal": principal, "route_id": binding["route_id"],
+                "start_ns": start_ns, "end_ns": end_ns,
+                "history_requirement": history_requirement,
+                "inputs": [{
+                    "requirement": row["requirement"], "source_ref": row["source_ref"],
+                    "installation": row["offer"]["installation"],
+                } for row in binding["inputs"]],
+            })["plan"]
+
+        monkeypatch.setattr(execution_nodes, "node_service", lambda: None)
+        monkeypatch.setattr(execution_settlement, "_read_bound_plan", node_plan)
+        execution_settlement.freeze_bound_settlement(
+            {**job_spec, "frozen_configuration": {"payload": run_spec["configuration"]}},
+            principal="alice",
+        )
+        assert settings["instrument_execution_policy"]["settlement_rule_set_ref"] == calendar_ref
+        assert set(run_spec["settlement_inputs"]) == {
+            "T2403.CFFEX", "T2406.CFFEX", "TL2403.CFFEX", "TL2406.CFFEX",
+        }
+        plan = build_execution_plan("backtest", job_spec)
     if family == "mixed":
         from server.jobs.planning.research_execution import build_execution_plan
 
@@ -662,6 +722,8 @@ sys.exit(_main(*sys.argv[3:]))
         slots = result["strategy_output_slots"]["Threshold-1"]
         assert len({slots["entry"], slots["exit"], slots["signal"]}) == 3
         assert result["rank_passes"] == 0
+    if settlement:
+        assert result["settlements"] == 8
     assert result["warmup"]["performance_eligible"]
     assert result["orders"] > 0
     instruments = verified_execution_instruments(result, job_spec["execution_binding"])

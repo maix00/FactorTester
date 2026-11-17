@@ -127,3 +127,38 @@ def test_typed_settlement_pin_preserves_the_frozen_manifest():
     assert pin.trading_days == ("2024-01-02",)
     with pytest.raises(FrozenInstanceError):
         pin.contract_uid = "other"
+
+
+def test_eligible_intraday_contract_has_no_settlement_event():
+    instrument = SimpleNamespace(id="T2403.CFFEX")
+    policy = freeze_instrument_execution_policy(
+        preset="custom", settlement_rule_set_ref="rules:cffex:snapshot",
+        daily_settlement_instrument_overrides={"T2403.CFFEX": True},
+    )
+    plan = SimpleNamespace(
+        instrument_execution_policy=policy,
+        start_utc="2024-01-02T01:30:00Z", end_utc="2024-01-02T02:30:00Z",
+        strategy_venue_bindings=[{"strategy_id": "native", "product_scope_refs": ["scope:T"]}],
+    )
+    receipt = {
+        "contract_uid": "CFFEX|F|T|2403",
+        "settlement_input": {
+            "source_sha256": "a" * 64, "rule_set_ref": policy.settlement_rule_set_ref,
+        },
+        "settlement_records": [],
+    }
+    pin = {
+        "contract_uid": receipt["contract_uid"], "source_sha256": "a" * 64,
+        "trading_days": [], "settlement_records_sha256": canonical_hash([]),
+    }
+    replay = resolve_settlement_instruments(
+        plan, {"native": [instrument]}, [(None, None, receipt, instrument)],
+        {str(instrument.id): pin},
+    )
+    assert replay.eligibility == {"T2403.CFFEX": True}
+    assert replay.enabled_ids == ()
+    with pytest.raises(ValueError, match="empty settlement coverage requires"):
+        resolve_settlement_instruments(
+            plan, {"native": [instrument]}, [(None, None, receipt, instrument)],
+            {str(instrument.id): {**pin, "settlement_records_sha256": "b" * 64}},
+        )
