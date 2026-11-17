@@ -123,7 +123,11 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
     ? detail.plan_notices.filter(notice => notice?.severity === "confirmation_required" && typeof notice.message === "string")
       .map(notice => notice.message)
     : [];
-  const percent = progressPercent(progress, detail.status);
+  const terminal = terminalStatus(detail.status);
+  const percent = terminal ? undefined : progressPercent(progress, detail.status);
+  const kind = typeof detail.kind === "string" && detail.kind
+    ? t(`configuration.analysisNames.${detail.kind}`, { defaultValue: detail.kind }) : t("jobs.detail");
+  const title = detail.task_name || job.task_name || kind;
   const retained = partitionJobArtifacts(artifacts.length ? artifacts : detail.artifacts || [], detail.input_artifacts || []);
   const outputNames = retained.outputs.map(item => String(item.name));
   const icProjections = ["ic", "ic_test"].includes(detail.kind)
@@ -141,18 +145,28 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
     { title: t("jobs.artifactName"), dataIndex: "name" },
     { title: t("jobs.download"), key: "download", render: (_, item) => <Button type="link" onClick={() => void downloadArtifact(String(item.name))}>{t("jobs.download")}</Button> },
   ]} pagination={{ page: artifactPage, pageSize: artifactPageSize, total: rows.length, hideOnSinglePage: true, onChange: (page, size) => { setArtifactPage(page); setArtifactPageSize(size); } }} />;
-  return <div className="tr-job-page-detail"><div className="tr-job-state"><Tag color={detail.status === "succeeded" ? "green" : detail.status === "failed" ? "red" : "blue"}>{t(`jobs.states.${detail.status}`, { defaultValue: detail.status })}</Tag>
-    {percent !== undefined ? <Progress percent={percent} showInfo status={detail.status === "failed" ? "exception" : !terminalStatus(detail.status) ? "active" : "normal"} /> : null}
-    {progress?.phase || progress?.message ? <span className="tr-job-phase">{String(progress.phase || progress.message)}</span> : null}
-    {!readOnly && awaitingApproval ? <Button type="primary" loading={approving} onClick={() => void approve()}>{t("jobs.approve")}</Button> : null}
-    {!readOnly && !terminalStatus(detail.status) ? <Button danger disabled={approving} onClick={() => { void request(jobURL(job, "/cancel"), { method: "POST" }).then(() => setRefresh((value) => value + 1)).catch((reason) => setError(reason.message)); }}>{t("jobs.cancel")}</Button> : null}</div>
+  return <div className="tr-job-page-detail">
+    <header className="tr-job-state">
+      <div className="tr-job-identity">
+        <h2>{title}</h2>
+        <span className="tr-job-id">{detail.job_id || job.job_id}</span>
+      </div>
+      <div className="tr-job-actions">
+        <Tag color={detail.status === "succeeded" ? "green" : detail.status === "failed" ? "red" : "blue"}>{t(`jobs.states.${detail.status}`, { defaultValue: detail.status })}</Tag>
+        {!readOnly && awaitingApproval ? <Button type="primary" loading={approving} onClick={() => void approve()}>{t("jobs.approve")}</Button> : null}
+        {!readOnly && !terminal ? <Button danger disabled={approving} onClick={() => { void request(jobURL(job, "/cancel"), { method: "POST" }).then(() => setRefresh((value) => value + 1)).catch((reason) => setError(reason.message)); }}>{t("jobs.cancel")}</Button> : null}
+      </div>
+      {percent !== undefined || progress?.phase || progress?.message ? <div className="tr-job-progress">
+        {percent !== undefined ? <Progress percent={percent} showInfo status="active" /> : null}
+        {progress?.phase || progress?.message ? <span className="tr-job-phase">{String(progress.phase || progress.message)}</span> : null}
+      </div> : null}
+    </header>
     {confirmationMessages.length ? <Alert type="warning" showIcon message={confirmationMessages.join(" · ")} /> : null}
     {awaitingApproval && approvalError ? <Alert type="error" showIcon message={approvalError} /> : null}
     {detail.error ? <Alert type="error" showIcon message={typeof detail.error === "string" ? detail.error : JSON.stringify(detail.error)} /> : null}
     {outputError ? <Alert type="error" showIcon message={outputError} action={<Button onClick={() => setRefresh(value => value + 1)}>{t("retry")}</Button>} /> : null}
     <Tabs activeKey={activeTab} destroyOnHidden onChange={(key) => { setActiveTab(key); setArtifactPage(1); }} items={[
       { key: "overview", label: t("jobs.overview"), children: <><PropertyGroups groups={[{key:"job",title:t("jobs.overview"),items:[
-        {key:"job",label:t("jobs.jobId"),value:detail.job_id || job.job_id},
         {key:"kind",label:t("configuration.testKind"),value:detail.kind,render:value => t(`configuration.analysisNames.${value}`,{defaultValue:String(value)})},
         {key:"status",label:t("jobs.status"),value:detail.status,render:value => t(`jobs.states.${value}`,{defaultValue:String(value)})},
         {key:"server",label:t("jobs.server"),value:detail.server_name || detail.server_id || job.server_id},

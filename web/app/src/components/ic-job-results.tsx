@@ -70,7 +70,7 @@ export function ICJobResults({ job, projections, names }: {
         : <ResultView value={Array.isArray(data?.rows) ? data.rows : data} />}
   </>;
 
-  return <Tabs destroyOnHidden activeKey={selected.key} onChange={key => { setSource(""); setActive(key); }}
+  return <Tabs className="tr-ic-result-tabs" destroyOnHidden activeKey={selected.key} onChange={key => { setSource(""); setActive(key); }}
     items={projections.map(tab => ({ key: tab.key, label: label(tab), children: tab.key === selected.key ? body : null }))} />;
 }
 

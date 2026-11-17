@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Select, Spin, Tooltip } from "antd";
 import { useTranslation } from "react-i18next";
-import { InfoCircleOutlined, ReloadOutlined } from "@ant-design/icons";
+import { DeploymentUnitOutlined, InfoCircleOutlined, ReloadOutlined } from "@ant-design/icons";
 import { request } from "./api.ts";
 import { initializeManagerChoice, type ExecutionChoice } from "./plan-document.ts";
 import { executionManagerIDs, type ExecutionTarget } from "./execution-target-model.ts";
@@ -48,7 +48,7 @@ export function ExecutionTargetPicker({ value, onChange, onCapabilities, onRefre
     return [key,{value:key,label:`${sourceInstallationLabel(authority,install)} · ${member}`}];
   })).values()] as {value:string;label:string}[];
   return <section className="tr-execution-target" aria-label={t("executionTopology.title")}>
-    <div className="tr-execution-heading"><h2>{t("executionTopology.title")}</h2><Button type="text" icon={<ReloadOutlined/>} loading={loading} aria-label={t("executionTopology.refresh")} onClick={()=>{setReload(n=>n+1);onRefresh();}}/></div>
+    <div className="tr-execution-heading"><DeploymentUnitOutlined aria-hidden="true" /><h2>{t("executionTopology.title")}</h2><Button type="text" icon={<ReloadOutlined/>} loading={loading} aria-label={t("executionTopology.refresh")} onClick={()=>{setReload(n=>n+1);onRefresh();}}/></div>
     <label className="tr-execution-row"><span>{t("executionTopology.mode")}</span><Select disabled={disabled} value={value.mode} options={[{value:"auto",label:t("executionTopology.auto")},{value:"manual",label:t("executionTopology.manual")}]} onChange={mode=>update({mode,target:undefined})}/></label>
     <label className="tr-execution-row"><span>Manager</span><Select disabled={disabled} value={manager||undefined} options={managers.map(id=>({value:id,label:id}))} onChange={manager_id=>update({manager_id,target:undefined,bundles:[]})}/></label>
     {value.mode==="manual"?<label className="tr-execution-row"><span>{t("executionTopology.service")}</span><Select disabled={disabled} value={target?.route_id} loading={loading} options={targets.map(row=>({value:row.route_id,label:`${row.target.node_id} · ${row.target.service_id}`,disabled:!row.online}))} onChange={id=>update({target:targets.find(row=>row.route_id===id)?.target,bundles:[]})}/></label>:null}

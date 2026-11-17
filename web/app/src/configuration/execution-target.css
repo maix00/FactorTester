@@ -1,21 +1,24 @@
 .tr-execution-target {
   display: grid;
   gap: 14px;
-  max-width: 840px;
+  max-width: 720px;
   box-sizing: border-box;
   padding: clamp(16px, 3vw, 28px);
-  margin: clamp(14px, 4vw, 32px) auto;
+  margin: clamp(14px, 4vw, 32px);
   width: calc(100% - 2 * clamp(14px, 4vw, 32px));
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--panel);
 }
-.tr-execution-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tr-execution-heading { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.tr-execution-heading > .ant-btn { margin-inline-start: auto; }
+.tr-execution-heading > .anticon { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 8px; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
 .tr-execution-heading h2 { margin: 0; font-size: 20px; font-weight: 650; line-height: 28px; }
 .tr-execution-row { display: grid; grid-template-columns: minmax(135px, 24%) minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; }
+.tr-execution-target > .tr-execution-row > span:first-child { color: var(--muted); }
 .tr-execution-row .ant-select { min-width: 0; width: 100%; }
 
-.tr-execution-resolved { padding: 14px; border-radius: 8px; background: var(--sidebar); }
+.tr-execution-resolved { padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--sidebar); }
 .tr-execution-resolved dl { display: grid; gap: 10px; margin: 0; }
 .tr-execution-resolved dt { color: var(--muted); }
 .tr-execution-resolved dd { margin: 0; overflow-wrap: anywhere; }
