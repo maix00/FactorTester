@@ -1,6 +1,6 @@
 .tr-output-choices {
   inline-size: 100%;
-  max-inline-size: 38rem;
+  max-inline-size: 52rem;
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -19,7 +19,7 @@
 .tr-output-heading h2 {
   margin: 0;
   color: var(--text);
-  font-size: 21px;
+  font-size: 18px;
   font-weight: 650;
   line-height: 1.35;
 }
@@ -33,22 +33,21 @@
 
 .tr-output-list.ant-checkbox-group {
   display: grid;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
-  overflow: hidden;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 8px;
 }
 
 .tr-output-list .ant-checkbox-wrapper {
   display: flex;
-  flex-direction: row-reverse;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   box-sizing: border-box;
-  min-block-size: 42px;
+  min-block-size: 40px;
   margin: 0;
-  padding: 6px 14px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -58,28 +57,18 @@
 }
 
 .tr-output-list .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):is(:hover, :focus-within) {
-  background: var(--sidebar);
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
 }
 
 .tr-output-list .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):has(input:checked) {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   background: color-mix(in srgb, var(--accent) 7%, var(--panel));
 }
 
 .tr-output-list .ant-checkbox-wrapper:has(input:focus-visible) {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: 1px;
 }
 
-.tr-output-list .ant-checkbox-wrapper + .ant-checkbox-wrapper {
-  border-block-start: 1px solid var(--line);
-}
-
-.tr-output-list .ant-checkbox-wrapper::after {
-  content: none;
-}
-
-.tr-output-list .ant-checkbox-wrapper > span:last-child {
-  flex: 1;
-  min-inline-size: 0;
-  padding: 0;
-}
+.tr-output-list .ant-checkbox-wrapper::after { content: none; }
+.tr-output-list .ant-checkbox-wrapper > span:last-child { min-inline-size: 0; padding: 0; }
