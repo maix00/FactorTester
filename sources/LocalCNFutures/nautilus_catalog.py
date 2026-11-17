@@ -1438,6 +1438,8 @@ def _official_settlement_input(
 def _stage_contract_catalogs(
     request: CatalogLoadRequest, contracts: tuple[str, ...],
 ) -> dict[str, dict[str, str]]:
+    from .FeeData import reuse_latest_contract_fees
+
     frequency = request.frequency
     source_key = request.source_key
     start_ns, end_ns = request.start_ns, request.end_ns
@@ -1457,7 +1459,7 @@ def _stage_contract_catalogs(
         )
     target_root.mkdir(parents=True, exist_ok=True)
     catalogs: dict[str, dict[str, str]] = {}
-    with settlement_digest_scope(), _staged_catalogs() as created:
+    with settlement_digest_scope(), reuse_latest_contract_fees(), _staged_catalogs() as created:
         for contract_uid in contracts:
             product = find_contract_product(contract_uid)
             if product is None:
