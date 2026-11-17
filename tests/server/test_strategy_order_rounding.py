@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from server.jobs.planning.nautilus_strategy_families import freeze_strategy_families
 from server.services.factor_strategy_templates import (
     factor_strategy_catalog,
@@ -20,7 +22,7 @@ def test_quantity_rounding_is_a_strategy_parameter_for_current_templates() -> No
     strategies = {item["kind"]: item for item in catalog["items"]}
 
     assert strategies["cross_sectional_group"]["revision_ref"].endswith(":4")
-    assert strategies["threshold"]["revision_ref"].endswith(":3")
+    assert strategies["threshold"]["revision_ref"].endswith(":4")
     for strategy in strategies.values():
         field = next(
             item for item in strategy["configuration_schema"]["fields"]
@@ -28,6 +30,27 @@ def test_quantity_rounding_is_a_strategy_parameter_for_current_templates() -> No
         )
         assert field["values"] == ["floor_to_lot", "nearest_lot"]
         assert field["default"] == "floor_to_lot"
+
+
+def test_signed_exit_threshold_is_versioned_and_survives_freezing() -> None:
+    threshold = next(item for item in factor_strategy_catalog()["items"] if item["kind"] == "threshold")
+    field = next(item for item in threshold["configuration_schema"]["fields"] if item["key"] == "exit_threshold")
+    assert "minimum" not in field and field["default"] == 0
+    signal = "factor:v2:" + "A" * 43
+    raw = {
+        "template_ref": threshold["template_ref"], "revision_ref": threshold["revision_ref"],
+        "strategy_id": "signed-threshold", "binding_id": "signed-binding",
+        "product_group_ref": "products:rates", "factor_bindings": {"signal": signal},
+        "parameters": {"entry_threshold": 0.5, "exit_threshold": -0.5},
+    }
+    binding = normalize_factor_strategy_binding(raw)
+    frozen = freeze_strategy_families([binding], {"factors": [{"ref": signal, "alias": "signal"}]})[0]
+    assert frozen["parameters"]["exit_threshold"] == -0.5
+    assert ThresholdState(0.5, -0.5).exit == -0.5
+    with pytest.raises(ValueError, match="exit_threshold"):
+        normalize_factor_strategy_binding({
+            **raw, "revision_ref": "nautilus-factor-strategy-revision:threshold:3",
+        })
 
 
 def test_historical_template_keeps_its_frozen_parameters_and_runtime_default() -> None:

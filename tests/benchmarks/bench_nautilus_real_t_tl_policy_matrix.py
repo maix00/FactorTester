@@ -56,7 +56,7 @@ from server.services.nautilus_bridge.strategy_families import (
 from sources.LocalCNFutures import nautilus_catalog as source_catalog
 from tests.server.strategy_policy_oracles import (
     assert_threshold_orders_follow_oracle,
-    threshold_quantile_target_oracle,
+    threshold_target_oracle,
 )
 from tools.factors.adapters.alpha.columns import CLOSE_RAW
 from traderesearch_data.bundles import bundle_content_fingerprint, parse_bundle_manifest
@@ -774,7 +774,7 @@ def main() -> None:
                 if isinstance(family, ThresholdState) and not args.full_report:
                     if threshold_oracle is None:
                         slots = result["strategy_output_slots"][strategy["strategy_id"]]
-                        threshold_oracle = threshold_quantile_target_oracle(
+                        threshold_oracle = threshold_target_oracle(
                             trace_path,
                             slots=slots,
                             products=products,

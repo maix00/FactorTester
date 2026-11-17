@@ -8,7 +8,7 @@ import pytest
 from tests.server.strategy_policy_oracles import (
     _order_matches_target_or_reduces_exposure,
     assert_threshold_orders_follow_oracle,
-    threshold_quantile_target_oracle,
+    threshold_target_oracle,
 )
 
 
@@ -98,7 +98,7 @@ def test_threshold_target_oracle_stores_only_state_transitions(tmp_path):
         "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8",
     )
 
-    timestamps, states = threshold_quantile_target_oracle(
+    timestamps, states = threshold_target_oracle(
         trace,
         slots={"entry": 0, "exit": 1},
         products=("T", "TL"),

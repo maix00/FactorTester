@@ -27,10 +27,10 @@ def _linear_quantile(values, quantile):
     return finite[lower] + (finite[upper] - finite[lower]) * fraction
 
 
-def threshold_quantile_target_oracle(
-    trace_path: Path, *, slots, products, q_entry, q_exit,
+def threshold_target_oracle(
+    trace_path: Path, *, slots, products, q_entry, q_exit, signed_cutoffs=None,
 ):
-    """Calculate historical linear-quantile targets from timestamped factor values."""
+    """Calculate threshold targets from timestamped factor values."""
     product_count = len(products)
     targets = [0] * product_count
     timestamps = []
@@ -53,10 +53,14 @@ def threshold_quantile_target_oracle(
                 for batch in (entry_fresh, exit_fresh)
             )
             if fresh:
-                long_entry = _linear_quantile(entry_values, q_entry)
-                short_entry = _linear_quantile(entry_values, 1.0 - q_entry)
-                long_exit = _linear_quantile(exit_values, q_exit)
-                short_exit = _linear_quantile(exit_values, 1.0 - q_exit)
+                if signed_cutoffs is None:
+                    long_entry = _linear_quantile(entry_values, q_entry)
+                    short_entry = _linear_quantile(entry_values, 1.0 - q_entry)
+                    long_exit = _linear_quantile(exit_values, q_exit)
+                    short_exit = _linear_quantile(exit_values, 1.0 - q_exit)
+                else:
+                    long_entry, long_exit = signed_cutoffs
+                    short_entry, short_exit = -long_entry, -long_exit
                 previous = targets[:]
                 for index, (entry_value, exit_value) in enumerate(
                     zip(entry_values, exit_values, strict=True)

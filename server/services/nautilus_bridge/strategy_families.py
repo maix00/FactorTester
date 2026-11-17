@@ -93,8 +93,8 @@ class ThresholdState:
     def __post_init__(self) -> None:
         if not math.isfinite(self.entry) or not math.isfinite(self.exit):
             raise ValueError("thresholds must be finite")
-        if self.entry < 0 or self.exit < 0:
-            raise ValueError("thresholds must be non-negative")
+        if self.entry < 0:
+            raise ValueError("entry threshold must be non-negative")
         if self.threshold_mode not in {"absolute", "cross_section_quantile"}:
             raise ValueError("invalid threshold_mode")
         if self.threshold_mode == "absolute" and self.exit > self.entry:

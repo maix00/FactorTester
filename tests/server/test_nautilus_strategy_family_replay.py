@@ -21,7 +21,7 @@ from tests.server.strategy_replay_support import (
 )
 from tests.server.strategy_policy_oracles import (
     assert_threshold_orders_follow_oracle,
-    threshold_quantile_target_oracle,
+    threshold_target_oracle,
 )
 from server.services.nautilus_bridge.replay.factor_planning import (
     _native_signal_bar_inputs,
@@ -943,7 +943,8 @@ def test_real_group_ranking_role_uses_its_own_alpha_output_in_both_modes(tmp_pat
     assert outcomes["incremental"] == outcomes["precomputed"]
 
 
-def test_real_threshold_family_consumes_signal_and_creates_orders(tmp_path):
+@pytest.mark.parametrize("exit_threshold", [0, -0.5])
+def test_real_threshold_family_consumes_signal_and_creates_orders(tmp_path, exit_threshold):
     require_nautilus()
     import pandas as pd
     from server.services.nautilus_bridge.replay.catalog_replay import _load_input
@@ -962,7 +963,7 @@ def test_real_threshold_family_consumes_signal_and_creates_orders(tmp_path):
         inputs={"T": source},
         factor_bindings={"signal": CLOSE},
         factor_refs={"signal": "factor:v2:" + "a" * 43},
-        family=ThresholdState(entry=1, exit=0),
+        family=ThresholdState(entry=1, exit=exit_threshold),
         output_dir=tmp_path / "threshold-reports", max_bars=8,
         execution_plan=execution_plan,
     )
@@ -1003,8 +1004,9 @@ def test_real_threshold_family_binds_distinct_entry_and_exit_factor_outputs(tmp_
     assert result["orders"] >= 1
 
 
-def test_native_quantile_threshold_replay_matches_precomputed_and_incremental_t_tl(tmp_path):
-    """Match the linear legacy oracle and both Alpha execution modes on T/TL."""
+@pytest.mark.parametrize("signed_cutoffs", [None, (0.0001, -0.00015)])
+def test_native_threshold_modes_match_precomputed_and_incremental_t_tl(tmp_path, signed_cutoffs):
+    """Match independent target and order expectations in both Alpha execution modes."""
     import csv
 
     require_nautilus()
@@ -1021,6 +1023,7 @@ def test_native_quantile_threshold_replay_matches_precomputed_and_incremental_t_
     exit_ = open_ / open_.shift(1) - 1
     executions = {}
     oracle_targets = {}
+    entry_cutoff, exit_cutoff = signed_cutoffs or (0.0, 0.0)
     for mode in ("incremental", "precomputed"):
         output_dir = tmp_path / f"threshold-quantile-{mode}"
         trace_path = tmp_path / f"threshold-quantile-{mode}.jsonl"
@@ -1037,10 +1040,10 @@ def test_native_quantile_threshold_replay_matches_precomputed_and_incremental_t_
                 "exit": "factor:v2:" + "c" * 43,
             },
             family=ThresholdState(
-                entry=0,
-                exit=0,
+                entry=entry_cutoff,
+                exit=exit_cutoff,
                 side_mode="long_short",
-                threshold_mode="cross_section_quantile",
+                threshold_mode="absolute" if signed_cutoffs else "cross_section_quantile",
                 quantile_entry=0.8,
                 quantile_exit=0.6,
             ),
@@ -1069,12 +1072,13 @@ def test_native_quantile_threshold_replay_matches_precomputed_and_incremental_t_
         assert fills
         assert {row["order_side"].upper() for row in fills} >= {"BUY", "SELL"}
         slots = result["strategy_output_slots"]["FactorFamily-000"]
-        expected_timestamps, expected_targets = threshold_quantile_target_oracle(
+        expected_timestamps, expected_targets = threshold_target_oracle(
             trace_path,
             slots=slots,
             products=("T", "TL"),
             q_entry=0.8,
             q_exit=0.6,
+            signed_cutoffs=signed_cutoffs,
         )
         oracle_targets[mode] = (expected_timestamps, expected_targets)
         assert_threshold_orders_follow_oracle(

@@ -13,6 +13,38 @@ from collections.abc import Mapping
 from typing import Any
 
 
+_THRESHOLD_V3 = {
+    "template_ref": "nautilus-factor-strategy:threshold",
+    "revision_ref": "nautilus-factor-strategy-revision:threshold:3",
+    "family_revision_ref": "nautilus-strategy-family-revision:factor-threshold:3",
+    "version": 3,
+    "kind": "threshold",
+    "name": "因子阈值买卖策略",
+    "description": "按绝对阈值或截面分位进出场；中间区域保持现有目标。",
+    "factor_roles": [
+        {"key": "signal", "label": "信号因子", "required": True},
+        {"key": "entry", "label": "入场因子", "required": False},
+        {"key": "exit", "label": "退出因子", "required": False},
+    ],
+    "parameters": [
+        {"key": "threshold_mode", "label": "阈值模式", "type": "enum",
+         "values": ["absolute", "cross_section_quantile"], "default": "absolute"},
+        {"key": "entry_threshold", "label": "入场阈值（绝对值）", "type": "number", "minimum": 0, "default": 1,
+         "visible_when": {"threshold_mode": ["absolute"]}},
+        {"key": "exit_threshold", "label": "退出阈值（绝对值）", "type": "number", "minimum": 0, "default": 0,
+         "visible_when": {"threshold_mode": ["absolute"]}},
+        {"key": "quantile_entry", "label": "入场分位", "type": "number", "minimum": 0, "maximum": 1, "step": 0.01, "default": 0.8,
+         "visible_when": {"threshold_mode": ["cross_section_quantile"]}},
+        {"key": "quantile_exit", "label": "退出分位", "type": "number", "minimum": 0, "maximum": 1, "step": 0.01, "default": 0.6,
+         "visible_when": {"threshold_mode": ["cross_section_quantile"]}},
+        {"key": "side_mode", "label": "方向", "type": "enum", "values": ["long_short", "long_only", "short_only"], "default": "long_short"},
+        {"key": "quantity_rounding_policy", "label": "下单数量取整", "type": "enum",
+         "values": ["floor_to_lot", "nearest_lot"], "default": "floor_to_lot"},
+    ],
+    "execution": "nautilus_strategy",
+    "batch_optimization": "相同信号因子只发布一次事件时间因子值；各阈值策略在同一发布结果上生成目标。",
+}
+
 _TEMPLATES: tuple[dict[str, Any], ...] = (
     {
         "template_ref": "nautilus-factor-strategy:cross-sectional-group",
@@ -63,39 +95,21 @@ _TEMPLATES: tuple[dict[str, Any], ...] = (
         "batch_optimization": "同一因子、产品范围、时点和分组数只计算一次因子横截面排序；结果分发给各组策略。",
     },
     {
-        "template_ref": "nautilus-factor-strategy:threshold",
-        "revision_ref": "nautilus-factor-strategy-revision:threshold:3",
-        "family_revision_ref": "nautilus-strategy-family-revision:factor-threshold:3",
-        "version": 3,
-        "kind": "threshold",
-        "name": "因子阈值买卖策略",
-        "description": "按绝对阈值或截面分位进出场；中间区域保持现有目标。",
-        "factor_roles": [
-            {"key": "signal", "label": "信号因子", "required": True},
-            {"key": "entry", "label": "入场因子", "required": False},
-            {"key": "exit", "label": "退出因子", "required": False},
-        ],
+        **_THRESHOLD_V3,
+        "revision_ref": "nautilus-factor-strategy-revision:threshold:4",
+        "family_revision_ref": "nautilus-strategy-family-revision:factor-threshold:4",
+        "version": 4,
+        "description": "按固定阈值或截面分位进出场。固定退出阈值可为负，多空分别使用镜像阈值。",
         "parameters": [
-            {"key": "threshold_mode", "label": "阈值模式", "type": "enum",
-             "values": ["absolute", "cross_section_quantile"], "default": "absolute"},
-            {"key": "entry_threshold", "label": "入场阈值（绝对值）", "type": "number", "minimum": 0, "default": 1,
-             "visible_when": {"threshold_mode": ["absolute"]}},
-            {"key": "exit_threshold", "label": "退出阈值（绝对值）", "type": "number", "minimum": 0, "default": 0,
-             "visible_when": {"threshold_mode": ["absolute"]}},
-            {"key": "quantile_entry", "label": "入场分位", "type": "number", "minimum": 0, "maximum": 1, "step": 0.01, "default": 0.8,
-             "visible_when": {"threshold_mode": ["cross_section_quantile"]}},
-            {"key": "quantile_exit", "label": "退出分位", "type": "number", "minimum": 0, "maximum": 1, "step": 0.01, "default": 0.6,
-             "visible_when": {"threshold_mode": ["cross_section_quantile"]}},
-            {"key": "side_mode", "label": "方向", "type": "enum", "values": ["long_short", "long_only", "short_only"], "default": "long_short"},
-            {"key": "quantity_rounding_policy", "label": "下单数量取整", "type": "enum",
-             "values": ["floor_to_lot", "nearest_lot"], "default": "floor_to_lot"},
+            {key: value for key, value in spec.items() if key != "minimum"} | {"label": "退出阈值（多头）"}
+            if spec["key"] == "exit_threshold" else spec
+            for spec in _THRESHOLD_V3["parameters"]
         ],
-        "execution": "nautilus_strategy",
-        "batch_optimization": "相同信号因子只发布一次事件时间因子值；各阈值策略在同一发布结果上生成目标。",
     },
 )
 _BY_REF = {item["template_ref"]: item for item in _TEMPLATES}
 _HISTORICAL_TEMPLATES: tuple[dict[str, Any], ...] = (
+    _THRESHOLD_V3,
     {
         "template_ref": "nautilus-factor-strategy:threshold",
         "revision_ref": "nautilus-factor-strategy-revision:threshold:2",
@@ -228,7 +242,7 @@ _FAMILY_DEFINITIONS: dict[str, dict[str, Any]] = {
     },
     "threshold": {
         "family_ref": "nautilus-strategy-family:factor-threshold",
-        "family_revision_ref": "nautilus-strategy-family-revision:factor-threshold:3",
+        "family_revision_ref": "nautilus-strategy-family-revision:factor-threshold:4",
         "name": "因子阈值交易",
         "description": "使用因子阈值生成进出场目标。",
     },
