@@ -1,6 +1,7 @@
 import gzip
 import hashlib
 import io
+import json
 
 import pandas as pd
 import pytest
@@ -22,7 +23,7 @@ class _BoundedResponse(io.BytesIO):
         return super().readinto(buffer)
 
 
-@pytest.mark.parametrize("fault", [None, "hash", "signal_in_fill"])
+@pytest.mark.parametrize("fault", [None, "hash", "signal_in_fill", "missing_equity"])
 def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
     instrument = "SIG.CFFEX" if fault == "signal_in_fill" else "T2403.CFFEX"
     fills_csv = "\n".join((
@@ -39,6 +40,12 @@ def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
         "account.csv": b"account\nCFFEX\n",
         "nautilus_receipt.json": b"{}",
     }
+    if fault != "missing_equity":
+        payloads["portfolio_equity.json"] = json.dumps({
+            "artifact_kind": "nautilus_portfolio_equity", "schema_version": 1,
+            "series": [{"label": "CFFEX-001", "currency": "CNY", "timestamps": ["a"],
+                        "values": [100], "drawdown": [0], "max_drawdown": [0]}],
+        }).encode()
     hashes = {name: hashlib.sha256(data).hexdigest() for name, data in payloads.items()}
     attachments = {name: digest + "." + name.rsplit(".", 1)[-1] for name, digest in hashes.items()}
     result = {"reports": {"artifacts": [
@@ -60,15 +67,22 @@ def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
         "minimum_fill_ns": pd.Timestamp("2026-01-05T01:00:00Z").value,
         "receipt_sha256": hashes["nautilus_receipt.json"],
         "allowed_fill_instruments": {"T2403.CFFEX"},
+        "require_portfolio_equity": True,
     }
     if fault:
-        expected = "tearsheet.html content hash changed" if fault == "hash" else "outside the frozen listed-contract"
+        expected = {
+            "hash": "tearsheet.html content hash changed",
+            "signal_in_fill": "outside the frozen listed-contract",
+            "missing_equity": "missing selected outputs",
+        }[fault]
         with pytest.raises(AssertionError, match=expected):
             verify_report_attachments(attachments, result, open_attachment, **kwargs)
     else:
         verified = verify_report_attachments(
             attachments, result, open_attachment, compare_fills=True, **kwargs,
         )
+        assert verified.portfolio_equity["sha256"] == hashes["portfolio_equity.json"]
+        assert verified.portfolio_equity["accounts"]["CFFEX-001"]["priced"] == 1
         assert verified.closed_positions == 1
         assert verified.fill_columns == FILL_IDENTITY_FIELDS
         assert verified.fills_sha256 == canonical_hash([
@@ -78,9 +92,6 @@ def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
         assert seen == set(attachments.values())
 
 def test_native_equity_verifies_exact_drawdowns_across_missing_marks():
-    import io
-    import json
-
     from tests.benchmarks.native_report_verification import summarize_portfolio_equity
 
     curve = {

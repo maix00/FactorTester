@@ -138,7 +138,7 @@ class VersionProbe(FactorFamily):
         "run_spec_version": NAUTILUS_RUN_SPEC_VERSION,
         "output_requests": [
             "backtest_report", "backtest_orders", "backtest_fills",
-            "backtest_positions", "backtest_account",
+            "backtest_positions", "backtest_account", "backtest_portfolio_equity",
         ],
         "configuration": {
             "shared": {
@@ -399,6 +399,7 @@ def main():
                     warmup["trading_start_ns"] if warmup.get("performance_eligible") else None
                 ),
                 allowed_fill_instruments=execution_instruments,
+                require_portfolio_equity=True,
                 receipt_sha256=repo.load_artifact(
                     job_id=job_id, name="nautilus_receipt.json", owner="alice",
                 )["content_hash"],
@@ -411,6 +412,7 @@ def main():
                 'sampled_worker_rss_max_bytes':max(sampled_rss,default=0),'worker_pid':worker.pid,'worker_pool':pool,'terminal_worker_pid':current.worker_pid,'result':result,
                 "minimum_bars": args.minimum_bars, "minimum_orders": args.minimum_orders,
                 "controller_outside_worker_cgroup": args.worker_cgroup is not None,
+                "portfolio_equity": verification.portfolio_equity,
                 'closed_positions':verification.closed_positions,'cgroup_memory':cgroup_memory,'couchdb_database':database,'verified_attachments':sorted(report['attachments']),
                 'limits':'local isolated execution of frozen plan; authoring/planning HTTP and production deployment not covered'}
             (args.root/'receipt.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt))

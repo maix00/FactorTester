@@ -79,6 +79,7 @@ class ReportVerification:
     closed_positions: int | None
     fills_sha256: str | None
     fill_columns: tuple[str, ...]
+    portfolio_equity: dict | None
 
 
 class _HashingReader(io.RawIOBase):
@@ -100,7 +101,7 @@ class _HashingReader(io.RawIOBase):
 def verify_report_attachments(
     attachments, result, open_attachment, *, receipt_sha256,
     expected_live_positions=None, minimum_fill_ns=None, strictly_after_ns=None,
-    allowed_fill_instruments=None, compare_fills=False,
+    allowed_fill_instruments=None, compare_fills=False, require_portfolio_equity=False,
 ) -> ReportVerification:
     import pandas as pd
 
@@ -110,11 +111,13 @@ def verify_report_attachments(
     }
     expected_hashes["nautilus_receipt.json"] = receipt_sha256
     assert attachments.keys() == expected_hashes.keys(), "CouchDB attachments differ from the Job receipt"
-    assert REPORT_FILES <= files.keys(), "CouchDB report is missing selected outputs"
+    required = REPORT_FILES | {"portfolio_equity.json"} if require_portfolio_equity else REPORT_FILES
+    assert required <= files.keys(), "CouchDB report is missing selected outputs"
 
     closed_positions = None
     fill_digest = None
     fill_columns = ()
+    portfolio_equity = None
     for name, stored in attachments.items():
         expected_hash = expected_hashes[name]
         assert stored.split(".", 1)[0] == expected_hash, f"{name} has a different Job hash"
@@ -122,7 +125,9 @@ def verify_report_attachments(
             reader = _HashingReader(response)
             with io.BufferedReader(reader) as raw:
                 logical = name.removesuffix(".gz")
-                if logical == "positions.csv" and expected_live_positions is not None:
+                if name == "portfolio_equity.json":
+                    portfolio_equity = summarize_portfolio_equity(raw)
+                elif logical == "positions.csv" and expected_live_positions is not None:
                     closed, opened = 0, 0
                     decoded = gzip.GzipFile(fileobj=raw) if name.endswith(".gz") else raw
                     with io.TextIOWrapper(decoded, encoding="utf-8", newline="") as text:
@@ -171,4 +176,4 @@ def verify_report_attachments(
                     for _ in iter(lambda: raw.read(READ_BYTES), b""):
                         pass
             assert reader.digest.hexdigest() == expected_hash, f"{name} content hash changed"
-    return ReportVerification(closed_positions, fill_digest, fill_columns)
+    return ReportVerification(closed_positions, fill_digest, fill_columns, portfolio_equity)

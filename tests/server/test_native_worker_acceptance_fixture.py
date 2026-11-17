@@ -237,7 +237,7 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     }
     assert artifacts == {
         "tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv",
-        "nautilus_receipt.json",
+        "nautilus_receipt.json", "portfolio_equity.json",
     }
 
 def test_market_inputs_digest_survives_result_projection():
