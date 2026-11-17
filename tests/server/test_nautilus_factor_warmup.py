@@ -91,3 +91,24 @@ def test_warmup_lowers_signal_and_host_duration_at_the_frozen_source_frequency()
     )
     assert requirement["combined"]["source_bars"] == (20 - 1) + (30 - 1)
     assert requirement["combined"]["elapsed_ns"] == 0
+
+
+def test_run_end_uses_verified_source_availability_before_native_ordering_offset():
+    from server.services.nautilus_bridge.warmup import resolve_run_warmup
+
+    spec = {"nodes": [{"kind": "column", "index": 0}], "outputs": [0]}
+    receipt = {"first_available_ns": 100, "last_available_ns": 201,
+               "last_source_available_ns": 200}
+    bounds = {
+        "policy": freeze_warmup_settings(),
+        "trading_start_utc": "1970-01-01T00:00:00.000000100Z",
+        "end_utc": "1970-01-01T00:00:00.000000200Z",
+    }
+    result = resolve_run_warmup(spec, {"T": receipt}, **bounds)
+    assert result["sources"]["T"]["last_source_available_ns"] == 200
+    assert result["sources"]["T"]["last_available_ns"] == 201
+    with pytest.raises(ValueError, match="no later than the performance end"):
+        resolve_run_warmup(spec, {"T": {**receipt, "last_available_ns": 202,
+                                      "last_source_available_ns": 201}}, **bounds)
+    with pytest.raises(ValueError, match="differs from its native signal clock"):
+        resolve_run_warmup(spec, {"T": {**receipt, "last_source_available_ns": 199}}, **bounds)

@@ -299,7 +299,7 @@ def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode):
     instruments = verified_execution_instruments(result, job_spec["execution_binding"])
     assert instruments == {"T2403.CFFEX", "T2406.CFFEX", "TL2403.CFFEX", "TL2406.CFFEX"}
     assert all(
-        row["last_available_ns"] <= result["warmup"]["performance_end_ns"]
+        row["last_source_available_ns"] <= result["warmup"]["performance_end_ns"]
         for row in result["warmup"]["sources"].values()
     )
     from server.jobs.artifacts import resolve_artifact_path

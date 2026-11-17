@@ -66,14 +66,14 @@ def test_localcn_signal_scan_leaves_roll_ratio_inputs_to_manager(tmp_path):
         "price_basis": "raw", "series_ref": "Product/Futures/ContinuousSeries/_products/T.CFE::primary_raw",
     }
     rows = list(nautilus_catalog._iter_signal_bar_groups(
-        (selection,), start_ns=start_ns, end_ns=start_ns + 120_000_000_001,
-        backward_factors={},
-    ))
-    before_last_publish = list(nautilus_catalog._iter_signal_bar_groups(
         (selection,), start_ns=start_ns, end_ns=start_ns + 120_000_000_000,
         backward_factors={},
     ))
-    assert [item[0].row_number for item in before_last_publish] == [1, 2]
+    before_last_source_bar = list(nautilus_catalog._iter_signal_bar_groups(
+        (selection,), start_ns=start_ns, end_ns=start_ns + 119_999_999_999,
+        backward_factors={},
+    ))
+    assert [item[0].row_number for item in before_last_source_bar] == [1, 2]
     assert len(rows) == 3
     assert [item[0].contract_uid for item in rows] == [old_uid, new_uid, new_uid]
     assert all(item[0].continuous_product == selection["series_ref"] for item in rows)
@@ -365,7 +365,7 @@ def test_signal_scan_is_columnar_bounded_and_applies_causal_contract_factor(tmp_
         "Product/Futures/CNFutures/_products/T.CFE/_series/primary_causal_back_adjusted"
     )
     start_ns = timestamps[0] * 1_000_000
-    end_ns = timestamps[-1] * 1_000_000 + 1
+    end_ns = timestamps[-1] * 1_000_000
     bars = list(nautilus_catalog._iter_signal_bars(
         selection, start_ns=start_ns, end_ns=end_ns,
         backward_factors={"T.CFE": {

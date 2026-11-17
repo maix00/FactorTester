@@ -151,6 +151,7 @@ class SignalCatalogReceipt:
     source_node_id: str = ""
     source_installation_ref: str = ""
     source_product_ref: str = ""
+    last_source_available_ns: int | None = None
     adjustment_policy: ContinuousAdjustmentPolicy = field(
         default_factory=ContinuousAdjustmentPolicy.default,
     )
@@ -741,6 +742,7 @@ def stage_signal_minute_catalog_group(
                 last_event_ns=last.clock.interval_end_ns,
                 first_available_ns=first.clock.available_at_ns + SIGNAL_PUBLICATION_DELAY_NS,
                 last_available_ns=last.clock.available_at_ns + SIGNAL_PUBLICATION_DELAY_NS,
+                last_source_available_ns=last.clock.available_at_ns,
                 selected_bars_sha256=sink["selected_hash"].hexdigest(),
                 catalog_files=files, route_observations=tuple(sink["routes"]),
                 elapsed_ms=round((time.perf_counter() - started) * 1000, 3),

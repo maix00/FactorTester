@@ -95,10 +95,21 @@ def resolve_run_warmup(spec,receipts, *, policy, trading_start_utc,end_utc):
         if selected>bound:raise ValueError(f'{product}: custom warmup starts after required history')
         coverage=sessions[0][0] if sessions else receipt['first_available_ns']
         if coverage>selected:raise ValueError(f'{product}: insufficient warmup coverage; need input at {pd.Timestamp(selected,unit="ns",tz="UTC")}')
-        if int(receipt['last_available_ns'])>end:raise ValueError(f'{product}: source must freeze data no later than the performance end')
-        if int(receipt['last_available_ns'])<start:raise ValueError(f'{product}: source has no observations in the formal interval')
+        # The native signal event sorts after the same-time physical Bar.
+        # Source availability, before applying that ordering offset, defines coverage.
+        last = int(receipt['last_available_ns'])
+        source_last = receipt.get('last_source_available_ns')
+        if source_last is None:
+            source_last = last
+        else:
+            from .catalog import SIGNAL_PUBLICATION_DELAY_NS
+
+            if type(source_last) is not int or last - source_last != SIGNAL_PUBLICATION_DELAY_NS:
+                raise ValueError(f'{product}: source availability differs from its native signal clock')
+        if source_last > end:raise ValueError(f'{product}: source must freeze data no later than the performance end')
+        if source_last < start:raise ValueError(f'{product}: source has no observations in the formal interval')
         result['sources'][product]=dict(required_start_ns=bound,requested_data_start_ns=selected,actual_data_start_ns=coverage,
-            last_available_ns=receipt['last_available_ns'],
+            last_available_ns=last, last_source_available_ns=source_last,
             actual_first_available_ns=receipt['first_available_ns'])
     return result
 

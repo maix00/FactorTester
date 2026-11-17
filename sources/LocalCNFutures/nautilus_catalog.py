@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 from server.services.nautilus_bridge.catalog import (
     stage_contract_daily_catalog, stage_contract_minute_catalog,
-    SIGNAL_PUBLICATION_DELAY_NS, SignalCatalogWriteRequest, stage_signal_minute_catalog_group,
+    SignalCatalogWriteRequest, stage_signal_minute_catalog_group,
 )
 from traderesearch_data.nautilus import (
     CatalogLoadRequest, CatalogLoadResult, CatalogMemberRef, CatalogSet,
@@ -497,8 +497,8 @@ def _iter_signal_bar_groups(
     missing = columns - set(parquet.schema_arrow.names)
     if missing:
         raise ValueError(f"{source.name} missing signal fields: {sorted(missing)}")
-    start_ms = (start_ns - SIGNAL_PUBLICATION_DELAY_NS + 999_999) // 1_000_000
-    end_ms = (end_ns - SIGNAL_PUBLICATION_DELAY_NS) // 1_000_000
+    start_ms = (start_ns + 999_999) // 1_000_000
+    end_ms = end_ns // 1_000_000
     if start_ms > end_ms:
         return
     time_column_index = parquet.schema_arrow.get_field_index("trade_timestamp")
@@ -549,8 +549,7 @@ def _iter_signal_bar_groups(
                 if previous_ns is not None and clock.interval_end_ns <= previous_ns:
                     raise ValueError("continuous signal rows are duplicated or out of order")
                 previous_ns = clock.interval_end_ns
-                published_ns = clock.available_at_ns + SIGNAL_PUBLICATION_DELAY_NS
-                if not start_ns <= published_ns <= end_ns:
+                if not start_ns <= clock.available_at_ns <= end_ns:
                     continue
                 raw_day = row["trading_day"]
                 trading_day = raw_day.date() if isinstance(raw_day, datetime) else raw_day
