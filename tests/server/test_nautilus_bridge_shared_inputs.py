@@ -44,35 +44,70 @@ def test_catalog_handle_source_rejects_escape_and_missing_type(tmp_path):
         list(shared_inputs.catalog_input_handles(folder, {'catalog_files':[]},'Bar'))
 
 
-def test_source_counters_follow_native_config_order_with_two_settlements():
+@pytest.mark.parametrize("reverse_counts", [False, True])
+def test_source_counters_follow_native_config_order_with_two_settlements(tmp_path, reverse_counts):
     from types import SimpleNamespace
 
-    from server.services.nautilus_bridge.replay.catalog_replay import (
-        replay_catalog_batches,
-    )
-    rows = [(Path('/unused'),None,{'bar_type':f'{code}2403.CFFEX-1-MINUTE-LAST-EXTERNAL',
-        'selected_count':8,'first_available_ns':1,'last_available_ns':8,
-        'contract_uid': f'CFFEX|F|{code}|2403',
-        'settlement_input':{'source_sha256':'a' * 64, 'rule_set_ref':'fixture:rules'},
-        'settlement_records':[{
-            'event_ns':9, 'contract_uid': f'CFFEX|F|{code}|2403',
-            'trading_day':'2024-01-02', 'settlement_price':'103',
-        }]},SimpleNamespace(id=f'{code}2403.CFFEX'))
-        for code in ['T','TL']]
-    def run_catalogs(**options):
-        assert options["end"] == 10
-        return 18, 4, 8, [8, 8, 1, 1]
+    from nautilus_trader.model import InstrumentClose, InstrumentCloseType, InstrumentId, Price
+    from nautilus_trader.persistence import ParquetDataCatalog
+    from server.services.nautilus_bridge.replay.catalog_replay import replay_catalog_batches
 
-    engine = SimpleNamespace(run_catalogs=run_catalogs,
-                             iteration=18,
-                             get_result=lambda: pytest.fail(
-                                 "replay validation must not materialize BacktestResult"
-                             ))
-    result = replay_catalog_batches(
-        engine, rows, max_input_bars=16,
-        daily_settlement_instrument_ids=("T2403.CFFEX", "TL2403.CFFEX"),
+    rows = []
+    for code, bar_count, close_count in (("T", 8, 1), ("TL", 7, 2)):
+        folder = tmp_path / code
+        folder.mkdir()
+        catalog = ParquetDataCatalog(str(folder))
+        instrument_id = f"{code}2403.CFFEX"
+        contract_uid = f"CFFEX|F|{code}|2403"
+        close_times = list(range(9, 9 + close_count))
+        close_path = folder / catalog.write_instrument_closes([
+            InstrumentClose(
+                InstrumentId.from_str(instrument_id), Price.from_str("103"),
+                InstrumentCloseType.DAILY_SETTLEMENT, timestamp, timestamp,
+            )
+            for timestamp in close_times
+        ])
+        receipt = {
+            "instrument_id": instrument_id,
+            "bar_type": f"{instrument_id}-1-MINUTE-LAST-EXTERNAL",
+            "selected_count": bar_count,
+            "first_available_ns": 1,
+            "last_available_ns": bar_count,
+            "contract_uid": contract_uid,
+            "catalog_files": [{
+                "path": close_path.relative_to(folder).as_posix(),
+                "type_name": "InstrumentClose",
+            }],
+            "settlement_input": {"source_sha256": "a" * 64, "rule_set_ref": "fixture:rules"},
+            "settlement_records": [{
+                "event_ns": timestamp, "contract_uid": contract_uid,
+                "trading_day": f"2024-01-{2 + index:02d}", "settlement_price": "103",
+            } for index, timestamp in enumerate(close_times)],
+        }
+        rows.append((folder, catalog, receipt, SimpleNamespace(id=instrument_id)))
+
+    def run_catalogs(**options):
+        assert options["end"] == 11
+        bar_counts = [8, 7]
+        if reverse_counts:
+            bar_counts.reverse()
+        return 18, 4, 8, [*bar_counts, 1, 2]
+
+    engine = SimpleNamespace(
+        run_catalogs=run_catalogs,
+        iteration=18,
+        get_result=lambda: pytest.fail("replay validation must not materialize BacktestResult"),
     )
-    assert result['bars'] == 16 and result['settlements'] == 2
+    options = {
+        "max_input_bars": 15,
+        "daily_settlement_instrument_ids": ("T2403.CFFEX", "TL2403.CFFEX"),
+    }
+    if reverse_counts:
+        with pytest.raises(ValueError, match="native per-source replay counts differ"):
+            replay_catalog_batches(engine, rows, **options)
+    else:
+        result = replay_catalog_batches(engine, rows, **options)
+        assert (result["bars"], result["settlements"]) == (15, 3)
 
 
 def test_actual_shared_replay_matches_catalog_engine(tmp_path, monkeypatch):
