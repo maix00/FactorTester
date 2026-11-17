@@ -48,9 +48,6 @@ def lower_alpha_host_expressions(
     from tools.factors.adapters.alpha.rolling.windows import (
         IntervalBarsExpr, WindowBarsExpr, _resolve_windows,
     )
-    from tools.factors.adapters.alpha.shift import (
-        ShiftOp as HostShiftOp, resolve_static_shift_period,
-    )
     from alpha.factor.scope import (
         BarCountScope as AlphaBarCountScope,
         GroupByScopeExpr as AlphaGroupByScopeExpr,
@@ -215,17 +212,17 @@ def lower_alpha_host_expressions(
             memo[identity] = result
             return result
 
-        if isinstance(node, HostShiftOp):
-            period = resolve_static_shift_period(node.periods)
+        if isinstance(node, AlphaShiftOp):
+            period = node.resolved_period
             # Integer shifts are already source-independent.  Keep them
             # lowerable while serializing a bridge plan without an evaluation
             # context, including when nested under SignalAlign/bar-distance.
+            if type(period) is int:
+                data = lower(node.data)
+                result = None if data is None else AlphaShiftOp(period, data)
+                memo[identity] = result
+                return result
             if ctx is None:
-                if isinstance(period, (int, np.integer)) and not isinstance(period, bool):
-                    data = lower(node.operand)
-                    result = None if data is None else AlphaShiftOp(int(period), data)
-                    memo[identity] = result
-                    return result
                 memo[identity] = None
                 return None
             try:
@@ -236,7 +233,7 @@ def lower_alpha_host_expressions(
             except (AttributeError, TypeError, ValueError):
                 memo[identity] = None
                 return None
-            data = lower(node.operand)
+            data = lower(node.data)
             if data is None:
                 memo[identity] = None
                 return None
