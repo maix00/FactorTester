@@ -21,3 +21,42 @@
 .tr-nautilus-statistics { display: grid; gap: 24px; max-width: 56rem; }
 .tr-nautilus-statistics .ant-typography, .tr-nautilus-only > .ant-typography { margin: 0 0 10px; }
 .tr-nautilus-statistics .ant-table-wrapper { margin-top: 8px; }
+
+.tr-nautilus-files {
+  max-inline-size: 48rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  list-style: none;
+}
+
+.tr-nautilus-files > li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px clamp(10px, 2vw, 14px);
+}
+
+.tr-nautilus-files > li + li { border-block-start: 1px solid var(--line); }
+
+.tr-nautilus-files > li > .anticon {
+  display: grid;
+  place-items: center;
+  block-size: 32px;
+  border-radius: 7px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+}
+
+.tr-nautilus-file-description {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.tr-nautilus-file-description strong { font-size: 14px; font-weight: 600; color: var(--text); }
+.tr-nautilus-file-description span { font-size: 12px; color: var(--muted); }

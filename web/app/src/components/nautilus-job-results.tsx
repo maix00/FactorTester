@@ -1,5 +1,5 @@
 import React from "react";
-import { DownloadOutlined } from "@ant-design/icons";
+import { DownloadOutlined, FileTextOutlined } from "@ant-design/icons";
 import { Button, Tabs, Typography } from "antd";
 import type { TableProps } from "antd";
 import { useTranslation } from "react-i18next";
@@ -89,15 +89,18 @@ export function NautilusJobResults({ job, result, files, download }: {
     key: "execution", label: t("executionLedger.title"),
     children: <ExecutionLedgerView job={job} files={executionFiles} download={download} />,
   });
-  if (retainedFiles.length) tabs.push({ key: "ledgers", label: t("nautilusReport.ledgers"), children:
-    <div className="tr-job-file-table"><ReportTable rows={retainedFiles} rowKey="name" columns={[
-      { title: t("nautilusReport.ledger"), dataIndex: "label", render: label => t(label) },
-      { title: t("jobs.artifactName"), dataIndex: "name", render: name => <span className="tr-job-file-name">{name}</span> },
-      { title: t("jobs.action"), key: "download", align: "right", width: 80, render: (_, row) => (
-        <Button type="text" size="small" icon={<DownloadOutlined />} title={t("jobs.download")}
-          aria-label={`${t("jobs.download")} ${t(row.label)}`} onClick={() => download(row.name)} />
-      ) },
-    ]} /></div>,
+  if (retainedFiles.length) tabs.push({ key: "ledgers", label: t("nautilusReport.files"), children:
+    <ul className="tr-nautilus-files" role="list">
+      {retainedFiles.map(file => <li key={file.name}>
+        <FileTextOutlined aria-hidden="true" />
+        <div className="tr-nautilus-file-description">
+          <strong>{t(file.label)}</strong>
+          <span>{file.name}</span>
+        </div>
+        <Button icon={<DownloadOutlined />} aria-label={`${t("jobs.download")} ${t(file.label)}`}
+          onClick={() => download(file.name)}>{t("jobs.download")}</Button>
+      </li>)}
+    </ul>,
   });
   if (tabs.length === 1) {
     const [tab] = tabs;

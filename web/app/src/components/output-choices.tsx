@@ -16,10 +16,8 @@ export function OutputChoices({ label, options, value, onChange, disabled, showH
   const { t } = useTranslation();
   const selected = options.filter(option => value.includes(option.value)).length;
   return <fieldset className="tr-output-choices" aria-label={label}>
-    <div className="tr-output-heading">
-      {showHeading ? <h2>{label}</h2> : null}
-      <p className="tr-output-count" role="status">{t("jobOutputs.selected", { count: selected, total: options.length })}</p>
-    </div>
+    {showHeading ? <h2 className="tr-output-heading">{label}</h2> : null}
     <Checkbox.Group className="tr-output-list" value={value} options={options} disabled={disabled} onChange={onChange} />
+    <p className="tr-output-count" role="status">{t("jobOutputs.selected", { count: selected, total: options.length })}</p>
   </fieldset>;
 }

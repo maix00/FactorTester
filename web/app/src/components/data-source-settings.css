@@ -20,7 +20,7 @@
 .tr-data-source-heading {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   min-height: 46px; padding: 6px 16px; margin-inline: -16px; box-sizing: border-box;
-  background: var(--sidebar);
+  background: var(--panel);
 }
 .tr-data-source-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tr-data-source-title h3 { margin: 0; font-size: 14px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
