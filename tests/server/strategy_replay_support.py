@@ -15,6 +15,7 @@ def sizing_execution_plan(
     source_version="sha256:" + "1" * 64,
     start_utc="2024-01-01T00:00:00Z",
     end_utc="2025-01-01T00:00:00Z",
+    venue_native_config=None,
 ):
     """Freeze the minimal venue/account contract needed for native orders."""
     from server.services.nautilus_bridge.config import (
@@ -48,7 +49,7 @@ def sizing_execution_plan(
             "venues": [{
                 "name": "CFFEX", "account_type": "MARGIN", "oms_type": oms_type,
                 "starting_balances": [f"{amount} CNY"], "base_currency": "CNY",
-                "native_config": {"fee_model": {"type": "zero"}},
+                "native_config": {"fee_model": {"type": "zero"}, **(venue_native_config or {})},
             }],
             "strategy_venue_bindings": [
                 {

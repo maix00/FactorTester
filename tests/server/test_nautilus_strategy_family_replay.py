@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 from decimal import Decimal, ROUND_FLOOR
 import json
 
@@ -739,16 +740,35 @@ def test_real_inverse_volatility_weights_are_rust_factor_outputs_in_both_modes(t
     assert outcomes["incremental"] == outcomes["precomputed"]
 
 
-def test_real_equal_margin_allocation_runs_in_both_factor_modes(tmp_path):
+@pytest.mark.parametrize("margin_model", ["standard", "leveraged"])
+def test_real_equal_margin_allocation_uses_the_native_account_model(tmp_path, margin_model):
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
+
     require_nautilus()
     pytest.importorskip("pyarrow")
     inputs = {}
+    terms = {}
     for label, code, month in (
         ("T", "T", "2403"), ("TL", "TL", "2406"),
         ("TF", "TF", "2403"), ("TS", "TS", "2403"),
     ):
         (tmp_path / label).mkdir()
         inputs[label] = stage_real_contract_catalog(tmp_path / label, code=code, month=month)
+        _, catalog, receipt, instrument = _load_input(inputs[label])
+        bar = catalog.query_bars(identifiers=[receipt["bar_type"]])[0]
+        terms[label] = (Decimal(str(bar.close)), instrument)
+    selected = sorted(terms, key=lambda label: (-terms[label][0], label))[:2]
+    leveraged_id = str(terms[selected[0]][1].id)
+    relative_weights = [Decimal(2), Decimal(1)] if margin_model == "leveraged" else [Decimal(1)] * 2
+    capital = Decimal(10_000_000)
+    expected = {}
+    for label, relative in zip(selected, relative_weights, strict=True):
+        price, instrument = terms[label]
+        weight = relative / sum(relative_weights)
+        expected[str(instrument.id)] = _floor_to_lot(
+            weight * capital / (price * Decimal(str(instrument.multiplier))),
+            Decimal(str(instrument.lot_size or instrument.size_increment)),
+        )
     outcomes = {}
     for mode in ("incremental", "precomputed"):
         output = tmp_path / f"equal-margin-{mode}"
@@ -761,11 +781,22 @@ def test_real_equal_margin_allocation_runs_in_both_factor_modes(tmp_path):
             max_bars=8,
             factor_mode=mode,
             execution_plan=_sizing_execution_plan(
-                10_000_000, ("FactorFamily-000",), factor_mode=mode,
+                capital, ("FactorFamily-000",), factor_mode=mode,
+                venue_native_config={
+                    "margin_model": margin_model, "default_leverage": "1",
+                    "leverages": {leveraged_id: "2"},
+                },
             ),
+            report_outputs=frozenset({"backtest_orders", "backtest_fills"}),
         )
         assert result["strategy_publications"] == [8]
         assert result["orders"] > 0
+        initial_orders = {}
+        with (output / "orders.csv").open(newline="", encoding="utf-8") as stream:
+            for row in csv.DictReader(stream):
+                if row["instrument_id"] in expected:
+                    initial_orders.setdefault(row["instrument_id"], Decimal(row["quantity"]))
+        assert initial_orders == expected
         outcomes[mode] = _semantic_fills(output / "fills.csv")
     assert outcomes["incremental"] == outcomes["precomputed"]
 
