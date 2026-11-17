@@ -7,6 +7,30 @@
   min-height: 46px; border-bottom: 1px solid var(--line);
 }
 .tr-data-source-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.tr-data-source-title > .anticon { color: var(--muted); }
 .tr-data-source-title > h3 { margin: 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
 .tr-data-source-empty { margin: 0; padding: 24px 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.tr-data-source-title > .anticon {
+  padding: 7px;
+  border-radius: 7px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+}
+.tr-data-source-heading .ant-btn { padding-inline: 8px; }
+.tr-data-source-list .ant-tag { margin-inline-end: 0; }
+.tr-source-editor .ant-form-item { margin-bottom: 16px; }
+.tr-source-credentials {
+  min-inline-size: 0;
+  margin: 6px 0 18px;
+  padding: 4px 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.tr-source-credentials > legend {
+  float: none;
+  width: auto;
+  margin: 0;
+  padding: 0 6px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}

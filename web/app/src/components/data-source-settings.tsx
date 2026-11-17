@@ -50,6 +50,7 @@ export function DataSourceSettings(): React.ReactElement {
     void perform("save", {provider: choice.id, name: values.name, modes: values.modes,
       ...(editor ? {id: editor.id} : {}), credentials});
   };
+  const credentialFields = preset?.credential_fields ?? [];
   const error = sources.error ? <Alert type="error" message={t(`dataSources.errors.${sources.error}`, {
     defaultValue: t("dataSources.requestFailed"),
   })}/> : null;
@@ -75,7 +76,7 @@ export function DataSourceSettings(): React.ReactElement {
           <SettingsFields items={source.accounts.map(account => ({
             key: account.id, label: t(`dataSources.${account.mode}`), value: account,
             render: () => <Space size={8} wrap>
-              <Tag>{t(`dataSources.${account.connection}`, {defaultValue: t("dataSources.not_checked")})}</Tag>
+              <Tag color={account.connection === "reachable" ? "green" : account.connection === "failed" ? "red" : undefined}>{t(`dataSources.${account.connection}`, {defaultValue: t("dataSources.not_checked")})}</Tag>
               <Button size="small" loading={busy === account.id} disabled={!!busy && busy !== account.id}
                 onClick={() => void perform("probe", {account_id: account.id}, account.id)}>{t("dataSources.check")}</Button>
             </Space>,
@@ -84,7 +85,7 @@ export function DataSourceSettings(): React.ReactElement {
       </div> : <Empty className="tr-data-source-empty" image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("dataSources.empty")}/>}
     </Spin>
     <Drawer open={editor !== false} onClose={() => {if (!busy) setEditor(false);}} destroyOnHidden
-      width="min(520px,100vw)" title={t(editor ? "dataSources.edit" : "dataSources.add")}
+      rootClassName="tr-source-editor" width="min(520px,100vw)" title={t(editor ? "dataSources.edit" : "dataSources.add")}
       extra={<Button type="primary" loading={busy === "save"} onClick={() => form.submit()}>{t("dataSources.save")}</Button>}>
       {error}
       <Form form={form} layout="vertical" onFinish={save} autoComplete="off" preserve={false}>
@@ -97,12 +98,14 @@ export function DataSourceSettings(): React.ReactElement {
             value, label: t(`dataSources.${value}`),
           }))}/>
         </Form.Item>
-        {modes.flatMap(mode => (preset?.credential_fields ?? []).map(field => <Form.Item
-          key={`${mode}:${field.id}`} name={["adapter_credentials", mode, field.id]}
-          label={`${t(`dataSources.${mode}`)} · ${field.label}`}
-          rules={[{required: !editor || !editor.accounts.some(account => account.mode === mode), max: 4096}]}>
-          {field.secret === false ? <Input autoComplete="off"/> : <Input.Password autoComplete="new-password"/>}
-        </Form.Item>))}
+        {credentialFields.length ? modes.map(mode => <fieldset key={mode} className="tr-source-credentials">
+          <legend>{t(`dataSources.${mode}`)}</legend>
+          {credentialFields.map(field => <Form.Item
+            key={field.id} name={["adapter_credentials", mode, field.id]} label={field.label}
+            rules={[{required: !editor || !editor.accounts.some(account => account.mode === mode), max: 4096}]}>
+            {field.secret === false ? <Input autoComplete="off"/> : <Input.Password autoComplete="new-password"/>}
+          </Form.Item>)}
+        </fieldset>) : null}
       </Form>
     </Drawer>
   </section>;

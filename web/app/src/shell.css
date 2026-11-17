@@ -483,14 +483,21 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-job-page-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .tr-job-state {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
-  padding: 14px 18px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  padding: 8px 0 0; color: var(--text);
 }
-.tr-job-identity h2 { margin: 0; font-size: 18px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
+.tr-job-identity h2 { margin: 0; font-size: 22px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
 .tr-job-id { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .tr-job-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tr-job-actions > .ant-tag { margin: 0; }
 .tr-job-progress { grid-column: 1 / -1; display: grid; gap: 6px; }
 .tr-job-progress .ant-progress { margin: 0; }
+.tr-job-file-table { max-width: 56rem; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; }
+.tr-job-file-table .ant-table-thead th,
+.tr-job-file-table .ant-table-tbody td { padding: 8px 14px; }
+.tr-job-file-table .ant-table-tbody > tr:last-child > td { border-bottom: 0; }
+.tr-job-file-table .ant-pagination { padding-inline: 12px; }
+.tr-job-file-name { display: inline-block; max-inline-size: min(52vw, 40rem); overflow-wrap: anywhere; }
+.tr-job-file-table .ant-btn { min-width: 32px; min-height: 32px; }
 .tr-job-configuration-actions { display: flex; justify-content: flex-end; margin-bottom: 10px; }
 .tr-job-phase { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .tr-job-artifact { display:flex; justify-content:space-between; gap:16px; padding:16px 0; border-bottom:1px solid #e8ecf2; }
@@ -722,7 +729,7 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
  .tr-market-heading .ant-tag { flex-basis:100%; width:fit-content; margin:0; white-space:normal; }
  .tr-market-actions { gap:0; }
  .tr-market-frame { padding:4px; }
- .tr-job-state { padding: 12px 14px; gap: 8px; }
+ .tr-job-state { gap: 8px; }
  .tr-factor-results > header { gap:12px; flex-wrap:wrap; }
  .tr-factor-result-formulas > div { overflow-wrap:anywhere; }
 }
@@ -803,7 +810,6 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
  .tr-record-values > div { grid-template-columns:minmax(100px,36%) minmax(0,1fr); gap:16px; padding:10px 0; }
  .tr-detail-toolbar .ant-select { flex-basis:100%; }
  .tr-factor-formula { padding:16px; margin:12px 0 20px; }
- .tr-job-state { padding:12px 14px; }
  .tr-job-state:has(.tr-job-actions > button) { grid-template-columns: minmax(0, 1fr); }
  .tr-source-view { padding:14px; font-size:12px; }
 }

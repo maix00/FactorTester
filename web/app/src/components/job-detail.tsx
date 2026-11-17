@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { DownloadOutlined } from "@ant-design/icons";
 import { Alert, Button, Empty, Progress, Select, Spin, Tabs, Tag } from "antd";
 import { useTranslation } from "react-i18next";
 import { request } from "../configuration/api.ts";
@@ -142,10 +143,12 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
   const canGenerateOutputs = detail.status === "succeeded" && ["ic", "ic_test"].includes(detail.kind) &&
     (retained.outputs.some(item => item.name === "result") || Boolean(detail.result_summary));
 
-  const artifactTable = (rows: Record<string, any>[]): React.ReactElement => <TRDataTable rows={rows} rowKey="name" columns={[
-    { title: t("jobs.artifactName"), dataIndex: "name" },
-    { title: t("jobs.download"), key: "download", render: (_, item) => <Button type="link" onClick={() => void downloadArtifact(String(item.name))}>{t("jobs.download")}</Button> },
-  ]} pagination={{ page: artifactPage, pageSize: artifactPageSize, total: rows.length, hideOnSinglePage: true, onChange: (page, size) => { setArtifactPage(page); setArtifactPageSize(size); } }} />;
+  const artifactTable = (rows: Record<string, any>[]): React.ReactElement => <div className="tr-job-file-table"><TRDataTable rows={rows} rowKey="name" columns={[
+    { title: t("jobs.artifactName"), dataIndex: "name", render: (name: string) => <span className="tr-job-file-name">{name}</span> },
+    { title: t("jobs.action"), key: "download", align: "right", width: 88, render: (_, item) => <Button type="text"
+      size="small" icon={<DownloadOutlined />} title={t("jobs.download")} aria-label={`${t("jobs.download")} · ${item.name}`}
+      onClick={() => void downloadArtifact(String(item.name))} /> },
+  ]} pagination={{ page: artifactPage, pageSize: artifactPageSize, total: rows.length, hideOnSinglePage: true, onChange: (page, size) => { setArtifactPage(page); setArtifactPageSize(size); } }} /></div>;
   return <div className="tr-job-page-detail">
     <header className="tr-job-state">
       <div className="tr-job-identity">
