@@ -7,6 +7,7 @@ registry writes. Broker/CouchDB must be dedicated test instances, not production
 from __future__ import annotations
 import argparse
 import base64
+from contextlib import ExitStack
 import json
 from pathlib import Path
 import subprocess
@@ -224,6 +225,11 @@ def verify_replay_workload(result, *, minimum_bars: int, minimum_orders: int) ->
 
 
 def main():
+    with ExitStack() as cleanup:
+        _verify_job(cleanup)
+
+
+def _verify_job(cleanup: ExitStack):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--t-tl-window", nargs=2, required=True, metavar=("START", "END"),
                         help="stage the bound Local Bundle T/TL sources within this UTC window")
@@ -292,6 +298,7 @@ def main():
     deployment='acceptance-'+uuid.uuid4().hex[:12];database=deployment.replace('-','_')
     job_spec, plan, frozen, ids = build_strategy_job(args, deployment)
     request('PUT','/'+database)
+    cleanup.callback(request, "DELETE", "/" + database)
     queue = f'tr.{deployment}'
     env.update(FACTORTESTER_BROKER_URL=args.broker,FACTORTESTER_JOB_QUEUE=queue,
         FACTORTESTER_DEPLOYMENT_ID=deployment,FACTORTESTER_SERVICE_PORT='8000',
@@ -428,7 +435,7 @@ def main():
                 "minimum_bars": args.minimum_bars, "minimum_orders": args.minimum_orders,
                 "controller_outside_worker_cgroup": args.worker_cgroup is not None,
                 "portfolio_equity": verification.portfolio_equity,
-                'closed_positions':verification.closed_positions,'cgroup_memory':cgroup_memory,'couchdb_database':database,'verified_attachments':sorted(report['attachments']),
+                'closed_positions':verification.closed_positions,'cgroup_memory':cgroup_memory,'verified_attachments':sorted(report['attachments']),
                 'limits':'local isolated execution of frozen plan; authoring/planning HTTP and production deployment not covered'}
             (args.root/'receipt.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt))
         finally:

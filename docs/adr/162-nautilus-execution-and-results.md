@@ -1568,6 +1568,8 @@ CLI 内置阈值和分组策略通过 `requirements.factor_bindings.signal` 指�
 --minimum-orders 148278`，并分别使用 `--factor-mode incremental` 和
 `--factor-mode precomputed`。回执记录实际规模和预设下限。该入口从 RunSpec
 规划并由 Worker 准备行情。
+验证完成或运行失败后，验收入口删除本次创建的独立 CouchDB 数据库。
+本机验收目录保留 Job 记录、所读报表清单和验证回执。
 
 验收回执核对每条信号路由的 Bundle 安装身份，并流式核对成交账本的合约和文件
 哈希。以 2024-02-19 06:30 至 2024-02-21 02:30 UTC 的真实本机窗口直接运行该

@@ -96,3 +96,33 @@ def test_full_window_qualification_rejects_underloaded_jobs():
         verify_replay_workload({"bars": 1_154_130, "orders": 2_323}, **floors)
     with pytest.raises(AssertionError, match="qualification requires at least 1154130"):
         verify_replay_workload({"bars": 128, "orders": 148_278}, **floors)
+def test_native_acceptance_drops_its_couch_database_if_dispatch_setup_fails(tmp_path, monkeypatch):
+    import io
+    import sys
+    from tests.benchmarks import verify_native_celery_job as verifier
+    from server.jobs.repository import sqlite
+
+    credentials = tmp_path / "credentials.json"
+    credentials.write_text('{"username":"isolated","password":"test"}')
+    monkeypatch.setattr(sys, "argv", [
+        "verify_native_celery_job", "--t-tl-window", "2024-02-19", "2024-02-21",
+        "--root", str(tmp_path / "run"), "--broker", "amqp://127.0.0.1",
+        "--couch-url", "http://127.0.0.1:5984", "--credentials-file", str(credentials),
+    ])
+    monkeypatch.setattr(verifier, "build_strategy_job", lambda *_: ({"run_spec": {}}, {}, {}, []))
+    requests = []
+
+    def open_couch(request, *, timeout):
+        requests.append((request.get_method(), request.selector))
+        return io.BytesIO(b'{"ok":true}')
+
+    def fail_to_start(_):
+        raise RuntimeError("isolated Job DB setup failed")
+
+    monkeypatch.setattr(verifier.urllib.request, "urlopen", open_couch)
+    monkeypatch.setattr(sqlite, "JobRepository", fail_to_start)
+    with pytest.raises(RuntimeError, match="isolated Job DB setup failed"):
+        verifier.main()
+    (create, database), (delete, removed) = requests
+    assert create == "PUT" and database.startswith("/acceptance_")
+    assert (delete, removed) == ("DELETE", database)
