@@ -1456,12 +1456,12 @@ EXACT_PATH_TESTS["server/services/nautilus_bridge/replay/family_policy.py"] = (
     "tests/server/test_nautilus_strategy_family_replay.py",
     "tests/server/test_nautilus_strategy_runspec.py",
 )
-EXACT_PATH_TESTS["server/modules/templates/backend_settings_migration.py"] = (
+EXACT_PATH_TESTS["tools/migrations/research_configurations/snapshot_settings.py"] = (
     "tests/templates/test_legacy_group_setting_migration.py",
     "tests/templates/test_setting_snapshot_product_groups.py",
 )
-EXACT_PATH_TESTS["server/modules/templates/summary.py"] = (
-    "tests/templates/test_legacy_group_setting_migration.py",
+EXACT_PATH_TESTS["tools/migrations/research_configurations/snapshot_product_groups.py"] = (
+    "tests/templates/test_setting_snapshot_product_groups.py",
 )
 EXACT_PATH_TESTS["server/services/research_configurations.py"] = (
     "tests/templates/test_legacy_group_setting_migration.py",
@@ -1649,9 +1649,6 @@ EXACT_PATH_TESTS["server/jobs/factor_inputs/coverage.py"] = (
     "tests/server/test_factor_data_coverage.py",
     "tests/factors/test_factor_type_analysis.py",
     "tests/server/test_ic_multi_family_execution.py",
-)
-EXACT_PATH_TESTS["server/modules/templates/summary.py"] = (
-    "tests/templates/test_legacy_group_setting_migration.py",
 )
 EXACT_PATH_TESTS["tools/analytics/factor_analysis/ic.py"] = (
     "tests/factors/test_ic_batch_evaluation.py",

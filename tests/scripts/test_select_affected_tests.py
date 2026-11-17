@@ -772,8 +772,8 @@ def test_nautilus_family_policy_selects_native_strategy_contracts():
 
 def test_legacy_group_migration_selects_only_snapshot_and_schema_tests():
     mode, targets = selector.select({
-        "server/modules/templates/backend_settings_migration.py",
-        "server/modules/templates/summary.py",
+        "tools/migrations/research_configurations/snapshot_settings.py",
+        "tools/migrations/research_configurations/snapshot_product_groups.py",
         "server/services/research_configurations.py",
         "tools/migrations/research_configurations/legacy_group_setting_keys.py",
     })

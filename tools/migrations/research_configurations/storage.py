@@ -23,6 +23,8 @@ from .payloads import (
     legacy_snapshot_to_payload,
     migrate_execution_settings_payload,
 )
+from .snapshot_product_groups import refresh_template_product_group_paths
+from .snapshot_settings import migrate_snapshot_backend_settings
 
 
 def migrate_legacy_templates(*, apply: bool = False) -> dict[str, Any]:
@@ -114,13 +116,6 @@ def migrate_legacy_templates(*, apply: bool = False) -> dict[str, Any]:
                 from server.modules.products.product_group_store import (
                     load_product_groups,
                 )
-                from server.modules.templates.backend_settings_migration import (
-                    migrate_snapshot_backend_settings,
-                )
-                from server.modules.templates.snapshot_product_groups import (
-                    refresh_template_product_group_paths,
-                )
-
                 snapshot = deepcopy(legacy.get("snapshot") or {})
                 snapshot, _ = migrate_snapshot_backend_settings(
                     snapshot, load_product_groups(str(row["username"])),

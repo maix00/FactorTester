@@ -493,6 +493,28 @@ def test_legacy_templates_are_migrated_once_and_removed(client) -> None:
         factor["ref"],
     ]
 
+    from server.manager.services.test_authoring import TestAuthoringService
+
+    service = TestAuthoringService()
+    root = "/api/test-authoring"
+    listed = service.get(
+        root + "/configuration-templates", owner="alice", query={"view": ["summary"]},
+    ).payload
+    assert listed["total"] == 1
+    summary = listed["templates"][0]
+    assert summary["configuration_id"] == templates[0]["configuration_id"]
+    assert "payload" not in summary
+    workspace = service.write("POST", root + "/workspaces", owner="alice", payload={}).payload["workspace"]
+    loaded = service.write(
+        "POST", f"{root}/workspaces/{workspace['workspace_id']}/configuration/load-template",
+        owner="alice", payload={
+            "configuration_id": summary["configuration_id"],
+            "expected_template_revision": summary["revision"],
+            "expected_revision": workspace["configuration"]["revision"],
+        },
+    ).payload["configuration"]
+    assert loaded["payload"]["shared"]["factors"][0]["ref"] == factor["ref"]
+
 
 def test_legacy_workspace_and_runs_require_then_apply_one_time_migration(client) -> None:
     draft = {

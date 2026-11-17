@@ -49,7 +49,6 @@ def create_app():
 
     # ── 注册 Blueprint ──
     from server.auth import auth_bp
-    from server.modules.templates import templates_bp
     from server.modules.shared import register_routes as register_shared_routes
     from server.modules.research import research_bp
     from server.modules.products.cn_futures import cn_futures_bp
@@ -67,7 +66,6 @@ def create_app():
     register_custom_factor_routes()
 
     app.register_blueprint(auth_bp)
-    app.register_blueprint(templates_bp)
     app.register_blueprint(shared_bp)
     app.register_blueprint(research_bp)
     app.register_blueprint(cn_futures_bp)

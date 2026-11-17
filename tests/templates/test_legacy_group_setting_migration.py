@@ -6,7 +6,7 @@ import sys
 
 
 def test_group_snapshot_migration_uses_nautilus_defaults_and_preserves_old_values():
-    from server.modules.templates.backend_settings_migration import (
+    from tools.migrations.research_configurations.snapshot_settings import (
         migrate_snapshot_backend_settings,
     )
 
@@ -75,41 +75,3 @@ def test_research_configuration_repair_uses_static_legacy_keys():
         module.startswith("tools.testers.backtest")
         for module in sys.modules
     )
-
-
-def test_template_summary_reads_the_current_nautilus_setting_manifest():
-    from server.modules.templates.summary import build_snapshot_summary
-
-    summary = build_snapshot_summary({
-        "execution": {"settings": {"factor_mode": "incremental"}},
-    })
-
-    assert summary["backtest_settings"] == ["显式字段: factor_mode"]
-    assert not any(
-        module.startswith("tools.testers.backtest")
-        for module in sys.modules
-    )
-
-
-def test_snapshot_summary_reads_new_and_historical_submission_labels():
-    from server.modules.templates.summary import build_snapshot_summary
-
-    current = build_snapshot_summary({
-        "execution": {"settings": {
-            "product_path_selection": {
-                "id": "current",
-                "evaluation_session_serial": "#current",
-            },
-        }},
-    })
-    historical = build_snapshot_summary({
-        "execution": {"settings": {
-            "product_path_selection": {
-                "id": "historical",
-                "factor_tester_serial": "#historical",
-            },
-        }},
-    })
-
-    assert current["products"][0].startswith("#current ·")
-    assert historical["products"][0].startswith("#historical ·")

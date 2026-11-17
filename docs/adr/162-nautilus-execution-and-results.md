@@ -887,8 +887,9 @@ Alpha 批计算和 Nautilus 多因子计划在同一上下文中共享表达式�
 `BacktestSettingRegistry`、只服务旧执行器的 `resolve_group_settings` 及其引擎默认值已删除；
 没有生产调用方的惰性应用工厂也已移除。IC/因子分析与 group_test 的 Nautilus 执行配置
 仍使用两个通用注册表实例，因为 Nautilus 专用编辑器具有独立的字段能力审计合同，不能错误地
-并入通用设置审计。已保存模板里的旧设置键只在 `backend_settings_migration` 中作为读取输入
-映射，不再进入运行设置解析或客户端 schema。
+并入通用设置审计。历史模板和工作区的转换由离线命令 `tools.migrations.migrate_research_configurations` 调用，
+历史快照键与转换逻辑位于 `tools/migrations/research_configurations`。React 模板库使用
+Manager 的分页摘要和带修订号的套用接口，旧模板 Blueprint 与页面摘要已移除。
 
 同日，因子类型分析的 RunSpec/会话编排移出 `tools/factors/tester_calc`。
 `FactorTypeAnalyzer`、参照因子目录和相关性计算仍由计算模块维护。

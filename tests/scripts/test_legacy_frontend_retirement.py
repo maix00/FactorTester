@@ -26,3 +26,8 @@ def test_replacement_react_and_artifact_contracts_remain() -> None:
         "tests/scripts/test_dockview_overflow_browser.py",
     )
     assert all((ROOT / path).is_file() for path in replacements)
+
+
+def test_legacy_template_presentation_package_is_retired() -> None:
+    assert not list((ROOT / "server" / "modules" / "templates").glob("*.py"))
+    assert (ROOT / "web" / "app" / "src" / "configuration" / "templates.tsx").is_file()
