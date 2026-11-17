@@ -123,8 +123,13 @@ docker run --rm --platform "$PLATFORM" \
     set -euo pipefail
     . /root/.cargo/env
     if [ "$TR_ALPHA_WHEEL_REUSED" != "1" ]; then
-    cd /repo/vendor/py-alpha-lib/py-binding
-    CARGO_BUILD_JOBS='"$JOBS"' maturin build --release --out /alpha-wheels -i python3.14
+      cd /repo/vendor/py-alpha-lib/py-binding
+      CARGO_BUILD_JOBS='"$JOBS"' maturin build --release --out /alpha-wheels -i python3.14
+      cd /alpha-wheels
+      set -- py_alpha_lib-*.whl
+      test "$#" -eq 1 && test -f "$1"
+      sha256sum "$1" > checksums.sha256.tmp
+      mv checksums.sha256.tmp checksums.sha256
     fi
     cd /repo/native/traderesearch_nautilus_runtime
     CARGO_BUILD_JOBS='"$JOBS"' maturin build --release --out /wheels -i python3.14
