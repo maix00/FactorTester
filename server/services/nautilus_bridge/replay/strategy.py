@@ -33,7 +33,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
     adjustment_input_metrics=None,query_memory_limit_bytes=None,input_transport="catalog",
     max_batch_bars=250_000,bypass_engine_logging=False,
     evaluation_split_date=None, report_outputs=frozenset(), settlement_pins=None,
-    expected_market_inputs_sha256=None, check_cancelled=None):
+    expected_market_inputs_sha256=None, check_cancelled=None, historical_fee_schedules=None):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
     from nautilus_trader import _libnautilus as native
     attach_factor_family = native.attach_factor_family
@@ -346,6 +346,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
             execution_plan, instruments, by_strategy=by_strategy,
             bypass_logging=bypass_engine_logging,
             settlement_eligibility=settlement.eligibility if settlement else None,
+            historical_fee_schedules=historical_fee_schedules,
         )
         execution_ids = {
             str(instrument.id)

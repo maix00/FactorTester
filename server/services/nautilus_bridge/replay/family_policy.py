@@ -82,7 +82,7 @@ def _family_factor_expressions(consumers):
 
 def _build_strategy_family_engine(
     execution_plan, instruments, *, by_strategy=None, bypass_logging=False,
-    settlement_eligibility=None,
+    settlement_eligibility=None, historical_fee_schedules=None,
 ):
     from nautilus_trader.model import Venue
     from server.services.nautilus_bridge.engine_factory import build_backtest_engine
@@ -103,6 +103,7 @@ def _build_strategy_family_engine(
         execution_plan, by_strategy, trader_id="TR-STRATEGY-001",
         bypass_logging=bypass_logging,
         settlement_eligibility=settlement_eligibility,
+        historical_fee_schedules=historical_fee_schedules,
     )
     return engine,Venue.from_str(sorted(str(x['name']).upper() for x in execution_plan.venues)[0])
 

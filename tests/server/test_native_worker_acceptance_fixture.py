@@ -63,6 +63,8 @@ def worker_data_io(tmp_path):
 @pytest.mark.parametrize(("profile", "mode", "transport"), [
     ("baseline", "precomputed", "catalog"),
     ("bar_volume", "precomputed", "catalog"),
+    ("historical_fees", "precomputed", "catalog"),
+    ("historical_fees", "incremental", "catalog"),
     ("settlement", "precomputed", "socket"),
     ("baseline", "incremental", "socket"),
     ("baseline", "precomputed", "socket"),
@@ -115,6 +117,23 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     backtest = job_spec["run_spec"]["configuration"]["analyses"]["backtest"]
     settings = backtest["execution"]["nautilus_contract"]["settings"]
     settings["venues"][0]["native_config"]["liquidity_consumption"] = profile == "bar_volume"
+    if profile == "historical_fees":
+        from server.services.nautilus_bridge.historical_fees import native_fee_schedule_ref
+
+        venue = settings["venues"][0]
+        contracts = {
+            row["instrument_id"]: [[
+                row["first_event_ns"] - 60_000_000_000, "10000",
+                [["0", rate]] * 3,
+            ]]
+            for row, rate in zip(catalog_receipts, ("6", "9"), strict=True)
+        }
+        venue["native_config"]["fee_model"] = {
+            "type": "historical_schedule", "schedule_ref": native_fee_schedule_ref(contracts),
+        }
+        backtest["execution"]["nautilus_contract"]["historical_fee_schedules"] = {
+            venue["name"]: contracts,
+        }
     if settlement_inputs:
         from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
 
@@ -239,6 +258,19 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         "tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv",
         "nautilus_receipt.json", "portfolio_equity.json",
     }
+    if profile == "historical_fees":
+        from decimal import Decimal
+        from server.jobs.artifacts import resolve_artifact_path
+
+        fills = repository.load_artifact(job_id=record.job_id, name="fills.csv", owner=record.owner)
+        with resolve_artifact_path(fills["relative_path"], expected_hash=fills["content_hash"]).open() as stream:
+            rows = list(csv.DictReader(stream))
+        assert rows
+        for row in rows:
+            fee, currency = row["commission"].split()
+            rate = Decimal(contracts[row["instrument_id"]][0][2][0][1])
+            assert Decimal(fee) == rate * Decimal(row["last_qty"])
+            assert currency == "CNY"
 
 def test_market_inputs_digest_survives_result_projection():
     from server.jobs.result_projection import _bounded_summary

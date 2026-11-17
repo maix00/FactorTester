@@ -82,6 +82,13 @@ def _run_strategy_family_run_spec(
     capabilities = NATIVE_BAR_REPLAY_CAPABILITIES
     if settlement_pins is not None:
         capabilities = capabilities | {"daily_settlement"}
+    from server.services.nautilus_bridge.historical_fees import fee_schedules_for_venues
+
+    fee_schedules = fee_schedules_for_venues(
+        settings.get("venues") or (), contract.get("historical_fee_schedules"),
+    )
+    if fee_schedules:
+        capabilities = capabilities | {"historical_fee_schedule"}
     execution_plan = compile_frozen_execution_plan(
         settings, feed_kind='bar',
         adapter_capabilities=capabilities,
@@ -286,6 +293,8 @@ def _run_strategy_family_run_spec(
                 evaluation_split_date=report_analysis.get('evaluation_split_date'))
     if settlement_pins is not None:
         common["settlement_pins"] = settlement_pins
+    if fee_schedules:
+        common["historical_fee_schedules"] = fee_schedules
     adjustment_ratio_overrides = {}
     adjustment_input_metrics = {
         "source_rows": 0, "source_bytes": 0,

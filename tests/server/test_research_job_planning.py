@@ -100,6 +100,39 @@ def _install_compiler_mocks(monkeypatch):
                         ))
 
 
+def test_historical_fee_payload_is_verified_at_job_planning(monkeypatch):
+    from server.services.nautilus_bridge import config
+    from server.services.nautilus_bridge.historical_fees import native_fee_schedule_ref
+
+    _install_compiler_mocks(monkeypatch)
+    previous = config.compile_frozen_execution_plan
+    observed = []
+
+    def compile_plan(settings, **kwargs):
+        observed.append(kwargs["adapter_capabilities"])
+        return previous(settings, **kwargs)
+
+    monkeypatch.setattr(config, "compile_frozen_execution_plan", compile_plan)
+    run_spec = _run_spec()
+    contract = run_spec["configuration"]["analyses"]["backtest"]["execution"]["nautilus_contract"]
+    schedule = {"T2506.CFFEX": [[1, "10000", [["0", "3"], ["0", "5"], ["0", "7"]]]]}
+    contract["settings"]["venues"] = [{
+        "name": "CFFEX", "native_config": {"fee_model": {
+            "type": "historical_schedule", "schedule_ref": native_fee_schedule_ref(schedule),
+        }},
+    }]
+    contract["historical_fee_schedules"] = {"CFFEX": schedule}
+    job = {"_owner": "alice", "run_spec": run_spec}
+    plan = build_execution_plan("backtest", job)
+    assert "historical_fee_schedule" in observed[-1]
+    assert "historical_fee_schedules" not in plan["resolved"]
+    assert "historical_fee_schedules" not in plan
+
+    schedule["T2506.CFFEX"][0][0] = 2
+    with pytest.raises(ValueError, match="differs from the frozen ref"):
+        verify_execution_plan("backtest", {**job, "execution_plan": plan})
+
+
 def test_backtest_plan_uses_only_immutable_nautilus_runspec(monkeypatch):
     _install_compiler_mocks(monkeypatch)
     run_spec = _run_spec()

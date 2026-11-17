@@ -147,11 +147,18 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
             "instrument_scope": adapter.instrument_scope, "clock_policy": adapter.clock_policy,
         }
 
+    from server.services.nautilus_bridge.historical_fees import fee_schedules_for_venues
+
+    capabilities = NATIVE_BAR_REPLAY_CAPABILITIES
+    fee_payload = contract.get("historical_fee_schedules")
+    if fee_payload is not None:
+        if fee_schedules_for_venues(settings.get("venues") or (), fee_payload):
+            capabilities = capabilities | {"historical_fee_schedule"}
     try:
         compiled = compile_frozen_execution_plan(
             settings,
             feed_kind="bar",
-            adapter_capabilities=NATIVE_BAR_REPLAY_CAPABILITIES,
+            adapter_capabilities=capabilities,
         )
     except UnsupportedExecutionConfig as exc:
         raise ValueError(f"invalid NautilusTrader execution contract: {exc}") from exc
