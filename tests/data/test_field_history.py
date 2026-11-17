@@ -473,6 +473,30 @@ def test_field_history_contract_specific_rule_overrides_product_level_rule() -> 
     assert contract_value.contract_code == "2606"
 
 
+def test_rule_boundaries_only_include_the_selected_physical_contract_and_exchange():
+    rows = [
+        {
+            "provider": "exchange-notice", "source_key": f"rule-{position}",
+            "instrument": instrument, "instrument_type": "future", "field_name": "OpenRatioByVolume",
+            "contract_codes": codes, "contract_scope_type": scope, "exchange": exchange,
+            "scope_type": "exchange_default" if instrument == "*" else "product",
+            "effective_trading_day": day, "effective_timestamp": timestamp, "value": position,
+        }
+        for position, (instrument, codes, scope, exchange, day, timestamp) in enumerate((
+            ("AU", [], "all", "SHFE", "2025-01-01", None),
+            ("AU", ["2506"], "include", "SHFE", "2025-01-03", "2025-01-02 21:00"),
+            ("AU", ["2508"], "include", "SHFE", "2025-01-04", None),
+            ("*", [], "all", "DCE", "2025-01-05", None),
+        ), start=1)
+    ]
+    provider = FieldHistoryProvider.from_records(rows)
+    field = ("OpenRatioByVolume",)
+    exact, days = provider.effective_rule_boundaries("AU2506.SHFE", field)
+    assert exact == (pd.Timestamp("2025-01-02 21:00"),)
+    assert days == (pd.Timestamp("2025-01-01").date(),)
+    assert provider.effective_rule_boundaries("AU.SHFE", field)[1] is None
+
+
 def test_field_history_exchange_default_rule_fills_product_gap() -> None:
     provider = FieldHistoryProvider.from_records([
         {

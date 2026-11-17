@@ -23,6 +23,7 @@ import re
 import sqlite3
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from enum import Enum
 from functools import lru_cache
 from typing import Any, Protocol, cast
@@ -306,13 +307,22 @@ class FieldHistoryProvider:
         self, instrument: Any, fields: Iterable[str], *,
         instrument_type: str | None = "future",
     ) -> tuple[pd.Timestamp, ...]:
-        """Return candidate exact boundaries from the same scope as point lookups.
+        """Return candidate exact boundaries from the same scope as point lookups."""
+        timestamps, _ = self.effective_rule_boundaries(instrument, fields, instrument_type=instrument_type)
+        return timestamps
 
-        Product-level identities can roll between contracts, so retain candidate
-        dates across all of their contracts and resolve eligibility at each event.
+    def effective_rule_boundaries(
+        self, instrument: Any, fields: Iterable[str], *,
+        instrument_type: str | None = "future",
+    ) -> tuple[tuple[pd.Timestamp, ...], tuple[date, ...] | None]:
+        """Return exact and day-only candidate boundaries for a fixed contract.
+
+        A product-level identity may switch contracts between trading days.
+        Its day-only boundaries are unknown, so consumers must sample each day.
         """
         identity = _resolve_field_instrument_identity(instrument, instrument_type=instrument_type)
-        boundaries: set[pd.Timestamp] = set()
+        timestamps: set[pd.Timestamp] = set()
+        days: set[date] = set()
         for name in fields:
             try:
                 subset = self._subset(
@@ -321,11 +331,13 @@ class FieldHistoryProvider:
             except MissingHistoricalField:
                 # Point lookups validate that a required field has an eligible value.
                 continue
-            exact = cast(pd.DataFrame, subset[_series(subset, "effective_timestamp").notna()])
             if identity.contract_code:
-                exact = _filter_contract_scope(exact, identity.contract_code)
-            boundaries.update(_series(exact, "effective_timestamp"))
-        return tuple(sorted(boundaries))
+                subset = _filter_contract_scope(subset, identity.contract_code)
+            exact = _series(subset, "effective_timestamp")
+            timestamps.update(exact.dropna())
+            if identity.contract_code:
+                days.update(_series(subset[exact.isna()], "effective_trading_day").dt.date)
+        return tuple(sorted(timestamps)), tuple(sorted(days)) if identity.contract_code else None
 
     def resolve_by_trading_day(
         self,
