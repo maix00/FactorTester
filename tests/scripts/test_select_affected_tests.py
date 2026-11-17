@@ -775,7 +775,7 @@ def test_legacy_group_migration_selects_only_snapshot_and_schema_tests():
         "server/modules/templates/backend_settings_migration.py",
         "server/modules/templates/summary.py",
         "server/services/research_configurations.py",
-        "tools/testers/settings/legacy_group_setting_keys.py",
+        "tools/migrations/research_configurations/legacy_group_setting_keys.py",
     })
     assert mode == "SCOPED"
     assert set(targets) == {

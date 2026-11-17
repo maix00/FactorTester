@@ -49,7 +49,7 @@ def test_group_snapshot_migration_uses_nautilus_defaults_and_preserves_old_value
 
 
 def test_research_configuration_repair_uses_static_legacy_keys():
-    from server.services.research_configurations import (
+    from tools.migrations.research_configurations.payloads import (
         _repair_registered_backtest_settings,
     )
 

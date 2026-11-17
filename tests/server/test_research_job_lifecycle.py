@@ -22,6 +22,7 @@ from server.services import (
 )
 from server.services.factor_revisions import _load_revision_definition
 from tests.server.research_http_support import manager_research_request
+from tools.migrations.research_configurations import storage as configuration_migration
 from tools.data.sqlite.db import connect_sqlite
 from tools.factors.factor_set_identity import freeze_factor_set_identity
 from tools.factors.alias_validator import factor_formula_identity
@@ -462,12 +463,12 @@ def test_legacy_templates_are_migrated_once_and_removed(client) -> None:
                 ),
             )
 
-    dry_run = research_configurations.migrate_legacy_templates(apply=False)
+    dry_run = configuration_migration.migrate_legacy_templates(apply=False)
     with connect_sqlite(Settings.CACHE_DB_PATH) as conn:
         assert conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='research_configurations'"
         ).fetchone() is None
-    applied = research_configurations.migrate_legacy_templates(apply=True)
+    applied = configuration_migration.migrate_legacy_templates(apply=True)
 
     assert dry_run["scanned"] == 3 and dry_run["migrated"] == 1
     assert dry_run["retired_legacy_components"] == {"params": 1, "time": 1}
@@ -543,8 +544,8 @@ def test_legacy_workspace_and_runs_require_then_apply_one_time_migration(client)
     with pytest.raises(RuntimeError, match="migrate_research_configurations"):
         research_runs.load_run(run_id="legacy-run", owner="alice")
 
-    dry_run = research_configurations.migrate_legacy_workspaces_and_runs(apply=False)
-    applied = research_configurations.migrate_legacy_workspaces_and_runs(apply=True)
+    dry_run = configuration_migration.migrate_legacy_workspaces_and_runs(apply=False)
+    applied = configuration_migration.migrate_legacy_workspaces_and_runs(apply=True)
 
     assert dry_run["legacy_workspace_schema"] is True
     assert dry_run["legacy_run_schema"] is True
@@ -1764,8 +1765,8 @@ def test_migration_repairs_registered_settings_in_already_migrated_templates(cli
             (json.dumps(payload), template["configuration_id"]),
         )
 
-    dry_run = research_configurations.migrate_legacy_templates(apply=False)
-    applied = research_configurations.migrate_legacy_templates(apply=True)
+    dry_run = configuration_migration.migrate_legacy_templates(apply=False)
+    applied = configuration_migration.migrate_legacy_templates(apply=True)
     repaired = research_configurations.list_templates(owner="alice")[0]
 
     assert dry_run["canonical_templates_repaired"] == 1
@@ -1791,7 +1792,7 @@ def test_configuration_schema_migration_replaces_legacy_settings_atomically(clie
             (json.dumps(legacy), workspace["configuration"]["configuration_id"]),
         )
 
-    report = research_configurations.migrate_legacy_workspaces_and_runs(apply=True)
+    report = configuration_migration.migrate_legacy_workspaces_and_runs(apply=True)
     migrated = research_configurations.load_workspace_configuration(
         workspace_id=workspace["workspace_id"], owner="alice",
     )

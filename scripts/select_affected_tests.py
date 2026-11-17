@@ -1467,7 +1467,14 @@ EXACT_PATH_TESTS["server/services/research_configurations.py"] = (
     "tests/templates/test_legacy_group_setting_migration.py",
     "tests/server/test_research_configuration_factor_identity.py",
 )
-EXACT_PATH_TESTS["tools/testers/settings/legacy_group_setting_keys.py"] = (
+EXACT_PATH_TESTS["tools/migrations/research_configurations/payloads.py"] = (
+    "tests/templates/test_legacy_group_setting_migration.py",
+    "tests/server/test_research_job_lifecycle.py",
+)
+EXACT_PATH_TESTS["tools/migrations/research_configurations/storage.py"] = (
+    "tests/server/test_research_job_lifecycle.py",
+)
+EXACT_PATH_TESTS["tools/migrations/research_configurations/legacy_group_setting_keys.py"] = (
     "tests/templates/test_legacy_group_setting_migration.py",
     "tests/server/test_settings_import_boundary.py",
 )

@@ -6,7 +6,7 @@ from copy import deepcopy
 from typing import Any
 
 from tools.testers.settings.applications import nautilus_configuration_registry
-from tools.testers.settings.legacy_group_setting_keys import (
+from tools.migrations.research_configurations.legacy_group_setting_keys import (
     LEGACY_GROUP_SETTING_KEYS,
 )
 

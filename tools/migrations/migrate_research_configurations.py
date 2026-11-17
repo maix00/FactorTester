@@ -11,7 +11,7 @@ import sqlite3
 import settings as Settings
 from tools.data.sqlite.db import connect_sqlite
 
-from server.services.research_configurations import (
+from tools.migrations.research_configurations.storage import (
     migrate_legacy_templates,
     migrate_legacy_workspaces_and_runs,
 )
