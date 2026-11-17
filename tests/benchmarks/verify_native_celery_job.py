@@ -1,6 +1,6 @@
 """Opt-in real Celery/RabbitMQ/native-strategy acceptance; localhost only.
 
-Stages real T/TL Bundle inputs or accepts an isolated pre-staged fixture.
+Stages real T/TL Bundle inputs from the frozen Job.
 Creates an isolated Job DB, worker process, queue and CouchDB database. No eager tasks, mock executor or source
 registry writes. Broker/CouchDB must be dedicated test instances, not production.
 """
@@ -33,6 +33,29 @@ def checked_data_io_socket(path: Path) -> Path:
     return socket_path
 
 
+def _freeze_probe(source: str) -> dict:
+    from tests.server.test_factor_param_resolver import _frozen_probe
+
+    return {**_frozen_probe(source), "source_kind": "transient", "source_code": source, "temporary": True}
+
+
+def _quantile_probe_factors() -> tuple[dict, dict]:
+    # The Local Bundle streams are already causally adjusted. These are the
+    # close-to-close and open-to-open returns used by the full-window benchmark.
+    source = """from tools.factors import FactorFamily
+from tools.factors.adapters.alpha.columns import {column}
+class VersionProbe(FactorFamily):
+    @staticmethod
+    def factor_expr():
+        price = {column}
+        return price / price.shift(1) - 1
+"""
+    return (
+        _freeze_probe(source.format(column="CLOSE_RAW")),
+        _freeze_probe(source.format(column="OPEN_RAW")),
+    )
+
+
 def build_strategy_job(args, deployment):
     import pandas as pd
 
@@ -42,7 +65,6 @@ def build_strategy_job(args, deployment):
     from tests.benchmarks.native_t_tl_job import T_TL_SIGNAL_PATHS, source_binding
 
     # Resolve the actual embedded family, not a substituted expression/executor.
-    from tests.server.test_factor_param_resolver import _frozen_probe
     source='''from tools.factors import FactorFamily
 from tools.data.types import DataColumn
 from tools.factors import ColumnRef
@@ -56,12 +78,21 @@ class VersionProbe(FactorFamily):
     if args.complex_match:
         source=source.replace("from tools.factors.adapters.alpha.signal_align import SignalAlign", "from tools.factors.adapters.alpha.signal_align import SignalAlign\nfrom tools.factors import CURRENT,CANDIDATE,scope_bars,where")
         source=source.replace("return SignalAlign(ColumnRef(DataColumn.CLOSE).rolling('20m').mean(),'30m')", "price=ColumnRef(DataColumn.CLOSE)\n        formed=SignalAlign(price.rolling(2).mean(),'3m')\n        predicate=where(CURRENT>CANDIDATE,(CURRENT-CANDIDATE)>formed/100000,False)\n        return price.bar_distance(predicate,scope=scope_bars(120),lookback=60,default=60)")
-    frozen={**_frozen_probe(source),'source_kind':'transient','source_code':source,'temporary':True}
-    factors=[frozen]
-    if args.frozen_factors_file:
-        if args.complex_match:raise ValueError('select frozen factors or complex probe, not both')
-        frozen_input=json.loads(args.frozen_factors_file.read_text());factors=frozen_input['factors']
-        frozen=next(row for row in factors if row['ref']==frozen_input['signal_ref'])
+    quantile_probe = args.family_mode == "threshold-quantile"
+    if quantile_probe:
+        if args.complex_match or args.frozen_factors_file:
+            raise ValueError("the threshold-quantile diagnostic defines both of its factor inputs")
+        frozen, exit_factor = _quantile_probe_factors()
+        factors = [frozen, exit_factor]
+    elif args.frozen_factors_file:
+        if args.complex_match:
+            raise ValueError("select frozen factors or complex probe, not both")
+        frozen_input = json.loads(args.frozen_factors_file.read_text())
+        factors = frozen_input["factors"]
+        frozen = next(row for row in factors if row["ref"] == frozen_input["signal_ref"])
+    else:
+        frozen = _freeze_probe(source)
+        factors = [frozen]
     data_start, data_end = (pd.Timestamp(value) for value in args.t_tl_window)
     if data_start.tz is None or data_end.tz is None or data_end <= data_start:
         raise ValueError("T/TL window requires ordered timezone-aware bounds")
@@ -74,6 +105,7 @@ class VersionProbe(FactorFamily):
     ids = {
         "group": ["Group-1", "Group-2"],
         "threshold": ["Threshold-1"],
+        "threshold-quantile": ["Threshold-1"],
         "mixed": ["Group-1", "Group-2", "Threshold-1"],
     }[args.family_mode]
     scope = "product-group:treasuries"
@@ -97,6 +129,11 @@ class VersionProbe(FactorFamily):
             for identity in ids
         ],
     )
+    if quantile_probe:
+        settings["signal_schedule"] = {
+            "frequency": "1d", "basepoint": "last", "scope_anchor": "end",
+            "daily_basepoint": None, "end_session_skip": False,
+        }
     run_spec = {
         "run_spec_version": NAUTILUS_RUN_SPEC_VERSION,
         "output_requests": [
@@ -125,10 +162,18 @@ class VersionProbe(FactorFamily):
         for index in (1, 2)
     ]
     threshold = 1 if args.frozen_factors_file else 2 if args.complex_match else 100
+    parameters = {"entry_threshold": threshold, "exit_threshold": threshold - 1}
+    threshold_roles = roles
+    if quantile_probe:
+        parameters = dict(
+            entry_threshold=0.0, exit_threshold=0.0, side_mode="long_short",
+            threshold_mode="cross_section_quantile", quantile_entry=0.8, quantile_exit=0.6,
+        )
+        threshold_roles = {**roles, "entry": roles["signal"], "exit": {"ref": exit_factor["ref"]}}
     families.append({
         "strategy_id": "Threshold-1", "kind": "threshold",
-        "parameters": {"entry_threshold": threshold, "exit_threshold": threshold - 1},
-        "factor_roles": roles,
+        "parameters": parameters,
+        "factor_roles": threshold_roles,
     })
     families = [family for family in families if family["strategy_id"] in ids]
     job_spec = {"_owner": "alice", "run_spec": run_spec, "execution_binding": binding}
@@ -166,7 +211,7 @@ def main():
     parser.add_argument('--diagnostic-only',action='store_true',help='explicitly disable warmup; no formal performance')
     parser.add_argument('--frozen-factors-file',type=Path,help='use actual frozen nested family records instead of the probe')
     parser.add_argument('--complex-match',action='store_true',help='exercise nested SignalAlign/Where and partitioned Rust search')
-    parser.add_argument('--family-mode',choices=['mixed','group','threshold'],default='mixed')
+    parser.add_argument('--family-mode',choices=['mixed','group','threshold','threshold-quantile'],default='mixed')
     parser.add_argument("--factor-mode", choices=("incremental", "precomputed"), default="precomputed")
     parser.add_argument("--data-io-socket", type=Path, help="isolated host-local Data I/O socket")
     parser.add_argument("--cgroup-memory-mib", type=int, help="verify a Linux v2 cgroup hard limit")
@@ -303,7 +348,7 @@ def main():
             execution_instruments = verified_execution_instruments(result, job_spec["execution_binding"])
             publications = result["strategy_publications"]
             assert len(publications) == len(ids) and all(count > 0 for count in publications)
-            assert (result["rank_passes"] == 0) == (args.family_mode == "threshold")
+            assert (result["rank_passes"] == 0) == (args.family_mode in {"threshold", "threshold-quantile"})
             assert result['orders']>0
             ref=result.get('report_ref');assert ref,'successful Job must publish its report'
             report=request('GET','/'+database+'/'+urllib.parse.quote(ref,safe=':'))

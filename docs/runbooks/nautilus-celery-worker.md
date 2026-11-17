@@ -100,7 +100,12 @@ normal broker delivery and the real default executor, not eager Celery or mocks.
 
 For a long window, set `TR_MAX_INPUT_BARS` to the intended combined signal
 and execution Bar ceiling when launching the verifier. It forwards that ceiling
-to the isolated worker. The default is 1,000,000 Bars.
+to the isolated worker. The default is 1,000,000 Bars. To reproduce the high-turnover T/TL memory
+workload, set `TR_MAX_INPUT_BARS=2000000` and use
+`--t-tl-window 2024-01-01T00:00:00Z 2026-05-28T00:00:00Z
+--family-mode threshold-quantile`. The Job freezes separate close-to-close
+entry and open-to-open exit signals with 0.8 and 0.6 cross-sectional
+quantiles. Use a separate cgroup and output root for each factor mode.
 
 For the Linux memory acceptance, run the same command in the isolated worker
 container with a fresh cgroup v2 hard memory limit and add

@@ -246,7 +246,8 @@ def test_t_tl_window_freezes_the_bundle_and_requests_both_catalog_roles(monkeypa
 
 
 @pytest.mark.parametrize("mode", ["precomputed", "incremental"])
-def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode):
+@pytest.mark.parametrize("family", ["threshold", "threshold-quantile"])
+def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode, family):
     from scripts.data_dir import load_runtime_settings
     from sources.ContractLifecycle import lifecycle
     from sources.OpenCTP import client as openctp
@@ -290,7 +291,7 @@ def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode):
     monkeypatch.delenv("TR_DATA_IO_SOCKET_PATH", raising=False)
     args = SimpleNamespace(
         t_tl_window=("2024-02-19T06:30:00Z", "2024-02-21T02:30:00Z"),
-        complex_match=False, frozen_factors_file=None, family_mode="threshold",
+        complex_match=False, frozen_factors_file=None, family_mode=family,
         factor_mode=mode, trading_start="2024-02-19T07:00:00Z", diagnostic_only=False,
     )
     deployment = "bound-treasury-test"
@@ -314,6 +315,11 @@ def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode):
     assert completed.status is JobStatus.SUCCEEDED, completed.error
     result = completed.result_summary
     assert result["factor_mode"] == mode
+    if family == "threshold-quantile":
+        slots = result["strategy_output_slots"]["Threshold-1"]
+        assert slots["entry"] == slots["signal"]
+        assert slots["exit"] != slots["entry"]
+        assert result["rank_passes"] == 0
     assert result["warmup"]["performance_eligible"]
     assert result["orders"] > 0
     instruments = verified_execution_instruments(result, job_spec["execution_binding"])
