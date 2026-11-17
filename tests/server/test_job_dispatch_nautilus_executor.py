@@ -63,14 +63,22 @@ def test_queued_job_runs_through_nautilus_executor_adapter(tmp_path):
     assert repository.progress(record.job_id, 1)["percent"] == 100.0
 
 
-@pytest.mark.parametrize("historical_singleton", [False, True])
-def test_real_strategy_replay_runs_through_dispatch_worker(tmp_path, monkeypatch, historical_singleton):
+@pytest.mark.parametrize(("historical_singleton", "save_factor_series"), [
+    (True, False),
+    (False, False),
+    (False, True),
+])
+def test_real_strategy_replay_runs_through_dispatch_worker(
+    tmp_path, monkeypatch, historical_singleton, save_factor_series,
+):
     from tests.nautilus_strategy_job_fixture import strategy_job_inputs
 
     job_spec, plan, _ = strategy_job_inputs(tmp_path, monkeypatch)
     if historical_singleton:
         plan["strategy"], = plan.pop("strategy_families")
     run_spec = job_spec["run_spec"]
+    if save_factor_series:
+        run_spec["output_requests"] = [*run_spec["output_requests"], "backtest_factor_series"]
     repository = JobRepository(tmp_path / "jobs.db")
     record = JobRecord(
         job_id="job-nautilus-replay", run_id="run-nautilus-replay",
@@ -107,8 +115,19 @@ def test_real_strategy_replay_runs_through_dispatch_worker(tmp_path, monkeypatch
     receipt_path = resolve_artifact_path(
         receipt_metadata["relative_path"], expected_hash=receipt_metadata["content_hash"],
     )
+    assert receipt_path.parent.parent.name == record.job_id
+    assert not (receipt_path.parent.parent / ".nautilus-replay-scratch" / "work").exists()
     receipt = json.loads(receipt_path.read_text())
     assert receipt == terminal.result_summary["reports"]
+    if save_factor_series:
+        for name in ("factor_series.jsonl.gz", "factor_series_manifest.json"):
+            factor = artifacts.pop(name)
+            factor_path = resolve_artifact_path(
+                factor["relative_path"], expected_hash=factor["content_hash"],
+            )
+            assert factor_path.parent == receipt_path.parent.with_name(
+                f"{receipt_path.parent.name}-factors",
+            )
     assert set(artifacts) == {"orders.csv", "fills.csv"}
     assert set(artifacts) == {item["name"] for item in receipt["artifacts"]}
     for item in receipt["artifacts"]:

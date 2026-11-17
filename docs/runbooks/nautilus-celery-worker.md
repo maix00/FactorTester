@@ -68,6 +68,14 @@ Stop workers gracefully; queued outbox rows remain durable.  Do not delete
 `/data/job-results` until CouchDB report verification passes.
 
 
+Native replay uses a locked scratch directory inside the owning Job directory.
+Normal exit removes the working files. If a worker is killed, the lock is
+released by the OS and the next explicit retry on that node reclaims its
+unfinished files. A retry fails while another worker still holds the lock.
+Completed reports and factor artifacts are promoted out of scratch before
+registration, so a later retry preserves them.
+
+
 ## Isolated real-worker acceptance
 
 GTHT declares `celery==5.6.3`. Build both alpha and the composed Nautilus extension

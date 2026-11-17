@@ -27,6 +27,7 @@ from server.services.research_run_identity import (
 
 from .job_reports import publish_native_job_report, register_factor_artifacts
 from .replay.factor_artifacts import factor_artifact_directory
+from .replay.scratch import replay_scratch
 
 NAUTILUS_BACKTEST_RUNNER_PATH = (
     "server.services.nautilus_bridge.job_executor:execute_nautilus_job"
@@ -181,11 +182,17 @@ class _StrategyRunner:
                         repository, manager_id=authority, job_id=self.record.job_id,
                         attempt=self.record.attempt, request=request,
                     )
-            result = run_strategy_family_run_spec(
-                job_spec={**self.record.job_spec, "_owner": self.record.owner},
-                plan=plan, output_dir=output,
-                adjustment_reader=adjustment_reader,
-            )
+            with replay_scratch(output.parent) as scratch:
+                staged_output = scratch / output.name
+                result = run_strategy_family_run_spec(
+                    job_spec={**self.record.job_spec, "_owner": self.record.owner},
+                    plan=plan, output_dir=staged_output,
+                    adjustment_reader=adjustment_reader,
+                )
+                if result.get("reports"):
+                    staged_output.rename(output)
+                if result.get("factor_series") is not None:
+                    factor_artifact_directory(staged_output).rename(factor_artifact_directory(output))
         except Exception as exc:
             sink.emit_error(
                 f"Nautilus strategy failed: {type(exc).__name__}: {exc}",
