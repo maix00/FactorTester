@@ -5021,6 +5021,7 @@ dependencies = [
  "nautilus-system",
  "nautilus-trading",
  "pyo3",
+ "rust_decimal",
  "serde_json",
  "traderesearch-data-io",
 ]

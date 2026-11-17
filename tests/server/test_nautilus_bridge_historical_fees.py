@@ -83,6 +83,37 @@ def test_nautilus_fee_model_uses_actual_fill_clock_across_rule_boundary():
         engine.dispose()
 
 
+def test_native_fees_follow_actual_fill_time_and_inventory_offset():
+    _nt()
+    from nautilus_trader._libnautilus import install_historical_fee_model
+    from nautilus_trader.execution import MakerTakerFeeModel
+
+    instrument = _instrument()
+    bars = _bars(instrument, count=4)
+    first_ns = bars[0].ts_event
+    schedule = [
+        (first_ns, "10000", [("0", "3"), ("0", "2"), ("0", "1")]),
+        (first_ns + 60_000_000_000, "10000", [("0", "7"), ("0", "2"), ("0", "5")]),
+    ]
+    def configure_fee(engine, venue):
+        install_historical_fee_model(engine, venue, {str(instrument.id): schedule})
+
+    engine = _engine(
+        instrument, MakerTakerFeeModel(Decimal(0), Decimal(0)),
+        latency_ns=30_000_000_000, configure_fee=configure_fee,
+    )
+    probe = _Probe.make(instrument, buy_at=1, sell_at=3)
+    engine.add_strategy(probe)
+    try:
+        engine.add_data(bars)
+        engine.run()
+        assert len(probe.fills) == 2
+        assert probe.fills[0].ts_event >= schedule[1][0]
+        assert [str(fill.commission) for fill in probe.fills] == ["7.00 CNY", "5.00 CNY"]
+    finally:
+        engine.dispose()
+
+
 def test_nautilus_fee_model_rejects_missing_prior_rule():
     _nt()
 

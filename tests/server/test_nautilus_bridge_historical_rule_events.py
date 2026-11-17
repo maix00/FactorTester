@@ -50,7 +50,7 @@ def _bars(instrument, *, first_index=0, count=6):
     return result
 
 
-def _engine(instrument, fee_model, *, latency_ns=0):
+def _engine(instrument, fee_model, *, latency_ns=0, configure_fee=None):
     from nautilus_trader.backtest import BacktestEngine
     from nautilus_trader.config import BacktestEngineConfig
     from nautilus_trader.execution import StaticLatencyModel
@@ -73,6 +73,8 @@ def _engine(instrument, fee_model, *, latency_ns=0):
         fee_model=fee_model,
         latency_model=StaticLatencyModel(base_latency_nanos=latency_ns),
     )
+    if configure_fee is not None:
+        configure_fee(engine, Venue("CFFEX"))
     engine.add_instrument(instrument)
     return engine
 
