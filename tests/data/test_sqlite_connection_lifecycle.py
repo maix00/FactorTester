@@ -3,12 +3,28 @@
 from __future__ import annotations
 
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from tools.data.hub import DataHub, SQLiteStore
 from tools.data.sqlite.db import connect_sqlite
+
+
+def test_opening_sqlite_does_not_load_the_market_data_runtime(tmp_path) -> None:
+    subprocess.run([
+        sys.executable, "-c", """
+import sys
+from tools.data.sqlite.db import connect_sqlite
+
+with connect_sqlite(sys.argv[1]) as connection:
+    assert connection.execute("SELECT 1").fetchone()[0] == 1
+assert "pandas" not in sys.modules
+assert "tools.data.views" not in sys.modules
+""", str(tmp_path / "lightweight.sqlite"),
+    ], check=True, timeout=15)
 
 
 def test_connect_sqlite_context_commits_then_closes(tmp_path) -> None:
