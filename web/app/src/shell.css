@@ -498,6 +498,8 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-job-file-table .ant-pagination { padding-inline: 12px; }
 .tr-job-file-name { display: inline-block; max-inline-size: min(52vw, 40rem); overflow-wrap: anywhere; }
 .tr-job-file-table .ant-btn { min-width: 32px; min-height: 32px; }
+.tr-job-cleanup-bar { display: flex; justify-content: flex-end; max-width: 56rem; margin-bottom: 8px; }
+.tr-job-cleanup-error { max-width: 56rem; margin-bottom: 8px; }
 .tr-job-configuration-actions { display: flex; justify-content: flex-end; margin-bottom: 10px; }
 .tr-job-phase { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .tr-job-artifact { display:flex; justify-content:space-between; gap:16px; padding:16px 0; border-bottom:1px solid #e8ecf2; }

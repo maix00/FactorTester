@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { DownloadOutlined } from "@ant-design/icons";
-import { Alert, Button, Empty, Progress, Select, Spin, Tabs, Tag } from "antd";
+import { Alert, Button, Empty, Progress, Select, Space, Spin, Tabs, Tag } from "antd";
 import { useTranslation } from "react-i18next";
 import { request } from "../configuration/api.ts";
 import { partitionJobArtifacts, jobURL, jobDetailOf, progressPercent, terminalStatus, type JobReference } from "../job-model.ts";
@@ -9,6 +9,7 @@ import { JobCustomAnalysisResult } from "./job-custom-analysis-result.tsx";
 import { JobCustomAnalyses } from "./job-custom-analyses.tsx";
 import { ICJobResults } from "./ic-job-results.tsx";
 import { retainedICProjections } from "../charts/ic-results.ts";
+import { JobOutputCleanup } from "./job-output-cleanup.tsx";
 import { JobOutputRequest } from "./job-output-request.tsx";
 import { usePageInstance } from "../page-instance.ts";
 import { readJobArtifact } from "../artifacts.ts";
@@ -30,7 +31,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
   const [detail, setDetail] = useState<Record<string, any> | null>(null);
   const [progress, setProgress] = useState<Record<string, unknown> | null>(null);
   const [result, setResult] = useState<unknown>(null);
-  const [artifacts, setArtifacts] = useState<Record<string, any>[]>([]);
+  const [artifactCatalog, setArtifactCatalog] = useState<{ items: Record<string, any>[]; serverId: string } | null>(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const artifactRequest = useRef<AbortController | null>(null);
@@ -74,20 +75,30 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
     const controller = new AbortController(); let stream: EventSource | undefined; let fallback: ReturnType<typeof setTimeout> | undefined;
     artifactRequest.current?.abort(); setArtifactName("");
     setApproving(false); setApprovalError("");
-    setDetail(null); setError(""); setOutputError(""); setArtifactPage(1); setResult(null); setArtifacts([]); setProgress(null);
-    const loadOutputs = async (): Promise<void> => {
-      const values = await Promise.allSettled([request(jobURL(job, "/result"), { signal: controller.signal }), request(jobURL(job, "/artifacts"), { signal: controller.signal })]);
+    setDetail(null); setError(""); setOutputError(""); setArtifactPage(1); setResult(null); setArtifactCatalog(null); setProgress(null);
+    const loadOutputs = async (status: string): Promise<void> => {
+      const options = { signal: controller.signal };
+      const [artifacts, result] = await Promise.allSettled([
+        request(jobURL(job, "/artifacts"), options),
+        status === "succeeded" ? request(jobURL(job, "/result"), options) : Promise.resolve(null),
+      ]);
       if (controller.signal.aborted) return;
-      if (values[0].status === "fulfilled") setResult(values[0].value.result ?? values[0].value);
-      if (values[1].status === "fulfilled") setArtifacts(values[1].value.artifacts ?? values[1].value.items ?? []);
-      const failures = values.filter((value): value is PromiseRejectedResult => value.status === "rejected");
-      setOutputError(failures.map(value => String(value.reason?.message || value.reason)).join("; "));
+      if (result.status === "fulfilled" && result.value) setResult(result.value.result ?? result.value);
+      if (artifacts.status === "fulfilled") {
+        const value = artifacts.value;
+        const items = value.artifacts ?? value.items;
+        if (Array.isArray(items)) setArtifactCatalog({
+          items, serverId: typeof value.storage_server_id === "string" ? value.storage_server_id : "",
+        });
+      }
+      const failures = [artifacts, result].filter((value): value is PromiseRejectedResult => value.status === "rejected");
+      setOutputError(failures.map(value => String(value.reason?.message || value.reason)).join(" · "));
     };
     const load = async (): Promise<boolean> => {
       const data = jobDetailOf(await request(jobURL(job), { signal: controller.signal }));
       if (controller.signal.aborted) return true;
       setDetail(data); setProgress(data.progress || null);
-      if (terminalStatus(data.status)) { stream?.close(); if (data.status === "succeeded") await loadOutputs(); }
+      if (terminalStatus(data.status)) { stream?.close(); await loadOutputs(data.status); }
       return terminalStatus(data.status);
     };
     void load().then((done) => {
@@ -130,7 +141,8 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
   const kind = typeof detail.kind === "string" && detail.kind
     ? t(`configuration.analysisNames.${detail.kind}`, { defaultValue: detail.kind }) : t("jobs.detail");
   const title = detail.task_name || job.task_name || kind;
-  const retained = partitionJobArtifacts(artifacts.length ? artifacts : detail.artifacts || [], detail.input_artifacts || []);
+  const artifacts = artifactCatalog?.items ?? detail.artifacts ?? [];
+  const retained = partitionJobArtifacts(artifacts, detail.input_artifacts || []);
   const outputNames = retained.outputs.map(item => String(item.name));
   const icProjections = ["ic", "ic_test"].includes(detail.kind)
     ? retainedICProjections(detail.output_declarations, outputNames) : [];
@@ -143,11 +155,14 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
   const canGenerateOutputs = detail.status === "succeeded" && ["ic", "ic_test"].includes(detail.kind) &&
     (retained.outputs.some(item => item.name === "result") || Boolean(detail.result_summary));
 
-  const artifactTable = (rows: Record<string, any>[]): React.ReactElement => <div className="tr-job-file-table"><TRDataTable rows={rows} rowKey="name" columns={[
+  const cleanupServer = !readOnly && instance.active !== false && terminal && !detail.local_run &&
+    !!session?.username && !session.visitor_login && session.username === detail.owner &&
+    artifactCatalog?.serverId && retained.outputs.length ? artifactCatalog.serverId : "";
+  const artifactTable = (rows: Record<string, any>[], remove?: (name: string) => React.ReactNode): React.ReactElement => <div className="tr-job-file-table"><TRDataTable rows={rows} rowKey="name" columns={[
     { title: t("jobs.artifactName"), dataIndex: "name", render: (name: string) => <span className="tr-job-file-name">{name}</span> },
-    { title: t("jobs.action"), key: "download", align: "right", width: 88, render: (_, item) => <Button type="text"
+    { title: t("jobs.action"), key: "download", align: "right", width: remove ? 104 : 88, render: (_, item) => <Space size={4}><Button type="text"
       size="small" icon={<DownloadOutlined />} title={t("jobs.download")} aria-label={`${t("jobs.download")} · ${item.name}`}
-      onClick={() => void downloadArtifact(String(item.name))} /> },
+      onClick={() => void downloadArtifact(String(item.name))} />{remove?.(String(item.name))}</Space> },
   ]} pagination={{ page: artifactPage, pageSize: artifactPageSize, total: rows.length, hideOnSinglePage: true, onChange: (page, size) => { setArtifactPage(page); setArtifactPageSize(size); } }} /></div>;
   return <div className="tr-job-page-detail">
     <header className="tr-job-state">
@@ -198,7 +213,10 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
       }] : []),
       { key: "outputs", label: t("jobs.output"), children: <>
         {canViewSupplementals ? <JobOutputRequest key={jobURL(job)} job={job} canGenerate={canGenerateOutputs} /> : null}
-        {artifactTable(retained.outputs)}
+        {cleanupServer ? <JobOutputCleanup key={JSON.stringify([cleanupServer, job.job_id])}
+          serverId={cleanupServer} jobId={job.job_id} refresh={() => setRefresh(value => value + 1)}>
+          {remove => artifactTable(retained.outputs, remove)}
+        </JobOutputCleanup> : artifactTable(retained.outputs)}
         {htmlOptions.length ? <Select aria-label={t("jobs.preview")} placeholder={t("jobs.preview")} style={{ width: "100%", marginTop: 16 }}
           value={artifactName || undefined} options={htmlOptions} onChange={setArtifactName} /> : null}
         {artifactName ? <JobHtmlReport job={job} name={artifactName} /> : null}</> },
