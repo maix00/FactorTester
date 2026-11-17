@@ -60,7 +60,7 @@ def test_authenticated_authoring_dispatch_exposes_schema_without_workspace_reads
         row["key"] for row in value["catalog"] if row["analysis"] == "backtest"
     )
     assert {item["name"] for item in value["outputs"] if "backtest" in item["analyses"]} == {
-        "backtest_report", "backtest_orders", "backtest_fills", "backtest_positions",
+        "backtest_report", "backtest_orders", "backtest_fills", "backtest_order_events", "backtest_positions",
         "backtest_account", "backtest_turnover", "backtest_factor_series",
     }
 

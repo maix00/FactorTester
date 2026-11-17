@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 from datetime import UTC, datetime
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -71,13 +72,35 @@ def test_real_engine_exports_execution_and_margin_history(tmp_path):
         receipt = export_backtest_reports(
             engine, destination, venue=venue,
             output_requests=frozenset({
-                "backtest_report", "backtest_orders", "backtest_fills",
+                "backtest_report", "backtest_orders", "backtest_fills", "backtest_order_events",
                 "backtest_positions", "backtest_account",
             }),
         )
         assert len((destination / "fills.csv").read_text().splitlines()) == 3
         assert "MarginBalance" in (destination / "account.csv").read_text()
         assert (destination / "tearsheet.html").stat().st_size > 1000
-        assert len(receipt["artifacts"]) == 5
+        assert len(receipt["artifacts"]) == 6
+        with (destination / "order_events.csv").open(newline="", encoding="utf-8") as source:
+            events = list(csv.DictReader(source))
+        native = {
+            str(order.client_order_id): [event.to_dict() for event in order.events()]
+            for order in engine.cache.orders()
+        }
+        for order_id, trail in native.items():
+            rows = [row for row in events if row["client_order_id"] == order_id]
+            assert [int(row["sequence"]) for row in rows] == list(range(len(trail)))
+            assert [row["type"] for row in rows] == [event["type"] for event in trail]
+            assert [row["event_id"] for row in rows] == [event["event_id"] for event in trail]
+            assert [row["ts_event"] for row in rows] == [str(event["ts_event"]) for event in trail]
+            assert {"OrderInitialized", "OrderSubmitted", "OrderFilled"} <= {row["type"] for row in rows}
+
+        events_only = tmp_path / "events-only"
+        standalone = export_backtest_reports(
+            engine, events_only, venue=venue,
+            output_requests=frozenset({"backtest_order_events"}),
+        )
+        assert standalone["output_requests"] == ["backtest_order_events"]
+        assert [item["name"] for item in standalone["artifacts"]] == ["order_events.csv"]
+        assert (events_only / "order_events.csv").read_bytes() == (destination / "order_events.csv").read_bytes()
     finally:
         engine.dispose()

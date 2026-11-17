@@ -4,6 +4,7 @@ NATIVE_REPORT_FILES = {
     "backtest_report": ("回测报告", "Backtest report", "tearsheet.html"),
     "backtest_orders": ("订单账本", "Order ledger", "orders.csv"),
     "backtest_fills": ("成交账本", "Fill ledger", "fills.csv"),
+    "backtest_order_events": ("订单事件", "Order events", "order_events.csv"),
     "backtest_positions": ("持仓账本", "Position ledger", "positions.csv"),
     "backtest_account": ("账户账本", "Account ledger", "account.csv"),
     "backtest_turnover": ("换手率", "Turnover", "turnover.csv"),

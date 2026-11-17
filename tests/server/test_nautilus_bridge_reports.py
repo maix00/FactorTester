@@ -117,7 +117,8 @@ def _stub_visualization(monkeypatch, *, html: str = "<html>native</html>"):
         assert isinstance(engine, _Engine)
         Path(output_path).write_text(html, encoding="utf-8")
 
-    def write_order_ledgers(engine, orders, fills):
+    def write_order_ledgers(engine, orders, fills, *, events=None):
+        assert events is None
         engine.generate_orders_report().to_csv(orders)
         engine.generate_fills_report().to_csv(fills)
 

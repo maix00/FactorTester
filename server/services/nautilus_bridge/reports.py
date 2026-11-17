@@ -136,11 +136,15 @@ def export_backtest_reports(
                     staging / NATIVE_REPORT_FILES[name][2], max_artifact_bytes,
                     compress_on_limit=True,
                 ))
-                for name in ("backtest_orders", "backtest_fills", "backtest_positions", "backtest_account")
+                for name in ("backtest_orders", "backtest_fills", "backtest_order_events",
+                             "backtest_positions", "backtest_account")
                 if name in selected
             }
-            if "backtest_orders" in ledgers or "backtest_fills" in ledgers:
-                write_order_ledgers(engine, ledgers.get("backtest_orders"), ledgers.get("backtest_fills"))
+            if any(name in ledgers for name in ("backtest_orders", "backtest_fills", "backtest_order_events")):
+                write_order_ledgers(
+                    engine, ledgers.get("backtest_orders"), ledgers.get("backtest_fills"),
+                    events=ledgers.get("backtest_order_events"),
+                )
             if positions := ledgers.get("backtest_positions"):
                 write_position_ledger(engine, positions)
             if account := ledgers.get("backtest_account"):
