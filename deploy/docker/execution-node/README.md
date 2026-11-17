@@ -53,7 +53,8 @@ the same `TR_SHARED_STORAGE_ID`. Their installation/source identities remain
 different. Separate machines and Docker Desktop/native macOS cannot share
 physical pages. The worker uses one prefork child so Celery can recycle its
 process after a task; its default 1 GiB RSS threshold is not a hard limit. The
-container limit remains 2 GiB by default (plus 512 MiB for the market service),
+container limit remains 2 GiB by default with swap disabled (plus 512 MiB for
+the market service),
 and earlier builds reached about 3.84 GB RSS on the full T/TL replay. The
 current macOS full-window replay used about 1.86 GiB RSS with a separate Data I/O
 process. The Linux 2 GiB cgroup acceptance still requires a full Job and its

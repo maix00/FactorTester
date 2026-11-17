@@ -41,6 +41,7 @@ services:
   worker:
     <<: *node
     mem_limit: ${TR_WORKER_MEMORY:-2g}
+    memswap_limit: ${TR_WORKER_MEMORY:-2g}
     depends_on:
       data-io:
         condition: service_healthy
