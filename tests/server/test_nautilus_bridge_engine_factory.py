@@ -100,6 +100,7 @@ def _install_nautilus_fakes(monkeypatch):
     backtest.BacktestEngine = _FakeEngine
     common = ModuleType("nautilus_trader.common")
     common.CacheConfig = lambda **kwargs: kwargs
+    common.LogLevel = SimpleNamespace(WARNING="warning")
     config = ModuleType("nautilus_trader.config")
     config.BacktestEngineConfig = lambda **kwargs: kwargs
     config.DataEngineConfig = lambda **kwargs: kwargs
@@ -197,6 +198,11 @@ def test_factory_bypasses_noisy_native_logs_only_when_requested(monkeypatch):
 
     assert engine.config["bypass_logging"] is True
     assert engine.config["logging"].bypass_logging is True
+    engine = build_backtest_engine(_plan(), {
+        "strategy:a": (instrument,), "strategy:b": (_FuturesContract("AU2506.SHFE"),),
+    })
+    assert engine.config["logging"].bypass_logging is False
+    assert engine.config["logging"].stdout_level == "warning"
 
 
 def test_factory_registers_duplicate_instrument_only_once(monkeypatch):

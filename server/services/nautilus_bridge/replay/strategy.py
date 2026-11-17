@@ -395,7 +395,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                     result.add_instrument(instrument)
                     existing_ids.add(str(instrument.id))
             return result, result_venue
-        from nautilus_trader.common import CacheConfig
+        from nautilus_trader.common import CacheConfig, LogLevel
 
         from ..engine_factory import REPLAY_BAR_CACHE_CAPACITY
         result=BacktestEngine(config=BacktestEngineConfig(
@@ -405,7 +405,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             # not invent bars during gaps in its source catalog.
             data_engine=DataEngineConfig(time_bars_build_with_no_updates=False),
             bypass_logging=bypass_engine_logging,
-            logging=LoggerConfig(bypass_logging=bypass_engine_logging),
+            logging=LoggerConfig(stdout_level=LogLevel.WARNING, bypass_logging=bypass_engine_logging),
         ))
         result_venue=Venue('CFFEX')
         result.add_venue(venue=result_venue,oms_type=OmsType.HEDGING if len(strategies)>1 else OmsType.NETTING,

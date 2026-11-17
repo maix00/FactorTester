@@ -130,7 +130,7 @@ def build_backtest_engine(
         )
 
     from nautilus_trader.backtest import BacktestEngine
-    from nautilus_trader.common import CacheConfig
+    from nautilus_trader.common import CacheConfig, LogLevel
     from nautilus_trader.config import (
         BacktestEngineConfig,
         DataEngineConfig,
@@ -194,7 +194,8 @@ def build_backtest_engine(
         cache=CacheConfig(bar_capacity=REPLAY_BAR_CACHE_CAPACITY),
         exec_engine=execution_config,
         bypass_logging=bool(bypass_logging),
-        logging=LoggerConfig(bypass_logging=bool(bypass_logging)),
+        # Large replays persist order events as artifacts instead of emitting per-event INFO lines.
+        logging=LoggerConfig(stdout_level=LogLevel.WARNING, bypass_logging=bool(bypass_logging)),
         # Keep internally aggregated continuous Bars aligned to actual source
         # events across trading-session gaps.
         data_engine=DataEngineConfig(time_bars_build_with_no_updates=False),
