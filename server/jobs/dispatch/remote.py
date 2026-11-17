@@ -77,25 +77,31 @@ class RemoteJobRepository:
         self._upload(metadata["job_id"], path, metadata["name"])
 
     def _upload(self, job_id, path, name):
-        size = path.stat().st_size
-        if size > 64*1024**2:
-            raise ValueError("result file exceeds remote transfer budget")
-        digest = hashlib.sha256()
         with path.open("rb") as handle:
-            while block := handle.read(1024*1024):
-                digest.update(block)
-        with path.open("rb") as handle:
+            size = os.fstat(handle.fileno()).st_size
+            if size > 64 * 1024**2:
+                raise ValueError("result file exceeds remote transfer budget")
+            digest = hashlib.file_digest(handle, "sha256").hexdigest()
+            handle.seek(0)
             offset = 0
             while True:
-                block = handle.read(256*1024)
+                length = min(256 * 1024, size - offset)
+                block = handle.read(length)
+                if len(block) != length:
+                    raise ValueError("result file changed during transfer")
                 result = self.client.post_json("/api/federation/execution/result-file", {
                     "job_id": job_id, "attempt": self.attempts[job_id], "name": name,
-                    "size": size, "offset": offset, "sha256": digest.hexdigest(),
-                    "data": base64.b64encode(block).decode("ascii")})
-                offset = result["offset"]
-                if offset >= size:
-                    break
-                handle.seek(offset)
+                    "size": size, "offset": offset, "sha256": digest,
+                    "data": base64.b64encode(block).decode("ascii"),
+                })
+                confirmed = result.get("offset")
+                if type(confirmed) is not int or not offset + length <= confirmed <= size:
+                    raise ValueError("Manager returned an invalid result upload offset")
+                if confirmed == size:
+                    return
+                if confirmed != offset + length:
+                    handle.seek(confirmed)
+                offset = confirmed
 
     def publish_report(self, *, job_id, reports_dir, **_):
         files = []

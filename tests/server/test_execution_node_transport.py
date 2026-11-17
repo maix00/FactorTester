@@ -248,3 +248,35 @@ def test_saved_automatic_binding_is_revalidated_even_without_client_hash(transpo
     assert error.value.details['code'] == 'execution_binding_changed'
     prepared['execution_selection']['resolved_ref']=canonical_hash(binding)
     assert research_jobs._prepare_research_run_request({},owner='alice')['execution_binding']==binding
+
+
+@pytest.mark.parametrize("confirmed", [0, 1, 4, "3", None])
+def test_result_upload_rejects_invalid_manager_offset(tmp_path, confirmed):
+    path = tmp_path / "orders.csv"
+    path.write_bytes(b"abc")
+    calls = []
+
+    def acknowledge(_route, payload):
+        calls.append(payload)
+        assert len(calls) == 1
+        return {"offset": confirmed}
+
+    remote = RemoteJobRepository(SimpleNamespace(post_json=acknowledge), {})
+    remote.attempts["job"] = 1
+    with pytest.raises(ValueError, match="invalid result upload offset"):
+        remote._upload("job", path, path.name)
+
+
+def test_result_upload_handles_empty_optional_ledger(transport, tmp_path):
+    repo, remote, _, binding, _ = transport
+    _job(repo, binding)
+    remote.attempts["node-test"] = 1
+    remote.set_execution_plan("node-test", plan={"kind": "backtest"}, notices=[], requires_confirmation=False)
+    remote.claim_attempt("node-test", 1)
+    path = tmp_path / "orders.csv"
+    path.touch()
+
+    remote._upload("node-test", path, path.name)
+
+    artifact, = repo.list_artifacts(job_id="node-test", owner="alice")
+    assert artifact["size_bytes"] == 0
