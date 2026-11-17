@@ -209,3 +209,81 @@ def test_official_price_is_loaded_only_at_the_frozen_availability_time(tmp_path,
     invalid_ref, _ = write_rule_snapshot(tmp_path, monkeypatch, {"T.CFE": calendar}, version=2)
     with pytest.raises(ValueError, match="after the session close"):
         read_rule_snapshot(invalid_ref, frozenset({"T.CFE"}))
+
+
+def test_contract_specific_calendar_separates_expiring_and_next_treasury_contracts(tmp_path, monkeypatch):
+    from datetime import date, datetime
+    from decimal import Decimal
+    from zoneinfo import ZoneInfo
+
+    import pyarrow.dataset as ds
+
+    from sources.LocalCNFutures.settlement import settlement_input
+
+    minute, official, options, _price = real_settlement_catalog_input("T", "2403")
+    day = date(2024, 3, 8)
+    zone = ZoneInfo("Asia/Shanghai")
+    calendars = treasury_calendars((day,))
+    instruments = {
+        f"CFFEX|F|{code}|{month}": f"{code}{month}.CFFEX"
+        for code in ("T", "TL") for month in ("2403", "2406")
+    }
+    for code in ("T", "TL"):
+        calendar = calendars[f"{code}.CFE"]
+        session, = calendar["sessions"]
+        session["available_at"] = "2024-03-08T15:30:00+08:00"
+        calendar["contract_sessions"] = {f"CFFEX|F|{code}|2403": [{
+            **session, "close": "2024-03-08T11:30:00+08:00",
+            "available_at": "2024-03-08T12:00:00+08:00",
+        }]}
+    reference, _ = write_rule_snapshot(tmp_path, monkeypatch, calendars, version=2)
+    products = read_rule_snapshot(reference, frozenset(calendars))
+    source = settlement_input(
+        source_path=official.source_path, source_sha256=official.source_sha256,
+        rule_set_ref=reference, calendars=products, trading_days=frozenset({day}),
+    )
+    opening = int(datetime(2024, 3, 8, 9, 30, tzinfo=zone).timestamp()) * 10**9
+    noon = int(datetime(2024, 3, 8, 12, 0, tzinfo=zone).timestamp()) * 10**9
+    afternoon = int(datetime(2024, 3, 8, 15, 30, tzinfo=zone).timestamp()) * 10**9
+    pins = source.freeze_pins(instruments, start_ns=opening, end_ns=afternoon)
+    expected = ds.dataset(official.source_path).to_table(
+        columns=["CONTRACT_UID", "SETTLEMENT_PRICE"],
+        filter=(ds.field("TRADING_DAY") == datetime(2024, 3, 8))
+        & ds.field("CONTRACT_UID").isin(list(instruments)),
+    )
+    prices = {row["CONTRACT_UID"]: Decimal(str(row["SETTLEMENT_PRICE"])) for row in expected.to_pylist()}
+    for uid, identity in instruments.items():
+        calendar = products["TL.CFE" if "|TL|" in uid else "T.CFE"]
+        expiring = uid.endswith("|2403")
+        assert calendar.settlement_days(uid, opening, noon) == (frozenset({day}) if expiring else frozenset())
+        pin = CatalogSettlementPin.from_manifest(pins[identity])
+        provider = read_settlement_input(pin=pin, rule_set_ref=reference, start_ns=opening, end_ns=afternoon)
+        row, = provider.records(contract_uid=uid, instrument_id=identity, start_ns=opening, end_ns=afternoon)
+        assert row.timestamp_ns == (noon if expiring else afternoon)
+        assert row.settlement_price == prices[uid]
+
+    # A later publication may occur after the raw tape's afternoon rows.
+    # The contract close still independently prevents replaying those rows.
+    from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
+
+    expired_uid = "CFFEX|F|T|2403"
+    calendars["T.CFE"]["contract_sessions"][expired_uid][0]["available_at"] = "2024-03-08T15:30:00+08:00"
+    later_ref, _ = write_rule_snapshot(tmp_path, monkeypatch, calendars, version=2)
+    later = settlement_input(
+        source_path=official.source_path, source_sha256=official.source_sha256,
+        rule_set_ref=later_ref, calendars=read_rule_snapshot(later_ref, frozenset({"T.CFE"})),
+        trading_days=frozenset({day}),
+    )
+    out = tmp_path / "conflicting-expiry-tape"
+    with pytest.raises(ValueError, match="source Bar exceeds the frozen contract close"):
+        stage_contract_minute_catalog(
+            minute, out, settlement_input=later,
+            **{**options, "start_ns": opening, "end_ns": afternoon},
+        )
+    assert not out.exists()
+
+    wrong = calendars["T.CFE"]["contract_sessions"].pop("CFFEX|F|T|2403")
+    calendars["T.CFE"]["contract_sessions"]["CFFEX|F|TL|2403"] = wrong
+    wrong_ref, _ = write_rule_snapshot(tmp_path, monkeypatch, calendars, version=2)
+    with pytest.raises(ValueError, match="belongs to another product"):
+        read_rule_snapshot(wrong_ref, frozenset({"T.CFE"}))

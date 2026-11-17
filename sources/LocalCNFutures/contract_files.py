@@ -15,6 +15,18 @@ EXCHANGE_SHORT_TO_ID = {
 }
 
 
+_EXCHANGE_ID_TO_SHORT = {exchange: suffix for suffix, exchange in EXCHANGE_SHORT_TO_ID.items()}
+
+
+def product_code_from_contract_uid(contract_uid: str) -> str:
+    exchange, separator, remainder = contract_uid.partition("|F|")
+    product, delimiter, month = remainder.partition("|")
+    if (not separator or not delimiter or not product or not month
+            or "|" in month or exchange not in _EXCHANGE_ID_TO_SHORT):
+        raise ValueError("invalid LocalCNFutures settlement contract identity")
+    return f"{product}.{_EXCHANGE_ID_TO_SHORT[exchange]}"
+
+
 def portable_contract_filename(alias: str, suffix: str = ".parquet") -> str:
     """Return the Windows-safe filename used for newly generated data."""
     return f"{str(alias).replace('|', '_')}{suffix}"

@@ -301,6 +301,10 @@ def _stage_contract_catalog(
                     raise ValueError(
                         f"{contract_uid}/{record.trading_day}: settlement precedes the final source Bar",
                     )
+                if session is not None and record.session_close_ns < session.end_ns:
+                    raise ValueError(
+                        f"{contract_uid}/{record.trading_day}: source Bar exceeds the frozen contract close",
+                    )
                 next_day = bisect_right(ordered_days, record.trading_day)
                 if (next_day < len(ordered_days)
                         and record.timestamp_ns >= by_day[ordered_days[next_day]].start_ns):

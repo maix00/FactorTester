@@ -367,6 +367,7 @@ class DailySettlementRecord:
     rule_set_ref: str
     source_path: str
     row_number: int
+    session_close_ns: int
 
 
 def iter_daily_settlement_records(
@@ -446,7 +447,7 @@ def iter_daily_settlement_records(
             previous_by_uid[uid] = event_ns
             yield DailySettlementRecord(
                 uid, instrument_id, day, price, event_ns,
-                rule.rule_set_ref, str(source), row_number,
+                rule.rule_set_ref, str(source), row_number, clock.interval_end_ns,
             )
 
 

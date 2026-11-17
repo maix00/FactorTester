@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from bisect import bisect_left, bisect_right
 from datetime import datetime
 from pathlib import Path
 
 from server.services.nautilus_bridge.settlement_input import settlement_digest_scope, settlement_source_digest
 
-from .settlement import product_code, settlement_input
+from .contract_files import product_code_from_contract_uid
+from .settlement import settlement_input
 from .settlement_rules import active_rule_ref, read_rule_snapshot
 
 
@@ -24,7 +24,7 @@ def _route_coverage(inputs, *, start_ns, history_requirement, max_instruments, m
         path = requirement.product_ref
         if "/_products/" not in path:
             # Explicit physical paths restrict staging scope but cannot stand in for signals.
-            product_code(path)
+            product_code_from_contract_uid(path)
             continue
         selection = _signal_selection(path)
         ranges.add((
@@ -57,7 +57,7 @@ def _route_coverage(inputs, *, start_ns, history_requirement, max_instruments, m
                 raise ValueError("settlement route scan exceeds the instrument budget")
         if not source_contracts or None in source_contracts or None in source_days:
             raise ValueError("settlement route scan has missing physical identities or trading days")
-        codes = {product_code(uid) for uid in source_contracts}
+        codes = {product_code_from_contract_uid(uid) for uid in source_contracts}
         if len(codes) != 1:
             raise ValueError("continuous settlement route changes its underlying product")
         code, = codes
@@ -92,14 +92,6 @@ def freeze_settlement_plan(
                 or any(day not in calendar.sessions for day in days if day >= formal_first)):
             raise ValueError(f"{code}: official settlement calendar does not cover the run")
 
-    eligible_sessions = {}
-    for code, calendar in calendars.items():
-        entries = sorted(
-            (session.settlement_ns, day)
-            for day, session in calendar.sessions.items() if session.settlement_ns is not None
-        )
-        eligible_sessions[code] = ([entry[0] for entry in entries], [entry[1] for entry in entries])
-
     pins = {}
     instruments = {}
     days_by_contract = {}
@@ -110,9 +102,9 @@ def freeze_settlement_plan(
         lifecycle = _physical_lifecycle(uid)
         first_ns = max(start_ns, lifecycle["start_ts"] * 1_000_000)
         last_ns = min(end_ns, lifecycle["expiration_exclusive_ts"] * 1_000_000 - 1)
-        closes, trading_days = eligible_sessions[product_code(uid)]
-        days = frozenset(trading_days[bisect_left(closes, first_ns):bisect_right(closes, last_ns)])
-        if days or (first_ns <= last_ns and calendars[product_code(uid)].eligible_during(first_ns, last_ns)):
+        calendar = calendars[product_code_from_contract_uid(uid)]
+        days = calendar.settlement_days(uid, first_ns, last_ns)
+        if days or (first_ns <= last_ns and calendar.eligible_during(uid, first_ns, last_ns)):
             instruments[uid] = instrument
             days_by_contract[uid] = days
 

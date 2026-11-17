@@ -475,6 +475,12 @@ LocalCNFutures 的规则快照位于数据源丛的派生产物目录 `settlemen
 冻结窗口的连续行情只投影时间、交易日与合约映射，使用真实合约生命周期裁剪官方
 结算窗口。Manager 与 Worker 使用相同的 Alpha 自动预热需求，预热历史只扩展读取窗口。其余行情和因子仍由独立执行阶段读取。
 
+版本 2 可用 `contract_sessions` 按完整合约 UID 覆盖指定交易日的开盘、收盘、资格及
+结算价可用时刻。[中金所 T 合约交易细则](https://www.e-cffex.com.cn/u/cms/www/202007/08152235b2ys.pdf)
+区分普通交易日和到期合约最后交易日的连续竞价收市。Local 在 2024-03-08 的
+T2403 行情中读到 135 条 11:30 之后的分钟行，合计成交量字段为 44。快照读回测试
+保留这一原始行情，并验证结算价延后可用时，staging 仍报告合约收市冲突。
+
 动态生成的 `fee_custom_product_fields`、`margin_custom_product_fields`、
 `trading_rule_custom_product_fields` 也必须校验。策略 Hook、附加源码和运行时输入
 须冻结；旧 Python 策略入口不能未经迁移就作为 NautilusTrader 策略运行。
