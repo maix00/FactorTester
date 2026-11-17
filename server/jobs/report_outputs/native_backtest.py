@@ -1,6 +1,10 @@
 """Output choices registered by the Nautilus backtest runner."""
 
+MARKET_BARS = "backtest_market_bars"
+MARKET_BARS_MANIFEST = "market_bars_manifest.json"
+
 NATIVE_REPORT_FILES = {
+    MARKET_BARS: ("回放行情", "Replay market bars", MARKET_BARS_MANIFEST),
     "backtest_report": ("回测报告", "Backtest report", "tearsheet.html"),
     "backtest_orders": ("订单账本", "Order ledger", "orders.csv"),
     "backtest_fills": ("成交账本", "Fill ledger", "fills.csv"),

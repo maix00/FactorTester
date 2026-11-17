@@ -13,10 +13,11 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from server.jobs.report_outputs.native_backtest import NATIVE_REPORT_FILES
+from server.jobs.report_outputs.native_backtest import MARKET_BARS, NATIVE_REPORT_FILES
 
 from .account_ledger import write_account_ledger
 from .order_ledgers import write_order_ledgers
+from .market_report import write_market_bars_report
 from .position_ledger import write_position_ledger
 from .report_files import BoundedTextWriter
 
@@ -86,6 +87,7 @@ def export_backtest_reports(
     evaluation_split_date: str | None = None,
     strategy_runtime_ids: dict[str, str] | None = None,
     output_requests: frozenset[str],
+    market_catalogs=(), market_inputs_sha256: str = "",
 ) -> dict[str, object]:
     """Write a native tearsheet and reports after a completed backtest.
 
@@ -113,6 +115,10 @@ def export_backtest_reports(
     with tempfile.TemporaryDirectory(prefix=".nautilus-", dir=destination.parent) as raw:
         staging = Path(raw)
         files = []
+        if MARKET_BARS in selected:
+            files.extend(write_market_bars_report(
+                staging, market_catalogs, market_inputs_sha256=market_inputs_sha256, max_bytes=max_artifact_bytes,
+            ))
         return_segments = None
         if "backtest_report" in selected:
             from nautilus_trader.analysis import create_tearsheet

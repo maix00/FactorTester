@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from server.jobs.report_outputs.native_backtest import MARKET_BARS
 from server.services.nautilus_bridge.catalog import same_physical_catalog
 from server.services.nautilus_bridge.replay.catalog_replay import (
     _load_input, _verify_catalog_files, preflight_catalogs,
@@ -464,12 +465,20 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         strategy_runtime_ids = dict(runtime.consumer_strategy_ids)
         reports = None
         if report_format == "full":
+            market_catalogs = {}
+            if MARKET_BARS in report_outputs:
+                execution_ids = {str(item.id) for items in by_strategy.values() for item in items}
+                market_catalogs = {
+                    str(row[3].id): row for row in replay_rows
+                    if str(row[3].id) in execution_ids and row[2].get("contract_uid")
+                }
             reports = export_backtest_reports(
                 engine, Path(output_dir), venue=venue,
                 performance_window=warmup,
                 evaluation_split_date=evaluation_split_date,
                 strategy_runtime_ids=strategy_runtime_ids,
-                output_requests=report_outputs,
+                output_requests=report_outputs, market_catalogs=market_catalogs.values(),
+                market_inputs_sha256=market_inputs_sha256,
             )
         elif report_format == "execution":
             diagnostics = {"cached_positions": engine.cache.positions_total_count()}

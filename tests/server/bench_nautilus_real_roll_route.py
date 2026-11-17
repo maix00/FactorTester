@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections import Counter
 import csv
+import gzip
 import json
 from pathlib import Path
 import resource
@@ -188,7 +189,7 @@ def _run_case(bundle, case: dict) -> dict:
                 start_utc=case["start_utc"],
                 end_utc=case["end_utc"],
             ),
-            report_outputs=frozenset({"backtest_fills", "backtest_order_events"}),
+            report_outputs=frozenset({"backtest_fills", "backtest_order_events", "backtest_market_bars"}),
         )
         replay_seconds = time.perf_counter() - replay_started
         with (root / "reports" / "fills.csv").open(
@@ -196,6 +197,14 @@ def _run_case(bundle, case: dict) -> dict:
         ) as stream:
             fills = list(csv.DictReader(stream))
         event_count = _verify_order_events(root / "reports" / "order_events.csv", fills)
+        manifest = json.loads((root / "reports" / "market_bars_manifest.json").read_text())
+        assert manifest["market_inputs_sha256"] == result["market_inputs_sha256"]
+        available = {}
+        for item in manifest["series"]:
+            with gzip.open(root / "reports" / item["artifact"], "rt", newline="") as stream:
+                available[item["instrument_id"]] = {int(row["ts_init"]) for row in csv.DictReader(stream)}
+            assert len(available[item["instrument_id"]]) == item["count"]
+        assert all(_timestamp_ns(fill["ts_event"]) in available[fill["instrument_id"]] for fill in fills)
         fill_rows = [
             {
                 "instrument_id": str(row["instrument_id"]),
@@ -258,6 +267,7 @@ def _run_case(bundle, case: dict) -> dict:
             "replay_bars": result["bars"],
             "native_orders": result["orders"],
             "native_order_events": event_count,
+            "market_chart_bars": sum(map(len, available.values())),
             "factor_actors": result["factor_actors"],
             "python_factor_bar_callbacks": result["python_factor_bar_callbacks"],
             "factor_mode": result["factor_mode"],

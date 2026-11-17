@@ -39,7 +39,10 @@ class BoundedTextWriter:
     def __init__(self, path: Path, max_bytes: int, *, compress_on_limit: bool = False):
         self._target = _BoundedFile(path, max_bytes)
         self._compress_on_limit = compress_on_limit
-        self._compressed: gzip.GzipFile | None = None
+        self._compressed = (
+            gzip.GzipFile(filename="", mode="wb", fileobj=self._target, mtime=0, compresslevel=1)
+            if path.suffix == ".gz" else None
+        )
 
     @property
     def path(self) -> Path:

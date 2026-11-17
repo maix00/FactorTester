@@ -247,7 +247,8 @@ def test_synthetic_order_probe_is_labeled_and_never_claims_factor_result(tmp_pat
     require_nautilus()
     pytest.importorskip("pyarrow")
 
-    def verify_ledgers(engine, order_sink, fill_sink):
+    def verify_ledgers(engine, order_sink, fill_sink, *, events=None):
+        assert events is None
         orders, fills = StringIO(), StringIO()
         write_order_ledgers(engine, orders, fills, batch_size=1)
         assert orders.getvalue() == engine.generate_orders_report().to_csv()
