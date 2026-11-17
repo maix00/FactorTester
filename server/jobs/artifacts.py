@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import os
 import hashlib
+import os
 import time
 from pathlib import Path
 
@@ -36,7 +36,8 @@ def resolve_artifact_path(
     if root not in path.parents or not path.is_file():
         raise FileNotFoundError("retained result file is unavailable")
     if expected_hash:
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        with path.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
         if digest != str(expected_hash):
             raise RuntimeError("retained result integrity check failed")
     return path
@@ -69,6 +70,7 @@ def cleanup_staging_files(
 
 
 def load_json_artifact(relative_path: str, expected_hash: str) -> object:
-    path = resolve_artifact_path(relative_path, expected_hash=expected_hash)
-    raw = path.read_bytes()
+    raw = resolve_artifact_path(relative_path).read_bytes()
+    if expected_hash and hashlib.sha256(raw).hexdigest() != str(expected_hash):
+        raise RuntimeError("retained result integrity check failed")
     return orjson.loads(raw)

@@ -1,6 +1,51 @@
 from __future__ import annotations
 
+import hashlib
+from pathlib import Path
+
+import pytest
+
+from server.jobs.artifacts import load_json_artifact, resolve_artifact_path
 from server.manager.services.job_artifact_query import query_artifact_value
+
+
+def test_artifact_path_verifies_content_without_loading_a_whole_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path))
+    path = tmp_path / "fills.csv"
+    payload = b"price,qty\n101,1\n"
+    path.write_bytes(payload)
+    expected_hash = hashlib.sha256(payload).hexdigest()
+
+    def fail_read_bytes(_):
+        pytest.fail("hash verification materialized the artifact")
+
+    monkeypatch.setattr(Path, "read_bytes", fail_read_bytes)
+    assert resolve_artifact_path(path.name, expected_hash=expected_hash) == path
+    path.write_bytes(b"price,qty\n103,1\n")
+    with pytest.raises(RuntimeError, match="integrity check failed"):
+        resolve_artifact_path(path.name, expected_hash=expected_hash)
+
+
+def test_json_artifact_hashes_the_same_bytes_it_deserializes(tmp_path, monkeypatch):
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path))
+    path = tmp_path / "receipt.json"
+    payload = b'{"ok":true}'
+    path.write_bytes(payload)
+    expected_hash = hashlib.sha256(payload).hexdigest()
+    read_bytes = Path.read_bytes
+    reads = []
+
+    def observed_read_bytes(target):
+        assert target == path
+        reads.append(target)
+        return read_bytes(target)
+
+    monkeypatch.setattr(Path, "read_bytes", observed_read_bytes)
+    assert load_json_artifact(path.name, expected_hash) == {"ok": True}
+    assert reads == [path]
+    path.write_bytes(b'{"ok":false}')
+    with pytest.raises(RuntimeError, match="integrity check failed"):
+        load_json_artifact(path.name, expected_hash)
 
 
 def test_table_query_returns_only_requested_page() -> None:
