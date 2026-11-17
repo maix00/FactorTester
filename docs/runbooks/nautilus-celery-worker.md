@@ -140,6 +140,17 @@ verifier and other processes in that group. Measure separate data services in
 their own cgroups. A process RSS measurement alone does not verify this limit.
 It validates frozen-plan execution, not HTTP authoring/planning or exchange rules.
 
+On 2026-11-18, the full-window precomputed T/TL diagnostic ran on Linux
+amd64 under Docker Desktop on macOS arm64. It reused the existing native
+wheel and used a separate Data I/O socket service with a 512 MiB limit.
+The Job succeeded and generated its report with 1,151,700 Bars, 22 execution
+routes, 147,390 strategy publications and 148,278 orders. The worker cgroup
+reached 2,147,483,648 bytes, recorded 1,050 max events and zero OOM or OOM-kill
+events, and used zero swap. This was one run with uncontrolled host page cache.
+The verifier stopped at the 1,154,130-Bar requirement, before external
+attachment readback or issuing a qualification receipt. Reconcile the frozen
+per-source coverage with the earlier workload before changing the requirement.
+
 
 For the execution-node topology, mount the isolated Data I/O socket in the
 worker container and add `--data-io-socket /data-io/data.sock`. The verifier
