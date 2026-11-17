@@ -5,7 +5,6 @@ from typing import Any
 
 from alpha.factor import WhereOp as AlphaWhereOp
 
-from alpha.factor import FactorExpr
 from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
 from tools.factors.adapters.alpha.refs import _to_expr
 
@@ -19,12 +18,6 @@ class WhereOp(TradeResearchFactorExpr, AlphaWhereOp):
         AlphaWhereOp.__init__(
             self, _to_expr(condition), _to_expr(true_value), _to_expr(false_value),
         )
-
-    def resolve(self, *args: Any, **kwargs: Any) -> FactorExpr:
-        return AlphaWhereOp.resolve(self, *args, **kwargs)
-
-    def _structural_key(self) -> tuple[Any, ...]:
-        return AlphaWhereOp._structural_key(self)
 
     @property
     def op_name(self) -> str:

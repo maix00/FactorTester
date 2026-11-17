@@ -17,6 +17,7 @@ from tools.data.types import DataColumn, DataFreq
 from tools.factors.adapters.alpha.expression import EvaluateContext as TradeResearchEvaluateContext
 from tools.factors.authoring import (
     ColumnRef as TradeResearchColumnRef,
+    ConstExpr as TradeResearchConstExpr,
     expr_max as trade_research_expr_max,
     expr_min as trade_research_expr_min,
     where as trade_research_where,
@@ -77,6 +78,13 @@ def test_trade_research_authoring_adapters_keep_execution_in_alpha_rust():
         trade_research_expr_max(close, volume, 3.0),
         trade_research_expr_min(close, volume, 3.0),
     )
+
+    alpha_expression = where(
+        close > volume, expr_max(close, volume, TradeResearchConstExpr(3.0)),
+        expr_min(close, volume, TradeResearchConstExpr(3.0)),
+    )
+    assert expression.semantic_fingerprint() == alpha_expression.semantic_fingerprint()
+    assert expression._get_alias() == alpha_expression._get_alias()
 
     np.testing.assert_allclose(
         expression.evaluate(ctx=context)["A"].to_numpy(), [1.0, 4.0, 2.0, 3.0],
