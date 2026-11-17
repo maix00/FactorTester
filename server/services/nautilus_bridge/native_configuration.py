@@ -362,8 +362,8 @@ def native_configuration_schema() -> dict[str, object]:
             "runspec_path": "instrument_execution_policy.daily_settlement",
             "native_parameters": "InstrumentClose(DAILY_SETTLEMENT)",
             "note": (
-                "RunSpec 已冻结默认值、产品组/合约例外及规则集引用；当前没有完成结算事件"
-                "注入和账户入账，engine_factory 会拒绝开启 DMTM。"
+                "Worker 支持已冻结官方结算输入的逐日盯市。当前提交入口尚未从选定数据源丛"
+                "解析官方结算与规则快照，因此此配置不可提交。"
             ),
         },
     ]

@@ -185,3 +185,57 @@ def use_routed_test_catalogs(job_spec, plan, directories, monkeypatch):
         lambda **_request: catalogs,
     )
     return catalogs
+
+
+def assert_official_settlement_ledgers(repository, record, catalog_receipts):
+    """Reconcile native adjustments and cash independently from the fill report."""
+    import csv
+    from ast import literal_eval
+    from decimal import Decimal
+
+    from server.jobs.artifacts import resolve_artifact_path
+
+    def artifact_rows(name):
+        artifact = repository.load_artifact(job_id=record.job_id, name=name, owner=record.owner)
+        with resolve_artifact_path(
+            artifact["relative_path"], expected_hash=artifact["content_hash"],
+        ).open() as stream:
+            return list(csv.DictReader(stream))
+
+    official_rows = {
+        row["instrument_id"]: row["settlement_records"][0] for row in catalog_receipts
+    }
+    fills_by_instrument = {instrument_id: [] for instrument_id in official_rows}
+    for fill in artifact_rows("fills.csv"):
+        fills_by_instrument[fill["instrument_id"]].append(fill)
+    positions = artifact_rows("positions.csv")
+    assert {position["instrument_id"] for position in positions} == set(official_rows)
+    variation = Decimal(0)
+    for position in positions:
+        instrument_id = position["instrument_id"]
+        official = official_rows[instrument_id]
+        price = Decimal(official["settlement_price"])
+        positions_fills = fills_by_instrument[instrument_id]
+        assert positions_fills and all(fill["order_side"] == "BUY" for fill in positions_fills)
+        quantity = sum(Decimal(fill["last_qty"]) for fill in positions_fills)
+        assert Decimal(position["quantity"]) == quantity
+        entry_cost = sum(
+            Decimal(fill["last_px"]) * Decimal(fill["last_qty"]) for fill in positions_fills
+        )
+        assert Decimal(position["avg_px_open"]) == entry_cost / quantity
+        expected = sum(
+            (price - Decimal(fill["last_px"])) * Decimal(fill["last_qty"]) * Decimal("10000")
+            for fill in positions_fills
+        )
+        event, = literal_eval(position["adjustments"])
+        assert event["adjustment_type"] == "DAILY_SETTLEMENT"
+        assert int(event["ts_event"]) == official["event_ns"]
+        assert event["quantity_change"] is None
+        assert Decimal(event["settlement_price"]) == price
+        assert event["pnl_change"] == f"{expected:.2f} CNY"
+        variation += expected
+    settle_time, = {row["event_ns"] for row in official_rows.values()}
+    account = artifact_rows("account.csv")
+    before = [Decimal(row["total"]) for row in account if pd.Timestamp(row[""]).value < settle_time]
+    settled = [Decimal(row["total"]) for row in account if pd.Timestamp(row[""]).value == settle_time]
+    assert settled[-1] - before[-1] == variation

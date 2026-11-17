@@ -6,6 +6,7 @@ import csv
 import json
 import os
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -26,7 +27,9 @@ from server.services.nautilus_bridge.job_executor import (
 from server.services.research_run_identity import hash_run_spec
 from tests.benchmarks.verify_native_celery_job import build_strategy_job, checked_data_io_socket
 from tests.nautilus_runtime import require_nautilus
-from tests.nautilus_strategy_job_fixture import use_routed_test_catalogs
+from tests.nautilus_strategy_job_fixture import (
+    assert_official_settlement_ledgers, use_routed_test_catalogs,
+)
 from tests.nautilus_catalog_fixture import (
     LOCAL_CNFUTURES_ROOT, real_settlement_catalog_input, stage_real_contract_catalog,
 )
@@ -105,6 +108,8 @@ def treasury_fee_history():
     ("historical_margin", "incremental", "catalog"),
     ("historical_margin", "precomputed", "socket"),
     ("settlement", "precomputed", "socket"),
+    ("settlement", "incremental", "catalog"),
+    ("settlement_clock_drift", "incremental", "catalog"),
     ("baseline", "incremental", "socket"),
     ("baseline", "precomputed", "socket"),
     ("baseline", "precomputed", "missing_socket"),
@@ -147,17 +152,36 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     for code, month in (("T", "2403"), ("TL", "2406")):
         folder = tmp_path / code
         folder.mkdir()
-        if profile == "settlement":
+        if profile in {"settlement", "settlement_clock_drift"}:
             from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
 
             source, official, options, _price = real_settlement_catalog_input(code, month)
-            catalog_dir = folder / "catalog"
-            receipt = stage_contract_minute_catalog(source, catalog_dir, settlement_input=official, **options)
-            settlement_inputs[receipt.instrument_id] = official.freeze_pin(
-                instrument_id=receipt.instrument_id, contract_uid=options["contract_uid"],
+            instrument_id = f"{code}{month}.CFFEX"
+            contract_uid = options["contract_uid"]
+            settlement_inputs[instrument_id] = official.freeze_pin(
+                instrument_id=instrument_id, contract_uid=contract_uid,
                 start_ns=options["start_ns"], end_ns=options["end_ns"],
             )
             rule_ref = official.rule_set_ref
+            settlement_input = official
+            if profile == "settlement_clock_drift" and code == "T":
+                day, = official.trading_days
+                start, close = official.session_for_day(contract_uid, day)
+                changed_close = close + timedelta(seconds=1)
+                changed_rule = replace(
+                    official.rule_for_day(contract_uid, day), close_time=changed_close.time(),
+                )
+                settlement_input = replace(
+                    official,
+                    rule_for_day=lambda _uid, _day: changed_rule,
+                    session_for_day=lambda _uid, _day: (start, changed_close),
+                )
+                options = {**options, "end_ns": options["end_ns"] + 1_000_000_000}
+            catalog_dir = folder / "catalog"
+            receipt = stage_contract_minute_catalog(
+                source, catalog_dir, settlement_input=settlement_input, **options,
+            )
+            assert receipt.instrument_id == instrument_id
         else:
             catalog_dir = stage_real_contract_catalog(
                 folder, code=code, month=month, count=64, **source_identity,
@@ -335,6 +359,12 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         assert result["status"] == "failed" and "differs from the frozen ref" in terminal.error["message"]
         assert not repository.list_artifacts(job_id=record.job_id, owner=record.owner)
         return
+    if profile == "settlement_clock_drift":
+        assert result["status"] == "failed", terminal.error
+        assert "settlement catalog differs from its frozen input" in terminal.error["message"]
+        assert not terminal.result_summary
+        assert not repository.list_artifacts(job_id=record.job_id, owner=record.owner)
+        return
     assert result["status"] == "succeeded", terminal.error
     assert terminal.worker_pid == os.getpid()
     assert terminal.result_summary["bars"] == expected_bars
@@ -356,6 +386,8 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         "tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv",
         "nautilus_receipt.json", "portfolio_equity.json",
     }
+    if profile == "settlement":
+        assert_official_settlement_ledgers(repository, record, catalog_receipts)
     if profile == "historical_margin":
         from decimal import Decimal
         from server.jobs.artifacts import resolve_artifact_path
