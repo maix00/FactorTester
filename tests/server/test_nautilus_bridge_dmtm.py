@@ -1,5 +1,6 @@
 from datetime import date, datetime, time
 from decimal import Decimal
+from pathlib import Path
 import hashlib
 
 import pyarrow as pa
@@ -292,6 +293,61 @@ def test_real_minute_catalog_uses_distinct_daily_settlement_source(tmp_path, pro
             **options,
         )
     assert not invalid.exists()
+
+
+@pytest.mark.parametrize("product,month", [("T", "2403"), ("TL", "2406")])
+def test_localcn_bound_provider_stages_real_official_settlement(tmp_path, monkeypatch, product, month):
+    import json
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from sources.LocalCNFutures import nautilus_catalog
+    from traderesearch_data.nautilus import CatalogLoadRequest, CatalogSettlementPin
+
+    minute_source, official, options, price = real_settlement_catalog_input(product, month)
+    uid = options["contract_uid"]
+    instrument_id = f"{product}{month}.CFFEX"
+    bounds = {key: options[key] for key in ("start_ns", "end_ns")}
+    pin = CatalogSettlementPin.from_manifest(official.freeze_pin(
+        contract_uid=uid, instrument_id=instrument_id, **bounds,
+    ))
+    request = CatalogLoadRequest(
+        source_key="LocalCNFuturesContractMIN1", frequency="MIN1",
+        bundle_id="Local", bundle_version="test", bundle_fingerprint="sha256:" + "a" * 64,
+        member_id="LocalCNFuturesContractMIN1",
+        related_members=("FieldHistory:market_rules:exchange",),
+        staging_requests=(), start_utc="", end_utc="", target_root=tmp_path / "catalogs",
+        max_input_bars=300, settlement_inputs={instrument_id: pin},
+        settlement_rule_set_ref=official.rule_set_ref,
+        settlement_input_provider="fixture.settlements:resolve",
+        **bounds,
+    )
+    calls = []
+
+    def resolve(**kwargs):
+        calls.append(kwargs)
+        return official
+
+    monkeypatch.setattr(nautilus_catalog, "import_module", lambda name: (
+        SimpleNamespace(resolve=resolve) if name == "fixture.settlements" else pytest.fail(name)
+    ))
+    monkeypatch.setattr(nautilus_catalog, "find_contract_product", lambda _: SimpleNamespace(get_parent_product=lambda: None))
+    monkeypatch.setattr(nautilus_catalog, "_physical_lifecycle", lambda _: {})
+    monkeypatch.setattr(nautilus_catalog, "instrument_fields", lambda _: {"multiplier": 10000, "price_increment": 0.005})
+    monkeypatch.setattr(nautilus_catalog, "build_contract_spec", lambda *_args, **_kwargs: options["instrument_spec"])
+    monkeypatch.setattr(nautilus_catalog, "contract_data_path_for", lambda *_: minute_source)
+
+    catalog, = nautilus_catalog._stage_contract_catalogs(request, (uid,)).values()
+    receipt = json.loads((Path(catalog["catalog_dir"]) / "factor_tester_catalog_receipt.json").read_text())
+    assert receipt["settlement_input"] == official.manifest()
+    assert Decimal(receipt["settlement_records"][0]["settlement_price"]) == price
+    assert calls == [{"pin": pin, "rule_set_ref": official.rule_set_ref, **bounds}]
+
+    drift = replace(pin, settlement_records_sha256="b" * 64)
+    changed = replace(request, target_root=tmp_path / "drift", settlement_inputs={instrument_id: drift})
+    with pytest.raises(ValueError, match="staged settlement records differ"):
+        nautilus_catalog._stage_contract_catalogs(changed, (uid,))
+    assert not list(changed.target_root.iterdir())
 
 
 @pytest.mark.parametrize("product,month", [("T", "2403"), ("TL", "2406")])

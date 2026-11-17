@@ -635,6 +635,7 @@ def test_portable_catalog_binding_selects_one_exact_offer_for_a_shared_product_p
     member = next(item for item in base.members if item.id == "LocalCNFuturesContractMIN1")
     member = replace(member, integrations=(
         ("nautilus_catalog", "example.catalog:stage"),
+        ("nautilus_settlement_input", "example.settlement:resolve"),
         ("nautilus_signal_member", "sources.LocalCNFutures.nautilus_catalog:signal_member_id"),
     ))
     bundle = replace(base, members=tuple(
@@ -692,6 +693,7 @@ def test_portable_catalog_binding_selects_one_exact_offer_for_a_shared_product_p
     assert captured[0].bundle_id == installation.bundle_id
     assert captured[0].source_authority == installation.installation_ref
     assert captured[0].settlement_rule_set_ref == "fixture:rules-v1"
+    assert captured[0].settlement_input_provider == "example.settlement:resolve"
     assert captured[0].settlement_inputs["T2403.CFFEX"].manifest() == pin
     with pytest.raises(TypeError):
         captured[0].settlement_inputs["T2403.CFFEX"] = None

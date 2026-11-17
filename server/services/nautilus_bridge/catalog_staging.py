@@ -164,7 +164,8 @@ def _load_bundle_catalogs(
     bundle, member = matches[0]
     if member.kind != "market_data" or member.data_type != "bar" or member.frequency != frequency:
         raise ValueError(f"source member does not provide requested Bar frequency: {source_key}")
-    entrypoint = dict(member.integrations).get("nautilus_catalog")
+    integrations = dict(member.integrations)
+    entrypoint = integrations.get("nautilus_catalog")
     if not entrypoint:
         raise ValueError(f"source member has no Nautilus catalog loader: {source_key}")
     module_name, _, symbol_path = entrypoint.partition(":")
@@ -178,7 +179,7 @@ def _load_bundle_catalogs(
     signal_member_id = None
     wants_signal = any(item.role == "signal" for item in requests)
     if wants_signal:
-        signal_resolver = dict(member.integrations).get("nautilus_signal_member")
+        signal_resolver = integrations.get("nautilus_signal_member")
         if not signal_resolver:
             raise ValueError("source member does not declare its continuous-signal member")
         signal_module, separator, signal_symbol = signal_resolver.partition(":")
@@ -214,6 +215,9 @@ def _load_bundle_catalogs(
         history_requirement=history_requirement,
         settlement_inputs=settlement_inputs,
         settlement_rule_set_ref=settlement_rule_set_ref,
+        settlement_input_provider=(
+            integrations.get("nautilus_settlement_input") if settlement_inputs is not None else None
+        ),
     )
     result = load_catalog(request)
     if (not isinstance(result, CatalogSet) or not result.refs

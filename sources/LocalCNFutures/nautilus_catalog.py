@@ -11,6 +11,7 @@ from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, ROUND_HALF_EVEN
 import hashlib
+from importlib import import_module
 import json
 import logging
 from pathlib import Path
@@ -19,6 +20,7 @@ import shutil
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from server.jobs.assurance import canonical_hash
 from server.services.nautilus_bridge.catalog import (
     stage_contract_daily_catalog, stage_contract_minute_catalog,
     SignalCatalogWriteRequest, stage_signal_minute_catalog_group,
@@ -34,6 +36,7 @@ from server.services.nautilus_bridge.market_data import (
 from server.modules.shared.price_services import (
     contract_data_path_for, find_contract_product,
 )
+from server.services.nautilus_bridge.settlement_input import SettlementCatalogInput
 from server.services.nautilus_bridge.source_registry import from_server_sources
 from .instrument_fields import instrument_fields
 
@@ -1389,6 +1392,36 @@ def stage_contract_catalogs(request: CatalogLoadRequest) -> dict[str, dict[str, 
     return _stage_contract_catalogs(request, contracts)
 
 
+def _official_settlement_input(
+    request: CatalogLoadRequest, contract_uid: str, spec: FuturesContractSpec,
+    *, start_ns: int, end_ns: int,
+) -> SettlementCatalogInput | None:
+    if request.settlement_inputs is None:
+        return None
+    instrument_id = f"{spec.instrument_code}.{spec.venue}"
+    if instrument_id not in request.settlement_inputs:
+        raise ValueError(f"{instrument_id}: physical contract has no frozen settlement eligibility")
+    pin = request.settlement_inputs[instrument_id]
+    if pin is None:
+        return None
+    if pin.contract_uid != contract_uid:
+        raise ValueError(f"{instrument_id}: frozen settlement contract identity changed")
+    module, _, name = (request.settlement_input_provider or "").partition(":")
+    if not module or not name:
+        raise ValueError(f"{request.member_id}: no registered official settlement input provider")
+    provider = getattr(import_module(module), name)
+    source = provider(
+        pin=pin, rule_set_ref=request.settlement_rule_set_ref,
+        start_ns=start_ns, end_ns=end_ns,
+    )
+    if (not isinstance(source, SettlementCatalogInput)
+            or source.source_sha256 != pin.source_sha256
+            or source.rule_set_ref != request.settlement_rule_set_ref
+            or sorted(day.isoformat() for day in source.trading_days) != list(pin.trading_days)):
+        raise ValueError(f"{instrument_id}: settlement provider input differs from the frozen pin")
+    return source
+
+
 def _stage_contract_catalogs(
     request: CatalogLoadRequest, contracts: tuple[str, ...],
 ) -> dict[str, dict[str, str]]:
@@ -1431,12 +1464,15 @@ def _stage_contract_catalogs(
             if remaining is not None and remaining <= 0:
                 raise ValueError("catalog staging exceeds the total Bar budget")
             budget = min(100_000, remaining) if remaining is not None else 100_000
+            settlement_input = _official_settlement_input(
+                request, contract_uid, spec, start_ns=clipped_start, end_ns=clipped_end,
+            )
             if frequency == "MIN1":
                 receipt = stage_contract_minute_catalog(
                     contract_data_path_for(contract_uid, product), target,
                     contract_uid=contract_uid, instrument_spec=spec,
                     start_ns=clipped_start, end_ns=clipped_end,
-                    max_bars=budget,
+                    max_bars=budget, settlement_input=settlement_input,
                     **bundle_identity,
                 )
             else:
@@ -1451,7 +1487,7 @@ def _stage_contract_catalogs(
                 receipt = stage_contract_daily_catalog(
                     term_path, target, contract_uid=contract_uid,
                     instrument_spec=spec, start_ns=clipped_start, end_ns=clipped_end,
-                    max_bars=budget,
+                    max_bars=budget, settlement_input=settlement_input,
                     product_codes=set(codes),
                     session_for_day=_session_for_day(
                         parent, _trading_day_map(term_path),
@@ -1459,6 +1495,10 @@ def _stage_contract_catalogs(
                     **bundle_identity,
                 )
             created.append(target)
+            if settlement_input is not None:
+                pin = request.settlement_inputs[receipt.instrument_id]
+                if canonical_hash(receipt.settlement_records) != pin.settlement_records_sha256:
+                    raise ValueError(f"{receipt.instrument_id}: staged settlement records differ from the frozen pin")
             if remaining is not None:
                 count = getattr(receipt, 'selected_count', None)
                 if type(count) is not int or count <= 0 or count > budget:

@@ -597,6 +597,7 @@ class CatalogLoadRequest:
     history_requirement: CatalogHistoryRequirement | None = None
     settlement_inputs: Mapping[str, CatalogSettlementPin | None] | None = None
     settlement_rule_set_ref: str | None = None
+    settlement_input_provider: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.source_key, str) or not self.source_key:
@@ -653,6 +654,12 @@ class CatalogLoadRequest:
             object.__setattr__(self, "settlement_inputs", MappingProxyType(dict(self.settlement_inputs)))
         elif self.settlement_rule_set_ref is not None:
             raise ValueError("catalog settlement rule snapshot requires frozen inputs")
+        if self.settlement_input_provider is not None and (
+            self.settlement_inputs is None
+            or not isinstance(self.settlement_input_provider, str)
+            or ":" not in self.settlement_input_provider
+        ):
+            raise ValueError("invalid catalog settlement input provider")
         if not isinstance(self.target_root, Path):
             raise TypeError("catalog target_root must be a Path")
         if self.max_input_bars is not None and (type(self.max_input_bars) is not int or self.max_input_bars < 1):
