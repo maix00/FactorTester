@@ -166,6 +166,11 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
     except UnsupportedExecutionConfig as exc:
         raise ValueError(f"invalid NautilusTrader execution contract: {exc}") from exc
 
+    if "historical_margin_schedules" in contract:
+        from server.services.nautilus_bridge.replay.margin_schedule import parse_margin_schedules
+
+        parse_margin_schedules(contract["historical_margin_schedules"], compiled.venues)
+
     shared = configuration.get("shared")
     selections = shared.get("product_selections") if isinstance(shared, dict) else None
     if not isinstance(selections, dict):

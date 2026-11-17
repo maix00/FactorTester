@@ -1920,6 +1920,11 @@ Nautilus 的 `BacktestEngine.enable_instrument_data_updates` 对已注册合约�
 验证同一时刻的行情回调看到新值、持仓仍只有一笔、锁定金额从 2,059.00 CNY
 重估为 4,118.00 CNY。事件由稀疏的逐合约名义比率表生成。
 
+正式 Job 可在配置冻结时写入 `nautilus_contract.historical_margin_schedules`。
+表按实际合约 ID 索引，每条记录包含纳秒时间、多头比率和空头比率，两个比率
+使用十进制字符串。回放用窗口起点前最后一条记录设置初始保证金，只为窗口内
+的变化生成定义事件。Catalog 和共享 Data I/O 都在同一时刻先处理定义、再处理行情。
+Worker 验证用真实 T/TL 行情和显式配置的比率变更，检查账户账本的锁定保证金。
+
 本机 FieldHistory 的 T/TL 各只有一条以 2023-12-18 为基准的多头名义保证金记录。
-空头、逐手规则以及历史 Job 的账户加成尚无完整证据。真实历史保证金尚未接入
-正式 Job，后续需验证 RunSpec 冻结、共享 Data I/O 的 Instrument 流和原始 Job 对账。
+空头、逐手规则以及历史 Job 的账户加成尚无完整证据，原始保证金对账仍待补齐。

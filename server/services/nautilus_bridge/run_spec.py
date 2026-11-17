@@ -152,6 +152,16 @@ def freeze_execution_contract(
                 for venue, schedule in fee_schedules.items()
             }
             mapped("historical_fee_schedules")
+    from .replay.margin_schedule import margin_schedule_payload, parse_margin_schedules
+
+    try:
+        margins = parse_margin_schedules(settings.get("historical_margin_schedules"), target["venues"])
+    except ValueError as error:
+        blocked("historical_margin_schedules", str(error))
+    else:
+        if margins:
+            contract["historical_margin_schedules"] = margin_schedule_payload(margins)
+            mapped("historical_margin_schedules")
     settings = {**settings, "venues": target["venues"], "base_currency": target["base_currency"]}
 
     source_adapter = None

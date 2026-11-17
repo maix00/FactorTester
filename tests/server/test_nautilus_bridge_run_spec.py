@@ -185,6 +185,21 @@ def test_historical_fee_schedules_freeze_exact_decimal_bytes_and_reject_tamperin
     }]
 
 
+def test_historical_margin_schedule_is_frozen_as_exact_contract_rows():
+    import json
+
+    margins = {"T2506.CFFEX": [[10, "0.02", "0.015"], [20, "0.04", "0.03"]]}
+    contract = _compile(_settings(historical_margin_schedules=margins))
+    assert contract["blockers"] == []
+    assert json.loads(json.dumps(contract["historical_margin_schedules"])) == margins
+    assert "historical_margin_schedules" not in contract["settings"]
+    bad = {"T2506.CFFEX": list(reversed(margins["T2506.CFFEX"]))}
+    assert _compile(_settings(historical_margin_schedules=bad))["blockers"] == [{
+        "path": "historical_margin_schedules",
+        "reason": "T2506.CFFEX: margin changes must be strictly time ordered",
+    }]
+
+
 def test_missing_inline_fee_table_requires_a_content_ref_and_portable_binding():
     from server.services.nautilus_bridge.historical_fees import fee_schedules_for_venues
 

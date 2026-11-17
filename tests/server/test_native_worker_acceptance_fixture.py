@@ -102,6 +102,8 @@ def treasury_fee_history():
     ("historical_notices", "incremental", "catalog"),
     ("bound_historical_notices", "precomputed", "catalog"),
     ("bound_fee_drift", "incremental", "catalog"),
+    ("historical_margin", "incremental", "catalog"),
+    ("historical_margin", "precomputed", "socket"),
     ("settlement", "precomputed", "socket"),
     ("baseline", "incremental", "socket"),
     ("baseline", "precomputed", "socket"),
@@ -215,6 +217,15 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
             plan = build_execution_plan("backtest", job_spec)
             portable_requirements = deepcopy(job_spec["run_spec"]["data_requirements"])
             portable_binding = deepcopy(job_spec["execution_binding"])
+    if profile == "historical_margin":
+        source = catalog_receipts[0]
+        change_ns = source["first_available_ns"] + 45 * 60_000_000_000
+        backtest["execution"]["nautilus_contract"]["historical_margin_schedules"] = {
+            source["instrument_id"]: [
+                [source["session_summaries"][0]["start_ns"], "0.02", "0.02"],
+                [change_ns, "0.04", "0.04"],
+            ],
+        }
     if settlement_inputs:
         from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
 
@@ -346,6 +357,22 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         "tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv",
         "nautilus_receipt.json", "portfolio_equity.json",
     }
+    if profile == "historical_margin":
+        from decimal import Decimal
+        from server.jobs.artifacts import resolve_artifact_path
+
+        events = terminal.result_summary["additional_inputs"]
+        assert events == [{
+            "type_name": "FuturesContract", "count": 1,
+            "first_available_ns": change_ns, "last_available_ns": change_ns,
+            "product_refs": [], "columns": [], "identity": {"instrument_id": source["instrument_id"]},
+        }]
+        account = repository.load_artifact(job_id=record.job_id, name="account.csv", owner=record.owner)
+        with resolve_artifact_path(account["relative_path"], expected_hash=account["content_hash"]).open() as stream:
+            balances = [(pd.Timestamp(row[""]).value, Decimal(row["locked"])) for row in csv.DictReader(stream)]
+        before = [locked for time, locked in balances if time < change_ns]
+        at_change = [locked for time, locked in balances if time == change_ns]
+        assert before[-1] > 0 and at_change[-1] > before[-1]
     if uses_notices or profile == "historical_fees":
         from decimal import Decimal
         from server.jobs.artifacts import resolve_artifact_path

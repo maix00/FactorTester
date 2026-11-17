@@ -35,7 +35,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
     max_batch_bars=250_000,bypass_engine_logging=False,
     evaluation_split_date=None, report_outputs=frozenset(), settlement_pins=None,
     expected_market_inputs_sha256=None, check_cancelled=None, historical_fee_schedules=None,
-    source_fee_binding=None):
+    source_fee_binding=None, historical_margin_schedules=None):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
     from nautilus_trader import _libnautilus as native
     attach_factor_family = native.attach_factor_family
@@ -335,6 +335,19 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
     settlement = resolve_settlement_instruments(
         execution_plan, by_strategy, replay_rows, settlement_pins,
     )
+    margin_baselines, margin_changes = {}, {}
+    margin_identity = None
+    if historical_margin_schedules:
+        from .margin_schedule import margin_instrument_baselines, margin_schedule_payload
+
+        margin_baselines, margin_changes = margin_instrument_baselines(
+            historical_margin_schedules, replay_rows, by_strategy,
+        )
+        margin_identity = margin_schedule_payload(historical_margin_schedules)
+        by_strategy = {
+            strategy: [margin_baselines.get(str(instrument.id), instrument) for instrument in rows]
+            for strategy, rows in by_strategy.items()
+        }
     signal_bar_types, bar_subscription_params_json, bar_input_streams_json, adjustment_instruments = factor_planning._native_signal_bar_inputs(
         opened, spec, execution_opened, execution_routes,
         adjustment_ratio_overrides=adjustment_ratio_overrides,
@@ -343,6 +356,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
         opened, execution_opened, execution_routes, route_provenance, term_curve_catalogs,
         bar_types=signal_bar_types, subscription_params=bar_subscription_params_json,
         field_streams=bar_input_streams_json, inventory_rolls=bool(historical_fee_schedules),
+        margins=margin_identity,
     )
     if (
         expected_market_inputs_sha256 is not None
@@ -399,20 +413,29 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
     precomputed_series = precomputed.series
 
     engine,venue=build_engine()
-    inventory_scratch = None
+    rule_scratch = None
     try:
+        if historical_fee_schedules or margin_changes:
+            rule_scratch = TemporaryDirectory(
+                prefix=".rule-streams-", dir=replay_rows[0][0].parent,
+            )
         inventory_catalogs = ()
+        margin_catalogs = ()
+        if margin_changes:
+            from .margin_schedule import stage_margin_update_streams
+
+            margin_catalogs, margin_ids = stage_margin_update_streams(
+                margin_baselines, margin_changes, Path(rule_scratch.name) / "margin",
+            )
+            engine.enable_instrument_data_updates(margin_ids)
         if historical_fee_schedules:
             from .inventory_roll import stage_inventory_rolls
 
-            inventory_scratch = TemporaryDirectory(
-                prefix=".inventory-roll-", dir=replay_rows[0][0].parent,
-            )
             inventory_catalogs = stage_inventory_rolls(
                 replay_rows,
                 instrument_ids={key for rows in historical_fee_schedules.values() for key in rows},
                 settled_ids=frozenset(settlement.enabled_ids) if settlement else frozenset(),
-                root=Path(inventory_scratch.name),
+                root=Path(rule_scratch.name) / "inventory",
             )
         runtime=attach_factor_family(engine=engine,plan_json=json.dumps(spec),products=list(map(str,products)),
             bar_types=signal_bar_types,consumers_json=json.dumps(consumers),
@@ -436,7 +459,8 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
                 daily_settlement_instrument_ids=settlement.enabled_ids if settlement else (),
                 check_cancelled=check_cancelled,
                 additional_catalogs=(
-                    *inventory_catalogs, *(() if factor_mode == "precomputed" else term_curve_catalogs),
+                    *margin_catalogs, *inventory_catalogs,
+                    *(() if factor_mode == "precomputed" else term_curve_catalogs),
                 ))
         except CancelledError:
             raise
@@ -519,5 +543,5 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
         try:
             engine.dispose()
         finally:
-            if inventory_scratch is not None:
-                inventory_scratch.cleanup()
+            if rule_scratch is not None:
+                rule_scratch.cleanup()

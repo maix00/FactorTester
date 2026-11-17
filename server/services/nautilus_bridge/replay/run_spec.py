@@ -100,6 +100,9 @@ def _run_strategy_family_run_spec(
         adapter_capabilities=capabilities,
     )
 
+    from .margin_schedule import parse_margin_schedules
+
+    margin_schedules = parse_margin_schedules(contract.get("historical_margin_schedules"), execution_plan.venues)
     templates=plan.get('strategy_families')
     if not isinstance(templates,list) or not templates or any(not isinstance(x,dict) for x in templates):
         raise ValueError('strategy plan is missing')
@@ -303,6 +306,8 @@ def _run_strategy_family_run_spec(
         common["historical_fee_schedules"] = fee_schedules
         if fee_refs.keys() - fee_schedules.keys():
             common["source_fee_binding"] = source_fee_binding
+    if margin_schedules:
+        common["historical_margin_schedules"] = margin_schedules
     adjustment_ratio_overrides = {}
     adjustment_input_metrics = {
         "source_rows": 0, "source_bytes": 0,

@@ -27,7 +27,7 @@ def _catalog_digest(receipt, *, inventory_rolls=False):
 
 def market_input_digest(
     signals, physical, routes, route_provenance, additional_catalogs, *,
-    bar_types, subscription_params, field_streams, inventory_rolls=False,
+    bar_types, subscription_params, field_streams, inventory_rolls=False, margins=None,
 ):
     """Hash verified receipts and the exact roll inputs passed to Nautilus."""
     signal_hashes = {
@@ -40,6 +40,7 @@ def market_input_digest(
     }
     return canonical_hash({
         "schema_version": 1,
+        **({"historical_margin_schedules": margins} if margins else {}),
         "signals": [(str(product), digest) for product, digest in signal_hashes.items()],
         "physical": sorted(physical_hashes.values()),
         "execution_routes": [
