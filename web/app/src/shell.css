@@ -483,10 +483,10 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-job-page-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .tr-job-state {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
-  padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px;
-  background: var(--sidebar); color: var(--text);
+  padding-block: 6px 12px;
+  color: var(--text);
 }
-.tr-job-identity h2 { margin: 0; font-size: 22px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
+.tr-job-identity h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
 .tr-job-id { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .tr-job-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tr-job-actions > .tr-job-status { margin: 0; padding-inline: 9px; border-radius: 999px; }

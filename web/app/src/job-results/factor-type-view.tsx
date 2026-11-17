@@ -27,6 +27,17 @@ function NumberColumn(title: string, key: string, digits: number): NonNullable<C
   return { title, key, dataIndex: key, align: "right", render: value => analysisNumber(value, digits) };
 }
 
+function CorrelationValue({ value }: { value: unknown }): React.ReactElement {
+  const finite = typeof value === "number" && Number.isFinite(value);
+  return <span className="tr-factor-type-correlation">
+    {finite ? <span className="tr-factor-type-track" aria-hidden="true">
+      <span className="tr-factor-type-bar" data-negative={value < 0}
+        style={{ inlineSize: `${Math.min(Math.abs(value), 1) * 50}%` }} />
+    </span> : <span aria-hidden="true" />}
+    <span>{analysisNumber(value, 4)}</span>
+  </span>;
+}
+
 function References({ rows }: { rows: AnalysisRow[] }): React.ReactElement {
   const { t } = useTranslation();
   return <Table rows={rows} columns={[
@@ -133,7 +144,8 @@ export function FactorTypeResults({ value }: { value: unknown }): React.ReactEle
         <div className="tr-factor-type-comparison">
           <Table rows={result.categories} columns={[
             { title: t("factorType.category"), dataIndex: "category" },
-            NumberColumn(t("factorType.correlation"), "correlation", 4),
+            { title: t("factorType.correlation"), dataIndex: "correlation", align: "right", width: "55%",
+              render: value => <CorrelationValue value={value} /> },
           ]} />
         </div>
         <Collapse size="small" destroyOnHidden items={[{
