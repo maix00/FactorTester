@@ -533,7 +533,7 @@ class CatalogRoutesMixin:
                     value = None
                     if member is not None:
                         from server.services.factor_source_catalog import FactorSourceCatalog
-                        from server.modules.shared.factor_preview_latex import preview_expression
+                        from alpha.factor.presentation.serialized_formula import preview_expression
                         identity = member['identity']
                         source_owner = member['owner_ref'].removeprefix('principal:')
                         kind = 'public' if source_owner in {'public', '__public_jobs__', '__public__'} else 'custom'

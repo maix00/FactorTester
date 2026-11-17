@@ -108,7 +108,7 @@ def describe_factor_family(request: dict[str, Any]) -> dict[str, Any]:
     """Return frontend metadata for one family loaded by the engine helper."""
     source_file, family_name, blob_hash = _family_request(request)
     family = _load_factor_family(source_file, family_name, blob_hash)
-    from server.modules.shared.param_meta import serialize_param_meta
+    from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 
     return {
         "family": str(family.alias),

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from server.modules.shared import factor_preview_latex as fpl  # noqa: E402
+from alpha.factor.presentation import serialized_formula as fpl  # noqa: E402
 
 
 def test_resolved_formula_version_covers_operator_grouping_semantics():
@@ -145,7 +145,7 @@ def test_signal_alignment_intermediates_and_reverse_match_real_metadata():
         SignalAlign,
     )
     from tools.data.types import DataColumn
-    from server.modules.shared.factor_instance_metadata import build_factor_instance_metadata
+    from server.services.factor_inputs.instance_metadata import build_factor_instance_metadata
     from server.services.run_input_inspection import family_template_latex
 
     root = ColumnRef(DataColumn.CLOSE).as_intermediate()

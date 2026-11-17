@@ -12,7 +12,7 @@ from tools.factors.formula_identity import freeze_factor_identity
 from tools.factors.formula_identity import require_frozen_factor
 from tools.parameters import DataColumnParam, FactorParam, FinRangeParam, TypeParam
 from tools.parameters.DataColumnParam import data_column_parameter_manifest
-from server.modules.shared.factor_preview_latex import RESOLVED_MATH_EXPR_VERSION
+from alpha.factor.presentation.serialized_formula import RESOLVED_MATH_EXPR_VERSION
 from server.services.factor_inputs.frozen_records import (
     frozen_factor_dependencies,
     frozen_factor_record,
@@ -333,7 +333,7 @@ def build_factor_param_item(
     )
     if not dependency_records:
         dependency_records = referenced_dependency_records(frozen, frozen_map)
-    from server.modules.shared.factor_instance_metadata import (
+    from server.services.factor_inputs.instance_metadata import (
         build_factor_instance_metadata,
     )
     instance_metadata = build_factor_instance_metadata(

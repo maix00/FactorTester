@@ -550,7 +550,7 @@ def api_get_factor(factor_id):
         if factor_family is not None and factor_family.expr is not None
         else ''
     )
-    from server.modules.shared.param_meta import serialize_param_meta
+    from server.services.factor_inputs.parameter_metadata import serialize_param_meta
     return jsonify({
         'success': True,
         'factor': {

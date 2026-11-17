@@ -7,7 +7,7 @@ import os
 import tempfile
 import time
 
-from server.modules.shared.param_meta import serialize_param_meta
+from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 from tools.data.factor_workspace.storage import load_public_factor_source
 from tools.data.sqlite.factor_source_store import (
     get_factor_source_metadata,

@@ -21,7 +21,7 @@ from server.services.factor_inputs.rows import (
     normalize_factor_param_row,
 )
 from server.services.factor_inputs.resolver import resolve_factor_param_value
-from server.modules.shared.param_meta import serialize_param_meta
+from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 from server.services.factor_registry import (
     get_factor_family_instance,
 )

@@ -6,7 +6,7 @@ import pytest
 import settings as Settings
 from server.modules.research import research_jobs, research_bp
 import server.modules.products.product_path_selection  # noqa: F401 - product resolver
-from server.modules.shared.factor_preview_latex import RESOLVED_MATH_EXPR_VERSION
+from alpha.factor.presentation.serialized_formula import RESOLVED_MATH_EXPR_VERSION
 from server.services import factor_registry
 from tools.factors.formula_identity import freeze_factor_identity
 from tools.factors import FactorFamily

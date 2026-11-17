@@ -4,14 +4,14 @@ import pytest
 from alpha.factor import ConstExpr as AlphaConstExpr
 
 from server.services.factor_inputs import resolver as factor_param_resolver
-from server.modules.shared.factor_instance_metadata import _dependency_index
+from server.services.factor_inputs.instance_metadata import _dependency_index
 from server.services.factor_inputs.resolver import resolve_factor_param_value
 from server.services.factor_inputs.frozen_records import frozen_factor_dependencies
 from server.services.factor_inputs.rows import (
     factor_param_value_storage,
     normalize_factor_param_row,
 )
-from server.modules.shared.param_meta import serialize_param_meta
+from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 from server.services.run_input_inspection import instantiate_factor_metadata
 from tools.data.types import DataColumnRef
 from tools.factors.formula_identity import freeze_factor_identity

@@ -208,7 +208,7 @@ def _public_factor_rows() -> list[dict[str, Any]]:
 
 def project_factor_source(row: dict[str, Any], *, source_kind: str) -> dict[str, Any]:
     """Compute a source-free summary once at the authoring/backfill boundary."""
-    from server.modules.shared.param_meta import serialize_param_meta
+    from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 
     factor_id = str(row.get("factor_id") or "")
     source = str(row.get("source_code") or "")

@@ -6,8 +6,8 @@ import re
 from typing import Any
 
 from server.services.factor_inputs.frozen_records import unique_frozen_factor_records
-from server.modules.shared.factor_preview_latex import RESOLVED_MATH_EXPR_VERSION
-from server.modules.shared.param_meta import serialize_param_meta
+from alpha.factor.presentation.serialized_formula import RESOLVED_MATH_EXPR_VERSION
+from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 from alpha.factor import ConstExpr
 from tools.factors.formula_identity import require_frozen_factor
 from tools.parameters import FactorParam
@@ -82,7 +82,7 @@ def _instance_node(
         "resolved_math_expr_version": RESOLVED_MATH_EXPR_VERSION,
         "parameter_definitions": rows,
     }
-    from server.modules.shared.factor_preview_latex import preview_expression
+    from alpha.factor.presentation.serialized_formula import preview_expression
     node["resolved_math_expr"] = preview_expression(node)
     return node
 

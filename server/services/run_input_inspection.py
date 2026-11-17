@@ -76,7 +76,7 @@ def instantiate_factor_metadata(
         *raw_dependencies,
         *frozen_factor_dependencies(family.params, normalized),
     ])
-    from server.modules.shared.factor_instance_metadata import (
+    from server.services.factor_inputs.instance_metadata import (
         build_factor_instance_metadata,
     )
     instance = build_factor_instance_metadata(

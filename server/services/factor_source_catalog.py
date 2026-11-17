@@ -6,7 +6,7 @@ from hashlib import sha256
 from typing import Any
 
 from server.modules.custom_factors.catalog import _load_factor_family_from_source
-from server.modules.shared.param_meta import serialize_param_meta
+from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 from tools.data.factor_workspace.storage import (
     load_factor_source,
     load_public_factor_source,

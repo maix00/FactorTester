@@ -253,7 +253,7 @@ class FactorEvaluation:
         family = getattr(factor, "family", None)
         if frozen and family is not None:
             try:
-                from server.modules.shared.factor_instance_metadata import (
+                from server.services.factor_inputs.instance_metadata import (
                     build_factor_instance_metadata,
                 )
                 identity = require_frozen_factor(frozen)["identity"]
