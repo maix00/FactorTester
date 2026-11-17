@@ -2,10 +2,6 @@ import { timeSeriesPoints } from "../charts/time-series.ts";
 
 export type EquityMetric = "values" | "drawdown" | "max_drawdown";
 
-export function historicalEquityArtifact(names: string[]): string | undefined {
-  return ["equity_curve_data", "equity_curve_data.json"].find(name => names.includes(name));
-}
-
 export function historicalEquitySeries(value: unknown, metric: EquityMetric) {
   const series = (value as { series?: unknown[] } | null)?.series;
   if (!Array.isArray(series)) return [];

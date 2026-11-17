@@ -117,7 +117,7 @@ def _table_query(
     model = _table_model(value)
     source_rows = model["rows"]
     filters = _filter_groups(request.get("filters"))
-    rows = [row for row in source_rows if _matches_filters(row, filters)]
+    rows = [row for row in source_rows if _matches_filters(row, filters)] if filters else source_rows
     facets = {
         key: sorted({
             candidate

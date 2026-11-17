@@ -24,7 +24,10 @@ When a historical backtest retained `equity_curve_data`, its Results tab
 shows equity, drawdown, and maximum drawdown to date. The chart reads the saved
 series through the authorized artifact projection. Start and end dates use UTC,
 and the projection samples the selected metric so its peaks and troughs remain
-visible. The chart reports the displayed point count when the range is sampled.
+visible. The chart reports the displayed point count when the range is sampled. When
+saved return curves or detail JSON are present, Results also exposes the
+returns chart and paginated tables. The details dropdown lists only known
+retained datasets and requests one page at a time.
 
 Use `tests/server/test_asset_bundles.py` for shell URLs, retired assets and
 canonical redirects. Use `tests/scripts/test_react_surface_no_legacy_browser.py`

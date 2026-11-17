@@ -24,7 +24,8 @@ import { TRDataTable } from "./data-table.tsx";
 import { JobHtmlReport } from "./job-html-report.tsx";
 import { hasNautilusReportFiles, NautilusJobResults } from "./nautilus-job-results.tsx";
 import { HistoricalEquityView } from "../job-results/historical-equity-view.tsx";
-import { historicalEquityArtifact } from "../job-results/historical-equity.ts";
+import { historicalBacktestOutputs } from "../job-results/historical-backtest.ts";
+import { HistoricalBacktestTables } from "../job-results/historical-backtest-tables.tsx";
 
 export function JobDetail({ job, readOnly = false }: { job: JobReference; readOnly?:boolean }): React.ReactElement {
   const { t } = useTranslation();
@@ -146,7 +147,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
   const artifacts = artifactCatalog?.items ?? detail.artifacts ?? [];
   const retained = partitionJobArtifacts(artifacts, detail.input_artifacts || []);
   const outputNames = retained.outputs.map(item => String(item.name));
-  const historicalEquity = detail.kind === "backtest" ? historicalEquityArtifact(outputNames) : undefined;
+  const history = detail.kind === "backtest" ? historicalBacktestOutputs(outputNames) : undefined;
   const retainedFactorSeries = seriesArtifact(artifacts);
   const icProjections = ["ic", "ic_test"].includes(detail.kind)
     ? retainedICProjections(detail.output_declarations, outputNames) : [];
@@ -202,8 +203,15 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
         : icProjections.length ? <ICJobResults key={jobURL(job)} job={job} projections={icProjections} names={outputNames} />
         : detail.kind === "backtest" && hasNautilusReportFiles(outputNames, result ?? detail.result_summary) ? <NautilusJobResults
         job={job} result={result ?? detail.result_summary} files={outputNames} download={name => void downloadArtifact(name)}
-      /> : historicalEquity ? <Tabs className="tr-nautilus-tabs" destroyOnHidden items={[
-        { key: "equity", label: t("historicalEquity.title"), children: <HistoricalEquityView key={jobURL(job)} job={job} artifact={historicalEquity} /> },
+      /> : history && (history.equity || history.returns || history.tables.length) ? <Tabs className="tr-nautilus-tabs" destroyOnHidden items={[
+        ...(history.equity ? [{ key: "equity", label: t("historicalEquity.title"),
+          children: <HistoricalEquityView key={jobURL(job)} job={job} artifact={history.equity} /> }] : []),
+        ...(history.returns ? [{ key: "returns", label: t("historicalEquity.returns"),
+          children: <HistoricalEquityView key={jobURL(job)} job={job} artifact={history.returns} returns /> }] : []),
+        ...(history.tables.length ? [{ key: "details", label: t("historicalEquity.details"),
+          children: <HistoricalBacktestTables key={jobURL(job)} job={job} options={history.tables.map(({ key, artifact }) => ({
+            value: artifact, label: t(`historicalEquity.tables.${key}`),
+          }))} /> }] : []),
         { key: "summary", label: t("jobs.overview"), children: <ResultView value={result ?? detail.result_summary} /> },
         ...(retainedFactorSeries ? [{ key: "factor-series", label: t("factorResults.title"),
           children: <FactorResults result={null} artifactName={retainedFactorSeries} job={job} configuration={detail.configuration || detail.run_spec || detail.job_spec} /> }] : []),

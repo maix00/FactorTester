@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { historicalEquityArtifact, historicalEquitySeries } from "./historical-equity.ts";
-
-test("selects the retained historical equity data without substituting a report", () => {
-  assert.equal(historicalEquityArtifact(["equity_curve_report"]), undefined);
-  assert.equal(historicalEquityArtifact(["equity_curve_data.json"]), "equity_curve_data.json");
-  assert.equal(historicalEquityArtifact(["equity_curve_data.json", "equity_curve_data"]), "equity_curve_data");
-});
+import { historicalEquitySeries } from "./historical-equity.ts";
 
 test("plots retained drawdown values and preserves whitespace points", () => {
   const timestamps = ["2025-02-05T01:30Z", "2025-02-05T02:00Z", "2025-02-05T02:30Z"];
