@@ -1,6 +1,6 @@
 import React, {useState} from "react";
 import {Alert, Button, Checkbox, Drawer, Empty, Form, Input, Modal, Select, Space, Spin, Tag} from "antd";
-import {PlusOutlined, ReloadOutlined} from "@ant-design/icons";
+import {DatabaseOutlined, PlusOutlined, ReloadOutlined} from "@ant-design/icons";
 import {useTranslation} from "react-i18next";
 import {hasDataSourceBridge, sourceCredentialPayload, type BrokerMode, type SourceConnection} from "../data-source-bridge.ts";
 import {useDataSources} from "./use-data-sources.ts";
@@ -55,21 +55,23 @@ export function DataSourceSettings(): React.ReactElement {
   })}/> : null;
   return <section aria-label={t("dataSources.title")}>
     <div className="tr-data-sources-toolbar">
-      <Button icon={<PlusOutlined/>} disabled={!presets.length || !!busy} onClick={() => open(null)}>{t("dataSources.add")}</Button>
+      <Button type="primary" icon={<PlusOutlined/>} disabled={!presets.length || !!busy} onClick={() => open(null)}>{t("dataSources.add")}</Button>
       {sources.canInstall ? <Button loading={busy === "install_connector"} disabled={!!busy}
         onClick={() => void perform("install_connector", {})}>{t("dataSources.installConnector")}</Button> : null}
-      <Button type="text" icon={<ReloadOutlined/>} aria-label={t("configuration.reload")} onClick={sources.reload}/>
+      <Button type="text" className="tr-data-source-refresh" icon={<ReloadOutlined/>} aria-label={t("configuration.reload")} onClick={sources.reload}/>
     </div>
     {error}
     <Spin spinning={sources.loading}>
       {sources.snapshot?.connections.length ? <div className="tr-data-source-list">
         {sources.snapshot.connections.map(source => <section className="tr-settings-card" key={source.id}>
-          <div className="tr-data-source-heading"><strong>{source.name}</strong><Space size={4}>
+          <header className="tr-data-source-heading">
+            <div className="tr-data-source-title"><DatabaseOutlined aria-hidden="true" /><h3>{source.name}</h3></div>
+            <Space size={4}>
             <Button type="text" disabled={!!busy} onClick={() => open(source)}>{t("dataSources.edit")}</Button>
-            <Button type="text" disabled={!!busy} onClick={() => Modal.confirm({
+            <Button type="text" danger disabled={!!busy} onClick={() => Modal.confirm({
               title: t("dataSources.removeTitle"), onOk: () => perform("remove", {id: source.id}),
             })}>{t("dataSources.remove")}</Button>
-          </Space></div>
+          </Space></header>
           <SettingsFields items={source.accounts.map(account => ({
             key: account.id, label: t(`dataSources.${account.mode}`), value: account,
             render: () => <Space size={8} wrap>
@@ -79,7 +81,7 @@ export function DataSourceSettings(): React.ReactElement {
             </Space>,
           }))}/>
         </section>)}
-      </div> : <Empty description={t("dataSources.empty")}/>}
+      </div> : <Empty className="tr-data-source-empty" image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("dataSources.empty")}/>}
     </Spin>
     <Drawer open={editor !== false} onClose={() => {if (!busy) setEditor(false);}} destroyOnHidden
       width="min(520px,100vw)" title={t(editor ? "dataSources.edit" : "dataSources.add")}

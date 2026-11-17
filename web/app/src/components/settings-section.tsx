@@ -73,7 +73,7 @@ function SettingsSectionContent({section,onResetLayout}:SettingsSectionProps):Re
               {sectionData ? section === "quota" ? <QuotaSummary data={sectionData} onRefresh={() => setReload(value => value + 1)} /> : <ResultView value={sectionData} /> : <Spin tip={t("loading")}/>}
             </div>
           ) : section === "account" ? (
-            <div className="tr-settings-card"><AccountSummary /></div>
+            <AccountSummary />
           ) : (
             <div className="tr-settings-card tr-settings-migrating">
               <p>{t("settingsPanel.migrating")}</p>
