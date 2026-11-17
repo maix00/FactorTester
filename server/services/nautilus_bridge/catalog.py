@@ -452,6 +452,10 @@ def stage_contract_minute_catalog(
     )
 
 
+# Publish the signal after the physical Bar at the same market timestamp.
+SIGNAL_PUBLICATION_DELAY_NS = 1
+
+
 def _to_nautilus_signal_bar(bar: MarketBar, bar_type: object):
     """Convert a continuous value to a signal-only Equity Bar.
 
@@ -478,7 +482,7 @@ def _to_nautilus_signal_bar(bar: MarketBar, bar_type: object):
         ts_event=bar.clock.interval_end_ns,
         # Move the signal publication one nanosecond past the same-minute
         # physical Bar event, whose open is already in the past at this point.
-        ts_init=bar.clock.available_at_ns + 1,
+        ts_init=bar.clock.available_at_ns + SIGNAL_PUBLICATION_DELAY_NS,
     )
 
 
@@ -487,13 +491,13 @@ def _assert_signal_readback(catalog, bar_type, source_bars: list[MarketBar]) -> 
         identifiers=[str(bar_type)],
         start=source_bars[0].clock.available_at_ns,
         # Include the final Bar's one-nanosecond-later publication timestamp.
-        end=source_bars[-1].clock.available_at_ns + 1,
+        end=source_bars[-1].clock.available_at_ns + SIGNAL_PUBLICATION_DELAY_NS,
     )
     if len(read) != len(source_bars):
         raise ValueError(f"signal catalog readback count {len(read)} != {len(source_bars)}")
     for expected, actual in zip(source_bars, read, strict=True):
         if (actual.ts_event != expected.clock.interval_end_ns
-                or actual.ts_init != expected.clock.available_at_ns + 1):
+                or actual.ts_init != expected.clock.available_at_ns + SIGNAL_PUBLICATION_DELAY_NS):
             raise ValueError("signal catalog readback clock mismatch")
         for name in ("open", "high", "low", "close", "volume"):
             if Decimal(str(getattr(actual, name))) != getattr(expected, name):
@@ -662,7 +666,7 @@ def stage_signal_minute_catalog_group(
                             bar.contract_uid, bar.instrument_code,
                         ),
                         "effective_at_ns": bar.clock.interval_open_ns,
-                        "observed_at_ns": bar.clock.available_at_ns + 1,
+                        "observed_at_ns": bar.clock.available_at_ns + SIGNAL_PUBLICATION_DELAY_NS,
                         "mapping_ref": "first-bar:" + hashlib.sha256(proof).hexdigest(),
                         "availability_basis": "first_bar_observation",
                     }
@@ -735,8 +739,8 @@ def stage_signal_minute_catalog_group(
                 source_sha256=source_hash, selected_count=int(sink["selected_count"]),
                 first_event_ns=first.clock.interval_end_ns,
                 last_event_ns=last.clock.interval_end_ns,
-                first_available_ns=first.clock.available_at_ns + 1,
-                last_available_ns=last.clock.available_at_ns + 1,
+                first_available_ns=first.clock.available_at_ns + SIGNAL_PUBLICATION_DELAY_NS,
+                last_available_ns=last.clock.available_at_ns + SIGNAL_PUBLICATION_DELAY_NS,
                 selected_bars_sha256=sink["selected_hash"].hexdigest(),
                 catalog_files=files, route_observations=tuple(sink["routes"]),
                 elapsed_ms=round((time.perf_counter() - started) * 1000, 3),
