@@ -153,6 +153,9 @@ def _series_query(
         raise TypeError("artifact does not contain a series collection")
     lower, upper = _range(request)
     maximum = _bounded_int(request.get("max_points"), 800, 20, MAX_POINTS)
+    sample_by = request.get("sample_by", "values")
+    if sample_by not in ("values", "drawdown", "max_drawdown"):
+        raise ValueError("invalid series sampling field")
     output = []
     source_points = 0
     visible_points = 0
@@ -168,7 +171,7 @@ def _series_query(
             if _in_range(timestamp, lower, upper)
         ]
         visible_points += len(visible)
-        values = raw_item.get("values")
+        values = raw_item.get(sample_by)
         values = values if isinstance(values, list) else []
         selected = _sample_indices(visible, values, maximum)
         projected = {

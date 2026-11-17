@@ -263,3 +263,20 @@ def test_chart_range_uses_milliseconds_for_second_epoch_artifacts() -> None:
 
     assert result["series"][0]["timestamps"] == [1_700_000_000]
     assert result["series"][0]["values"] == [100]
+
+
+def test_series_projection_preserves_extrema_of_the_selected_drawdown():
+    value = {"series": [{
+        "timestamps": list(range(100)),
+        "values": [100] * 100,
+        "drawdown": [-0.71 if index == 45 else 0 for index in range(100)],
+    }]}
+    equities = query_artifact_value(value, {"mode": "series", "max_points": 20})
+    drawdowns = query_artifact_value(value, {
+        "mode": "series", "max_points": 20, "sample_by": "drawdown",
+    })
+    assert len(drawdowns["series"][0]["timestamps"]) <= 20
+    assert -0.71 not in equities["series"][0]["drawdown"]
+    assert -0.71 in drawdowns["series"][0]["drawdown"]
+    with pytest.raises(ValueError, match="sampling field"):
+        query_artifact_value(value, {"mode": "series", "sample_by": "unknown"})

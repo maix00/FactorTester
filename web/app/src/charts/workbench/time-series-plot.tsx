@@ -34,7 +34,7 @@ export function TimeSeriesPlot({ label, points, formatValue }: {
           background: { color: styles.getPropertyValue("--panel").trim() },
           textColor: styles.getPropertyValue("--text").trim(),
         },
-        timeScale: { timeVisible: true, secondsVisible: false },
+        timeScale: { timeVisible: true, secondsVisible: false, minBarSpacing: 0.05 },
         rightPriceScale: { borderVisible: false },
         localization: formatValue ? { priceFormatter: formatValue } : undefined,
       });

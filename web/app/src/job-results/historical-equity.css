@@ -1,0 +1,15 @@
+.tr-historical-equity {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.tr-historical-equity-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.tr-historical-equity-controls > .ant-select { min-width: min(10rem, 100%); }
+.tr-historical-equity-controls > .ant-picker { width: min(20rem, 100%); }
+.tr-historical-equity-pending { min-height: 240px; display: grid; place-items: center; }
+.tr-historical-equity-sampling { font-size: 13px; color: var(--muted); }
