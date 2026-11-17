@@ -79,7 +79,7 @@
   .tr-config-page { height: calc(100dvh - 64px); min-height: 0; overflow: hidden; padding-bottom: 0; }
   .tr-config-topbar { position: sticky; top: 0; z-index: 4; padding: 12px 16px; gap: 8px; }
   .tr-config-topbar h1 { flex: 1; min-width: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; }
-  .tr-config-top-actions { margin-left: auto; margin-right: 35px; }
+  .tr-config-top-actions { margin-inline-start: auto; }
   .tr-config-workspace { order: 3; width: 100%; padding-top: 8px; }
   .tr-config-test-type-control { flex: 1; width: auto; }
   .tr-config-layout { display: block; flex: 1; min-height: 0; overflow: auto; padding-bottom: 84px; }
@@ -99,12 +99,13 @@
   .tr-config-strategy-form .ant-col { max-width: 100%; width: 100%; }
   .tr-config-strategy-form .ant-form-item-label > label::before { display: none; }
   .tr-config-page .ant-input, .tr-config-page .ant-select, .tr-config-page .ant-input-number { min-height: 38px; }
-  .tr-config-mobile-actions { display: flex; position: fixed; z-index: 8; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; gap: 10px; background: #fff; border-top: 1px solid var(--tr-config-line); padding: 12px 20px; }
-  .tr-config-mobile-actions > .ant-btn { flex: 1; height: 40px; }
+  .tr-config-mobile-actions { display: flex; position: fixed; z-index: 8; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; gap: 10px; background: var(--panel); border-top: 1px solid var(--tr-config-line); padding: 10px 20px; }
+  .tr-config-mobile-actions > .ant-btn { flex: 1; min-height: 36px; }
+  .tr-config-mobile-actions > .ant-btn:only-child { flex: none; min-width: 88px; margin-inline-start: auto; }
   .tr-mobile-shell:has(.tr-config-page[data-detail="true"]) { padding-bottom: 0; }
   .tr-mobile-shell:has(.tr-config-page[data-detail="true"]) > .tr-mobile-tabs { display: none; }
   .tr-config-page[data-detail="true"] { height: 100dvh; min-height: 0; }
-  .tr-config-page[data-detail="true"] .tr-config-mobile-actions { bottom: 0; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+  .tr-config-page[data-detail="true"] .tr-config-mobile-actions { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
 }
 /* RJSF's responsive object grid must occupy one full-width row per field. */
 .tr-config-strategy-form .ant-col { flex-basis: 100%; max-width: 100%; width: 100%; }

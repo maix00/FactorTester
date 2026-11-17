@@ -345,7 +345,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
           onClick={() => navigate(view.page === "json" ? { page: "json", path: field.path.slice(0, -1) } : { page: "settings", id })}><span className="tr-config-nav-item-label">{settingsSection(field.group) === "data" ? <CalendarOutlined /> : settingsSection(field.group) === "funds" ? <DatabaseOutlined /> : <BarChartOutlined />}<span>{groupLabel(field)}</span></span><span className="tr-config-chevron">›</span></button>)}</div>
       </aside>
       <main className="tr-config-content" hidden={mobile && !detail}>
-        {!mobile || detail ? <div className="tr-config-panel-heading"><h2>{panelTitle}</h2></div> : null}
+        {(view.page !== "outputs" || parsed.error) && (!mobile || detail) ? <div className="tr-config-panel-heading"><h2>{panelTitle}</h2></div> : null}
         {view.page === "json" ? <CodeView text={planDraft!.text} schema={documentSchema!} path={view.path?["run_spec","configuration",...view.path]:undefined} onChange={text=>setPlanDraft(current=>current?{...current,text,source:"json"}:current)} applyExternal={planDraft!.source !== "json"} /> :
           parsed.error ? <Alert type="error" showIcon message={t("configuration.invalidJSON")} action={<Button onClick={() => navigate({ page: "json" })}>{t("configuration.json")}</Button>} /> :
           ["overview", "strategy", "strategies", "catalog"].includes(view.page) ? analysis === "backtest" ? strategy.content : <TestInputs schema={contract.input_schemas?.[analysis]} defaults={contract.input_defaults?.[analysis]} analysis={analysis} scopeKey={workspace} text={draft.text} onChange={change} /> :
@@ -359,7 +359,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
                 .flatMap(groups => Array.isArray(groups) ? groups.map(group => String(group?.id || "").trim()) : []),
             ].filter(Boolean)}
             onChange={value => edit(["analyses", "backtest"], value)} /> :
-          view.page === "outputs" ? <OutputChoices label={t("configuration.outputs")}
+          view.page === "outputs" ? <OutputChoices label={t("configuration.outputs")} showHeading
             value={Array.isArray(selectedOutputs) ? selectedOutputs : []} onChange={changeOutputs}
             options={outputChoices.map(item => ({
               value: item.name, label: i18n.language.startsWith("en") ? item.label_en || item.label : item.label,
