@@ -231,6 +231,20 @@ class ColumnRef(TradeResearchFactorExpr, AlphaColumnRef):
         return key + (('native_adjustment_inputs', adjustment_inputs),) if adjustment_inputs else key
 
 
+def expand_native_adjusted_column(node: AlphaFactorExpr) -> AlphaFactorExpr:
+    """Resolve reserved adjusted OHLC identities even on a vendor-native leaf."""
+    if not isinstance(node, AlphaColumnRef):
+        return node
+    column = node.column
+    if isinstance(column, str):
+        column = DataColumn.__members__.get(column)
+    if not isinstance(column, DataColumn) or column not in _NATIVE_ADJUSTED_RAW_COLUMNS:
+        return node
+    if isinstance(node, ColumnRef):
+        return node.resolve()
+    return copy_annotation(node, ColumnRef(column).resolve())
+
+
 class CategoryBoolRef(TradeResearchFactorExpr, AlphaCategoryBoolRef):
     """A category membership selection evaluated as a boolean product panel."""
 

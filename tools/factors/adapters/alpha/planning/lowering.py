@@ -61,9 +61,10 @@ def lower_alpha_host_expressions(
         BarCountScope, SessionScope as HostSessionScope, TradingDayScope,
     )
     from tools.factors.adapters.alpha.inputs.adjustment import matches_precomputed_adjustment
-    from tools.factors.adapters.alpha.refs import ConstExpr
+    from tools.factors.adapters.alpha.refs import ConstExpr, expand_native_adjusted_column
 
     memo: dict[int, AlphaFactorExpr | None] = {}
+    expanded_aliases: list[AlphaFactorExpr] = []
 
     def lower_value(value: Any) -> Any:
         if isinstance(value, AlphaFactorExpr):
@@ -142,6 +143,13 @@ def lower_alpha_host_expressions(
         identity = id(node)
         if identity in memo:
             return memo[identity]
+
+        expanded = expand_native_adjusted_column(node)
+        if expanded is not node:
+            expanded_aliases.append(expanded)
+            result = lower(expanded)
+            memo[identity] = result
+            return result
 
         if isinstance(node, ContinuousAdjustmentExpr):
             if ctx is None and not preserve_adjustments:

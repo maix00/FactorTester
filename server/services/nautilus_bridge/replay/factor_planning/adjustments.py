@@ -25,7 +25,7 @@ def adjustment_planning_roots(expressions, *, factor_mode: str | None) -> tuple:
     """Expose the Alpha expressions behind native adjusted-column aliases."""
     from alpha.factor import walk_expression
     from alpha.factor.operators.adjustment import reusable_bundle_column
-    from tools.factors.adapters.alpha.refs import ColumnRef
+    from tools.factors.adapters.alpha.refs import expand_native_adjusted_column
 
     def reuses_bundle(node):
         return reusable_bundle_column(node, factor_mode=factor_mode) is not None
@@ -37,10 +37,9 @@ def adjustment_planning_roots(expressions, *, factor_mode: str | None) -> tuple:
             if id(node) in seen:
                 continue
             seen.add(id(node))
-            if isinstance(node, ColumnRef) and str(getattr(node.column, "name", "")).endswith("_ADJUSTED"):
-                resolved = node.resolve()
-                if resolved is not node:
-                    roots.append(resolved)
+            resolved = expand_native_adjusted_column(node)
+            if resolved is not node:
+                roots.append(resolved)
     return tuple(roots)
 
 

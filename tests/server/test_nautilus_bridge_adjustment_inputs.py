@@ -422,7 +422,7 @@ def test_frozen_runspec_passes_manager_ratio_inputs_to_native_precompute_replay(
     monkeypatch.setattr(
         "server.services.nautilus_bridge.config.compile_frozen_execution_plan",
         lambda *_args, **_kwargs: SimpleNamespace(
-            factor_mode="precomputed", strategy_venue_bindings=(),
+            factor_mode="precomputed", strategy_venue_bindings=(), venues=(),
             factor_warmup=SimpleNamespace(mode="fixed"), start_utc="2024-01-01T00:00:00Z",
         ),
     )
@@ -616,3 +616,23 @@ def test_roll_input_rejects_duplicate_contract_calendar_intervals():
             start=date(2024, 1, 1), end=date(2024, 1, 5),
             remaining_rows=10,
         )
+
+
+@pytest.mark.parametrize("column_name", ["OPEN_ADJUSTED", "HIGH_ADJUSTED", "LOW_ADJUSTED", "CLOSE_ADJUSTED"])
+@pytest.mark.parametrize("native_string", [False, True])
+def test_alpha_native_adjusted_ohlc_uses_one_policy_for_staging_and_execution(column_name, native_string):
+    from alpha.factor import ColumnRef
+    from server.services.nautilus_bridge.replay.factor_planning.adjustments import adjustment_planning_roots
+    from tools.data.types import DataColumn, DataFreq
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
+
+    column = column_name if native_string else DataColumn[column_name]
+    expression = ColumnRef(column).rolling(2).mean()
+    roots = adjustment_planning_roots((expression,), factor_mode="incremental")
+    operators = _required_adjustment_operators(roots, factor_mode="incremental")
+    plan = alpha_plan_spec(expression, products=("T",), source_freq=DataFreq.MIN1, factor_mode="incremental")
+
+    assert len(operators) == 1
+    assert plan["adjustment_operators"] == list(operators)
+    assert plan["columns"] == [column_name.removesuffix("_ADJUSTED")]
+    assert operators[0]["ratio_numerator"] == "previous_active_contract_end_close"
