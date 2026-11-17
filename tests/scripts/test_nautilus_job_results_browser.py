@@ -8,13 +8,15 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import pytest
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "web/app"
 
 
-def test_native_results_render_summary_and_download_retained_gzip_ledger(tmp_path):
+@pytest.mark.parametrize("ledger_only", [False, True], ids=["full-results", "positions-only"])
+def test_native_results_render_and_download_retained_gzip_ledger(tmp_path, ledger_only):
     harness = tmp_path / "results.tsx"
     bundle = tmp_path / "results.js"
     harness.write_text(f"""
@@ -64,6 +66,12 @@ createRoot(document.getElementById("root")!).render(
             {"account_id": "CFFEX-001", "fill_days": 3, "observations": 2, "average": 0.12},
         ]},
     }
+    result = {"engine": "nautilus_trader"} if ledger_only else {"reports": reports}
+    file = "positions.csv.gz" if ledger_only else "fills.csv.gz"
+    file_label = "持仓" if ledger_only else "成交"
+    files = (file,) if ledger_only else (
+        "tearsheet.html", file, "nautilus_receipt.json", "portfolio_equity.json",
+    )
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel="chrome", headless=True)
@@ -79,13 +87,10 @@ createRoot(document.getElementById("root")!).render(
                         "job_id": "replay", "kind": "backtest", "status": "succeeded",
                     }))
                     page.route("**/api/jobs/replay/result?*", lambda route: route.fulfill(
-                        json={"result": {"reports": reports}},
+                        json={"result": result},
                     ))
                     page.route("**/api/jobs/replay/artifacts?*", lambda route: route.fulfill(
-                        json={"artifacts": [
-                            {"name": name} for name in
-                            ("tearsheet.html", "fills.csv.gz", "nautilus_receipt.json", "portfolio_equity.json")
-                        ]},
+                        json={"artifacts": [{"name": name} for name in files]},
                     ))
                     metrics = []
                     def equity(route):
@@ -109,24 +114,28 @@ createRoot(document.getElementById("root")!).render(
                     page.goto(url)
                     assert page.title() == "Native Job results"
                     page.get_by_role("tab", name="结果", exact=True).click()
-                    expect(page.get_by_text("样本内截至 2024-01-02（UTC）")).to_be_visible()
-                    expect(page.get_by_role("cell", name="-2%")).to_be_visible()
-                    expect(page.get_by_role("cell", name="12%")).to_be_visible()
                     assert issued == []
-                    page.screenshot(path=str(tmp_path / f"native-results-{width}.png"), animations="disabled")
                     assert metrics == []
-                    page.get_by_role("tab", name="净值与回撤").click()
-                    equity_chart = page.get_by_role("img", name="净值 · CFFEX-001", exact=True)
-                    expect(equity_chart.locator("canvas").first).to_be_visible()
-                    page.get_by_text("回撤", exact=True).click()
-                    expect(page.get_by_label("回撤 · CFFEX-001", exact=True)).to_be_visible()
-                    assert metrics == ["values", "drawdown"]
-                    page.get_by_role("tab", name="账本与回执").click()
+                    if ledger_only:
+                        expect(page.get_by_role("heading", name="结果文件")).to_be_visible()
+                    else:
+                        expect(page.get_by_text("样本内截至 2024-01-02（UTC）")).to_be_visible()
+                        expect(page.get_by_role("cell", name="-2%")).to_be_visible()
+                        expect(page.get_by_role("cell", name="12%")).to_be_visible()
+                        page.get_by_role("tab", name="净值与回撤").click()
+                        equity_chart = page.get_by_role("img", name="净值 · CFFEX-001", exact=True)
+                        expect(equity_chart.locator("canvas").first).to_be_visible()
+                        page.get_by_text("回撤", exact=True).click()
+                        expect(page.get_by_label("回撤 · CFFEX-001", exact=True)).to_be_visible()
+                        assert metrics == ["values", "drawdown"]
+                        page.get_by_role("tab", name="结果文件").click()
+                    expect(page.get_by_text(file, exact=True)).to_be_visible()
+                    page.screenshot(path=str(tmp_path / f"native-results-{width}.png"), animations="disabled")
                     with page.expect_download() as download:
-                        page.get_by_role("button", name="下载 成交").click()
-                    assert download.value.suggested_filename == "fills.csv.gz"
+                        page.get_by_role("button", name=f"下载 {file_label}", exact=True).click()
+                    assert download.value.suggested_filename == file
                     assert download.value.path().read_bytes() == b"compressed ledger sample"
-                    assert issued == [f"{url.rsplit('/', 1)[0]}/api/jobs/replay/artifacts/fills.csv.gz/access?server_id=peer&node_execution=1"]
+                    assert issued == [f"{url.rsplit('/', 1)[0]}/api/jobs/replay/artifacts/{file}/access?server_id=peer&node_execution=1"]
                     assert errors == []
                     assert page.url == url
                     page.close()
