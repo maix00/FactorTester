@@ -46,7 +46,8 @@ def catalog_input_handles(folder, receipt, event_type):
 
 def replay_shared_catalogs(engine, rows, *, chunk_size, max_chunk_events,
                            max_input_events, start, end, query_memory_limit_bytes,
-                           additional_catalogs=(), settlement_rows=(), check_cancelled=None):
+                           additional_catalogs=(), settlement_rows=(), check_cancelled=None,
+                           instrument_catalogs=()):
     from nautilus_trader._libnautilus import replay_shared_inputs
     from nautilus_trader.model import NautilusDataType
     next_check = 0.0
@@ -73,8 +74,10 @@ def replay_shared_catalogs(engine, rows, *, chunk_size, max_chunk_events,
         handles = catalog_input_handles(folder, receipt, event_type)
         return checked_handles(handles) if check_cancelled is not None else handles
 
-    sources = [(NautilusDataType.Bar, source(folder, receipt, "Bar"))
-               for folder, _catalog, receipt, _instrument in rows]
+    sources = [(NautilusDataType.Instrument, source(item["root"], item["receipt"], "FuturesContract"))
+               for item in instrument_catalogs]
+    sources.extend((NautilusDataType.Bar, source(folder, receipt, "Bar"))
+                   for folder, _catalog, receipt, _instrument in rows)
     sources.extend((NautilusDataType.InstrumentClose, source(folder, receipt, "InstrumentClose"))
         for folder, _catalog, receipt, _instrument in settlement_rows)
     sources.extend((

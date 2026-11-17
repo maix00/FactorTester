@@ -183,9 +183,11 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
         raise ValueError("daily settlement instrument IDs must be nonempty strings")
     first, last, expected = preflight_catalogs(rows, max_input_bars=max_input_bars)
     additional_catalogs = tuple(additional_catalogs)
+    instrument_catalogs = tuple(item for item in additional_catalogs if item["type_name"] == "FuturesContract")
+    trailing_catalogs = tuple(item for item in additional_catalogs if item["type_name"] != "FuturesContract")
     # Custom factor streams require the shared merge. Native closes work with
     # both replay transports.
-    if any(item["type_name"] != "InstrumentClose" for item in additional_catalogs):
+    if any(item["type_name"] != "InstrumentClose" for item in trailing_catalogs):
         input_transport = "shared"
     additional_count = sum(int(item["count"]) for item in additional_catalogs)
     if any(int(item["count"]) <= 0 for item in additional_catalogs):
@@ -245,13 +247,20 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
     if missing:
         raise ValueError("enabled instruments missing a frozen settlement stream: " + ", ".join(sorted(missing)))
     if input_transport == "catalog":
+        data[:0] = [BacktestDataConfig(
+            data_type=NautilusDataType.Instrument, catalog_path=str(item["root"]),
+            instrument_id=InstrumentId.from_str(item["instrument_id"]),
+            optimize_file_loading=True,
+            start_time=max(0, int(item["first_available_ns"]) - 1),
+            end_time=int(item["last_available_ns"]) + 1,
+        ) for item in instrument_catalogs]
         data.extend(BacktestDataConfig(
             data_type=NautilusDataType.InstrumentClose, catalog_path=str(item["root"]),
             instrument_id=InstrumentId.from_str(item["instrument_id"]),
             optimize_file_loading=True,
             start_time=max(0, int(item["first_available_ns"]) - 1),
             end_time=int(item["last_available_ns"]) + 1,
-        ) for item in additional_catalogs)
+        ) for item in trailing_catalogs)
     chunk_size = min(batch_minutes * len(rows), max_batch_bars, 1_000_000)
     if input_transport == "shared":
         from .shared_inputs import replay_shared_catalogs
@@ -260,7 +269,8 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
             max_input_events=expected + settlement_count + additional_count,
             start=query_start, end=query_end,
             query_memory_limit_bytes=query_memory_limit_bytes,
-            additional_catalogs=additional_catalogs, settlement_rows=settlement_rows,
+            instrument_catalogs=instrument_catalogs, additional_catalogs=trailing_catalogs,
+            settlement_rows=settlement_rows,
             check_cancelled=check_cancelled)
     else:
         memory_per_stream = query_memory_limit_bytes // len(data)
@@ -276,10 +286,11 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
     if total < settlement_count + additional_count:
         raise ValueError("native replay total is smaller than additional catalog inputs")
     total -= settlement_count + additional_count
-    expected_source_counts = [int(row[2]["selected_count"]) for row in rows]
+    expected_source_counts = [int(item["count"]) for item in instrument_catalogs]
+    expected_source_counts.extend(int(row[2]["selected_count"]) for row in rows)
     expected_source_counts.extend(len(row[2]["settlement_records"])
         for row in settlement_rows)
-    expected_source_counts.extend(int(item["count"]) for item in additional_catalogs)
+    expected_source_counts.extend(int(item["count"]) for item in trailing_catalogs)
     if list(source_counts) != expected_source_counts:
         raise ValueError(
             "native per-source replay counts differ from frozen receipts: "
