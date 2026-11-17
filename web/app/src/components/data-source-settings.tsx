@@ -1,5 +1,5 @@
 import React, {useLayoutEffect, useRef, useState} from "react";
-import {Alert, Button, Checkbox, Dropdown, Empty, Form, Input, Modal, Select, Space, Spin, Tag} from "antd";
+import {Alert, Button, Checkbox, Dropdown, Empty, Form, Input, Modal, Select, Spin, Tag} from "antd";
 import {ArrowLeftOutlined, DatabaseOutlined, DownloadOutlined, EllipsisOutlined, PlusOutlined, ReloadOutlined} from "@ant-design/icons";
 import {useTranslation} from "react-i18next";
 import {hasDataSourceBridge, sourceCredentialPayload, type BrokerMode, type SourceConnection} from "../data-source-bridge.ts";
@@ -69,16 +69,16 @@ export function DataSourceSettings(): React.ReactElement {
       ...(editor ? {id: editor.id} : {}), credentials});
   };
   const credentialFields = preset?.credential_fields ?? [];
-  const error = sources.error ? <Alert type="error" message={t(`dataSources.errors.${sources.error}`, {
+  const error = sources.error ? <Alert type="error" showIcon message={t(`dataSources.errors.${sources.error}`, {
     defaultValue: t("dataSources.requestFailed"),
   })}/> : null;
-  return <section aria-label={t("dataSources.title")}>
+  return <section className="tr-data-source-settings" aria-label={t("dataSources.title")}>
     <div hidden={editing}>
       <div className="tr-data-sources-toolbar">
         <Button type="primary" icon={<PlusOutlined/>} disabled={!presets.length || !!busy} onClick={() => open(null)}>{t("dataSources.add")}</Button>
         {sources.canInstall ? <Button icon={<DownloadOutlined />} loading={busy === "install_connector"} disabled={!!busy}
           onClick={() => void perform("install_connector", {})}>{t("dataSources.installConnector")}</Button> : null}
-        <Button type="text" className="tr-data-source-refresh" icon={<ReloadOutlined/>} aria-label={t("configuration.reload")} onClick={sources.reload}/>
+        <Button type="text" className="tr-data-source-refresh" icon={<ReloadOutlined/>} aria-label={t("configuration.reload")} title={t("configuration.reload")} disabled={!!busy || sources.loading} onClick={sources.reload}/>
       </div>
       {error}
       <Spin spinning={sources.loading}>
@@ -108,15 +108,20 @@ export function DataSourceSettings(): React.ReactElement {
               </Dropdown>
             </header>
             <SettingsFields items={source.accounts.map(account => ({
-              key: account.id, label: t(`dataSources.${account.mode}`), value: account,
-              render: () => <Space size={8} wrap>
+              key: account.id,
+              label: <span className="tr-data-source-account">
+                <span>{t(`dataSources.${account.mode}`)}</span>
+                {account.accountMask ? <small>{account.accountMask}</small> : null}
+              </span>,
+              value: account,
+              render: () => <div className="tr-data-source-account-actions">
                 <Tag color={account.connection === "reachable" ? "green" : account.connection === "failed" ? "red" : undefined}>{t(`dataSources.${account.connection}`, {defaultValue: t("dataSources.not_checked")})}</Tag>
                 <Button size="small" loading={busy === account.id} disabled={!!busy && busy !== account.id}
                   onClick={() => void perform("probe", {account_id: account.id}, account.id)}>{t("dataSources.check")}</Button>
-              </Space>,
+              </div>,
             }))}/>
           </section>)}
-        </div> : <Empty className="tr-data-source-empty" image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("dataSources.empty")}/>}
+        </div> : sources.snapshot ? <Empty className="tr-data-source-empty" image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("dataSources.empty")}/> : <div className="tr-data-source-pending" />}
       </Spin>
     </div>
     <div className="tr-source-editor" hidden={!editing}>
@@ -130,7 +135,7 @@ export function DataSourceSettings(): React.ReactElement {
           <Select disabled={Boolean(editor)} options={presets.map(item => ({value: item.id, label: item.name}))} onChange={select}/>
         </Form.Item>
         <Form.Item name="name" label={t("dataSources.name")} rules={[{required: true, max: 64}]}><Input/></Form.Item></div>
-        <Form.Item name="modes" label={t("dataSources.accounts")} rules={[{required: true}]}>
+        <Form.Item name="modes" label={t("dataSources.accounts")} rules={[{required: true}]} className="tr-source-editor-modes">
           <Checkbox.Group className="tr-source-modes" options={(preset?.account_modes ?? ["paper", "live"]).map(value => ({
             value, label: t(`dataSources.${value}`),
           }))}/>
