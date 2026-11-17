@@ -304,6 +304,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
     )
     for consumer in consumers:
         consumer["trading_start_ns"] = warmup["trading_start_ns"]
+        consumer["trading_end_ns"] = warmup["performance_end_ns"]
     instruments=[row[3] for row in engine_opened.values()]
     if native_routes:
         route_instruments: dict[str, set[str]] = {}

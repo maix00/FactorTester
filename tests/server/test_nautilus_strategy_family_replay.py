@@ -1093,6 +1093,32 @@ def test_native_quantile_threshold_replay_matches_precomputed_and_incremental_t_
     assert oracle_targets["incremental"] == oracle_targets["precomputed"]
 
 
+@pytest.mark.parametrize("mode", ["incremental", "precomputed"])
+def test_native_factor_updates_after_frozen_end_cannot_submit_orders(tmp_path, mode):
+    from pandas import Timestamp
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
+
+    require_nautilus()
+    source = stage_real_contract_catalog(tmp_path, count=8)
+    _, _, receipt, _ = _load_input(source)
+    first = receipt["first_available_ns"]
+    result = run_strategy_family_replay(
+        inputs={"T": source},
+        factor_bindings={"signal": CLOSE_RAW},
+        factor_refs={"signal": "factor:v2:" + "a" * 43},
+        family=ThresholdState(entry=1, exit=0, side_mode="long_only"),
+        output_dir=tmp_path / "reports",
+        execution_plan=_sizing_execution_plan(
+            10_000_000, ("FactorFamily-000",), factor_mode=mode,
+            start_utc=Timestamp(first - 60_000_000_000, unit="ns", tz="UTC").isoformat(),
+            end_utc=Timestamp(first - 1, unit="ns", tz="UTC").isoformat(),
+        ),
+    )
+    assert result["bars"] == 8
+    assert result["strategy_publications"] == [8]
+    assert result["orders"] == 0
+
+
 def test_frozen_runspec_selects_equivalent_precomputed_and_incremental_replay(
     tmp_path, monkeypatch,
 ):
