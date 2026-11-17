@@ -1,7 +1,6 @@
-import { timestampOf } from "./market-data.ts";
+import { timeSeriesPoints, type TimeSeriesPoint } from "./time-series.ts";
 
 export type ICProjection = { key: string; label: string; order: number; sources: string[] };
-export type ICPoint = { time: number; value?: number };
 export type ICSeries = { label: string; timestamps: unknown[]; values: unknown[] };
 
 export function retainedICProjections(declarations: unknown, names: string[]): ICProjection[] {
@@ -31,18 +30,8 @@ export function icSeries(value: unknown): ICSeries[] {
   });
 }
 
-export function icTimePoints(series: ICSeries): ICPoint[] {
-  const points = new Map<number, number | undefined>();
-  for (let index = 0; index < series.values.length; index++) {
-    const stamp = series.timestamps[index];
-    if ((typeof stamp !== "string" || !stamp.trim()) && typeof stamp !== "number") continue;
-    const time = Math.floor(timestampOf(stamp) / 1000);
-    if (!Number.isFinite(time)) continue;
-    const candidate = series.values[index];
-    points.set(time, typeof candidate === "number" && Number.isFinite(candidate) ? candidate : undefined);
-  }
-  return [...points.entries()].sort((a, b) => a[0] - b[0])
-    .map(([time, value]) => value === undefined ? { time } : { time, value });
+export function icTimePoints(series: ICSeries): TimeSeriesPoint[] {
+  return timeSeriesPoints(series.timestamps, series.values);
 }
 
 export function icHistogram(values: unknown[], bins = 20): number[] {

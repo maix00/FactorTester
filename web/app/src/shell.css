@@ -995,7 +995,7 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-ic-series-result > .ant-select, .tr-ic-artifact-select { width: min(100%, 480px); }
 .tr-ic-artifact-select { margin-bottom: 12px; }
 .tr-ic-series-result figure { margin: 0; min-width: 0; }
-.tr-ic-chart { height: clamp(240px, 45vh, 440px); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tr-time-series-chart { height: clamp(240px, 45vh, 440px); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .tr-ic-histogram { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; align-items: end; height: 180px; margin-top: 12px; border-bottom: 1px solid var(--line); }
 .tr-ic-histogram > span { background: var(--accent); }
 .tr-ic-histogram-axis { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
