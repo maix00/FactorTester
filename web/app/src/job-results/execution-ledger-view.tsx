@@ -139,11 +139,15 @@ function LedgerTable({ job, name, kind, query, order, onOrder }: {
     cell("account_id", t("nautilusReport.account")),
   ];
 
+  const failure = error ? <Alert showIcon type="error" message={t("executionLedger.loadFailed")} description={error}
+    action={<Button size="small" onClick={() => setEpoch(value => value + 1)}>{t("retry")}</Button>} /> : null;
+  if (failure && !snapshot.rows.length) return failure;
+
   return <>
-    {error ? <Alert showIcon type="error" message={t("executionLedger.loadFailed")} description={error}
-      action={<Button size="small" onClick={() => setEpoch(value => value + 1)}>{t("retry")}</Button>} /> : null}
-    {kind === "events" && order && snapshot.rows.length ? <OrderEventTimeline rows={snapshot.rows} /> : <TRDataTable rows={snapshot.rows} rowKey="index" columns={columns} loading={busy}
-      empty={t("executionLedger.empty")} pagination={{
+    {failure}
+    {kind === "events" && order && snapshot.rows.length ? <OrderEventTimeline rows={snapshot.rows} /> : <TRDataTable
+      rows={snapshot.rows} rowKey="index" columns={columns} loading={busy} empty={t("executionLedger.empty")}
+      pagination={{
         page: 1, pageSize: Math.max(1, snapshot.rows.length), total: snapshot.rows.length,
         hideOnSinglePage: true, onChange: () => {},
       }} />}
