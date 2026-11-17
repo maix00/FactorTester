@@ -93,12 +93,14 @@ def test_launcher_joins_before_executing_worker(tmp_path):
 def test_full_window_qualification_rejects_underloaded_jobs():
     from tests.benchmarks.verify_native_celery_job import verify_replay_workload
 
-    floors = {"minimum_bars": 1_154_130, "minimum_orders": 148_278}
-    verify_replay_workload({"bars": 1_154_130, "orders": 148_278}, **floors)
+    floors = {"minimum_bars": 1_151_700, "minimum_orders": 148_278}
+    verify_replay_workload({"bars": 1_151_700, "orders": 148_278}, **floors)
     with pytest.raises(AssertionError, match="qualification requires at least 148278"):
-        verify_replay_workload({"bars": 1_154_130, "orders": 2_323}, **floors)
-    with pytest.raises(AssertionError, match="qualification requires at least 1154130"):
-        verify_replay_workload({"bars": 128, "orders": 148_278}, **floors)
+        verify_replay_workload({"bars": 1_151_700, "orders": 2_323}, **floors)
+    with pytest.raises(AssertionError, match="qualification requires at least 1151700"):
+        verify_replay_workload({"bars": 1_151_699, "orders": 148_278}, **floors)
+
+
 def test_native_acceptance_drops_its_couch_database_if_dispatch_setup_fails(tmp_path, monkeypatch):
     import io
     import json

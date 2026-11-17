@@ -120,7 +120,7 @@ and execution Bar ceiling when launching the verifier. It forwards that ceiling
 to the isolated worker. The default is 1,000,000 Bars. To reproduce the high-turnover T/TL memory
 workload, set `TR_MAX_INPUT_BARS=2000000` and use
 `--t-tl-window 2024-01-01T00:00:00Z 2026-05-28T00:00:00Z
---family-mode threshold-quantile --diagnostic-only --minimum-bars 1154130
+--family-mode threshold-quantile --diagnostic-only --minimum-bars 1151700
 --minimum-orders 148278`. The Job freezes separate close-to-close entry
 and open-to-open exit signals with 0.8 and 0.6 cross-sectional quantiles.
 The diagnostic exercises the high-turnover workload starting at the available
@@ -148,8 +148,12 @@ routes, 147,390 strategy publications and 148,278 orders. The worker cgroup
 reached 2,147,483,648 bytes, recorded 1,050 max events and zero OOM or OOM-kill
 events, and used zero swap. This was one run with uncontrolled host page cache.
 The verifier stopped at the 1,154,130-Bar requirement, before external
-attachment readback or issuing a qualification receipt. Reconcile the frozen
-per-source coverage with the earlier workload before changing the requirement.
+attachment readback or issuing a qualification receipt. A bounded scan of the
+timestamp columns checked the raw Parquet hashes against all 22 physical catalog
+receipts. The prior baseline included exactly 135 rows after the frozen final
+session cutoff in each of 18 expired contracts, a total of 2,430 rows. The current
+verifier uses the executable-Bar floor above and checks that no fill occurs
+after the frozen final session of its contract.
 
 
 For the execution-node topology, mount the isolated Data I/O socket in the

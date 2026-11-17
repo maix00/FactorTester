@@ -512,12 +512,17 @@ def _verify_job(cleanup: ExitStack):
                 return open_response("GET", report_path + "/" + urllib.parse.quote(stored, safe=""))
 
             warmup = result.get("warmup") or {}
+            final_trading_end_ns = {
+                session["instrument_id"]: session["trading_end_ns"]
+                for session in result.get("final_trading_sessions", ())
+            }
             verification = verify_report_attachments(
                 report["attachments"], result, open_attachment,
                 minimum_fill_ns=(
                     warmup["trading_start_ns"] if warmup.get("performance_eligible") else None
                 ),
                 allowed_fill_instruments=execution_instruments,
+                final_trading_end_ns=final_trading_end_ns,
                 compare_orders=True,
                 compare_fills=True,
                 require_portfolio_equity=True,
@@ -539,9 +544,9 @@ def _verify_job(cleanup: ExitStack):
                 "portfolio_equity": verification.portfolio_equity,
                 'closed_positions':verification.closed_positions,'cgroup_memory':cgroup_memory,'verified_attachments':sorted(report['attachments']),
                 'limits':'local isolated execution of frozen plan; authoring/planning HTTP and production deployment not covered'}
-            (args.root/'receipt.json').write_text(json.dumps(receipt,indent=2))
             if reference is not None:
                 verify_replay_comparison(reference, comparison, args.factor_mode)
+            (args.root/'receipt.json').write_text(json.dumps(receipt,indent=2))
             print(json.dumps(receipt))
         finally:
             worker.terminate()

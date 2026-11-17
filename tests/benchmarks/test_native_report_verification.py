@@ -24,7 +24,7 @@ class _BoundedResponse(io.BytesIO):
         return super().readinto(buffer)
 
 
-@pytest.mark.parametrize("fault", [None, "hash", "signal_in_fill", "missing_equity"])
+@pytest.mark.parametrize("fault", [None, "hash", "signal_in_fill", "missing_equity", "expired_fill"])
 def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
     instrument = "SIG.CFFEX" if fault == "signal_in_fill" else "T2403.CFFEX"
     fills_csv = "\n".join((
@@ -66,9 +66,11 @@ def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
         seen.add(stored)
         return _BoundedResponse(by_hash[stored])
 
+    fill_ns = pd.Timestamp("2026-01-05T01:00:00Z").value
     kwargs = {
         "expected_live_positions": 0,
-        "minimum_fill_ns": pd.Timestamp("2026-01-05T01:00:00Z").value,
+        "minimum_fill_ns": fill_ns,
+        "final_trading_end_ns": {"T2403.CFFEX": fill_ns - (fault == "expired_fill")},
         "receipt_sha256": hashes["nautilus_receipt.json"],
         "allowed_fill_instruments": {"T2403.CFFEX"},
         "require_portfolio_equity": True,
@@ -78,6 +80,7 @@ def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
             "hash": "tearsheet.html content hash changed",
             "signal_in_fill": "outside the frozen listed-contract",
             "missing_equity": "missing selected outputs",
+            "expired_fill": "fill after its final trading session",
         }[fault]
         with pytest.raises(AssertionError, match=expected):
             verify_report_attachments(attachments, result, open_attachment, **kwargs)

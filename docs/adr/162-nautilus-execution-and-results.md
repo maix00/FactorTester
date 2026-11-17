@@ -1564,10 +1564,12 @@ CLI 内置阈值和分组策略通过 `requirements.factor_bindings.signal` 指�
 允许写入 `cgroup.procs`，加 `--worker-cgroup /sys/fs/cgroup/<group>`，让验收控制器
 和 RabbitMQ、CouchDB、Data I/O 留在 Worker 组外。启动器在导入 Celery 前加入该组，
 其 prefork 子进程和行情暂存子程序继承同一资源限制。完整阈值诊断可设置
-`--family-mode threshold-quantile --diagnostic-only --minimum-bars 1154130
+`--family-mode threshold-quantile --diagnostic-only --minimum-bars 1151700
 --minimum-orders 148278`，并分别使用 `--factor-mode incremental` 和
 `--factor-mode precomputed`。回执记录实际规模和预设下限。该入口从 RunSpec
-规划并由 Worker 准备行情。
+规划并由 Worker 准备行情。此窗口的 1,151,700 根 Bar 不含 18 个到期合约各
+135 根最后交易时段结束后的源数据，订单门槛仍为 148,278。验收会检查
+成交时间不超过该合约冻结的最后交易时段。
 验证完成或运行失败后，验收入口删除本次创建的独立 CouchDB 数据库。
 本机验收目录保留 Job 记录、所读报表清单和验证回执。
 先完成一种因子模式，再给另一种模式传入
