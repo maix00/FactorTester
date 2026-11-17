@@ -14,6 +14,7 @@ from typing import Any, Callable, Mapping
 from server.jobs.artifacts import artifact_root
 from server.jobs.models import JobRecord
 from server.jobs.report_outputs import output_requests_for_analysis
+from server.jobs.report_outputs.factor_evaluation_definitions import expand_saved_factor_series
 
 from .artifact_events import CancellationFlag, DispatchEventSink
 from .artifact_sink import _WorkerSink
@@ -61,6 +62,10 @@ class ProcessRunnerExecutor:
         requested = [] if supplemental else output_requests_for_analysis(
             run_spec.get("output_requests", payload.get("output_requests")) or (), record.kind,
         )
+        if record.kind in {"factor_evaluation", "ic"}:
+            # Adapt saved requests after dispatch identity validation. The
+            # frozen RunSpec and its original viewer declaration remain intact.
+            requested = expand_saved_factor_series(requested)
         payload["output_requests"] = requested
         receiver = DispatchEventSink(context)
         sink = _WorkerSink(

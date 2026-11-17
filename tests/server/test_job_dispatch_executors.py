@@ -145,3 +145,42 @@ def test_ic_worker_publishes_only_frozen_report_requests(tmp_path, monkeypatch):
             assert path.stat().st_size == item["size_bytes"]
             with path.open("rb") as stream:
                 assert hashlib.file_digest(stream, "sha256").hexdigest() == item["content_hash"]
+
+
+def test_saved_grouped_factor_output_uses_explicit_generators(tmp_path, monkeypatch):
+    from server.jobs.assurance import canonical_hash
+    from server.jobs.dispatch.outbox import DispatchOutbox
+    from server.jobs.dispatch.worker import DispatchWorker
+    from server.jobs.repository.sqlite import JobRepository
+    from server.jobs.report_outputs import output_declarations
+
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    repository = JobRepository(tmp_path / "jobs.db")
+    spec = {"output_requests": ["factor_series"]}
+    job = repository.create(JobRecord(
+        job_id="saved-factor-series", run_id="run", kind="ic", owner="alice", workspace_id="ws",
+        owner_issuer="https://identity.invalid/realms/test", owner_subject="alice-subject",
+        status=JobStatus.SUBMITTED, deployment_id="local", service_port=8001,
+        run_spec_hash=canonical_hash(spec), job_spec={"run_spec": spec},
+        runner_path=RESEARCH_PROCESS_RUNNER_PATHS["ic"],
+    ))
+    repository.transition(job.job_id, JobStatus.PLANNING)
+    repository.transition(job.job_id, JobStatus.QUEUED)
+    message = DispatchOutbox(repository.db_path).get((job.job_id, job.attempt)).message
+
+    def runner(payload, sink, cancel):
+        assert payload["output_requests"] == [
+            "factor_series_values", "factor_series_overview", "factor_series_summary",
+        ]
+        assert payload["run_spec"] == spec
+        sink.emit_result({"factor_series": {"series": [
+            {"product": "T.CFE", "dates": [1, 2], "values": [0.5, 1.0]},
+        ]}})
+
+    result = DispatchWorker(repository).execute(message, ProcessRunnerExecutor({"ic": runner}))
+    terminal = repository.require(job.job_id)
+    assert result["status"] == "succeeded", terminal.error
+    assert terminal.job_spec["run_spec"] == spec
+    assert output_declarations(spec["output_requests"])[0]["canonical_artifact"] == "factor_series_data"
+    names = {row["name"] for row in repository.list_artifacts(job_id=job.job_id, owner=job.owner)}
+    assert {"factor_series_data", "factor_series_overview_full", "factor_series_summary_data"} <= names

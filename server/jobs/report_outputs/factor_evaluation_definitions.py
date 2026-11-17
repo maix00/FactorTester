@@ -65,13 +65,11 @@ for definition in FACTOR_EVALUATION_OUTPUT_DEFINITIONS.values():
         before_run=True, after_run=False, requires=[],
     )
 
-FACTOR_SERIES_OUTPUTS = frozenset(
-    FACTOR_EVALUATION_OUTPUT_DEFINITIONS.keys() | HISTORICAL_FACTOR_OUTPUTS.keys(),
-)
+FACTOR_SERIES_OUTPUTS = frozenset(FACTOR_EVALUATION_OUTPUT_DEFINITIONS)
 
 
 def expand_saved_factor_series(requests):
-    """Expand the old grouped choice when reopening a saved configuration."""
+    """Map a stored grouped choice to the independently registered outputs."""
     return list(dict.fromkeys(
         choice
         for name in requests

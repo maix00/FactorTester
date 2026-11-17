@@ -75,8 +75,7 @@ def build_report_artifacts(
             payload = result
         if not isinstance(payload, dict) or not isinstance(payload.get("series"), list):
             payload = {"schema_version": 1, "factors": [], "series": []}
-        legacy = "factor_series" in series_requests
-        if legacy or "factor_series_values" in series_requests:
+        if "factor_series_values" in series_requests:
             receipt = _factor_series_receipt(payload, "factor_series")
             output.extend([
                 GeneratedReport(
@@ -88,13 +87,10 @@ def build_report_artifacts(
                     "application/json", receipt,
                 ),
             ])
-        if legacy or "factor_series_summary" in series_requests:
-            rows = _series_summary_rows(payload)
-            if rows or not legacy:
-                output.extend(table_reports("factor_series_summary", rows))
-        if legacy or "factor_series_overview" in series_requests:
-            kind = "factor_series" if legacy else "factor_series_overview"
-            receipt = _factor_series_receipt(payload, kind)
+        if "factor_series_summary" in series_requests:
+            output.extend(table_reports("factor_series_summary", _series_summary_rows(payload)))
+        if "factor_series_overview" in series_requests:
+            receipt = _factor_series_receipt(payload, "factor_series_overview")
             for window in overview_windows(payload):
                 panel = render_overview_png(payload, window=window)
                 if panel:

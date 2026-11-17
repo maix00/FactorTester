@@ -10,11 +10,11 @@ from __future__ import annotations
 from server.jobs.report_outputs.builders import build_report_artifacts
 
 
-def test_factor_series_request_returns_a_list():
+def test_explicit_factor_series_requests_return_a_list():
     result = {"factor_series": {"schema_version": 1, "factors": [], "series": [
         {"product": "T.CFE", "dates": [1, 2], "values": [0.5, 1.0]},
     ]}}
-    reports = build_report_artifacts(result, requested=["factor_series"])
+    reports = build_report_artifacts(result, requested=["factor_series_values", "factor_series_overview"])
     assert isinstance(reports, list)
     names = {report.name for report in reports}
     assert "factor_series_data" in names
