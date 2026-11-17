@@ -1461,6 +1461,50 @@ def test_real_consumers_cannot_trade_outside_their_frozen_product_scope(tmp_path
     }
 
 
+@pytest.mark.parametrize("mode", ["incremental", "precomputed"])
+def test_native_target_preparation_failure_keeps_the_signal_batch_out_of_execution(tmp_path, monkeypatch, mode):
+    from server.services.nautilus_bridge.replay import strategy as bridge
+
+    require_nautilus()
+    for product in ("T", "TL"):
+        (tmp_path / product).mkdir()
+    inputs = {
+        "T": stage_real_contract_catalog(tmp_path / "T", code="T", month="2403"),
+        "TL": stage_real_contract_catalog(tmp_path / "TL", code="TL", month="2406"),
+    }
+    strategies = [
+        {"strategy_id": "Ready-0", "family": ThresholdState(1, 0), "products": ["T"]},
+        {
+            "strategy_id": "NotReady-1", "products": ["TL"],
+            "family": CrossSectionalGroup(
+                2, 2, allocation_policy="inverse_volatility",
+                volatility_lookback=2, volatility_warmup="error",
+            ),
+        },
+    ]
+    for spec in strategies:
+        spec["factor_bindings"] = {"signal": CLOSE_RAW}
+        spec["factor_refs"] = {"signal": "factor:v2:" + "a" * 43}
+    replay = bridge.replay_catalog_batches
+    submitted = []
+
+    def observe_order_cache(engine, *args, **kwargs):
+        try:
+            return replay(engine, *args, **kwargs)
+        finally:
+            submitted.append(len(engine.cache.orders()))
+
+    monkeypatch.setattr(bridge, "replay_catalog_batches", observe_order_cache)
+    with pytest.raises(RuntimeError, match="insufficient trailing volatility"):
+        bridge.run_strategy_families_replay(
+            inputs=inputs, strategies=strategies, output_dir=tmp_path / "unused",
+            execution_plan=_sizing_execution_plan(
+                10_000_000, ("Ready-0", "NotReady-1"), factor_mode=mode,
+            ),
+        )
+    assert submitted == [0]
+
+
 def test_conflicting_frozen_factor_ref_rejected_before_loading_inputs(monkeypatch,tmp_path):
     from server.services.nautilus_bridge.replay import strategy as module
     import pytest
