@@ -21,6 +21,7 @@ use pyo3::{exceptions::PyRuntimeError, prelude::*, types::PyModule};
 mod account_report;
 mod position_report;
 mod turnover_report;
+mod resting_orders;
 mod shared_input;
 
 #[cfg(feature = "mimalloc")]
@@ -366,6 +367,7 @@ fn _libnautilus(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<position_report::PositionReport>()?;
     module.add_function(wrap_pyfunction!(position_report::position_report, module)?)?;
     module.add_function(wrap_pyfunction!(turnover_report::backtest_turnover_report, module)?)?;
+    module.add_function(wrap_pyfunction!(resting_orders::write_backtest_resting_prices, module)?)?;
     module.add_function(wrap_pyfunction!(_shutdown_nautilus_runtime, module)?)?;
     let shutdown_callable = module.getattr("_shutdown_nautilus_runtime")?;
     let atexit = PyModule::import(py, "atexit")?;

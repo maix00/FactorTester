@@ -5002,6 +5002,8 @@ name = "traderesearch-nautilus-runtime"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "csv",
+ "flate2",
  "mimalloc",
  "nautilus-analysis",
  "nautilus-backtest",

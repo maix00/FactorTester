@@ -2,9 +2,12 @@
 
 MARKET_BARS = "backtest_market_bars"
 MARKET_BARS_MANIFEST = "market_bars_manifest.json"
+RESTING_PRICES = "backtest_resting_prices"
+RESTING_PRICES_FILE = "resting_prices.csv.gz"
 
 NATIVE_REPORT_FILES = {
     MARKET_BARS: ("回放行情", "Replay market bars", MARKET_BARS_MANIFEST),
+    RESTING_PRICES: ("挂单价格", "Resting order prices", RESTING_PRICES_FILE),
     "backtest_report": ("回测报告", "Backtest report", "tearsheet.html"),
     "backtest_orders": ("订单账本", "Order ledger", "orders.csv"),
     "backtest_fills": ("成交账本", "Fill ledger", "fills.csv"),

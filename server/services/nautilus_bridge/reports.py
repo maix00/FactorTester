@@ -13,7 +13,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from server.jobs.report_outputs.native_backtest import MARKET_BARS, NATIVE_REPORT_FILES
+from server.jobs.report_outputs.native_backtest import MARKET_BARS, NATIVE_REPORT_FILES, RESTING_PRICES, RESTING_PRICES_FILE
 
 from .account_ledger import write_account_ledger
 from .order_ledgers import write_order_ledgers
@@ -119,6 +119,12 @@ def export_backtest_reports(
             files.extend(write_market_bars_report(
                 staging, market_catalogs, market_inputs_sha256=market_inputs_sha256, max_bytes=max_artifact_bytes,
             ))
+        if RESTING_PRICES in selected:
+            from nautilus_trader._libnautilus import write_backtest_resting_prices
+
+            price_lines = staging / RESTING_PRICES_FILE
+            write_backtest_resting_prices(engine, str(price_lines), max_artifact_bytes)
+            files.append(price_lines)
         return_segments = None
         if "backtest_report" in selected:
             from nautilus_trader.analysis import create_tearsheet

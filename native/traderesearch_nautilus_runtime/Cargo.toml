@@ -48,6 +48,8 @@ nautilus-factor-bridge = { path = "../../vendor/py-alpha-lib/adapters/nautilus",
 pyo3 = { version = "0.30.1", features = ["macros"] }
 serde_json = "1"
 anyhow = "1"
+csv = "1"
+flate2 = "1"
 traderesearch-data-io = { path = "../../traderesearch_data/rust" }
 nautilus-persistence = { path = "../../vendor/nautilus_trader/crates/persistence", features = ["python"] }
 nautilus-portfolio = { path = "../../vendor/nautilus_trader/crates/portfolio", features = ["python"] }
