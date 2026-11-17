@@ -53,6 +53,7 @@ def test_source_counters_follow_native_config_order_with_two_settlements():
     rows = [(Path('/unused'),None,{'bar_type':f'{code}2403.CFFEX-1-MINUTE-LAST-EXTERNAL',
         'selected_count':8,'first_available_ns':1,'last_available_ns':8,
         'contract_uid': f'CFFEX|F|{code}|2403',
+        'settlement_input':{'source_sha256':'a' * 64, 'rule_set_ref':'fixture:rules'},
         'settlement_records':[{
             'event_ns':9, 'contract_uid': f'CFFEX|F|{code}|2403',
             'trading_day':'2024-01-02', 'settlement_price':'103',

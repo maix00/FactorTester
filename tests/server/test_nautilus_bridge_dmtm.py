@@ -8,11 +8,30 @@ import pytest
 
 from server.services.nautilus_bridge.replay.catalog_replay import ReplayInput
 from server.services.nautilus_bridge.catalog import stage_contract_daily_catalog
-from server.services.nautilus_bridge.market_data import FuturesContractSpec
+from server.services.nautilus_bridge.market_data import DailySettlementRule, FuturesContractSpec
+from server.services.nautilus_bridge.settlement_input import SettlementCatalogInput
 from tests.nautilus_source_fixture import resolved_contract_minute_source
 from tests.nautilus_catalog_fixture import real_settlement_catalog_input
 from tests.nautilus_catalog_probe import run_small_catalog_replay
 from tests.nautilus_runtime import require_nautilus
+
+
+def _session(day):
+    return datetime.combine(day, time(9, 30)), datetime.combine(day, time(15))
+
+
+def _official_settlements(source, days):
+    rule = DailySettlementRule(
+        True, "settlement_price", time(15), "Asia/Shanghai", "exchange_calendar",
+        "fixture:session-close", "fixture:rules-v1",
+    )
+    with source.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    return SettlementCatalogInput(
+        source_path=source, source_sha256=digest, rule_set_ref=rule.rule_set_ref,
+        product_codes=frozenset({"T"}), trading_days=frozenset(days),
+        rule_for_day=lambda uid, day: rule, session_for_day=lambda uid, day: _session(day),
+    )
 
 
 @pytest.mark.parametrize("settlement_enabled", [False, True])
@@ -43,9 +62,10 @@ def test_daily_settlement_events_require_explicit_instrument_policy(
         source, target, contract_uid="CFFEX|F|T|2403",
         instrument_spec=spec, start_ns=0, end_ns=2_000_000_000_000_000_000,
         product_codes={"T"},
-        session_for_day=lambda day: (
-            datetime.combine(day, time(9, 30)),
-            datetime.combine(day, time(15, 0)),
+        session_for_day=_session,
+        settlement_input=(
+            _official_settlements(source, (date(2024, 1, 2), date(2024, 1, 3)))
+            if settlement_enabled else None
         ),
         batch_bars=1, bundle_id="Local", bundle_version="1",
         bundle_fingerprint="sha256:" + "c" * 64,
@@ -71,6 +91,12 @@ def test_daily_settlement_events_require_explicit_instrument_policy(
     assert receipt.input_bars == 2
     assert receipt.native_settlements == (2 if settlement_enabled else 0)
     assert receipt.native_iterations == 2 + (2 if settlement_enabled else 0)
+    if not settlement_enabled:
+        with pytest.raises(ValueError, match="no frozen official settlement input"):
+            run_small_catalog_replay(
+                (ReplayInput(target, "CFFEX|F|T|2403"),), tmp_path / "invalid",
+                max_input_bars=2, daily_settlement_instrument_ids=("T2403.CFFEX",),
+            )
 
 
 def test_daily_settlement_posts_pnl_and_revalues_margin_on_open_position(tmp_path):
@@ -103,10 +129,8 @@ def test_daily_settlement_posts_pnl_and_revalues_margin_on_open_position(tmp_pat
         source, target, contract_uid="CFFEX|F|T|2403",
         instrument_spec=spec, start_ns=0, end_ns=2_000_000_000_000_000_000,
         product_codes={"T"},
-        session_for_day=lambda day: (
-            datetime.combine(day, time(9, 30)),
-            datetime.combine(day, time(15, 0)),
-        ),
+        session_for_day=_session,
+        settlement_input=_official_settlements(source, (row["TRADING_DAY"] for row in rows)),
         batch_bars=1,
     )
     output = tmp_path / "out"
@@ -175,10 +199,8 @@ def test_live_source_change_between_runs_is_not_rejected(tmp_path):
             source, target, contract_uid="CFFEX|F|T|2403",
             instrument_spec=spec, start_ns=0, end_ns=2_000_000_000_000_000_000,
             product_codes={"T"},
-            session_for_day=lambda day: (
-                datetime.combine(day, time(9, 30)),
-                datetime.combine(day, time(15, 0)),
-            ),
+            session_for_day=_session,
+            settlement_input=_official_settlements(source, (row["TRADING_DAY"] for row in rows)),
             batch_bars=1, bundle_id="Local", bundle_version="1",
             bundle_fingerprint=fingerprint,
             member_id="LocalCNFuturesContractDAY1",

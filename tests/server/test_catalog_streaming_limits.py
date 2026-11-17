@@ -72,6 +72,7 @@ def test_replay_budget_counts_only_enabled_native_streams(monkeypatch, transport
     catalog = Catalog()
     folder, _, receipt, _ = opened(catalog)
     receipt["contract_uid"] = "TEST|F|A|2403"
+    receipt["settlement_input"] = {"source_sha256": "a" * 64, "rule_set_ref": "fixture:rules"}
     receipt["settlement_records"] = [{
         "contract_uid": "TEST|F|A|2403", "trading_day": "2024-01-02",
         "settlement_price": "103", "event_ns": catalog.bars[2].ts_init,

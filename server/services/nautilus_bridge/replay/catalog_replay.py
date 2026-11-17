@@ -11,7 +11,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from server.services.nautilus_bridge.catalog import validate_catalog_settlement_records
+from server.services.nautilus_bridge.catalog import (
+    catalog_settlement_stream_manifest,
+    validate_catalog_settlement_records,
+)
 from server.services.nautilus_bridge.catalog_identity import verify_catalog_receipt_identity
 from server.services.nautilus_bridge.version import NAUTILUS_VERSION
 from traderesearch_data.nautilus import CatalogMemberRef, SignalCatalogRef
@@ -225,8 +228,8 @@ def replay_catalog_batches(engine, opened, *, max_input_bars: int, batch_minutes
         if instrument_id not in settlement_instruments:
             continue
         records = validate_catalog_settlement_records(receipt)
-        if not records:
-            continue
+        if not catalog_settlement_stream_manifest(receipt, records):
+            raise ValueError(f"{instrument_id} has no frozen official settlement input")
         if instrument_id in scheduled_settlements:
             raise ValueError(f"multiple settlement streams for {instrument_id}")
         scheduled_settlements.add(instrument_id)

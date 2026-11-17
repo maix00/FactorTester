@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import resource
+import re
 import shutil
 import sys
 import tempfile
@@ -22,7 +23,6 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from server.services.nautilus_bridge.market_data import (
-    DailySettlementRecord,
     FuturesContractSpec,
     MarketBar,
     iter_daily_bars,
@@ -250,15 +250,12 @@ def _stage_contract_catalog(
             _assert_readback(catalog, bar_type, batch)
             batch.clear()
 
-        def append_settlement(record: DailySettlementRecord) -> None:
-            settlement_events.append(to_nautilus_daily_settlement(
-                record, instrument=instrument, instrument_spec=instrument_spec,
-            ))
+        def record_settlement(day: date, timestamp_ns: int, price: Decimal) -> None:
             settlement_records.append({
-                "contract_uid": record.contract_uid,
-                "trading_day": record.trading_day.isoformat(),
-                "event_ns": record.timestamp_ns,
-                "settlement_price": str(record.settlement_price),
+                "contract_uid": contract_uid,
+                "trading_day": day.isoformat(),
+                "event_ns": timestamp_ns,
+                "settlement_price": str(price),
             })
 
         for bar in bars:
@@ -274,16 +271,7 @@ def _stage_contract_catalog(
             selected_hash.update(_bar_digest_line(bar))
             selected_clock.update(int(bar.clock.interval_end_ns).to_bytes(8, 'big', signed=True))
             if settlement_input is None and bar.settlement_price is not None:
-                append_settlement(DailySettlementRecord(
-                    contract_uid=bar.contract_uid,
-                    instrument_id=str(instrument.id),
-                    trading_day=bar.trading_day,
-                    settlement_price=bar.settlement_price,
-                    timestamp_ns=bar.clock.interval_end_ns,
-                    rule_set_ref=instrument_spec.provenance,
-                    source_path=str(source),
-                    row_number=bar.row_number,
-                ))
+                record_settlement(bar.trading_day, bar.clock.interval_end_ns, bar.settlement_price)
             session_summary.add(bar.trading_day, bar.clock.interval_open_ns,
                                 bar.clock.interval_end_ns)
             if last is not None and last.trading_day != bar.trading_day:
@@ -306,7 +294,10 @@ def _stage_contract_catalog(
                 contract_uid=contract_uid, instrument_id=str(instrument.id),
                 start_ns=start_ns, end_ns=end_ns,
             ):
-                append_settlement(record)
+                settlement_events.append(to_nautilus_daily_settlement(
+                    record, instrument=instrument, instrument_spec=instrument_spec,
+                ))
+                record_settlement(record.trading_day, record.timestamp_ns, record.settlement_price)
         if settlement_events:
             catalog.write_instrument_closes(settlement_events)
         final_stat = source.stat()
@@ -424,12 +415,17 @@ def same_physical_catalog(first: dict, second: dict) -> bool:
 def catalog_settlement_stream_manifest(receipt: dict, records: tuple) -> dict[str, object]:
     """Project only the source and calendar identities needed by the worker."""
     source = receipt.get("settlement_input")
-    if not isinstance(source, dict):
+    if not isinstance(source, dict) or not records:
+        return {}
+    source_sha = source.get("source_sha256")
+    rule_ref = source.get("rule_set_ref")
+    if (not isinstance(source_sha, str) or re.fullmatch(r"[0-9a-f]{64}", source_sha) is None
+            or not isinstance(rule_ref, str) or not rule_ref.strip()):
         return {}
     return {
         "contract_uid": receipt.get("contract_uid"),
-        "source_sha256": source.get("source_sha256"),
-        "rule_set_ref": source.get("rule_set_ref"),
+        "source_sha256": source_sha,
+        "rule_set_ref": rule_ref,
         "trading_days": [row["trading_day"] for row in records],
     }
 
