@@ -81,7 +81,8 @@ html[data-tr-theme="dark"] {
 .tr-toolbar-meta { color: var(--muted); font-size: 11px; }
 .tr-toolbar-button { border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; }
 .tr-toolbar-button:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--accent); }
-.tr-workspace { flex: 1; min-height: 0; overflow: hidden; padding: 0; background: var(--bg); }
+/* Individual panes scroll. Focus must not scroll the enclosing workspace. */
+.tr-workspace { flex: 1; min-height: 0; overflow: clip; padding: 0; background: var(--bg); }
 .tr-page-surface { padding: 20px var(--page-inline-padding, 28px); color: var(--text); background: var(--panel); min-height: 100%; box-sizing: border-box; }
 .tr-page-header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .tr-page-header h1 { font-size: 16px; margin: 0; color: var(--text); font-weight: 650; }

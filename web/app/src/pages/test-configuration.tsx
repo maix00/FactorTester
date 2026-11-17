@@ -391,7 +391,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
           {groups.map(([id, field]) => <button type="button" key={id} className={groupID === id ? "is-selected" : ""}
           onClick={() => navigate(view.page === "json" ? { page: "json", path: field.path.slice(0, -1) } : { page: "settings", id })}><span className="tr-config-nav-item-label">{settingsSection(field.group) === "data" ? <CalendarOutlined /> : settingsSection(field.group) === "funds" ? <DatabaseOutlined /> : <BarChartOutlined />}<span>{groupLabel(field)}</span></span><span className="tr-config-chevron">›</span></button>)}</div>
       </aside>
-      <main className="tr-config-content" hidden={mobile && !detail}>
+      <div className="tr-config-content" hidden={mobile && !detail}>
         {(view.page !== "outputs" || parsed.error) && (!mobile || detail) ? <div className="tr-config-panel-heading"><h2>{panelTitle}</h2></div> : null}
         {view.page === "json" ? <CodeView text={planDraft!.text} schema={documentSchema!} path={view.path?["run_spec","configuration",...view.path]:undefined} onChange={text=>setPlanDraft(current=>current?{...current,text,source:"json"}:current)} applyExternal={planDraft!.source !== "json"} /> :
           parsed.error ? <Alert type="error" showIcon message={t("configuration.invalidJSON")} action={<Button onClick={() => navigate({ page: "json" })}>{t("configuration.json")}</Button>} /> :
@@ -414,9 +414,9 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
           <div className="tr-config-setting-catalog"><Input.Search aria-label={t("configuration.search")} placeholder={t("configuration.search")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} allowClear />
             <div className="tr-config-choice-list">{runtimeCatalog.slice((page - 1) * 12, page * 12).map((field) => <button type="button" key={field.path.join(".")} onClick={() => openField(field)}><span>{field.title}</span><span className="tr-config-chevron">{readPath(parsed.value, field.path) === undefined ? "＋" : "›"}</span></button>)}</div>
             <Pagination simple size="small" current={page} total={runtimeCatalog.length} pageSize={12} onChange={setPage} hideOnSinglePage /></div>}
-        {validationErrors.length ? <div className="tr-config-validation" role="status"><strong>{t("configuration.validation", { count: validationErrors.length })}</strong>
-          <ul>{validationErrors.map((item, index) => <li key={index}>{item.stack || item.message}</li>)}</ul></div> : null}
-      </main>
+        {validationErrors.length ? <details className="tr-config-validation tr-config-validation-details"><summary>{t("configuration.validation", { count: validationErrors.length })}</summary>
+          <ul>{validationErrors.map((item, index) => <li key={index}>{item.stack || item.message}</li>)}</ul></details> : null}
+      </div>
     </div>}
     {mobile && draft && tab === "configuration" ? <footer className="tr-config-mobile-actions">{["strategy", "field", "outputs", "venues", "json"].includes(view.page) ? saveAction : actions}</footer> : null}
     <Modal open={discard !== null} title={t("configuration.discardTitle")} onCancel={() => setDiscard(null)}

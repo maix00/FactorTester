@@ -1,6 +1,6 @@
 import React, {useLayoutEffect, useRef, useState} from "react";
-import {Alert, Button, Checkbox, Empty, Form, Input, Modal, Select, Space, Spin, Tag} from "antd";
-import {ArrowLeftOutlined, DatabaseOutlined, DownloadOutlined, EditOutlined, PlusOutlined, ReloadOutlined} from "@ant-design/icons";
+import {Alert, Button, Checkbox, Dropdown, Empty, Form, Input, Modal, Select, Space, Spin, Tag} from "antd";
+import {ArrowLeftOutlined, DatabaseOutlined, DownloadOutlined, EllipsisOutlined, PlusOutlined, ReloadOutlined} from "@ant-design/icons";
 import {useTranslation} from "react-i18next";
 import {hasDataSourceBridge, sourceCredentialPayload, type BrokerMode, type SourceConnection} from "../data-source-bridge.ts";
 import {useDataSources} from "./use-data-sources.ts";
@@ -14,6 +14,7 @@ export function DataSourceSettings(): React.ReactElement {
   const [busy, setBusy] = useState("");
   const [form] = Form.useForm();
   const editorHeading = useRef<HTMLHeadingElement>(null);
+  const sourceActions = useRef(new Map<string, HTMLButtonElement>());
   const editorTrigger = useRef<HTMLElement | null>(null);
   const editing = editor !== false;
   useLayoutEffect(() => {
@@ -35,14 +36,14 @@ export function DataSourceSettings(): React.ReactElement {
     form.resetFields(["adapter_credentials"]);
     form.setFieldsValue({name: choice?.name, modes: [choice?.account_modes?.[0] ?? "paper"]});
   };
-  const open = (source: SourceConnection | null) => {
+  const open = (source: SourceConnection | null, trigger?: HTMLElement | null) => {
     form.resetFields();
     const id = source?.provider ?? presets[0]?.id;
     if (!id) return;
     form.setFieldValue("provider", id);
     select(id);
     if (source) form.setFieldsValue({name: source.name, modes: source.accounts.map(account => account.mode)});
-    editorTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    editorTrigger.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setEditor(source);
   };
   const closeEditor = () => {
@@ -89,13 +90,23 @@ export function DataSourceSettings(): React.ReactElement {
                 {presetNames.get(source.provider) !== source.name ?
                   <small>{presetNames.get(source.provider) ?? source.provider}</small> : null}
               </div></div>
-              <Space size={4} wrap className="tr-data-source-actions">
-              <Button type="text" icon={<EditOutlined />} disabled={!!busy} onClick={() => open(source)}>{t("dataSources.edit")}</Button>
-              <Button type="text" danger disabled={!!busy} onClick={() => Modal.confirm({
-                title: t("dataSources.removeTitle"), okText: t("dataSources.remove"),
-                cancelText: t("dataSources.cancel"), okButtonProps: {danger: true}, onOk: () => perform("remove", {id: source.id}),
-              })}>{t("dataSources.remove")}</Button>
-            </Space></header>
+              <Dropdown trigger={["click"]} disabled={!!busy} menu={{items: [
+                {key: "edit", label: t("dataSources.edit")},
+                {key: "remove", label: t("dataSources.remove"), danger: true},
+              ], onClick: ({key}) => {
+                if (key === "edit") open(source, sourceActions.current.get(source.id));
+                else Modal.confirm({
+                  title: t("dataSources.removeTitle"), okText: t("dataSources.remove"),
+                  cancelText: t("dataSources.cancel"), okButtonProps: {danger: true},
+                  onOk: () => perform("remove", {id: source.id}),
+                });
+              }}}>
+                <Button ref={element => {
+                  if (element instanceof HTMLButtonElement) sourceActions.current.set(source.id, element);
+                  else sourceActions.current.delete(source.id);
+                }} type="text" icon={<EllipsisOutlined />} aria-label={`${source.name} · ${t("jobs.action")}`} />
+              </Dropdown>
+            </header>
             <SettingsFields items={source.accounts.map(account => ({
               key: account.id, label: t(`dataSources.${account.mode}`), value: account,
               render: () => <Space size={8} wrap>
@@ -115,12 +126,12 @@ export function DataSourceSettings(): React.ReactElement {
       </header>
       {editing ? error : null}
       <Form form={form} size="middle" layout="vertical" onFinish={save} autoComplete="off" preserve={false}>
-        <Form.Item name="provider" label={t("dataSources.type")} rules={[{required: true}]}>
+        <div className="tr-source-editor-basics"><Form.Item name="provider" label={t("dataSources.type")} rules={[{required: true}]}>
           <Select disabled={Boolean(editor)} options={presets.map(item => ({value: item.id, label: item.name}))} onChange={select}/>
         </Form.Item>
-        <Form.Item name="name" label={t("dataSources.name")} rules={[{required: true, max: 64}]}><Input/></Form.Item>
+        <Form.Item name="name" label={t("dataSources.name")} rules={[{required: true, max: 64}]}><Input/></Form.Item></div>
         <Form.Item name="modes" label={t("dataSources.accounts")} rules={[{required: true}]}>
-          <Checkbox.Group options={(preset?.account_modes ?? ["paper", "live"]).map(value => ({
+          <Checkbox.Group className="tr-source-modes" options={(preset?.account_modes ?? ["paper", "live"]).map(value => ({
             value, label: t(`dataSources.${value}`),
           }))}/>
         </Form.Item>

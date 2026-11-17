@@ -12,7 +12,8 @@
   border-color: var(--line);
 }
 
-.tr-broker-accounts > .ant-card-head .ant-card-head-title h2 {
+.tr-broker-accounts > .ant-card-head .ant-card-head-title h2,
+.tr-paper-order-panel h2 {
   margin: 0;
   color: var(--text);
   font-size: 16px;
@@ -91,19 +92,21 @@
   min-inline-size: 0;
 }
 
-.tr-paper-order-panel h2 {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--text);
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 1.4;
+.tr-paper-order-header {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block-end: 10px;
+  border-block-end: 1px solid var(--line);
 }
 
 .tr-paper-order-lookup {
-  flex: 0 1 26rem;
+  flex: 1 1 26rem;
+  max-inline-size: 32rem;
   min-inline-size: min(100%, 16rem);
-  max-inline-size: 100%;
 }
 
 .tr-paper-order-panel > .ant-alert {

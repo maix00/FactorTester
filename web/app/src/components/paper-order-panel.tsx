@@ -1,5 +1,6 @@
 import React, {useState} from "react";
 import {Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space} from "antd";
+import {PlusOutlined, SearchOutlined} from "@ant-design/icons";
 import {useTranslation} from "react-i18next";
 
 type OrderValues = {instrument: string; side: "BUY" | "SELL"; quantity: number; limit_price: string};
@@ -39,7 +40,7 @@ export function PaperOrderPanel({
   };
   const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
   return <section className="tr-paper-order-panel" aria-label={t("dataSources.paperOrders")}>
-    <h2>{t("dataSources.paperOrders")}</h2>
+    <header className="tr-paper-order-header"><h2>{t("dataSources.paperOrders")}</h2>
     <Space wrap>
       <Select aria-label={t("dataSources.paper")} value={account.id} disabled={busy || active}
         options={accounts.map(item => ({value: item.id, label: item.label}))} onChange={value => {
@@ -48,7 +49,7 @@ export function PaperOrderPanel({
           setFilled("");
           setReceipt("");
         }}/>
-      <Button type="primary" disabled={busy || !globalThis.crypto?.getRandomValues} onClick={() => {
+      <Button icon={<PlusOutlined aria-hidden="true"/>} disabled={busy || !globalThis.crypto?.getRandomValues} onClick={() => {
         const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
         bytes[6] = (bytes[6] & 15) | 64;
         bytes[8] = (bytes[8] & 63) | 128;
@@ -59,7 +60,7 @@ export function PaperOrderPanel({
         form.resetFields();
         setActive(true);
       }}>{t("dataSources.paperOrder")}</Button>
-    </Space>
+    </Space></header>
     <Space.Compact className="tr-paper-order-lookup">
       <Input aria-label={t("dataSources.paperReceipt")} placeholder={t("dataSources.paperReceipt")}
         value={receipt} disabled={busy || active} onChange={event => {
@@ -67,7 +68,7 @@ export function PaperOrderPanel({
           setStatus("");
           setFilled("");
         }}/>
-      <Button loading={busy && !active} disabled={!uuid.test(receipt) || active}
+      <Button icon={<SearchOutlined aria-hidden="true"/>} loading={busy && !active} disabled={!uuid.test(receipt) || active}
         onClick={() => void invoke("paper_order")}>{t("dataSources.paperRead")}</Button>
     </Space.Compact>
     {account.canCancel && ["submitted", "partially_filled", "uncertain"].includes(status) ?

@@ -13,15 +13,15 @@
 .tr-config-sidebar { padding: 23px 14px; border-right: 1px solid var(--tr-config-line); background: var(--sidebar); overflow: auto; min-width: 0; }
 .tr-config-sidebar[hidden], .tr-config-content[hidden] { display: none; }
 .tr-config-nav-heading { display: flex; align-items: center; justify-content: space-between; padding: 0 9px; margin-bottom: 10px; }
-.tr-config-nav-heading > button:first-child { border: 0; background: none; padding: 0; font-size: 13px; font-weight: 650; color: #344158; cursor: pointer; }
+.tr-config-nav-heading > button:first-child { border: 0; background: none; padding: 0; font-size: 13px; font-weight: 650; color: var(--text); cursor: pointer; }
 .tr-config-nav-heading > .ant-btn { color: #1677ff; }
 .tr-config-settings-heading { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--tr-config-line); }
 .tr-config-sidebar > .ant-input-search { margin: 0 0 12px; }
 .tr-config-nav-list { display: flex; flex-direction: column; gap: 2px; }
-.tr-config-nav-list > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; border-radius: 8px; padding: 9px 12px; min-height: 40px; color: #43516a; background: none; cursor: pointer; text-align: left; font-size: 13px; }
+.tr-config-nav-list > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; border-radius: 8px; padding: 9px 12px; min-height: 40px; color: var(--text); background: none; cursor: pointer; text-align: left; font-size: 13px; }
 .tr-config-nav-list > button > span:first-child { overflow: hidden; text-overflow: ellipsis; }
-.tr-config-nav-list > button:hover { background: #f0f3f8; }
-.tr-config-nav-list > button.is-selected { color: #1264d9; background: #eaf2ff; font-weight: 600; }
+.tr-config-nav-list > button:hover { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.tr-config-nav-list > button.is-selected { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 600; }
 .tr-config-chevron { color: #9aa4b3; flex: none; }
 .tr-config-content { padding: 26px 32px 40px; min-width: 0; overflow: auto; }
 .tr-config-panel-heading { display: flex; align-items: center; margin-bottom: 18px; }
@@ -70,6 +70,16 @@
 .tr-config-monaco { height: max(500px, calc(100dvh - 220px)); border: 1px solid var(--tr-config-line); border-radius: 5px; overflow: hidden; }
 .tr-config-code textarea { box-sizing: border-box; width: 100%; min-height: 65dvh; border: 1px solid var(--tr-config-line); padding: 14px; border-radius: 5px; font-family: ui-monospace, monospace; font-size: 13px; line-height: 1.6; }
 .tr-config-validation { margin-top: 16px; color: #b42318; font-size: 13px; }
+.tr-config-validation-details {
+  max-inline-size: 48rem;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, var(--line));
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 5%, var(--panel));
+  overflow-wrap: anywhere;
+}
+.tr-config-validation-details > summary { cursor: pointer; font-weight: 550; line-height: 1.5; }
+html[data-tr-theme="dark"] .tr-config-validation { color: #ff9c91; }
 .tr-config-validation ul { padding-left: 20px; max-height: 160px; overflow: auto; }
 .tr-config-preview { max-height: 75dvh; overflow: auto; white-space: pre; font-size: 12px; line-height: 1.7; }
 .tr-config-loading { padding: 16px 24px; }

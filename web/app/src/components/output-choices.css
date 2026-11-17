@@ -1,6 +1,6 @@
 .tr-output-choices {
   inline-size: 100%;
-  max-inline-size: 52rem;
+  max-inline-size: 48rem;
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -19,7 +19,7 @@
 .tr-output-heading h2 {
   margin: 0;
   color: var(--text);
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 650;
   line-height: 1.35;
 }
@@ -34,7 +34,11 @@
 .tr-output-list.ant-checkbox-group {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 8px;
+  gap: 2px 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sidebar);
 }
 
 .tr-output-list .ant-checkbox-wrapper {
@@ -45,10 +49,9 @@
   min-block-size: 40px;
   margin: 0;
   padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-  line-height: 1.45;
+  border-radius: 7px;
+  font-size: 14px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
@@ -57,12 +60,12 @@
 }
 
 .tr-output-list .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):is(:hover, :focus-within) {
-  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  background: var(--panel);
 }
 
 .tr-output-list .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):has(input:checked) {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  font-weight: 550;
 }
 
 .tr-output-list .ant-checkbox-wrapper:has(input:focus-visible) {
@@ -72,3 +75,9 @@
 
 .tr-output-list .ant-checkbox-wrapper::after { content: none; }
 .tr-output-list .ant-checkbox-wrapper > span:last-child { min-inline-size: 0; padding: 0; }
+
+@media (max-width: 760px) {
+  .tr-output-list.ant-checkbox-group {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  }
+}
