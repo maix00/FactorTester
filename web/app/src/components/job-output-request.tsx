@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Alert, Button, Checkbox, Empty, Modal, Space, Spin } from "antd";
 import { useTranslation } from "react-i18next";
 import { request } from "../configuration/api.ts";
-import { jobURL, type JobReference } from "../job-model.ts";
+import { jobURL, supplementalJobPageArgs, type JobReference } from "../job-model.ts";
 import { usePageInstance } from "../page-instance.ts";
 
 type OutputChoice = { name: string; label: string; label_en?: string; analyses: string[]; after_run: boolean };
@@ -15,7 +15,7 @@ export function JobOutputRequest({ job }: { job: JobReference }): React.ReactEle
   const [selected, setSelected] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [receipt, setReceipt] = useState<{ jobID?: string } | null>(null);
+  const [receipt, setReceipt] = useState<{ job?: JobReference & { port?: number } } | null>(null);
   const submission = useRef<AbortController | null>(null);
   useEffect(() => () => submission.current?.abort(), []);
   useEffect(() => {
@@ -57,7 +57,7 @@ export function JobOutputRequest({ job }: { job: JobReference }): React.ReactEle
       if (controller.signal.aborted) return;
       const jobID = payload.job?.job_id;
       if (typeof jobID !== "string" && payload.cached !== true) throw new Error(t("jobOutputs.unavailable"));
-      setReceipt({ jobID });
+      setReceipt({ job: jobID ? payload.job : undefined });
       setOpen(false);
     } catch (reason) {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : String(reason));
@@ -67,12 +67,11 @@ export function JobOutputRequest({ job }: { job: JobReference }): React.ReactEle
     }
   };
 
+  const submittedJob = receipt?.job;
   return <Space wrap className="tr-job-output-actions">
     <Button onClick={show}>{t("jobOutputs.generate")}</Button>
-    {receipt ? <span role="status">{t(receipt.jobID ? "jobOutputs.queued" : "jobOutputs.ready")}</span> : null}
-    {receipt?.jobID ? <Button type="link" onClick={() => openPage("job-detail", {
-      jobId: receipt.jobID, serverId: job.server_id, servicePort: job.service_port,
-    })}>{t("jobOutputs.openJob")}</Button> : null}
+    {receipt ? <span role="status">{t(receipt.job ? "jobOutputs.queued" : "jobOutputs.ready")}</span> : null}
+    {submittedJob ? <Button type="link" onClick={() => openPage("job-detail", supplementalJobPageArgs(job, submittedJob))}>{t("jobOutputs.openJob")}</Button> : null}
     <Modal open={open} title={t("jobOutputs.generate")} okText={t("jobOutputs.submit")}
       cancelText={t("configuration.cancel")} onCancel={() => setOpen(false)}
       closable={!submitting} keyboard={!submitting} maskClosable={!submitting}

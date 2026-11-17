@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { partitionJobArtifacts, jobURL, jobDetailOf, runSpecURL, progressPercent, terminalStatus, isLocalJob } from "./job-model.ts";
+import { supplementalJobPageArgs, partitionJobArtifacts, jobURL, jobDetailOf, runSpecURL, progressPercent, terminalStatus, isLocalJob } from "./job-model.ts";
 test("only a job explicitly owned by this Manager can use local restore", () => {
  assert.equal(isLocalJob({job_id:"a",origin_server_id:"local",server_id:"remote"},"local"),true);
  assert.equal(isLocalJob({job_id:"a",origin_server_id:"remote",server_id:"local"},"local"),false);
@@ -33,4 +33,14 @@ test("retained inputs and outputs stay distinct across Manager manifests", () =>
  assert.deepEqual(actual.inputs.map(item=>item.name),["source.py","spec.json","legacy.py"]);
  assert.deepEqual(actual.outputs.map(item=>item.name),["tearsheet.html"]);
  assert.equal(actual.inputs[0],rows[0]);
+});
+
+test("supplemental tasks use their own listener and preserve the source Manager", () => {
+  const parent = { job_id: "parent", server_id: "peer", service_port: 8001, execution_node_id: "worker" };
+  assert.deepEqual(supplementalJobPageArgs(parent, { job_id: "child", port: 0 }), {
+    jobId: "child", serverId: "peer",
+  });
+  assert.deepEqual(supplementalJobPageArgs(parent, { job_id: "child", port: 8002 }), {
+    jobId: "child", serverId: "peer", servicePort: 8002,
+  });
 });

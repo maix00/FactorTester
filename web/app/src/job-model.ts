@@ -11,6 +11,16 @@ export function jobURL(job: JobReference, suffix = ""): string {
   if (job.service_port) params.set("port", String(job.service_port));
   return `/api/jobs/${encodeURIComponent(job.job_id)}${suffix}${params.size ? `?${params}` : ""}`;
 }
+export function supplementalJobPageArgs(
+  parent: JobReference, child: { job_id: string; port?: number; service_port?: number },
+): Record<string, string | number | undefined> {
+  const port = child.service_port || child.port;
+  return {
+    jobId: child.job_id, serverId: parent.server_id,
+    ...(port && port > 0 ? { servicePort: port } : {}),
+  };
+}
+
 export const terminalStatus = (status?: string): boolean => ["succeeded", "failed", "cancelled"].includes(status || "");
 export function progressPercent(progress: Record<string, unknown> | null, status?: string): number | undefined {
   if (status === "succeeded") return 100;
