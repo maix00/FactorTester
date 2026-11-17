@@ -280,3 +280,30 @@ def test_series_projection_preserves_extrema_of_the_selected_drawdown():
     assert -0.71 in drawdowns["series"][0]["drawdown"]
     with pytest.raises(ValueError, match="sampling field"):
         query_artifact_value(value, {"mode": "series", "sample_by": "unknown"})
+
+
+def test_artifact_projection_rejects_same_size_result_replacement(tmp_path, monkeypatch):
+    import os
+
+    from server.manager.services import job_artifact_query as projections
+
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path))
+    path = tmp_path / "equity.json"
+    original = b'{"series":[{"timestamps":[1],"values":[4]}]}'
+    modified = original.replace(b"[4]", b"[8]")
+    path.write_bytes(original)
+    stamp = path.stat().st_mtime_ns
+    metadata = {
+        "name": "equity_curve_data", "state": "active", "content_type": "application/json",
+        "relative_path": path.name, "size_bytes": len(original),
+        "content_hash": hashlib.sha256(original).hexdigest(),
+    }
+    monkeypatch.setattr(projections.JobArtifactCatalog, "list", lambda *_args, **_kwargs: [metadata])
+    query = projections.JobArtifactQueryService(object())
+    args = dict(job_id="job", name="equity_curve_data", principal="alice", request={"mode": "series"})
+
+    assert query.query(**args)["series"][0]["values"] == [4]
+    path.write_bytes(modified)
+    os.utime(path, ns=(stamp, stamp))
+    with pytest.raises(RuntimeError, match="integrity check failed"):
+        query.query(**args)
