@@ -2307,25 +2307,30 @@ def test_nautilus_retry_cannot_be_claimed_for_replanning_and_failed_plan_is_term
     assert DispatchOutbox(repository.db_path).get((failed.job_id, failed.attempt)) is None
 
 
-@pytest.mark.parametrize(("version", "selection", "expected"), [
-    (10, ["ic_series", "backtest_fills"], ["backtest_fills"]),
-    (10, [], []),
-    (4, [], ["equity_curve"]),
+@pytest.mark.parametrize(("kind", "version", "selection", "retained", "expected"), [
+    ("backtest", 10, ["ic_series", "backtest_fills"], ["equity_curve"], ["backtest_fills"]),
+    ("backtest", 10, [], ["equity_curve"], []),
+    ("backtest", 10, None, ["equity_curve"], []),
+    ("backtest", 4, [], ["equity_curve"], ["equity_curve"]),
+    ("ic", 10, ["ic_series", "backtest_fills"], ["ic_statistics"], ["ic_series"]),
+    ("ic", 10, [], ["ic_statistics"], []),
+    ("ic", 10, None, ["ic_statistics"], ["ic_statistics"]),
+    ("factor_evaluation", 8, ["factor_series"], ["factor_series_values"], ["factor_series"]),
 ])
 def test_job_results_declare_only_the_frozen_outputs_for_its_analysis(
-    client, version, selection, expected,
+    client, kind, version, selection, retained, expected,
 ):
     from tests.server.test_server_admission import ISSUER
 
     repository = JobRepository()
+    run_spec = {"run_spec_version": version}
+    if selection is not None:
+        run_spec["output_requests"] = selection
     job = repository.create(JobRecord(
         job_id="frozen-output-selection", run_id="run-outputs",
         owner="alice", owner_issuer=ISSUER, owner_subject="subject",
-        workspace_id="workspace-outputs", kind="backtest", status=JobStatus.SUBMITTED,
-        job_spec={
-            "output_requests": ["equity_curve"],
-            "run_spec": {"run_spec_version": version, "output_requests": selection},
-        },
+        workspace_id="workspace-outputs", kind=kind, status=JobStatus.SUBMITTED,
+        job_spec={"output_requests": retained, "run_spec": run_spec},
     ))
     response = client.get(f"/api/jobs/{job.job_id}")
     assert response.status_code == 200, response.get_data(as_text=True)

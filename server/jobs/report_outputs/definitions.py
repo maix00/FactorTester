@@ -268,11 +268,11 @@ def selected_outputs_for_run(run_spec: dict[str, Any], analysis: str) -> list[st
 
 
 def output_requests_for_analysis(
-    requests: Iterable[str], analysis: str,
+    requests: Iterable[str] | None, analysis: str,
 ) -> list[str]:
+    names = requests if requests is None or isinstance(requests, str) else list(requests)
     return [
-        name
-        for name in normalize_output_requests(list(requests))
+        name for name in normalize_output_requests(names)
         if analysis in (OUTPUT_DEFINITIONS[name].get("analyses") or ())
     ]
 

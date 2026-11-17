@@ -90,21 +90,37 @@ class JobRecord:
 
     @property
     def output_requests(self) -> list[str]:
-        """Read the active native selection and preserve archived Job projections."""
-        if self.kind == "backtest" and self.job_role == "primary":
+        """Read one analysis's selection from the frozen Job."""
+        retained = list(self.job_spec.get("output_requests") or ())
+        if self.job_role != "primary":
+            return retained
+        run_spec = self.job_spec.get("run_spec")
+        if not isinstance(run_spec, dict):
+            return retained
+
+        if self.kind == "backtest":
             from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION
 
-            run_spec = self.job_spec.get("run_spec")
-            if isinstance(run_spec, dict) and run_spec.get("run_spec_version") == NAUTILUS_RUN_SPEC_VERSION:
-                requested = run_spec.get("output_requests")
-                if isinstance(requested, list):
-                    from .report_outputs.native_backtest import NATIVE_BACKTEST_OUTPUT_NAMES
+            if run_spec.get("run_spec_version") != NAUTILUS_RUN_SPEC_VERSION:
+                return retained
+            from .report_outputs.native_backtest import NATIVE_BACKTEST_OUTPUT_NAMES
 
-                    return list(dict.fromkeys(
-                        name for name in requested
-                        if isinstance(name, str) and name in NATIVE_BACKTEST_OUTPUT_NAMES
-                    ))
-        return list(self.job_spec.get("output_requests") or ())
+            requested = run_spec.get("output_requests")
+            return list(dict.fromkeys(
+                name for name in requested
+                if isinstance(name, str) and name in NATIVE_BACKTEST_OUTPUT_NAMES
+            )) if isinstance(requested, list) else []
+
+        if "output_requests" not in run_spec:
+            return retained
+        from .report_outputs.definitions import output_requests_for_analysis
+
+        requested = run_spec["output_requests"]
+        try:
+            return output_requests_for_analysis(requested or (), self.kind)
+        except (TypeError, ValueError):
+            # Keep the Job readable when an archived request is no longer known.
+            return list(requested) if isinstance(requested, list) else []
 
     def summary(self, *, pinned: bool = False) -> dict[str, Any]:
         task_name = ""
