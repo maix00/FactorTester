@@ -1504,8 +1504,17 @@ EXACT_PATH_TESTS["server/jobs/ic_analysis/execution.py"] = (
     "tests/factors/test_ic_batch_evaluation.py",
     "tests/factors/test_factor_evaluation_session.py",
 )
-EXACT_PATH_TESTS["server/modules/shared/factor_evaluation_runtime.py"] = (
+EXACT_PATH_TESTS["server/jobs/factor_inputs/session.py"] = (
     "tests/server/test_factor_evaluation_runtime.py",
+    "tests/server/test_ic_real_market_job.py",
+)
+EXACT_PATH_TESTS["server/jobs/factor_inputs/warmup.py"] = (
+    "tests/factors/test_ic_batch_evaluation.py",
+    "tests/server/test_factor_evaluation_frozen_input.py",
+)
+EXACT_PATH_TESTS["server/jobs/planning/run_window.py"] = (
+    "tests/server/test_factor_evaluation_runtime.py",
+    "tests/server/test_research_job_lifecycle.py",
 )
 EXACT_PATH_TESTS["server/modules/shared/factor_tester_runtime.py"] = (
     "tests/server/test_factor_evaluation_runtime.py",
@@ -1582,7 +1591,7 @@ EXACT_PATH_TESTS["server/jobs/factor_analysis/evaluation_support.py"] = (
 EXACT_PATH_TESTS["server/jobs/factor_analysis/factor_type_analysis.py"] = (
     "tests/factors/test_factor_type_analysis.py",
 )
-EXACT_PATH_TESTS["server/modules/shared/factor_data_coverage.py"] = (
+EXACT_PATH_TESTS["server/jobs/factor_inputs/coverage.py"] = (
     "tests/server/test_factor_data_coverage.py",
     "tests/factors/test_factor_type_analysis.py",
     "tests/server/test_ic_multi_family_execution.py",

@@ -14,7 +14,7 @@ from tools.analytics.factor_analysis.ic_diagnostics import (
 from server.jobs.ic_analysis.rolling_params import (
     normalize_rolling_window_specs,
 )
-from server.modules.shared.factor_evaluation_runtime import require_run_window
+from server.jobs.planning.run_window import require_run_window
 
 
 # Reserved request marker.  It is never sent to ``FactorNextPeriodReturns``;

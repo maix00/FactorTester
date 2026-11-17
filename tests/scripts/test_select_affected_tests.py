@@ -169,7 +169,7 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
             "tests/server/test_factor_series_market_series.py",
         ],
     )
-    assert selector.select({"server/modules/shared/factor_data_coverage.py"}) == (
+    assert selector.select({"server/jobs/factor_inputs/coverage.py"}) == (
         "SCOPED", [
             "tests/factors/test_factor_type_analysis.py",
             "tests/server/test_factor_data_coverage.py",

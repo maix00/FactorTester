@@ -875,6 +875,12 @@ Alpha 批计算和 Nautilus 多因子计划在同一上下文中共享表达式�
 IC 的执行、参数与结果投影归入 `server/jobs/ic_analysis`，由既有的 Job runner 加载。
 回放入口每次从冻结的数据源丛请求暂存 Catalog；预建 Catalog 只能通过独立的诊断回放接口使用。
 
+IC、前向收益、因子类型和分位数组合分析已迁入 `tools/analytics/factor_analysis`，
+生产 Job 和报告均使用该路径。Alpha 表达式负责因子求值；统计分析和报表不提供回测入口。
+冻结因子的会话、预热和数据覆盖检查由 `server/jobs/factor_inputs` 管理，窗口规则由
+`server/jobs/planning/run_window.py` 提供。共享 Blueprint 已移除页内提交、排序、
+删除和 `/get_products`；产品树经 Manager 分页读取，历史快照继续按原身份读取。
+
 ### 2026-11-13：全历史 T/TL 策略矩阵复验
 
 在 macOS 26.5 arm64、Python 3.14.0、NautilusTrader 2.0.0rc8、py-alpha-lib 0.3.1 上，

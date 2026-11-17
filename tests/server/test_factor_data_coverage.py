@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from server.modules.shared.factor_data_coverage import (
+from server.jobs.factor_inputs.coverage import (
     FactorDataCoverageError,
     require_factor_data_coverage,
     apply_factor_data_coverage,

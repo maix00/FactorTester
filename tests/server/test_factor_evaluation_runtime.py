@@ -1,10 +1,8 @@
 from types import SimpleNamespace
 
 import server.services.page_runtime as page_runtime
-from server.modules.shared.factor_evaluation_runtime import (
-    create_isolated_evaluation_session_for_run,
-    require_run_window,
-)
+from server.jobs.factor_inputs.session import create_isolated_evaluation_session_for_run
+from server.jobs.planning.run_window import require_run_window
 from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 from tools.products.product_path_selection import ProductPathSelection
 from tools.products.Product import Product
@@ -41,7 +39,6 @@ def test_isolated_evaluation_session_preserves_scope_without_registering_page_st
 
     assert isinstance(session, FactorEvaluationSession)
     assert session.alias == "alice:run:job-42"
-    assert session._page_uuid == ""
     assert session.user is owner
     assert session.products == set(selection.products)
     assert session.selected_paths == selection.selected_paths

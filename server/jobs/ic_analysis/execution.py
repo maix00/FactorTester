@@ -8,12 +8,10 @@ from typing import Any, Dict, Iterable, List, Tuple
 import numpy as np
 import pandas as pd
 
-from server.modules.shared.factor_evaluation_runtime import (
-    create_isolated_evaluation_session_for_run,
-)
+from server.jobs.factor_inputs.session import create_isolated_evaluation_session_for_run
 from server.modules.shared.run_spec_resolution.products import selection_from_request
-from server.modules.shared.factor_data_coverage import require_factor_data_coverage, apply_factor_data_coverage
-from server.modules.shared.factor_warmup import resolve_factor_warmup_policy
+from server.jobs.factor_inputs.coverage import require_factor_data_coverage, apply_factor_data_coverage
+from server.jobs.factor_inputs.warmup import resolve_factor_warmup_policy
 from server.jobs.ic_analysis.params import (
     SCALE_AWARE_HORIZON_BASE,
     describe_forward_horizon_sampling,

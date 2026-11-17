@@ -65,7 +65,6 @@ class FactorEvaluationSession(UniqueNameObject):
         self.selection_source_type = ""
         self.selection_source_key = ""
         self.product_selection = None
-        self._page_uuid: Optional[str] = None
 
         logging.getLogger("traderesearch.factor_evaluation").info(
             "factor_evaluation_session_initialized",
