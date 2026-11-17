@@ -953,3 +953,5 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-job-output-choices .ant-checkbox-wrapper { align-items: center; min-height: 40px; padding: 7px 12px; }
 .tr-job-output-choices .ant-checkbox-wrapper + .ant-checkbox-wrapper { border-top: 1px solid var(--line); }
 .tr-job-output-choices .ant-checkbox-wrapper:has(input:checked) { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+
+.tr-custom-analysis-source { font-family: ui-monospace, SFMono-Regular, monospace; line-height: 1.5; }

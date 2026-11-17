@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { request } from "../configuration/api.ts";
 import { partitionJobArtifacts, jobURL, jobDetailOf, progressPercent, terminalStatus, type JobReference } from "../job-model.ts";
 import { useAuth } from "../auth.tsx";
+import { JobCustomAnalysisResult } from "./job-custom-analysis-result.tsx";
+import { JobCustomAnalyses } from "./job-custom-analyses.tsx";
 import { JobOutputRequest } from "./job-output-request.tsx";
 import { usePageInstance } from "../page-instance.ts";
 import { readJobArtifact } from "../artifacts.ts";
@@ -122,6 +124,8 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
   const percent = progressPercent(progress, detail.status);
   const retained = partitionJobArtifacts(artifacts.length ? artifacts : detail.artifacts || [], detail.input_artifacts || []);
   const outputNames = retained.outputs.map(item => String(item.name));
+  const customResultName = detail.supplemental_kind === "custom_python_analysis"
+    ? outputNames.find(name => name.startsWith("custom-analysis-result--")) : undefined;
   const htmlOptions = retained.outputs.filter(item => /\.html?$/i.test(item.name || ""))
     .map(item => ({ label: item.name, value: item.name }));
   const canViewSupplementals = !readOnly && !!session?.username && !session.visitor_login &&
@@ -152,7 +156,9 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
         {key:"owner",label:t("library.owner"),value:detail.owner_username || detail.owner_ref,render:value=><ObjectReference value={{kind:"user",ref:String(value),label:detail.owner_alias || String(value)}} />},
         {key:"profile",label:t("research.profile"),value:detail.profile_id || detail.profile_ref || detail.profile_key,render:value=><ObjectReference value={{kind:"profile",ref:String(value),profileKey:detail.profile_key,owner:detail.owner_username || detail.owner_ref}} />},
       ]}]} />{detail.result_summary ? <ResultView value={detail.result_summary} /> : null}</> },
-      { key: "results", label: t("jobs.results"), children: detail.kind === "backtest" && hasNautilusReportFiles(outputNames) ? <NautilusJobResults
+      { key: "results", label: t("jobs.results"), children: customResultName
+        ? <JobCustomAnalysisResult job={job} name={customResultName} />
+        : detail.kind === "backtest" && hasNautilusReportFiles(outputNames) ? <NautilusJobResults
         job={job} result={result ?? detail.result_summary} files={outputNames} download={name => void downloadArtifact(name)}
       /> : detail.kind === "factor_evaluation" ? <FactorResults result={result || detail.result_summary} artifactName={seriesArtifact(artifacts, true)} job={job} configuration={detail.configuration || detail.run_spec || detail.job_spec} /> : seriesArtifact(artifacts) ? <Tabs items={[
         { key: "summary", label: t("jobs.overview"), children: <ResultView value={result} /> },
@@ -160,6 +166,9 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
       ]} /> : result ? <ResultView value={result} /> : <Empty description={t(terminalStatus(detail.status) ? "empty" : "jobs.waitingResults")} /> },
       { key: "configuration", label: t("jobs.configuration"), children: <FrozenRunSpec hash={detail.run_spec_hash} serverID={job.server_id} /> },
       { key: "inputs", label: t("jobs.inputs"), children: artifactTable(retained.inputs) },
+      ...(canViewSupplementals ? [{ key: "custom-analyses", label: t("customAnalysis.title"),
+        children: <JobCustomAnalyses key={jobURL(job)} job={job} />,
+      }] : []),
       { key: "outputs", label: t("jobs.output"), children: <>
         {canViewSupplementals ? <JobOutputRequest key={jobURL(job)} job={job} canGenerate={canGenerateOutputs} /> : null}
         {artifactTable(retained.outputs)}
