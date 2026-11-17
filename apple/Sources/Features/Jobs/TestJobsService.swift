@@ -157,7 +157,6 @@ struct TestJobDetail {
     let resultText: String
     let previewRows: [[String: String]]
     let chartPoints: [TestJobChartPoint]
-    let priceResultData: Data?
     let artifacts: [TestJobArtifact]
     let fieldRows: [TestJobField]
     let configurationFields: [TestJobField]
@@ -380,7 +379,6 @@ final class TestJobsService {
             resultText: prettyJSON(result),
             previewRows: rows,
             chartPoints: chartPoints(rows),
-            priceResultData: Self.safeJSONData(result),
             artifacts: artifactValues,
             fieldRows: detailFieldRows(jobPayload.merging(response) { current, _ in current }, job: job),
             configurationFields: scalarFieldRows(detail["configuration"], prefix: "配置"),
@@ -722,18 +720,6 @@ final class TestJobsService {
             return String(text.prefix(20_000)) + "\n…（" + L10n.text("内容过长，已截断；请下载生成物查看完整内容") + ")"
         }
         return text
-    }
-
-    static func safeJSONData(_ value: Any?) -> Data? {
-        guard let value else { return nil }
-        guard JSONSerialization.isValidJSONObject(value)
-                || value is String
-                || value is NSNumber
-                || value is NSNull else { return nil }
-        return try? JSONSerialization.data(
-            withJSONObject: value,
-            options: [.fragmentsAllowed]
-        )
     }
 
     private func previewRows(_ value: Any?) -> [[String: String]] {
