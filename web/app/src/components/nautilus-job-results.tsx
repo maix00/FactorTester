@@ -12,6 +12,7 @@ import { ReplayMarketView } from "../job-results/replay-market-view.tsx";
 import { MARKET_BARS_MANIFEST } from "../job-results/replay-market.ts";
 import { ExecutionLedgerView } from "../job-results/execution-ledger-view.tsx";
 import { executionLedgerFiles } from "../job-results/execution-ledger.ts";
+import { EquityCurveView } from "../job-results/equity-curve-view.tsx";
 import { JobHtmlReport } from "./job-html-report.tsx";
 import "./nautilus-job-results.css";
 
@@ -33,10 +34,11 @@ const FILE_LABELS: Record<string, string> = {
   "turnover.csv": "nautilusReport.turnover", "nautilus_receipt.json": "nautilusReport.receipt",
 };
 const TEARSHEET = "tearsheet.html";
+const PORTFOLIO_EQUITY = "portfolio_equity.json";
 
 export function hasNautilusReportFiles(names: string[], result: unknown): boolean {
   const report = reportOf(result);
-  return names.includes(TEARSHEET) || names.includes("nautilus_receipt.json") || names.includes(MARKET_BARS_MANIFEST) || hasReplaySignals(names) ||
+  return names.includes(PORTFOLIO_EQUITY) || names.includes(TEARSHEET) || names.includes("nautilus_receipt.json") || names.includes(MARKET_BARS_MANIFEST) || hasReplaySignals(names) ||
     Boolean(report && (report.return_segments || report.turnover || Object.keys(executionLedgerFiles(names)).length));
 }
 
@@ -101,6 +103,10 @@ export function NautilusJobResults({ job, result, files, download }: {
       </div>,
     });
   }
+  if (files.includes(PORTFOLIO_EQUITY)) tabs.push({
+    key: "portfolio-equity", label: t("historicalEquity.title"),
+    children: <EquityCurveView job={job} artifact={PORTFOLIO_EQUITY} />,
+  });
   if (files.includes(TEARSHEET)) tabs.push({
     key: "tearsheet", label: t("nautilusReport.tearsheet"), children: <JobHtmlReport job={job} name={TEARSHEET} />,
   });
@@ -128,6 +134,7 @@ export function NautilusJobResults({ job, result, files, download }: {
   });
   if (tabs.length === 1) {
     const [tab] = tabs;
+    if (tab.key === "portfolio-equity") return tab.children;
     return <section className="tr-nautilus-only" aria-label={tab.label}>
       <Typography.Title level={5}>{tab.label}</Typography.Title>
       {tab.children}

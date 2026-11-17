@@ -12,7 +12,7 @@ type Projection = {
   sampling?: { returned_points: number; visible_points: number };
 };
 
-export function HistoricalEquityView({ job, artifact, returns = false }: {
+export function EquityCurveView({ job, artifact, returns = false }: {
   job: JobReference; artifact: string; returns?: boolean;
 }): React.ReactElement {
   const { t, i18n } = useTranslation();

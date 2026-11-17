@@ -24,7 +24,7 @@ import { TRDataTable } from "./data-table.tsx";
 import { JobHtmlReport } from "./job-html-report.tsx";
 import { hasNautilusReportFiles, NautilusJobResults } from "./nautilus-job-results.tsx";
 import { FactorTypeResults } from "../job-results/factor-type-view.tsx";
-import { HistoricalEquityView } from "../job-results/historical-equity-view.tsx";
+import { EquityCurveView } from "../job-results/equity-curve-view.tsx";
 import { historicalBacktestOutputs } from "../job-results/historical-backtest.ts";
 import { HistoricalBacktestTables } from "../job-results/historical-backtest-tables.tsx";
 
@@ -206,9 +206,9 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
         job={job} result={result ?? detail.result_summary} files={outputNames} download={name => void downloadArtifact(name)}
       /> : history && (history.equity || history.returns || history.tables.length) ? <Tabs className="tr-nautilus-tabs" destroyOnHidden items={[
         ...(history.equity ? [{ key: "equity", label: t("historicalEquity.title"),
-          children: <HistoricalEquityView key={jobURL(job)} job={job} artifact={history.equity} /> }] : []),
+          children: <EquityCurveView key={jobURL(job)} job={job} artifact={history.equity} /> }] : []),
         ...(history.returns ? [{ key: "returns", label: t("historicalEquity.returns"),
-          children: <HistoricalEquityView key={jobURL(job)} job={job} artifact={history.returns} returns /> }] : []),
+          children: <EquityCurveView key={jobURL(job)} job={job} artifact={history.returns} returns /> }] : []),
         ...(history.tables.length ? [{ key: "details", label: t("historicalEquity.details"),
           children: <HistoricalBacktestTables key={jobURL(job)} job={job} options={history.tables.map(({ key, artifact }) => ({
             value: artifact, label: t(`historicalEquity.tables.${key}`),
