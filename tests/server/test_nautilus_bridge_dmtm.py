@@ -438,3 +438,33 @@ def test_replay_checks_native_settlement_price_even_with_matching_file_digest(tm
             (ReplayInput(target, options["contract_uid"]),), tmp_path / "replay",
             max_input_bars=300, daily_settlement_instrument_ids=(receipt.instrument_id,),
         )
+
+
+def test_settlement_digest_reuse_is_scoped_and_detects_same_size_replacement(tmp_path, monkeypatch):
+    import os
+
+    from server.services.nautilus_bridge.settlement_input import (
+        settlement_digest_scope, settlement_source_digest,
+    )
+
+    path = tmp_path / "settlements.parquet"
+    path.write_bytes(b"first")
+    original = hashlib.file_digest
+    calls = []
+
+    def count_digest(*args, **kwargs):
+        calls.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(hashlib, "file_digest", count_digest)
+    with settlement_digest_scope():
+        first = settlement_source_digest(path)
+        assert settlement_source_digest(path) == first
+        assert len(calls) == 1
+        before = path.stat()
+        path.write_bytes(b"other")
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+        assert settlement_source_digest(path) != first
+        assert len(calls) == 2
+    assert settlement_source_digest(path) != first
+    assert len(calls) == 3

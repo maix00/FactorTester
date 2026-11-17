@@ -36,7 +36,7 @@ from server.services.nautilus_bridge.market_data import (
 from server.modules.shared.price_services import (
     contract_data_path_for, find_contract_product,
 )
-from server.services.nautilus_bridge.settlement_input import SettlementCatalogInput
+from server.services.nautilus_bridge.settlement_input import SettlementCatalogInput, settlement_digest_scope
 from server.services.nautilus_bridge.source_registry import from_server_sources
 from .instrument_fields import instrument_fields
 
@@ -1449,7 +1449,7 @@ def _stage_contract_catalogs(
         )
     target_root.mkdir(parents=True, exist_ok=True)
     catalogs: dict[str, dict[str, str]] = {}
-    with _staged_catalogs() as created:
+    with settlement_digest_scope(), _staged_catalogs() as created:
         for contract_uid in contracts:
             product = find_contract_product(contract_uid)
             if product is None:

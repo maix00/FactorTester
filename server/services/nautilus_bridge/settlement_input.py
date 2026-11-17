@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -16,6 +19,44 @@ from .market_data import (
     DailySettlementRule,
     iter_daily_settlement_records,
 )
+
+
+_digest_scope: ContextVar[dict | None] = ContextVar("settlement_digest_scope", default=None)
+
+
+@contextmanager
+def settlement_digest_scope():
+    """Reuse one verified digest per source revision inside a planning/staging batch."""
+    token = _digest_scope.set({})
+    try:
+        yield
+    finally:
+        _digest_scope.reset(token)
+
+
+def _revision(stat: os.stat_result) -> tuple[int, ...]:
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def _source_digest(path: Path, revision: tuple[int, ...]) -> str:
+    cache = _digest_scope.get()
+    key = (path, revision)
+    if cache is not None and key in cache:
+        return cache[key]
+    with path.open("rb") as handle:
+        if _revision(os.fstat(handle.fileno())) != revision:
+            raise RuntimeError("official settlement source changed before hashing")
+        digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        if _revision(os.fstat(handle.fileno())) != revision or _revision(path.stat()) != revision:
+            raise RuntimeError("official settlement source changed while hashing")
+    if cache is not None:
+        cache[key] = digest
+    return digest
+
+
+def settlement_source_digest(path: Path) -> str:
+    source = path.resolve(strict=True)
+    return _source_digest(source, _revision(source.stat()))
 
 
 def settlement_record_payload(
@@ -65,10 +106,8 @@ class SettlementCatalogInput:
         trading_days_by_contract: Mapping[str, frozenset[date]] | None = None,
     ) -> Iterator[DailySettlementRecord]:
         source = self.source_path.resolve(strict=True)
-        before = source.stat()
-        with source.open("rb") as handle:
-            digest = hashlib.file_digest(handle, "sha256").hexdigest()
-        if digest != self.source_sha256:
+        revision = _revision(source.stat())
+        if _source_digest(source, revision) != self.source_sha256:
             raise ValueError("official settlement source differs from its frozen hash")
 
         expected = (
@@ -76,6 +115,8 @@ class SettlementCatalogInput:
             if trading_days_by_contract is None else trading_days_by_contract
         )
         if not any(expected.values()):
+            if _revision(source.stat()) != revision:
+                raise RuntimeError("official settlement source changed while staging")
             return
         received_days: dict[str, set[date]] = {uid: set() for uid in instruments}
         for record in iter_daily_settlement_records(
@@ -95,10 +136,7 @@ class SettlementCatalogInput:
             if missing_days := expected[uid] - dates:
                 missing = min(missing_days)
                 raise ValueError(f"{uid}: missing official settlement for {missing.isoformat()}")
-        after = source.stat()
-        if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
-            after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns,
-        ):
+        if _revision(source.stat()) != revision:
             raise RuntimeError("official settlement source changed while staging")
 
     def manifest(self) -> dict[str, str]:

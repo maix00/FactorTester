@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from datetime import datetime
-from hashlib import file_digest
 from pathlib import Path
+
+from server.services.nautilus_bridge.settlement_input import settlement_digest_scope, settlement_source_digest
 
 from .settlement import product_code, settlement_input
 from .settlement_rules import active_rule_ref, read_rule_snapshot
@@ -117,13 +118,12 @@ def freeze_settlement_plan(
 
     if instruments:
         path = Path(TERM_STRUCTURE_PATH).resolve(strict=True)
-        with path.open("rb") as source:
-            digest = file_digest(source, "sha256").hexdigest()
-        reader = settlement_input(
-            source_path=path, source_sha256=digest, rule_set_ref=rule_ref,
-            calendars=calendars, trading_days=frozenset().union(*days_by_contract.values()),
-        )
-        pins.update(reader.freeze_pins(
-            instruments, start_ns=start_ns, end_ns=end_ns, trading_days_by_contract=days_by_contract,
-        ))
+        with settlement_digest_scope():
+            reader = settlement_input(
+                source_path=path, source_sha256=settlement_source_digest(path), rule_set_ref=rule_ref,
+                calendars=calendars, trading_days=frozenset().union(*days_by_contract.values()),
+            )
+            pins.update(reader.freeze_pins(
+                instruments, start_ns=start_ns, end_ns=end_ns, trading_days_by_contract=days_by_contract,
+            ))
     return {"rule_set_ref": rule_ref, "settlement_inputs": pins}
