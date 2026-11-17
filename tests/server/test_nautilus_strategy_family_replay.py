@@ -801,6 +801,50 @@ def test_real_equal_margin_allocation_uses_the_native_account_model(tmp_path, ma
     assert outcomes["incremental"] == outcomes["precomputed"]
 
 
+@pytest.mark.parametrize("mode", ["incremental", "precomputed"])
+def test_equal_margin_allocation_uses_the_effective_contract_rule(tmp_path, mode):
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
+    from server.services.nautilus_bridge.replay.margin_schedule import NotionalMarginAt
+
+    require_nautilus()
+    inputs = {}
+    for label, month in (("T", "2403"), ("TF", "2403"), ("TL", "2406"), ("TS", "2403")):
+        (tmp_path / label).mkdir()
+        inputs[label] = stage_real_contract_catalog(tmp_path / label, code=label, month=month)
+    _, catalog, receipt, instrument = _load_input(inputs["T"])
+    contract = str(instrument.id)
+    bars = catalog.query_bars(identifiers=[receipt["bar_type"]])
+    initial_ns = receipt["session_summaries"][0]["start_ns"]
+    effective_ns = bars[3].ts_init
+    output = tmp_path / "effective-margin"
+    result = run_strategy_family_replay(
+        inputs=inputs,
+        factor_bindings={"signal": CLOSE_RAW},
+        factor_refs={"signal": "factor:v2:" + "8" * 43},
+        family=CrossSectionalGroup(2, 1, allocation_policy="equal_margin"),
+        output_dir=output,
+        factor_mode=mode,
+        execution_plan=_sizing_execution_plan(
+            10_000_000, ("FactorFamily-000",), factor_mode=mode,
+            venue_native_config={"margin_model": "standard"},
+        ),
+        historical_margin_schedules={contract: (
+            NotionalMarginAt(initial_ns, Decimal("0.02"), Decimal("0.02")),
+            NotionalMarginAt(effective_ns, Decimal("0.08"), Decimal("0.02")),
+        )},
+        report_outputs=frozenset({"backtest_orders", "backtest_fills"}),
+    )
+    assert result["additional_events"] == 1
+    with (output / "orders.csv").open(newline="", encoding="utf-8") as stream:
+        orders = list(csv.DictReader(stream))
+    initial = next(row for row in orders if row["instrument_id"] == contract)
+    reduction = next(row for row in orders if row["instrument_id"] == contract and row["side"] == "SELL")
+    increase = next(row for row in orders if row["instrument_id"].startswith("TF") and int(row["ts_init"]) == effective_ns)
+    assert initial["side"] == "BUY" and int(initial["ts_init"]) < effective_ns
+    assert int(reduction["ts_init"]) == effective_ns
+    assert increase["side"] == "BUY"
+
+
 def test_real_group_membership_change_trigger_is_consumed_by_rust_family(tmp_path):
     import csv
 
