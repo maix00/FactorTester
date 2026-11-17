@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 from decimal import Decimal
 
@@ -92,7 +93,10 @@ def test_real_small_window_market_replay_and_native_reports(tmp_path, code, mont
     out = tmp_path / "reports"
     result = run_small_catalog_replay(
         (item,), out, max_input_bars=8, batch_minutes=3,
-        report_outputs=frozenset({"backtest_report", "backtest_account", "backtest_portfolio_equity"}),
+        report_outputs=frozenset({
+            "backtest_report", "backtest_account", "backtest_portfolio_equity",
+            "backtest_orders", "backtest_fills",
+        }),
     )
     assert result.input_bars == 8
     assert result.batch_count >= 2
@@ -102,13 +106,18 @@ def test_real_small_window_market_replay_and_native_reports(tmp_path, code, mont
     assert result.factor_claim.startswith("none")
     assert (out / "tearsheet.html").stat().st_size > 100
     assert (out / "account.csv").is_file()
+    for ledger in ("orders.csv", "fills.csv"):
+        with (out / ledger).open(encoding="utf-8", newline="") as source:
+            rows = csv.DictReader(source)
+            assert {"client_order_id", "instrument_id"} <= set(rows.fieldnames or ())
+            assert list(rows) == []
     curve, = json.loads((out / "portfolio_equity.json").read_text())["series"]
     assert curve["currency"] == "CNY"
     assert len(curve["timestamps"]) >= 2
     assert curve["values"] == [1_000_000] * len(curve["timestamps"])
     assert curve["drawdown"] == [0] * len(curve["timestamps"])
     assert {path.name for path in out.iterdir()} == {
-        "tearsheet.html", "account.csv", "portfolio_equity.json",
+        "tearsheet.html", "account.csv", "portfolio_equity.json", "orders.csv", "fills.csv",
         "nautilus_receipt.json", "replay_receipt.json",
     }
 

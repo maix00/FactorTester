@@ -6,6 +6,14 @@ import csv
 from itertools import batched
 from typing import Any, TextIO
 
+_ORDER_FIELDS = (
+    "client_order_id", "instrument_id", "strategy_id", "account_id",
+    "side", "quantity", "price", "filled_qty", "status", "ts_init",
+)
+_FILL_FIELDS = (
+    "client_order_id", "instrument_id", "strategy_id", "account_id",
+    "order_side", "last_qty", "last_px", "ts_event", "trade_id",
+)
 _ORDER_EVENT_FIELDS = (
     "client_order_id", "sequence", "type", "event_id", "ts_event", "ts_init",
     "instrument_id", "strategy_id", "account_id", "venue_order_id",
@@ -24,8 +32,6 @@ def write_order_ledgers(
     engine: Any, orders: TextIO | None, fills: TextIO | None, *,
     events: TextIO | None = None, batch_size: int = 2048,
 ) -> None:
-    from nautilus_trader.analysis.reporter import ReportProvider
-
     cache = engine.cache
     order_ids = sorted(cache.client_order_ids(), key=str)
     if len(order_ids) != cache.orders_total_count():
@@ -36,9 +42,9 @@ def write_order_ledgers(
         event_writer.writeheader()
     if not order_ids:
         if orders is not None:
-            ReportProvider.generate_orders_report([]).to_csv(orders)
+            csv.writer(orders, lineterminator="\n").writerow(_ORDER_FIELDS)
         if fills is not None:
-            ReportProvider.generate_fills_report([]).to_csv(fills)
+            csv.writer(fills, lineterminator="\n").writerow(_FILL_FIELDS)
         return
 
     # Native order types can contribute different fields. Discover the
@@ -50,6 +56,9 @@ def write_order_ledgers(
             columns.update(dict.fromkeys(_read_order(cache, order_id).to_dict()))
         writer = csv.DictWriter(orders, fieldnames=tuple(columns), lineterminator="\n")
         writer.writeheader()
+
+    if fills is not None:
+        from nautilus_trader.analysis.reporter import ReportProvider
 
     wrote_fills = False
     for ids in batched(order_ids, batch_size):
@@ -72,4 +81,4 @@ def write_order_ledgers(
             del frame
         del batch
     if fills is not None and not wrote_fills:
-        ReportProvider.generate_fills_report([]).to_csv(fills)
+        csv.writer(fills, lineterminator="\n").writerow(_FILL_FIELDS)
