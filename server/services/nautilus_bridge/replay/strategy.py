@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 from concurrent.futures import CancelledError
-from decimal import Decimal
 import json
 from pathlib import Path
 from typing import Any
 
 from server.jobs.report_outputs.native_backtest import MARKET_BARS
 from server.services.nautilus_bridge.catalog import same_physical_catalog
+from server.services.nautilus_bridge.config import FrozenExecutionPlan
 from server.services.nautilus_bridge.replay.catalog_replay import (
     _load_input, _verify_catalog_files, preflight_catalogs,
     replay_catalog_batches,
@@ -26,7 +26,7 @@ from . import factor_planning
 
 _SCHEDULED_FACTOR_ROLES = frozenset({"signal", "ranking", "screen", "sizing"})
 
-def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execution_plan=None,
+def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: FrozenExecutionPlan,max_bars=8,
     max_total_bars=None,session_calendar=None,batch_minutes=20,trace_path=None,
     trace_max_bytes=None,
     inspect_outputs=False,execution_inputs=None,execution_routes=(),factor_mode=None,
@@ -47,26 +47,17 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         raise ValueError("native report export requires explicit output requests")
     from nautilus_trader import _libnautilus as native
     attach_factor_family = native.attach_factor_family
-    from nautilus_trader.backtest import BacktestEngine
-    from nautilus_trader.config import BacktestEngineConfig, DataEngineConfig, LoggerConfig
-    from nautilus_trader.execution import MakerTakerFeeModel
-    from nautilus_trader.model import AccountType,Currency,Money,OmsType,TraderId,Venue
-    if not strategies:raise ValueError('at least one native strategy is required')
-    if execution_plan is not None:
-        frozen_mode = str(execution_plan.factor_mode)
-        if factor_mode is not None and str(factor_mode) != frozen_mode:
-            raise ValueError("factor_mode differs from the frozen RunSpec")
-        factor_mode = frozen_mode
-        frozen_schedule = getattr(execution_plan, "signal_schedule", None)
-        if frozen_schedule is not None:
-            frozen_schedule = frozen_schedule.manifest()
-        if signal_schedule is not None and signal_schedule != frozen_schedule:
-            raise ValueError("signal_schedule differs from the frozen RunSpec")
-        signal_schedule = frozen_schedule
-    else:
-        factor_mode = str(factor_mode or "incremental").strip().lower()
-    if factor_mode not in {"precomputed", "incremental"}:
-        raise ValueError("factor_mode must be 'precomputed' or 'incremental'")
+    if not strategies:
+        raise ValueError("at least one native strategy is required")
+    frozen_mode = execution_plan.factor_mode
+    if factor_mode is not None and str(factor_mode) != frozen_mode:
+        raise ValueError("factor_mode differs from the frozen RunSpec")
+    factor_mode = frozen_mode
+    frozen_schedule = execution_plan.signal_schedule
+    schedule_manifest = frozen_schedule.manifest() if frozen_schedule is not None else None
+    if signal_schedule is not None and signal_schedule != schedule_manifest:
+        raise ValueError("signal_schedule differs from the frozen RunSpec")
+    signal_schedule = schedule_manifest
     term_curve_events = tuple(term_curve_events)
     term_curve_catalogs = tuple(term_curve_catalogs)
     products=tuple(inputs)
@@ -324,13 +315,15 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
                 consumer['volatility_output'] = strategy_slots[identity]['_volatility']
         if 'screen' in strategy_slots[identity]:
             consumer['screen_output']=strategy_slots[identity]['screen']
-    warmup=None
-    if execution_plan is not None:
-        from ..warmup import freeze_warmup_settings,resolve_run_warmup
-        warmup=resolve_run_warmup(spec,{str(p):row[2] for p,row in opened.items()},
-            policy=execution_plan.factor_warmup or freeze_warmup_settings(),
-            trading_start_utc=execution_plan.start_utc,end_utc=execution_plan.end_utc)
-        for consumer in consumers:consumer['trading_start_ns']=warmup['trading_start_ns']
+    from ..warmup import freeze_warmup_settings, resolve_run_warmup
+
+    warmup = resolve_run_warmup(
+        spec, {str(product): row[2] for product, row in opened.items()},
+        policy=execution_plan.factor_warmup or freeze_warmup_settings(),
+        trading_start_utc=execution_plan.start_utc, end_utc=execution_plan.end_utc,
+    )
+    for consumer in consumers:
+        consumer["trading_start_ns"] = warmup["trading_start_ns"]
     instruments=[row[3] for row in engine_opened.values()]
     if native_routes:
         route_instruments: dict[str, set[str]] = {}
@@ -350,15 +343,11 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
             ]
     else:
         by_strategy={identity:[opened[p][3] for p in scope] for identity,scope in scopes.items()}
-    settlement = None
-    if execution_plan is not None:
-        from .settlement import resolve_settlement_instruments
+    from .settlement import resolve_settlement_instruments
 
-        settlement = resolve_settlement_instruments(
-            execution_plan, by_strategy, replay_rows, settlement_pins,
-        )
-    elif settlement_pins is not None:
-        raise ValueError("settlement pins require a frozen execution plan")
+    settlement = resolve_settlement_instruments(
+        execution_plan, by_strategy, replay_rows, settlement_pins,
+    )
     signal_bar_types, bar_subscription_params_json, bar_input_streams_json, adjustment_instruments = factor_planning._native_signal_bar_inputs(
         opened, spec, execution_opened, execution_routes,
         adjustment_ratio_overrides=adjustment_ratio_overrides,
@@ -375,45 +364,24 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         raise ValueError("native market inputs differ from the previous Job attempt")
 
     def build_engine():
-        if execution_plan is not None:
-            result, result_venue = family_policy._build_strategy_family_engine(
-                execution_plan, instruments, by_strategy=by_strategy,
-                bypass_logging=bypass_engine_logging,
-                settlement_eligibility=settlement.eligibility if settlement else None,
-            )
-            execution_ids = {
-                str(instrument.id)
-                for rows in by_strategy.values() for instrument in rows
-            }
-            for row in opened.values():
-                if str(row[3].id) not in execution_ids:
-                    result.add_instrument(row[3])
-            existing_ids = {str(instrument.id) for instrument in instruments}
-            existing_ids.update(str(row[3].id) for row in opened.values())
-            for instrument in adjustment_instruments:
-                if str(instrument.id) not in existing_ids:
-                    result.add_instrument(instrument)
-                    existing_ids.add(str(instrument.id))
-            return result, result_venue
-        from nautilus_trader.common import CacheConfig, LogLevel
-
-        from ..engine_factory import REPLAY_BAR_CACHE_CAPACITY
-        result=BacktestEngine(config=BacktestEngineConfig(
-            trader_id=TraderId.from_str('TR-STRATEGY-001'),
-            cache=CacheConfig(bar_capacity=REPLAY_BAR_CACHE_CAPACITY),
-            # Historical replay is event-driven: a roll-adjusted stream must
-            # not invent bars during gaps in its source catalog.
-            data_engine=DataEngineConfig(time_bars_build_with_no_updates=False),
+        result, result_venue = family_policy._build_strategy_family_engine(
+            execution_plan, instruments, by_strategy=by_strategy,
             bypass_logging=bypass_engine_logging,
-            logging=LoggerConfig(stdout_level=LogLevel.WARNING, bypass_logging=bypass_engine_logging),
-        ))
-        result_venue=Venue('CFFEX')
-        result.add_venue(venue=result_venue,oms_type=OmsType.HEDGING if len(strategies)>1 else OmsType.NETTING,
-            account_type=AccountType.MARGIN,base_currency=Currency.from_str('CNY'),
-            starting_balances=[Money.from_str('1000000 CNY')],
-            fee_model=MakerTakerFeeModel(maker_rate=Decimal(0),taker_rate=Decimal(0)))
-        for instrument in instruments:result.add_instrument(instrument)
-        for instrument in adjustment_instruments:result.add_instrument(instrument)
+            settlement_eligibility=settlement.eligibility if settlement else None,
+        )
+        execution_ids = {
+            str(instrument.id)
+            for rows in by_strategy.values() for instrument in rows
+        }
+        for row in opened.values():
+            if str(row[3].id) not in execution_ids:
+                result.add_instrument(row[3])
+        existing_ids = {str(instrument.id) for instrument in instruments}
+        existing_ids.update(str(row[3].id) for row in opened.values())
+        for instrument in adjustment_instruments:
+            if str(instrument.id) not in existing_ids:
+                result.add_instrument(instrument)
+                existing_ids.add(str(instrument.id))
         return result, result_venue
 
     from .factor_precompute import precompute_factor_series

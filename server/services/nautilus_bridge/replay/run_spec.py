@@ -55,9 +55,8 @@ def _run_strategy_family_run_spec(
             f"found={runtime['version'] or 'missing'} expected={runtime['expected']}"
         )
 
-    # A formal Job must never inherit the convenience replay helper's
-    # synthetic account, zero fees or implicit venue when its frozen contract
-    # is absent. Reject before resolving strategy code or staging market data.
+    # Validate the frozen execution contract before resolving strategy code or
+    # staging market data.
     run_spec_value = job_spec.get('run_spec') if isinstance(job_spec, dict) else None
     configuration = run_spec_value.get('configuration') if isinstance(run_spec_value, dict) else None
     analyses = configuration.get('analyses') if isinstance(configuration, dict) else None
@@ -180,17 +179,10 @@ def _run_strategy_family_run_spec(
     )
 
     data_start = str(window.get("start") or "")
-    performance_start = str(
-        execution_plan.start_utc if execution_plan is not None
-        else data_start
-    )
+    performance_start = str(execution_plan.start_utc)
     history_requirement = None
-    warmup_policy = (
-        execution_plan.factor_warmup if execution_plan is not None
-        and execution_plan.factor_warmup is not None
-        else freeze_warmup_settings()
-    )
-    if execution_plan is not None and warmup_policy.mode == "auto":
+    warmup_policy = execution_plan.factor_warmup or freeze_warmup_settings()
+    if warmup_policy.mode == "auto":
         frequency = str(source_adapter.get("frequency") or "")
         if not frequency:
             raise ValueError("automatic factor warmup requires a frozen source frequency")
@@ -200,10 +192,10 @@ def _run_strategy_family_run_spec(
             products=signal_products,
             factor_mode=execution_plan.factor_mode,
         )
-    if execution_plan is not None and warmup_policy.mode == "custom":
+    if warmup_policy.mode == "custom":
         from server.services.nautilus_bridge.catalog_staging import _ns
 
-        custom_start = execution_plan.factor_warmup.data_start_utc
+        custom_start = warmup_policy.data_start_utc
         if _ns(custom_start) > _ns(execution_plan.start_utc):
             raise ValueError("custom warmup starts after the run window")
         # The portable plan can already require an earlier frozen tape.
