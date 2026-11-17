@@ -78,10 +78,10 @@ def read_bound_adjustment_inputs(state, *, record, request: dict) -> dict:
     if len(nodes) != 1:
         raise ValueError("bound adjustment input node is offline or unavailable")
     capabilities = nodes[0]["capabilities"]
-    live_offers = [offer for item in capabilities.get("offers", ())
-                   if (offer := offer_from_dict(item)).source_ref == bound["source_ref"]]
+    live_offers = [live_offer for item in capabilities.get("offers", ())
+                   if (live_offer := offer_from_dict(item)).source_ref == bound["source_ref"]
+                   and live_offer.product_ref == product_ref]
     if (len(live_offers) != 1
-            or live_offers[0].product_ref != product_ref
             or live_offers[0].installation != offer.installation
             or not live_offers[0].available):
         raise ValueError("bound adjustment Bundle installation changed; replan required")

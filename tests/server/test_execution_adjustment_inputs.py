@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date
 from types import SimpleNamespace
 
@@ -52,13 +52,19 @@ def test_manager_forwards_each_exact_ratio_ref_to_its_bound_node(monkeypatch):
             "column_ref": ref, "source_ref": source_ref,
             "offer": asdict(offer),
         })
+        # One installation member can publish T and TL with the same source_ref.
+        neighboring_product = replace(offer, product_ref=PRODUCT.replace("/T.", "/TL."))
+        assert neighboring_product.source_ref == source_ref
+        unrelated_member = replace(
+            offer, installation=replace(installation, installation_id="other-installation"),
+        )
         nodes.append({
             "online": True,
             "capabilities": {
                 "execution_target": {
                     "manager_id": "manager-a", "node_id": installation.node_id,
                 },
-                "offers": [asdict(offer)],
+                "offers": [asdict(offer), asdict(neighboring_product), asdict(unrelated_member)],
                 "market_endpoint": f"https://{installation.node_id}.internal",
             },
         })
@@ -114,6 +120,19 @@ def test_manager_forwards_each_exact_ratio_ref_to_its_bound_node(monkeypatch):
     ]
     assert [item["rows"][0]["value"] for item in results] == ["100.25", "100.25"]
     assert [item["node_id"] for item in results] == ["node-a", "node-b"]
+
+    offers = nodes[0]["capabilities"]["offers"]
+    offers.append(offers[0])
+    with pytest.raises(ValueError, match="Bundle installation changed"):
+        execution_adjustments.read_bound_adjustment_inputs(
+            state, record=record, request={
+                "column_ref": refs[0][0], "contract_uids": ["CFFEX|F|T|2403"],
+                "start_date": "2024-01-01", "end_date": "2024-01-05",
+                "max_rows": 20,
+            },
+        )
+    assert len(calls) == 2
+
 
 def test_local_adjustment_column_never_substitutes_native_vwap(tmp_path, monkeypatch):
     import pyarrow as pa
