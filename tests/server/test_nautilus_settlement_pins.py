@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from server.jobs.assurance import canonical_hash
 from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
 from server.services.nautilus_bridge.replay.settlement import resolve_settlement_instruments
 
@@ -21,9 +22,6 @@ def test_settlement_policy_uses_only_matching_pins_for_physical_instruments():
     routes = {"native": [instrument]}
     uid = "CFFEX|F|T|2403"
     source_sha = "a" * 64
-    pins = {str(instrument.id): {
-        "contract_uid": uid, "source_sha256": source_sha, "trading_days": ["2024-01-02"],
-    }}
     receipt = {
         "contract_uid": uid,
         "settlement_input": {"source_sha256": source_sha, "rule_set_ref": rule_ref},
@@ -32,6 +30,10 @@ def test_settlement_policy_uses_only_matching_pins_for_physical_instruments():
             "settlement_price": "100.05", "event_ns": 1,
         }],
     }
+    pins = {str(instrument.id): {
+        "contract_uid": uid, "source_sha256": source_sha, "trading_days": ["2024-01-02"],
+        "settlement_records_sha256": canonical_hash(receipt["settlement_records"]),
+    }}
     rows = [(None, None, receipt, instrument)]
     replay = resolve_settlement_instruments(plan, routes, rows, pins)
     assert replay.enabled_ids == ("T2403.CFFEX",)
@@ -42,7 +44,14 @@ def test_settlement_policy_uses_only_matching_pins_for_physical_instruments():
     with pytest.raises(ValueError, match="differs from its frozen input"):
         resolve_settlement_instruments(plan, routes, rows, pins)
     receipt["settlement_input"]["rule_set_ref"] = rule_ref
+    receipt["settlement_records"][0]["settlement_price"] = "100.10"
+    with pytest.raises(ValueError, match="differs from its frozen input"):
+        resolve_settlement_instruments(plan, routes, rows, pins)
+    receipt["settlement_records"][0]["settlement_price"] = "100.05"
     receipt["settlement_records"][0]["event_ns"] = 1_704_178_800_000_000_001
+    with pytest.raises(ValueError, match="differs from its frozen input"):
+        resolve_settlement_instruments(plan, routes, rows, pins)
+    pins[str(instrument.id)]["settlement_records_sha256"] = canonical_hash(receipt["settlement_records"])
     with pytest.raises(ValueError, match="after the frozen run"):
         resolve_settlement_instruments(plan, routes, rows, pins)
     ineligible = resolve_settlement_instruments(plan, routes, [], {"T2403.CFFEX": None})

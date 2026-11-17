@@ -9,11 +9,24 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
+from server.jobs.assurance import canonical_hash
+
 from .market_data import (
     DailySettlementRecord,
     DailySettlementRule,
     iter_daily_settlement_records,
 )
+
+
+def settlement_record_payload(
+    contract_uid: str, trading_day: date, timestamp_ns: int, price: object,
+) -> dict[str, str | int]:
+    return {
+        "contract_uid": contract_uid,
+        "trading_day": trading_day.isoformat(),
+        "event_ns": timestamp_ns,
+        "settlement_price": str(price),
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,3 +85,24 @@ class SettlementCatalogInput:
 
     def manifest(self) -> dict[str, str]:
         return {"source_sha256": self.source_sha256, "rule_set_ref": self.rule_set_ref}
+
+
+    def freeze_pin(
+        self, *, contract_uid: str, instrument_id: str, start_ns: int, end_ns: int,
+    ) -> dict[str, object]:
+        """Freeze the exact source-owned close times and prices before staging."""
+        rows = [
+            settlement_record_payload(
+                record.contract_uid, record.trading_day, record.timestamp_ns, record.settlement_price,
+            )
+            for record in self.records(
+                contract_uid=contract_uid, instrument_id=instrument_id,
+                start_ns=start_ns, end_ns=end_ns,
+            )
+        ]
+        return {
+            "contract_uid": contract_uid,
+            "source_sha256": self.source_sha256,
+            "trading_days": [row["trading_day"] for row in rows],
+            "settlement_records_sha256": canonical_hash(rows),
+        }

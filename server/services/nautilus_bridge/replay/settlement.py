@@ -74,13 +74,15 @@ def resolve_settlement_instruments(
             continue
         pin = pins[instrument_id]
         if not isinstance(pin, Mapping) or set(pin) != {
-            "contract_uid", "source_sha256", "trading_days",
+            "contract_uid", "source_sha256", "trading_days", "settlement_records_sha256",
         }:
             raise UnsupportedExecutionConfig(_FIELD, f"invalid settlement pin for {instrument_id}")
         source_sha = pin["source_sha256"]
         days = pin["trading_days"]
-        if not isinstance(source_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", source_sha):
-            raise UnsupportedExecutionConfig(_FIELD, f"missing frozen settlement source hash for {instrument_id}")
+        records_sha = pin["settlement_records_sha256"]
+        if not all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value)
+                   for value in (source_sha, records_sha)):
+            raise UnsupportedExecutionConfig(_FIELD, f"invalid frozen settlement hash for {instrument_id}")
         try:
             if not isinstance(days, list) or not days or sorted(set(days)) != days:
                 raise ValueError

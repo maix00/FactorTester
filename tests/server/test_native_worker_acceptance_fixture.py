@@ -153,11 +153,10 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
             source, official, options, _price = real_settlement_catalog_input(code, month)
             catalog_dir = folder / "catalog"
             receipt = stage_contract_minute_catalog(source, catalog_dir, settlement_input=official, **options)
-            settlement_inputs[receipt.instrument_id] = {
-                "contract_uid": receipt.contract_uid,
-                "source_sha256": official.source_sha256,
-                "trading_days": sorted(day.isoformat() for day in official.trading_days),
-            }
+            settlement_inputs[receipt.instrument_id] = official.freeze_pin(
+                instrument_id=receipt.instrument_id, contract_uid=options["contract_uid"],
+                start_ns=options["start_ns"], end_ns=options["end_ns"],
+            )
             rule_ref = official.rule_set_ref
         else:
             catalog_dir = stage_real_contract_catalog(

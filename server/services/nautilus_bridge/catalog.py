@@ -23,6 +23,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Callable, Iterator
 
+from server.jobs.assurance import canonical_hash
 from server.services.nautilus_bridge.market_data import (
     FuturesContractSpec,
     MarketBar,
@@ -32,7 +33,9 @@ from server.services.nautilus_bridge.market_data import (
     to_nautilus_daily_settlement,
     to_nautilus_instrument,
 )
-from server.services.nautilus_bridge.settlement_input import SettlementCatalogInput
+from server.services.nautilus_bridge.settlement_input import (
+    SettlementCatalogInput, settlement_record_payload,
+)
 from server.services.nautilus_bridge.version import NAUTILUS_VERSION
 from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
 
@@ -252,12 +255,7 @@ def _stage_contract_catalog(
             batch.clear()
 
         def record_settlement(day: date, timestamp_ns: int, price: Decimal) -> None:
-            settlement_records.append({
-                "contract_uid": contract_uid,
-                "trading_day": day.isoformat(),
-                "event_ns": timestamp_ns,
-                "settlement_price": str(price),
-            })
+            settlement_records.append(settlement_record_payload(contract_uid, day, timestamp_ns, price))
 
         for bar in bars:
             if not isinstance(bar, MarketBar):
@@ -442,6 +440,7 @@ def catalog_settlement_stream_manifest(receipt: dict, records: tuple) -> dict[st
         "source_sha256": source_sha,
         "rule_set_ref": rule_ref,
         "trading_days": [row["trading_day"] for row in records],
+        "settlement_records_sha256": canonical_hash(records),
     }
 
 
