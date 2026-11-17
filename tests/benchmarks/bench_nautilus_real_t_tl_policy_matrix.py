@@ -429,23 +429,31 @@ def _open_csv(path: Path):
     return path.open(newline="", encoding="utf-8")
 
 
-def _verify_full_report(directory: Path) -> tuple[dict[str, Path], dict[str, int]]:
+def _verify_report_artifacts(
+    directory: Path, expected: set[str],
+) -> dict[str, Path]:
     receipt = json.loads((directory / "nautilus_receipt.json").read_text(encoding="utf-8"))
-    expected = {"tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv"}
-    if receipt.get("turnover"):
-        expected.add("turnover.csv")
     paths = {}
     for artifact in receipt["artifacts"]:
         name = artifact["name"]
         logical_name = name.removesuffix(".gz")
         if logical_name not in expected or logical_name in paths:
-            raise AssertionError(f"unexpected full report artifact {name!r}")
+            raise AssertionError(f"unexpected report artifact {name!r}")
         path = directory / name
         if path.stat().st_size != artifact["size_bytes"] or _sha256_file(path) != artifact["sha256"]:
-            raise AssertionError(f"full report artifact failed receipt verification: {name}")
+            raise AssertionError(f"report artifact failed receipt verification: {name}")
         paths[logical_name] = path
     if paths.keys() != expected:
-        raise AssertionError(f"missing full report artifacts: {expected - paths.keys()}")
+        raise AssertionError(f"missing report artifacts: {expected - paths.keys()}")
+    return paths
+
+
+def _verify_full_report(directory: Path) -> tuple[dict[str, Path], dict[str, int]]:
+    expected = {
+        "tearsheet.html", "orders.csv", "fills.csv",
+        "positions.csv", "account.csv", "turnover.csv",
+    }
+    paths = _verify_report_artifacts(directory, expected)
     row_counts = {}
     for name in ("positions.csv", "account.csv", "turnover.csv"):
         if name not in paths:
@@ -694,11 +702,10 @@ def main() -> None:
                     trace_path=trace_path,
                     query_memory_limit_bytes=args.query_memory_mib * 1024 * 1024,
                     input_transport="catalog" if args.input_transport == "catalog" else "shared",
-                    report_format="full" if args.full_report else "execution",
                     report_outputs=frozenset({
                         "backtest_report", "backtest_orders", "backtest_fills",
                         "backtest_positions", "backtest_account", "backtest_turnover",
-                    }) if args.full_report else frozenset(),
+                    }) if args.full_report else frozenset({"backtest_orders", "backtest_fills"}),
                     bypass_engine_logging=True,
                 )
                 elapsed = time.perf_counter() - replay_started
@@ -708,7 +715,7 @@ def main() -> None:
                     report_paths, report_rows = _verify_full_report(report_dir)
                 else:
                     report_rows = None
-                    report_paths = {name: report_dir / name for name in ("orders.csv", "fills.csv")}
+                    report_paths = _verify_report_artifacts(report_dir, {"orders.csv", "fills.csv"})
                 orders, fills = _summarize_ledgers(
                     report_paths["orders.csv"], report_paths["fills.csv"],
                 )
@@ -800,8 +807,6 @@ def main() -> None:
                     "threshold_order_oracle_matches": threshold_oracle_matches,
                     "elapsed_seconds": round(elapsed, 3),
                     "report_bytes": _dir_bytes(report_dir),
-                    "cached_positions": result["reports"].get("cached_positions"),
-                    "order_event_count": result["reports"].get("order_event_count"),
                     **({
                         "full_report_rows": report_rows,
                         "turnover": result["reports"].get("turnover"),

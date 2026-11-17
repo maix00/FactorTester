@@ -13,9 +13,7 @@ from server.services.nautilus_bridge.replay.catalog_replay import (
     _load_input, _verify_catalog_files, preflight_catalogs,
     replay_catalog_batches,
 )
-from server.services.nautilus_bridge.reports import (
-    export_backtest_reports, export_execution_reports,
-)
+from server.services.nautilus_bridge.reports import export_backtest_reports
 from server.services.nautilus_bridge.strategy_families import (
     CrossSectionalGroup, ThresholdState, validate_factor_roles,
 )
@@ -33,18 +31,10 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
     signal_schedule=None,
     term_curve_catalogs=(),adjustment_ratio_overrides=None,
     adjustment_input_metrics=None,query_memory_limit_bytes=None,input_transport="catalog",
-    max_batch_bars=250_000,report_format=None,bypass_engine_logging=False,
+    max_batch_bars=250_000,bypass_engine_logging=False,
     evaluation_split_date=None, report_outputs=frozenset(), settlement_pins=None,
     expected_market_inputs_sha256=None, check_cancelled=None):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
-    if report_format is None:
-        report_format = "full" if report_outputs else "none"
-    else:
-        report_format = str(report_format).strip().lower()
-    if report_format not in {"full", "execution", "none"}:
-        raise ValueError("report_format must be 'full', 'execution', or 'none'")
-    if (report_format == "full") != bool(report_outputs):
-        raise ValueError("native report export requires explicit output requests")
     from nautilus_trader import _libnautilus as native
     attach_factor_family = native.attach_factor_family
     if not strategies:
@@ -433,7 +423,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
             check_cancelled()
         strategy_runtime_ids = dict(runtime.consumer_strategy_ids)
         reports = None
-        if report_format == "full":
+        if report_outputs:
             market_catalogs = {}
             if MARKET_BARS in report_outputs:
                 execution_ids = {str(item.id) for items in by_strategy.values() for item in items}
@@ -449,10 +439,6 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
                 output_requests=report_outputs, market_catalogs=market_catalogs.values(),
                 market_inputs_sha256=market_inputs_sha256,
             )
-        elif report_format == "execution":
-            diagnostics = {"cached_positions": engine.cache.positions_total_count()}
-            reports = export_execution_reports(engine, Path(output_dir))
-            reports = {**reports, **diagnostics}
         public_strategy_slots = {
             identity: {
                 role: slot for role, slot in outputs.items()

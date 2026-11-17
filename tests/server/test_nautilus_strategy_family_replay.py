@@ -1323,7 +1323,7 @@ def test_rust_factor_trace_stops_before_exceeding_disk_budget(tmp_path):
                 "factor_bindings": {"signal": CLOSE},
                 "factor_refs": {"signal": "factor:v2:" + "a" * 43},
             }],
-            output_dir=tmp_path / "unused", report_format="none",
+            output_dir=tmp_path / "unused",
             execution_plan=_sizing_execution_plan(1_000_000, ("Bounded-1",)),
             trace_path=trace, trace_max_bytes=32,
         )

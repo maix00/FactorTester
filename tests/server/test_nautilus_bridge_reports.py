@@ -45,71 +45,6 @@ class _Engine:
         return _Report("time,free,margins\n1,100,50\n")
 
 
-class _ExecutionFill:
-    def __init__(self, order_id):
-        self.order_id = order_id
-
-    def to_dict(self):
-        return {
-            "type": "OrderFilled", "client_order_id": self.order_id,
-            "trader_id": "TR-1", "strategy_id": "strategy-1",
-            "instrument_id": "T2406.CFFEX", "order_side": "BUY",
-            "order_type": "MARKET", "last_qty": "1", "last_px": "100",
-            "position_id": "position-1", "ts_event": 30, "ts_init": 30,
-            "commission": "0 CNY",
-        }
-
-
-class _ExecutionOrder:
-    def __init__(self, order_id, ts_init):
-        self.client_order_id = order_id
-        self.ts_init = ts_init
-
-    def to_dict(self):
-        return {
-            "client_order_id": self.client_order_id, "trader_id": "TR-1",
-            "strategy_id": "strategy-1", "instrument_id": "T2406.CFFEX",
-            "side": "BUY", "type": "MARKET", "quantity": "1",
-            "status": "FILLED", "time_in_force": "AT_THE_OPEN",
-            "is_reduce_only": False, "is_quote_quantity": False,
-            "filled_qty": "1", "ts_init": self.ts_init, "ts_last": 30,
-            "position_id": "position-1",
-        }
-
-    def events(self):
-        return [_ExecutionFill(self.client_order_id)]
-
-
-class _ExecutionEngine:
-    class _Cache:
-        _timestamps = {"order-1": 10, "order-2": 20, "order-3": 10}
-
-        def __init__(self):
-            self.lookups = []
-
-        def client_order_ids(self):
-            # Cache iteration is deliberately reversed; report rows are sorted
-            # chronologically using only this compact ID/time index.
-            return ["order-2", "order-3", "order-1"]
-
-        def orders_total_count(self):
-            return len(self._timestamps)
-
-        def order(self, client_order_id):
-            self.lookups.append(client_order_id)
-            if client_order_id not in self._timestamps:
-                return None
-            return _ExecutionOrder(
-                client_order_id, self._timestamps[client_order_id],
-            )
-
-        def orders(self):
-            raise AssertionError("export must not materialize all order objects")
-
-    def __init__(self):
-        self.cache = self._Cache()
-
-
 def _stub_visualization(monkeypatch, *, html: str = "<html>native</html>"):
     analysis = types.ModuleType("nautilus_trader.analysis")
 
@@ -334,54 +269,22 @@ def test_full_order_header_includes_fields_from_later_order_types():
     ]
 
 
-def test_execution_only_reports_omit_full_history_views_and_keep_native_ledgers(
-    tmp_path, monkeypatch,
-):
-    _stub_visualization(monkeypatch)
-    output = tmp_path / "acceptance" / "execution"
-
-    engine = _ExecutionEngine()
-    receipt = reports.export_execution_reports(engine, output)
-
-    assert receipt["engine_version"] == NAUTILUS_VERSION
-    assert receipt["format"] == "execution-ledger-v1"
-    assert receipt["order_event_count"] == 3
-    assert {item["name"] for item in receipt["artifacts"]} == {
-        "orders.csv", "fills.csv",
-    }
-    with (output / "orders.csv").open(newline="", encoding="utf-8") as stream:
-        order_rows = list(csv.DictReader(stream))
-    with (output / "fills.csv").open(newline="", encoding="utf-8") as stream:
-        fill_rows = list(csv.DictReader(stream))
-    assert [row["client_order_id"] for row in order_rows] == [
-        "order-1", "order-3", "order-2",
-    ]
-    assert order_rows[0]["side"] == "BUY"
-    assert [row["client_order_id"] for row in fill_rows] == [
-        "order-1", "order-3", "order-2",
-    ]
-    assert fill_rows[0]["order_side"] == "BUY"
-    assert engine.cache.lookups == [
-        "order-2", "order-3", "order-1",  # compact timestamp scan
-        "order-1", "order-3", "order-2",  # one object at a time per ledger row
-    ]
-    assert not (output / "positions.csv").exists()
-    assert not (output / "account.csv").exists()
-    assert not (output / "tearsheet.html").exists()
-    assert json.loads((output / "nautilus_receipt.json").read_text()) == receipt
-
-
-def test_execution_only_export_remains_bounded_and_atomic(tmp_path, monkeypatch):
+def test_orders_and_fills_alone_use_the_registered_artifact_contract(tmp_path, monkeypatch):
     _stub_visualization(monkeypatch)
     output = tmp_path / "execution"
 
-    with pytest.raises(ValueError, match=r"execution report (orders|fills)\.csv exceeds"):
-        reports.export_execution_reports(
-            _ExecutionEngine(), output, max_artifact_bytes=5,
-        )
+    receipt = reports.export_backtest_reports(
+        _Engine(), output, venue="CFFEX",
+        output_requests=frozenset({"backtest_orders", "backtest_fills"}),
+    )
 
-    assert not output.exists()
-    assert list(tmp_path.iterdir()) == []
+    assert receipt["engine_version"] == NAUTILUS_VERSION
+    assert receipt["output_requests"] == ["backtest_fills", "backtest_orders"]
+    assert {item["name"] for item in receipt["artifacts"]} == {"orders.csv", "fills.csv"}
+    assert {item.name for item in output.iterdir()} == {
+        "orders.csv", "fills.csv", "nautilus_receipt.json",
+    }
+    assert json.loads((output / "nautilus_receipt.json").read_text()) == receipt
 
 
 def test_account_scope_and_existing_destination_are_rejected(tmp_path, monkeypatch):

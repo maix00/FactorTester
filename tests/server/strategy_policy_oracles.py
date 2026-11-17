@@ -6,6 +6,7 @@ from bisect import bisect_right
 import csv
 from datetime import datetime, timezone
 from decimal import Decimal
+import gzip
 import heapq
 import json
 import math
@@ -126,6 +127,13 @@ def _timestamp_ns(value: str) -> int:
         )
 
 
+def _open_ledger(directory: Path, name: str):
+    path = directory / name
+    if path.is_file():
+        return path.open(newline="", encoding="utf-8")
+    return gzip.open(path.with_suffix(path.suffix + ".gz"), mode="rt", newline="", encoding="utf-8")
+
+
 def assert_threshold_orders_follow_oracle(
     report_dir: Path, *, timestamps, targets, products,
     instrument_products: dict[str, str] | None = None,
@@ -170,8 +178,10 @@ def assert_threshold_orders_follow_oracle(
     order_count = 0
     fill_count = 0
     previous_order_timestamp = None
-    with (report_dir / "orders.csv").open(newline="", encoding="utf-8") as order_stream, \
-            (report_dir / "fills.csv").open(newline="", encoding="utf-8") as fill_stream:
+    with (
+        _open_ledger(report_dir, "orders.csv") as order_stream,
+        _open_ledger(report_dir, "fills.csv") as fill_stream,
+    ):
         orders = csv.DictReader(order_stream)
         fills = csv.DictReader(fill_stream)
         next_fill = next(fills, None)

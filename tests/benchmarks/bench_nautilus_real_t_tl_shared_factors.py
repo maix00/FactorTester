@@ -55,10 +55,10 @@ def _strategies(products: tuple[str, ...]) -> list[dict]:
     ]
 
 
-def _fill_members(report_dir: Path) -> tuple[set[str], set[str]]:
+def _fill_members(fill_path: Path) -> tuple[set[str], set[str]]:
     strategy_ids: set[str] = set()
     instrument_ids: set[str] = set()
-    with (report_dir / "fills.csv").open(newline="", encoding="utf-8") as stream:
+    with baseline._open_csv(fill_path) as stream:
         for row in csv.DictReader(stream):
             strategy_ids.add(row["strategy_id"])
             instrument_ids.add(row["instrument_id"])
@@ -139,15 +139,13 @@ def main(argv: list[str] | None = None) -> None:
                 factor_mode=mode,
                 trace_path=trace_path,
                 query_memory_limit_bytes=QUERY_MEMORY_BYTES,
-                report_format="execution",
+                report_outputs=frozenset({"backtest_orders", "backtest_fills"}),
                 bypass_engine_logging=True,
             )
             elapsed = time.perf_counter() - started
-            orders, fills = baseline._summarize_ledgers(
-                report_dir / "orders.csv",
-                report_dir / "fills.csv",
-            )
-            strategy_ids, execution_ids = _fill_members(report_dir)
+            paths = baseline._verify_report_artifacts(report_dir, {"orders.csv", "fills.csv"})
+            orders, fills = baseline._summarize_ledgers(paths["orders.csv"], paths["fills.csv"])
+            strategy_ids, execution_ids = _fill_members(paths["fills.csv"])
             filled_consumers = {
                 expected
                 for expected in STRATEGY_IDS
