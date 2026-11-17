@@ -19,6 +19,8 @@ use nautilus_model::data::BarType;
 use nautilus_system::python::controller::PyController;
 use pyo3::{exceptions::PyRuntimeError, prelude::*, types::PyModule};
 mod account_report;
+mod equity_report;
+mod report_file;
 mod position_report;
 mod turnover_report;
 mod resting_orders;
@@ -367,6 +369,7 @@ fn _libnautilus(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<position_report::PositionReport>()?;
     module.add_function(wrap_pyfunction!(position_report::position_report, module)?)?;
     module.add_function(wrap_pyfunction!(turnover_report::backtest_turnover_report, module)?)?;
+    module.add_function(wrap_pyfunction!(equity_report::write_backtest_equity, module)?)?;
     module.add_function(wrap_pyfunction!(resting_orders::write_backtest_resting_prices, module)?)?;
     module.add_function(wrap_pyfunction!(_shutdown_nautilus_runtime, module)?)?;
     let shutdown_callable = module.getattr("_shutdown_nautilus_runtime")?;

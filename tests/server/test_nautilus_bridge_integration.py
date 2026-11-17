@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import csv
+import json
 from datetime import UTC, datetime
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+
+import pytest
 
 from server.services.nautilus_bridge import export_backtest_reports
 from tests.nautilus_runtime import require_nautilus
@@ -93,6 +96,37 @@ def test_real_engine_exports_execution_and_margin_history(tmp_path):
             assert [row["event_id"] for row in rows] == [event["event_id"] for event in trail]
             assert [row["ts_event"] for row in rows] == [str(event["ts_event"]) for event in trail]
             assert {"OrderInitialized", "OrderSubmitted", "OrderFilled"} <= {row["type"] for row in rows}
+
+        assert not (destination / "portfolio_equity.json").exists()
+        equity_only = tmp_path / "equity-only"
+        equity_receipt = export_backtest_reports(
+            engine, equity_only, venue=venue,
+            output_requests=frozenset({"backtest_portfolio_equity"}),
+        )
+        assert [item["name"] for item in equity_receipt["artifacts"]] == ["portfolio_equity.json"]
+        projection = json.loads((equity_only / "portfolio_equity.json").read_text())
+        curve, = projection["series"]
+        account = engine.cache.account_for_venue(venue)
+        snapshots = {item.ts_event: item for item in engine.portfolio.snapshots(account.id)}
+        expected = [
+            item.base_currency_equity.as_double()
+            if not item.is_stale and not item.unpriced_instruments else None
+            for _, item in sorted(snapshots.items())
+        ]
+        assert curve["currency"] == "USD"
+        assert curve["values"] == expected
+        assert curve["values"][0] == 1_000_000
+        assert len(set(curve["timestamps"])) == len(expected)
+        assert curve["drawdown"][0] == 0
+        assert all(value <= 0 for value in curve["max_drawdown"] if value is not None)
+
+        failed = tmp_path / "equity-too-large"
+        with pytest.raises(RuntimeError, match="equity report exceeds the byte budget"):
+            export_backtest_reports(
+                engine, failed, venue=venue, max_artifact_bytes=32,
+                output_requests=frozenset({"backtest_portfolio_equity"}),
+            )
+        assert not failed.exists()
 
         events_only = tmp_path / "events-only"
         standalone = export_backtest_reports(

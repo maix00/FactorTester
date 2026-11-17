@@ -1,9 +1,6 @@
 //! Project resting prices from copies of Nautilus orders through their native event model.
 
-use std::{
-    fs::{File, OpenOptions},
-    io::{self, BufWriter, Write},
-};
+use std::io::{self, BufWriter};
 
 use flate2::{Compression, write::GzEncoder};
 use nautilus_backtest::python::engine::PyBacktestEngine;
@@ -15,27 +12,7 @@ use nautilus_model::{
 };
 use pyo3::{exceptions::PyRuntimeError, prelude::*};
 
-struct BudgetedFile {
-    file: File,
-    remaining: u64,
-}
-
-impl Write for BudgetedFile {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        if bytes.len() as u64 > self.remaining {
-            return Err(io::Error::other(
-                "resting order prices exceed the compressed byte budget",
-            ));
-        }
-        let written = self.file.write(bytes)?;
-        self.remaining -= written as u64;
-        Ok(written)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.file.flush()
-    }
-}
+use crate::report_file::BudgetedFile;
 
 fn resting_price(order: &OrderAny, acknowledged: bool) -> Option<(Price, Quantity)> {
     let leaves = order.leaves_qty();
@@ -116,14 +93,12 @@ pub(crate) fn write_backtest_resting_prices(
             .backtest_end()
             .ok_or_else(|| anyhow::anyhow!("resting prices require a finished backtest"))?
             .as_u64();
-        let file = OpenOptions::new().write(true).create_new(true).open(path)?;
-        let compressed = GzEncoder::new(
-            BudgetedFile {
-                file,
-                remaining: max_bytes,
-            },
-            Compression::fast(),
-        );
+        let file = BudgetedFile::create(
+            path,
+            max_bytes,
+            "resting order prices exceed the compressed byte budget",
+        )?;
+        let compressed = GzEncoder::new(file, Compression::fast());
         let mut writer = csv::Writer::from_writer(BufWriter::with_capacity(65_536, compressed));
         writer.write_record([
             "client_order_id",

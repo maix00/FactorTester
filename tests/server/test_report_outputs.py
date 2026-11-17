@@ -554,7 +554,7 @@ def test_new_runs_use_the_same_output_registration_as_the_picker() -> None:
                 assert validate_test_output_requests([item["name"]], [analysis]) == [item["name"]]
     assert choices["backtest"] == {
         "backtest_report", "backtest_orders", "backtest_fills", "backtest_order_events", "backtest_positions",
-        "backtest_market_bars", "backtest_resting_prices",
+        "backtest_market_bars", "backtest_resting_prices", "backtest_portfolio_equity",
         "backtest_account", "backtest_turnover", "backtest_factor_series",
     }
     factor_outputs = {"factor_series_values", "factor_series_overview", "factor_series_summary"}

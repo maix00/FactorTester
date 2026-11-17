@@ -4,8 +4,11 @@ MARKET_BARS = "backtest_market_bars"
 MARKET_BARS_MANIFEST = "market_bars_manifest.json"
 RESTING_PRICES = "backtest_resting_prices"
 RESTING_PRICES_FILE = "resting_prices.csv.gz"
+PORTFOLIO_EQUITY = "backtest_portfolio_equity"
+PORTFOLIO_EQUITY_FILE = "portfolio_equity.json"
 
 NATIVE_REPORT_FILES = {
+    PORTFOLIO_EQUITY: ("账户净值", "Portfolio equity", PORTFOLIO_EQUITY_FILE),
     MARKET_BARS: ("回放行情", "Replay market bars", MARKET_BARS_MANIFEST),
     RESTING_PRICES: ("挂单价格", "Resting order prices", RESTING_PRICES_FILE),
     "backtest_report": ("回测报告", "Backtest report", "tearsheet.html"),
@@ -29,8 +32,10 @@ def native_backtest_definitions():
     return {
         name: {
             "label": label, "label_en": label_en,
-            "formats": [file.partition(".")[2]], "presentation": "download",
-            "viewer": "download", "before_run": True, "after_run": False,
+            "formats": [file.partition(".")[2]],
+            "presentation": "chart" if name == PORTFOLIO_EQUITY else "download",
+            "viewer": "equity_curve" if name == PORTFOLIO_EQUITY else "download",
+            "before_run": True, "after_run": False,
             "artifacts": (
                 [file, FACTOR_SERIES_MANIFEST] if name == FACTOR_SERIES
                 else [file, f"{file}.gz"] if file.endswith(".csv") else [file]
