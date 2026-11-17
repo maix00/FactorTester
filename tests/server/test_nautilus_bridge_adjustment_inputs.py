@@ -541,6 +541,9 @@ def test_native_ratio_selector_stages_only_selected_source_columns(factor_mode, 
             "analyses": {"backtest": {
                 "execution": {"nautilus_contract": {"settings": {"factor_mode": factor_mode}}},
                 "factor_strategy_bindings": [{
+                    "strategy_id": "threshold", "binding_id": "binding-threshold",
+                    "template_ref": "nautilus-factor-strategy:threshold",
+                    "revision_ref": "nautilus-factor-strategy-revision:threshold:5",
                     "factor_bindings": {"signal": factor_ref},
                     "product_group_ref": "group",
                 }],

@@ -216,12 +216,13 @@ def test_adjustment_inputs_bind_same_product_column_by_bundle_and_node_identity(
         execution_nodes.bind_prepared_execution(prepared, selection)
 
 
-def test_prepared_backtest_binds_only_selected_factors_roll_input_columns(monkeypatch):
+@pytest.mark.parametrize("origin", ["public", "cli", "mixed"])
+def test_prepared_backtest_binds_only_selected_factors_roll_input_columns(monkeypatch, origin):
     from types import SimpleNamespace
     from alpha.factor import ColumnRef as AlphaColumnRef, ContinuousAdjustmentOperator, adjust_column
     from tools.data.types import DataColumnRef
     from server.modules.nautilus_workbench.execution_nodes import (
-        _prepared_adjustment_data_columns,
+        _prepared_adjustment_input_sources,
     )
 
     def ref(node, bundle):
@@ -243,11 +244,14 @@ def test_prepared_backtest_binds_only_selected_factors_roll_input_columns(monkey
     )
     expression = adjust_column(AlphaColumnRef(numerator), operator)
 
+    resolved = []
+
     class Resolver:
         def __init__(self, **_):
             pass
 
-        def resolve(self, **_):
+        def resolve(self, *, factor_ref):
+            resolved.append(factor_ref)
             return SimpleNamespace(expr=expression)
 
     monkeypatch.setattr(
@@ -275,8 +279,24 @@ def test_prepared_backtest_binds_only_selected_factors_roll_input_columns(monkey
         }},
     }
 
-    references = _prepared_adjustment_data_columns(prepared)
+    run_spec = prepared["run_spec"]
+    configuration = run_spec["configuration"]
+    backtest = configuration["analyses"]["backtest"]
+    cli_ref = "factor:v2:" + "b" * 43
+    if origin == "cli":
+        backtest.pop("factor_strategy_bindings")
+    if origin in {"cli", "mixed"}:
+        configuration["shared"]["factors"].append({"ref": cli_ref})
+        backtest["groups"] = [{"id": "cli-a", "product_scope_ref": "group"}]
+        run_spec["strategy_plan"] = [{
+            "strategy_id": "cli-a", "strategy_kind": "threshold",
+            "requirements": {"factor_bindings": {"signal": cli_ref}},
+        }]
 
+    references, _ = _prepared_adjustment_input_sources(prepared)
+
+    expected = ([factor_ref] if origin != "cli" else []) + ([cli_ref] if origin != "public" else [])
+    assert resolved == expected
     assert {item["installation_ref"] for item in references} == {
         "install-node-a", "install-node-b",
     }

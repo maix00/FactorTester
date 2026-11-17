@@ -276,15 +276,15 @@ def _prepared_adjustment_input_sources(prepared):
     shared = configuration.get("shared") or {}
     analyses = configuration.get("analyses") or {}
     backtest = analyses.get("backtest") or {}
-    bindings = backtest.get("factor_strategy_bindings") or ()
-    if not bindings:
+    if not backtest.get("factor_strategy_bindings") and not run_spec.get("strategy_plan"):
         return (), ()
-    roots = []
-    for item in bindings:
-        if not isinstance(item, dict) or not isinstance(item.get("factor_bindings"), dict):
-            raise ValueError("frozen strategy factor bindings are invalid")
-        roots.extend(str(ref) for ref in item["factor_bindings"].values())
+    from server.jobs.planning.nautilus_strategy_families import freeze_run_strategy_families
     from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
+
+    families = freeze_run_strategy_families(run_spec, shared)
+    roots = dict.fromkeys(
+        role["ref"] for family in families for role in family["factor_roles"].values()
+    )
 
     owner = str(prepared.get("owner") or "").strip()
     resolver = RunFactorResolver(
@@ -294,23 +294,10 @@ def _prepared_adjustment_input_sources(prepared):
     )
     expressions = tuple(
         getattr(resolver.resolve(factor_ref=ref), "expr", None)
-        for ref in dict.fromkeys(roots)
+        for ref in roots
     )
     if any(expression is None for expression in expressions):
         raise ValueError("frozen strategy factor has no expression")
-    products = tuple(sorted({
-        str(path)
-        for item in bindings
-        for path in (
-            (shared.get("product_selections") or {}).get(
-                str(item.get("product_group_ref") or ""), {},
-            ).get("paths")
-            or (shared.get("product_selections") or {}).get(
-                str(item.get("product_group_ref") or ""), {},
-            ).get("selected_paths")
-            or ()
-        )
-    }))
     from server.services.nautilus_bridge.replay.factor_planning import (
         _required_adjustment_data_columns, _required_adjustment_input_plans,
         _required_adjustment_operators, adjustment_planning_roots,
@@ -322,19 +309,14 @@ def _prepared_adjustment_input_sources(prepared):
     adjustment_roots = adjustment_planning_roots(expressions, factor_mode=factor_mode)
 
     from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
-    try:
-        signal_products = tuple(
-            str(path)
-            for request in catalog_staging_requests(run_spec)
-            if request.get("role") == "signal"
-            for path in request.get("paths", ())
-        )
-    except ValueError:
-        signal_products = products
-    if not signal_products:
-        signal_products = products
+    signal_products = tuple(dict.fromkeys(
+        str(path)
+        for request in catalog_staging_requests(run_spec)
+        if request["role"] == "signal"
+        for path in request["paths"]
+    ))
     plans = _required_adjustment_input_plans(
-        adjustment_roots, products=signal_products or products, factor_mode=factor_mode,
+        adjustment_roots, products=signal_products, factor_mode=factor_mode,
     )
     data_columns = _required_adjustment_data_columns(
         adjustment_roots, adjustment_input_plans=plans, factor_mode=factor_mode,
@@ -397,10 +379,6 @@ def _canonical_json(value):
     return json.dumps(
         value, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
     )
-
-
-def _prepared_adjustment_data_columns(prepared):
-    return _prepared_adjustment_input_sources(prepared)[0]
 
 
 def bind_native_adjustment_input_columns(
@@ -540,6 +518,8 @@ def bind_prepared_execution(prepared, selection):
         target=target, requirements=requirements,
         selections=selection["sources"], test_type=prepared["analyses"][0],
     )
+    if prepared["analyses"][0] != "backtest":
+        return bound
     adjustment_columns, native_columns = _prepared_adjustment_input_sources(prepared)
     adjustment_inputs = bind_adjustment_input_columns(
         adjustment_columns, authorized_rows, owner=owner,
