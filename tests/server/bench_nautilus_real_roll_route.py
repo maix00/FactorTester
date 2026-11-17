@@ -26,6 +26,8 @@ if str(ROOT) not in sys.path:
 from alpha.factor import ColumnRef as AlphaColumnRef
 from server.services.nautilus_bridge.catalog_staging import _ns
 from server.services.nautilus_bridge.replay.routed_catalogs import catalog_set_inputs
+from server.services.nautilus_bridge.replay.factor_artifacts import write_factor_manifest
+from server.jobs.report_outputs.native_backtest import FACTOR_SERIES_FILE
 from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
 from server.services.nautilus_bridge.strategy_families import ThresholdState
 from sources.LocalCNFutures import nautilus_catalog as source_catalog
@@ -162,6 +164,8 @@ def _run_case(bundle, case: dict) -> dict:
         expression = AlphaColumnRef(DataColumn.CLOSE).rolling(2).semantics(
             min_periods=1,
         ).mean()
+        factor_dir = root / "factor"
+        factor_dir.mkdir()
         replay_started = time.perf_counter()
         result = run_strategy_families_replay(
             inputs=inputs,
@@ -190,8 +194,32 @@ def _run_case(bundle, case: dict) -> dict:
                 end_utc=case["end_utc"],
             ),
             report_outputs=frozenset({"backtest_fills", "backtest_order_events", "backtest_market_bars"}),
+            trace_path=factor_dir / FACTOR_SERIES_FILE, trace_max_bytes=32 * 1024 * 1024,
         )
         replay_seconds = time.perf_counter() - replay_started
+        layout = result["factor_layout"]
+        write_factor_manifest(factor_dir, layout)
+        assert layout["market_inputs_sha256"] == result["market_inputs_sha256"]
+        slot = layout["strategy_outputs"]["Roll-Route"]["roles"]["signal"]["slot"]
+        publication_counts = Counter()
+        by_availability = sorted(layout["execution_routes"], key=lambda item: int(item["available_at_ns"]))
+        previous = -1
+        with gzip.open(factor_dir / FACTOR_SERIES_FILE, "rt") as trace:
+            for line in trace:
+                row = json.loads(line)
+                asof = row["available_at_ns"]
+                assert asof >= previous
+                previous = asof
+                if row["freshness"][slot] != 1 or row["values"][slot] is None:
+                    continue
+                route = next((item for item in reversed(by_availability)
+                              if int(item["available_at_ns"]) <= asof), None)
+                if route is not None:
+                    source_route = typed.route_at(signal_ref.product_ref, asof)
+                    contract = source_route.contract_uid.split("|")
+                    assert route["instrument_id"] == f"{contract[2]}{contract[3]}.{contract[0]}"
+                    publication_counts[route["instrument_id"]] += 1
+        assert len(publication_counts) == len(case["routes"])
         with (root / "reports" / "fills.csv").open(
             newline="", encoding="utf-8",
         ) as stream:
@@ -268,6 +296,7 @@ def _run_case(bundle, case: dict) -> dict:
             "native_orders": result["orders"],
             "native_order_events": event_count,
             "market_chart_bars": sum(map(len, available.values())),
+            "routed_signal_publications": dict(publication_counts),
             "factor_actors": result["factor_actors"],
             "python_factor_bar_callbacks": result["python_factor_bar_callbacks"],
             "factor_mode": result["factor_mode"],
