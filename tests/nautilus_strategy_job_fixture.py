@@ -157,9 +157,10 @@ def use_routed_test_catalogs(job_spec, plan, directories, monkeypatch):
     configuration["shared"]["product_selections"] = {
         scope: {"paths": [signal.product_ref for signal in catalogs.signal_refs]},
     }
-    backtest["groups"] = [
-        {"id": family["strategy_id"], "product_scope_ref": scope} for family in families
-    ]
+    if not backtest.get("factor_strategy_bindings"):
+        backtest["groups"] = [
+            {"id": family["strategy_id"], "product_scope_ref": scope} for family in families
+        ]
     contract["settings"]["data_source_ref"] = "fixture-minute"
     contract["source_adapter"] = {"frequency": "MIN1"}
     contract["report_analysis"] = {"selection": "explicit"}

@@ -201,6 +201,10 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     job_spec, plan, _, _ = build_strategy_job(args, "acceptance-unit")
 
     backtest = job_spec["run_spec"]["configuration"]["analyses"]["backtest"]
+    assert "groups" not in backtest
+    assert "strategy_plan" not in job_spec["run_spec"]
+    assert {row["role"] for row in plan["resolved"]["catalog_staging"]} == {"execution", "signal"}
+    assert all(row["strategy_ids"] == ["Threshold-1"] for row in plan["resolved"]["catalog_staging"])
     settings = backtest["execution"]["nautilus_contract"]["settings"]
     settings["venues"][0]["native_config"]["liquidity_consumption"] = profile == "bar_volume"
     if uses_notices or profile == "historical_fees":

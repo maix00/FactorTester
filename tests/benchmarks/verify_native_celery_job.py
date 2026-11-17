@@ -183,11 +183,26 @@ class VersionProbe(FactorFamily):
     run_spec["configuration"]["shared"]["factors"] = unique_frozen_factor_records(factors)
     requirements = [item["requirement"] for item in binding["inputs"]]
     run_spec["data_requirements"] = requirements
-    run_spec["strategy_plan"] = [
-        {**family, "strategy_kind": family["kind"]} for family in families
-    ]
+    from server.services.factor_strategy_templates import factor_strategy_template
+
     backtest = run_spec["configuration"]["analyses"]["backtest"]
-    backtest["groups"] = [{"id": identity, "product_scope_ref": scope} for identity in ids]
+    bindings = []
+    for family in families:
+        template_ref = "nautilus-factor-strategy:" + family["kind"].replace("_", "-")
+        template = factor_strategy_template(template_ref)
+        assert template is not None
+        bindings.append({
+            "strategy_id": family["strategy_id"],
+            "binding_id": f"diagnostic-binding:{family['strategy_id']}",
+            "template_ref": template_ref,
+            "revision_ref": template["revision_ref"],
+            "product_group_ref": scope,
+            "parameters": family["parameters"],
+            "factor_bindings": {
+                role: value["ref"] for role, value in family["factor_roles"].items()
+            },
+        })
+    backtest["factor_strategy_bindings"] = bindings
     contract = backtest["execution"]["nautilus_contract"]
     contract.update(
         contract_version=NAUTILUS_BRIDGE_CONTRACT_VERSION, blockers=[],

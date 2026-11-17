@@ -1195,6 +1195,7 @@ EXACT_PATH_TESTS["tests/benchmarks/native_worker_cgroup.py"] = (
 )
 EXACT_PATH_TESTS["tests/benchmarks/verify_native_celery_job.py"] = (
     *SHARED_STRATEGY_TESTS, "tests/server/test_job_dispatch_celery.py",
+    "tests/server/test_native_worker_acceptance_fixture.py",
     "tests/benchmarks/test_native_worker_cgroup.py",
     "tests/server/test_nautilus_job_executor.py",
 )
