@@ -13,6 +13,7 @@ import re
 from urllib.parse import urlparse, parse_qs
 
 from server.identity.service_access import authenticate_service
+from server.jobs.dispatch.node_settlement import SETTLEMENT_PLAN_BYTES, SETTLEMENT_PLAN_PATH
 from server.manager.http.federation.node_control import NodeControlRoutesMixin
 from server.manager.http.responses import json_response
 from traderesearch_data.execution import offer_from_dict
@@ -28,6 +29,7 @@ class NodeMarketHandler(NodeControlRoutesMixin, BaseHTTPRequestHandler):
         if path not in {
             "/api/execution/market/read",
             "/api/execution/market/adjustment-inputs",
+            SETTLEMENT_PLAN_PATH,
         }:
             self.send_error(404); return
         try:
@@ -41,6 +43,15 @@ class NodeMarketHandler(NodeControlRoutesMixin, BaseHTTPRequestHandler):
             principal = payload.get("principal")
             if not isinstance(principal, str) or principal not in manager.principals:
                 raise PermissionError("delegated principal is required")
+            if path == SETTLEMENT_PLAN_PATH:
+                from server.jobs.dispatch.node_settlement import read_settlement_plan
+
+                value = read_settlement_plan(descriptor, principal=principal, payload=payload)
+                response = {"success": True, **value}
+                if len(json.dumps(response, ensure_ascii=True).encode()) > SETTLEMENT_PLAN_BYTES:
+                    raise ValueError("settlement plan response exceeds byte budget")
+                json_response(self, response)
+                return
             if path == "/api/execution/market/adjustment-inputs":
                 value = self._read_adjustment_inputs(descriptor, principal, payload)
                 if len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()) > 4*1024**2:
@@ -84,7 +95,7 @@ class NodeMarketHandler(NodeControlRoutesMixin, BaseHTTPRequestHandler):
                 raise ValueError("chart response exceeds byte budget")
         except PermissionError as exc:
             json_response(self, {"success":False,"error":str(exc)},403); return
-        except (ValueError, TypeError, KeyError, OSError, RuntimeError) as exc:
+        except (ValueError, TypeError, KeyError, OSError, RuntimeError, ImportError, AttributeError) as exc:
             json_response(self, {"success":False,"error":str(exc)},422); return
         json_response(self, {"success":True, **value})
 

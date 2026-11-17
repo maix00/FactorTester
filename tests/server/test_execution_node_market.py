@@ -163,3 +163,65 @@ def test_invalid_or_unauthorized_requests_never_use_local_fallback(node,change,p
     state,_,payload=node
     with pytest.raises((PermissionError,ValueError,HTTPError)):
         read_node_market(state,principal=principal,payload={**payload,**change})
+
+
+def test_node_freezes_settlement_only_for_the_bound_installation(node, monkeypatch):
+    from server.jobs.dispatch import node_settlement
+    from tests.server.test_execution_data_binding import _requirement
+
+    state, identity, chart = node
+    service = ExecutionNodeService(state.job_repository, manager_id=state.server_id)
+    offer = _offer()
+    calls = []
+
+    def freeze(**kwargs):
+        calls.append(kwargs)
+        return {
+            "rule_set_ref": "fixture:CFFEX:rules",
+            "settlement_inputs": {
+                "T2403.CFFEX": {
+                    "contract_uid": "CFFEX|F|T|2403",
+                    "source_sha256": "a" * 64,
+                    "trading_days": ["2024-01-02"],
+                    "settlement_records_sha256": "b" * 64,
+                },
+            },
+        }
+
+    member = SimpleNamespace(id=offer.member_id, integrations={
+        "nautilus_settlement_plan": "fixture.settlements:freeze",
+        "nautilus_settlement_input": "fixture.settlements:read",
+    })
+    bundle = SimpleNamespace(bundle_id="cn-data", version="1", members=(member,))
+    monkeypatch.setattr("sources.registry.installed_bundles", lambda: (bundle,))
+    monkeypatch.setattr(node_settlement, "bundle_content_fingerprint", lambda _: offer.installation.bundle_fingerprint)
+    monkeypatch.setattr(node_settlement, "import_module", lambda _: SimpleNamespace(freeze=freeze))
+    endpoint = service.directory()[0]["capabilities"]["market_endpoint"]
+    client = ServiceHTTPClient(endpoint, oidc=identity, scope="tr:market:read")
+    selected = {
+        "requirement": asdict(_requirement()), "source_ref": offer.source_ref,
+        "installation": asdict(offer.installation),
+    }
+    payload = {
+        "principal": "alice", "route_id": chart["route_id"], "inputs": [selected],
+        "start_ns": 100, "end_ns": 200,
+    }
+    for change, status in (
+        ({"principal": "bob"}, 403),
+        ({"route_id": "obsolete"}, 422),
+        ({"start_ns": 99}, 422),
+        ({"inputs": [{**selected, "source_ref": "another-installation"}]}, 422),
+        ({"inputs": [{**selected, "installation": {**selected["installation"], "bundle_version": "2"}}]}, 422),
+    ):
+        with pytest.raises(HTTPError) as error:
+            client.post_json(node_settlement.SETTLEMENT_PLAN_PATH, {**payload, **change})
+        assert error.value.code == status
+    assert not calls
+    result = client.post_json(node_settlement.SETTLEMENT_PLAN_PATH, payload)
+    assert result["route_id"] == payload["route_id"]
+    assert result["plan"]["rule_set_ref"] == "fixture:CFFEX:rules"
+    assert list(result["plan"]["settlement_inputs"]) == ["T2403.CFFEX"]
+    invoked, = calls
+    bound, = invoked["inputs"]
+    assert bound.offer == offer
+    assert (invoked["start_ns"], invoked["end_ns"]) == (100, 200)
