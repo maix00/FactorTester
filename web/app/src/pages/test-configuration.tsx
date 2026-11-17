@@ -276,6 +276,25 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const actions = <>{saveAction}
     <Button type="primary" aria-label={t("configuration.run")} disabled={disabled || dirty || running} onClick={() => void execute()}>{t("configuration.run")}</Button>
   </>;
+  if (!workspace) {
+    const fromFactor = !!instance.args.factorRef;
+    return <section className="tr-config-page" aria-label={t("configuration.title")}>
+      {!embedded ? <header className="tr-function-header"><h1>{t("configuration.title")}</h1></header> : null}
+      <div className="tr-config-start">
+        <div className="tr-config-start-content">
+          <FileTextOutlined className="tr-config-start-icon" aria-hidden="true" />
+          <h2>{t("configuration.startTitle")}</h2>
+          <p>{fromFactor ? t("configuration.factorReady", { factor: instance.args.factorAlias || instance.args.factorRef }) : t("executionTopology.createFirst")}</p>
+          <div className="tr-config-start-actions">
+            <Button type="primary" icon={<PlusOutlined />} loading={loading} onClick={() => void create(fromFactor)}>
+              {t(fromFactor ? "configuration.createFactorTest" : "configuration.create")}
+            </Button>
+            {fromFactor ? <Button disabled={loading} onClick={() => void create()}>{t("configuration.create")}</Button> : null}
+          </div>
+        </div>
+      </div>
+    </section>;
+  }
   return <section className="tr-config-page" data-detail={detail} data-view={view.page} aria-label={t("configuration.title")}>
     <header className="tr-config-topbar">
       {mobile && detail ? <Button className="tr-config-back" type="text" icon={<ArrowLeftOutlined />} aria-label={t("back")} onClick={back}>{t(["strategy", "strategies", "catalog"].includes(view.page) ? "configuration.strategies" : "configuration.title")}</Button> : !embedded ? <h1>{t("configuration.title")}</h1> : null}
@@ -318,7 +337,9 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
       {key:"configuration",label:t("configuration.setup"),disabled:!supportedAnalysis},
       {key:"results",label:t("jobs.results"),disabled:!workspace},
     ]} />
-    <div className="tr-config-execution" hidden={tab !== "execution"}>{!planDraft && !loading ? <Alert type="info" showIcon message={t("executionTopology.createFirst")} action={<Button onClick={()=>void create()}>{t("configuration.create")}</Button>} /> : null}<ExecutionTargetPicker initialize={planDraft?.source==="load"} disabled={!planDraft || !!planValue.error || loading || saving} value={executionChoice} onChange={changeExecution} onCapabilities={changeCapabilities} onRefresh={()=>setResolutionEpoch(value=>value+1)} resolving={resolving} error={resolutionError} /></div>
+    <div className="tr-config-execution" hidden={tab !== "execution"}>
+      {planDraft ? <ExecutionTargetPicker initialize={planDraft.source==="load"} disabled={!!planValue.error || loading || saving} value={executionChoice} onChange={changeExecution} onCapabilities={changeCapabilities} onRefresh={()=>setResolutionEpoch(value=>value+1)} resolving={resolving} error={resolutionError} /> : null}
+    </div>
     {tab === "execution" ? null : tab === "results" ? <WorkspaceJobHistory key={workspace} workspace={workspace}
       defaultManager={submission && submission.workspace === workspace ? submission.manager : executionChoice.manager_id}
       submitted={submission && submission.workspace === workspace ? submission.jobs : []}

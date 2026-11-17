@@ -161,7 +161,41 @@
 .tr-config-tabs > .ant-tabs-nav { margin-bottom: 0; }
 .tr-config-tabs > .ant-tabs-content-holder { display: none; }
 .tr-config-execution { flex: 1; min-height: 0; overflow: auto; background: var(--sidebar); }
-.tr-config-execution > .ant-alert { margin: 16px clamp(14px, 4vw, 32px) 0; }
+.tr-config-start {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  align-items: safe center;
+  justify-items: center;
+  padding: 24px 16px;
+  background: var(--sidebar);
+}
+.tr-config-start-content {
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(100%, 28rem);
+  padding: clamp(24px, 5vw, 40px) clamp(16px, 4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  text-align: center;
+}
+.tr-config-start-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  color: var(--accent);
+  font-size: 21px;
+}
+.tr-config-start-content h2 { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 650; }
+.tr-config-start-content p { margin: 0; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+.tr-config-start-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
 
 @media (max-width: 760px) {
   .tr-config-topbar .tr-config-top-actions { width: auto; margin-left: auto; }
