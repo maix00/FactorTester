@@ -76,3 +76,18 @@ def test_authoring_does_not_mark_nested_warmup_policy_as_unknown():
     fields=[];blockers=[]
     _complete_authoring_field_coverage({'factor_warmup':{'mode':'auto'}},fields,blockers,source_adapter_available=True)
     assert blockers==[]
+
+
+
+def test_warmup_lowers_signal_and_host_duration_at_the_frozen_source_frequency():
+    from tools.data.types import DataColumn, DataFreq
+    from tools.factors import ColumnRef
+    from tools.factors.adapters.alpha.signal_align import SignalAlign
+
+    expression = SignalAlign(ColumnRef(DataColumn.CLOSE).rolling("20m").mean(), "30m")
+    requirement = derive_catalog_history_requirement(
+        (expression,), source_freq=DataFreq.MIN1, products=("T", "TL"),
+        factor_mode="precomputed",
+    )
+    assert requirement["combined"]["source_bars"] == (20 - 1) + (30 - 1)
+    assert requirement["combined"]["elapsed_ns"] == 0
