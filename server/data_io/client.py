@@ -105,7 +105,9 @@ class DataIOClient:
                     pass
 
     def _request(self, request: dict, *, timeout: float) -> tuple[dict, int | None]:
-        local_path = Path("/tmp") / f"tr-dio-{uuid.uuid4().hex}.sock"
+        # The listener may run in a different mount namespace. Both ends
+        # can address the reply socket through the shared listener directory.
+        local_path = Path(self.socket_path).with_name(f".dio-{uuid.uuid4().hex[:16]}")
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
             sock.settimeout(timeout)
             sock.bind(str(local_path))

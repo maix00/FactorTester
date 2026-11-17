@@ -11,7 +11,7 @@ import stat
 import threading
 from typing import Callable, Iterable
 
-from .protocol import MAX_FRAME_BYTES, STREAM_VERSION, DataIOProtocolError, receive_frame, send_frame
+from .protocol import MAX_FRAME_BYTES, STREAM_VERSION, DataIOProtocolError, send_frame
 
 
 MAX_COLUMNS = 256
@@ -136,21 +136,16 @@ class DataIOService:
             info = self.socket_path.lstat()
             if not stat.S_ISSOCK(info.st_mode):
                 raise FileExistsError("refusing to replace a non-socket data I/O path")
-            probe = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+            from .client import DataIOClient
+
             try:
-                probe.connect(str(self.socket_path))
-                probe.send(b'{"operation":"ping"}\n')
-                probe.settimeout(1.0)
-                response, _descriptor = receive_frame(probe)
-                if response.get("state") != "ready":
+                if not DataIOClient(self.socket_path, timeout=1).ping():
                     raise RuntimeError("existing data I/O socket returned an invalid readiness response")
                 raise RuntimeError("data I/O service is already listening on this socket")
             except ConnectionRefusedError:
                 self.socket_path.unlink()
             except TimeoutError as exc:
                 raise RuntimeError("existing data I/O socket did not confirm its state") from exc
-            finally:
-                probe.close()
         service = self
 
         class Handler(socketserver.BaseRequestHandler):
