@@ -100,6 +100,8 @@ def treasury_fee_history():
     ("historical_fees", "incremental", "catalog"),
     ("historical_notices", "precomputed", "catalog"),
     ("historical_notices", "incremental", "catalog"),
+    ("bound_historical_notices", "precomputed", "catalog"),
+    ("bound_fee_drift", "incremental", "catalog"),
     ("settlement", "precomputed", "socket"),
     ("baseline", "incremental", "socket"),
     ("baseline", "precomputed", "socket"),
@@ -118,8 +120,28 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     settlement_inputs = {}
     expected_bars = 128
     rule_ref = None
-    fee_history = request.getfixturevalue("treasury_fee_history") if profile == "historical_notices" else None
+    uses_bound_fees = profile in {"bound_historical_notices", "bound_fee_drift"}
+    uses_notices = uses_bound_fees or profile == "historical_notices"
+    fee_history = request.getfixturevalue("treasury_fee_history") if uses_notices else None
     source_identity = {"bundle_id": "Local", "member_id": fee_history.source.member_key} if fee_history else {}
+    if uses_bound_fees:
+        from tests.benchmarks.native_t_tl_job import source_binding
+        from tools.data import field_history
+        from traderesearch_data.execution import BundleInstallation
+
+        initial, _ = source_binding("acceptance-unit", start_ns=1, end_ns=2)
+        installation = BundleInstallation(**initial["inputs"][0]["offer"]["installation"])
+        source_identity.update(
+            bundle_version=installation.bundle_version, bundle_fingerprint=installation.bundle_fingerprint,
+            source_manager_id=installation.authority, source_node_id=installation.node_id,
+            source_installation_ref=installation.installation_ref,
+        )
+
+        def fixture_history(*, include_openctp_latest, transaction_fee_source, **_snapshot):
+            assert include_openctp_latest is False and transaction_fee_source == "exchange"
+            return fee_history.provider
+
+        monkeypatch.setattr(field_history, "load_market_rule_field_provider", fixture_history)
     for code, month in (("T", "2403"), ("TL", "2406")):
         folder = tmp_path / code
         folder.mkdir()
@@ -156,7 +178,7 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     backtest = job_spec["run_spec"]["configuration"]["analyses"]["backtest"]
     settings = backtest["execution"]["nautilus_contract"]["settings"]
     settings["venues"][0]["native_config"]["liquidity_consumption"] = profile == "bar_volume"
-    if profile in {"historical_fees", "historical_notices"}:
+    if uses_notices or profile == "historical_fees":
         from server.services.nautilus_bridge.historical_fees import (
             native_fee_schedule_payload, native_fee_schedule_ref,
         )
@@ -178,12 +200,21 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
                 ]]
                 for row, rate in zip(catalog_receipts, ("6", "9"), strict=True)
             }
-        venue["native_config"]["fee_model"] = {
-            "type": "historical_schedule", "schedule_ref": native_fee_schedule_ref(contracts),
-        }
-        backtest["execution"]["nautilus_contract"]["historical_fee_schedules"] = {
-            venue["name"]: contracts,
-        }
+        fee_ref = native_fee_schedule_ref(contracts)
+        if profile == "bound_fee_drift":
+            fee_ref = "fee-schedule:sha256:" + "1" * 64
+        venue["native_config"]["fee_model"] = {"type": "historical_schedule", "schedule_ref": fee_ref}
+        if not uses_bound_fees:
+            backtest["execution"]["nautilus_contract"]["historical_fee_schedules"] = {
+                venue["name"]: contracts,
+            }
+        else:
+            from copy import deepcopy
+            from server.jobs.planning.research_execution import build_execution_plan
+
+            plan = build_execution_plan("backtest", job_spec)
+            portable_requirements = deepcopy(job_spec["run_spec"]["data_requirements"])
+            portable_binding = deepcopy(job_spec["execution_binding"])
     if settlement_inputs:
         from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
 
@@ -196,6 +227,9 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     use_routed_test_catalogs(
         job_spec, plan, catalog_dirs, monkeypatch,
     )
+    if uses_bound_fees:
+        job_spec["run_spec"]["data_requirements"] = portable_requirements
+        job_spec["execution_binding"] = portable_binding
     expected_bars *= 2
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
     monkeypatch.delenv("FACTORTESTER_COUCHDB_URL", raising=False)
@@ -287,6 +321,10 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         assert "No such file" in terminal.error["message"]
         assert not repository.list_artifacts(job_id=record.job_id, owner=record.owner)
         return
+    if profile == "bound_fee_drift":
+        assert result["status"] == "failed" and "differs from the frozen ref" in terminal.error["message"]
+        assert not repository.list_artifacts(job_id=record.job_id, owner=record.owner)
+        return
     assert result["status"] == "succeeded", terminal.error
     assert terminal.worker_pid == os.getpid()
     assert terminal.result_summary["bars"] == expected_bars
@@ -308,7 +346,7 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         "tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv",
         "nautilus_receipt.json", "portfolio_equity.json",
     }
-    if profile in {"historical_fees", "historical_notices"}:
+    if uses_notices or profile == "historical_fees":
         from decimal import Decimal
         from server.jobs.artifacts import resolve_artifact_path
 

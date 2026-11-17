@@ -147,13 +147,16 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
             "instrument_scope": adapter.instrument_scope, "clock_policy": adapter.clock_policy,
         }
 
-    from server.services.nautilus_bridge.historical_fees import fee_schedules_for_venues
+    from server.services.nautilus_bridge.historical_fees import (
+        fee_schedules_for_venues, historical_fee_schedule_refs,
+    )
 
     capabilities = NATIVE_BAR_REPLAY_CAPABILITIES
+    venues = settings.get("venues") or ()
     fee_payload = contract.get("historical_fee_schedules")
-    if fee_payload is not None:
-        if fee_schedules_for_venues(settings.get("venues") or (), fee_payload):
-            capabilities = capabilities | {"historical_fee_schedule"}
+    fee_schedules_for_venues(venues, fee_payload, allow_bound_source=portable)
+    if historical_fee_schedule_refs(venues):
+        capabilities = capabilities | {"historical_fee_schedule"}
     try:
         compiled = compile_frozen_execution_plan(
             settings,

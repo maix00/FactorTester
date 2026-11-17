@@ -185,6 +185,20 @@ def test_historical_fee_schedules_freeze_exact_decimal_bytes_and_reject_tamperin
     }]
 
 
+def test_missing_inline_fee_table_requires_a_content_ref_and_portable_binding():
+    from server.services.nautilus_bridge.historical_fees import fee_schedules_for_venues
+
+    venue = {"name": "CFFEX", "native_config": {"fee_model": {
+        "type": "historical_schedule", "schedule_ref": "fee-schedule:sha256:" + "a" * 64,
+    }}}
+    assert fee_schedules_for_venues([venue], None, allow_bound_source=True) == {}
+    with pytest.raises(ValueError, match="content ref on a bound execution node"):
+        fee_schedules_for_venues([venue], None)
+    venue["native_config"]["fee_model"]["schedule_ref"] = "latest"
+    with pytest.raises(ValueError, match="content ref on a bound execution node"):
+        fee_schedules_for_venues([venue], None, allow_bound_source=True)
+
+
 def test_authoring_freezes_native_fee_models_before_compiling_execution():
     backtest = _backtest()
     backtest["venues"][0]["native_config"] = {"fee_model": {"type": "inherit"}}

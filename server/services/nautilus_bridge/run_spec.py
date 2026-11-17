@@ -141,6 +141,7 @@ def freeze_execution_contract(
     try:
         fee_schedules = fee_schedules_for_venues(
             target["venues"], settings.get("historical_fee_schedules"),
+            allow_bound_source=bool(data_requirements),
         )
     except ValueError as error:
         blocked("historical_fee_schedules", str(error))

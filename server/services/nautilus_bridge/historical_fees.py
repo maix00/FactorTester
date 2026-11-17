@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -64,19 +65,29 @@ def native_fee_schedule_ref(payload: Mapping[str, object]) -> str:
     return "fee-schedule:sha256:" + hashlib.sha256(encoded).hexdigest()
 
 
-def fee_schedules_for_venues(
-    venues: Iterable[Mapping[str, Any]], payload: object,
-) -> dict[str, dict[str, tuple[FeeRuleAt, ...]]]:
-    """Verify and decode the fee bytes retained in an immutable execution contract."""
-    refs = {
+def historical_fee_schedule_refs(venues: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    return {
         venue["name"]: fee["schedule_ref"]
         for venue in venues
         if (fee := venue["native_config"]["fee_model"])["type"] == "historical_schedule"
     }
-    if payload is None and not refs:
-        return {}
-    if not isinstance(payload, Mapping) or set(payload) != set(refs):
+
+
+def fee_schedules_for_venues(
+    venues: Iterable[Mapping[str, Any]], payload: object, *, allow_bound_source: bool = False,
+) -> dict[str, dict[str, tuple[FeeRuleAt, ...]]]:
+    """Verify explicit schedules and validate refs for tables supplied by the bound node."""
+    refs = historical_fee_schedule_refs(venues)
+    payload = {} if payload is None else payload
+    if not isinstance(payload, Mapping) or set(payload) - refs.keys():
         raise ValueError("frozen fee schedules must match the historical fee Venues")
+    missing = refs.keys() - payload.keys()
+    if missing and (
+        not allow_bound_source or any(
+            not re.fullmatch(r"fee-schedule:sha256:[0-9a-f]{64}", refs[venue]) for venue in missing
+        )
+    ):
+        raise ValueError("historical fees need a frozen table or a content ref on a bound execution node")
 
     def exact_decimal(value: object) -> Decimal:
         if not isinstance(value, str) or len(value) > 64:
@@ -118,8 +129,8 @@ def fee_schedules_for_venues(
         return tuple(rules)
 
     result = {}
-    for venue, ref in refs.items():
-        contracts = payload[venue]
+    for venue, contracts in payload.items():
+        ref = refs[venue]
         if not isinstance(contracts, Mapping) or not contracts:
             raise ValueError(f"{venue} requires frozen physical fee schedules")
         schedules = {}

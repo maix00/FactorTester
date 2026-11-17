@@ -82,12 +82,18 @@ def _run_strategy_family_run_spec(
     capabilities = NATIVE_BAR_REPLAY_CAPABILITIES
     if settlement_pins is not None:
         capabilities = capabilities | {"daily_settlement"}
-    from server.services.nautilus_bridge.historical_fees import fee_schedules_for_venues
-
-    fee_schedules = fee_schedules_for_venues(
-        settings.get("venues") or (), contract.get("historical_fee_schedules"),
+    from server.services.nautilus_bridge.historical_fees import (
+        fee_schedules_for_venues, historical_fee_schedule_refs,
     )
-    if fee_schedules:
+
+    source_fee_binding = plan.get("execution_binding") if run_spec_value.get("data_requirements") else None
+    venues = settings.get("venues") or ()
+    fee_refs = historical_fee_schedule_refs(venues)
+    fee_schedules = fee_schedules_for_venues(
+        venues, contract.get("historical_fee_schedules"),
+        allow_bound_source=bool(source_fee_binding),
+    )
+    if fee_refs:
         capabilities = capabilities | {"historical_fee_schedule"}
     execution_plan = compile_frozen_execution_plan(
         settings, feed_kind='bar',
@@ -293,8 +299,10 @@ def _run_strategy_family_run_spec(
                 evaluation_split_date=report_analysis.get('evaluation_split_date'))
     if settlement_pins is not None:
         common["settlement_pins"] = settlement_pins
-    if fee_schedules:
+    if fee_refs:
         common["historical_fee_schedules"] = fee_schedules
+        if fee_refs.keys() - fee_schedules.keys():
+            common["source_fee_binding"] = source_fee_binding
     adjustment_ratio_overrides = {}
     adjustment_input_metrics = {
         "source_rows": 0, "source_bytes": 0,
