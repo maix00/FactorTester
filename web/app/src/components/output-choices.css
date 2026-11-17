@@ -1,42 +1,60 @@
 .tr-output-choices {
   container-type: inline-size;
-  width: 100%;
-  max-width: 48rem;
+  inline-size: 100%;
+  max-inline-size: 42rem;
   min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
+
 .tr-output-count {
-  margin: 0 0 12px;
+  margin: 0 0 8px;
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+  text-align: end;
 }
+
 .tr-output-choices .ant-checkbox-group {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  padding: 4px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
 }
+
 .tr-output-choices .ant-checkbox-wrapper {
   align-items: center;
-  box-sizing: border-box;
-  min-height: 40px;
-  padding: 8px 12px;
+  min-block-size: 36px;
   margin: 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--text);
+  padding: 6px 10px;
+  border-radius: 6px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
+
+.tr-output-choices .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled) {
+  color: var(--text);
+}
+
 .tr-output-choices .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):is(:hover, :focus-within) {
-  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
+  background: var(--sidebar);
 }
-.tr-output-choices .ant-checkbox-wrapper:has(input:checked) {
-  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
-  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+
+.tr-output-choices .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):has(input:checked) {
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
 }
-@container (max-width: 26rem) {
-  .tr-output-choices .ant-checkbox-group { grid-template-columns: minmax(0, 1fr); }
+
+.tr-output-choices .ant-checkbox-wrapper:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@container (max-width: 25rem) {
+  .tr-output-choices .ant-checkbox-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
