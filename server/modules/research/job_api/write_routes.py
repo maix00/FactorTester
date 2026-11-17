@@ -472,6 +472,9 @@ def retry_test_job(job_id: str):
             }), 507
     retry_factor_scope_id = ""
     retry_strategy_scope_id = ""
+    # Native retries publish the previous frozen plan themselves. Start in
+    # planning so the asynchronous planner cannot claim the new attempt.
+    initial_status = JobStatus.PLANNING if old.kind == "backtest" else JobStatus.SUBMITTED
     job: JobRecord | None = None
     try:
         if factor_sources:
@@ -507,7 +510,7 @@ def retry_test_job(job_id: str):
             owner=old.owner,
             workspace_id=old.workspace_id,
             kind=old.kind,
-            status=JobStatus.SUBMITTED,
+            status=initial_status,
             retry_of=old.job_id,
             attempt=old.attempt + 1,
             retention_mode=old.retention_mode,
@@ -550,9 +553,6 @@ def retry_test_job(job_id: str):
             entries=run_input_dependencies,
         )
         if old.kind == "backtest":
-            job_repository.transition(
-                job.job_id, JobStatus.PLANNING, expected=JobStatus.SUBMITTED,
-            )
             job = job_repository.set_execution_plan(
                 job.job_id, plan=deepcopy(old.execution_plan or {}),
                 notices=list(old.plan_notices or []),
@@ -562,21 +562,25 @@ def retry_test_job(job_id: str):
                 ),
             )
     except Exception as exc:
+        cleanup_scopes = job is None
         if job is not None:
             try:
                 job_repository.transition(
                     job.job_id,
                     JobStatus.FAILED,
-                    expected=JobStatus.SUBMITTED,
+                    expected=initial_status,
                     error={
                         "code": "job_input_retention_failed",
                         "message": str(exc),
                     },
                 )
+                cleanup_scopes = True
             except (KeyError, RuntimeError):
+                # A published attempt owns its input scopes.
                 pass
-        cleanup_factor_source_scope(retry_factor_scope_id)
-        cleanup_strategy_source_scope(retry_strategy_scope_id)
+        if cleanup_scopes:
+            cleanup_factor_source_scope(retry_factor_scope_id)
+            cleanup_strategy_source_scope(retry_strategy_scope_id)
         raise
     try:
         from server.jobs.dispatch.audit import append_audit

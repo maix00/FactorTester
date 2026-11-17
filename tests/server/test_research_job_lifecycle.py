@@ -2254,3 +2254,54 @@ def test_ic_retry_keeps_previous_roll_input_hashes(client):
     retried = repository.require(response.get_json()["job_id"], owner="alice")
     assert retried.job_spec["_expected_ic_adjustment_input_hashes"] == hashes
     assert retried.run_spec_hash == original.run_spec_hash
+
+
+def test_nautilus_retry_cannot_be_claimed_for_replanning_and_failed_plan_is_terminal(
+    client, monkeypatch, tmp_path,
+):
+    from server.jobs.dispatch import DispatchOutbox
+    from server.modules.research.job_api import write_routes
+    from server.services.nautilus_bridge.job_executor import NAUTILUS_BACKTEST_RUNNER_PATH
+    from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION
+    from tests.server.test_server_admission import ISSUER
+
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    repository = JobRepository()
+    old = repository.create(JobRecord(
+        job_id="nautilus-retry-plan-failure", run_id="run-nautilus",
+        owner="alice", owner_issuer=ISSUER, owner_subject="subject",
+        workspace_id="workspace-nautilus", kind="backtest",
+        status=JobStatus.PLANNING, runner_path=NAUTILUS_BACKTEST_RUNNER_PATH,
+        job_spec={"run_spec": {"run_spec_version": NAUTILUS_RUN_SPEC_VERSION}},
+    ))
+    repository.set_execution_plan(
+        old.job_id, plan={"kind": "nautilus_strategy_family"},
+        notices=[], requires_confirmation=False,
+    )
+    repository.transition(old.job_id, JobStatus.RUNNING, expected=JobStatus.QUEUED)
+    repository.transition(old.job_id, JobStatus.FAILED, expected=JobStatus.RUNNING)
+
+    observed = []
+
+    retain = write_routes.retain_product_scope
+
+    def observe_before_retaining(repo, *, job_id, **kwargs):
+        retry = repo.require(job_id)
+        observed.append(retry)
+        assert retry.status is JobStatus.PLANNING
+        assert repo.claim_planning(job_id, retry.attempt) is None
+        return retain(repo, job_id=job_id, **kwargs)
+
+    def fail_plan(_repo, _job_id, **_kwargs):
+        raise RuntimeError("injected native retry plan storage failure")
+
+    monkeypatch.setattr(write_routes, "retain_product_scope", observe_before_retaining)
+    monkeypatch.setattr(JobRepository, "set_execution_plan", fail_plan)
+    response = client.post(f"/api/jobs/{old.job_id}/retry")
+    assert response.status_code == 500
+    attempt, = observed
+    failed = repository.require(attempt.job_id)
+    assert failed.retry_of == old.job_id
+    assert failed.status is JobStatus.FAILED
+    assert failed.error["message"] == "injected native retry plan storage failure"
+    assert DispatchOutbox(repository.db_path).get((failed.job_id, failed.attempt)) is None
