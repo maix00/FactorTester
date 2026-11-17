@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from ..native_decimal import is_native_nonnegative_decimal
+
 
 @dataclass(frozen=True, slots=True)
 class NotionalMarginAt:
@@ -15,9 +17,9 @@ class NotionalMarginAt:
     def __post_init__(self):
         if type(self.effective_ns) is not int or not 0 < self.effective_ns < 2**64:
             raise ValueError("margin schedule requires an effective nanosecond timestamp")
-        if any(not isinstance(ratio, Decimal) or not ratio.is_finite() or ratio < 0
+        if any(not isinstance(ratio, Decimal) or not is_native_nonnegative_decimal(ratio)
                for ratio in (self.initial, self.maintenance)):
-            raise ValueError("margin schedule requires nonnegative exact notional ratios")
+            raise ValueError("margin schedule ratios must be exact nonnegative native decimals")
 
 
 def parse_margin_schedules(payload, venues):
@@ -82,7 +84,8 @@ def margin_instrument_baselines(schedules, rows, by_strategy):
             raise ValueError(f"{identity}: no historical margin effective at the first execution Bar")
         baselines[identity] = type(instrument).from_dict({
             **instrument.to_dict(),
-            "margin_init": str(baseline.initial), "margin_maint": str(baseline.maintenance),
+            "margin_init": format(baseline.initial, "f"),
+            "margin_maint": format(baseline.maintenance, "f"),
         })
         if updates:
             changes[identity] = tuple(updates)
@@ -107,7 +110,8 @@ def margin_instrument_updates(instrument, changes: Iterable[NotionalMarginAt]):
         previous_ns = rule.effective_ns
         yield FuturesContract.from_dict({
             **baseline,
-            "margin_init": str(rule.initial), "margin_maint": str(rule.maintenance),
+            "margin_init": format(rule.initial, "f"),
+            "margin_maint": format(rule.maintenance, "f"),
             "ts_event": rule.effective_ns, "ts_init": rule.effective_ns,
         })
 

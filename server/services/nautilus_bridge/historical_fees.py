@@ -13,6 +13,7 @@ from typing import Any
 
 import pandas as pd
 
+from server.services.nautilus_bridge.native_decimal import is_native_nonnegative_decimal
 from server.services.nautilus_bridge.trading_fields import (
     TradingFieldSnapshot,
     TradingFieldEvent,
@@ -96,12 +97,7 @@ def fee_schedules_for_venues(
             result = Decimal(value)
         except ArithmeticError as exc:
             raise ValueError("invalid decimal fee amount") from exc
-        if not result.is_finite() or result < 0 or str(result) != value:
-            raise ValueError("fee amount is outside the canonical native decimal range")
-        _, digits, exponent = result.as_tuple()
-        max_coefficient = 79228162514264337593543950335
-        if (exponent < -28 or exponent > 28
-                or int("".join(map(str, digits))) * 10**max(exponent, 0) > max_coefficient):
+        if not is_native_nonnegative_decimal(result) or str(result) != value:
             raise ValueError("fee amount is outside the canonical native decimal range")
         return result
 

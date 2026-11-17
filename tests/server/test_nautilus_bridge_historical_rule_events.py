@@ -425,7 +425,7 @@ def test_native_instrument_stream_revalues_open_margin_at_effective_time(tmp_pat
     catalog.write_bars(bars)
     update_folder = tmp_path / "rules"
     stage_margin_update_catalog(
-        instrument, (NotionalMarginAt(changed_at, Decimal("0.04"), Decimal("0.04")),), update_folder,
+        instrument, (NotionalMarginAt(changed_at, Decimal("0.07"), Decimal("0.04")),), update_folder,
     )
 
     engine = _engine(instrument, MakerTakerFeeModel(Decimal(0), Decimal(0)))
@@ -434,7 +434,8 @@ def test_native_instrument_stream_revalues_open_margin_at_effective_time(tmp_pat
     on_bar = type(probe).on_bar
 
     def observe_margin(strategy, bar):
-        margins_by_bar[bar.ts_event] = strategy.cache.instrument(instrument.id).margin_maint
+        definition = strategy.cache.instrument(instrument.id)
+        margins_by_bar[bar.ts_event] = (definition.margin_init, definition.margin_maint)
         on_bar(strategy, bar)
 
     type(probe).on_bar = observe_margin
@@ -449,8 +450,8 @@ def test_native_instrument_stream_revalues_open_margin_at_effective_time(tmp_pat
                                bar_types=[str(bars[0].bar_type)]),
         ], chunk_size=3, max_chunk_events=10, query_memory_limit_bytes=64 * 1024 * 1024)
         assert events == 7 and source_counts == [1, 6]
-        assert margins_by_bar[bars[2].ts_event] == Decimal("0.02")
-        assert margins_by_bar[changed_at] == Decimal("0.04")
+        assert margins_by_bar[bars[2].ts_event] == (Decimal("0.02"), Decimal("0.02"))
+        assert margins_by_bar[changed_at] == (Decimal("0.07"), Decimal("0.04"))
         assert len(probe.fills) == 1
         assert probe.fills[0].ts_event < changed_at
         cny = Currency.from_str("CNY")

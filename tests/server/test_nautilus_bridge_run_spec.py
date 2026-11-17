@@ -200,6 +200,15 @@ def test_historical_margin_schedule_is_frozen_as_exact_contract_rows():
     }]
 
 
+@pytest.mark.parametrize("invalid", ["1e-29", "79228162514264337593543950336", "Infinity"])
+def test_historical_margin_rejects_values_the_native_decimal_cannot_preserve(invalid):
+    margins = {"T2506.CFFEX": [[10, "0.02", invalid]]}
+    assert _compile(_settings(historical_margin_schedules=margins))["blockers"] == [{
+        "path": "historical_margin_schedules",
+        "reason": "margin schedule ratios must be exact nonnegative native decimals",
+    }]
+
+
 def test_missing_inline_fee_table_requires_a_content_ref_and_portable_binding():
     from server.services.nautilus_bridge.historical_fees import fee_schedules_for_venues
 
