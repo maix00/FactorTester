@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Alert, Button, Select, Tabs, Tag } from "antd";
+import { ReloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { FunctionPage } from "../components/function-page.tsx";
 import { TRDataTable } from "../components/data-table.tsx";
@@ -41,11 +42,14 @@ export function JobsPage({ embedded = false }: { embedded?: boolean }): React.Re
   }, [page, size, scope, username, revision, instance.active, objectFilter.objectKind, objectFilter.objectRef, objectFilter.objectOwnerRef, objectFilter.objectAlias]);
   const scopes = ["server", "cross-server", "mine", "subordinates"].map((key) => ({ key, value: key, label: t(`jobs.scopes.${key}`) }));
   const changeScope = (value: string): void => { setScope(value as JobScope); setPage(1); setActualPage(1); setUsername(""); setRows([]); setUsers([]); };
-  const refresh = <Button onClick={() => setRevision((value) => value + 1)}>{t("configuration.reload")}</Button>;
+  const refresh = <Button icon={<ReloadOutlined />} loading={loading} onClick={() => setRevision((value) => value + 1)}>{t("configuration.reload")}</Button>;
   const objectLabel = instance.args.jobObjectAlias || instance.args.jobObjectRef || "";
   const content = <>
     {objectLabel ? <div className="tr-page-filters"><Tag>{t("jobs.objectHistory", { object: objectLabel })}</Tag><Button type="link" onClick={() => instance.open("jobs")}>{t("jobs.clearObjectHistory")}</Button></div> : null}
-    {mobile ? <div className="tr-page-filters"><Select aria-label={t("jobs.scope")} value={scope} options={scopes} onChange={changeScope} /></div> : <Tabs activeKey={scope} onChange={changeScope} items={scopes} />}
+    {mobile ? <div className="tr-page-filters tr-job-scope-control">
+      <Select aria-label={t("jobs.scope")} value={scope} options={scopes} onChange={changeScope} />
+      {embedded ? refresh : null}
+    </div> : <Tabs className="tr-job-scope-tabs" activeKey={scope} onChange={changeScope} items={scopes} tabBarExtraContent={embedded ? refresh : undefined} />}
     {scope === "subordinates" ? <div className="tr-page-filters"><Select aria-label={t("jobs.subordinate")} placeholder={t("jobs.subordinate")} value={username || undefined} options={users.map((user) => ({ value: user.username, label: user.username }))} onChange={(value) => { setUsername(value); setPage(1); }} /></div> : null}
     {loginRequired ? <Alert type="info" message={t("jobs.loginRequired")} /> : null}
     <TRDataTable rows={rows} rowKey={(row) => `${row.server_id || ""}:${row.port || row.service_port || ""}:${row.job_id}`} loading={loading} error={error} pagination={{ page: scope === "server" ? actualPage : page, mode: scope === "server" ? "cursor" : undefined, hasMore, pageSize: size, total, onChange: (p, s) => { setPage(p); setSize(s); } }} columns={[
@@ -63,7 +67,7 @@ export function JobsPage({ embedded = false }: { embedded?: boolean }): React.Re
       } },
     ]} />
   </>;
-  return embedded ? <section className="tr-embedded-jobs"><div className="tr-embedded-jobs-toolbar">{refresh}</div><div className="tr-function-body">{content}</div></section> : <FunctionPage title={t("nav.jobs")} actions={refresh}>{content}</FunctionPage>;
+  return embedded ? <section className="tr-embedded-jobs"><div className="tr-function-body">{content}</div></section> : <FunctionPage title={t("nav.jobs")} actions={refresh}>{content}</FunctionPage>;
 }
 export function JobDetailPage(): React.ReactElement {
   const { t } = useTranslation(); const instance = usePageInstance();

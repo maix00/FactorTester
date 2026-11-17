@@ -94,9 +94,9 @@ export function TechnicalDocsPage(): React.ReactElement {
       <Input.Search allowClear aria-label={t("technicalDocs.search")} placeholder={t("technicalDocs.search")} value={query} onChange={event => setQuery(event.target.value)} />
     </div>
     {loading && !index ? <Spin /> : error && !index ? <Alert type="error" showIcon message={error} action={<Button onClick={() => setRevision(value => value + 1)}>{t("retry")}</Button>} /> : <>
-      {featured.length > 0 && <Tabs activeKey={slug} onChange={openDoc} items={featured.map(page => ({ key: page.slug, label: page.title }))} />}
+      {featured.length > 0 && <Tabs className="tr-workbench-tabs" activeKey={slug} onChange={openDoc} items={featured.map(page => ({ key: page.slug, label: page.title }))} />}
       {query && !filtered.some(page => page.slug === slug) && <div className="tr-technical-docs-search-results">{filtered.map(page => <Button key={page.slug} type="link" onClick={() => openDoc(page.slug)}>{page.title}</Button>)}</div>}
-      {error ? <Alert type="error" showIcon message={error} /> : loading ? <Spin /> : !html ? <Empty description={t("empty")} /> : <>
+      {error ? <Alert type="error" showIcon message={error} /> : loading ? <Spin /> : !html ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("empty")} /> : <>
         {slug === "network-topology" ? <NetworkTopology /> : null}
         <article ref={article} className="tr-technical-document" onClick={event => {
           const link = (event.target as HTMLElement).closest("a"); if (!link) return;

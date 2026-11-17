@@ -283,8 +283,10 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
       <div className="tr-config-start">
         <div className="tr-config-start-content">
           <FileTextOutlined className="tr-config-start-icon" aria-hidden="true" />
-          <h2>{t("configuration.startTitle")}</h2>
-          <p>{fromFactor ? t("configuration.factorReady", { factor: instance.args.factorAlias || instance.args.factorRef }) : t("executionTopology.createFirst")}</p>
+          <div className="tr-config-start-copy">
+            <h2>{t("configuration.startTitle")}</h2>
+            <p>{fromFactor ? t("configuration.factorReady", { factor: instance.args.factorAlias || instance.args.factorRef }) : t("executionTopology.createFirst")}</p>
+          </div>
           <div className="tr-config-start-actions">
             <Button type="primary" icon={<PlusOutlined />} loading={loading} onClick={() => void create(fromFactor)}>
               {t(fromFactor ? "configuration.createFactorTest" : "configuration.create")}

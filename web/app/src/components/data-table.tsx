@@ -52,7 +52,7 @@ export function TRDataTable<T extends object>({
       dataSource={rows}
       loading={loading}
       size="middle"
-      locale={{ emptyText: <Empty description={empty || t("empty")} /> }}
+      locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty || t("empty")} /> }}
       pagination={pagination.mode === "cursor" ? false : {
         current: pagination.page,
         pageSize: pagination.pageSize,

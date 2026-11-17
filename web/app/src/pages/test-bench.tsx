@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Tabs } from "antd";
+import { FunctionPageHeader } from "../components/function-page.tsx";
 import { useTranslation } from "react-i18next";
 import { PageInstanceProvider, usePageInstance } from "../page-instance.ts";
 import { TestConfigurationPage } from "./test-configuration.tsx";
@@ -39,8 +40,8 @@ export function TestBenchPage(): React.ReactElement {
 
   return <section className="tr-test-bench-page" aria-label={t("nav.test-bench", { defaultValue: "Test bench" })}>
     <div className="tr-test-bench">
-      {!instance.mobile || hasDesktopClientBridge(window) ? <header className="tr-function-header tr-test-bench-header"><h1>{t("nav.test-bench")}</h1><div className="tr-function-actions">{hasDesktopClientBridge(window) ? <LocalNodeAccess /> : null}</div></header> : null}
-      <Tabs activeKey={tab} onChange={selectTab} items={[
+      {!instance.mobile || hasDesktopClientBridge(window) ? <FunctionPageHeader title={t("nav.test-bench")} actions={hasDesktopClientBridge(window) ? <LocalNodeAccess /> : undefined} /> : null}
+      <Tabs className="tr-workbench-tabs" activeKey={tab} onChange={selectTab} items={[
         { key: "configuration", label: t("nav.configuration", { defaultValue: "Test" }), children: <PageInstanceProvider value={configurationInstance}><TestConfigurationPage embedded /></PageInstanceProvider> },
         { key: "jobs", label: t("nav.jobs", { defaultValue: "Task queue" }), children: <PageInstanceProvider value={jobsInstance}><JobsPage embedded /></PageInstanceProvider> },
       ]} />
