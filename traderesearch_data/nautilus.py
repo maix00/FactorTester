@@ -595,6 +595,8 @@ class CatalogLoadRequest:
     term_columns: tuple[str, ...] = ()
     performance_start_ns: int | None = None
     history_requirement: CatalogHistoryRequirement | None = None
+    settlement_inputs: Mapping[str, CatalogSettlementPin | None] | None = None
+    settlement_rule_set_ref: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.source_key, str) or not self.source_key:
@@ -638,6 +640,19 @@ class CatalogLoadRequest:
         if (self.history_requirement is not None
                 and not isinstance(self.history_requirement, CatalogHistoryRequirement)):
             raise TypeError("catalog history requirement must use CatalogHistoryRequirement")
+        if self.settlement_inputs is not None:
+            if (not isinstance(self.settlement_rule_set_ref, str)
+                    or not self.settlement_rule_set_ref.strip()):
+                raise ValueError("catalog settlement inputs require a frozen rule snapshot")
+            if not isinstance(self.settlement_inputs, Mapping) or any(
+                not isinstance(instrument, str) or not instrument.strip()
+                or (pin is not None and not isinstance(pin, CatalogSettlementPin))
+                for instrument, pin in self.settlement_inputs.items()
+            ):
+                raise ValueError("catalog requires typed settlement inputs")
+            object.__setattr__(self, "settlement_inputs", MappingProxyType(dict(self.settlement_inputs)))
+        elif self.settlement_rule_set_ref is not None:
+            raise ValueError("catalog settlement rule snapshot requires frozen inputs")
         if not isinstance(self.target_root, Path):
             raise TypeError("catalog target_root must be a Path")
         if self.max_input_bars is not None and (type(self.max_input_bars) is not int or self.max_input_bars < 1):
@@ -649,16 +664,10 @@ class CatalogLoadRequest:
             raise ValueError("signal staging requires its own source member identity")
 
 
-# Temporary compatibility return for source loaders not yet migrated to the
-# typed signal/execution contract. Formal RunSpec consumers must reject this
-# legacy shape once dual-plane execution is required.
-CatalogLoadResult = CatalogSet
-
-
 # The loader is source-owned; no engine or platform domain objects cross this
 # boundary. Paths identify the output catalog, never a centrally guessed input.
 class NautilusCatalogLoader(Protocol):
-    def __call__(self, request: CatalogLoadRequest) -> CatalogLoadResult: ...
+    def __call__(self, request: CatalogLoadRequest) -> CatalogSet: ...
 
 
 __all__ = [
@@ -668,7 +677,6 @@ __all__ = [
     "CatalogSettlementPin",
     "CatalogHistoryRequirement",
     "ContinuousAdjustmentPolicy",
-    "CatalogLoadResult",
     "CatalogStagingRequest",
     "ExecutionRouteRef",
     "NautilusAdapterContract",

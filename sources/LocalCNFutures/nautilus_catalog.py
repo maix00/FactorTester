@@ -24,7 +24,7 @@ from server.services.nautilus_bridge.catalog import (
     SignalCatalogWriteRequest, stage_signal_minute_catalog_group,
 )
 from traderesearch_data.nautilus import (
-    CatalogLoadRequest, CatalogLoadResult, CatalogMemberRef, CatalogSet,
+    CatalogLoadRequest, CatalogMemberRef, CatalogSet,
     CatalogStagingRequest, ContinuousAdjustmentPolicy, ExecutionRouteRef,
     SignalCatalogRef, TermCurveCatalogRef,
 )
@@ -1222,7 +1222,7 @@ def _stage_signal_execution_catalogs(request: CatalogLoadRequest) -> CatalogSet:
         )
 
 
-def stage_catalogs(request: CatalogLoadRequest) -> CatalogLoadResult:
+def stage_catalogs(request: CatalogLoadRequest) -> CatalogSet:
     """Stage the typed signal and listed-contract routes required by a RunSpec."""
     return _stage_signal_execution_catalogs(request)
 

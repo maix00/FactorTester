@@ -16,6 +16,7 @@ from traderesearch_data.bundles import bundle_content_fingerprint
 from traderesearch_data.execution import BundleInstallation
 from traderesearch_data.nautilus import (
     CatalogHistoryRequirement, CatalogLoadRequest, CatalogSet, CatalogStagingRequest,
+    CatalogSettlementPin,
     NautilusCatalogLoader,
 )
 
@@ -138,6 +139,8 @@ def _load_bundle_catalogs(
     term_columns: tuple[str, ...] = (),
     performance_start_ns: int | None = None,
     history_requirement: CatalogHistoryRequirement | None = None,
+    settlement_inputs: dict[str, CatalogSettlementPin | None] | None = None,
+    settlement_rule_set_ref: str | None = None,
 ) -> CatalogSet:
     matches = []
     for bundle in bundles:
@@ -209,6 +212,8 @@ def _load_bundle_catalogs(
         term_columns=term_columns,
         performance_start_ns=performance_start_ns,
         history_requirement=history_requirement,
+        settlement_inputs=settlement_inputs,
+        settlement_rule_set_ref=settlement_rule_set_ref,
     )
     result = load_catalog(request)
     if (not isinstance(result, CatalogSet) or not result.refs
@@ -302,6 +307,8 @@ def stage_run_spec_catalogs(
     term_columns: tuple[str, ...] = (),
     performance_start_utc: str | None = None,
     history_requirement: dict[str, Any] | None = None,
+    settlement_inputs: dict[str, Any] | None = None,
+    settlement_rule_set_ref: str | None = None,
 ) -> CatalogSet:
     """Stage each frozen source group sequentially and preserve its authority."""
     if not isinstance(staging_requests, (list, tuple)) or not staging_requests:
@@ -381,6 +388,9 @@ def stage_run_spec_catalogs(
             })
         except (TypeError, ValueError) as error:
             raise ValueError("invalid Alpha catalog history requirement") from error
+    from .replay.settlement import parse_settlement_pins
+
+    typed_settlement_inputs = parse_settlement_pins(settlement_inputs)
     bundles = tuple(installed_bundles())
     remaining = max_input_bars
     results: list[CatalogSet] = []
@@ -408,6 +418,8 @@ def stage_run_spec_catalogs(
                 term_columns=term_columns,
                 performance_start_ns=performance_start_ns,
                 history_requirement=typed_history,
+                settlement_inputs=typed_settlement_inputs,
+                settlement_rule_set_ref=settlement_rule_set_ref,
             )
             if remaining is not None:
                 consumed = _group_bar_count(result)

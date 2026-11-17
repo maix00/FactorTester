@@ -672,6 +672,10 @@ def test_portable_catalog_binding_selects_one_exact_offer_for_a_shared_product_p
         }],
     }
 
+    pin = {
+        "contract_uid": "CFFEX|F|T|2403", "source_sha256": "a" * 64,
+        "settlement_records_sha256": "b" * 64, "trading_days": ["2024-01-02"],
+    }
     with pytest.raises(ValueError, match="signal staging requires typed"):
         catalog_staging.stage_run_spec_catalogs(
             staging_requests=[
@@ -681,10 +685,16 @@ def test_portable_catalog_binding_selects_one_exact_offer_for_a_shared_product_p
             source_key=member.id, frequency="MIN1",
             start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
             target_root=tmp_path, execution_binding=binding,
+            settlement_rule_set_ref="fixture:rules-v1",
+            settlement_inputs={"T2403.CFFEX": pin},
         )
     assert len(captured) == 1
     assert captured[0].bundle_id == installation.bundle_id
     assert captured[0].source_authority == installation.installation_ref
+    assert captured[0].settlement_rule_set_ref == "fixture:rules-v1"
+    assert captured[0].settlement_inputs["T2403.CFFEX"].manifest() == pin
+    with pytest.raises(TypeError):
+        captured[0].settlement_inputs["T2403.CFFEX"] = None
     with pytest.raises(ValueError, match="cover exactly the frozen catalog paths"):
         catalog_staging.stage_run_spec_catalogs(
             staging_requests=[{"role": role, "paths": ["another-product"]}

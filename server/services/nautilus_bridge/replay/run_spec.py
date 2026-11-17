@@ -228,6 +228,12 @@ def _run_strategy_family_run_spec(
     if check_cancelled is not None:
         check_cancelled()
     stage_catalogs = catalog_stager or stage_run_spec_catalogs
+    settlement_staging = {}
+    if settlement_pins is not None:
+        settlement_staging = {
+            "settlement_inputs": settlement_pins,
+            "settlement_rule_set_ref": execution_plan.instrument_execution_policy.settlement_rule_set_ref,
+        }
     catalogs = stage_catalogs(
         staging_requests=staging_requests,
         source_key=str(source_adapter.get("member_key") or ""),
@@ -241,6 +247,7 @@ def _run_strategy_family_run_spec(
         term_columns=term_columns,
         performance_start_utc=performance_start,
         history_requirement=history_requirement,
+        **settlement_staging,
     )
     if check_cancelled is not None:
         check_cancelled()
