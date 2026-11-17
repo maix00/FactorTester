@@ -48,8 +48,8 @@ enum ClientDataSourceError: Error {
 
 enum ClientDataSourcePaths {
     static var root: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/TradeResearch/source-connections", isDirectory: true)
+        URL.applicationSupportDirectory
+            .appendingPathComponent("TradeResearch/source-connections", isDirectory: true)
     }
     static func isProtectedConfig(_ url: URL) -> Bool {
         guard let info = try? FileManager.default.attributesOfItem(atPath: url.path),
