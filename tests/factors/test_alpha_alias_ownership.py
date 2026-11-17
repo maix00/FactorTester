@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from tools.factors.adapters.alpha.alpha_operator import HostOperatorAdapter
+from alpha.factor import OperatorExpr
+
 from tools.factors.adapters.alpha.bar_search import BarDistanceOp, BarSinceOp, ScopeLengthDefault
 from tools.factors.adapters.alpha.composite import CompositeExprAdapter
 from tools.factors.adapters.alpha.conditional import WhereOp
@@ -24,7 +25,6 @@ def test_host_factor_adapters_inherit_alpha_alias_implementations():
         ConstExpr,
         ParamRef,
         CompositeExprAdapter,
-        HostOperatorAdapter,
         WhereOp,
         ShiftOp,
         CrossSectionalExprAdapter,
@@ -43,6 +43,8 @@ def test_host_factor_adapters_inherit_alpha_alias_implementations():
         adapter._get_alias.__module__.startswith("alpha.factor")
         for adapter in adapters
     )
+    assert GroupByScopeOp.op_name is OperatorExpr.op_name
+    assert GroupByScopeOp._structural_key is OperatorExpr._structural_key
 
 
 def test_host_alias_outputs_keep_existing_factor_spellings():

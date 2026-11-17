@@ -82,7 +82,6 @@ _LEGACY_ADAPTER_PREFIXES = (
 )
 _ADAPTER_MODULES = {
     "adjustment": "tools.factors.adapters.alpha.adjustment",
-    "alpha_operator": "tools.factors.adapters.alpha.alpha_operator",
     "authoring": "tools.factors.authoring",
     "bar_search": "tools.factors.adapters.alpha.bar_search",
     "composite": "tools.factors.adapters.alpha.composite",
@@ -99,7 +98,6 @@ _ADAPTER_MODULES = {
 }
 _HOST_MODULES = {
     "adjustment": "tools.factors.adapters.alpha.adjustment",
-    "alpha_operator": "tools.factors.adapters.alpha.alpha_operator",
     "authoring": "tools.factors.authoring",
     "bar_search": "tools.factors.adapters.alpha.bar_search",
     "columns": "tools.factors.adapters.alpha.columns",

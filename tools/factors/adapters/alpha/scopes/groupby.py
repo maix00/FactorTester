@@ -4,7 +4,8 @@ from __future__ import annotations
 from typing import Any
 
 from alpha.factor import (
-    DEFAULT_NAN_POLICY, GROUPED_AGGREGATIONS, NanPolicy, PartitionSemantics,
+    DEFAULT_NAN_POLICY, GROUPED_AGGREGATIONS, FactorExpr, NanPolicy, OperatorExpr,
+    PartitionSemantics,
 )
 from alpha.factor.annotations import copy_annotation
 from alpha.factor.scope import (
@@ -12,11 +13,9 @@ from alpha.factor.scope import (
     GroupByScopeOp as AlphaGroupByScopeOp,
 )
 
-from alpha.factor import FactorExpr
 from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
 from tools.factors.adapters.alpha.refs import _to_expr
 from tools.factors.adapters.alpha.scopes.lookback import LookbackScope
-from tools.factors.adapters.alpha.alpha_operator import HostOperatorAdapter
 
 
 class GroupByScopeExprAdapter(TradeResearchFactorExpr):
@@ -92,7 +91,7 @@ class GroupByScopeExprAdapter(TradeResearchFactorExpr):
         return aggregate
 
 
-class GroupByScopeOp(HostOperatorAdapter):
+class GroupByScopeOp(TradeResearchFactorExpr, OperatorExpr):
     """Thin adapter that gives an Alpha node the host's Rust-plan contract."""
 
     _alpha_alias_token = "groupby_scope"
