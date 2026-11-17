@@ -40,3 +40,16 @@ def test_missing_family_returns_404(monkeypatch):
         body, code = _view()("TW")
     assert code == 404
     assert "TW" in body.get_json()["error"]
+
+
+def test_factor_save_requires_explicit_params(monkeypatch):
+    monkeypatch.setattr(routes, "_username", lambda: "alice")
+    app = Flask(__name__)
+    with app.test_request_context(
+        "/api/factor-library/configurations/TW/factors",
+        method="POST",
+        json={"page_uuid": "retired-page", "factor_alias": "TW"},
+    ):
+        body, code = _view()("TW")
+    assert code == 400
+    assert not body.get_json()["success"]

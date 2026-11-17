@@ -19,11 +19,9 @@ from server.modules.custom_factors.factor_library_store import (
     ensure_scope_exists,
     load_factor_param_config,
     list_factor_param_config_refs,
-    normalize_product_group,
     rename_scope,
 )
 from server.services.api_response import api_ok, route_guard
-from server.services.factor_registry import get_factor_family_instance
 from server.services.http_auth import login_required
 from server.services.session_runtime import current_user, user_file_lock_budget, get_user_file_lock
 from server.identity.keycloak_authorization import (
@@ -258,91 +256,42 @@ def api_delete_factor_library_config(ff_alias):
 @factor_library_internal_bp.route('/configurations/<ff_alias>/factors', methods=['POST'])
 @login_required
 def api_add_factor_to_library_config(ff_alias):
-    """从当前会话参数中，将一个因子追加到用户因子库配置中。"""
+    """按显式参数将一个因子保存到用户因子库。"""
     username = _username()
     if username is None:
         return jsonify({'success': False, 'error': '未登录'}), 401
     data = request.get_json() or {}
-    if 'params' in data:
-        if not isinstance(data['params'], dict):
-            return jsonify({'success': False, 'error': '因子参数格式无效'}), 400
-        if data.get('mode') == 'edit' and not str(data.get('replace_factor_ref') or '').strip():
-            return jsonify({'success': False, 'error': '编辑目标缺少冻结引用，请刷新后重试'}), 409
-        failure = _authorize_factor_library(username, "write")
-        if failure:
-            return failure
-        try:
-            with user_file_lock_budget(username):
-                config, factor = save_single_library_factor(
-                    username, ff_alias, data['params'],
-                    product_group=data.get('product_group') or data.get('scope_key') or DEFAULT_SCOPE_KEY,
-                    metadata=data.get('metadata') if isinstance(data.get('metadata'), dict) else {},
-                    replace_factor_ref=str(data.get('replace_factor_ref') or ''),
-                )
-        except ValueError as exc:
-            from server.manager.storage.account_domain.payloads import PayloadTooLarge
-
-            if isinstance(exc, PayloadTooLarge):
-                return jsonify({
-                    'success': False, 'error': str(exc),
-                    'payload_bytes': exc.byte_length,
-                    'field_sizes': exc.field_sizes,
-                }), 409
-            return jsonify({'success': False, 'error': str(exc)}), 409
-        except ImportError as exc:
-            # A registration can outlive the family source it was frozen from
-            # (deleted or never uploaded).  That is a client-visible conflict,
-            # not a server fault, so answer 404 instead of an HTML 500.
-            return jsonify({'success': False, 'error': str(exc)}), 404
-        return api_ok({'config': config, 'factor': factor, 'factors': [factor]})
-    factor_alias = (data.get('factor_alias') or '').strip()
-    product_group = data.get('product_group') or data.get('scope_key') or DEFAULT_SCOPE_KEY
-    scope_key = normalize_product_group(product_group)
-    if not factor_alias:
-        return jsonify({'success': False, 'error': '缺少 factor_alias'}), 400
+    if not isinstance(data, dict) or not isinstance(data.get('params'), dict):
+        return jsonify({'success': False, 'error': '因子参数格式无效'}), 400
+    if data.get('mode') == 'edit' and not str(data.get('replace_factor_ref') or '').strip():
+        return jsonify({'success': False, 'error': '编辑目标缺少冻结引用，请刷新后重试'}), 409
     failure = _authorize_factor_library(username, "write")
     if failure:
         return failure
-
-    # 从 page_factors 查找因子（因子是唯一数据源），提取其参数行。
-    page_uuid = str(data.get('page_uuid') or '')
     try:
-        factor_family = get_factor_family_instance(ff_alias, username=username)
-    except ImportError:
-        return jsonify({'success': False, 'error': f'因子族 {ff_alias} 不存在'}), 404
+        with user_file_lock_budget(username):
+            config, factor = save_single_library_factor(
+                username, ff_alias, data['params'],
+                product_group=data.get('product_group') or data.get('scope_key') or DEFAULT_SCOPE_KEY,
+                metadata=data.get('metadata') if isinstance(data.get('metadata'), dict) else {},
+                replace_factor_ref=str(data.get('replace_factor_ref') or ''),
+            )
+    except ValueError as exc:
+        from server.manager.storage.account_domain.payloads import PayloadTooLarge
 
-    matched_param = None
-    if page_uuid:
-        from server.services.factor_registry import page_factors
-        factor = page_factors.get(page_uuid, {}).get(factor_alias)
-        if factor is not None:
-            matched_param = {
-                p.alias: getattr(factor, p.alias, p.default_value)
-                for p in factor_family.params
-            }
-
-    if matched_param is None:
-        return jsonify({'success': False, 'error': f'未找到因子 {factor_alias} 对应的参数'}), 404
-
-    # 读取当前 scope 下的已有配置，追加新参数行（去重）
-    with user_file_lock_budget(username):
-        existing_config = load_factor_param_config(username, ff_alias, scope_key=scope_key)
-        existing_params = existing_config.get('params_list', []) if existing_config else []
-
-        # 去重：检查是否已存在相同因子 alias 的参数行
-        existing_aliases = set()
-        for row in existing_params:
-            row_alias = factor_family.get_alias(**row)
-            if row_alias:
-                existing_aliases.add(row_alias)
-
-        if factor_alias in existing_aliases:
-            return jsonify({'success': True, 'message': f'因子 {factor_alias} 已存在，无需重复添加', 'skipped': True})
-
-        existing_params.append(matched_param)
-        config, factors = save_current_user_library_config(username, ff_alias, existing_params, product_group=scope_key)
-
-    return api_ok({'config': config, 'factors': factors})
+        if isinstance(exc, PayloadTooLarge):
+            return jsonify({
+                'success': False, 'error': str(exc),
+                'payload_bytes': exc.byte_length,
+                'field_sizes': exc.field_sizes,
+            }), 409
+        return jsonify({'success': False, 'error': str(exc)}), 409
+    except ImportError as exc:
+        # A registration can outlive the family source it was frozen from
+        # (deleted or never uploaded).  That is a client-visible conflict,
+        # not a server fault, so answer 404 instead of an HTML 500.
+        return jsonify({'success': False, 'error': str(exc)}), 404
+    return api_ok({'config': config, 'factor': factor, 'factors': [factor]})
 
 
 # ── Scope management ──

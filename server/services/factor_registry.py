@@ -4,7 +4,6 @@ FactorFamily 加载、缓存与失效管理。
 生命周期：
   - FactorFamily 实例由 page_uuid 持有，不设全局强引用缓存
   - 页面关闭/超时时自动回收
-  - Factor 缓存同样由 page_uuid 管理（FactorFamily.get_factor 优先查页级缓存）
 
 元数据：
   - 因子中文名/描述从 SQLite factor_family_catalog 表读取（懒加载，不实例化）
@@ -27,7 +26,6 @@ import tempfile
 import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import TYPE_CHECKING
 
 from flask import has_request_context, session
 
@@ -39,16 +37,11 @@ from tools.data.factor_workspace.storage import (
 from tools.data.sqlite.db import connect_sqlite
 from tools.factors.FactorFamily import FactorFamily
 
-if TYPE_CHECKING:
-    from tools.factors.adapters.alpha.evaluation.factor import Factor
-
 import settings as Settings
 
 # ── 页级缓存（由 page_uuid 持有，替代全局强引用） ──
 # page_families: {page_uuid: {module_name: FactorFamily}}
-# page_factors:   {page_uuid: {factor_name: Factor}}
 page_families: dict[str, dict[str, FactorFamily]] = {}
-page_factors: dict[str, dict[str, 'Factor']] = {}
 _page_cache_lock = threading.Lock()
 
 # 自定义因子缓存（按 (username, factor_id) 缓存，自定义因子量少）
@@ -343,57 +336,12 @@ def register_page(page_uuid: str) -> None:
     """注册新页面。"""
     with _page_cache_lock:
         page_families.setdefault(page_uuid, {})
-        page_factors.setdefault(page_uuid, {})
 
 
 def unregister_page(page_uuid: str) -> None:
-    """注销页面，释放其持有的 FactorFamily 和 Factor。"""
+    """注销页面，释放其持有的 FactorFamily。"""
     with _page_cache_lock:
-        page_families.pop(page_uuid, {})
-        factors = page_factors.pop(page_uuid, {})
-    # 清理 Factor（调 clear 释放中间数据）
-    for f in factors.values():
-        try:
-            f.clear()
-            f.delete()
-        except Exception:
-            pass
-    # FactorFamily 实例随 dict 回收自然释放（无其他强引用）
-
-
-def clear_page_factor_family(page_uuid: str, factor_family_alias: str) -> None:
-    """清理某个 page_uuid 下指定因子家族的缓存。"""
-    page_uuid = str(page_uuid).strip()
-    factor_family_alias = str(factor_family_alias).strip()
-    if not page_uuid or not factor_family_alias:
-        return
-    with _page_cache_lock:
-        families = page_families.get(page_uuid, {})
-        family = families.pop(factor_family_alias, None)
-        if not families:
-            page_families.pop(page_uuid, None)
-        factors = page_factors.get(page_uuid, {})
-        removed = [
-            alias
-            for alias, factor in list(factors.items())
-            if getattr(getattr(factor, 'family', None), 'alias', None) == factor_family_alias
-        ]
-        removed_factors = [factors.pop(alias, None) for alias in removed]
-        if not factors:
-            page_factors.pop(page_uuid, None)
-    for factor in removed_factors:
-        if factor is None:
-            continue
-        try:
-            factor.clear()
-            factor.delete()
-        except Exception:
-            pass
-    if family is not None:
-        try:
-            del family
-        except Exception:
-            pass
+        page_families.pop(page_uuid, None)
 
 
 def _build_factor_from_source(
@@ -630,7 +578,6 @@ def factor_from_alias(factor_alias: str, *, username: str | None = None, page_uu
 
     The family portion may be ``Family`` or ``owner:Family``.  Resolution is
     restricted to public families and the current user's own custom families.
-    The created Factor is not inserted into page_factors.
     """
     alias = str(factor_alias or "").strip()
     if not alias:
@@ -684,7 +631,7 @@ def invalidate_factor_family_cache(factor_name: str | None = None, page_uuid: st
 
     - 指定 factor_name + page_uuid：从该页面缓存中移除
     - 指定 factor_name 无 page_uuid：从所有页面缓存中移除
-    - 不指定 factor_name：清空指定页面（或所有页面）的 families + factors
+    - 不指定 factor_name：清空指定页面（或所有页面）的 families
     """
     with _page_cache_lock:
         if factor_name:
@@ -697,10 +644,8 @@ def invalidate_factor_family_cache(factor_name: str | None = None, page_uuid: st
         else:
             if page_uuid:
                 page_families.pop(page_uuid, None)
-                page_factors.pop(page_uuid, None)
             else:
                 page_families.clear()
-                page_factors.clear()
 
 
 def _load_chinese_names_from_sqlite() -> dict[str, str]:
@@ -767,56 +712,3 @@ def get_factor_groups():
         group = factor_group_key(name)
         groups.setdefault(group, []).append(name)
     return groups, factor_names
-
-
-# ── Page 级 Factor 缓存操作 ──
-
-def get_page_factor(page_uuid: str, factor_alias: str) -> 'Factor | None':
-    """从 page 级缓存获取 Factor。"""
-    with _page_cache_lock:
-        pf = page_factors.get(page_uuid, {})
-        return pf.get(factor_alias)
-
-
-def set_page_factor(page_uuid: str, factor_alias: str, factor: 'Factor') -> None:
-    """将 Factor 写入 page 级缓存。"""
-    with _page_cache_lock:
-        page_factors.setdefault(page_uuid, {})[factor_alias] = factor
-
-
-def remove_page_factor(page_uuid: str, factor_alias: str) -> 'Factor | None':
-    """从 page 级缓存移除并清理 Factor（释放中间数据 + 强引用）。"""
-    factor = None
-    with _page_cache_lock:
-        pf = page_factors.get(page_uuid, {})
-        factor = pf.pop(factor_alias, None)
-    if factor is not None:
-        try:
-            factor.clear()
-            factor.delete()
-        except Exception:
-            pass
-    return factor
-
-
-def _single_factor_debug_items(page_uuid: str) -> list[dict[str, object]]:
-    with _page_cache_lock:
-        family_aliases = list(page_families.get(page_uuid, {}))
-        factor_aliases = list(page_factors.get(page_uuid, {}))
-    return [
-        {'label': 'page_uuid', 'value': page_uuid},
-        {'label': 'factor_family_count', 'value': len(family_aliases)},
-        {'label': 'factor_family_aliases', 'value': family_aliases},
-        {'label': 'factor_count', 'value': len(factor_aliases)},
-        {'label': 'factor_aliases', 'value': factor_aliases},
-    ]
-
-
-from server.services.page_state_debug import register_page_debug_section
-
-register_page_debug_section(
-    'single_factor_test',
-    'factor_registry',
-    '单因子测试对象',
-    _single_factor_debug_items,
-)

@@ -376,7 +376,6 @@ class FactorFamily(UniqueNameObject, FactorExpr):
     def get_factors(
         self,
         params_list: Optional[list] = None,
-        page_uuid: Optional[str] = None,
         factor_refs: Optional[Dict[str, str]] = None,
         **kwargs,
     ) -> List[Factor]:
@@ -462,13 +461,6 @@ class FactorFamily(UniqueNameObject, FactorExpr):
                 factor_ref=(factor_refs or {}).get(factor_alias),
                 owner_ref=self.owner_ref,
             )
-
-            if page_uuid:
-                try:
-                    from server.services.factor_registry import set_page_factor
-                    set_page_factor(str(page_uuid), factor_alias, factor)
-                except Exception:
-                    pass
 
             for key, value in current_params.items():
                 self.params_dict[key].register(factor, value)
