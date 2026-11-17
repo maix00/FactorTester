@@ -56,8 +56,9 @@ def test_batch_queries_share_one_plan_and_are_opt_in(monkeypatch):
     factor.clear()
 
 
-def test_batch_does_not_swallow_alpha_plan_execution_errors(monkeypatch):
-    import tools.factors.adapters.alpha.planning.batch as compiler
+@pytest.mark.parametrize("native_failure", ["exception", "no_plan"])
+def test_batch_does_not_retry_each_factor_on_alpha_plan_failure(monkeypatch, native_failure):
+    from alpha.factor import compiler
 
     product = _Product()
     times = pd.date_range('2026-01-05 09:01', periods=4, freq='min')
@@ -69,18 +70,17 @@ def test_batch_does_not_swallow_alpha_plan_execution_errors(monkeypatch):
         (product,), DataFreq.MIN1, times[0], times[-1], None, preloaded, timeline,
     )
     factor = _QueryFamily().get_factor(**{'$F': '1m'})
-    original = compiler.evaluate_alpha_batch_plan
     calls = 0
 
-    def fail_once(expressions, context):
+    def fail_compile(_expressions, _context):
         nonlocal calls
         calls += 1
-        if calls == 1:
+        if native_failure == "exception":
             raise RuntimeError("Alpha plan execution failed")
-        return original(expressions, context)
+        return None
 
-    monkeypatch.setattr(compiler, 'evaluate_alpha_batch_plan', fail_once)
-    with pytest.raises(RuntimeError, match="Alpha plan execution failed"):
+    monkeypatch.setattr(compiler, "compile_plan", fail_compile)
+    with pytest.raises(RuntimeError, match="Alpha plan execution failed|no Alpha Rust execution plan"):
         evaluate_factors(
             [factor], products=[product], freq=DataFreq.MIN1,
             start_dt=times[0], end_dt=times[-1], prepared=prepared,

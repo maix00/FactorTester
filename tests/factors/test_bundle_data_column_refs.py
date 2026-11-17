@@ -273,12 +273,10 @@ def test_generate_main_default_matches_source_metadata_including_ratio_selectors
 
 
 def test_source_bound_factor_requires_alpha_plan_without_python_math_fallback(monkeypatch):
-    from tools.factors.adapters.alpha.planning import batch as rust_plan
-
-    legacy_builder_calls = []
+    from alpha.factor import compiler
 
     expression = ColumnRef(_column_ref()).rolling(3).mean()
-    monkeypatch.setattr(rust_plan, "try_evaluate_alpha_batch_plan", lambda *_args: None)
+    monkeypatch.setattr(compiler, "compile_plan", lambda *_args: None)
     ctx = EvaluateContext(
         products=("A",), freq=DataFreq.MIN1,
         source=SimpleNamespace(
@@ -289,7 +287,6 @@ def test_source_bound_factor_requires_alpha_plan_without_python_math_fallback(mo
 
     with pytest.raises(RuntimeError, match="no Alpha Rust execution plan"):
         expression.evaluate(ctx=ctx)
-    assert legacy_builder_calls == []
 
 
 def test_legacy_batch_preload_does_not_guess_bundle_column_source():

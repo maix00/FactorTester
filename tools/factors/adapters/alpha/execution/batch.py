@@ -269,22 +269,25 @@ def evaluate_factors(
             factors, eligible, resolved_freq, start_dt, end_dt, warmup_window,
         )
     shared_keys = set(shared_cache_keys_for_factors(factors))
-    shared_cache: dict[tuple, pd.DataFrame] = {}
+    shared_cache: dict[tuple, Any] = {}
     from tools.factors.adapters.alpha.expression import EvaluateContext
     from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan
 
-    plan_expressions = []
+    from alpha.factor import ConstExpr
     from alpha.factor.results import IntermediateIndex
-    from tools.factors.adapters.alpha.refs import ConstExpr
+
+    roots = {}
     for factor in factors:
-        plan_expressions.extend([factor._expr,factor._func_expr])
-        index=IntermediateIndex(factor._expr) if intermediates else None
-        for key in index.select(intermediates) if index is not None else ():
-            node=index.nodes[key]
-            if isinstance(node,ConstExpr):
-                shared_cache[key]=node.value
+        nodes = [factor._expr, factor._func_expr]
+        if intermediates:
+            index = IntermediateIndex(factor._expr)
+            nodes.extend(index.nodes[key] for key in index.select(intermediates))
+        for node in nodes:
+            key = node._structural_key()
+            if isinstance(node, ConstExpr):
+                shared_cache[key] = node.value
             else:
-                plan_expressions.append(node)
+                roots.setdefault(key, node)
     plan_context = EvaluateContext(
         products=prepared.products, freq=resolved_freq,
         preloaded=preloaded, cache={},
@@ -294,11 +297,9 @@ def evaluate_factors(
         shared_cache_keys=frozenset(shared_keys),
         session_calendar=session_calendar,
     )
-    planned = evaluate_alpha_batch_plan(plan_expressions, plan_context)
-    if planned is not None:
-        for expression, frame in zip(plan_expressions, planned, strict=True):
-            shared_cache[expression._structural_key()] = frame
-            shared_keys.add(expression._structural_key())
+    planned = evaluate_alpha_batch_plan(list(roots.values()), plan_context)
+    shared_cache.update(zip(roots, planned, strict=True))
+    shared_keys.update(roots)
     context = EvaluationBatchContext(
         products=prepared.products, freq=resolved_freq, start_dt=start_dt, end_dt=end_dt,
         warmup_window=warmup_window, preloaded=preloaded,

@@ -35,6 +35,21 @@ def test_column_only_plan_passes_the_input_through_alpha():
     np.testing.assert_equal(output["A"].to_numpy(), values)
 
 
+@pytest.mark.parametrize("scalar", [3.0, float("nan"), -0.0])
+def test_alpha_batch_broadcasts_a_scalar_output_with_other_roots(scalar):
+    from alpha.factor import ConstExpr
+
+    values = np.array([2.0, 4.0, 8.0])
+    constant, close = evaluate_alpha_batch_plan(
+        [ConstExpr(scalar), ColumnRef(DataColumn.CLOSE)], _ctx(values),
+    )
+
+    np.testing.assert_equal(constant["A"].to_numpy(), [scalar] * len(values))
+    if scalar == 0:
+        assert np.signbit(constant["A"].to_numpy()).all()
+    np.testing.assert_equal(close["A"].to_numpy(), values)
+
+
 def test_shared_plan_executes_multiple_factors_and_cse_once(monkeypatch):
     from alpha import BatchPlan
 

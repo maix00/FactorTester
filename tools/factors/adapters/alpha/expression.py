@@ -122,10 +122,6 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
 
         from .refs import ColumnRef, ConstExpr, ParamRef
         from alpha.factor import MatchValueRef
-        from tools.factors.adapters.alpha.planning.batch import (
-            try_evaluate_alpha_batch_plan,
-            unsupported_alpha_plan_nodes,
-        )
         if isinstance(self, ParamRef):
             result = self.resolve().evaluate(ctx=ctx)
         elif isinstance(self, MatchValueRef):
@@ -139,15 +135,9 @@ class TradeResearchFactorExpr(AlphaFactorExpr):
         elif isinstance(self, ConstExpr):
             result = self.value
         else:
-            planned = try_evaluate_alpha_batch_plan(self, ctx)
-            if planned is not None:
-                result = planned
-            else:
-                blockers = unsupported_alpha_plan_nodes(self, ctx)
-                details = ", ".join(blockers) if blockers else "planner returned no output"
-                raise RuntimeError(
-                    "factor expression has no Alpha Rust execution plan; " + details
-                )
+            from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan
+
+            result, = evaluate_alpha_batch_plan([self], ctx)
 
         if cache_key is not None:
             cache[cache_key] = result

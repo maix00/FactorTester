@@ -6,14 +6,14 @@ import pandas as pd
 from tools.data.types import DataColumnRef
 from alpha.factor import (
     ColumnRef,
-    ConstExpr as AlphaConstExpr,
+    ConstExpr,
+    WhereOp,
     ContinuousAdjustmentExpr,
     walk_expression,
 )
 from alpha.factor.operators.term_structure import TermStructureExpr as AlphaTermStructureExpr
 from alpha.factor import FactorExpr
 from tools.factors.adapters.alpha.expression import EvaluateContext
-from tools.factors.adapters.alpha.refs import ConstExpr
 from tools.factors.adapters.alpha.inputs.adjustment import matches_precomputed_adjustment
 from tools.factors.adapters.alpha.planning import (
     alpha_batch_plan_context,
@@ -33,7 +33,7 @@ def _walk(expressions):
                 yield expr
 
 
-def evaluate_alpha_batch_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> list[pd.DataFrame] | None:
+def evaluate_alpha_batch_plan(expressions: list[FactorExpr], ctx: EvaluateContext) -> list[pd.DataFrame]:
     """Execute once for all products and outputs, sharing repeated subgraphs."""
     execution_mode = getattr(ctx, "execution_mode", "backtest")
     if execution_mode in {"paper", "live"}:
@@ -41,26 +41,33 @@ def evaluate_alpha_batch_plan(expressions: list[FactorExpr], ctx: EvaluateContex
             f"Rust panel plans are historical batch computations and cannot calculate "
             f"{execution_mode} signals; use the incremental Rust factor runtime"
         )
-    if not expressions or any(isinstance(e, (ConstExpr, AlphaConstExpr)) for e in expressions):
-        return None
-    from alpha.factor.compiler import compile_plan
+    if not expressions:
+        return []
+    from alpha.factor.compiler import ProductValueOp, compile_plan
     from alpha.factor.compiler.inspect import plan_blockers
 
     alpha_expressions = lower_alpha_host_expressions(expressions, ctx)
-    if any(
-        expression is None or plan_blockers(expression, execution="batch")
-        or _input_binding_blockers(expression, ctx)
-        for expression in alpha_expressions
-    ):
-        return None
-    return compile_plan(
-        alpha_expressions, alpha_batch_plan_context(ctx, alpha_expressions),
-    )
-
-
-def try_evaluate_alpha_batch_plan(expression: FactorExpr, ctx: EvaluateContext) -> pd.DataFrame | None:
-    result = evaluate_alpha_batch_plan([expression], ctx)
-    return None if result is None else result[0]
+    for original, expression in zip(expressions, alpha_expressions, strict=True):
+        if expression is None:
+            blockers = _input_binding_blockers(original, ctx) or plan_blockers(original, execution="batch")
+            blockers = blockers or (type(original).__name__,)
+        else:
+            blockers = plan_blockers(expression, execution="batch") or _input_binding_blockers(expression, ctx)
+        if blockers:
+            raise RuntimeError("factor expression has no Alpha Rust execution plan; " + ", ".join(blockers))
+    panel_expressions = alpha_expressions
+    if any(isinstance(expression, ConstExpr) for expression in alpha_expressions):
+        # A scalar root has no product columns. Anchor it to the native
+        # panel grid without changing the value, including NaN or signed zero.
+        grid = ProductValueOp((1.0,) * len(ctx.products))
+        panel_expressions = tuple(
+            WhereOp(grid, expression, expression) if isinstance(expression, ConstExpr) else expression
+            for expression in alpha_expressions
+        )
+    result = compile_plan(panel_expressions, alpha_batch_plan_context(ctx, panel_expressions))
+    if result is None:
+        raise RuntimeError("factor expression has no Alpha Rust execution plan; planner returned no output")
+    return result
 
 
 def alpha_plan_identity(expressions: list[FactorExpr]) -> tuple[tuple, ...]:

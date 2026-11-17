@@ -156,7 +156,7 @@ def evaluate_factor_batch(
     selected = index.select(intermediate_requests) if index is not None else ()
     retained = {key: index.nodes[key] for key in selected}
     output_nodes = [factor._expr, factor._func_expr, *retained.values()]
-    from tools.factors.adapters.alpha.refs import ConstExpr
+    from alpha.factor import ConstExpr
 
     planned_nodes = []
     planned_keys = set()
@@ -189,10 +189,6 @@ def evaluate_factor_batch(
             resolve_adjustment_rolls=getattr(evaluation_context, "resolve_adjustment_rolls", None),
         )
         planned = evaluate_alpha_batch_plan(planned_nodes, plan_context)
-        if planned is None:
-            raise RuntimeError(
-                "Alpha plan did not produce the requested factor outputs"
-            )
         for node, frame in zip(planned_nodes, planned, strict=True):
             _intermediate_cache[node._structural_key()] = frame
     output_keys = {node._structural_key() for node in output_nodes}
