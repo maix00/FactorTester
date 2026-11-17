@@ -154,17 +154,30 @@ def _legacy_module_target(module: str) -> str | None:
 
 
 def normalize_factor_source_imports(source_code: str) -> str:
-    """Rewrite old expression and adapter imports, preserving other source text."""
+    """Rewrite only the retired import statements and module names."""
     if not isinstance(source_code, str) or not source_code:
         return source_code
 
     tree = ast.parse(source_code)
-    lines = source_code.splitlines(keepends=True)
-    edits: dict[tuple[int, int], str] = {}
+    # Python's AST columns count UTF-8 bytes, including text before an inline import.
+    source = source_code.encode("utf-8")
+    lines = source.splitlines(keepends=True)
+    starts = [0]
+    for line in lines:
+        starts.append(starts[-1] + len(line))
+
+    def span(node):
+        return (
+            starts[node.lineno - 1] + node.col_offset,
+            starts[node.end_lineno - 1] + node.end_col_offset,
+        )
+
+    edits: list[tuple[int, int, bytes]] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module is not None:
-            if node.module in {"tools.factors.expr", "tools.factors.FactorExpr"}:
-                grouped: dict[str, list[ast.alias]] = {}
+        if isinstance(node, ast.ImportFrom) and node.module is not None and node.level == 0:
+            start, end = span(node)
+            if node.module in {"tools.factors.expr", _LEGACY_EXPRESSION_MODULE}:
+                grouped: dict[str, list[str]] = {}
                 for imported in node.names:
                     if imported.name == "*":
                         raise ValueError(
@@ -178,41 +191,44 @@ def normalize_factor_source_imports(source_code: str) -> str:
                             f"unsupported legacy factor expression name {imported.name!r}; "
                             "import the owning Alpha or TradeResearch host module directly"
                         )
-                    grouped.setdefault(target, []).append(imported)
-                replacement = []
-                for target, names in grouped.items():
-                    if len(names) == 1:
-                        rendered = names[0].name
-                        if names[0].asname:
-                            rendered += f" as {names[0].asname}"
-                        replacement.append(f"from {target} import {rendered}")
-                    else:
-                        replacement.append(f"from {target} import (")
-                        replacement.extend(
-                            "    " + name.name
-                            + (f" as {name.asname}" if name.asname else "") + ","
-                            for name in names
-                        )
-                        replacement.append(")")
-                prefix = lines[node.lineno - 1][:node.col_offset]
-                replacement = [prefix + line for line in replacement]
-                edits[(node.lineno - 1, node.end_lineno)] = "\n".join(replacement) + "\n"
+                    name = imported.name
+                    if imported.asname:
+                        name += f" as {imported.asname}"
+                    grouped.setdefault(target, []).append(name)
+                prefix = lines[node.lineno - 1][:node.col_offset].decode("utf-8")
+                suffix = lines[node.end_lineno - 1][node.end_col_offset:]
+                if prefix.strip() or suffix.lstrip().startswith(b";"):
+                    replacement = "; ".join(
+                        f"from {target} import {', '.join(names)}"
+                        for target, names in grouped.items()
+                    )
+                else:
+                    statements = []
+                    for target, names in grouped.items():
+                        if len(names) == 1:
+                            statements.append(f"from {target} import {names[0]}")
+                        else:
+                            statements.extend([
+                                f"from {target} import (",
+                                *(f"    {name}," for name in names),
+                                ")",
+                            ])
+                    replacement = ("\n" + prefix).join(statements)
+                edits.append((start, end, replacement.encode("utf-8")))
                 continue
             target = _legacy_module_target(node.module)
-            if target is None:
-                continue
-            line_index = node.lineno - 1
-            line = lines[line_index]
-            if node.module not in line:
-                raise ValueError("factor source has an unsupported legacy import layout")
-            new_line = line.replace(node.module, target, 1)
-            edits[(line_index, node.end_lineno)] = new_line
+            if target is not None:
+                old = node.module.encode("utf-8")
+                module_start = source.find(old, start, end)
+                if module_start == -1:
+                    raise ValueError("factor source has an unsupported legacy import layout")
+                edits.append((module_start, module_start + len(old), target.encode("utf-8")))
             continue
 
         if not isinstance(node, ast.Import):
             continue
         for alias in node.names:
-            if alias.name in {"tools.factors.expr", "tools.factors.FactorExpr"}:
+            if alias.name in {"tools.factors.expr", _LEGACY_EXPRESSION_MODULE}:
                 raise ValueError(
                     f"bare import of {alias.name} cannot be migrated; "
                     "import explicit names from alpha.factor or "
@@ -226,14 +242,10 @@ def normalize_factor_source_imports(source_code: str) -> str:
                     f"bare import of {alias.name} cannot be migrated; "
                     "use an explicit from-import"
                 )
-            line_index = node.lineno - 1
-            line = lines[line_index]
-            if alias.name not in line:
-                raise ValueError("factor source has an unsupported legacy import layout")
-            edits[(line_index, node.end_lineno)] = line.replace(alias.name, target, 1)
+            start, _ = span(alias)
+            old = alias.name.encode("utf-8")
+            edits.append((start, start + len(old), target.encode("utf-8")))
 
-    if not edits:
-        return source_code
-    for (start, end), replacement in sorted(edits.items(), reverse=True):
-        lines[start:end] = [replacement]
-    return "".join(lines)
+    for start, end, replacement in sorted(edits, reverse=True):
+        source = source[:start] + replacement + source[end:]
+    return source.decode("utf-8")

@@ -242,3 +242,26 @@ def _find_spec(module_name: str):
         return importlib.util.find_spec(module_name)
     except ModuleNotFoundError:
         return None
+
+
+def test_migrate_multiline_adapter_import_without_losing_names() -> None:
+    source = "from tools.factors.host.columns import (\n    CLOSE,  # keep\n    OPEN,\n)\n"
+    migrated = normalize_factor_source_imports(source)
+    assert migrated == source.replace("tools.factors.host", "tools.factors.adapters.alpha")
+    namespace = {}
+    exec(migrated, namespace)
+    assert {"CLOSE", "OPEN"} <= namespace.keys()
+
+
+def test_migrate_inline_factor_import_and_each_aliased_module() -> None:
+    source = (
+        "账户 = True; from tools.factors.expr import FactorExpr, CLOSE; marker = 'kept'\n"
+        "import tools.factors.host.columns as columns, tools.factors.host.refs as refs\n"
+    )
+    migrated = normalize_factor_source_imports(source)
+    namespace = {}
+    exec(migrated, namespace)
+    assert namespace["marker"] == "kept"
+    assert namespace["CLOSE"] is namespace["columns"].CLOSE
+    assert namespace["refs"].__name__ == "tools.factors.adapters.alpha.refs"
+    assert normalize_factor_source_imports(migrated) == migrated
