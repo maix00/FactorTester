@@ -10,8 +10,6 @@ from tools.data.types import DataColumn, DataColumnRef, normalize_data_column
 def describe(expression):
     kind=type(expression).__name__
     fields={}
-    if kind=='WhereOp':
-        kind='OperandExpr'
     if kind=='ColumnRef':
         column=expression.column
         fields['column']=(

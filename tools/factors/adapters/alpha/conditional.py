@@ -9,22 +9,11 @@ from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
 from tools.factors.adapters.alpha.refs import _to_expr
 
 
-class WhereOp(TradeResearchFactorExpr, AlphaWhereOp):
+class WhereOp(AlphaWhereOp, TradeResearchFactorExpr):
     """Attach host batch evaluation to Alpha's unchanged conditional node."""
 
-    op = "where"
-
     def __init__(self, condition: Any, true_value: Any, false_value: Any):
-        AlphaWhereOp.__init__(
-            self, _to_expr(condition), _to_expr(true_value), _to_expr(false_value),
-        )
-
-    @property
-    def op_name(self) -> str:
-        return "WHERE"
-
-    def _presentation_fields(self):
-        return "OperandExpr", {"op": "where", "operands": self.operands}
+        super().__init__(_to_expr(condition), _to_expr(true_value), _to_expr(false_value))
 
 
 def where(condition: Any, true_value: Any, false_value: Any = float("nan")) -> WhereOp:
