@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from decimal import Decimal
 from types import ModuleType, SimpleNamespace
 
@@ -249,3 +250,43 @@ def test_factory_builds_native_volume_participation_fill_model():
         "prob_fill_on_limit": 0.9, "prob_slippage": 0.1, "random_seed": 17,
     }, VolumeParticipationFillModel=lambda *args: args)
     assert model == (0.25, 0.9, 0.1, 17)
+
+
+def test_factory_installs_only_the_frozen_physical_fee_schedule():
+    from server.services.nautilus_bridge.historical_fees import (
+        FeeRuleAt, native_fee_schedule_payload, native_fee_schedule_ref,
+    )
+    from tests.server.test_nautilus_bridge_historical_rule_events import _bars, _instrument, _nt, _Probe
+
+    _nt()
+    instrument = _instrument()
+    bars = _bars(instrument, count=3)
+    plan = _plan()
+    old_venue = plan.venues[0]
+    rates = ((Decimal("0.00001"), Decimal(2)), (Decimal(0), Decimal(3)), (Decimal(0), Decimal(5)))
+    rule = FeeRuleAt(bars[0].ts_event, Decimal(10000), rates)
+    schedule = {str(instrument.id): (rule,)}
+    ref = native_fee_schedule_ref(native_fee_schedule_payload(schedule))
+    venue = {**old_venue, "native_config": {
+        **old_venue["native_config"], "fee_model": {"type": "historical_schedule", "schedule_ref": ref},
+    }}
+    plan = replace(plan, venues=(venue,), strategy_venue_bindings=plan.strategy_venue_bindings[:1])
+    resolved = {"strategy:a": (instrument,)}
+    with pytest.raises(UnsupportedExecutionConfig, match="each physical contract"):
+        build_backtest_engine(plan, resolved, historical_fee_schedules={"CFFEX": {}})
+    with pytest.raises(UnsupportedExecutionConfig, match="differs from the frozen ref"):
+        changed = {str(instrument.id): (replace(rule, multiplier=Decimal(9000)),)}
+        build_backtest_engine(plan, resolved, historical_fee_schedules={"CFFEX": changed})
+
+    engine = build_backtest_engine(
+        plan, resolved, historical_fee_schedules={"CFFEX": schedule}, bypass_logging=True,
+    )
+    probe = _Probe.make(instrument, buy_at=1)
+    try:
+        engine.add_strategy(probe)
+        engine.add_data(bars)
+        engine.run()
+        assert len(probe.fills) == 1
+        assert str(probe.fills[0].commission) == "12.30 CNY"
+    finally:
+        engine.dispose()

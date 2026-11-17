@@ -9,8 +9,10 @@ is rejected rather than charged at an arbitrary rate.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from bisect import bisect_right
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from itertools import pairwise
@@ -56,6 +58,26 @@ class FeeRuleAt:
             raise ValueError(f"unknown fill action {action!r}")
         by_money, by_volume = self.rates[("open", "close", "close_today").index(action)]
         return price * quantity * self.multiplier * by_money + quantity * by_volume
+
+
+def native_fee_schedule_payload(
+    schedules: Mapping[str, tuple[FeeRuleAt, ...]],
+) -> dict[str, list[tuple[int, str, tuple[tuple[str, str], ...]]]]:
+    """Serialize physical-contract rules once at the native engine boundary."""
+    return {
+        instrument: [
+            (rule.effective_ns, str(rule.multiplier), tuple(
+                (str(money), str(volume)) for money, volume in rule.rates
+            ))
+            for rule in rules
+        ]
+        for instrument, rules in schedules.items()
+    }
+
+
+def native_fee_schedule_ref(payload: Mapping[str, object]) -> str:
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return "fee-schedule:sha256:" + hashlib.sha256(encoded).hexdigest()
 
 
 def freeze_fee_schedule(timeline: Iterable[FrozenTradingFields]) -> tuple[FeeRuleAt, ...]:
