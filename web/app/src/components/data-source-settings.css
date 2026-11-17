@@ -11,20 +11,16 @@
 .tr-data-source-refresh { margin-inline-start: auto; }
 .tr-data-source-list {
   display: grid;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
+  gap: 10px;
 }
 .tr-data-source-list > .tr-settings-card {
   padding: 0 16px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  overflow: hidden;
 }
-.tr-data-source-list > .tr-settings-card + .tr-settings-card { border-top: 1px solid var(--line); }
 .tr-data-source-heading {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  min-height: 52px; padding-block: 6px; box-sizing: border-box;
+  min-height: 46px; padding: 6px 16px; margin-inline: -16px; box-sizing: border-box;
+  background: var(--sidebar);
 }
 .tr-data-source-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tr-data-source-title h3 { margin: 0; font-size: 14px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
@@ -141,6 +137,7 @@
 }
 @container tr-source-settings (max-width: 24rem) {
   .tr-data-source-list > .tr-settings-card { padding-inline: 12px; }
+  .tr-data-source-heading { padding-inline: 12px; margin-inline: -12px; }
   .tr-data-source-list .tr-property-list > div {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;

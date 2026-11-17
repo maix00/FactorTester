@@ -9,6 +9,7 @@
 
 .tr-broker-accounts > .ant-card-head {
   min-height: 48px;
+  padding-inline: 20px;
   border-color: var(--line);
 }
 
@@ -22,12 +23,40 @@
 }
 
 .tr-broker-accounts > .ant-card-body {
-  padding: 12px 20px;
+  padding: 0;
   min-height: 0;
 }
 
 .tr-broker-accounts > .ant-card-body > .ant-alert {
-  margin-block-end: 12px;
+  margin: 12px 20px;
+}
+
+.tr-broker-accounts > .ant-card-body > .ant-table-wrapper .ant-table {
+  background: transparent;
+}
+
+.tr-broker-accounts > .ant-card-body > .ant-table-wrapper .ant-table-thead > tr > th {
+  padding-block: 8px;
+  border-radius: 0;
+  color: var(--muted);
+  background: var(--sidebar);
+  font-size: 12px;
+}
+
+.tr-broker-accounts > .ant-card-body .ant-table :is(.ant-table-thead, .ant-table-tbody) > tr > :is(th, td):first-child {
+  padding-inline-start: 20px;
+}
+
+.tr-broker-accounts > .ant-card-body .ant-table :is(.ant-table-thead, .ant-table-tbody) > tr > :is(th, td):last-child {
+  padding-inline-end: 20px;
+}
+
+.tr-broker-accounts > .ant-card-body > .ant-table-wrapper .ant-table-tbody > tr:last-child > td {
+  border-block-end: 0;
+}
+
+.tr-broker-accounts > .ant-card-body > .ant-table-wrapper .ant-pagination {
+  margin-inline: 20px;
 }
 
 .tr-broker-empty {
@@ -54,7 +83,7 @@
 .tr-broker-empty .ant-empty-description { color: var(--muted); }
 .tr-broker-empty .ant-empty-footer { margin-block-start: 4px; }
 
-.tr-broker-account-list { list-style: none; padding: 0; margin: 0; }
+.tr-broker-account-list { list-style: none; padding: 0 16px; margin: 0; }
 .tr-broker-account-list > li { display: grid; gap: 8px; padding: 10px 0; }
 .tr-broker-account-list > li + li { border-top: 1px solid var(--line); }
 .tr-broker-account-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
@@ -75,7 +104,7 @@
 .tr-broker-candidates small { display: block; }
 
 @media (max-width: 540px) {
-  .tr-broker-accounts > .ant-card-head, .tr-broker-accounts > .ant-card-body { padding-inline: 14px; }
+  .tr-broker-accounts > .ant-card-head { padding-inline: 14px; }
   .tr-broker-accounts > .ant-card-head .ant-card-head-wrapper { flex-wrap: wrap; gap: 8px; padding-block: 10px; }
   .tr-broker-accounts > .ant-card-head .ant-card-head-title { flex: 1 1 auto; min-inline-size: 8rem; white-space: normal; }
   .tr-broker-accounts > .ant-card-head .ant-card-extra { margin-inline-start: 0; }
