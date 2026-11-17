@@ -163,13 +163,13 @@ class TestAuthoringService:
             except ValueError as exc:
                 raise TestAuthoringError(str(exc), 400) from exc
         if path == "/api/test-authoring/configuration-schema":
-            from tools.testers.settings.json_schema import configuration_editor_contract
+            from server.services.configuration_authoring.native_venues import backtest_editor_contract
 
             from server.jobs.report_outputs.definitions import output_capabilities
 
             locale = str((query or {}).get("locale", ["zh"])[0])
             return TestAuthoringResponse({
-                "success": True, **configuration_editor_contract(locale=locale),
+                "success": True, **backtest_editor_contract(locale=locale),
                 "outputs": output_capabilities(),
             })
         if path == "/api/product-library/data-source-categories":

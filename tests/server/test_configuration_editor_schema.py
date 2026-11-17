@@ -44,6 +44,17 @@ def test_authenticated_authoring_dispatch_exposes_schema_without_workspace_reads
     value = AuthoringService().get(path, owner="alice", query={"locale": ["en"]}).payload
     assert value["success"] is True
     assert value["schema"]["properties"]["schema_version"]["const"] == 3
+    backtest = value["schema"]["properties"]["analyses"]["properties"]["backtest"]["properties"]
+    settings = backtest["execution"]["properties"]["settings"]["properties"]
+    venue = settings["venues"]["items"]["properties"]
+    assert backtest["venues"]["items"]["properties"] == venue
+    assert venue["base_currency"]["readOnly"] is True
+    native = venue["native_config"]["properties"]
+    assert [item["const"] for item in native["book_type"]["oneOf"]] == ["L1_MBP", "L2_MBP", "L3_MBO"]
+    assert native["fee_model"]["properties"]["commission"]["anyOf"][0]["type"] == "string"
+    assert any(item["visible_if"] == {"fill_model.type": ["volume_participation"]}
+               for item in value["venue_editor"]["fields"])
+    assert settings["strategy_venue_bindings"]["items"]["properties"]["venue_ids"]["uniqueItems"] is True
     assert {item["name"] for item in value["outputs"] if "backtest" in item["analyses"]} == {
         "backtest_report", "backtest_orders", "backtest_fills", "backtest_positions",
         "backtest_account", "backtest_turnover", "backtest_factor_series",
