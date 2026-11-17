@@ -9,3 +9,10 @@
 @container tr-panel (max-width: 480px) {
   .tr-ledger-toolbar > .ant-input-search { order: 1; flex-basis: 100%; max-width: none; }
 }
+.tr-ledger-reason { display: block; max-width: 24rem; overflow-wrap: anywhere; white-space: normal; }
+.tr-order-timeline { max-width: 42rem; margin-block: 4px 0; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.tr-order-timeline-row { display: grid; gap: 4px; }
+.tr-order-timeline-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; }
+.tr-order-timeline time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tr-order-timeline .ant-timeline-item-last { padding-bottom: 0; }
+.tr-order-timeline .ant-timeline-item-last > .ant-timeline-item-content { min-height: 0; }

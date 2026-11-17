@@ -75,3 +75,21 @@ test("forward paging yields after one lookahead and reuses the open stream", asy
   await pager.close();
   assert.equal(closed, true);
 });
+
+test("native lifecycle events preserve per-order sequence at the same timestamp and retain rejection reasons", async () => {
+  const header = "client_order_id,sequence,type,ts_event,instrument_id,reason\n";
+  const rows = await collect(executionLedgerRows(stream(header,
+    'A,0,OrderSubmitted,1704067200000000000,TL.CFFEX,\n',
+    'A,1,OrderRejected,1704067200000000000,TL.CFFEX,"Price, invalid"\n',
+    'A2,0,OrderRejected,1704067200000000000,TL.CFFEX,Other\n',
+  ), "events", { query: "", order: "A" }));
+  assert.deepEqual(rows.map(row => [row.sequence, row.event_type, row.reason]), [
+    ["0", "OrderSubmitted", undefined], ["1", "OrderRejected", "Price, invalid"],
+  ]);
+  const searched = await collect(executionLedgerRows(stream(header,
+    'A,0,OrderSubmitted,1704067200000000000,TL.CFFEX,\n',
+    'A2,0,OrderRejected,1704067200000000000,TL.CFFEX,Other\n',
+  ), "events", { query: "rejected" }));
+  assert.deepEqual(searched.map(row => row.client_order_id), ["A2"]);
+  assert.deepEqual(executionLedgerFiles(["order_events.csv.gz"]), { events: "order_events.csv.gz" });
+});

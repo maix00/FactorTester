@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { DownloadOutlined } from "@ant-design/icons";
-import { Alert, Button, Input, Segmented, Space, Tag } from "antd";
+import { Alert, Button, Input, Segmented, Space, Tag, Timeline } from "antd";
 import type { TableProps } from "antd";
 import { useTranslation } from "react-i18next";
 import { TRDataTable } from "../components/data-table.tsx";
@@ -26,7 +26,7 @@ export function ExecutionLedgerView({ job, files, download }: {
     <div className="tr-ledger-toolbar">
       {kinds.length > 1 ? <Segmented<LedgerKind> aria-label={t("nautilusReport.ledger")} value={kind}
         options={kinds.map(value => ({ value, label: t(`nautilusReport.${value}`) }))}
-        onChange={value => { setPreferred(value); setOrder(undefined); }} /> : null}
+        onChange={setPreferred} /> : null}
       <Input.Search allowClear aria-label={t("executionLedger.filter")} placeholder={t("executionLedger.filter")}
         maxLength={160} value={input} onChange={event => setInput(event.target.value)}
         onSearch={value => { setQuery(value.trim()); setOrder(undefined); }} />
@@ -34,17 +34,41 @@ export function ExecutionLedgerView({ job, files, download }: {
     </div>
     {order ? <Tag closable onClose={() => setOrder(undefined)}>{order}</Tag> : null}
     <LedgerTable key={JSON.stringify([jobURL(job), name, query, order])} job={job} name={name} kind={kind}
-      query={order ? "" : query} order={order} showFills={kind === "orders" && files.fills ? id => {
-        setPreferred("fills");
-        setInput("");
-        setQuery("");
-        setOrder(id);
+      query={order ? "" : query} order={order} onOrder={kind === "orders" && (files.events || files.fills) ? {
+        view: files.events ? "events" : "fills",
+        select: id => {
+          setPreferred(files.events ? "events" : "fills");
+          setInput("");
+          setQuery("");
+          setOrder(id);
+        },
       } : undefined} />
   </section>;
 }
 
-function LedgerTable({ job, name, kind, query, order, showFills }: {
-  job: JobReference; name: string; kind: LedgerKind; query: string; order?: string; showFills?: (id: string) => void;
+function timeLabel(utc: string): string {
+  return utc.replace("T", " ").replace(/(\.\d*?[1-9])0+Z$|\.0+Z$|Z$/, "$1");
+}
+
+function OrderEventTimeline({ rows }: { rows: LedgerRow[] }): React.ReactElement {
+  const { t } = useTranslation();
+  return <Timeline className="tr-order-timeline" items={rows.map(row => {
+    const event = row.event_type || "—";
+    const utc = ledgerTimestamp(row.timestamp);
+    const color = event === "OrderFilled" ? "green" : /Rejected$|Denied$/.test(event) ? "red" : undefined;
+    return { key: row.index, color, children: <div className="tr-order-timeline-row">
+      <div className="tr-order-timeline-heading">
+        <strong>{t(`executionLedger.eventNames.${event}`, { defaultValue: event })}</strong>
+        {utc ? <time dateTime={utc} title={t("executionLedger.timestamp")}>{timeLabel(utc)}</time> : null}
+      </div>
+      {row.quantity && row.price ? <span>{t("executionLedger.fillPrice", { quantity: row.quantity, price: row.price })}</span> : null}
+      {row.reason ? <span className="tr-ledger-reason">{row.reason}</span> : null}
+    </div> };
+  })} />;
+}
+
+function LedgerTable({ job, name, kind, query, order, onOrder }: {
+  job: JobReference; name: string; kind: LedgerKind; query: string; order?: string; onOrder?: { view: "events" | "fills"; select: (id: string) => void };
 }): React.ReactElement {
   const { t } = useTranslation();
   const [snapshot, setSnapshot] = useState<LedgerPage & { page: number }>({ page: 1, rows: [], hasMore: false });
@@ -88,9 +112,14 @@ function LedgerTable({ job, name, kind, query, order, showFills }: {
   const columns: TableProps<LedgerRow>["columns"] = [
     { title: t("executionLedger.orderID"), key: "client_order_id", render: (_, row) => {
       const id = row.client_order_id;
-      return id && showFills ? <Button type="link" size="small" className="tr-ledger-order"
-        aria-label={t("executionLedger.orderFills", { id })} onClick={() => showFills(id)}>{id}</Button> : id || "—";
+      return id && onOrder ? <Button type="link" size="small" className="tr-ledger-order"
+        aria-label={t(onOrder.view === "events" ? "executionLedger.orderEvents" : "executionLedger.orderFills", { id })}
+        onClick={() => onOrder.select(id)}>{id}</Button> : id || "—";
     } },
+    ...(kind === "events" ? [
+      cell("sequence", t("executionLedger.sequence"), "right"),
+      cell("event_type", t("executionLedger.eventType")),
+    ] : []),
     cell("instrument_id", t("executionLedger.instrument")),
     cell("side", t("executionLedger.side")),
     cell("quantity", t("executionLedger.quantity"), "right"),
@@ -98,9 +127,13 @@ function LedgerTable({ job, name, kind, query, order, showFills }: {
     ...(kind === "orders" ? [
       cell("filled_qty", t("executionLedger.filled"), "right"), cell("status", t("jobs.status")),
     ] : [cell("trade_id", t("executionLedger.tradeID"))]),
+    ...(kind === "events" ? [{
+      title: t("executionLedger.reason"), key: "reason",
+      render: (_: unknown, row: LedgerRow) => row.reason ? <span className="tr-ledger-reason">{row.reason}</span> : "—",
+    }] : []),
     { title: t("executionLedger.timestamp"), key: "timestamp", render: (_, row) => {
       const utc = ledgerTimestamp(row.timestamp);
-      return utc ? utc.replace("T", " ").replace(/(\.\d*?[1-9])0+Z$|\.0+Z$|Z$/, "$1") : "—";
+      return utc ? timeLabel(utc) : "—";
     } },
     cell("strategy_id", t("configuration.strategy")),
     cell("account_id", t("nautilusReport.account")),
@@ -109,11 +142,11 @@ function LedgerTable({ job, name, kind, query, order, showFills }: {
   return <>
     {error ? <Alert showIcon type="error" message={t("executionLedger.loadFailed")} description={error}
       action={<Button size="small" onClick={() => setEpoch(value => value + 1)}>{t("retry")}</Button>} /> : null}
-    <TRDataTable rows={snapshot.rows} rowKey="index" columns={columns} loading={busy}
+    {kind === "events" && order && snapshot.rows.length ? <OrderEventTimeline rows={snapshot.rows} /> : <TRDataTable rows={snapshot.rows} rowKey="index" columns={columns} loading={busy}
       empty={t("executionLedger.empty")} pagination={{
         page: 1, pageSize: Math.max(1, snapshot.rows.length), total: snapshot.rows.length,
         hideOnSinglePage: true, onChange: () => {},
-      }} />
+      }} />}
     {snapshot.page > 1 || snapshot.hasMore ? <nav className="tr-ledger-navigation" aria-label={t("pagination.label")}>
       <Space size={8}>
         <Button size="small" disabled={busy || !!error || snapshot.page <= 1} onClick={() => void move(snapshot.page - 1)}>{t("pagination.previous")}</Button>

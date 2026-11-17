@@ -20,6 +20,7 @@ type NativeReport = {
 };
 const FILE_LABELS: Record<string, string> = {
   "orders.csv": "nautilusReport.orders", "fills.csv": "nautilusReport.fills",
+  "order_events.csv": "nautilusReport.events",
   "positions.csv": "nautilusReport.positions", "account.csv": "nautilusReport.account",
   "turnover.csv": "nautilusReport.turnover", "nautilus_receipt.json": "nautilusReport.receipt",
 };

@@ -1,17 +1,19 @@
 import { streamJobArtifact } from "../artifacts.ts";
 import type { JobReference } from "../job-model.ts";
 
-export type LedgerKind = "orders" | "fills";
+export type LedgerKind = "orders" | "fills" | "events";
 type LedgerColumn = "client_order_id" | "instrument_id" | "strategy_id" | "account_id" |
-  "side" | "quantity" | "price" | "filled_qty" | "status" | "timestamp" | "trade_id";
+  "side" | "quantity" | "price" | "filled_qty" | "status" | "timestamp" | "trade_id" | "sequence" | "event_type" | "reason";
 export type LedgerRow = Partial<Record<LedgerColumn, string>> & { index: number };
 export type LedgerFilter = { query: string; order?: string };
-export const LEDGER_KINDS: LedgerKind[] = ["orders", "fills"];
+export const LEDGER_KINDS: LedgerKind[] = ["orders", "fills", "events"];
+const FILE_BASE: Record<LedgerKind, string> = { orders: "orders", fills: "fills", events: "order_events" };
 const MAX_RECORD_CHARS = 256 * 1024;
 
 export function executionLedgerFiles(files: string[]): Partial<Record<LedgerKind, string>> {
   return Object.fromEntries(LEDGER_KINDS.flatMap(kind => {
-    const name = [`${kind}.csv`, `${kind}.csv.gz`].find(candidate => files.includes(candidate));
+    const base = FILE_BASE[kind];
+    const name = [`${base}.csv`, `${base}.csv.gz`].find(candidate => files.includes(candidate));
     return name ? [[kind, name]] : [];
   }));
 }
@@ -73,6 +75,8 @@ const COLUMNS: Record<LedgerKind, Partial<Record<LedgerColumn, string>>> = {
     filled_qty: "filled_qty", status: "status", timestamp: "ts_init" },
   fills: { ...COMMON, side: "order_side", quantity: "last_qty", price: "last_px",
     timestamp: "ts_event", trade_id: "trade_id" },
+  events: { ...COMMON, side: "order_side", quantity: "last_qty", price: "last_px", timestamp: "ts_event",
+    trade_id: "trade_id", event_type: "type", sequence: "sequence", reason: "reason" },
 };
 
 export async function* executionLedgerRows(
@@ -100,7 +104,7 @@ export async function* executionLedgerRows(
     const row: LedgerRow = { index: index++ };
     for (const [column, position] of columns) if (fields[position]) row[column] = fields[position];
     if (filter.order && row.client_order_id !== filter.order) continue;
-    if (query && ![row.client_order_id, row.instrument_id, row.strategy_id, row.account_id, row.trade_id]
+    if (query && ![row.client_order_id, row.instrument_id, row.strategy_id, row.account_id, row.trade_id, row.event_type]
       .some(value => value?.toLowerCase().includes(query))) continue;
     yield row;
   }
