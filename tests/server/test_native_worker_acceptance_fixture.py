@@ -378,8 +378,7 @@ def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode, fa
     assert result["factor_mode"] == mode
     if family == "threshold-quantile":
         slots = result["strategy_output_slots"]["Threshold-1"]
-        assert slots["entry"] == slots["signal"]
-        assert slots["exit"] != slots["entry"]
+        assert len({slots["entry"], slots["exit"], slots["signal"]}) == 3
         assert result["rank_passes"] == 0
     assert result["warmup"]["performance_eligible"]
     assert result["orders"] > 0

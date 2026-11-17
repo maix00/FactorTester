@@ -155,13 +155,14 @@ def _append_signal_schedule_outputs(
         include_current=True, partial="drop",
     )
 
+    scheduled_slots = dict(slots)
     wrapped: dict[int, int] = {}
     for ref in dict.fromkeys(factor_refs):
         if ref not in slots:
             raise ValueError(f"signal schedule references an unknown factor output: {ref}")
         source_slot = slots[ref]
         if source_slot in wrapped:
-            slots[ref] = wrapped[source_slot]
+            scheduled_slots[ref] = wrapped[source_slot]
             continue
         child_node = spec["outputs"][source_slot]
         node = build_signal_node(
@@ -180,8 +181,8 @@ def _append_signal_schedule_outputs(
         spec.setdefault("keys", []).append(json.dumps(node, sort_keys=True))
         spec["outputs"].append(len(spec["nodes"]) - 1)
         wrapped[source_slot] = output_slot
-        slots[ref] = output_slot
-    return spec, slots
+        scheduled_slots[ref] = output_slot
+    return spec, scheduled_slots
 
 
 def _source_frequency(opened):

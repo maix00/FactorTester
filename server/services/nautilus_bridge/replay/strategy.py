@@ -24,6 +24,8 @@ from .input_identity import market_input_digest
 from . import family_policy
 from . import factor_planning
 
+_SCHEDULED_FACTOR_ROLES = frozenset({"signal", "ranking", "screen", "sizing"})
+
 def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execution_plan=None,
     max_total_bars=None,session_calendar=None,batch_minutes=20,trace_path=None,
     trace_max_bytes=None,
@@ -244,14 +246,15 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         source_freq=source_freq,
         factor_mode=factor_mode,
     )
+    scheduled_slots = slots
     if signal_schedule is not None:
         scheduled_refs = [
             ref
             for output_refs in consumer_output_refs.values()
             for role, ref in output_refs.items()
-            if role in {"signal", "ranking", "screen", "sizing"}
+            if role in _SCHEDULED_FACTOR_ROLES
         ]
-        spec, slots = factor_planning._append_signal_schedule_outputs(
+        spec, scheduled_slots = factor_planning._append_signal_schedule_outputs(
             spec, slots, scheduled_refs, signal_schedule, session_calendar,
             source_freq=source_freq,
         )
@@ -295,7 +298,8 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     for consumer,strategy in zip(consumers,strategies,strict=True):
         identity = str(strategy['strategy_id'])
         for role,ref in consumer_output_refs[identity].items():
-            requests.append((slots[ref],consumer['product_indices']))
+            role_slots = scheduled_slots if role in _SCHEDULED_FACTOR_ROLES else slots
+            requests.append((role_slots[ref], consumer["product_indices"]))
             requested_roles.append((identity,role))
     spec,scoped_slots=scope_plan_outputs(spec,requests,len(products))
     from ..warmup import bind_observed_source_clock, require_observed_clock_runtime
