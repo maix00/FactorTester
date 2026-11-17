@@ -173,7 +173,7 @@ class TestAuthoringService:
                 "outputs": output_capabilities(),
             })
         if path == "/api/product-library/data-source-categories":
-            from server.modules.research.category_routes import (
+            from server.services.product_catalog_categories import (
                 list_data_source_categories,
             )
             return TestAuthoringResponse({

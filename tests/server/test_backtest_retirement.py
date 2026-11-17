@@ -199,6 +199,7 @@ def test_research_objects_have_no_retired_execution_blueprint_routes() -> None:
     from server.modules.research import research_bp
 
     assert find_spec("server.modules.research.research_evidence_routes") is None
+    assert find_spec("server.modules.research.category_routes") is None
     app = Flask(__name__)
     app.register_blueprint(research_bp)
 
@@ -208,6 +209,7 @@ def test_research_objects_have_no_retired_execution_blueprint_routes() -> None:
         "/api/runs/<run_id>", "/api/run-specs/<run_spec_hash>",
         "/api/runs/<run_id>/clone-workspace", "/api/trial-plans/direct",
         "/api/trial-plans/direct/<trial_plan_hash>",
+        "/api/internal/product-library/data-source-categories",
     })
 
 

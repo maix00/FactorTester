@@ -1,18 +1,7 @@
-"""Data-source Category listing for the Category management tab.
-
-Exposes the Category groupings a data source has already defined (e.g.
-LocalCNFutures' 行业 / 日夜盘 / 行业×日夜盘), so the frontend Category list can
-seed itself with source="数据库" entries before the user adds 自定义 / 现场 ones.
-"""
+"""Project source-managed categories for the Manager product catalog."""
 from __future__ import annotations
 
 from typing import Any
-
-from flask import jsonify
-
-from server.services.http_auth import login_required
-
-from . import research_bp
 
 # 这些数据源 Category 应用到的产品路径（中国期货品种 + 合约）。
 _CN_FUTURES_PRODUCT_PATHS = ["CNFutures", "CNFuturesContract"]
@@ -59,11 +48,3 @@ def list_data_source_categories() -> list[dict[str, Any]]:
     except Exception:
         pass
     return out
-
-
-@research_bp.route(
-    "/api/internal/product-library/data-source-categories", methods=["GET"],
-)
-@login_required
-def api_data_source_categories():
-    return jsonify({"success": True, "categories": list_data_source_categories()})
