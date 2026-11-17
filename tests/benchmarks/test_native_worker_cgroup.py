@@ -152,7 +152,7 @@ def test_native_worker_receipts_only_compare_equivalent_frozen_runs():
     run = {"configuration": {"analyses": {"backtest": {"execution": {
         "nautilus_contract": {"settings": settings},
     }}}}}
-    result = {"source_inputs": [{"source_sha256": "same-data"}], "bars": 10}
+    result = {"source_inputs": [{"source_sha256": "same-data"}], "market_inputs_sha256": "market", "bars": 10}
     verification = SimpleNamespace(
         orders_sha256="orders", fills_sha256="fills", portfolio_equity={"sha256": "equity"},
     )
@@ -169,6 +169,14 @@ def test_native_worker_receipts_only_compare_equivalent_frozen_runs():
         verify_replay_comparison(reference, comparison, "incremental")
     with pytest.raises(AssertionError, match="orders_sha256"):
         verify_replay_comparison(reference, {**comparison, "orders_sha256": "changed"}, "precomputed")
+    with pytest.raises(AssertionError, match="market_inputs_sha256"):
+        verify_replay_comparison(reference, {**comparison, "market_inputs_sha256": "changed"}, "precomputed")
+    legacy_comparison = dict(reference["execution_comparison"])
+    legacy_comparison.pop("market_inputs_sha256")
+    verify_replay_comparison(
+        {**reference, "execution_comparison": legacy_comparison, "result": result},
+        comparison, "precomputed",
+    )
     settings["initial_capital_major"] = "2000"
     with pytest.raises(AssertionError, match="configuration_sha256"):
         verify_replay_comparison(reference, replay_comparison(run, result, verification), "precomputed")

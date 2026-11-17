@@ -239,6 +239,7 @@ def replay_comparison(run_spec, result, verification) -> dict:
     return {
         "configuration_sha256": canonical_hash(same_run),
         "source_inputs_sha256": canonical_hash(result["source_inputs"]),
+        "market_inputs_sha256": result["market_inputs_sha256"],
         "bars": result["bars"],
         "orders_sha256": verification.orders_sha256,
         "fills_sha256": verification.fills_sha256,
@@ -251,7 +252,10 @@ def verify_replay_comparison(reference: dict, comparison: dict, factor_mode: str
     assert reference.get("status") == "succeeded" and reference.get("factor_mode") == other_mode, (
         "comparison requires a successful receipt from the other factor mode"
     )
-    observed = reference.get("execution_comparison") or {}
+    observed = dict(reference.get("execution_comparison") or {})
+    # Early receipts already recorded the frozen Bar digest in the Job result.
+    if "market_inputs_sha256" not in observed:
+        observed["market_inputs_sha256"] = (reference.get("result") or {}).get("market_inputs_sha256")
     differences = [
         key for key, value in comparison.items()
         if value is None or observed.get(key) != value
