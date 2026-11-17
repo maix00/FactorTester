@@ -810,7 +810,9 @@ EXACT_PATH_TESTS = {
     "server/services/strategy_plans.py": (
         "tests/server/test_strategy_plans.py",
     ),
-    "server/services/strategy_source_inspection.py": (
+    "tools/strategy_contract/source_inspection.py": (
+        "tests/cli/test_strategy_actor.py",
+        "tests/server/test_run_input_inspection.py",
         "tests/server/test_strategy_library.py",
         "tests/server/test_strategy_plans.py",
     ),

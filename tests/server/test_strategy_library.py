@@ -9,15 +9,15 @@ from server.manager.services import test_authoring
 from server.services import configuration_strategies
 from server.services.strategy_bindings import compile_configuration_strategies
 from server.services.strategy_library import StrategyLibraryService
-from server.services.strategy_source_inspection import inspect_source
+from tools.strategy_contract.source_inspection import inspect_source
 from server.identity.keycloak_authorization import keycloak_resource_uri
 from server.identity.request_context import bind_verified_identity, identity_request
 
 
-SOURCE = """from tools.strategies.actor import Strategy
+SOURCE = """from nautilus_trader.trading import Strategy
 
 class Demo(Strategy):
-    def on_bar(self, ctx, bar):
+    def on_bar(self, bar):
         return None
 """
 
@@ -103,15 +103,34 @@ def test_library_requires_a_native_strategy_entrypoint(tmp_path: Path) -> None:
     assert strategy["current_revision"]["hooks"][0]["name"] == "on_bar"
 
 
+@pytest.mark.parametrize("import_line, base", [
+    ("from nautilus_trader.trading import Strategy as Native", "Native"),
+    ("from nautilus_trader import trading as nt", "nt.Strategy"),
+    ("import nautilus_trader.trading", "nautilus_trader.trading.Strategy"),
+])
+def test_source_inspection_resolves_native_import_aliases(import_line, base):
+    source = f"{import_line}\nclass Demo({base}):\n    def on_start(self): pass\n"
+    assert inspect_source(source, "Demo")["callbacks"] == ["on_start"]
+
+
+def test_source_inspection_rejects_the_retired_actor_and_callback_signature():
+    legacy = "from tools.strategies.actor import Strategy\nclass Demo(Strategy): pass\n"
+    with pytest.raises(ValueError, match="not a native Strategy"):
+        inspect_source(legacy, "Demo")
+    incompatible = SOURCE.replace("def on_bar(self, bar)", "def on_bar(self, ctx, bar)")
+    with pytest.raises(ValueError, match="callback arguments: on_bar"):
+        inspect_source(incompatible, "Demo")
+
+
 def test_source_inspection_includes_inherited_callbacks(tmp_path: Path) -> None:
-    source = """from tools.strategies.actor import Strategy
+    source = """from nautilus_trader.trading import Strategy
 
 class Base(Strategy):
-    def on_bar(self, ctx, bar):
+    def on_bar(self, bar):
         return None
 
 class Child(Base):
-    def on_order_filled(self, ctx, order):
+    def on_order_filled(self, order):
         return None
 """
     inspection = inspect_source(source, "Child")

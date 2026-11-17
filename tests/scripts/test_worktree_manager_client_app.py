@@ -267,9 +267,9 @@ def test_strategy_library_patch_uses_manager_application_route(tmp_path, monkeyp
                     "name": "Route strategy",
                     "entrypoint": "Demo",
                     "source_code": (
-                        "from tools.strategies.actor import Strategy\n"
+                        "from nautilus_trader.trading import Strategy\n"
                         "class Demo(Strategy):\n"
-                        "    def on_bar(self, ctx, bar):\n"
+                        "    def on_bar(self, bar):\n"
                         "        return None\n"
                     ),
                 }).encode(),

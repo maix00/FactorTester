@@ -7,12 +7,12 @@ import hashlib
 import re
 from typing import Any
 
-# These names match NautilusTrader's Strategy callback surface. Keeping the
-# inspection list local avoids importing (or coupling the strategy library to)
-# the retired Python backtest actor implementation during authoring reads.
+# The CLI and Manager can inspect source without importing the engine.
+# Runtime parity is checked against the vendored Strategy stub.
 STRATEGY_CALLBACKS = frozenset({
     "on_start", "on_stop", "on_resume", "on_reset", "on_dispose",
-    "on_degrade", "on_fault", "on_time_event", "on_data", "on_signal",
+    "on_degrade", "on_fault", "on_save", "on_load", "on_time_event", "on_data", "on_signal",
+    "on_queue_state", "on_socket_state",
     "on_instrument", "on_quote", "on_trade", "on_bar", "on_book_deltas",
     "on_book_depth", "on_book", "on_mark_price", "on_index_price",
     "on_funding_rate", "on_instrument_status", "on_instrument_close",
@@ -33,8 +33,13 @@ STRATEGY_CALLBACKS = frozenset({
 
 MAX_SOURCE_BYTES = 1024 * 1024
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-_STRATEGY_BASES = frozenset({
-    "Strategy",
+_NATIVE_STRATEGIES = frozenset({
+    "nautilus_trader.trading.Strategy",
+    "nautilus_trader.trading.strategy.Strategy",
+})
+_NO_EVENT_ARGUMENT = frozenset({
+    "on_start", "on_stop", "on_resume", "on_reset", "on_dispose",
+    "on_degrade", "on_fault", "on_save", "on_market_exit", "post_market_exit",
 })
 
 
@@ -60,8 +65,9 @@ def inspect_source(
     classes = {
         node.name: node for node in tree.body if isinstance(node, ast.ClassDef)
     }
+    imports = _imported_names(tree)
     candidates = [
-        name for name in classes if _inherits_strategy(name, classes, set())
+        name for name in classes if _inherits_strategy(name, classes, imports, set())
     ]
     requested = None if entrypoint is None or str(entrypoint).strip() == "" else (
         normalize_entrypoint(entrypoint)
@@ -81,13 +87,21 @@ def inspect_source(
             raise ValueError(
                 f"strategy entrypoint class not found: {name} (available: {available})"
             )
-        if not _inherits_strategy(name, classes, set()):
+        if name not in candidates:
             raise ValueError(f"strategy entrypoint is not a native Strategy: {name}")
 
     selected = classes[name]
+    declarations = _callback_declarations(name, classes, set())
+    invalid = [
+        callback for callback, item in declarations.items()
+        if callback in STRATEGY_CALLBACKS and not _accepts_native_arguments(callback, item)
+    ]
+    if invalid:
+        raise ValueError("incompatible Nautilus Strategy callback arguments: " + ", ".join(sorted(invalid)))
     return {
         "entrypoint": name,
-        "callbacks": sorted(_strategy_methods(name, classes, set())),
+        "callbacks": sorted(STRATEGY_CALLBACKS & declarations.keys()),
+        "unknown_callbacks": sorted(declarations.keys() - STRATEGY_CALLBACKS),
         "hooks": _hooks(selected, source),
         "effective_hooks": _effective_hooks(name, classes, source, set()),
         "source_sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
@@ -182,40 +196,91 @@ def _base_name(value: ast.expr) -> str:
     return ""
 
 
+def _imported_names(tree: ast.Module) -> dict[str, str]:
+    imports = {}
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                imports[alias.asname or root] = alias.name if alias.asname else root
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            for alias in node.names:
+                imports[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+    return imports
+
+
+def _qualified_name(value: ast.expr) -> str:
+    if isinstance(value, ast.Name):
+        return value.id
+    if isinstance(value, ast.Attribute):
+        prefix = _qualified_name(value.value)
+        return f"{prefix}.{value.attr}" if prefix else ""
+    return ""
+
+
 def _inherits_strategy(
     name: str,
     classes: dict[str, ast.ClassDef],
+    imports: dict[str, str],
     visiting: set[str],
 ) -> bool:
-    if name in visiting:
-        return False
-    node = classes.get(name)
-    if node is None:
+    if name in visiting or name not in classes:
         return False
     visiting = {*visiting, name}
-    for base in node.bases:
-        base_name = _base_name(base)
-        if base_name in _STRATEGY_BASES:
-            return True
-        if _inherits_strategy(base_name, classes, visiting):
-            return True
+    for base in classes[name].bases:
+        qualified = _qualified_name(base)
+        if qualified in classes:
+            if _inherits_strategy(qualified, classes, imports, visiting):
+                return True
+            continue
+        root, _, suffix = qualified.partition(".")
+        if root in imports:
+            imported = ".".join(part for part in (imports[root], suffix) if part)
+            if imported in _NATIVE_STRATEGIES:
+                return True
     return False
 
 
-def _strategy_methods(
+def _callback_declarations(
     name: str,
     classes: dict[str, ast.ClassDef],
     visiting: set[str],
-) -> set[str]:
+) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda]:
     if name in visiting or name not in classes:
-        return set()
+        return {}
     visiting = {*visiting, name}
     node = classes[name]
-    methods = {
-        item.name for item in node.body
-        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
-        and item.name in STRATEGY_CALLBACKS
-    }
+    callbacks = {}
+    for item in node.body:
+        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            callback, declaration = item.name, item
+        elif (isinstance(item, ast.Assign) and isinstance(item.value, ast.Lambda)
+                and len(item.targets) == 1 and isinstance(item.targets[0], ast.Name)):
+            callback, declaration = item.targets[0].id, item.value
+        else:
+            continue
+        if callback.startswith("on_") or callback == "post_market_exit":
+            callbacks[callback] = declaration
     for base in node.bases:
-        methods.update(_strategy_methods(_base_name(base), classes, visiting))
-    return methods
+        for callback, declaration in _callback_declarations(_qualified_name(base), classes, visiting).items():
+            callbacks.setdefault(callback, declaration)
+    return callbacks
+
+
+def _accepts_native_arguments(callback: str, declaration: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda) -> bool:
+    if isinstance(declaration, ast.AsyncFunctionDef):
+        return False
+    args = declaration.args
+    supplied = 0 if callback in _NO_EVENT_ARGUMENT else 1
+    is_static = isinstance(declaration, ast.FunctionDef) and any(
+        isinstance(decorator, ast.Name) and decorator.id == "staticmethod"
+        for decorator in declaration.decorator_list
+    )
+    if not is_static:
+        supplied += 1
+    positional = len(args.posonlyargs) + len(args.args)
+    return (
+        positional - len(args.defaults) <= supplied
+        and (args.vararg is not None or supplied <= positional)
+        and all(default is not None for default in args.kw_defaults)
+    )

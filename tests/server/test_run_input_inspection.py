@@ -26,11 +26,11 @@ def test_strategy_inspection_returns_callbacks_and_normalized_spec() -> None:
     client = _app().test_client()
     _login(client)
     source = "\n".join((
-        "from tools.strategies.actor import Strategy",
+        "from nautilus_trader.trading import Strategy",
         "class IntradayHook(Strategy):",
-        "    def on_bar(self, ctx, bar):",
+        "    def on_bar(self, bar):",
         "        return None",
-        "    def on_order_filled(self, ctx, order):",
+        "    def on_order_filled(self, order):",
         "        return None",
         "",
     ))
@@ -83,14 +83,14 @@ def test_strategy_inspection_rejects_source_without_strategy_subclass() -> None:
 def test_strategy_inspection_uses_inherited_callbacks() -> None:
     client = _app().test_client()
     _login(client)
-    source = """from tools.strategies.actor import Strategy
+    source = """from nautilus_trader.trading import Strategy
 
 class Base(Strategy):
-    def on_bar(self, ctx, bar):
+    def on_bar(self, bar):
         return None
 
 class Child(Base):
-    def on_order_filled(self, ctx, order):
+    def on_order_filled(self, order):
         return None
 """
     response = client.post(

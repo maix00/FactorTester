@@ -13,7 +13,7 @@ from server.modules.shared.factor_param_utils import (
     unique_frozen_factor_records,
 )
 from server.services.strategy_plans import normalize_strategy_plan
-from server.services.strategy_source_inspection import inspect_source
+from tools.strategy_contract.source_inspection import inspect_source
 from server.services.transient_strategy_sources import validate_entries
 
 

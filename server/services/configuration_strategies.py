@@ -6,7 +6,7 @@ from copy import deepcopy
 from typing import Any
 from uuid import uuid4
 
-from server.services.strategy_source_inspection import inspect_source, normalize_entrypoint
+from tools.strategy_contract.source_inspection import inspect_source, normalize_entrypoint
 from server.services.strategy_library import StrategyLibraryService
 
 

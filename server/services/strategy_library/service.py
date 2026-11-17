@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from server.services.strategy_source_inspection import inspect_source, normalize_entrypoint
+from tools.strategy_contract.source_inspection import inspect_source, normalize_entrypoint
 from server.services.factor_strategy_templates import normalize_factor_bindings
 
 from .model import normalize_text, normalize_visibility
