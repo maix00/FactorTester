@@ -6,6 +6,7 @@ import type { JobReference } from "../job-model.ts";
 import { TRDataTable } from "./data-table.tsx";
 import { ReplaySignalView } from "../job-results/replay-signal-view.tsx";
 import { hasReplaySignals } from "../job-results/replay-signals.ts";
+import { RESTING_PRICES_FILE } from "../job-results/replay-resting-prices.ts";
 import { ReplayMarketView } from "../job-results/replay-market-view.tsx";
 import { MARKET_BARS_MANIFEST } from "../job-results/replay-market.ts";
 import { ExecutionLedgerView } from "../job-results/execution-ledger-view.tsx";
@@ -25,6 +26,7 @@ type NativeReport = {
 const FILE_LABELS: Record<string, string> = {
   "orders.csv": "nautilusReport.orders", "fills.csv": "nautilusReport.fills",
   "order_events.csv": "nautilusReport.events",
+  "resting_prices.csv": "replayMarket.resting",
   "positions.csv": "nautilusReport.positions", "account.csv": "nautilusReport.account",
   "turnover.csv": "nautilusReport.turnover", "nautilus_receipt.json": "nautilusReport.receipt",
 };
@@ -115,7 +117,7 @@ export function NautilusJobResults({ job, result, files, download }: {
   const signals = hasReplaySignals(files);
   if (files.includes(MARKET_BARS_MANIFEST)) tabs.push({
     key: "market", label: t("replayMarket.title"), children: <ReplayMarketView job={job} files={files}
-      fills={executionFiles.fills} signals={signals} expectedHash={result && typeof result === "object" &&
+      fills={executionFiles.fills} resting={files.includes(RESTING_PRICES_FILE)} signals={signals} expectedHash={result && typeof result === "object" &&
         "market_inputs_sha256" in result && typeof result.market_inputs_sha256 === "string" ? result.market_inputs_sha256 : undefined} />,
   });
   if (signals) tabs.push({ key: "factor-series", label: t("replaySignals.title"), children: <ReplaySignalView job={job} /> });

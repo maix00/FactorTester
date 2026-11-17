@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, Button, Checkbox, Empty, Select, Space, Spin } from "antd";
+import { Alert, Button, Checkbox, Empty, Input, Select, Space, Spin } from "antd";
 import { useTranslation } from "react-i18next";
 import { MarketChart } from "../components/market-chart.tsx";
 import { jobURL, type JobReference } from "../job-model.ts";
 import type { PriceMarker, RangeBand } from "../charts/runtime.ts";
 import { LedgerPager, type LedgerPage } from "./ledger-pages.ts";
 import { loadReplayMarketSeries, openReplayBars, replayFillMarkers, type FrozenReplayBar, type ReplayMarketSeries } from "./replay-market.ts";
+import { replayRestingPrices, type OrderPriceProjection } from "./replay-resting-prices.ts";
 import { useReplaySignalOverlay } from "./replay-signal-view.tsx";
 import "./replay-market.css";
 
@@ -13,13 +14,14 @@ const EMPTY_BANDS: RangeBand[] = [];
 const noop = (): void => {};
 const FILE_PAGE_SIZE = 640;
 
-export function ReplayMarketView({ job, files, fills, signals, expectedHash }: {
-  job: JobReference; files: string[]; fills?: string; signals: boolean; expectedHash?: string;
+export function ReplayMarketView({ job, files, fills, resting, signals, expectedHash }: {
+  job: JobReference; files: string[]; fills?: string; resting: boolean; signals: boolean; expectedHash?: string;
 }): React.ReactElement {
   const { t } = useTranslation();
   const [series, setSeries] = useState<ReplayMarketSeries[] | null>(null);
   const [selected, setSelected] = useState("");
   const [showFills, setShowFills] = useState(false);
+  const [showResting, setShowResting] = useState(false);
   const [signalChoice, setSignalChoice] = useState<string>();
   const [error, setError] = useState("");
   const [epoch, setEpoch] = useState(0);
@@ -48,13 +50,14 @@ export function ReplayMarketView({ job, files, fills, signals, expectedHash }: {
         options={series.map(item => ({ value: item.artifact, label: item.instrument_id }))} />
       {source.length ? <span>{source.join(" · ")}</span> : null}
     </div>
-    <ReplayMarketChart key={JSON.stringify([jobKey, stream.artifact, expectedHash])} job={job} stream={stream} fills={fills} signals={signals} marketHash={expectedHash}
+    <ReplayMarketChart key={JSON.stringify([jobKey, stream.artifact, expectedHash])} job={job} stream={stream} fills={fills} resting={resting} showResting={showResting} setShowResting={setShowResting} signals={signals} marketHash={expectedHash}
       signalChoice={signalChoice} setSignalChoice={setSignalChoice} showFills={showFills} setShowFills={setShowFills} />
   </section>;
 }
 
-function ReplayMarketChart({ job, stream, fills, signals, marketHash, signalChoice, setSignalChoice, showFills, setShowFills }: {
+function ReplayMarketChart({ job, stream, fills, resting, showResting, setShowResting, signals, marketHash, signalChoice, setSignalChoice, showFills, setShowFills }: {
   job: JobReference; stream: ReplayMarketSeries; fills?: string; signals: boolean; marketHash?: string;
+  resting: boolean; showResting: boolean; setShowResting: (value: boolean) => void;
   signalChoice?: string; setSignalChoice: (value?: string) => void;
   showFills: boolean; setShowFills: (value: boolean) => void;
 }): React.ReactElement {
@@ -97,6 +100,21 @@ function ReplayMarketChart({ job, stream, fills, signals, marketHash, signalChoi
   }, [epoch]); // The parent key scopes the reader to a single frozen file.
 
   const bars = state?.rows;
+  const [priceQuery, setPriceQuery] = useState("");
+  const [priceResult, setPriceResult] = useState<{ key: string; value?: OrderPriceProjection; error?: string }>();
+  const priceKey = resting && showResting && bars?.length ?
+    JSON.stringify([jobURL(job), stream.instrument_id, bars[0].availableNs, bars[bars.length - 1].availableNs, priceQuery]) : "";
+  const prices = priceKey && priceResult?.key === priceKey ? priceResult : undefined;
+  useEffect(() => {
+    if (!priceKey || !bars?.length) return;
+    const controller = new AbortController();
+    void replayRestingPrices(job, stream.instrument_id, bars, priceQuery, controller.signal).then(value => {
+      if (!controller.signal.aborted) setPriceResult({ key: priceKey, value });
+    }).catch(reason => {
+      if (!controller.signal.aborted) setPriceResult({ key: priceKey, error: String(reason.message || reason) });
+    });
+    return () => controller.abort();
+  }, [priceKey, bars, priceQuery, stream.instrument_id, job.job_id, job.server_id, job.service_port, job.execution_node_id]);
   const overlay = useReplaySignalOverlay(job, signals, marketHash, stream.instrument_id, signalChoice, setSignalChoice, bars);
   useEffect(() => {
     setMarkers(undefined);
@@ -114,6 +132,7 @@ function ReplayMarketChart({ job, stream, fills, signals, marketHash, signalChoi
   return <>
     <div className="tr-replay-market-controls">
       {fills ? <Checkbox checked={showFills} onChange={event => setShowFills(event.target.checked)}>{t("replayMarket.showFills")}</Checkbox> : null}
+      {resting ? <Checkbox checked={showResting} onChange={event => setShowResting(event.target.checked)}>{t("replayMarket.resting")}</Checkbox> : null}
       {overlay.control}
       {state && (state.page > 1 || state.hasMore) ? <Space size={6}>
         <Button size="small" disabled={busy || !!error || !state || state.page <= 1}
@@ -123,9 +142,21 @@ function ReplayMarketChart({ job, stream, fills, signals, marketHash, signalChoi
           onClick={() => state && void read(state.page + 1)}>{t("pagination.next")}</Button>
       </Space> : null}
     </div>
+    {priceKey ? <div className="tr-replay-price-filter">
+      <Input.Search allowClear maxLength={160} aria-label={t("replayMarket.filterPrices")} placeholder={t("replayMarket.filterPrices")}
+        onSearch={value => setPriceQuery(value.trim())} />
+      {!prices ? <Spin size="small" /> : prices.error ? <Alert type="error" message={t("replayMarket.pricesFailed")} description={prices.error} /> :
+        prices.value && prices.value.matches > prices.value.lines.length ? <span role="status">
+          {t("replayMarket.priceLimit", { count: prices.value.matches, visible: prices.value.lines.length })}
+        </span> : prices.value?.matches === 0 ? <span role="status">{t("replayMarket.noPrices")}</span> :
+        prices.value ? <span className="tr-replay-price-legend">
+          {prices.value.lines.some(row => row.side === "BUY") ? <span className="tr-replay-buy">{t("replayMarket.priceBuy")}</span> : null}
+          {prices.value.lines.some(row => row.side === "SELL") ? <span className="tr-replay-sell">{t("replayMarket.priceSell")}</span> : null}
+        </span> : null}
+    </div> : null}
     {error || markerError ? <Alert type="error" showIcon message={t("replayMarket.loadFailed")} description={error || markerError}
       action={error ? <Button size="small" onClick={() => setEpoch(value => value + 1)}>{t("retry")}</Button> : undefined} /> : null}
-    {bars?.length ? <Spin spinning={busy}><MarketChart bars={bars} markers={showFills ? markers : undefined} signal={overlay.signal}
+    {bars?.length ? <Spin spinning={busy}><MarketChart bars={bars} markers={showFills ? markers : undefined} signal={overlay.signal} restingPrices={prices?.value?.lines}
       hasOI={false} zone="UTC" bands={EMPTY_BANDS} selectedBand="" onUnavailable={noop} /></Spin> : busy ? <Spin /> : null}
     {showFills && fills && bars?.length ? <div className="tr-replay-market-legend" role="status">
       {markerError ? null : markers === undefined ? <Spin size="small" /> : markers.length ? <>

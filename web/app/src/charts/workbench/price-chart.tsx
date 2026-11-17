@@ -1,3 +1,4 @@
+import { OrderPricePrimitive, type OrderPriceLine } from "./order-price-primitive";
 import {chartInteraction} from "./chart-interaction";
 import {useEffect, useRef, useState} from "react";
 import {createRoot, type Root} from "react-dom/client";
@@ -30,6 +31,7 @@ type ChartApi = {
     setVisibleLogicalRange: (range: ChartRange) => void;
     width: () => number;
     coordinateToTime: (x: number) => number | null;
+    timeToCoordinate: (timestamp: number) => number | null;
     coordinateToLogical: (x: number) => number | null;
     logicalToCoordinate: (logical: number) => number | null;
     subscribeVisibleTimeRangeChange: (fn: (range: ChartRange | null) => void) => void;
@@ -44,7 +46,7 @@ type SeriesApi = {
   setData: (rows: unknown[]) => void;
   applyOptions: (options: Record<string, unknown>) => void;
   priceToCoordinate: (price: number) => number | null;
-  attachPrimitive?: (primitive: WickPrimitive) => void;
+  attachPrimitive?: (primitive: WickPrimitive | OrderPricePrimitive) => void;
 };
 type LightweightChartsApi = {
   createChart: (target: HTMLElement, options: Record<string, unknown>) => ChartApi;
@@ -68,6 +70,7 @@ type Options = {
     setRangeBands: (ranges: RangeBand[]) => void;
     setMarkers: (markers: PriceMarker[]) => void;
     setSignal: (signal?: PriceSignal) => void;
+    setRestingPrices: (rows: OrderPriceLine[]) => void;
     selectRangeBand: (id: string) => boolean;
   }) => void;
 };
@@ -232,6 +235,25 @@ function MarketChart({bars, hasOpenInterest, timeZone, loadRange, onReady,
       if (!bars.length) chart.timeScale().fitContent();
     };
     let displayed = cached;
+    let prices: OrderPricePrimitive | undefined;
+    const setRestingPrices = (rows: OrderPriceLine[]) => {
+      if (!prices && rows.length) {
+        prices = new OrderPricePrimitive(
+          time => {
+            if (!displayed.length) return null;
+            const logical = logicalAtTime(displayed, time / 1000);
+            const lower = Math.floor(logical), upper = Math.ceil(logical);
+            const scale = chart.timeScale();
+            const left = scale.timeToCoordinate(toTime(displayed[lower]));
+            const right = scale.timeToCoordinate(toTime(displayed[upper]));
+            return left === null || right === null ? null : left + (logical - lower) * (right - left);
+          },
+          price => candle.priceToCoordinate(price),
+        );
+        candle.attachPrimitive?.(prices);
+      }
+      prices?.setRows(rows);
+    };
     const bandLayer = document.createElement("div");
     bandLayer.className = "ft-lightweight-range-bands";
     node.append(bandLayer);
@@ -512,6 +534,7 @@ function MarketChart({bars, hasOpenInterest, timeZone, loadRange, onReady,
       },
       setMarkers,
       setSignal,
+      setRestingPrices,
       setRangeBands(ranges) {
         rangeBands = ranges;
         bandLayer.replaceChildren();
@@ -599,6 +622,7 @@ type PriceChartHandle = (() => void) & {
   setRangeBands: (ranges: RangeBand[]) => void;
   setMarkers: (markers: PriceMarker[]) => void;
   setSignal: (signal?: PriceSignal) => void;
+  setRestingPrices: (rows: OrderPriceLine[]) => void;
   selectRangeBand: (id: string) => boolean;
 };
 
@@ -612,6 +636,7 @@ export function mountPriceChart(target: HTMLElement, options: Options): PriceCha
   let pendingBands: RangeBand[] | null = null;
   let pendingMarkers: PriceMarker[] | null = null;
   let pendingSignal: PriceSignal | undefined;
+  let pendingPrices: OrderPriceLine[] | undefined;
   let pendingBandID = "";
   root.render(<MarketChart {...options} onReady={ready => {
     controls = ready;
@@ -619,6 +644,7 @@ export function mountPriceChart(target: HTMLElement, options: Options): PriceCha
     if (pendingBands) { ready.setRangeBands(pendingBands); pendingBands = null; }
     if (pendingMarkers) { ready.setMarkers(pendingMarkers); pendingMarkers = null; }
     if (pendingSignal) { ready.setSignal(pendingSignal); pendingSignal = undefined; }
+    if (pendingPrices) { ready.setRestingPrices(pendingPrices); pendingPrices = undefined; }
     if (pendingBandID) { ready.selectRangeBand(pendingBandID); pendingBandID = ""; }
     if (pending) { ready.focusRange(...pending); pending = null; }
   }} />);
@@ -633,6 +659,7 @@ export function mountPriceChart(target: HTMLElement, options: Options): PriceCha
     pendingBands = null;
     pendingMarkers = null;
     pendingSignal = undefined;
+    pendingPrices = undefined;
     pendingBandID = "";
   }) as PriceChartHandle;
   dispose.focusRange = (minimum, maximum) => {
@@ -656,6 +683,10 @@ export function mountPriceChart(target: HTMLElement, options: Options): PriceCha
   dispose.setSignal = signal => {
     if (controls) controls.setSignal(signal);
     else pendingSignal = signal;
+  };
+  dispose.setRestingPrices = rows => {
+    if (controls) controls.setRestingPrices(rows);
+    else pendingPrices = rows;
   };
   dispose.selectRangeBand = id => {
     if (controls) return controls.selectRangeBand(id);

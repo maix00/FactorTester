@@ -8,3 +8,8 @@
 .tr-replay-sell { color: #d54255; }
 .tr-replay-signal-select { width: min(100%, 23rem); max-width: 100%; }
 .tr-replay-signal-pages { justify-self: end; }
+.tr-replay-price-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.tr-replay-price-filter .ant-input-search { width: min(100%, 23rem); }
+.tr-replay-price-filter [role="status"] { color: var(--muted); font-size: 13px; }
+.tr-replay-price-legend { display: inline-flex; gap: 14px; font-size: 13px; }
+.tr-replay-price-legend > span::before { content: ""; display: inline-block; width: 14px; border-top: 1px dashed; margin-inline-end: 5px; vertical-align: middle; }
