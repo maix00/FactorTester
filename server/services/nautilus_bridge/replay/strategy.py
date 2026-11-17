@@ -29,7 +29,6 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
     max_total_bars=None,session_calendar=None,batch_minutes=20,trace_path=None,
     trace_max_bytes=None,
     inspect_outputs=False,execution_inputs=None,execution_routes=(),factor_mode=None,
-    signal_schedule=None,
     term_curve_catalogs=(),adjustment_ratio_overrides=None,
     adjustment_input_metrics=None,query_memory_limit_bytes=None,input_transport="catalog",
     max_batch_bars=250_000,bypass_engine_logging=False,
@@ -45,11 +44,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
     if factor_mode is not None and str(factor_mode) != frozen_mode:
         raise ValueError("factor_mode differs from the frozen RunSpec")
     factor_mode = frozen_mode
-    frozen_schedule = execution_plan.signal_schedule
-    schedule_manifest = frozen_schedule.manifest() if frozen_schedule is not None else None
-    if signal_schedule is not None and signal_schedule != schedule_manifest:
-        raise ValueError("signal_schedule differs from the frozen RunSpec")
-    signal_schedule = schedule_manifest
+    signal_schedule = execution_plan.signal_schedule
     term_curve_catalogs = tuple(term_curve_catalogs)
     products=tuple(inputs)
     product_index=None

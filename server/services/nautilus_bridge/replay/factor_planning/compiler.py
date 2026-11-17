@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 
+from server.services.nautilus_bridge.config import FrozenSignalSchedule
 from tools.data.types.time_freq import DataFreq
 
 
@@ -82,20 +83,16 @@ def _compile_frozen_roots(
 
 
 def _append_signal_schedule_outputs(
-    spec, slots, factor_refs, schedule, calendar, *, source_freq,
+    spec, slots, factor_refs, schedule: FrozenSignalSchedule, calendar, *, source_freq,
 ):
     """Append Alpha-owned Signal nodes on the frozen trading-session clock."""
-    if hasattr(schedule, "manifest"):
-        schedule = schedule.manifest()
-    if not isinstance(schedule, dict):
-        raise TypeError("frozen signal schedule must be an object")
     sessions = tuple(getattr(calendar, "sessions", ()))
     if not sessions:
         raise ValueError("frozen signal schedule requires a source-backed session calendar")
     try:
         import pandas as pd
 
-        frequency = str(schedule.get("frequency"))
+        frequency = schedule.frequency
         parse_frequency = (
             frequency[:-1] + "D" if frequency.lower().endswith("d") else frequency
         )
@@ -104,27 +101,12 @@ def _append_signal_schedule_outputs(
         raise ValueError("frozen signal frequency must be a positive fixed duration") from error
     if interval <= 0:
         raise ValueError("frozen signal frequency must be a positive fixed duration")
-    basepoint = str(schedule.get("basepoint") or "last")
-    anchor = str(schedule.get("scope_anchor") or "end")
-    if basepoint not in {"last", "first"} or anchor not in {"start", "end"}:
-        raise ValueError("frozen signal schedule has an unsupported basepoint or anchor")
-    daily_basepoint = schedule.get("daily_basepoint") or None
     day_ns = int(pd.Timedelta(days=1).value)
     daily = interval % day_ns == 0
-    if daily_basepoint and not daily:
-        raise ValueError("daily_basepoint requires a whole-trading-day signal frequency")
-    end_session_skip = schedule.get("end_session_skip", False)
-    if not isinstance(end_session_skip, bool):
-        raise TypeError("frozen end_session_skip must be a boolean")
-    if daily and end_session_skip:
-        raise ValueError("end_session_skip does not apply to daily signal schedules")
-
-    end_session_gap_ns = schedule.get("end_session_gap_ns")
-    if end_session_skip:
-        if isinstance(end_session_gap_ns, bool) or not isinstance(end_session_gap_ns, int):
-            raise ValueError("end_session_skip requires a frozen positive gap")
-        if end_session_gap_ns <= 0:
-            raise ValueError("end_session_skip requires a frozen positive gap")
+    gap = None
+    if schedule.end_session_skip:
+        if daily or not schedule.end_session_gap_ns or schedule.end_session_gap_ns < 0:
+            raise ValueError("end_session_skip requires an intraday schedule with a positive gap")
         try:
             source_interval = int(pd.Timedelta(
                 getattr(source_freq, "value", source_freq),
@@ -138,9 +120,7 @@ def _append_signal_schedule_outputs(
                 "end_session_skip requires signal frequency to be an integer "
                 "multiple of the source Bar frequency",
             )
-        gap = pd.Timedelta(end_session_gap_ns, unit="ns")
-    else:
-        gap = None
+        gap = pd.Timedelta(schedule.end_session_gap_ns, unit="ns")
 
     from alpha.factor import ConstExpr, SignalAlign, scope_session, scope_trading_day
     from alpha.factor.compiler.plan_spec import build_signal_node
@@ -149,9 +129,9 @@ def _append_signal_schedule_outputs(
         scope_trading_day(sessions) if daily else scope_session(sessions)
     )
     expression = SignalAlign(
-        ConstExpr(0.0), parse_frequency, scope=scope, basepoint=basepoint,
-        scope_anchor=anchor, daily_basepoint=daily_basepoint,
-        end_session_skip=end_session_skip, end_session_gap=gap,
+        ConstExpr(0.0), parse_frequency, scope=scope, basepoint=schedule.basepoint,
+        scope_anchor=schedule.scope_anchor, daily_basepoint=schedule.daily_basepoint,
+        end_session_skip=schedule.end_session_skip, end_session_gap=gap,
         include_current=True, partial="drop",
     )
 
