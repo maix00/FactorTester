@@ -453,7 +453,7 @@ def _verify_report_artifacts(
 def _verify_full_report(directory: Path) -> tuple[dict[str, Path], dict[str, int]]:
     expected = {
         "tearsheet.html", "orders.csv", "fills.csv",
-        "positions.csv", "account.csv",
+        "positions.csv", "account.csv", "portfolio_equity.json",
     }
     paths = _verify_report_artifacts(directory, expected, include_turnover=True)
     row_counts = {}
@@ -707,6 +707,7 @@ def main() -> None:
                     report_outputs=frozenset({
                         "backtest_report", "backtest_orders", "backtest_fills",
                         "backtest_positions", "backtest_account", "backtest_turnover",
+                        "backtest_portfolio_equity",
                     }) if args.full_report else frozenset({"backtest_orders", "backtest_fills"}),
                     bypass_engine_logging=True,
                 )
@@ -714,7 +715,12 @@ def main() -> None:
                 report_peak_rss_bytes = _peak_rss_bytes()
                 total_replay_seconds += elapsed
                 if args.full_report:
+                    from tests.benchmarks.native_report_verification import summarize_portfolio_equity
+
                     report_paths, report_rows = _verify_full_report(report_dir)
+                    equity_path = report_paths["portfolio_equity.json"]
+                    with equity_path.open("rb") as stream:
+                        equity = summarize_portfolio_equity(stream)
                 else:
                     report_rows = None
                     report_paths = _verify_report_artifacts(report_dir, {"orders.csv", "fills.csv"})
@@ -811,6 +817,7 @@ def main() -> None:
                     "report_bytes": _dir_bytes(report_dir),
                     **({
                         "full_report_rows": report_rows,
+                        "portfolio_equity": equity,
                         "turnover": result["reports"].get("turnover"),
                     } if args.full_report else {}),
                     "process_peak_rss_after_precompute_bytes": (
@@ -849,7 +856,10 @@ def main() -> None:
                 trace_path.unlink()
             has_mode_parity = set(per_mode) == {"incremental", "precomputed"}
             if has_mode_parity:
-                for field in ("factor_trace_sha256", "orders_semantics", "fills_semantics"):
+                parity_fields = ["factor_trace_sha256", "orders_semantics", "fills_semantics"]
+                if args.full_report:
+                    parity_fields.append("portfolio_equity")
+                for field in parity_fields:
                     if per_mode["incremental"][field] != per_mode["precomputed"][field]:
                         raise AssertionError(
                             f"{strategy['strategy_id']} {field} differ across execution modes"
@@ -861,6 +871,7 @@ def main() -> None:
                     family, CrossSectionalGroup,
                 ) else "threshold",
                 "factor_trace_order_fill_parity": True if has_mode_parity else None,
+                "portfolio_equity_parity": True if has_mode_parity and args.full_report else None,
                 "execution_modes": per_mode,
             }
             if isinstance(family, CrossSectionalGroup):

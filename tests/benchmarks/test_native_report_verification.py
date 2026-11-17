@@ -76,3 +76,26 @@ def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
             [instrument, "SELL", "1", "101", "0", "2026-01-05T01:00:00Z"],
         ])
         assert seen == set(attachments.values())
+
+def test_native_equity_verifies_exact_drawdowns_across_missing_marks():
+    import io
+    import json
+
+    from tests.benchmarks.native_report_verification import summarize_portfolio_equity
+
+    curve = {
+        "label": "CFFEX-001", "currency": "CNY", "timestamps": ["a", "b", "c", "d"],
+        "values": [100, 120, None, 114], "drawdown": [0, 0, None, -0.05],
+        "max_drawdown": [0, 0, None, -0.05],
+    }
+    def stream():
+        return io.BytesIO(json.dumps({
+            "artifact_kind": "nautilus_portfolio_equity", "schema_version": 1, "series": [curve],
+        }).encode())
+
+    assert summarize_portfolio_equity(stream())["accounts"]["CFFEX-001"] == {
+        "currency": "CNY", "observations": 4, "priced": 3, "first": "a", "last": "d",
+    }
+    curve["max_drawdown"][3] = -0.01
+    with pytest.raises(ValueError, match="disagrees with the marked curve"):
+        summarize_portfolio_equity(stream())

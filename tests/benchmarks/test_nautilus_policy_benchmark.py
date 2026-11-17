@@ -61,6 +61,7 @@ def test_full_report_verifier_reads_compressed_ledgers_and_checks_receipt(tmp_pa
         "fills.csv": b"client_order_id\n1\n",
         "positions.csv": b"position_id\n1\n",
         "account.csv.gz": gzip.compress(b"currency\nCNY\nCNY\n"),
+        "portfolio_equity.json": b"{}",
     }
     receipt = {"artifacts": []}
     for name, body in files.items():

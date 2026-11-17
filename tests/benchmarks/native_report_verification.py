@@ -7,6 +7,7 @@ import csv
 import gzip
 import hashlib
 import io
+import math
 
 
 import orjson
@@ -20,6 +21,57 @@ READ_BYTES = 64 * 1024
 REPORT_FILES = frozenset({
     "tearsheet.html", "orders.csv", "fills.csv", "positions.csv", "account.csv",
 })
+
+
+def summarize_portfolio_equity(stream) -> dict:
+    """Validate native snapshot coverage and record an exact byte digest."""
+    limit = 32 * 1024**2
+    body = bytearray()
+    for chunk in iter(lambda: stream.read(READ_BYTES), b""):
+        if len(body) + len(chunk) > limit:
+            raise ValueError("portfolio equity exceeds the native report byte budget")
+        body.extend(chunk)
+    report = orjson.loads(body)
+    if report.get("artifact_kind") != "nautilus_portfolio_equity" or report.get("schema_version") != 1:
+        raise ValueError("unsupported native portfolio equity report")
+    accounts = {}
+    for curve in report["series"]:
+        label, currency = curve.get("label"), curve.get("currency")
+        if not label or label in accounts or not currency:
+            raise ValueError("portfolio equity requires distinct accounts with a reported currency")
+        timestamps, values, drawdowns, worst = (
+            curve[field] for field in ("timestamps", "values", "drawdown", "max_drawdown")
+        )
+        if not timestamps or len(set(timestamps)) != len(timestamps):
+            raise ValueError("portfolio equity timestamps are empty or duplicate")
+        marks = 0
+        peak = None
+        worst_drawdown = 0.0
+        for _, value, drawdown, max_drawdown in zip(timestamps, values, drawdowns, worst, strict=True):
+            if value is None:
+                if drawdown is not None or max_drawdown is not None:
+                    raise ValueError("unpriced equity observation contains a drawdown")
+                continue
+            if type(value) not in (int, float) or not math.isfinite(value):
+                raise ValueError("portfolio equity contains invalid marks")
+            peak = value if peak is None else max(peak, value)
+            if peak > 0:
+                expected = (value - peak) / peak
+                worst_drawdown = min(worst_drawdown, expected)
+                if drawdown != expected or max_drawdown != worst_drawdown:
+                    raise ValueError("portfolio equity drawdown disagrees with the marked curve")
+            elif drawdown is not None or max_drawdown is not None:
+                raise ValueError("portfolio equity drawdown requires a positive peak")
+            marks += 1
+        if not marks:
+            raise ValueError("portfolio equity account has no usable marks")
+        accounts[label] = {
+            "currency": currency, "observations": len(timestamps), "priced": marks,
+            "first": timestamps[0], "last": timestamps[-1],
+        }
+    if not accounts:
+        raise ValueError("portfolio equity report has no usable accounts")
+    return {"sha256": hashlib.sha256(body).hexdigest(), "accounts": accounts}
 
 
 @dataclass(frozen=True)
