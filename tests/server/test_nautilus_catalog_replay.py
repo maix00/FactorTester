@@ -10,6 +10,7 @@ import pytest
 
 from server.services.nautilus_bridge.replay.catalog_replay import (
     ReplayInput,
+    preflight_catalogs,
     run_small_catalog_replay,
 )
 from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
@@ -355,6 +356,24 @@ def test_frozen_ref_without_resolved_expression_is_not_misrepresented(tmp_path):
         run_small_catalog_replay(
             (ReplayInput(tmp_path / "missing", "CFFEX|F|T|2403"),),
             tmp_path / "out", frozen_factor_ref="factor:v2:example")
+
+
+@pytest.mark.parametrize(("invalid_fields", "error"), [
+    ({"selected_count": True}, "frozen row count"),
+    ({"selected_count": 2.75}, "frozen row count"),
+    ({"selected_count": "2"}, "frozen row count"),
+    ({"first_available_ns": 50, "last_available_ns": 40}, "invalid replay range"),
+    ({"last_available_ns": 50.5}, "invalid replay range"),
+    ({"selected_count": 4}, "explicit replay bar cap"),
+])
+def test_preflight_checks_each_receipt_before_aggregating(invalid_fields, error):
+    receipt = {"selected_count": 2, "first_available_ns": 10, "last_available_ns": 100}
+    opened = [
+        (None, None, receipt, None),
+        (None, None, {**receipt, **invalid_fields}, None),
+    ]
+    with pytest.raises(ValueError, match=error):
+        preflight_catalogs(iter(opened), max_input_bars=5)
 
 
 def test_native_catalog_batch_binding_matches_frozen_range_and_can_close_early(tmp_path):

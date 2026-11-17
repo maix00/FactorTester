@@ -174,19 +174,23 @@ def preflight_catalogs(opened, *, max_input_bars: int) -> tuple[int, int, int]:
     """
     if isinstance(max_input_bars, bool) or not isinstance(max_input_bars, int) or max_input_bars <= 0:
         raise ValueError("replay bar cap must be a positive integer")
-    rows = tuple(opened)
-    if not rows:
+    first = last = None
+    total = 0
+    for _folder, _catalog, receipt, _instrument in opened:
+        count = receipt.get("selected_count")
+        if type(count) is not int or count <= 0:
+            raise ValueError("catalog receipt needs a positive frozen row count")
+        start = receipt.get("first_available_ns")
+        end = receipt.get("last_available_ns")
+        if type(start) is not int or type(end) is not int or not 0 <= start <= end:
+            raise ValueError("catalog receipt has an invalid replay range")
+        total += count
+        if total > max_input_bars:
+            raise ValueError("catalog receipts exceed the explicit replay bar cap")
+        first = start if first is None else min(first, start)
+        last = end if last is None else max(last, end)
+    if first is None:
         raise ValueError("replay needs at least one catalog")
-    counts = [int(row[2]["selected_count"]) for row in rows]
-    if any(count <= 0 for count in counts):
-        raise ValueError("catalog receipt needs a positive frozen row count")
-    total = sum(counts)
-    if total > max_input_bars:
-        raise ValueError("catalog receipts exceed the explicit replay bar cap")
-    first = min(int(row[2]["first_available_ns"]) for row in rows)
-    last = max(int(row[2]["last_available_ns"]) for row in rows)
-    if first < 0 or last < first:
-        raise ValueError("catalog receipt has an invalid replay range")
     return first, last, total
 
 
