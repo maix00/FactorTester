@@ -8,6 +8,7 @@ the original research Jobs.
 
 from __future__ import annotations
 
+from collections import Counter
 import csv
 import json
 from pathlib import Path
@@ -59,6 +60,29 @@ def _timestamp_ns(value: str) -> int:
         + delta.seconds * 1_000_000_000
         + delta.microseconds * 1_000
     )
+
+
+def _verify_order_events(path: Path, fills: list[dict]) -> int:
+    fields = ("client_order_id", "instrument_id", "last_qty", "last_px", "trade_id")
+    expected = Counter(
+        (*[row[key] for key in fields], _timestamp_ns(row["ts_event"])) for row in fills
+    )
+    observed = Counter()
+    sequence: dict[str, int] = {}
+    count = 0
+    with path.open(newline="", encoding="utf-8") as stream:
+        for row in csv.DictReader(stream):
+            order_id = row["client_order_id"]
+            ordinal = int(row["sequence"])
+            if ordinal != sequence.get(order_id, -1) + 1:
+                raise AssertionError(f"native order event sequence is incomplete for {order_id}")
+            sequence[order_id] = ordinal
+            count += 1
+            if row["type"] == "OrderFilled":
+                observed[(*[row[key] for key in fields], int(row["ts_event"]))] += 1
+    if expected != observed:
+        raise AssertionError("native OrderFilled events differ from the fill ledger")
+    return count
 
 
 def _bundle():
@@ -164,13 +188,14 @@ def _run_case(bundle, case: dict) -> dict:
                 start_utc=case["start_utc"],
                 end_utc=case["end_utc"],
             ),
-            report_outputs=frozenset({"backtest_fills"}),
+            report_outputs=frozenset({"backtest_fills", "backtest_order_events"}),
         )
         replay_seconds = time.perf_counter() - replay_started
         with (root / "reports" / "fills.csv").open(
             newline="", encoding="utf-8",
         ) as stream:
             fills = list(csv.DictReader(stream))
+        event_count = _verify_order_events(root / "reports" / "order_events.csv", fills)
         fill_rows = [
             {
                 "instrument_id": str(row["instrument_id"]),
@@ -232,6 +257,7 @@ def _run_case(bundle, case: dict) -> dict:
             "physical_contracts": len(typed.refs),
             "replay_bars": result["bars"],
             "native_orders": result["orders"],
+            "native_order_events": event_count,
             "factor_actors": result["factor_actors"],
             "python_factor_bar_callbacks": result["python_factor_bar_callbacks"],
             "factor_mode": result["factor_mode"],
