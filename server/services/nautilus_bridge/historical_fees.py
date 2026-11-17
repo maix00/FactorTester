@@ -6,6 +6,7 @@ import hashlib
 import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -26,7 +27,7 @@ FEE_FIELDS = (
 )
 
 
-def _event_ns(value: str | pd.Timestamp, timezone: str) -> int:
+def _event_ns(value: str | datetime | pd.Timestamp, timezone: str) -> int:
     at = pd.Timestamp(value)
     if pd.isna(at):
         raise ValueError("fee rule has no effective timestamp")
@@ -192,20 +193,33 @@ def freeze_fee_schedule_from_history(
     closed in ``freeze_fee_schedule`` until a session boundary is supplied.
     """
     fields = ("VolumeMultiple", *FEE_FIELDS)
-    boundaries = tuple(
-        _event_ns(value, source.timezone)
-        for value in provider.effective_timestamps(instrument, fields)
-    )
+    all_boundaries = getattr(provider, "effective_rule_boundaries", None)
+    if all_boundaries is None:
+        exact_times = provider.effective_timestamps(instrument, fields)
+        trading_days = None
+    else:
+        exact_times, trading_days = all_boundaries(instrument, fields)
+    boundaries = tuple(_event_ns(value, source.timezone) for value in exact_times)
 
     def sparse_events():
         previous_ns = None
         previous_day = None
         last_yielded_ns = None
         boundary_index = 0
+        day_index = 0
         for event in events:
-            current_ns = _event_ns(str(event.timestamp), source.timezone)
+            current_ns = _event_ns(event.timestamp, source.timezone)
             if previous_ns is not None and current_ns <= previous_ns:
                 raise ValueError("market events must be strictly time ordered")
+            day_boundary = event.trading_day != previous_day
+            if trading_days is not None:
+                if previous_day is not None and event.trading_day < previous_day:
+                    raise ValueError("physical fee trading days must be ordered")
+                next_index = day_index
+                while next_index < len(trading_days) and trading_days[next_index] <= event.trading_day:
+                    next_index += 1
+                day_boundary = next_index != day_index
+                day_index = next_index
             exact_boundary = False
             while boundary_index < len(boundaries) and boundaries[boundary_index] <= current_ns:
                 boundary_ns = boundaries[boundary_index]
@@ -218,8 +232,7 @@ def freeze_fee_schedule_from_history(
                 boundary = pd.Timestamp(boundary_ns, tz="UTC").tz_convert(source.timezone)
                 yield TradingFieldEvent(boundary, event.trading_day)
                 last_yielded_ns = boundary_ns
-            if (previous_ns is None or event.trading_day != previous_day
-                    or exact_boundary):
+            if previous_ns is None or day_boundary or exact_boundary:
                 yield event
                 last_yielded_ns = current_ns
             previous_ns, previous_day = current_ns, event.trading_day

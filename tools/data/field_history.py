@@ -321,6 +321,9 @@ class FieldHistoryProvider:
         Its day-only boundaries are unknown, so consumers must sample each day.
         """
         identity = _resolve_field_instrument_identity(instrument, instrument_type=instrument_type)
+        # A string names a fixed physical contract. Object adapters can
+        # resolve a day-dependent contract even when their name parses as one.
+        contract_code = identity.contract_code if isinstance(instrument, str) else None
         timestamps: set[pd.Timestamp] = set()
         days: set[date] = set()
         for name in fields:
@@ -331,13 +334,13 @@ class FieldHistoryProvider:
             except MissingHistoricalField:
                 # Point lookups validate that a required field has an eligible value.
                 continue
-            if identity.contract_code:
-                subset = _filter_contract_scope(subset, identity.contract_code)
+            if contract_code:
+                subset = _filter_contract_scope(subset, contract_code)
             exact = _series(subset, "effective_timestamp")
             timestamps.update(exact.dropna())
-            if identity.contract_code:
+            if contract_code:
                 days.update(_series(subset[exact.isna()], "effective_trading_day").dt.date)
-        return tuple(sorted(timestamps)), tuple(sorted(days)) if identity.contract_code else None
+        return tuple(sorted(timestamps)), tuple(sorted(days)) if contract_code else None
 
     def resolve_by_trading_day(
         self,

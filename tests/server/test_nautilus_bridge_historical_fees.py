@@ -260,6 +260,36 @@ def test_sparse_fee_freeze_queries_boundaries_not_every_minute(monkeypatch):
     assert lookups == 3 * (1 + len(FEE_FIELDS))
 
 
+def test_physical_fee_freeze_skips_days_with_invariant_rules(monkeypatch):
+    provider = _provider()
+    resolve = provider.resolve_at
+    lookups = []
+
+    def counted(*args, **kwargs):
+        lookups.append(args[2])
+        return resolve(*args, **kwargs)
+
+    monkeypatch.setattr(provider, "resolve_at", counted)
+    events = [
+        TradingFieldEvent(day + pd.Timedelta(hours=9), day.date())
+        for day in pd.date_range("2025-01-02", periods=250)
+    ]
+
+    class TimestampOnly:
+        effective_timestamps = provider.effective_timestamps
+        resolve_at = resolve
+
+    schedule = freeze_fee_schedule_from_history(
+        source=SOURCE, instrument="AU2506.SHFE", events=events, provider=provider,
+    )
+    baseline = freeze_fee_schedule_from_history(
+        source=SOURCE, instrument="AU2506.SHFE", events=events, provider=TimestampOnly(),
+    )
+    assert schedule == baseline
+    assert len(schedule) == 2
+    assert len(lookups) == 3 * (1 + len(FEE_FIELDS))
+
+
 def test_fee_freeze_requires_only_multiplier_and_commission_history():
     events = [_event(20, 59, date(2025, 1, 2)), _event(21, 1, date(2025, 1, 3))]
     schedule = freeze_fee_schedule_from_history(
@@ -274,7 +304,8 @@ def test_fee_freeze_requires_only_multiplier_and_commission_history():
         )
 
 
-def test_sparse_fee_freeze_rejects_day_only_change_without_session_boundary():
+@pytest.mark.parametrize("instrument", ["AU.SHFE", "AU2506.SHFE"])
+def test_sparse_fee_freeze_rejects_day_only_change_without_session_boundary(instrument):
     frame = _provider().frame
     rows = frame.drop(columns=[name for name in frame if name.startswith("_")]).to_dict("records")
     rows.append({
@@ -290,7 +321,7 @@ def test_sparse_fee_freeze_rejects_day_only_change_without_session_boundary():
     )
     with pytest.raises(ValueError, match="outside an exact replay boundary"):
         freeze_fee_schedule_from_history(
-            source=SOURCE, instrument="AU.SHFE", events=events,
+            source=SOURCE, instrument=instrument, events=events,
             provider=FieldHistoryProvider.from_records(rows),
         )
 
