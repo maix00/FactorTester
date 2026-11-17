@@ -8,6 +8,7 @@ import uuid
 from flask import jsonify, request, session
 
 from server.jobs.artifacts import artifact_root
+from server.jobs.report_outputs import OUTPUT_DEFINITIONS
 from server.jobs.states import JobStatus
 from server.jobs.supplemental import SupplementalRequest, request_supplemental
 from server.modules.research import research_bp
@@ -72,6 +73,15 @@ def _recoverable(job) -> bool:
 def _summary(job) -> dict:
     value = job.summary()
     payload = _supplemental_payload(job)
+    requested = list(payload.get("output_requests") or ())
+    outputs = []
+    for name in requested:
+        if isinstance(name, str):
+            definition = OUTPUT_DEFINITIONS.get(name, {})
+            outputs.append({
+                "name": name, "label": definition.get("label") or name,
+                "label_en": definition.get("label_en") or name,
+            })
     value.update({
         "job_role": job.job_role,
         "parent_job_id": job.parent_job_id,
@@ -92,7 +102,8 @@ def _summary(job) -> dict:
             "product_path_selection_id": str(
                 payload.get("product_path_selection_id") or ""
             ),
-            "output_requests": list(payload.get("output_requests") or ()),
+            "output_requests": requested,
+            "outputs": outputs,
         },
     })
     return value

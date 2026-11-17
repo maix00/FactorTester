@@ -945,6 +945,8 @@ html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Pin
 .tr-mobile-settings-index .tr-mobile-open-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 
+.tr-job-output-tools { margin-bottom: 16px; }
+.tr-supplemental-job-link { max-inline-size: min(32rem, 48vw); overflow-wrap: anywhere; }
 .tr-job-output-actions { margin-bottom: 12px; }
 .tr-job-output-actions [role="status"] { color: var(--muted); }
 .tr-job-output-choices.ant-checkbox-group { display: grid; border: 1px solid var(--line); border-radius: 10px; margin: 12px 0 4px; }

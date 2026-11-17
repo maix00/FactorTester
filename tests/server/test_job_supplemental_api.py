@@ -130,6 +130,9 @@ def test_supplemental_routes_create_single_flight_and_page(client):
     payload = listed.get_json()
     assert payload["total"] == 1
     assert payload["jobs"][0]["supplemental_kind"] == "report_output_generation"
+    assert payload["jobs"][0]["target"]["outputs"] == [
+        {"name": "ic_series", "label": "IC 序列", "label_en": "IC time series"},
+    ]
 
 
 def test_queued_report_payload_validates_before_reading_legacy_backtest_source():

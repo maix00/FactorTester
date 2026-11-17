@@ -124,9 +124,9 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
   const outputNames = retained.outputs.map(item => String(item.name));
   const htmlOptions = retained.outputs.filter(item => /\.html?$/i.test(item.name || ""))
     .map(item => ({ label: item.name, value: item.name }));
-  const canGenerateOutputs = !readOnly && !!session?.username && !session.visitor_login &&
-    detail.status === "succeeded" && ["ic", "ic_test"].includes(detail.kind) &&
-    detail.job_role !== "supplemental" && !detail.local_run &&
+  const canViewSupplementals = !readOnly && !!session?.username && !session.visitor_login &&
+    terminalStatus(detail.status) && detail.job_role !== "supplemental" && !detail.local_run;
+  const canGenerateOutputs = detail.status === "succeeded" && ["ic", "ic_test"].includes(detail.kind) &&
     (retained.outputs.some(item => item.name === "result") || Boolean(detail.result_summary));
 
   const artifactTable = (rows: Record<string, any>[]): React.ReactElement => <TRDataTable rows={rows} rowKey="name" columns={[
@@ -161,7 +161,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
       { key: "configuration", label: t("jobs.configuration"), children: <FrozenRunSpec hash={detail.run_spec_hash} serverID={job.server_id} /> },
       { key: "inputs", label: t("jobs.inputs"), children: artifactTable(retained.inputs) },
       { key: "outputs", label: t("jobs.output"), children: <>
-        {canGenerateOutputs ? <JobOutputRequest key={jobURL(job)} job={job} /> : null}
+        {canViewSupplementals ? <JobOutputRequest key={jobURL(job)} job={job} canGenerate={canGenerateOutputs} /> : null}
         {artifactTable(retained.outputs)}
         {htmlOptions.length ? <Select aria-label={t("jobs.preview")} placeholder={t("jobs.preview")} style={{ width: "100%", marginTop: 16 }}
           value={artifactName || undefined} options={htmlOptions} onChange={setArtifactName} /> : null}
