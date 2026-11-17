@@ -1,7 +1,7 @@
 import type { JSONObject } from "./draft.ts";
 import { parseDraft, readPath, writePath } from "./draft.ts";
 
-export interface StrategyField { key: string; label: string; type: string; required?: boolean; required_when?: Record<string, unknown>; visible_when?: Record<string, unknown>; default?: unknown; minimum?: number; maximum?: number; maximum_from?: string; values?: string[] }
+export interface StrategyField { key: string; label: string; type: string; required?: boolean; required_when?: Record<string, unknown>; visible_when?: Record<string, unknown>; default?: unknown; minimum?: number; maximum?: number; exclusiveMaximum?: number; maximum_from?: string; values?: string[] }
 export interface StrategyChoice {
   strategy_ref: string; name: string; library_scope?: string; template_ref?: string; revision_ref?: string;
   current_revision_ref?: string; current_revision?: { revision_ref: string; source_sha256?: string; requirements?: JSONObject };
@@ -35,6 +35,7 @@ export function strategySchema(choice: StrategyChoice, values: JSONObject): JSON
       if (field.values) schema.enum = field.values;
       if (field.minimum !== undefined) schema.minimum = field.minimum;
       if (field.maximum !== undefined) schema.maximum = field.maximum;
+      if (field.exclusiveMaximum !== undefined) schema.exclusiveMaximum = field.exclusiveMaximum;
       if (field.maximum_from && typeof values[field.maximum_from] === "number") schema.maximum = values[field.maximum_from];
       return [field.key, schema];
     })), additionalProperties: false };

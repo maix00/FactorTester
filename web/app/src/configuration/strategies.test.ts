@@ -38,6 +38,19 @@ test("strategy metadata supplies defaults, required roles and dependent bounds",
   assert.equal((schema.properties as any).group_index.maximum, 8);
 });
 
+test("margin target authoring uses the exclusive bound from the strategy schema", () => {
+  const marginChoice: StrategyChoice = { ...choice, configuration_schema: { fields: [
+    { key: "margin_target_ratio", label: "Initial margin target", type: "number",
+      default: 0, minimum: 0, exclusiveMaximum: 1 },
+  ] } };
+  assert.deepEqual(strategyDefaults(marginChoice), { margin_target_ratio: 0 });
+  assert.deepEqual((strategySchema(marginChoice, {}) as any).properties.margin_target_ratio, {
+    title: "Initial margin target", type: "number", minimum: 0, exclusiveMaximum: 1,
+  });
+  assert.deepEqual(templateInputs(marginChoice, { margin_target_ratio: 0.02 }).parameters,
+    { margin_target_ratio: 0.02 });
+});
+
 test("template strategy fields preserve the server-owned lot rounding policy", () => {
   const roundingChoice: StrategyChoice = { ...choice, configuration_schema: { fields: [
     { key: "signal", label: "Signal", type: "factor_ref", required: true },
