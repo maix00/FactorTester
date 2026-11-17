@@ -34,3 +34,22 @@ def test_unknown_deviation_family_is_rejected(tmp_path):
   c.execute('create table factor_family_sources(factor_id,source_code)')
  with pytest.raises(ValueError,match='unsupported duration'):
   module.freeze(database,'20d',deviation_family='invented')
+
+
+def test_job_source_overrides_require_exact_frozen_bytes(tmp_path):
+    from hashlib import sha256
+
+    source = b"definition\n"
+    path = tmp_path / "TsHistCmp.py"
+    path.write_bytes(source)
+    job = {
+        "job_spec": {"factors": [{"identity": {"family_alias": "TsHistCmp"}}]},
+        "factor_source_policy": {"files": [{
+            "factor_id": "TsHistCmp", "source_bytes": len(source),
+            "source_sha256": sha256(source).hexdigest(),
+        }]},
+    }
+    assert module.verified_job_sources(job, tmp_path) == {"TsHistCmp": source.decode()}
+    path.write_bytes(b"Definition\n")
+    with pytest.raises(ValueError, match="source bytes do not match"):
+        module.verified_job_sources(job, tmp_path)
