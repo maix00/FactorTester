@@ -61,3 +61,30 @@ def test_settlement_policy_uses_only_matching_pins_for_physical_instruments():
         resolve_settlement_instruments(plan, routes, rows, pins)
     ineligible = resolve_settlement_instruments(plan, routes, [], {"T2403.CFFEX": None})
     assert ineligible.enabled_ids == ()
+
+
+
+@pytest.mark.parametrize("pin", [
+    {"contract_uid": "CFFEX|F|T|2403"},
+    {"contract_uid": "", "source_sha256": "a" * 64,
+     "settlement_records_sha256": "b" * 64, "trading_days": ["2024-01-02"]},
+    {"contract_uid": "CFFEX|F|T|2403", "source_sha256": "a" * 64,
+     "settlement_records_sha256": "b" * 64, "trading_days": ["2024-01-03", "2024-01-02"]},
+])
+def test_malformed_frozen_settlement_pin_is_rejected_before_catalog_staging(tmp_path, monkeypatch, pin):
+    from server.services.nautilus_bridge.replay.run_spec import run_strategy_family_run_spec
+
+    monkeypatch.setattr(
+        "server.services.nautilus_bridge.runtime_status.nautilus_runtime_status",
+        lambda: {"compatible": True},
+    )
+    job_spec = {"run_spec": {"configuration": {"analyses": {"backtest": {
+        "execution": {"nautilus_contract": {"settings": {}}},
+    }}}}}
+    with pytest.raises(ValueError, match="settlement"):
+        run_strategy_family_run_spec(
+            job_spec=job_spec, plan={"settlement_inputs": {"T2403.CFFEX": pin}},
+            output_dir=tmp_path / "out",
+            catalog_stager=lambda **_: pytest.fail("invalid pin must fail before source reads"),
+        )
+    assert not list(tmp_path.iterdir())

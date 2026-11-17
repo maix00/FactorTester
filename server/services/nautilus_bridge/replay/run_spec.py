@@ -73,9 +73,10 @@ def _run_strategy_family_run_spec(
         NATIVE_BAR_REPLAY_CAPABILITIES,
         compile_frozen_execution_plan,
     )
+    from .settlement import validate_settlement_pins
+
     settlement_pins = plan.get("settlement_inputs")
-    if settlement_pins is not None and not isinstance(settlement_pins, dict):
-        raise ValueError("frozen settlement inputs must map physical instrument identities")
+    validate_settlement_pins(settlement_pins)
     capabilities = NATIVE_BAR_REPLAY_CAPABILITIES
     if settlement_pins is not None:
         capabilities = capabilities | {"daily_settlement"}
@@ -96,6 +97,9 @@ def _run_strategy_family_run_spec(
         settings, feed_kind='bar',
         adapter_capabilities=capabilities,
     )
+
+    if settlement_pins is not None and not execution_plan.instrument_execution_policy.requires_daily_settlement_adapter:
+        raise ValueError("settlement inputs were supplied for a disabled policy")
 
     from .margin_schedule import parse_margin_schedules
 

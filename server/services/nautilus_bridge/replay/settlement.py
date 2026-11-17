@@ -24,6 +24,35 @@ class SettlementReplay:
     enabled_ids: tuple[str, ...]
 
 
+def validate_settlement_pins(pins: Mapping[str, dict[str, Any] | None] | None) -> None:
+    """Check the frozen input manifest before resolving or reading data sources."""
+    if pins is None:
+        return
+    if not isinstance(pins, Mapping):
+        raise UnsupportedExecutionConfig(_FIELD, "frozen settlement inputs must map physical instrument identities")
+    for instrument_id, pin in pins.items():
+        if not isinstance(instrument_id, str) or not instrument_id.strip():
+            raise UnsupportedExecutionConfig(_FIELD, "invalid frozen settlement instrument identity")
+        if pin is None:
+            continue
+        if (not isinstance(pin, Mapping) or set(pin) != {
+            "contract_uid", "source_sha256", "trading_days", "settlement_records_sha256",
+        } or not isinstance(pin["contract_uid"], str) or not pin["contract_uid"].strip()):
+            raise UnsupportedExecutionConfig(_FIELD, f"invalid settlement pin for {instrument_id}")
+        for key in ("source_sha256", "settlement_records_sha256"):
+            value = pin[key]
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                raise UnsupportedExecutionConfig(_FIELD, f"invalid frozen settlement hash for {instrument_id}")
+        days = pin["trading_days"]
+        try:
+            if not isinstance(days, list) or not days or sorted(set(days)) != days:
+                raise ValueError
+            if any(date.fromisoformat(day).isoformat() != day for day in days):
+                raise ValueError
+        except (TypeError, ValueError) as exc:
+            raise UnsupportedExecutionConfig(_FIELD, f"invalid frozen settlement dates for {instrument_id}") from exc
+
+
 def resolve_settlement_instruments(
     plan: FrozenExecutionPlan,
     instruments_by_strategy: Mapping[str, Sequence[Any]],
@@ -35,6 +64,7 @@ def resolve_settlement_instruments(
     A null pin is explicit ineligibility under the frozen exchange rules. A
     missing pin means planning did not supply exchange-rule evidence.
     """
+    validate_settlement_pins(pins)
     policy = plan.instrument_execution_policy
     if not policy.requires_daily_settlement_adapter:
         if pins is not None:
@@ -76,23 +106,6 @@ def resolve_settlement_instruments(
         if not enabled:
             continue
         pin = pins[instrument_id]
-        if not isinstance(pin, Mapping) or set(pin) != {
-            "contract_uid", "source_sha256", "trading_days", "settlement_records_sha256",
-        }:
-            raise UnsupportedExecutionConfig(_FIELD, f"invalid settlement pin for {instrument_id}")
-        source_sha = pin["source_sha256"]
-        days = pin["trading_days"]
-        records_sha = pin["settlement_records_sha256"]
-        if not all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value)
-                   for value in (source_sha, records_sha)):
-            raise UnsupportedExecutionConfig(_FIELD, f"invalid frozen settlement hash for {instrument_id}")
-        try:
-            if not isinstance(days, list) or not days or sorted(set(days)) != days:
-                raise ValueError
-            if any(date.fromisoformat(day).isoformat() != day for day in days):
-                raise ValueError
-        except (TypeError, ValueError) as exc:
-            raise UnsupportedExecutionConfig(_FIELD, f"invalid frozen settlement dates for {instrument_id}") from exc
         matching = catalogs_by_id.get(instrument_id, ())
         if len(matching) != 1:
             raise UnsupportedExecutionConfig(_FIELD, f"expected one frozen settlement catalog for {instrument_id}")
