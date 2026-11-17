@@ -58,7 +58,7 @@ def read_settlement_input(
     calendar = calendars[product]
     expected = frozenset(
         day for day, entry in calendar.sessions.items()
-        if entry.rule is not None and start_ns <= entry.closed_ns <= end_ns
+        if entry.settlement_ns is not None and start_ns <= entry.settlement_ns <= end_ns
     )
     if days != expected or (not days and not calendar.eligible_during(start_ns, end_ns)):
         raise ValueError("frozen settlement days differ from the official calendar window")

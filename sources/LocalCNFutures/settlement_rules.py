@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 import hashlib
 import json
 import re
@@ -24,6 +24,12 @@ class SettlementSession:
     closed_ns: int
     rule: DailySettlementRule | None
 
+    @property
+    def settlement_ns(self) -> int | None:
+        if self.rule is None:
+            return None
+        return self.closed_ns + self.rule.publication_delay_ns
+
 
 @dataclass(frozen=True, slots=True)
 class ProductSettlementCalendar:
@@ -35,7 +41,7 @@ class ProductSettlementCalendar:
     def eligible_during(self, start_ns: int, end_ns: int) -> bool:
         return any(
             session.rule is not None and session.opened_ns <= end_ns
-            and session.closed_ns >= start_ns
+            and session.settlement_ns >= start_ns
             for session in self.sessions.values()
         )
 
@@ -72,9 +78,13 @@ def read_rule_snapshot(reference: str, products: frozenset[str]) -> dict[str, Pr
         raise ValueError("official settlement calendar does not match its frozen hash")
     document = json.loads(raw)
     if (not isinstance(document, dict) or set(document) != {"version", "products"}
-            or type(document["version"]) is not int or document["version"] != 1
+            or type(document["version"]) is not int or document["version"] not in {1, 2}
             or not isinstance(document["products"], dict)):
         raise ValueError("invalid official settlement calendar schema")
+    version = document["version"]
+    fields = {"day", "open", "close", "eligible"}
+    if version == 2:
+        fields.add("available_at")
     result = {}
     for product in sorted(products):
         rows = document["products"].get(product)
@@ -91,7 +101,7 @@ def read_rule_snapshot(reference: str, products: frozenset[str]) -> dict[str, Pr
             raise ValueError(f"{product}: official settlement calendar coverage is invalid")
         sessions = {}
         for row in rows["sessions"]:
-            if not isinstance(row, dict) or set(row) != {"day", "open", "close", "eligible"}:
+            if not isinstance(row, dict) or set(row) != fields:
                 raise ValueError(f"{product}: invalid official settlement session")
             day = date.fromisoformat(row["day"])
             opened = datetime.fromisoformat(row["open"])
@@ -101,10 +111,19 @@ def read_rule_snapshot(reference: str, products: frozenset[str]) -> dict[str, Pr
                     or opened >= closed or closed.astimezone(zone).date() != day
                     or type(row["eligible"]) is not bool):
                 raise ValueError(f"{product}/{day}: invalid official settlement session")
+            delay_ns = 0
+            if version == 2 and row["eligible"]:
+                available_at = datetime.fromisoformat(row["available_at"])
+                if available_at.tzinfo is None:
+                    raise ValueError(f"{product}/{day}: official settlement availability needs a timezone")
+                delay = available_at.astimezone(timezone.utc) - closed.astimezone(timezone.utc)
+                delay_ns = (delay.days * 86_400 + delay.seconds) * 10**9 + delay.microseconds * 1000
+            elif version == 2 and row["available_at"] is not None:
+                raise ValueError(f"{product}/{day}: ineligible settlement has an availability timestamp")
             opened, closed = opened.astimezone(zone), closed.astimezone(zone)
             rule = DailySettlementRule(
                 True, "settlement_price", closed.time(), rows["timezone"],
-                authority, source_key, reference,
+                authority, source_key, reference, publication_delay_ns=delay_ns,
             ) if row["eligible"] else None
             clock = daily_clock(day, session_open=opened, session_close=closed, timezone=zone)
             sessions[day] = SettlementSession(

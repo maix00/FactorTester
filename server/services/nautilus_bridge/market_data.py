@@ -340,6 +340,7 @@ class DailySettlementRule:
     authority: str
     source_key: str
     rule_set_ref: str
+    publication_delay_ns: int = 0
 
     def __post_init__(self) -> None:
         if not self.eligible:
@@ -350,6 +351,9 @@ class DailySettlementRule:
             raise ValueError("settlement rule needs exchange authority")
         if not self.source_key or not self.rule_set_ref:
             raise ValueError("settlement rule provenance and frozen rule-set ref are required")
+        if (type(self.publication_delay_ns) is not int
+                or not 0 <= self.publication_delay_ns <= 86_400 * NANOSECONDS):
+            raise ValueError("settlement availability must be within one day after the session close")
         ZoneInfo(self.timezone)
 
 
@@ -431,7 +435,7 @@ def iter_daily_settlement_records(
                 day, session_open=session_open, session_close=close,
                 timezone=ZoneInfo(rule.timezone),
             )
-            event_ns = clock.interval_end_ns
+            event_ns = clock.interval_end_ns + rule.publication_delay_ns
             if start_ns is not None and event_ns < start_ns:
                 continue
             if end_ns is not None and event_ns > end_ns:

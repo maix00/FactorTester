@@ -11,11 +11,11 @@ from tests.nautilus_catalog_fixture import real_settlement_catalog_input
 from traderesearch_data.nautilus import CatalogSettlementPin
 
 
-def write_rule_snapshot(tmp_path, monkeypatch, calendars):
+def write_rule_snapshot(tmp_path, monkeypatch, calendars, *, version=1):
     monkeypatch.setenv("GTHT_ARTIFACT_DIR_LOCALCNFUTURES", str(tmp_path))
     root = tmp_path / "settlement_rules"
     root.mkdir(exist_ok=True)
-    raw = json.dumps({"version": 1, "products": calendars}, sort_keys=True).encode()
+    raw = json.dumps({"version": version, "products": calendars}, sort_keys=True).encode()
     digest = sha256(raw).hexdigest()
     snapshot = root / f"{digest}.json"
     snapshot.write_bytes(raw)
@@ -169,3 +169,43 @@ def test_local_provider_pins_real_treasury_rolls(tmp_path, monkeypatch):
     write_rule_snapshot(tmp_path, monkeypatch, calendars)
     with pytest.raises(ValueError, match="official settlement calendar does not cover"):
         freeze_settlement_plan(inputs=inputs, start_ns=start_ns, end_ns=end_ns, max_instruments=8)
+
+
+def test_official_price_is_loaded_only_at_the_frozen_availability_time(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta
+
+    from server.jobs.assurance import canonical_hash
+    from sources.LocalCNFutures.settlement import settlement_input
+
+    _minute, official, options, expected_price = real_settlement_catalog_input("T", "2403")
+    uid = options["contract_uid"]
+    calendar = fixture_sessions(official, uid)
+    session, = calendar["sessions"]
+    closed = datetime.fromisoformat(session["close"])
+    delay = 12 * 60 * 10**9
+    session["available_at"] = (closed + timedelta(minutes=12)).isoformat()
+    reference, _ = write_rule_snapshot(tmp_path, monkeypatch, {"T.CFE": calendar}, version=2)
+    calendars = read_rule_snapshot(reference, frozenset({"T.CFE"}))
+    source = settlement_input(
+        source_path=official.source_path, source_sha256=official.source_sha256,
+        rule_set_ref=reference, calendars=calendars, trading_days=official.trading_days,
+    )
+    window = {"start_ns": options["start_ns"], "end_ns": options["end_ns"] + delay}
+    pin = CatalogSettlementPin.from_manifest(source.freeze_pin(
+        contract_uid=uid, instrument_id="T2403.CFFEX", **window,
+    ))
+    row, = source.records(contract_uid=uid, instrument_id="T2403.CFFEX", **window)
+    assert row.settlement_price == expected_price
+    assert row.timestamp_ns == options["end_ns"] + delay
+
+    close_window = {**window, "end_ns": window["end_ns"] - 1}
+    with pytest.raises(ValueError, match="official calendar window"):
+        read_settlement_input(pin=pin, rule_set_ref=reference, **close_window)
+    no_publications = replace(pin, trading_days=(), settlement_records_sha256=canonical_hash([]))
+    close_source = read_settlement_input(pin=no_publications, rule_set_ref=reference, **close_window)
+    assert not list(close_source.records(contract_uid=uid, instrument_id="T2403.CFFEX", **close_window))
+
+    session["available_at"] = (closed - timedelta(seconds=1)).isoformat()
+    invalid_ref, _ = write_rule_snapshot(tmp_path, monkeypatch, {"T.CFE": calendar}, version=2)
+    with pytest.raises(ValueError, match="after the session close"):
+        read_rule_snapshot(invalid_ref, frozenset({"T.CFE"}))

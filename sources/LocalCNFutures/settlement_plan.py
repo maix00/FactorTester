@@ -95,8 +95,8 @@ def freeze_settlement_plan(
     eligible_sessions = {}
     for code, calendar in calendars.items():
         entries = sorted(
-            (session.closed_ns, day)
-            for day, session in calendar.sessions.items() if session.rule is not None
+            (session.settlement_ns, day)
+            for day, session in calendar.sessions.items() if session.settlement_ns is not None
         )
         eligible_sessions[code] = ([entry[0] for entry in entries], [entry[1] for entry in entries])
 

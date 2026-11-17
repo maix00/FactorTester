@@ -469,7 +469,9 @@ ExecutionPlan v2 的部署选择指向 Manager、执行节点和 Bundle；它不
 LocalCNFutures 的规则快照位于数据源丛的派生产物目录 `settlement_rules/`。
 `active` 指向 `settlement-rules:sha256:<digest>`，同目录的 `<digest>.json`
 按文件字节核验。版本 1 按产品登记覆盖日期、时区、交易所日历或通知来源及逐交易日
-的开收市时刻与结算资格。Worker 按 RunSpec 引用直接重读对应快照。来源规划器从
+的开收市时刻与结算资格。版本 2 还要求每个合资格交易日注明带时区的
+`available_at`，原生结算事件在该时点入账。中金所的[结算细则](https://www.cffex.com.cn/u/cms/www/202501/071747590uho.pdf)
+规定日终结算在收市后进行，该规则本身无法提供精确的历史可用时刻。Worker 按 RunSpec 引用直接重读对应快照。来源规划器从
 冻结窗口的连续行情只投影时间、交易日与合约映射，使用真实合约生命周期裁剪官方
 结算窗口。Manager 与 Worker 使用相同的 Alpha 自动预热需求，预热历史只扩展读取窗口。其余行情和因子仍由独立执行阶段读取。
 
