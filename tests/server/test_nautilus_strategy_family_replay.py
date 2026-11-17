@@ -1252,17 +1252,19 @@ def test_unsupported_python_family_cannot_register_a_callback(tmp_path):
     assert not (tmp_path/"invalid-reports").exists()
 
 
-def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
+@pytest.mark.parametrize("tied", [False, True], ids=["distinct-scores", "tied-scores"])
+def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path, tied):
     import gzip
     import pandas as pd
     from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     require_nautilus()
     for p in ('T','TL'):(tmp_path/p).mkdir()
-    inputs={'T':stage_real_contract_catalog(tmp_path/'T',code='T',month='2403',count=32),
-            'TL':stage_real_contract_catalog(tmp_path/'TL',code='TL',month='2406',count=32)}
-    mean=CLOSE.rolling(20).semantics(min_periods=1).mean()
+    # Reverse insertion order so equal scores exercise the frozen product tie order.
+    inputs={'TL':stage_real_contract_catalog(tmp_path/'TL',code='TL',month='2406',count=32),
+            'T':stage_real_contract_catalog(tmp_path/'T',code='T',month='2403',count=32)}
+    ranking = CLOSE.sign() if tied else CLOSE.rolling(20).semantics(min_periods=1).mean()
     ref='factor:v2:'+'a'*43
-    strategies=[dict(strategy_id=f'Group-{i}',factor_bindings={'signal':mean},factor_refs={'signal':ref},
+    strategies=[dict(strategy_id=f'Group-{i}',factor_bindings={'signal':ranking},factor_refs={'signal':ref},
                      family=CrossSectionalGroup(2,i)) for i in (1,2)]
     outcomes={}
     for mode in ('incremental','precomputed'):
@@ -1277,7 +1279,9 @@ def test_two_real_group_strategies_share_factor_state_and_ranking(tmp_path):
             factor_mode=mode,trace_path=trace_path,trace_max_bytes=64*1024,
             report_outputs=frozenset({"backtest_fills"}),
         )
-        assert result['factor_actors']==1 and result['factor_plan_nodes']==2
+        assert result['factor_actors']==1
+        if not tied:
+            assert result['factor_plan_nodes']==2
         assert result['strategy_publications']==[32,32]
         assert result['rank_passes']==32  # one cross-section per event, not strategy
         assert result['python_factor_bar_callbacks']==0
