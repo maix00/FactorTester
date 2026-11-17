@@ -25,7 +25,7 @@ from traderesearch_data.nautilus import CatalogSet
 
 def run_strategy_family_run_spec(
     *, job_spec: dict[str, Any], plan: dict[str, Any], output_dir: Path,
-    adjustment_reader=None,
+    adjustment_reader=None, check_cancelled=None,
 ) -> dict[str, Any]:
     """Resolve frozen factor roles and stage product catalogs from a Job RunSpec."""
     if "catalog_inputs" in plan:
@@ -34,12 +34,13 @@ def run_strategy_family_run_spec(
         return _run_strategy_family_run_spec(
             job_spec=job_spec, plan=plan, output_dir=Path(output_dir),
             adjustment_reader=adjustment_reader, staging_scope=staging_scope,
+            check_cancelled=check_cancelled,
         )
 
 
 def _run_strategy_family_run_spec(
     *, job_spec: dict[str, Any], plan: dict[str, Any], output_dir: Path,
-    adjustment_reader, staging_scope: ExitStack,
+    adjustment_reader, staging_scope: ExitStack, check_cancelled,
 ) -> dict[str, Any]:
     from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
     from server.services.nautilus_bridge.runtime_status import nautilus_runtime_status
@@ -214,6 +215,8 @@ def _run_strategy_family_run_spec(
     catalog_root = Path(staging_scope.enter_context(TemporaryDirectory(
         prefix=".nautilus-catalogs-", dir=output_dir.parent,
     )))
+    if check_cancelled is not None:
+        check_cancelled()
     catalogs = stage_run_spec_catalogs(
         staging_requests=staging_requests,
         source_key=str(source_adapter.get("member_key") or ""),
@@ -228,6 +231,8 @@ def _run_strategy_family_run_spec(
         performance_start_utc=performance_start,
         history_requirement=history_requirement,
     )
+    if check_cancelled is not None:
+        check_cancelled()
     if not isinstance(catalogs, CatalogSet):
         raise ValueError("RunSpec replay requires typed signal catalogs and physical execution routes")
     if plan.get("session_calendar") is None:
@@ -318,7 +323,12 @@ def _run_strategy_family_run_spec(
         )))
         common["trace_path"] = factor_staging / FACTOR_SERIES_FILE
         common["trace_max_bytes"] = MAX_FACTOR_ARTIFACT_BYTES
+    if check_cancelled is not None:
+        check_cancelled()
+        common["check_cancelled"] = check_cancelled
     result = run_strategy_families_replay(**common, strategies=consumers)
+    if check_cancelled is not None:
+        check_cancelled()
     layout = result.pop("factor_layout", None)
     if factor_staging is not None:
         if layout is None:

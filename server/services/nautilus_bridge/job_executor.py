@@ -7,6 +7,7 @@ Nautilus runner. It does not create a second queue or copy market data.
 
 from __future__ import annotations
 
+from concurrent.futures import CancelledError
 import hashlib
 from pathlib import Path
 import uuid
@@ -113,6 +114,10 @@ class _StrategyRunner:
             run_strategy_family_run_spec,
         )
 
+        def check_cancelled() -> None:
+            if cancel_event.is_set():
+                raise CancelledError("Nautilus replay cancelled")
+
         frozen_plan = self.record.execution_plan or {}
         plan = {**frozen_plan, **(frozen_plan.get("resolved") or {})}
         if "strategy_families" not in plan and isinstance(plan.get("strategy"), dict):
@@ -138,6 +143,7 @@ class _StrategyRunner:
                 catalog_staging_requests, configured_catalog_bar_budget,
             )
 
+            check_cancelled()
             plan["catalog_staging"] = catalog_staging_requests(run_spec)
             if not plan["catalog_staging"]:
                 raise ValueError("native backtest requires frozen signal and execution product scopes")
@@ -187,12 +193,16 @@ class _StrategyRunner:
                 result = run_strategy_family_run_spec(
                     job_spec={**self.record.job_spec, "_owner": self.record.owner},
                     plan=plan, output_dir=staged_output,
-                    adjustment_reader=adjustment_reader,
+                    adjustment_reader=adjustment_reader, check_cancelled=check_cancelled,
                 )
+                check_cancelled()
                 if result.get("reports"):
                     staged_output.rename(output)
                 if result.get("factor_series") is not None:
                     factor_artifact_directory(staged_output).rename(factor_artifact_directory(output))
+        except CancelledError as exc:
+            sink.emit_error(str(exc), error_code="job_cancelled", cancelled=True)
+            return
         except Exception as exc:
             sink.emit_error(
                 f"Nautilus strategy failed: {type(exc).__name__}: {exc}",

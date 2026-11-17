@@ -67,6 +67,7 @@ def worker_data_io(tmp_path):
     ("baseline", "incremental", "socket"),
     ("baseline", "precomputed", "socket"),
     ("baseline", "precomputed", "missing_socket"),
+    ("cancel_after_staging", "precomputed", "catalog"),
 ])
 def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports(
     tmp_path, monkeypatch, request, profile, mode, transport,
@@ -152,9 +153,27 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
     outbox = DispatchOutbox(repository.db_path)
     message = outbox.get((record.job_id, record.attempt)).message
 
+    if profile == "cancel_after_staging":
+        from server.services.nautilus_bridge import catalog_staging
+
+        stage = catalog_staging.stage_run_spec_catalogs
+
+        def stage_then_cancel(**kwargs):
+            catalogs = stage(**kwargs)
+            repository.request_cancel(record.job_id, owner=record.owner, reason="test cancellation")
+            return catalogs
+
+        monkeypatch.setattr(catalog_staging, "stage_run_spec_catalogs", stage_then_cancel)
+
     assert isinstance(message, DispatchMessage)
     result = DispatchWorker(repository).execute(message, NautilusJobExecutor())
     terminal = repository.require(record.job_id)
+    if profile == "cancel_after_staging":
+        assert result["status"] == terminal.status.value == "cancelled"
+        assert not terminal.result_summary
+        assert not repository.list_artifacts(job_id=record.job_id, owner=record.owner)
+        assert not list((tmp_path / "artifacts").rglob(".nautilus-catalogs-*"))
+        return
     if transport == "missing_socket":
         assert result["status"] == "failed", terminal.error
         assert terminal.error["code"] == "nautilus_strategy_failed"

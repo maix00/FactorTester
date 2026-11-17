@@ -32,7 +32,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
     adjustment_input_metrics=None,query_memory_limit_bytes=None,input_transport="catalog",
     max_batch_bars=250_000,report_format=None,bypass_engine_logging=False,
     evaluation_split_date=None, report_outputs=frozenset(), settlement_pins=None,
-    expected_market_inputs_sha256=None):
+    expected_market_inputs_sha256=None, check_cancelled=None):
     """One Catalog replay and CSE Actor for every compatible native consumer."""
     if report_format is None:
         report_format = "full" if report_outputs else "none"
@@ -432,6 +432,8 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         max_batch_bars=max_batch_bars,
         additional_catalogs=additional_catalogs,
     )
+    if check_cancelled is not None:
+        check_cancelled()
     precomputed_series = precomputed.series
 
     engine,venue=build_engine()
@@ -462,6 +464,8 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         except Exception:
             runtime.raise_if_failed();raise
         runtime.ensure_success()
+        if check_cancelled is not None:
+            check_cancelled()
         strategy_runtime_ids = dict(runtime.consumer_strategy_ids)
         reports = None
         if report_format == "full":
