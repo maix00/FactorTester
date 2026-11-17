@@ -272,16 +272,16 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const actions = <>{saveAction}
     <Button type="primary" aria-label={t("configuration.run")} disabled={disabled || dirty || running} onClick={() => void execute()}>{t("configuration.run")}</Button>
   </>;
-  return <section className="tr-config-page" data-detail={detail} aria-label={t("configuration.title")}>
+  return <section className="tr-config-page" data-detail={detail} data-view={view.page} aria-label={t("configuration.title")}>
     <header className="tr-config-topbar">
       {mobile && detail ? <Button className="tr-config-back" type="text" icon={<ArrowLeftOutlined />} aria-label={t("back")} onClick={back}>{t(["strategy", "strategies", "catalog"].includes(view.page) ? "configuration.strategies" : "configuration.title")}</Button> : !embedded ? <h1>{t("configuration.title")}</h1> : null}
       {!mobile || !detail ? <div className="tr-config-workspace">
-        <div className="tr-config-test-type-control"><Select aria-label={t("configuration.analysis")} aria-describedby={`tr-test-type-hint-${instance.id}`} placeholder={t("configuration.chooseTestType")}
+        <div className="tr-config-test-type-control"><Select aria-label={t("configuration.analysis")} placeholder={t("configuration.chooseTestType")}
           value={planDraft ? analysis : undefined}
           options={testTypeOptions.map(option => ({ ...option, disabled: !supportedTypes.includes(option.value) }))}
           onChange={(value: string) => { setAnalysis(value); navigate({ page: "overview" }); }}
           disabled={!planDraft || !contract || !availableTypes.length || saving || strategy.busy} />
-          <small id={`tr-test-type-hint-${instance.id}`}>{t("configuration.testTypeHint")}</small></div>
+        </div>
         <Button type="text" icon={<PlusOutlined />} aria-label={t("configuration.create")} onClick={() => dirty ? setDiscard({ workspace: "" }) : void create()} disabled={saving || loading} >{!mobile ? t("configuration.create") : null}</Button>
         <Button type="text" icon={<ReloadOutlined />} aria-label={t("configuration.reload")} onClick={() => dirty ? setDiscard({ reload: true }) : setReload((value) => value + 1)} disabled={!workspace || saving} />
         {planDraft ? <span className={`tr-config-status ${dirty ? "is-dirty" : ""}`} role="status" aria-label={dirty ? t("configuration.unsaved") : t("configuration.savedState")} title={dirty ? t("configuration.unsaved") : t("configuration.savedState")} /> : null}
@@ -319,7 +319,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
           onClick={() => navigate(view.page === "json" ? { page: "json", path: field.path.slice(0, -1) } : { page: "settings", id })}><span className="tr-config-nav-item-label">{settingsSection(field.group) === "data" ? <CalendarOutlined /> : settingsSection(field.group) === "funds" ? <DatabaseOutlined /> : <BarChartOutlined />}<span>{groupLabel(field)}</span></span><span className="tr-config-chevron">›</span></button>)}</div>
       </aside>
       <main className="tr-config-content" hidden={mobile && !detail}>
-        {!mobile || detail ? <div className="tr-config-panel-heading"><h2>{panelTitle}</h2></div> : null}
+        {!mobile || detail ? <div className="tr-config-panel-heading">{view.page === "outputs" ? <FileTextOutlined aria-hidden="true" /> : null}<h2>{panelTitle}</h2></div> : null}
         {view.page === "json" ? <CodeView text={planDraft!.text} schema={documentSchema!} path={view.path?["run_spec","configuration",...view.path]:undefined} onChange={text=>setPlanDraft(current=>current?{...current,text,source:"json"}:current)} applyExternal={planDraft!.source !== "json"} /> :
           parsed.error ? <Alert type="error" showIcon message={t("configuration.invalidJSON")} action={<Button onClick={() => navigate({ page: "json" })}>{t("configuration.json")}</Button>} /> :
           ["overview", "strategy", "strategies", "catalog"].includes(view.page) ? analysis === "backtest" ? strategy.content : <TestInputs schema={contract.input_schemas?.[analysis]} defaults={contract.input_defaults?.[analysis]} analysis={analysis} scopeKey={workspace} text={draft.text} onChange={change} /> :

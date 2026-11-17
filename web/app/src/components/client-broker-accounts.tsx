@@ -1,5 +1,6 @@
 import React, {useState} from "react";
 import {Alert, Button, Card, Drawer, Empty, Input, Modal, Space, Tag, Tooltip} from "antd";
+import {DatabaseOutlined, PlusOutlined, WalletOutlined} from "@ant-design/icons";
 import {useTranslation} from "react-i18next";
 import {brokerAccountRows, hasDataSourceBridge, type BrokerMode, type ClientBundleInstallation} from "../data-source-bridge.ts";
 import {DataSourceSettings} from "./data-source-settings.tsx";
@@ -91,9 +92,9 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
       onClick={() => void perform("detach", {account_ids: [row.id]}, "detach")}>{t("dataSources.detach")}</Button>
   </Space>;
 
-  return <Card className="tr-broker-accounts" title={t(`dataSources.${mode}`)} extra={<Space wrap>
-    <Button onClick={() => setSetupOpen(true)}>{t("dataSources.title")}</Button>
-    <Button onClick={() => setOpen(true)}>{t("dataSources.addAccount")}</Button>
+  return <Card className="tr-broker-accounts" title={<Space><WalletOutlined aria-hidden="true" />{t(`dataSources.${mode}`)}</Space>} extra={<Space wrap size={8}>
+    <Button icon={<DatabaseOutlined aria-hidden="true" />} onClick={() => setSetupOpen(true)}>{t("dataSources.title")}</Button>
+    <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={() => setOpen(true)}>{t("dataSources.addAccount")}</Button>
   </Space>}>
     {error}
     {readback ? <Alert type={readback.error ? "error" : "success"} message={readback.message} closable onClose={() => setReadback(null)}/> : null}

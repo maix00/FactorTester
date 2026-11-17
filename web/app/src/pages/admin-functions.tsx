@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Card, Spin, Tabs, Tag } from "antd";
+import { Alert, Button, Card, Spin, Tabs } from "antd";
 import { ExportOutlined, ReloadOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth.tsx";
@@ -70,7 +70,7 @@ export function AdminFunctionsPage(): React.ReactElement {
   const adminURL = useMemo(() => safeAdminURL(directory?.admin_console_url), [directory?.admin_console_url]);
 
   if (!isAdmin) {
-    return <FunctionPage title={t("adminFunctions.title")}>
+    return <FunctionPage className="tr-workspace-surface" title={t("adminFunctions.title")}>
       <Alert type="error" showIcon message={t("adminFunctions.permissionRequired")} />
     </FunctionPage>;
   }
@@ -88,11 +88,10 @@ export function AdminFunctionsPage(): React.ReactElement {
         message={t("adminFunctions.scopedKeycloakNotice")}
         description={t("adminFunctions.keycloakScopedAdministrationHint")} /> : null}
       <Card className="tr-admin-provider" bordered>
-        <div className="tr-admin-provider-mark"><SafetyCertificateOutlined /></div>
+        <div className="tr-admin-provider-mark"><SafetyCertificateOutlined aria-hidden="true" /></div>
         <div className="tr-admin-provider-copy">
           <div className="tr-admin-provider-title">
             <h2>{t(isOrganizations ? "adminFunctions.organizations" : "adminFunctions.users")}</h2>
-            <Tag color="blue">Keycloak</Tag>
           </div>
           <p>{t(isOrganizations ? "adminFunctions.organizationDescription" : "adminFunctions.userDescription")}</p>
         </div>
@@ -118,7 +117,7 @@ export function AdminFunctionsPage(): React.ReactElement {
   ];
   const tabItems = allTabs.filter(item => visibleTabs.includes(item.key));
 
-  return <FunctionPage title={t("adminFunctions.title")}>
+  return <FunctionPage className="tr-workspace-surface" title={t("adminFunctions.title")}>
     <div className="tr-admin-tab">
       <Tabs aria-label={t("adminFunctions.title")} activeKey={activeTab} onChange={setTab} items={tabItems} />
     </div>

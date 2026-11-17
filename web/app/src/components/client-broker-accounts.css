@@ -9,5 +9,13 @@
 
 @media (max-width: 480px) {
   .tr-broker-accounts > .ant-card-head, .tr-broker-accounts > .ant-card-body { padding-inline: 16px; }
-  .tr-broker-accounts > .ant-card-head .ant-card-head-wrapper { flex-wrap: wrap; gap: 8px; padding-block: 8px; }
+  .tr-broker-accounts > .ant-card-head .ant-card-head-wrapper { flex-wrap: wrap; gap: 8px; padding-block: 12px; }
+  .tr-broker-accounts > .ant-card-head .ant-card-head-title { flex: 1 0 100%; white-space: normal; }
+  .tr-broker-accounts > .ant-card-head .ant-card-extra { margin-inline-start: 0; }
 }
+
+.tr-broker-accounts.ant-card { border-color: var(--line); border-radius: 14px; box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 4%, transparent); }
+.tr-broker-accounts > .ant-card-head { min-height: 54px; }
+.tr-broker-accounts > .ant-card-head .ant-card-head-title { font-size: 16px; font-weight: 650; }
+.tr-broker-accounts > .ant-card-head .ant-card-head-title .anticon { color: var(--accent); font-size: 17px; }
+.tr-broker-accounts > .ant-card-body > .ant-table-wrapper { border: 1px solid var(--line); border-radius: 10px; }

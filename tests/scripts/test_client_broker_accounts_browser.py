@@ -113,6 +113,9 @@ createRoot(document.getElementById('root')).render(
                 if width == 390:
                     assert account.evaluate("node => node.getBoundingClientRect().right <= innerWidth")
                     assert page.locator(".tr-broker-account-list li").count() == 1
+                    assert page.locator(".tr-broker-accounts .ant-card-head-title").evaluate(
+                        "node => node.scrollWidth <= node.clientWidth",
+                    )
                 page.screenshot(path=str(tmp_path / f"trading-{width}.png"), animations="disabled")
                 page.get_by_role("button", name="Read broker account").click()
                 page.get_by_text("2 recent orders · 1 positions").wait_for()
