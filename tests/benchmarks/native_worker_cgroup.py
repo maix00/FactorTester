@@ -15,23 +15,32 @@ def _membership(proc_file: Path) -> Path:
     raise ValueError(f"cgroup v2 membership is missing in {proc_file.name}")
 
 
-def _snapshot(directory: Path) -> dict:
-    hard_limit = (directory / "memory.max").read_text().strip()
-    swap_limit = (directory / "memory.swap.max").read_text().strip()
-    events = dict(
-        (key, int(value))
+def _memory_events(directory: Path) -> dict[str, int]:
+    events = {
+        key: int(value)
         for key, value in (
             line.split() for line in (directory / "memory.events").read_text().splitlines()
         )
-    )
+    }
     if not {"oom", "oom_kill"} <= events.keys():
         raise ValueError("cgroup v2 memory.events does not expose OOM counters")
+    return events
+
+
+def _assert_no_oom_delta(deltas: dict[str, int]) -> None:
+    if any(deltas.get(key, 0) != 0 for key in ("oom", "oom_kill", "oom_group_kill")):
+        raise ValueError("the worker cgroup recorded OOM activity")
+
+
+def _snapshot(directory: Path) -> dict:
+    hard_limit = (directory / "memory.max").read_text().strip()
+    swap_limit = (directory / "memory.swap.max").read_text().strip()
     return {
         "limit_bytes": None if hard_limit == "max" else int(hard_limit),
         "swap_limit_bytes": None if swap_limit == "max" else int(swap_limit),
         "swap_current_bytes": int((directory / "memory.swap.current").read_text()),
         "peak_bytes": int((directory / "memory.peak").read_text()),
-        "events": events,
+        "events": _memory_events(directory),
     }
 
 
@@ -87,6 +96,13 @@ class WorkerCgroupBudget:
                     return
             raise ValueError("Job worker has no observable parent process")
 
+    def verify_no_oom(self) -> None:
+        """Fail a running acceptance even when Celery replaces the killed child."""
+        _assert_no_oom_delta({
+            key: value - self.before["events"].get(key, 0)
+            for key, value in _memory_events(self.directory).items()
+        })
+
     def receipt(self) -> dict:
         after = _snapshot(self.directory)
         deltas = {
@@ -113,11 +129,7 @@ class WorkerCgroupBudget:
             raise ValueError("the worker cgroup enabled or used swap during acceptance")
         if receipt["peak_bytes"] > receipt["limit_bytes"]:
             raise ValueError("the worker cgroup exceeded its memory limit")
-        if any(
-            receipt["events_delta"].get(key, 0) != 0
-            for key in ("oom", "oom_kill", "oom_group_kill")
-        ):
-            raise ValueError("the worker cgroup recorded OOM activity")
+        _assert_no_oom_delta(receipt["events_delta"])
         return receipt
 
 

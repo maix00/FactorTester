@@ -414,6 +414,8 @@ def _verify_job(cleanup: ExitStack):
             task=app.send_task(TASK_NAME,args=[message.to_dict()])
             deadline = time.monotonic() + args.timeout_seconds
             while time.monotonic()<deadline:
+                if budget is not None:
+                    budget.verify_no_oom()
                 current=repo.require(job_id)
                 execution_pid = current.worker_pid
                 if budget is not None and execution_pid and execution_pid not in verified_children:

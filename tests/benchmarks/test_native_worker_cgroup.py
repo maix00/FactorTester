@@ -54,6 +54,7 @@ def test_validates_hard_limit_peak_and_oom_events(tmp_path, monkeypatch):
         budget.verify_worker(17, parent_pid=15, proc=proc)
     (node / "memory.events").write_text("oom 4\noom_kill 2\nmax 5\n")
     (node / "memory.peak").write_text("1024\n")
+    budget.verify_no_oom()
     assert budget.verify()["events_delta"] == {"oom": 0, "oom_kill": 0, "max": 1}
     assert budget.verify()["swap_limit_bytes"] == 0
     swap_current.write_text("128\n")
@@ -70,6 +71,8 @@ def test_validates_hard_limit_peak_and_oom_events(tmp_path, monkeypatch):
         budget.verify()
     limit.write_text("1024\n")
     (node / "memory.events").write_text("oom 5\noom_kill 3\nmax 6\n")
+    with pytest.raises(ValueError, match="OOM activity"):
+        budget.verify_no_oom()
     with pytest.raises(ValueError, match="OOM activity"):
         budget.verify()
     worker_membership.write_text("0::/different\n")
