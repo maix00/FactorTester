@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { PlusOutlined } from "@ant-design/icons";
-import { Button, Empty, Input, Pagination, Select, Spin } from "antd";
+import { Button, Empty, Input, Pagination, Select, Spin, Tag } from "antd";
 import Form from "@rjsf/antd";
 import validator from "./validator.ts";
 import type { RJSFSchema, WidgetProps } from "@rjsf/utils";
@@ -13,7 +13,7 @@ import { ObjectReference } from "../components/object-reference.tsx";
 import { LibraryCreate } from "../components/library-create.tsx";
 import { NO_DEFAULTS } from "./form-options.ts";
 import type { ConfigurationView } from "./navigation.ts";
-import { appendStrategy, attachFrozenFactors, configurationStrategies, patchStrategy, templateInputs, strategyDefaults, strategySchema, visibleStrategyFields, type StrategyChoice } from "./strategies.ts";
+import { appendStrategy, attachFrozenFactors, configurationStrategies, patchStrategy, readStrategyTemplate, templateInputs, strategyDefaults, strategySchema, visibleStrategyFields, type StrategyChoice } from "./strategies.ts";
 
 function ReferenceWidget(props: WidgetProps): React.ReactElement {
   if (props.options.referenceType === "factor_ref") return <FactorPicker label={props.label} value={props.value} disabled={props.disabled || props.readonly} onSelect={record => {
@@ -30,6 +30,9 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
   const { t, i18n } = useTranslation();
   const formId = useId();
   const [templates, setTemplates] = useState<StrategyChoice[]>([]);
+  const [historical, setHistorical] = useState<StrategyChoice[]>([]);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [revisionError, setRevisionError] = useState("");
   const [users, setUsers] = useState<StrategyChoice[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -46,7 +49,7 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
   useEffect(() => {
     const controller = new AbortController();
     request("/api/strategy-library/factor-strategies", { signal: controller.signal })
-      .then((data) => setTemplates(data.items ?? []))
+      .then((data) => { if (!controller.signal.aborted) { setTemplates(data.items ?? []); setCatalogLoaded(true); } })
       .catch((reason: Error) => { if (!controller.signal.aborted) setError(reason.message); });
     return () => controller.abort();
   }, []);
@@ -64,8 +67,33 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
   }, [catalog, query, page]);
   useEffect(() => { generation.current += 1; setPending(0); setError(""); return () => { generation.current += 1; }; }, [scope]);
   const rows = useMemo(() => configurationStrategies(text), [text]);
+  const missingRevisions = JSON.stringify([...new Set(rows.flatMap(({ binding }) =>
+    typeof binding.template_ref === "string" && typeof binding.revision_ref === "string"
+      && !templates.some(item => item.template_ref === binding.template_ref && item.revision_ref === binding.revision_ref)
+      ? [JSON.stringify([binding.template_ref, binding.revision_ref])] : [],
+  ))].sort());
+  useEffect(() => {
+    if (!catalogLoaded) return;
+    const references = JSON.parse(missingRevisions) as string[];
+    setRevisionError("");
+    if (!references.length) { setHistorical([]); return; }
+    const controller = new AbortController();
+    void Promise.allSettled(references.map(key => {
+      const [ref, revision] = JSON.parse(key) as [string, string];
+      return readStrategyTemplate(ref, revision, controller.signal);
+    })).then(results => {
+      if (controller.signal.aborted) return;
+      setHistorical(results.flatMap(result => result.status === "fulfilled" ? [result.value] : []));
+      if (results.some(result => result.status === "rejected")) setRevisionError(t("configuration.strategyRevisionUnavailable"));
+    });
+    return () => controller.abort();
+  }, [catalogLoaded, missingRevisions, t]);
+  const findTemplate = (binding: JSONObject | undefined): StrategyChoice | undefined =>
+    [...templates, ...historical].find(item =>
+      !!binding?.revision_ref && item.template_ref === binding.template_ref && item.revision_ref === binding.revision_ref,
+    );
   const selected = rows.find(({ binding }) => binding.binding_id === view.id);
-  const template = templates.find((item) => item.template_ref === selected?.binding.template_ref);
+  const template = findTemplate(selected?.binding);
   const name = (choice: StrategyChoice): string => t(`configuration.templates.${choice.template_ref?.split(":").pop()}`, { defaultValue: choice.name });
   const localized = (choice: StrategyChoice): StrategyChoice => ({ ...choice, configuration_schema: { fields: (choice.configuration_schema?.fields ?? []).map((field) => ({ ...field,
     label: t(`configuration.strategyFields.${field.key}`, { defaultValue: i18n.language.startsWith("en") ? field.key : field.label }) })) } });
@@ -85,7 +113,7 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
   const identifiers = rows.map(({ binding }) => String(binding.strategy_id || binding.target_strategy_id || "").trim());
   const invalid = identifiers.some((id) => !id) || new Set(identifiers).size !== identifiers.length || rows.some(({ binding }) => {
     if (!binding.template_ref) return false;
-    const definition = templates.find((item) => item.template_ref === binding.template_ref);
+    const definition = findTemplate(binding);
     const values = definition ? { ...strategyDefaults(definition), ...bindingValues(binding) } : bindingValues(binding);
     return !definition || validator.validateFormData(values, strategySchema(definition, values) as RJSFSchema).errors.length > 0
       || Object.values((binding.factor_bindings as JSONObject) || {}).some((ref) => !frozenRefs.has(ref));
@@ -145,7 +173,7 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
     className={view.page === "strategy" && view.id === binding.binding_id ? "is-selected" : ""}
     aria-current={view.page === "strategy" && view.id === binding.binding_id ? "page" : undefined} onClick={() => navigate({ page: "strategy", id: String(binding.binding_id) })}>
     <span>{String(binding.strategy_id || binding.target_strategy_id)}</span><span className="tr-config-chevron">›</span></button>)}</div>;
-  const errors = error ? <div className="tr-config-validation" role="alert">{error}</div> : null;
+  const errors = error || revisionError ? <div className="tr-config-validation" role="alert">{error || revisionError}</div> : null;
   let content: React.ReactNode;
   if (catalog && creating) content = <LibraryCreate kind="strategy" onCancel={() => setCreating(false)} onCreated={(value) => { setCreating(false); void add(value as unknown as StrategyChoice); }} />;
   else if (catalog) content = <div className="tr-config-strategy-catalog"><Button type="primary" onClick={() => setCreating(true)}>{t("editor.newStrategy")}</Button>
@@ -161,17 +189,16 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
         const next = templates.find((item) => item.template_ref === ref)!;
         const defaults = { ...strategyDefaults(next), ...((selected.binding.factor_bindings as JSONObject) || {}), product_group_ref: selected.binding.product_group_ref };
         onChange(patchStrategy(latest.current.text, String(selected.binding.binding_id), { template_ref: next.template_ref, revision_ref: next.revision_ref, ...templateInputs(next, defaults) }));
-      }} /><ObjectReference icon value={{kind:"strategyFamily",ref:String(template.template_ref),label:name(template)}} /></div> : <ObjectReference value={{kind:"strategy",ref:String((selected.binding.source as JSONObject)?.strategy_ref || "")}} />}</div>
+      }} /><Tag title={template.revision_ref}>{`r${template.revision_ref?.split(":").pop()}`}</Tag><ObjectReference icon value={{kind:"strategyFamily",ref:String(template.template_ref),label:name(template)}} /></div> : selected.binding.template_ref
+        ? <Tag>{String(selected.binding.revision_ref || "—")}</Tag>
+        : <ObjectReference value={{kind:"strategy",ref:String((selected.binding.source as JSONObject)?.strategy_ref || "")}} />}</div>
     {template ? <Form idPrefix={`tr-strategy-${formId}`} key={String(selected.binding.binding_id)} schema={schema as RJSFSchema} formData={values} validator={validator} uiSchema={uiSchema} widgets={{ reference: ReferenceWidget }}
       experimental_defaultFormStateBehavior={NO_DEFAULTS} formContext={{ productScopeKey: scope + text, rememberFactor: (ref: string, row: JSONObject) => factorRows.current.set(ref, row) }}
       onChange={(event) => {
         const next = event.formData || {};
         if (JSON.stringify(next) === JSON.stringify(values)) return;
         const patch = templateInputs(template, next);
-        onChange(patchStrategy(latest.current.text, String(selected.binding.binding_id), {
-          revision_ref: template.revision_ref,
-          ...patch,
-        }));
+        onChange(patchStrategy(latest.current.text, String(selected.binding.binding_id), patch));
         void hydrate(String(selected.binding.binding_id), Object.values(patch.factor_bindings as JSONObject).filter((ref) => typeof ref === "string" && ref && !frozenRefs.has(ref)).map(String));
       }}><span /></Form> : null}
     {errors}<Button danger type="text" onClick={() => { onChange(writePath(text, selected.path, (readPath(parseDraft(text).value, selected.path) as JSONObject[]).filter((item) => item.binding_id !== selected.binding.binding_id))); navigate({ page: "strategies" }); }}>{t("configuration.removeStrategy")}</Button>

@@ -21,7 +21,8 @@ import { PlusOutlined, ReloadOutlined, ArrowLeftOutlined, CodeOutlined, Calendar
 import { settingsSection } from "../configuration/settings-navigation.ts";
 import { useCompactLayout } from "../configuration/layout.ts";
 import { useConfigurationNavigation, type ConfigurationView } from "../configuration/navigation.ts";
-import { configurationStrategies } from "../configuration/strategies.ts";
+import { seedStrategyTestPlan } from "../configuration/strategy-test-entry.ts";
+import { configurationStrategies, readStrategyTemplate, type StrategyChoice } from "../configuration/strategies.ts";
 import { seedFactorTestPlan } from "../configuration/factor-test-entry.ts";
 import { NO_DEFAULTS } from "../configuration/form-options.ts";
 import { useStrategyEditor } from "../configuration/strategy-editor.tsx";
@@ -62,7 +63,9 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   });
   const [tab, setTab] = useState("execution");
   const [submission, setSubmission] = useState<{ workspace: string; manager: string; jobs: JobReference[] } | null>(null);
-  const [seedFactor,setSeedFactor]=useState<{workspaceId:string;ref:string}|null>(null);
+  const [seedTest,setSeedTest]=useState<({
+    kind: "factor"; ref: string;
+  } | { kind: "strategy"; template: StrategyChoice }) & { workspaceId: string } | null>(null);
   const [loadedWorkspaceId,setLoadedWorkspaceId]=useState("");
   const [workspace, setWorkspace] = useState(() => instance.args.workspaceId || (instance.mobile && instance.active !== false ? history.state?.trWorkspaceID || "" : "") || (instance.id === "standalone" ? new URLSearchParams(appEntrySearch()).get("workspace_id") || "" : ""));
   const [contract, setContract] = useState<Contract | null>(null);
@@ -137,14 +140,25 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
     return () => controller.abort();
   }, [workspace, reload]);
 
-  useEffect(()=>{
-    if(!seedFactor||seedFactor.workspaceId!==workspace||loadedWorkspaceId!==workspace||loading||!contract||!planDraft)return;
-    const seeded=seedFactorTestPlan(planDraft.text,seedFactor.ref,contract.input_defaults?.ic||{});
-    setSeedFactor(null);
-    if(!seeded){notify({code:"configuration.factor-test.seed-failed",type:"error",message:t("configuration.factorTestSeedFailed")});return;}
-    setPlanDraft(current=>current?{...current,text:seeded,source:"form"}:current);
-    setTab("configuration");navigate({page:"overview"});
-  },[seedFactor,workspace,loadedWorkspaceId,loading,contract,planDraft,t,navigate]);
+  useEffect(() => {
+    if (!seedTest || seedTest.workspaceId !== workspace || loadedWorkspaceId !== workspace || loading || !contract || !planDraft) return;
+    const seeded = seedTest.kind === "factor"
+      ? seedFactorTestPlan(planDraft.text, seedTest.ref, contract.input_defaults?.ic || {})
+      : seedStrategyTestPlan(planDraft.text, seedTest.template);
+    setSeedTest(null);
+    if (!seeded) {
+      notify({ code: "configuration.seed-failed", type: "error", message: t(seedTest.kind === "factor" ? "configuration.factorTestSeedFailed" : "configuration.strategyTestSeedFailed") });
+      return;
+    }
+    setPlanDraft(current => current ? {...current, text: seeded, source: "form"} : current);
+    if (seedTest.kind === "strategy") {
+      setTab("execution");
+      navigate({ page: "strategy", id: "tr-strategy-binding:TR-01" });
+    } else {
+      setTab("configuration");
+      navigate({ page: "overview" });
+    }
+  }, [seedTest, workspace, loadedWorkspaceId, loading, contract, planDraft, t, navigate]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -167,12 +181,13 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
     } catch (reason) { notify({code:"configuration.edit.failed",type:"error",message:t("configuration.editFailed"),description:reason instanceof Error ? reason.message : String(reason)}); }
   };
   const creating=useRef(false);
-  const create = async (withFactor=false): Promise<void> => {
+  const createdWorkspace = useRef("");
+  const create = async (seed?: "factor" | "strategy"): Promise<void> => {
     if(creating.current)return;
     creating.current=true;setLoading(true);
     try {
       let frozenFactor:Record<string,any>|undefined;
-      if(withFactor){
+      if(seed === "factor"){
         const ref=String(instance.args.factorRef||"");
         if(!ref)throw new Error(t("configuration.factorTestMissing"));
         const query=new URLSearchParams({factor_ref:ref});
@@ -181,10 +196,17 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
         frozenFactor=selected.factor;
         if(!frozenFactor||String(frozenFactor.ref||frozenFactor.factor_ref||"")!==ref||!frozenFactor.identity)throw new Error(t("configuration.factorTestMissing"));
       }
+      const strategyEntry = seed === "strategy" ? instance.args.strategyTest : undefined;
+      const template = strategyEntry
+        ? await readStrategyTemplate(strategyEntry.templateRef, strategyEntry.revisionRef)
+        : undefined;
+      const entryLabel = frozenFactor ? frozenFactor.alias || instance.args.factorAlias : strategyEntry?.label;
       const value = await request("/api/test-authoring/workspaces", { method: "POST",
-        body: JSON.stringify({ title: frozenFactor?`${t("configuration.newTitle")} · ${String(frozenFactor.alias||instance.args.factorAlias||"")}`:t("configuration.newTitle"), factors: frozenFactor?[frozenFactor]:[] }) });
+        body: JSON.stringify({ title: entryLabel ? `${t("configuration.newTitle")} · ${String(entryLabel)}` : t("configuration.newTitle"), factors: frozenFactor?[frozenFactor]:[] }) });
       const row = value.workspace as Workspace;
-      if(frozenFactor)setSeedFactor({workspaceId:row.workspace_id,ref:String(frozenFactor.ref||frozenFactor.factor_ref)});
+      createdWorkspace.current = row.workspace_id;
+      if (frozenFactor) setSeedTest({ kind: "factor", workspaceId: row.workspace_id, ref: String(frozenFactor.ref || frozenFactor.factor_ref) });
+      if (template) setSeedTest({ kind: "strategy", workspaceId: row.workspace_id, template });
       setWorkspace(row.workspace_id);
     } catch (reason) { notify({ code: "configuration.create.failed", type: "error", message: t("configuration.createFailed"), description: reason instanceof Error ? reason.message : String(reason) }); }
     finally { creating.current=false;setLoading(false); }
@@ -278,6 +300,8 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   </>;
   if (!workspace) {
     const fromFactor = !!instance.args.factorRef;
+    const fromStrategy = instance.args.strategyTest;
+    const entry = fromFactor ? "factor" : fromStrategy ? "strategy" : undefined;
     return <section className="tr-config-page" aria-label={t("configuration.title")}>
       {!embedded ? <header className="tr-function-header"><h1>{t("configuration.title")}</h1></header> : null}
       <div className="tr-config-start">
@@ -285,13 +309,13 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
           <FileTextOutlined className="tr-config-start-icon" aria-hidden="true" />
           <div className="tr-config-start-copy">
             <h2>{t("configuration.startTitle")}</h2>
-            <p>{fromFactor ? t("configuration.factorReady", { factor: instance.args.factorAlias || instance.args.factorRef }) : t("executionTopology.createFirst")}</p>
+            <p>{fromFactor ? t("configuration.factorReady", { factor: instance.args.factorAlias || instance.args.factorRef }) : fromStrategy ? fromStrategy.label : t("executionTopology.createFirst")}</p>
           </div>
           <div className="tr-config-start-actions">
-            <Button type="primary" icon={<PlusOutlined />} loading={loading} onClick={() => void create(fromFactor)}>
-              {t(fromFactor ? "configuration.createFactorTest" : "configuration.create")}
+            <Button type="primary" icon={<PlusOutlined />} loading={loading} onClick={() => void create(entry)}>
+              {t(fromFactor ? "configuration.createFactorTest" : fromStrategy ? "catalogActions.testStrategy" : "configuration.create")}
             </Button>
-            {fromFactor ? <Button disabled={loading} onClick={() => void create()}>{t("configuration.create")}</Button> : null}
+            {entry ? <Button disabled={loading} onClick={() => void create()}>{t("configuration.create")}</Button> : null}
           </div>
         </div>
       </div>
@@ -332,7 +356,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
     {planDraft && availableTypes.length > 0 && !supportedAnalysis ? <Alert type="warning" showIcon message={t("configuration.unsupportedTestType")} /> : null}
     {schemaError ? <Alert type="error" showIcon message={t("configuration.schemaLoadFailed")} description={schemaError} action={<Button onClick={() => setSchemaRevision(value => value + 1)}>{t("retry")}</Button>} /> : null}
     {workspaceError ? <Alert type="error" showIcon message={t("configuration.workspaceLoadFailed")} description={workspaceError} action={<Button onClick={() => setReload(value => value + 1)}>{t("retry")}</Button>} /> : null}
-    {instance.args.factorRef ? <Alert type="info" showIcon message={t("configuration.factorReady",{factor:instance.args.factorAlias||instance.args.factorRef})} action={<Button size="small" disabled={saving||loading} onClick={()=>dirty?setDiscard({factorTest:true}):void create(true)}>{t("configuration.createFactorTest")}</Button>} /> : null}
+    {instance.args.factorRef ? <Alert type="info" showIcon message={t("configuration.factorReady",{factor:instance.args.factorAlias||instance.args.factorRef})} action={<Button size="small" disabled={saving||loading} onClick={()=>dirty?setDiscard({factorTest:true}):void create("factor")}>{t("configuration.createFactorTest")}</Button>} /> : null}
     {loading ? <p className="tr-config-loading" role="status">{t("configuration.loading")}</p> : null}
     <Tabs className="tr-config-tabs" activeKey={tab} onChange={setTab} items={[
       {key:"execution",label:t("executionTopology.tab")},
@@ -340,7 +364,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
       {key:"results",label:t("jobs.results"),disabled:!workspace},
     ]} />
     <div className="tr-config-execution" hidden={tab !== "execution"}>
-      {planDraft ? <ExecutionTargetPicker initialize={planDraft.source==="load"} disabled={!!planValue.error || loading || saving} value={executionChoice} onChange={changeExecution} onCapabilities={changeCapabilities} onRefresh={()=>setResolutionEpoch(value=>value+1)} resolving={resolving} error={resolutionError} /> : null}
+      {planDraft ? <ExecutionTargetPicker initialize={planDraft.source === "load" || (planDraft.source === "form" && createdWorkspace.current === workspace)} disabled={!!planValue.error || loading || saving} value={executionChoice} onChange={changeExecution} onCapabilities={changeCapabilities} onRefresh={()=>setResolutionEpoch(value=>value+1)} resolving={resolving} error={resolutionError} /> : null}
     </div>
     {tab === "execution" ? null : tab === "results" ? <WorkspaceJobHistory key={workspace} workspace={workspace}
       defaultManager={submission && submission.workspace === workspace ? submission.manager : executionChoice.manager_id}
@@ -399,7 +423,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
       okText={t("configuration.discard")} cancelText={t("configuration.keepEditing")} onOk={() => {
         const next = discard; setDiscard(null);
         if (next?.reload) setReload((value) => value + 1);
-        else if (next?.factorTest) void create(true);
+        else if (next?.factorTest) void create("factor");
         else if (next?.workspace) setWorkspace(next.workspace);
         else void create();
       }}>{t("configuration.discardHint")}</Modal>

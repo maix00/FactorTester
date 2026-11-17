@@ -1,3 +1,4 @@
+import { request } from "./api.ts";
 import type { JSONObject } from "./draft.ts";
 import { parseDraft, readPath, writePath } from "./draft.ts";
 
@@ -9,6 +10,16 @@ export interface StrategyChoice {
 }
 export const TEMPLATE_PATH = ["analyses", "backtest", "factor_strategy_bindings"];
 export const LIBRARY_PATH = ["analyses", "backtest", "strategy_bindings"];
+
+export async function readStrategyTemplate(templateRef: string, revisionRef: string, signal?: AbortSignal): Promise<StrategyChoice> {
+  const data = await request(`/api/strategy-library/factor-strategies/${encodeURIComponent(templateRef)}?revision_ref=${encodeURIComponent(revisionRef)}`, { signal });
+  const template = data.template as StrategyChoice | undefined;
+  if (template?.template_ref !== templateRef || template.revision_ref !== revisionRef
+      || !Array.isArray(template.configuration_schema?.fields)) {
+    throw new Error("Strategy template revision did not match");
+  }
+  return template;
+}
 
 export function strategyDefaults(choice: StrategyChoice): JSONObject {
   return Object.fromEntries((choice.configuration_schema?.fields ?? [])

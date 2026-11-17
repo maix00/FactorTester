@@ -2,7 +2,7 @@ import { catalogRows, catalogSearchMatches, catalogIdentity as identity, catalog
 import { sourceIdentity } from "../source-model.ts";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Select, Spin, Tabs, Tag } from "antd";
-import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import { PlayCircleOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import {useAuth} from "../auth.tsx";
 import {FactorFamilyEditor} from "../components/factor-family-editor.tsx";
@@ -13,6 +13,7 @@ import { StrategyDetail } from "../components/strategy-detail.tsx";
 import {FactorFamilyDetail} from "../components/factor-family-detail.tsx";
 import { FactorDetail } from "../components/factor-detail.tsx";
 import { FunctionPage } from "../components/function-page.tsx";
+import { PropertyGroups } from "../components/property-groups.tsx";
 import { TRDataTable } from "../components/data-table.tsx";
 import { DetailsPanel } from "../components/details-panel.tsx";
 import { LibraryCreate } from "../components/library-create.tsx";
@@ -138,6 +139,13 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
       notify({ code: "category.refresh.failed", type: "error", message: t("operations.refreshFailed"), description: message });
     } finally { setCategoryRefreshBusy(false); }
   };
+  const openStrategyTest = (row: Row): void => {
+    if (typeof row.template_ref !== "string" || typeof row.revision_ref !== "string") return;
+    setDetailOpen(false);
+    instance.open("test-bench", { testTab: "configuration", strategyTest: {
+      templateRef: row.template_ref, revisionRef: row.revision_ref, label: displayTitle(row),
+    } });
+  };
   const specialKind=tab==="families"?"family":tab==="sets"?"set":null;
   const relatedJobArgs=(kind:string,ref:string,ownerRef:string,alias:string,ownerUsername:string)=>({
     jobObjectKind:kind,
@@ -174,7 +182,27 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
         ? <Button onClick={() => setCategoryEditing(true)}>{t("category.edit")}</Button>
         : null}
     </div>;
-  const originalContents = tab === "sets" && selected
+  const originalContents = domain === "strategies" && tab === "public" && selected?.template_ref
+    ? <div className="tr-group-detail">
+      <div className="tr-inline-actions">
+        <Tag title={selected.revision_ref}>{`r${String(selected.revision_ref || "—").split(":").pop()}`}</Tag>
+        <Button type="primary" icon={<PlayCircleOutlined />} disabled={!selected.revision_ref}
+          onClick={() => openStrategyTest(selected)}>{t("catalogActions.testStrategy")}</Button>
+      </div>
+      <p>{selected.description}</p>
+      {detailOpen ? <PropertyGroups groups={[{
+        key: "parameters", title: t("configuration.strategyParameterDefaults"),
+        items: (selected.configuration_schema?.fields ?? [])
+          .filter((field: Row) => field.default !== undefined)
+          .map((field: Row) => ({
+            key: field.key,
+            label: t(`configuration.strategyFields.${field.key}`, { defaultValue: field.label }),
+            value: field.default,
+            render: (value: unknown) => t(`configuration.values.${String(value)}`, { defaultValue: String(value) }),
+          })),
+      }]} /> : null}
+    </div>
+    : tab === "sets" && selected
     ? <FactorSetDetail key={identity(selected)} value={selected} />
     : detailError ? <div role="alert">{detailError}</div>
     : tab === "categories" ? categoryContents
@@ -215,7 +243,7 @@ export function CatalogPage({ domain = "products" }: { domain?: Domain }): React
       { title: t("jobs.updated"), dataIndex: "updated_at", responsive: ["lg"] as "lg"[], render: (value: string) => value ? formatDate(value, { dateStyle: "medium", timeStyle: "short" }) : "—" },
       ]),
     ]} />
-    {selected && !mobile && !detailOpen ? <section className="tr-library-detail"><header><h2>{displayTitle(selected)}</h2><Button onClick={() => setDetailOpen(true)}>{t("details")}</Button></header><div className="tr-library-meta">{domain === "factors" && family(selected) !== "—" ? <span>{familyLink(selected)}</span> : null}{tab !== "categories" && owner(selected) !== "—" ? <span>{ownerLink(selected)}</span> : null}{selected.version || selected.current_revision?.revision_number ? <Tag>{selected.version || `r${selected.current_revision.revision_number}`}</Tag> : null}</div>{contents}</section> : null}
+    {selected && !mobile && !detailOpen ? <section className="tr-library-detail"><header><h2>{displayTitle(selected)}</h2><Button onClick={() => setDetailOpen(true)}>{t("details")}</Button></header><div className="tr-library-meta">{domain === "factors" && family(selected) !== "—" ? <span>{familyLink(selected)}</span> : null}{tab !== "categories" && owner(selected) !== "—" ? <span>{ownerLink(selected)}</span> : null}{!selected.template_ref && (selected.version || selected.current_revision?.revision_number) ? <Tag>{selected.version || `r${selected.current_revision.revision_number}`}</Tag> : null}</div>{contents}</section> : null}
     </>}
     {selected && detailOpen ? <DetailsPanel title={displayTitle(selected)} onClose={() => setDetailOpen(false)}>{contents}</DetailsPanel> : null}
   </FunctionPage>;
