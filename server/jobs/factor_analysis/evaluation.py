@@ -27,7 +27,7 @@ from tools.products.product_path_selection import ProductPathSelection
 from server.services.session_runtime import user_obj_for_name
 from tools.data.types import DataTime
 from tools.data.types import finest_index
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import require_frozen_factor
 
 
 @dataclass(slots=True)

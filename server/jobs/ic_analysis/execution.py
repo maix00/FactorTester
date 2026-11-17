@@ -41,7 +41,7 @@ from tools.data.types.time_index import DataIndex
 from tools.factors import Factor
 from tools.factors.FactorFamily import FactorFamily
 from tools.factors.runtime_context import _active_evaluation_session
-from tools.factors.formula_identity import (
+from tools.cli.identities.factor import (
     is_factor_reference,
     require_frozen_factor,
 )
@@ -861,7 +861,7 @@ def _run_ic_compute_to_sink(
             from server.jobs.factor_analysis.evaluation import (
                 factor_series_from_session,
             )
-            from tools.factors.formula_identity import require_frozen_factor
+            from tools.cli.identities.factor import require_frozen_factor
             factor_refs = {}
             for raw in data.get("factors") or ():
                 try:

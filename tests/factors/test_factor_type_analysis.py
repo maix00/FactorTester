@@ -617,7 +617,7 @@ class TestApiSimulation:
 
     def test_run_resolves_target_from_frozen_job_and_calculates_references(self, monkeypatch):
         from server.services.factor_inputs import resolver as factor_param_resolver
-        from tools.factors.formula_identity import freeze_factor_identity
+        from tools.cli.identities.factor import freeze_factor_identity
 
         frozen = freeze_factor_identity(
             owner_ref="principal:alice", family_alias="Family", factor_alias="TargetFactor",

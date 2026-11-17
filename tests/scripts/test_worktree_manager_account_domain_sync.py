@@ -15,7 +15,7 @@ from server.manager.storage.account_domain.remote import (
 from server.manager.storage.account_domain.factor_sync import materialized_factor_configs
 from alpha.factor.presentation.serialized_formula import RESOLVED_MATH_EXPR_VERSION
 from tools.cli.release.research_reporting.public_research.library import PublicResearchLibrary
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 def _source_summary(source):

@@ -119,7 +119,7 @@ def test_factor_family_dependency_scan_finds_nested_frozen_factors(
 def test_family_delete_cascades_received_configs_and_syncs_back(monkeypatch, tmp_path):
     from server.manager.storage.account_domain import AccountDomainSyncService
     from tests.scripts.test_worktree_manager_account_domain_sync import MemoryControlStore
-    from tools.factors.formula_identity import freeze_factor_identity
+    from tools.cli.identities.factor import freeze_factor_identity
     from tools.data.sqlite.db import connect_sqlite
 
     control = MemoryControlStore()

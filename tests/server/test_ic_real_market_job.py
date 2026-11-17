@@ -33,7 +33,7 @@ def test_real_treasury_ic_job_plans_runs_and_reads_selected_artifacts(tmp_path, 
     from tools.data.types import DataColumn
     from tools.factors.FactorFamily import FactorFamily
     from tools.factors.authoring import ColumnRef
-    from tools.factors.formula_identity import freeze_factor_identity
+    from tools.cli.identities.factor import freeze_factor_identity
 
     class AcceptanceFactor(FactorFamily):
         source_freq = "1min"

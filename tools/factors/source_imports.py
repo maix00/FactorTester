@@ -121,6 +121,8 @@ _HOST_MODULES = {
 
 
 def _legacy_module_target(module: str) -> str | None:
+    if module == "tools.factors.formula_identity":
+        return "tools.cli.identities.factor"
     if module == "tools.factors.adapters.alpha.authoring":
         return "tools.factors.authoring"
     if module == _ALPHA_ADAPTER_PREFIX or module.startswith(_ALPHA_ADAPTER_PREFIX + "."):

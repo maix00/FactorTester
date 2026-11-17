@@ -265,3 +265,11 @@ def test_migrate_inline_factor_import_and_each_aliased_module() -> None:
     assert namespace["CLOSE"] is namespace["columns"].CLOSE
     assert namespace["refs"].__name__ == "tools.factors.adapters.alpha.refs"
     assert normalize_factor_source_imports(migrated) == migrated
+
+
+def test_normalize_archived_factor_identity_import():
+    source = "from tools.factors.formula_identity import require_frozen_factor as check\n"
+
+    assert normalize_factor_source_imports(source) == (
+        "from tools.cli.identities.factor import require_frozen_factor as check\n"
+    )

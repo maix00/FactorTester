@@ -25,7 +25,7 @@ from server.modules.custom_factors.client_library import build_client_library_pr
 from tools.cli.release.research_reporting.references.factor_formula import (
     build_factor_reference,
 )
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 @pytest.fixture(autouse=True)

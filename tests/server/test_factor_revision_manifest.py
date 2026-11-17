@@ -7,7 +7,7 @@ from copy import deepcopy
 import pytest
 
 from server.services import factor_revisions
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 def _factor(*, self_fingerprint: str = "b" * 64) -> dict:

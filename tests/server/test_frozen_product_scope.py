@@ -592,7 +592,7 @@ def test_frozen_shared_selection_reaches_backtest_catalog_planner() -> None:
 
 
 def test_execution_excludes_unselected_incomplete_temporary_factor():
-    from tools.factors.formula_identity import freeze_factor_identity
+    from tools.cli.identities.factor import freeze_factor_identity
     def factor(name, params=None):
         return freeze_factor_identity(
             owner_ref='principal:alice', family_alias=name, factor_alias=name,

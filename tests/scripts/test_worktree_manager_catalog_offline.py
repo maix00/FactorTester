@@ -4,7 +4,7 @@ import threading
 
 from server.manager.services.account_domain_projection import factor_rows_from_sync
 from server.manager.services.client_state import ClientStateService
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 def _factor(alias: str, family: str, owner: str) -> dict:

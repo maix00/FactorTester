@@ -9,7 +9,7 @@ from server.manager.services.client_state import ClientStateService
 from server.manager.storage.account_domain import local as local_store
 from server.manager.storage.account_domain.local import LocalAccountDomainStore
 from tools.data.sqlite.db import connect_sqlite
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 class Handler(routes.CatalogRoutesMixin):

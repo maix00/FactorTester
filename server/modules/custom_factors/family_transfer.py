@@ -10,7 +10,7 @@ from tools.data.sqlite.db import connect_sqlite
 from tools.data.sqlite.factor_source_store import get_factor_source_record, upsert_factor_source, delete_factor_source
 from tools.data.sqlite.factor_source_versions import record_factor_formula_version, _ensure_schema as ensure_versions
 from tools.data.sqlite.account_manager.factor_param_config import ensure_factor_param_config_schema
-from tools.factors.formula_identity import freeze_factor_identity, require_frozen_factor
+from tools.cli.identities.factor import freeze_factor_identity, require_frozen_factor
 from server.manager.storage.account_domain.local import LocalAccountDomainStore
 from server.manager.storage.account_domain.payloads import public_payload
 from server.modules.custom_factors.family_impact import factor_set_impacts, factor_matches_family, apply_set_family_change

@@ -148,7 +148,7 @@ def _factor_subjects(
 
 
 def _is_v2_factor_ref(value: str) -> bool:
-    from tools.factors.formula_identity import is_factor_reference
+    from tools.cli.identities.factor import is_factor_reference
 
     return is_factor_reference(value)
 

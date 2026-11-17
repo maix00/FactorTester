@@ -14,7 +14,7 @@ from server.services.factor_inputs.rows import (
 from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 from server.services.run_input_inspection import instantiate_factor_metadata
 from tools.data.types import DataColumnRef
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 from tools.factors import FactorFamily
 from tools.factors.authoring import (
     ConstExpr,

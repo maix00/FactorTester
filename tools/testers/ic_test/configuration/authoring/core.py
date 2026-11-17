@@ -9,7 +9,7 @@ from typing import Any, Mapping
 
 from ..horizon import ICHorizonPolicy
 from .normalization import entry_delays, required_texts
-from tools.factors.formula_identity import is_factor_reference
+from tools.cli.identities.factor import is_factor_reference
 
 
 def _is_frozen_factor_ref(value: str) -> bool:

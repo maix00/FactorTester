@@ -105,7 +105,7 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         # alias 保持纯净；冻结对象以 family_ref 作为语义身份。
         # 直接调用 UniqueObject.__new__（跳过 FactorExpr 的 object.__new__）
         if frozen_identity is not None:
-            from tools.factors.formula_identity import require_frozen_factor_family
+            from tools.cli.identities.factor import require_frozen_factor_family
             frozen_identity = require_frozen_factor_family(frozen_identity)
             if family_ref not in {None, "", frozen_identity["ref"]}:
                 raise ValueError("family_ref conflicts with frozen identity")

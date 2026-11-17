@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import require_frozen_factor
 from tools.parameters import FactorParam
 
 

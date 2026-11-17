@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from server.services.factor_inputs.frozen_records import unique_frozen_factor_records
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import require_frozen_factor
 
 
 class RunFactorResolver:

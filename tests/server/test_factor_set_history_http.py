@@ -43,7 +43,7 @@ def test_history_factor_rejects_unrelated_ref_without_loading_source(monkeypatch
 
 def test_removed_member_detail_reads_historical_source_not_current(monkeypatch,tmp_path):
     import settings
-    from tools.factors.formula_identity import freeze_factor_identity
+    from tools.cli.identities.factor import freeze_factor_identity
     from tools.factors.factor_set_identity import freeze_factor_set_identity
     from tools.data.sqlite.factor_source_versions import record_factor_formula_version
     from tools.data.sqlite.factor_source_store import upsert_factor_source,delete_factor_source

@@ -9,7 +9,7 @@ from server.services.factor_inputs.frozen_records import unique_frozen_factor_re
 from alpha.factor.presentation.serialized_formula import RESOLVED_MATH_EXPR_VERSION
 from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 from alpha.factor import ConstExpr
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import require_frozen_factor
 from tools.parameters import FactorParam
 
 

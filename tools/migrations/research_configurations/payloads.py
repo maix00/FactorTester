@@ -78,7 +78,7 @@ def legacy_snapshot_to_payload(
         if alias:
             factor_aliases.add(alias)
     from server.services.factor_revisions import _load_revision_definition
-    from tools.factors.formula_identity import freeze_factor_identity
+    from tools.cli.identities.factor import freeze_factor_identity
 
     frozen_by_alias: dict[str, dict[str, Any]] = {}
     aliases_by_family: dict[str, list[str]] = {}

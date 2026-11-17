@@ -8,7 +8,7 @@ from server.modules.research import research_jobs, research_bp
 import server.modules.products.product_path_selection  # noqa: F401 - product resolver
 from alpha.factor.presentation.serialized_formula import RESOLVED_MATH_EXPR_VERSION
 from server.services import factor_registry
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 from tools.factors import FactorFamily
 from tools.parameters import DataColumnParam, WindowParam
 from server.services.run_input_inspection import instantiate_factor_metadata

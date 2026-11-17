@@ -39,7 +39,7 @@ from tools.data.factor_workspace.storage import (
     load_factor_source,
     load_public_factor_source,
 )
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 from tools.factors.factor_param_resolution import factor_param_resolver_scope
 
 

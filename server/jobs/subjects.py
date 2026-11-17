@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from tools.factors.formula_identity import build_factor_family_reference
+from tools.cli.identities.factor import build_factor_family_reference
 
 
 @dataclass(frozen=True, order=True)

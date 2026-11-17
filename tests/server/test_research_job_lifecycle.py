@@ -26,7 +26,7 @@ from tools.migrations.research_configurations import storage as configuration_mi
 from tools.data.sqlite.db import connect_sqlite
 from tools.factors.factor_set_identity import freeze_factor_set_identity
 from tools.factors.alias_validator import factor_formula_identity
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 def test_grouped_ic_http_run_lifecycle_preserves_typed_provenance_and_hash(

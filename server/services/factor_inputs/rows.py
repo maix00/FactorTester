@@ -8,8 +8,8 @@ from alpha.factor import ConstExpr
 from tools.cli.release.research_reporting.references.factor_formula import (
     build_factor_reference,
 )
-from tools.factors.formula_identity import freeze_factor_identity
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import freeze_factor_identity
+from tools.cli.identities.factor import require_frozen_factor
 from tools.parameters import DataColumnParam, FactorParam, FinRangeParam, TypeParam
 from tools.parameters.DataColumnParam import data_column_parameter_manifest
 from alpha.factor.presentation.serialized_formula import RESOLVED_MATH_EXPR_VERSION
@@ -117,7 +117,7 @@ def _frozen_record_from_resolved_factor(resolved, text: str) -> dict:
     （``owner_ref`` / 家族实例 / ``expr`` / ``_source_expr`` / ``_params_list``），
     因此不必依赖调用方补参数，也不能因为「拿不到记录」就退回别名存储。
     """
-    from tools.factors.formula_identity import freeze_factor_identity
+    from tools.cli.identities.factor import freeze_factor_identity
 
     family = (
         getattr(resolved, 'factor_family', None)

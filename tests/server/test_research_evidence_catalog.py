@@ -23,7 +23,7 @@ from server.services.research_evidence_catalog.validation import (
     digest,
     validate_identity,
 )
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 def _source(owner: str = "alice") -> dict:

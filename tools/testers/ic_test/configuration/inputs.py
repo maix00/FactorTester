@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
 
-from tools.factors.formula_identity import is_factor_reference
+from tools.cli.identities.factor import is_factor_reference
 from tools.factors.factor_set_identity import is_factor_set_reference
 
 

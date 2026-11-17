@@ -8,7 +8,7 @@ from server.services.factor_inputs.rows import (
     factor_param_value_storage,
     normalize_factor_param_row,
 )
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 def _source(value: int) -> str:

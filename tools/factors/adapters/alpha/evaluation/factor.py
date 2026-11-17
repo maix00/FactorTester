@@ -31,7 +31,7 @@ class Factor(UniqueNameObject, FactorExpr):
 
     @classmethod
     def from_frozen_identity(cls, value: object, *, resolver):
-        from tools.factors.formula_identity import require_frozen_factor
+        from tools.cli.identities.factor import require_frozen_factor
 
         frozen = require_frozen_factor(value)
         hydrated = resolver(frozen)
@@ -134,7 +134,7 @@ class Factor(UniqueNameObject, FactorExpr):
         if expr.param_deps:
             raise ValueError(f"Factor 表达式不能包含未解析的参数引用：{expr.param_deps}")
         if frozen_identity is not None:
-            from tools.factors.formula_identity import require_frozen_factor
+            from tools.cli.identities.factor import require_frozen_factor
             frozen_identity = require_frozen_factor(frozen_identity)
             if factor_ref not in {None, "", frozen_identity["ref"]}:
                 raise ValueError("factor_ref conflicts with frozen identity")

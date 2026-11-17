@@ -44,7 +44,7 @@ from tools.data.account_manage import (
     get_account,
 )
 from tools.factors.factor_param_resolution import factor_param_resolver_scope
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 from tools.parameters import FactorParam
 
 

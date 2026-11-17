@@ -21,7 +21,7 @@ from server.services.factor_registry import (
 from server.services.session_runtime import current_user
 from tools.factors.factor_param_resolution import register_factor_param_resolver
 from tools.factors.factor_param_resolution import factor_param_resolver_scope
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import require_frozen_factor
 
 
 def _request_username() -> str:

@@ -23,7 +23,7 @@ from tools.cli.release.research_reporting.references.factor_set_workspace import
 from tools.cli.release.research_reporting.references.profile_revisions import (
     ProfileRevisionStore,
 )
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 def test_factor_reference_validates_an_opaque_formula_reference() -> None:

@@ -27,7 +27,7 @@ if str(_REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPOSITORY_ROOT))
 
 import settings as Settings
-from tools.factors.formula_identity import (
+from tools.cli.identities.factor import (
     freeze_factor_identity,
     require_frozen_factor,
 )

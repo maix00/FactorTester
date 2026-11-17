@@ -87,7 +87,7 @@ from server.services.transient_strategy_sources import (
 from server.services.transient_strategy_sources import (
     validate_entries as validate_strategy_entries,
 )
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import require_frozen_factor
 
 SUPPORTED_ANALYSES = {"backtest", "ic", "factor_evaluation", "factor_type_analysis"}
 _TASK_NAME_LIMIT = 160

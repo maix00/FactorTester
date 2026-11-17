@@ -12,7 +12,7 @@ from tools.factors.factor_set import FactorSet
 from tools.factors.factor_set_identity import freeze_factor_set_identity
 from tools.factors.FactorFamily import FactorFamily
 from tools.factors.adapters.alpha.evaluation.factor import Factor
-from tools.factors.formula_identity import (
+from tools.cli.identities.factor import (
     freeze_factor_family_identity,
     freeze_factor_identity,
     require_frozen_factor,

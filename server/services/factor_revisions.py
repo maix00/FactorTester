@@ -21,7 +21,7 @@ from server.services.factor_registry import (
 )
 from server.services.run_input_inspection import instantiate_factor_metadata
 from tools.cli.factor_subject_refs import split_owner_qualified_factor_family
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import require_frozen_factor
 
 
 def freeze_factor_revisions(
