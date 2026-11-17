@@ -44,7 +44,7 @@ class FederationPublicDataRoutesMixin:
                 node = authenticated_node(self, method="POST", body=body)
                 if str(request.get("requester_server_id") or "") != node.node_id:
                     raise PermissionError("requesting Manager does not match the signed node")
-                operations = ({"targets", "resolve-selection", "preview", "submit", "job"}
+                operations = ({"targets", "resolve-selection", "preview", "submit", "job", "run-spec"}
                               if kind == "execution" else {"read"})
                 if operation not in operations:
                     raise ValueError("unsupported delegated operation")
@@ -138,6 +138,13 @@ class FederationPublicDataRoutesMixin:
                 value = self.state.test_authoring.node_job_operation(
                     job_id=str(payload.get("job_id") or ""), suffix=suffix, owner=viewer)
                 return {"response": value.payload, "status": value.status}
+            if operation == "run-spec":
+                from server.services.research_runs import load_run_spec
+                digest = payload.get("run_spec_hash")
+                if set(payload) != {"run_spec_hash"} or not isinstance(digest, str):
+                    raise ValueError("run_spec_hash is required")
+                value = load_run_spec(run_spec_hash=digest, owner=viewer)
+                return {"run_spec": value, "source_server_id": self.state.server_id}
             if operation == "targets":
                 from server.modules.nautilus_workbench.execution_nodes import visible_targets
                 return {"targets": visible_targets(viewer), "manager_id": self.state.server_id}

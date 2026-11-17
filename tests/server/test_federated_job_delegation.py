@@ -102,6 +102,20 @@ def test_subordinate_mapping_rechecks_current_keycloak_groups(monkeypatch):
 def test_signed_execution_uses_current_target_scope_and_verified_user(tmp_path, monkeypatch):
     from server.identity import federated_peer_delegation as delegation
     from server.identity.request_context import current_verified_identity
+    import settings as Settings
+    from server.services import research_runs
+
+    monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "federation-runs.sqlite")
+    def create_run(owner, label):
+        return research_runs.create_run(
+            owner=owner, workspace_id="workspace", configuration_id="configuration",
+            configuration_revision=1,
+            run_spec={"run_spec_version": research_runs.RUN_SPEC_VERSION,
+                      "configuration": {"shared": {"label": label}}, "analyses": ["ic"]},
+        )["run_spec_hash"]
+
+    target_hash = create_run("target-name", "target-owned")
+    private_hash = create_run("wrong-name", "other-user")
     state = manager.ManagerState(tmp_path / "exec-repo", "python", server_role="main",
         server_id="target", state_root=tmp_path / "exec-state")
     source_key = NodeKey.load_or_create(tmp_path / "source-exec.key", node_id="source")
@@ -137,6 +151,21 @@ def test_signed_execution_uses_current_target_scope_and_verified_user(tmp_path, 
         with pytest.raises(HTTPError) as revoked:
             client.signed_json("/api/federation/public-data", request)
         assert revoked.value.code == 403 and len(calls) == 1
+        read = {**request, "operation": "run-spec", "payload": {"run_spec_hash": target_hash}}
+        projected = client.signed_json("/api/federation/public-data", read)
+        assert projected["source_server_id"] == "target"
+        assert projected["run_spec"]["run_spec_hash"] == target_hash
+        read["payload"]["run_spec_hash"] = private_hash
+        assert client.signed_json("/api/federation/public-data", read)["run_spec"] is None
+        read["payload"]["owner"] = "wrong-name"
+        with pytest.raises(HTTPError) as spoofed:
+            client.signed_json("/api/federation/public-data", read)
+        assert spoofed.value.code == 400
+        read["payload"] = {"run_spec_hash": target_hash}
+        permissions["read"] = False
+        with pytest.raises(HTTPError) as revoked_read:
+            client.signed_json("/api/federation/public-data", read)
+        assert revoked_read.value.code == 403
         request["requester_server_id"] = "different-node"
         with pytest.raises(HTTPError) as forged:
             client.signed_json("/api/federation/public-data", request)
