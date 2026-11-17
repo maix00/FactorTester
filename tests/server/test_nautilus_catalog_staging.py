@@ -687,7 +687,8 @@ def test_portable_catalog_binding_selects_one_exact_offer_for_a_shared_product_p
     assert captured[0].source_authority == installation.installation_ref
     with pytest.raises(ValueError, match="cover exactly the frozen catalog paths"):
         catalog_staging.stage_run_spec_catalogs(
-            staging_requests=[{"role": "signal", "paths": ["another-product"]}],
+            staging_requests=[{"role": role, "paths": ["another-product"]}
+                              for role in ("signal", "execution")],
             source_key=member.id, frequency="MIN1",
             start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
             target_root=tmp_path, execution_binding=binding,
@@ -1029,14 +1030,28 @@ def test_same_product_term_curves_keep_bundle_and_node_identity(tmp_path):
     assert len({item.term_curve_catalog.product_ref for item in catalogs.signal_refs}) == 2
 
 
+def _physical_catalog_request(target, paths, *, frequency="MIN1", budget=None):
+    from traderesearch_data.nautilus import CatalogLoadRequest, CatalogStagingRequest
+
+    start_utc, end_utc = "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"
+    member = f"LocalCNFuturesContract{frequency}"
+    return CatalogLoadRequest(
+        source_key=member, frequency=frequency, bundle_id="Local", bundle_version="test",
+        bundle_fingerprint="sha256:test", member_id=member,
+        related_members=("FieldHistory:market_rules:exchange",),
+        staging_requests=tuple(CatalogStagingRequest(tuple(item)) for item in paths),
+        start_utc=start_utc, end_utc=end_utc, start_ns=_ns(start_utc), end_ns=_ns(end_utc),
+        target_root=target, max_input_bars=budget,
+    )
+
+
 @pytest.mark.parametrize("selected", [
     "CFFEX|F|T|2403",
     "Product/Futures/CNFutures/_products/T.CFE",
     "Product/Futures/CNFutures/_products/T.CFE/_series/primary_adjusted",
 ])
-def test_stage_run_spec_catalogs_writes_each_frozen_contract(monkeypatch, tmp_path, selected):
+def test_physical_staging_writes_each_frozen_contract(monkeypatch, tmp_path, selected):
     from types import SimpleNamespace
-    from server.services.nautilus_bridge import catalog_staging
     from sources.LocalCNFutures import nautilus_catalog
     monkeypatch.setattr(nautilus_catalog, "_physical_lifecycle", lambda uid: {})
 
@@ -1066,13 +1081,10 @@ def test_stage_run_spec_catalogs_writes_each_frozen_contract(monkeypatch, tmp_pa
         calls.append(str(target))
         captured.update(source=source, target=str(target), **kwargs)
     monkeypatch.setattr(nautilus_catalog, "stage_contract_minute_catalog", stage)
-    result = catalog_staging.stage_run_spec_catalogs(
-        staging_requests=[{"paths": [selected]}, {"paths": [selected]}],
-        source_key="LocalCNFuturesContractMIN1", frequency="MIN1",
-        start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
-        target_root=tmp_path,
+    result = nautilus_catalog.stage_contract_catalogs(
+        _physical_catalog_request(tmp_path, ([selected], [selected])),
     )
-    assert result["T"]["contract_uid"] == "CFFEX|F|T|2403"
+    assert result["CFFEX|F|T|2403"]["contract_uid"] == "CFFEX|F|T|2403"
     assert captured["target"].endswith("CFFEX_F_T_2403")
     assert captured["contract_uid"] == "CFFEX|F|T|2403"
     assert len(calls) == 1
@@ -1123,7 +1135,6 @@ def test_stage_run_spec_resolves_signal_member_from_the_same_bundle(monkeypatch,
 
 def test_source_staging_spends_one_frozen_budget_across_products(monkeypatch, tmp_path):
     from types import SimpleNamespace
-    from server.services.nautilus_bridge import catalog_staging
     from sources.LocalCNFutures import nautilus_catalog
     monkeypatch.setattr(nautilus_catalog, "_physical_lifecycle", lambda uid: {})
 
@@ -1146,25 +1157,24 @@ def test_source_staging_spends_one_frozen_budget_across_products(monkeypatch, tm
         (target / 'receipt').write_text('staged')
         return SimpleNamespace(selected_count=count)
     monkeypatch.setattr(nautilus_catalog, 'stage_contract_minute_catalog', stage)
-    kwargs = dict(staging_requests=[{'paths': contracts}], source_key='LocalCNFuturesContractMIN1',
-                  frequency='MIN1', start_utc='2024-01-02T00:00:00Z',
-                  end_utc='2024-01-03T00:00:00Z', target_root=tmp_path)
     unrelated = tmp_path / 'unrelated'
     unrelated.mkdir()
     (unrelated / 'receipt').write_text('preserve')
     with pytest.raises(ValueError, match='max_bars budget'):
-        catalog_staging.stage_run_spec_catalogs(**kwargs, max_input_bars=7)
+        nautilus_catalog.stage_contract_catalogs(_physical_catalog_request(tmp_path, (contracts,), budget=7))
     assert budgets == [7, 3]
     assert not (tmp_path / 'CFFEX_F_T_2403').exists()
     assert (unrelated / 'receipt').read_text() == 'preserve'
     budgets.clear()
-    assert set(catalog_staging.stage_run_spec_catalogs(**kwargs, max_input_bars=8)) == {'T', 'TL'}
+    assert set(nautilus_catalog.stage_contract_catalogs(
+        _physical_catalog_request(tmp_path, (contracts,), budget=8),
+    )) == set(contracts)
     assert budgets == [8, 4]
     assert (tmp_path / 'CFFEX_F_T_2403' / 'receipt').exists()
     assert (tmp_path / 'CFFEX_F_TL_2403' / 'receipt').exists()
 
 
-def test_physical_staging_preserves_contracts_while_legacy_consumer_rejects_them(monkeypatch, tmp_path):
+def test_physical_diagnostics_stage_multiple_contracts_without_the_legacy_runspec_adapter(monkeypatch, tmp_path):
     import pytest
     from types import SimpleNamespace
     from server.services.nautilus_bridge import catalog_staging
@@ -1193,7 +1203,7 @@ def test_physical_staging_preserves_contracts_while_legacy_consumer_rejects_them
                         ))
     monkeypatch.setattr(nautilus_catalog, "stage_contract_minute_catalog",
                         lambda source, target, **kwargs: calls.append(str(target)))
-    with pytest.raises(ValueError, match="multiple contracts"):
+    with pytest.raises(ValueError, match="requires signal and physical execution paths"):
         catalog_staging.stage_run_spec_catalogs(
             staging_requests=[{"paths": [row["uid"] for row in rows]}],
             source_key="LocalCNFuturesContractMIN1", frequency="MIN1",
@@ -1235,9 +1245,8 @@ def test_physical_staging_preserves_contracts_while_legacy_consumer_rejects_them
     assert budgets == [6, 3]
 
 
-def test_stage_run_spec_catalogs_dispatches_day1_reader(monkeypatch, tmp_path):
+def test_physical_staging_dispatches_day1_reader(monkeypatch, tmp_path):
     from types import SimpleNamespace
-    from server.services.nautilus_bridge import catalog_staging
     from sources.LocalCNFutures import nautilus_catalog
     monkeypatch.setattr(nautilus_catalog, "_physical_lifecycle", lambda uid: {})
 
@@ -1265,13 +1274,10 @@ def test_stage_run_spec_catalogs_dispatches_day1_reader(monkeypatch, tmp_path):
     def stage_daily(source, target, **kwargs):
         captured.update(source=str(source), target=str(target), **kwargs)
     monkeypatch.setattr(nautilus_catalog, "stage_contract_daily_catalog", stage_daily)
-    result = catalog_staging.stage_run_spec_catalogs(
-        staging_requests=[{"paths": ["CFFEX|F|T|2403"]}],
-        source_key="LocalCNFuturesContractDAY1", frequency="DAY1",
-        start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
-        target_root=tmp_path,
+    result = nautilus_catalog.stage_contract_catalogs(
+        _physical_catalog_request(tmp_path, (("CFFEX|F|T|2403",),), frequency="DAY1"),
     )
-    assert result["T"]["contract_uid"] == "CFFEX|F|T|2403"
+    assert result["CFFEX|F|T|2403"]["contract_uid"] == "CFFEX|F|T|2403"
     from datetime import date
     assert captured["source"] == "/data/term.parquet"
     assert captured["product_codes"] == {"T.SHFE"}
@@ -1296,23 +1302,13 @@ def test_build_contract_spec_validates_bundle_supplied_native_margin():
                 )
 
 
-def test_market_member_must_declare_related_history_member(monkeypatch, tmp_path):
-    import pytest
+def test_market_member_must_declare_related_history_member(tmp_path):
     from dataclasses import replace
-    from server.services.nautilus_bridge import catalog_staging
-    from sources.registry import installed_bundles
+    from sources.LocalCNFutures import nautilus_catalog
 
-    bundle = installed_bundles()[0]
-    member = next(item for item in bundle.members if item.id == "LocalCNFuturesContractMIN1")
-    bundle = replace(bundle, members=(replace(member, related_members=()),))
-    monkeypatch.setattr(catalog_staging, "installed_bundles", lambda: (bundle,))
+    request = _physical_catalog_request(tmp_path, (("CFFEX|F|T|2403",),))
     with pytest.raises(ValueError, match="does not declare its historical rules member"):
-        catalog_staging.stage_run_spec_catalogs(
-            staging_requests=[{"paths": ["CFFEX|F|T|2403"]}],
-            source_key="LocalCNFuturesContractMIN1", frequency="MIN1",
-            start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
-            target_root=tmp_path,
-        )
+        nautilus_catalog.stage_contract_catalogs(replace(request, related_members=()))
 
 
 def test_empty_catalog_request_fails_before_activation(monkeypatch, tmp_path):
@@ -1339,26 +1335,46 @@ def _bundle_with_loader():
     member = next(item for item in bundle.members if item.id == "LocalCNFuturesContractMIN1")
     member = replace(member, id="ExampleRates", frequency="MIN15",
                      related_members=(),
-                     integrations=(("nautilus_catalog", "external_rates.catalog:stage"),))
-    return replace(bundle, bundle_id="external", members=(member,))
+                     integrations=(
+                         ("nautilus_catalog", "external_rates.catalog:stage"),
+                         ("nautilus_signal_member", "external_rates.catalog:signal_member"),
+                     ))
+    signal = replace(member, id="ExampleRatesSignal", integrations=())
+    return replace(bundle, bundle_id="external", members=(member, signal))
 
 
 def test_staging_dispatches_source_owned_non_cn_loader(monkeypatch, tmp_path):
     from types import SimpleNamespace
     from server.services.nautilus_bridge import catalog_staging
-    from traderesearch_data.nautilus import CatalogHistoryRequirement
+    import json
+    from traderesearch_data.nautilus import (
+        CatalogHistoryRequirement, CatalogMemberRef, CatalogSet, ExecutionRouteRef,
+        SignalCatalogRef,
+    )
     bundle = _bundle_with_loader()
     monkeypatch.setattr(catalog_staging, "installed_bundles", lambda: (bundle,))
     captured = []
-    result = {"EXAMPLE": {"catalog_dir": str(tmp_path), "contract_uid": "neutral:rate"}}
+    physical = CatalogMemberRef(
+        "external", "external", "ExampleRates", "neutral:rate", "neutral:rate",
+        "neutral:rate", tmp_path, "physical",
+    )
+    signal = SignalCatalogRef(
+        "external", "external", "ExampleRatesSignal", "neutral:rate:signal",
+        "neutral:rate", "neutral:rate", "rates.signal", tmp_path, "signal", "raw",
+    )
+    route = ExecutionRouteRef(signal, physical, 1, 1, "rates-map", "source_timestamp")
+    result = CatalogSet((physical,), (signal,), (route,))
+    for name, count in (("factor_tester_catalog_receipt.json", 1000),
+                        ("factor_tester_signal_catalog_receipt.json", 234)):
+        (tmp_path / name).write_text(json.dumps({"selected_count": count}))
     def stage(request):
         captured.append(request)
         return result
     def activate(name):
         assert name == "external_rates.catalog"
-        return SimpleNamespace(stage=stage)
+        return SimpleNamespace(stage=stage, signal_member=lambda: "ExampleRatesSignal")
     monkeypatch.setattr(catalog_staging, "import_module", activate)
-    requests = [{"paths": ["neutral:rate"]}]
+    requests = [{"role": role, "paths": ["neutral:rate"]} for role in ("signal", "execution")]
     actual = catalog_staging.stage_run_spec_catalogs(
         staging_requests=requests, source_key="ExampleRates", frequency="MIN15",
         start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
@@ -1369,6 +1385,7 @@ def test_staging_dispatches_source_owned_non_cn_loader(monkeypatch, tmp_path):
             "full_partitions": 1, "blockers": [],
         }})
     assert actual is result
+    assert catalog_staging._group_bar_count(actual) == 1234
     assert len(captured) == 1
     from dataclasses import FrozenInstanceError
     from traderesearch_data.nautilus import CatalogLoadRequest
@@ -1411,7 +1428,9 @@ def test_invalid_source_selection_never_activates_or_creates_catalog(monkeypatch
         monkeypatch.setattr(catalog_staging, "installed_bundles", lambda: inventory)
         with pytest.raises(ValueError):
             catalog_staging.stage_run_spec_catalogs(
-                staging_requests=[], source_key="ExampleRates", frequency="MIN15",
+                staging_requests=[{"role": role, "paths": ["neutral:rate"]}
+                                  for role in ("signal", "execution")],
+                source_key="ExampleRates", frequency="MIN15",
                 start_utc="2024-01-02T00:00:00Z", end_utc="2024-01-03T00:00:00Z",
                 target_root=target)
         assert not target.exists()

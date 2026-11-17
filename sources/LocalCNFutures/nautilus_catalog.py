@@ -757,47 +757,6 @@ def _selected_contracts(request: CatalogLoadRequest) -> tuple[str, ...]:
     ))
 
 
-def _legacy_contract_catalogs(request: CatalogLoadRequest) -> dict[str, dict[str, str]]:
-    contracts = _selected_contracts(request)
-    if not contracts:
-        raise ValueError("catalog staging request has no physical execution paths")
-    products: dict[str, str] = {}
-    for uid in contracts:
-        product = uid.split("|")[2]
-        if product in products:
-            raise ValueError(
-                f"{product}: multiple contracts are not supported by the "
-                "single-catalog consumer contract"
-            )
-        products[product] = uid
-    if request.history_requirement is not None:
-        starts = []
-        for uid in contracts:
-            product = find_contract_product(uid)
-            if product is None:
-                raise ValueError(f"contract is not in the product catalog: {uid}")
-            parent = product.get_parent_product()
-            if request.frequency == "MIN1":
-                source_path = contract_data_path_for(uid, product)
-                starts.append(_signal_history_start(str(source_path), request=request))
-            elif request.frequency == "DAY1":
-                if parent is None:
-                    raise ValueError(f"contract has no parent product: {uid}")
-                term_path = parent.get_term_structure_path()
-                if not term_path:
-                    raise ValueError(f"product has no DAY1 term-structure artifact: {uid}")
-                starts.append(_daily_history_start(
-                    term_path, parent, uid, request=request,
-                ))
-            else:
-                raise ValueError(
-                    f"automatic history prefetch is unsupported for {request.frequency}"
-                )
-        request = replace(request, start_ns=min(starts, default=request.start_ns))
-    staged = _stage_contract_catalogs(request, contracts)
-    return {product: staged[uid] for product, uid in products.items()}
-
-
 def _catalog_receipt(directory: Path, name: str) -> dict[str, Any]:
     receipt = json.loads((directory / name).read_text(encoding="utf-8"))
     if not isinstance(receipt, dict):
@@ -1264,10 +1223,8 @@ def _stage_signal_execution_catalogs(request: CatalogLoadRequest) -> CatalogSet:
 
 
 def stage_catalogs(request: CatalogLoadRequest) -> CatalogLoadResult:
-    """Stage physical-only catalogs or a typed continuous-signal/contract set."""
-    if _selected_paths(request, role="signal"):
-        return _stage_signal_execution_catalogs(request)
-    return _legacy_contract_catalogs(request)
+    """Stage the typed signal and listed-contract routes required by a RunSpec."""
+    return _stage_signal_execution_catalogs(request)
 
 
 def read_adjustment_inputs(
@@ -1402,7 +1359,34 @@ def read_adjustment_inputs(
 
 def stage_contract_catalogs(request: CatalogLoadRequest) -> dict[str, dict[str, str]]:
     """Stage each physical contract within its listed trading dates and the requested window."""
-    return _stage_contract_catalogs(request, _selected_contracts(request))
+    contracts = _selected_contracts(request)
+    if not contracts:
+        raise ValueError("catalog staging request has no physical execution paths")
+    if request.history_requirement is not None:
+        starts = []
+        for uid in contracts:
+            product = find_contract_product(uid)
+            if product is None:
+                raise ValueError(f"contract is not in the product catalog: {uid}")
+            parent = product.get_parent_product()
+            if request.frequency == "MIN1":
+                source_path = contract_data_path_for(uid, product)
+                starts.append(_signal_history_start(str(source_path), request=request))
+            elif request.frequency == "DAY1":
+                if parent is None:
+                    raise ValueError(f"contract has no parent product: {uid}")
+                term_path = parent.get_term_structure_path()
+                if not term_path:
+                    raise ValueError(f"product has no DAY1 term-structure artifact: {uid}")
+                starts.append(_daily_history_start(
+                    term_path, parent, uid, request=request,
+                ))
+            else:
+                raise ValueError(
+                    f"automatic history prefetch is unsupported for {request.frequency}"
+                )
+        request = replace(request, start_ns=min(starts, default=request.start_ns))
+    return _stage_contract_catalogs(request, contracts)
 
 
 def _stage_contract_catalogs(

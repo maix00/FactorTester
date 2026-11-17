@@ -605,7 +605,7 @@ class CatalogLoadRequest:
 # Temporary compatibility return for source loaders not yet migrated to the
 # typed signal/execution contract. Formal RunSpec consumers must reject this
 # legacy shape once dual-plane execution is required.
-CatalogLoadResult = CatalogSet | dict[str, dict[str, str]]
+CatalogLoadResult = CatalogSet
 
 
 # The loader is source-owned; no engine or platform domain objects cross this

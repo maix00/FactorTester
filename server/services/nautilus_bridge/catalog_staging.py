@@ -138,7 +138,7 @@ def _load_bundle_catalogs(
     term_columns: tuple[str, ...] = (),
     performance_start_ns: int | None = None,
     history_requirement: CatalogHistoryRequirement | None = None,
-) -> Any:
+) -> CatalogSet:
     matches = []
     for bundle in bundles:
         if bundle.execution_location != "server":
@@ -173,7 +173,8 @@ def _load_bundle_catalogs(
     load_catalog = cast(NautilusCatalogLoader, loader)
 
     signal_member_id = None
-    if any(item.role == "signal" for item in requests):
+    wants_signal = any(item.role == "signal" for item in requests)
+    if wants_signal:
         signal_resolver = dict(member.integrations).get("nautilus_signal_member")
         if not signal_resolver:
             raise ValueError("source member does not declare its continuous-signal member")
@@ -210,14 +211,13 @@ def _load_bundle_catalogs(
         history_requirement=history_requirement,
     )
     result = load_catalog(request)
-    if signal_member_id is not None and (
-        not isinstance(result, CatalogSet)
-        or not result.signal_refs or not result.refs or not result.execution_routes
-    ):
+    if (not isinstance(result, CatalogSet) or not result.refs
+            or (wants_signal and (not result.signal_refs or not result.execution_routes))):
         raise ValueError(
             "signal staging requires typed signal and physical catalogs with execution routes"
+            if wants_signal else "execution staging requires typed physical catalogs"
         )
-    if installation is not None and isinstance(result, CatalogSet):
+    if installation is not None:
         _verify_bound_catalog_set(result, request)
     return result
 
@@ -246,43 +246,30 @@ def _verify_bound_catalog_set(result: CatalogSet, request: CatalogLoadRequest) -
                 raise ValueError("staged catalog escapes the selected source staging root")
 
 
-def _group_bar_count(result: Any) -> int:
-    """Count staged input Bars from small receipts, without reopening catalog data."""
-    if isinstance(result, CatalogSet):
-        directories = [item.catalog_dir for item in (*result.refs, *result.signal_refs)]
-    elif isinstance(result, dict):
-        directories = [Path(str(item["catalog_dir"])) for item in result.values()]
-    else:
-        raise ValueError("Bar budget requires a catalog result with source receipts")
-    seen: set[Path] = set()
+def _group_bar_count(result: CatalogSet) -> int:
+    """Count the exact signal and execution receipts admitted to replay."""
+    counted: set[Path] = set()
     total = 0
-    for value in directories:
-        folder = Path(value).resolve(strict=True)
-        if folder in seen:
-            continue
-        seen.add(folder)
-        receipt_path = next((path for path in (
-            folder / "factor_tester_signal_catalog_receipt.json",
-            folder / "factor_tester_catalog_receipt.json",
-        ) if path.is_file()), None)
-        if receipt_path is None:
-            raise ValueError(f"catalog has no Bar-count receipt: {folder}")
-        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-        count = receipt.get("selected_count")
-        if type(count) is not int or count < 0:
-            raise ValueError(f"catalog has an invalid selected Bar count: {folder}")
-        total += count
+    for refs, filename in (
+        (result.refs, "factor_tester_catalog_receipt.json"),
+        (result.signal_refs, "factor_tester_signal_catalog_receipt.json"),
+    ):
+        for ref in refs:
+            receipt_path = ref.catalog_dir.resolve(strict=True) / filename
+            if receipt_path in counted:
+                continue
+            counted.add(receipt_path)
+            receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+            count = receipt.get("selected_count")
+            if type(count) is not int or count < 1:
+                raise ValueError(f"catalog has an invalid selected Bar count: {receipt_path}")
+            total += count
     return total
 
 
-def _merge_catalog_sets(results: list[Any]) -> Any:
+def _merge_catalog_sets(results: list[CatalogSet]) -> CatalogSet:
     if len(results) == 1:
         return results[0]
-    if not all(isinstance(item, CatalogSet) for item in results):
-        raise ValueError(
-            "multiple Bundle sources require typed CatalogSet results; "
-            "legacy physical-only catalogs cannot preserve source identity"
-        )
     physical = tuple(ref for result in results for ref in result.refs)
     by_contract: dict[str, Path] = {}
     for ref in physical:
@@ -315,7 +302,7 @@ def stage_run_spec_catalogs(
     term_columns: tuple[str, ...] = (),
     performance_start_utc: str | None = None,
     history_requirement: dict[str, Any] | None = None,
-) -> dict[str, dict[str, str]] | CatalogSet:
+) -> CatalogSet:
     """Stage each frozen source group sequentially and preserve its authority."""
     if not isinstance(staging_requests, (list, tuple)) or not staging_requests:
         raise ValueError("catalog staging request has no members")
@@ -337,6 +324,9 @@ def stage_run_spec_catalogs(
         )
     except (AttributeError, TypeError, ValueError) as exc:
         raise ValueError("invalid catalog staging request") from exc
+
+    if {request.role for request in requests} != {"signal", "execution"}:
+        raise ValueError("RunSpec catalog staging requires signal and physical execution paths")
 
     bound_sources = _bound_source_inputs(execution_binding, frequency=frequency, job_owner=job_owner)
     groups: dict[tuple[str, str], dict[str, Any]] = {}
@@ -393,7 +383,7 @@ def stage_run_spec_catalogs(
             raise ValueError("invalid Alpha catalog history requirement") from error
     bundles = tuple(installed_bundles())
     remaining = max_input_bars
-    results: list[Any] = []
+    results: list[CatalogSet] = []
     new_group_roots: list[Path] = []
     try:
         for installation, member_key, grouped_requests in source_groups:
@@ -419,7 +409,7 @@ def stage_run_spec_catalogs(
                 performance_start_ns=performance_start_ns,
                 history_requirement=typed_history,
             )
-            if remaining is not None and (isinstance(result, CatalogSet) or len(source_groups) > 1):
+            if remaining is not None:
                 consumed = _group_bar_count(result)
                 if consumed > remaining:
                     raise ValueError("catalog source exceeded the remaining total Bar budget")
