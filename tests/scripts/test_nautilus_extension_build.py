@@ -41,9 +41,12 @@ def test_builder_uses_vendor_toolchain_and_reused_dev_target():
     assert 'NAUTILUS_HOST_CACHE_MAX_GB:-3' in builder
     assert 'NAUTILUS_HOST_CACHE_TOLERANCE_KB:-64' in builder
     assert 'NAUTILUS_BUILD_RSS_MAX_GB:-3' in builder
-    assert 'NAUTILUS_BUILD_DISK_RESERVE_MB:-256' in builder
+    assert 'NAUTILUS_BUILD_DISK_RESERVE_MB:-16' in builder
     assert 'NAUTILUS_BUILD_MONITOR_INTERVAL_MS:-250' in builder
     assert 'CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"' in builder
+    assert 'native_build_lock.py' in builder and '.tr-runtime-build.lock' in builder
+    assert 'cmp -s "$published" "$linked"' in builder
+    assert "final_disk_kb = target_size_kb()" in builder
     assert 'time.sleep(interval_ms / 1000)' in builder
     assert 'disk_stop_kb = max(target_stop_kb, initial_disk_kb)' in builder
     assert "no build artifacts were deleted" in builder
@@ -60,7 +63,7 @@ def test_builder_uses_vendor_toolchain_and_reused_dev_target():
     assert "if process.poll() is not None:" in builder
     assert "except PermissionError:" in builder
     assert "if not stop_process_group():" in builder
-    assert '"maturin", "develop", "--profile", "dev", "--locked"' in builder
+    assert '"maturin", "develop", "--profile", "dev", "--locked", "--strip"' in builder
     assert 'getattr(native, "__file__", None)' in builder
     assert "_libnautilus" in builder
     assert "traderesearch_nautilus_runtime" in builder

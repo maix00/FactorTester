@@ -12,7 +12,7 @@ DEV_OPT_LEVEL="${CARGO_PROFILE_DEV_OPT_LEVEL:-1}"
 CACHE_LIMIT_GB="${NAUTILUS_HOST_CACHE_MAX_GB:-3}"
 CACHE_TOLERANCE_KB="${NAUTILUS_HOST_CACHE_TOLERANCE_KB:-64}"
 RSS_LIMIT_GB="${NAUTILUS_BUILD_RSS_MAX_GB:-3}"
-DISK_RESERVE_MB="${NAUTILUS_BUILD_DISK_RESERVE_MB:-256}"
+DISK_RESERVE_MB="${NAUTILUS_BUILD_DISK_RESERVE_MB:-16}"
 DISK_MONITOR_GUARD_KB=$((64 * 1024))
 MONITOR_INTERVAL_MS="${NAUTILUS_BUILD_MONITOR_INTERVAL_MS:-250}"
 MATURIN_SKIP_INSTALL="${NAUTILUS_MATURIN_SKIP_INSTALL:-1}"
@@ -30,6 +30,10 @@ done
 if [[ -L "$HOST_TARGET" ]]; then
   echo "Cargo target cache must be a real directory, not a symlink: $HOST_TARGET" >&2
   exit 2
+fi
+if [[ "${TR_NATIVE_BUILD_LOCK_HELD:-0}" != 1 ]]; then
+  exec python3 "${ROOT_DIR}/scripts/server/native_build_lock.py" \
+    "${HOST_TARGET}/.tr-runtime-build.lock" bash "$0" "$@"
 fi
 
 if [[ ! -f "${NAUTILUS_ROOT}/rust-toolchain.toml" || ! -f "${PYTHON_SOURCE}/pyproject.toml" ]]; then
@@ -156,8 +160,33 @@ prune_incremental_cache() {
   fi
 }
 
+deduplicate_host_runtime_output() {
+  # Cargo can keep two byte-identical copies of the published shared library.
+  # Link the owned cache copies after checking equality. The installed module
+  # is outside this target and keeps its own inode.
+  [[ "$HOST_TARGET" == "$ROOT_DIR/.artifacts/nautilus-build/host-target" ]] || return 0
+  local extension published linked temporary
+  for extension in dylib so; do
+    published="${HOST_TARGET}/debug/lib_libnautilus.${extension}"
+    linked="${HOST_TARGET}/debug/deps/lib_libnautilus.${extension}"
+    [[ -f "$published" && ! -L "$published" && -f "$linked" && ! -L "$linked" ]] || continue
+    [[ "$published" -ef "$linked" ]] && continue
+    cmp -s "$published" "$linked" || continue
+    temporary="$(mktemp -d "${HOST_TARGET}/debug/.runtime-link.XXXXXX")" || return 1
+    if ln "$linked" "$temporary/output" && mv -f "$temporary/output" "$published"; then
+      rmdir "$temporary"
+      echo "Cargo runtime output deduplicated; both cache paths remain available."
+    else
+      [[ ! -e "$temporary/output" ]] || unlink "$temporary/output"
+      rmdir "$temporary"
+      return 1
+    fi
+  done
+}
+
 if runtime_is_ready; then
   prune_incremental_cache
+  deduplicate_host_runtime_output
   enforce_host_cache_budget || exit 2
   echo "NautilusTrader extension is already built from the pinned vendor source."
   exit 0
@@ -175,6 +204,7 @@ if [[ "$MATURIN_SKIP_INSTALL" == 1 ]]; then
 fi
 cd "${NAUTILUS_ROOT}"
 
+deduplicate_host_runtime_output
 CACHE_LIMIT_KB=$(( CACHE_LIMIT_GB * 1024 * 1024 + CACHE_TOLERANCE_KB ))
 RSS_LIMIT_KB=$(( RSS_LIMIT_GB * 1024 * 1024 ))
 DISK_RESERVE_KB=$(( DISK_RESERVE_MB * 1024 ))
@@ -237,7 +267,7 @@ target_stop_kb, rss_stop_kb, interval_ms = map(int, sys.argv[2:5])
 env_name, manifest, skip_install = sys.argv[5:]
 command = [
     "conda", "run", "--no-capture-output", "-n", env_name,
-    "maturin", "develop", "--profile", "dev", "--locked", "--manifest-path", manifest,
+    "maturin", "develop", "--profile", "dev", "--locked", "--strip", "--manifest-path", manifest,
 ]
 if skip_install == "1":
     command.append("--skip-install")
@@ -353,6 +383,9 @@ while process.poll() is None:
     time.sleep(interval_ms / 1000)
 
 return_code = process.wait()
+final_disk_kb = target_size_kb()
+if final_disk_kb is not None:
+    peak_disk_kb = max(peak_disk_kb, final_disk_kb)
 print(
     f"Build high-water: Cargo target {peak_disk_kb // 1024} MiB, "
     f"process-tree RSS sum {peak_rss_kb // 1024} MiB.",
@@ -369,4 +402,5 @@ runtime_is_ready record || {
 }
 
 prune_incremental_cache
+deduplicate_host_runtime_output
 enforce_host_cache_budget
