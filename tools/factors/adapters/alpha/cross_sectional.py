@@ -2,18 +2,11 @@
 
 from alpha.factor.operators.cross_sectional import CrossSectionalExpr as AlphaCrossSectionalExpr
 
-from alpha.factor import FactorExpr
 from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
 
 
-class CrossSectionalExprAdapter(TradeResearchFactorExpr, AlphaCrossSectionalExpr):
+class CrossSectionalExprAdapter(AlphaCrossSectionalExpr, TradeResearchFactorExpr):
     """Adapt Alpha operator nodes to TradeResearch's evaluation context."""
-
-    def __init__(self, op, *operands, category=None, exposure_count=None):
-        node = AlphaCrossSectionalExpr(
-            op, *operands, category=category, exposure_count=exposure_count,
-        )
-        self.__dict__.update(vars(node))
 
     @classmethod
     def from_alpha(cls, node):
@@ -24,22 +17,7 @@ class CrossSectionalExprAdapter(TradeResearchFactorExpr, AlphaCrossSectionalExpr
         return result
 
     def resolve(self, *args, **kwargs):
-        return self.from_alpha(AlphaCrossSectionalExpr.resolve(self, *args, **kwargs))
-
-    def _structural_key(self):
-        return AlphaCrossSectionalExpr._structural_key(self)
-
-    def _presentation_fields(self):
-        return 'CrossSectionalOp', {
-            'op': self.op,
-            'operand': self.operand,
-            'left': self.left,
-            'right': self.operands[1] if len(self.operands) > 1 else None,
-        }
-
-    @property
-    def op_name(self):
-        return AlphaCrossSectionalExpr.op_name.fget(self)
+        return self.from_alpha(super().resolve(*args, **kwargs))
 
 
 __all__ = ["CrossSectionalExprAdapter"]
