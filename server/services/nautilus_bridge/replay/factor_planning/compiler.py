@@ -7,29 +7,8 @@ from server.services.nautilus_bridge.config import FrozenSignalSchedule
 from tools.data.types.time_freq import DataFreq
 
 
-def _frozen_shared_plan(
-    bindings, refs, products, calendar, *,
-    factor_mode=None, source_freq=DataFreq.MIN1,
-):
-    if not bindings or set(refs) != set(bindings) or "signal" not in bindings:
-        raise ValueError("factor roles must exactly bind frozen refs and include signal")
-    expressions = {}
-    for role, expression in bindings.items():
-        ref = refs[role]
-        if ref in expressions and expressions[ref].semantic_fingerprint() != expression.semantic_fingerprint():
-            raise ValueError("one frozen factor ref resolved to conflicting expressions")
-        expressions[ref] = expression
-    spec,output_by_ref=_compile_frozen_roots(
-        expressions, products, calendar,
-        source_freq=source_freq,
-        factor_mode=factor_mode,
-    )
-    return spec, {role: output_by_ref[ref] for role, ref in refs.items()}
-
-
 def _compile_frozen_roots(
-    expressions, products, calendar, *, source_freq=DataFreq.MIN1,
-    factor_mode=None,
+    expressions, products, calendar, *, source_freq: DataFreq, factor_mode: str,
 ):
     from alpha.factor import FactorExpr
     from alpha.factor.compiler import native_bar_field
@@ -42,7 +21,7 @@ def _compile_frozen_roots(
         raise ValueError("Nautilus backtests require Alpha-owned FactorExpr roots")
     context = EvaluateContext(
         products=tuple(products), freq=source_freq, panel_timeline=calendar,
-        execution_mode="incremental",
+        execution_mode="backtest",
     )
     vendor_roots = lower_alpha_host_expressions(roots, context, preserve_adjustments=True)
     if any(root is None for root in vendor_roots):

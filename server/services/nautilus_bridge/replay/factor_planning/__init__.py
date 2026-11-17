@@ -11,7 +11,6 @@ from .adjustment_inputs import build_adjustment_ratio_overrides
 from .compiler import (
     _append_signal_schedule_outputs,
     _compile_frozen_roots,
-    _frozen_shared_plan,
     _source_frequency,
 )
 from .signal_inputs import (
@@ -24,7 +23,6 @@ __all__ = [
     "_append_signal_schedule_outputs",
     "build_adjustment_ratio_overrides",
     "_compile_frozen_roots",
-    "_frozen_shared_plan",
     "_native_signal_bar_inputs",
     "_required_adjustment_data_columns",
     "_required_adjustment_input_plans",

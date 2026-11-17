@@ -8,7 +8,10 @@ from tests.nautilus_runtime import require_nautilus
 from tests.nautilus_catalog_fixture import stage_real_contract_catalog
 from server.services.nautilus_bridge.replay.catalog_replay import _load_input, replay_catalog_batches
 from tests.server.strategy_replay_support import run_strategy_family_replay
-from server.services.nautilus_bridge.replay.factor_planning import _frozen_shared_plan
+from server.services.nautilus_bridge.replay.factor_planning import (
+    _compile_frozen_roots,
+    _source_frequency,
+)
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
 from tools.factors.adapters.alpha.columns import CLOSE
 from tools.factors.authoring import (
@@ -21,9 +24,6 @@ def test_bridge_freezes_daily_signal_anchors_for_rust_stream():
     from datetime import date
 
     from alpha.factor import ColumnRef as AlphaColumnRef, SignalAlign as AlphaSignalAlign
-    from server.services.nautilus_bridge.replay.factor_planning.compiler import (
-        _compile_frozen_roots,
-    )
     from server.services.nautilus_bridge.session_calendar import (
         TradingCalendarWindow, TradingSession,
     )
@@ -42,7 +42,7 @@ def test_bridge_freezes_daily_signal_anchors_for_rust_stream():
 
     spec, outputs = _compile_frozen_roots(
         {"signal": expression}, ("A",), calendar,
-        source_freq=DataFreq.MIN1,
+        source_freq=DataFreq.MIN1, factor_mode="incremental",
     )
 
     node = spec["nodes"][spec["outputs"][0]]
@@ -112,7 +112,11 @@ def test_two_strategies_share_one_plan_and_native_replay(tmp_path):
     from nautilus_trader._libnautilus import attach_factor_family
     inputs=_inputs(tmp_path); rows=[_load_input(item) for item in inputs.values()]
     expression=CLOSE.rolling(2).semantics(min_periods=1).mean()
-    spec,_=_frozen_shared_plan({"signal":expression},{"signal":"fixture"},tuple(inputs),None)
+    spec, _ = _compile_frozen_roots(
+        {"fixture": expression}, tuple(inputs), None,
+        source_freq=_source_frequency(dict(zip(inputs, rows))),
+        factor_mode="incremental",
+    )
     # One 10,000-multiplier T/TL contract is roughly the full notional of the
     # default 1m account used by the other callback tests.  Fund this order
     # assertion enough to survive the native floor-to-lot target sizing.

@@ -134,7 +134,7 @@ def test_alpha_plan_preserves_explicit_source_bar_window():
     frequency = factor_planning._source_frequency(opened(thirty_minutes))
     spec, _ = factor_planning._compile_frozen_roots(
         {"factor": CLOSE.rolling(60).mean()}, ("T",), None,
-        source_freq=frequency,
+        source_freq=frequency, factor_mode="incremental",
     )
     assert next(node for node in spec["nodes"] if node["kind"] == "rolling")["window"] == 60
     daily = factor_planning._source_frequency(opened("T2403.CFFEX-1-DAY-LAST-EXTERNAL"))
@@ -153,7 +153,7 @@ def test_nautilus_alpha_plan_freezes_signal_cadence_from_actual_source_frequency
     )
     spec, _ = factor_planning._compile_frozen_roots(
         {"signal": expression}, ("T",), None,
-        source_freq=DataFreq.MIN1,
+        source_freq=DataFreq.MIN1, factor_mode="incremental",
     )
     signal = next(node for node in spec["nodes"] if node["kind"] == "signal")
 
