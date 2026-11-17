@@ -496,6 +496,18 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,max_bars=8,execu
         if trace_path is not None and trace_max_bytes is not None:
             factor_layout = {
                 "rows": runtime.slice_count,
+                "market_inputs_sha256": market_inputs_sha256,
+                "execution_routes": [
+                    {
+                        "product": str(products[route["signal_index"]]),
+                        "instrument_id": route["execution_instrument_id"],
+                        "available_at_ns": str(max(route["effective_at_ns"], route["observed_at_ns"])),
+                    }
+                    for route in native_routes
+                ] if native_routes else [
+                    {"product": str(product), "instrument_id": str(row[3].id), "available_at_ns": "0"}
+                    for product, row in opened.items()
+                ],
                 "products": list(map(str, products)),
                 "output_count": len(spec["outputs"]),
                 "strategy_outputs": {

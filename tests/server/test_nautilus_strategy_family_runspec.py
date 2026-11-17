@@ -199,6 +199,15 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
             data = (directory / "factor_series.jsonl.gz").read_bytes()
             assert hashlib.sha256(data).hexdigest() == manifest["file"]["sha256"]
             assert manifest["products"] == product_paths
+            assert manifest["market_inputs_sha256"] == result["market_inputs_sha256"]
+            assert manifest["execution_routes"] == [
+                {
+                    "product": route["product_ref"],
+                    "instrument_id": route["execution_instrument_id"],
+                    "available_at_ns": str(max(route["effective_at_ns"], route["observed_at_ns"])),
+                }
+                for route in result["execution_route_provenance"]
+            ]
             assert manifest["strategy_outputs"][group_id]["roles"]["signal"]["factor_ref"] == factor_ref
             trace = [json.loads(line) for line in gzip.decompress(data).splitlines()]
             assert len(trace) == manifest["rows"] == 8
