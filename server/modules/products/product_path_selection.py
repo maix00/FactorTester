@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from server.services.product_tree import find_node_by_path, get_minimal_paths
+from server.services.product_tree import find_node_by_path, get_minimal_paths, tree
+from tools.products.product_path_selection import set_product_resolver
 
 
 def canonicalize_selection_paths(raw_paths: list[str] | None) -> list[str]:
@@ -70,3 +71,11 @@ def resolve_selection_products(raw_paths: list[str] | None, tree) -> tuple[list[
         if product is not None and product not in excluded_products
     }
     return selected_paths, sorted(selected_products, key=lambda product: getattr(product, 'name', str(product)))
+
+
+def resolve_products_from_paths(raw_paths: list[str]):
+    """Resolve immutable selection paths against the submission product tree."""
+    return resolve_selection_products(raw_paths, tree)
+
+
+set_product_resolver(resolve_products_from_paths)

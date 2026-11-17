@@ -53,10 +53,6 @@ def _selection_id(selection: Any) -> str:
     )
 
 
-def _factor_evaluation_session_id(session: Any) -> str:
-    return str(getattr(session, "alias", "") or "")
-
-
 def _category_id(category: Any) -> str:
     return str(getattr(category, "alias", None) or getattr(category, "id", "") or "")
 
@@ -79,10 +75,6 @@ class PageObjectKind:
 
 
 # 已注册的 kind。新增一类页内活对象 = 在此加一个 PageObjectKind，无需另写一套增删查改。
-FACTOR_EVALUATION_SESSION = PageObjectKind(
-    "factor_evaluation_session", _factor_evaluation_session_id,
-    page_uuid_attr="_page_uuid", allow_suffix=True, deletes_on_remove=True,
-)
 PRODUCT_SELECTION = PageObjectKind(
     "product_selection", _selection_id,
     page_uuid_attr="page_uuid", allow_suffix=False, deletes_on_remove=False,
@@ -92,7 +84,7 @@ CATEGORY = PageObjectKind(
     page_uuid_attr="page_uuid", allow_suffix=False, deletes_on_remove=False,
 )
 _ALL_KINDS: tuple[PageObjectKind, ...] = (
-    FACTOR_EVALUATION_SESSION, PRODUCT_SELECTION, CATEGORY,
+    PRODUCT_SELECTION, CATEGORY,
 )
 
 

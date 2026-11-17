@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from flask import Flask
 
-import server.modules.shared.submission_helpers  # noqa: F401 - injects product resolver
+import server.modules.products.product_path_selection  # noqa: F401 - injects product resolver
 import settings as Settings
 from server.jobs.models import JobRecord, SchedulingEntitlement
 from server.jobs.repository import JobRepository

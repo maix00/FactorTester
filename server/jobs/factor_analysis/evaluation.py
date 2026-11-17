@@ -24,7 +24,7 @@ from server.modules.shared.factor_evaluation_runtime import (
     require_run_window,
 )
 from server.modules.shared.run_spec_resolution.products import selection_from_request
-from server.modules.shared.submission_helpers import product_attrs
+from server.jobs.factor_analysis.product_metadata import product_attrs
 from tools.products.product_path_selection import ProductPathSelection
 from server.services.session_runtime import user_obj_for_name
 from tools.data.types import DataTime

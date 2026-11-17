@@ -159,3 +159,19 @@ def test_ic_worker_and_result_projection_have_no_old_blueprint_imports() -> None
 
     assert callable(execute_ic_run_spec)
     assert callable(build_ic_response)
+
+
+def test_retired_submission_api_is_absent_from_shared_routes() -> None:
+    from flask import Flask
+    from server.modules import shared
+
+    shared.register_routes()
+    app = Flask(__name__)
+    app.register_blueprint(shared.shared_bp)
+    registered = {rule.rule for rule in app.url_map.iter_rules()}
+
+    assert registered.isdisjoint({
+        "/api/list_submissions", "/get_products", "/submit_selected_products",
+        "/reorder_submissions", "/update_submission_paths", "/rename_submission",
+        "/delete_submission", "/clear_all_submissions", "/delete_path_of_submission",
+    })

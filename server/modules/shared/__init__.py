@@ -18,7 +18,6 @@ def register_routes() -> None:
         "price_data",
         "product_liquidity",
         "protocol_manifest",
-        "submissions",
     )
     # A few lightweight tests embed the exported blueprint directly.  If
     # that happened before the application factory ran, Flask forbids adding

@@ -5,7 +5,6 @@ from server.modules.shared.factor_evaluation_runtime import (
     create_isolated_evaluation_session_for_run,
     require_run_window,
 )
-from server.modules.shared.submission_helpers import submission_to_dict
 from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 from tools.products.product_path_selection import ProductPathSelection
 from tools.products.Product import Product
@@ -57,17 +56,3 @@ def test_run_window_requires_both_ordered_bounds():
         assert "start_date" in str(exc)
     else:
         raise AssertionError("a reversed evaluation window must be rejected")
-
-
-def test_submission_payload_uses_evaluation_session_naming():
-    session = create_isolated_evaluation_session_for_run(
-        _selection(), run_id="42",
-        start_dt="2026-01-05T09:00:00+08:00",
-        end_dt="2026-01-05T15:00:00+08:00",
-    )
-    session.selected_paths.clear()
-    payload = submission_to_dict(session)
-
-    assert payload["evaluation_session_serial"] == "#42"
-    assert "factor_tester_name" not in payload
-    assert "factor_tester_serial" not in payload
