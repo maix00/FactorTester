@@ -42,11 +42,7 @@ def _run_strategy_family_run_spec(
     *, job_spec: dict[str, Any], plan: dict[str, Any], output_dir: Path,
     adjustment_reader, staging_scope: ExitStack, check_cancelled, catalog_stager,
 ) -> dict[str, Any]:
-    from server.modules.shared.run_spec_resolution.factors import RunFactorResolver
     from server.services.nautilus_bridge.runtime_status import nautilus_runtime_status
-    from server.services.nautilus_bridge.strategy_families import (
-        CrossSectionalGroup, ThresholdState, validate_factor_roles,
-    )
 
     runtime = nautilus_runtime_status()
     if not runtime["compatible"]:
@@ -105,62 +101,13 @@ def _run_strategy_family_run_spec(
     from .margin_schedule import parse_margin_schedules
 
     margin_schedules = parse_margin_schedules(contract.get("historical_margin_schedules"), execution_plan.venues)
-    templates=plan.get('strategy_families')
-    if not isinstance(templates,list) or not templates or any(not isinstance(x,dict) for x in templates):
-        raise ValueError('strategy plan is missing')
-    shared=((job_spec.get('run_spec') or {}).get('configuration') or {}).get('shared') or {}
-    resolver=RunFactorResolver(owner=str(job_spec.get('_owner') or job_spec.get('owner') or ''),
-        frozen_factors=shared.get('factors') or [],external_factor_artifacts=shared.get('external_factor_artifacts'))
-    resolved_factors={};consumers=[]
-    for i,template in enumerate(templates):
-        kind=str(template.get('kind') or '');parameters=template.get('parameters') or {}
-        if kind=='cross_sectional_group':
-            allocation_policy = str(parameters.get('allocation_policy') or 'equal_notional')
-            family=CrossSectionalGroup(
-                family_policy._family_integer(parameters.get('split_count'), 'split_count', default=0),
-                family_policy._family_integer(parameters.get('group_index'), 'group_index', default=0),
-                str(parameters.get('screen_rule') or 'disabled'),
-                float(parameters.get('screen_lower') or 0),
-                float(parameters.get('screen_upper') or 0),
-                str(parameters.get('position_policy') or 'rebalance_to_target'),
-                str(parameters.get('rebalance_trigger') or 'on_factor_signal'),
-                allocation_policy,
-                str(parameters.get('sizing_transform') or 'proportional'),
-                family_policy._family_integer(
-                    parameters.get('volatility_lookback'),
-                    'volatility_lookback',
-                    default=20,
-                ),
-                str(parameters.get('volatility_warmup') or 'equal_notional'),
-                str(parameters.get('quantity_rounding_policy') or 'floor_to_lot'),
-            )
-        elif kind=='threshold':
-            family=ThresholdState(
-                float(parameters.get('entry_threshold') or 0),
-                float(parameters.get('exit_threshold') or 0),
-                str(parameters.get('side_mode') or 'long_short'),
-                str(parameters.get('quantity_rounding_policy') or 'floor_to_lot'),
-                str(parameters.get('threshold_mode') or 'absolute'),
-                float(parameters.get('quantile_entry', 0.8)),
-                float(parameters.get('quantile_exit', 0.6)),
-            )
-        else:raise ValueError(f'unsupported strategy family: {kind}')
-        roles = template.get("factor_roles")
-        validate_factor_roles(kind, roles)
-        bindings={};factor_refs={}
-        for role,binding in roles.items():
-            if not isinstance(binding,dict):raise ValueError(f'factor role {role!r} has an invalid binding')
-            ref=str(binding.get('ref') or '')
-            if not ref.startswith('factor:v2:'):raise ValueError(f'factor role {role!r} must freeze its immutable ref')
-            if ref not in resolved_factors:
-                factor=resolver.resolve(factor_ref=ref,alias=str(binding.get('alias') or ''))
-                expression=getattr(factor,'expr',None)
-                if expression is None:raise ValueError(f'factor role {role!r} has no FactorExpr')
-                resolved_factors[ref]=expression
-            bindings[str(role)]=resolved_factors[ref];factor_refs[str(role)]=ref
-        consumers.append(dict(strategy_id=str(template.get('strategy_id') or f'FactorFamily-{i:03}'),
-            family=family,factor_bindings=bindings,factor_refs=factor_refs,products=template.get('products') or None,
-            margin_target_ratio=parameters.get("margin_target_ratio")))
+    from .consumers import resolve_strategy_consumers
+
+    shared = configuration.get("shared") or {}
+    consumers = resolve_strategy_consumers(
+        plan.get("strategy_families"), shared=shared,
+        owner=str(job_spec.get("_owner") or job_spec.get("owner") or ""),
+    )
     term_columns = factor_planning._required_term_curve_columns(
         expression
         for consumer in consumers
