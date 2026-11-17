@@ -10,7 +10,10 @@ import json
 from pathlib import Path
 import sqlite3
 from server.services.factor_inputs.resolver import _load_factor_family_from_source,_resolve_frozen_factor
-from server.modules.shared.factor_param_utils import normalize_factor_param_row,factor_param_value_storage
+from server.services.factor_inputs.rows import (
+    normalize_factor_param_row,
+    factor_param_value_storage,
+)
 from tools.factors.factor_param_resolution import factor_param_resolver_scope
 from tools.factors.formula_identity import freeze_factor_identity
 

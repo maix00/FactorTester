@@ -84,7 +84,7 @@ def factor_formula_identity(
         }
     if object_kind != "factor":
         raise ValueError("factor object kind is invalid")
-    from server.modules.shared.factor_param_utils import (
+    from server.services.factor_inputs.rows import (
         factor_param_value_display,
         normalize_factor_param_row,
     )
@@ -127,7 +127,7 @@ def instantiate_factor_family(request: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(params, dict):
         raise ValueError("factor params must be an object")
     family = _load_factor_family(source_file, family_name, blob_hash)
-    from server.modules.shared.factor_param_utils import (
+    from server.services.factor_inputs.rows import (
         factor_param_value_display,
         normalize_factor_param_row,
     )

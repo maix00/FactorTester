@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from server.modules.shared.factor_param_utils import (
-    factor_param_value_display,
-    factor_param_value_storage,
+from server.services.factor_inputs.frozen_records import (
     frozen_factor_dependencies,
     frozen_factor_records_from_values,
-    normalize_factor_param_row,
     unique_frozen_factor_records,
+)
+from server.services.factor_inputs.rows import (
+    factor_param_value_display,
+    factor_param_value_storage,
+    normalize_factor_param_row,
 )
 from server.services.strategy_plans import normalize_strategy_plan
 from tools.strategy_contract.source_inspection import inspect_source

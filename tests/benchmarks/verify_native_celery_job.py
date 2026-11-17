@@ -180,7 +180,7 @@ class VersionProbe(FactorFamily):
     families = [family for family in families if family["strategy_id"] in ids]
     job_spec = {"_owner": "alice", "run_spec": run_spec, "execution_binding": binding}
     from server.jobs.planning.research_execution import build_execution_plan
-    from server.modules.shared.factor_param_utils import unique_frozen_factor_records
+    from server.services.factor_inputs.frozen_records import unique_frozen_factor_records
 
     run_spec["configuration"]["shared"]["factors"] = unique_frozen_factor_records(factors)
     requirements = [item["requirement"] for item in binding["inputs"]]

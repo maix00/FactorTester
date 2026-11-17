@@ -7,7 +7,7 @@ import json
 from copy import deepcopy
 from typing import Any
 
-from server.modules.shared.factor_param_utils import unique_frozen_factor_records
+from server.services.factor_inputs.frozen_records import unique_frozen_factor_records
 
 _UI_CATALOG_KEYS = {
     "product_path_candidates",

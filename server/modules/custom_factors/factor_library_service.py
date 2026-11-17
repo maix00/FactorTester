@@ -22,15 +22,17 @@ from server.modules.custom_factors.factor_library_store import (
     save_factor_param_config,
 )
 from server.modules.products.product_group_store import load_product_groups
-from server.modules.shared.factor_param_utils import (
-    build_factor_param_item,
-    factor_param_value_storage,
+from server.services.factor_inputs.frozen_records import (
     frozen_factor_records_from_values,
     hydrate_frozen_factor_params,
-    normalize_factor_param_row,
     sanitize_factor_record_dependencies,
-    serialize_factor_param_rows,
     unique_frozen_factor_records,
+)
+from server.services.factor_inputs.rows import (
+    build_factor_param_item,
+    factor_param_value_storage,
+    normalize_factor_param_row,
+    serialize_factor_param_rows,
 )
 from server.services.factor_registry import (
     factor_group_key,

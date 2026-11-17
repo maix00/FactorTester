@@ -6,9 +6,9 @@ from alpha.factor import ConstExpr as AlphaConstExpr
 from server.services.factor_inputs import resolver as factor_param_resolver
 from server.modules.shared.factor_instance_metadata import _dependency_index
 from server.services.factor_inputs.resolver import resolve_factor_param_value
-from server.modules.shared.factor_param_utils import (
+from server.services.factor_inputs.frozen_records import frozen_factor_dependencies
+from server.services.factor_inputs.rows import (
     factor_param_value_storage,
-    frozen_factor_dependencies,
     normalize_factor_param_row,
 )
 from server.modules.shared.param_meta import serialize_param_meta

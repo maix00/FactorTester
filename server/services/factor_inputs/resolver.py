@@ -7,12 +7,12 @@ from typing import cast
 
 from server.modules.custom_factors.factor_library_service import build_factor_library_overview
 from server.modules.custom_factors.catalog import _load_factor_family_from_source
-from server.modules.shared.factor_param_utils import (
+from server.services.factor_inputs.frozen_records import (
     frozen_factor_record,
     hydrate_frozen_factor_params,
-    normalize_factor_param_row,
     unique_frozen_factor_records,
 )
+from server.services.factor_inputs.rows import normalize_factor_param_row
 from server.services.factor_source_catalog import FactorSourceCatalog
 from server.services.factor_registry import (
     get_factor_family_instance,
@@ -198,9 +198,7 @@ def _resolve_frozen_factor(
         )):
             factor = family.get_factor(**normalized)
         expression = getattr(factor, '_source_expr', None) or factor.expr
-        from server.modules.shared.factor_param_utils import (
-            factor_param_value_storage,
-        )
+        from server.services.factor_inputs.rows import factor_param_value_storage
 
         normalized_storage = {
             parameter.alias: factor_param_value_storage(

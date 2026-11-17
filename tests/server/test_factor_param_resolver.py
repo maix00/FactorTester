@@ -4,7 +4,7 @@ from server.services.factor_inputs import resolver as factor_param_resolver
 from server.services import factor_registry
 from server.services.factor_source_catalog import FactorSourceCatalog
 from server.services import transient_factor_sources
-from server.modules.shared.factor_param_utils import (
+from server.services.factor_inputs.rows import (
     factor_param_value_storage,
     normalize_factor_param_row,
 )

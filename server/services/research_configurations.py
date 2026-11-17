@@ -20,7 +20,7 @@ from tools.cli.identities.factor import (  # noqa: F401
     require_frozen_factor as _require_frozen_factor,
 )
 from tools.data.sqlite.db import connect_sqlite
-from server.modules.shared.factor_param_utils import unique_frozen_factor_records
+from server.services.factor_inputs.frozen_records import unique_frozen_factor_records
 from tools.testers.configuration_schema import RESEARCH_CONFIGURATION_SCHEMA_VERSION
 
 SCHEMA_VERSION = RESEARCH_CONFIGURATION_SCHEMA_VERSION

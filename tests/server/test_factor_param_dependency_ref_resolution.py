@@ -14,7 +14,7 @@
 
 from __future__ import annotations
 
-from server.modules.shared import factor_param_utils
+from server.services.factor_inputs import frozen_records as factor_param_utils
 
 
 class _FakeFactorParam:

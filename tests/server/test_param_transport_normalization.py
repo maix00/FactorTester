@@ -11,7 +11,7 @@ from tools.parameters import FactorParam, TypeParam
 
 
 def _load_factor_param_utils_module():
-    module_path = repo_root(Path(__file__)) / "server/modules/shared/factor_param_utils.py"
+    module_path = repo_root(Path(__file__)) / "server/services/factor_inputs/rows.py"
     spec = importlib.util.spec_from_file_location("_factor_param_utils_under_test", module_path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

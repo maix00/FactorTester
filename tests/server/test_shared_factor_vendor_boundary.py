@@ -7,7 +7,7 @@ from pathlib import Path
 def test_shared_factor_parameter_metadata_uses_alpha_expression_types() -> None:
     repository_root = Path(__file__).resolve().parents[2]
     modules = (
-        repository_root / "server/modules/shared/factor_param_utils.py",
+        repository_root / "server/services/factor_inputs/rows.py",
         repository_root / "server/modules/shared/factor_instance_metadata.py",
     )
 

@@ -5,9 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from server.modules.shared.factor_param_utils import (
-    unique_frozen_factor_records,
-)
+from server.services.factor_inputs.frozen_records import unique_frozen_factor_records
 from server.modules.shared.factor_preview_latex import RESOLVED_MATH_EXPR_VERSION
 from server.modules.shared.param_meta import serialize_param_meta
 from alpha.factor import ConstExpr

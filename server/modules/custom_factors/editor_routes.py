@@ -11,12 +11,14 @@ _LOGGER = logging.getLogger(__name__)
 
 from server.modules.custom_factors import factor_library_internal_bp
 from server.modules.custom_factors.presentation.expression_facts import fixed_column_refs
-from server.modules.shared.factor_param_utils import (
-    factor_param_value_storage,
+from server.services.factor_inputs.frozen_records import (
     frozen_factor_dependencies,
     frozen_factor_records_from_values,
-    normalize_factor_param_row,
     unique_frozen_factor_records,
+)
+from server.services.factor_inputs.rows import (
+    factor_param_value_storage,
+    normalize_factor_param_row,
 )
 from server.services.factor_inputs.resolver import resolve_factor_param_value
 from server.modules.shared.param_meta import serialize_param_meta

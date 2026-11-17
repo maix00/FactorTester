@@ -910,7 +910,7 @@ def execute_ic_run_spec(data: dict[str, Any], *, sink: Any, cancel_event: Any) -
         end_dt=end_dt,
         user=user_obj_for_name(owner),
     )
-    from server.modules.shared.factor_param_utils import unique_frozen_factor_records
+    from server.services.factor_inputs.frozen_records import unique_frozen_factor_records
     from server.services.run_spec_resolution.factors import RunFactorResolver
 
     factor_records = unique_frozen_factor_records(data.get("factors") or [])

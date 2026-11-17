@@ -127,7 +127,7 @@ def main():
     binding=service.bind(target=asdict(target),requirements=[asdict(x) for x in requirements],
         selections={x.product_ref:offers[i].source_ref for i,x in enumerate(requirements)},test_type='backtest')
     run_spec=copy.deepcopy(fixture.job_spec['run_spec'])
-    from server.modules.shared.factor_param_utils import unique_frozen_factor_records
+    from server.services.factor_inputs.frozen_records import unique_frozen_factor_records
     shared=run_spec['configuration']['shared']
     shared['factors']=unique_frozen_factor_records(shared['factors'])
     run_spec['data_requirements']=[asdict(x) for x in requirements]

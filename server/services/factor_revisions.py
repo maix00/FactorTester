@@ -7,11 +7,13 @@ from copy import deepcopy
 from typing import Any
 
 from server.modules.custom_factors.presentation.expression_facts import fixed_column_refs
-from server.modules.shared.factor_param_utils import (
-    factor_param_value_storage,
+from server.services.factor_inputs.frozen_records import (
     hydrate_frozen_factor_params,
-    normalize_factor_param_row,
     unique_frozen_factor_records,
+)
+from server.services.factor_inputs.rows import (
+    factor_param_value_storage,
+    normalize_factor_param_row,
 )
 from server.services.factor_registry import (
     get_factor_family_instance,
