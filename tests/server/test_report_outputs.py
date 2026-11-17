@@ -573,6 +573,21 @@ def test_new_runs_use_the_same_output_registration_as_the_picker() -> None:
         validate_test_output_requests(["ic_series"], ["backtest"])
 
 
+def test_historical_factor_series_retains_its_viewer_contract_only():
+    from server.jobs.report_outputs import output_declarations
+
+    declaration, = output_declarations(["factor_series"])
+    assert declaration["viewer"] == "factor_series"
+    assert declaration["canonical_artifact"] == "factor_series_data"
+    assert "factor_series_overview_full" in declaration["rendition_artifacts"]
+    assert not declaration["before_run"] and not declaration["after_run"]
+    for analysis in ("backtest", "ic", "factor_evaluation"):
+        with pytest.raises(ValueError, match="unavailable for a new test"):
+            validate_test_output_requests(["factor_series"], [analysis])
+    with pytest.raises(ValueError, match="unregistered derived outputs"):
+        build_report_artifacts({}, requested=["factor_series"])
+
+
 def test_post_run_selection_only_accepts_outputs_registered_for_that_phase(monkeypatch) -> None:
     for output in output_capabilities():
         for analysis in output["analyses"]:

@@ -7,15 +7,13 @@ from typing import Any, Literal
 
 from tools.analytics.factor_analysis.ic_result_projection import ic_result_projection_contracts
 
-from .factor_evaluation_definitions import (
-    FACTOR_EVALUATION_OUTPUT_DEFINITIONS,
-    HISTORICAL_FACTOR_OUTPUTS,
-)
+from .factor_evaluation_definitions import FACTOR_EVALUATION_OUTPUT_DEFINITIONS
 from .historical_backtest.declarations import (
     BACKTEST_TABLE_DEFINITIONS,
     BACKTEST_TABLE_DESCRIPTIONS,
     HISTORICAL_BACKTEST_OUTPUTS,
 )
+from .historical_factor_series import HISTORICAL_FACTOR_OUTPUTS
 from .ic_definitions import IC_FULL_RESULT, IC_OUTPUT_DEFINITIONS
 from .native_backtest import native_backtest_definitions
 
@@ -39,12 +37,6 @@ for _analysis, _analysis_outputs in _TEST_OUTPUTS.items():
             **_definition,
             "analyses": [*_owners, _analysis],
         }
-# Old backtests could request the legacy factor series through a different
-# builder. Preserve their stored viewer contract and artifact identities.
-OUTPUT_DEFINITIONS["factor_series"] = {
-    **OUTPUT_DEFINITIONS["factor_series"],
-    "analyses": ["factor_evaluation", "ic", "backtest"],
-}
 
 _ALIASES = {
     "equity": "equity_curve", "equity_curve_report": "equity_curve",
