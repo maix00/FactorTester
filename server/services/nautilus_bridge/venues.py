@@ -13,6 +13,10 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from server.services.nautilus_bridge.native_configuration import freeze_native_venue_config
+from tools.migrations.research_configurations.nautilus_venue_drafts import (
+    migrate_venue_draft_config,
+    saved_bar_allocation,
+)
 
 
 class UnsupportedVenuePlan(ValueError):
@@ -42,12 +46,10 @@ def freeze_native_venues(
     initial_capital = (
         None if raw_capital in (None, "") else _positive_decimal(raw_capital, "initial_capital_major")
     )
-    legacy_venue_options = settings.get("nautilus_venue")
-    if legacy_venue_options is not None and (
-        not isinstance(legacy_venue_options, Mapping)
-        or set(legacy_venue_options) - {"bar_volume_weights_bps", "bar_volume_remainder_to"}
-    ):
-        raise UnsupportedVenuePlan("nautilus_venue must contain only legacy OHLC allocation fields")
+    try:
+        bar_allocation = saved_bar_allocation(settings)
+    except ValueError as exc:
+        raise UnsupportedVenuePlan(str(exc)) from exc
     venues: list[dict[str, Any]] = []
     by_name: dict[str, dict[str, Any]] = {}
     for raw in raw_venues:
@@ -80,32 +82,9 @@ def freeze_native_venues(
             raise UnsupportedVenuePlan(
                 f"venue {name} must use the RunSpec base_currency until cross-currency initial-capital valuation is configured",
             )
-        native_config = raw.get("native_config")
-        # One-time authoring bridge for existing drafts. New UI state stores
-        # these options on each Venue, where Nautilus actually applies them.
-        if native_config is None:
-            capacity_policy = str(settings.get("nt_capacity_policy") or "unconstrained")
-            inherited_capacity = {
-                "liquidity_consumption": capacity_policy in {"bar_volume", "recorded_depth"},
-                "price_protection_points": settings.get("nt_price_protection_points", 0),
-            }
-            if legacy_venue_options is not None:
-                inherited_capacity.update({
-                    "bar_volume_weights_bps": legacy_venue_options.get("bar_volume_weights_bps"),
-                    "bar_volume_remainder_to": legacy_venue_options.get(
-                        "bar_volume_remainder_to", "close",
-                    ),
-                })
-            native_config = inherited_capacity
-        if isinstance(native_config, Mapping):
-            native_config = _map_legacy_capacity(native_config, settings)
-            fee = native_config.get("fee_model", {"type": "unconfigured"})
-            if (
-                isinstance(fee, Mapping) and set(fee) == {"type"}
-                and str(fee["type"]).strip().lower() in {"unconfigured", "inherit"}
-                and (migrated_fee := _draft_fee_model(settings, base_currency)) is not None
-            ):
-                native_config["fee_model"] = migrated_fee
+        native_config = migrate_venue_draft_config(
+            raw.get("native_config"), settings, base_currency, bar_allocation,
+        )
         try:
             frozen_native_config = freeze_native_venue_config(native_config)
         except ValueError as exc:
@@ -196,86 +175,6 @@ def freeze_native_venues(
         "execution_model": "one_backtest_engine_per_run",
         "shared_market_data": True,
     }
-
-
-def _draft_fee_model(settings: Mapping[str, Any], base_currency: str) -> dict[str, str] | None:
-    """Translate only supported saved global fees before validating the Venue."""
-    mode = str(settings.get("fee_mode") or "").strip().lower()
-    if mode == "zero":
-        return {"type": "zero"}
-    if mode == "per_contract":
-        try:
-            amount = Decimal(str(settings.get("fee_per_contract")))
-        except (InvalidOperation, TypeError, ValueError):
-            return None
-        if amount.is_finite() and amount >= 0:
-            currency = str(settings.get("fee_currency") or base_currency).strip().upper()
-            return {"type": "per_contract", "commission": f"{amount} {currency}"}
-    if mode == "historical_schedule" and settings.get("fee_schedule_ref"):
-        return {"type": "historical_schedule", "schedule_ref": str(settings["fee_schedule_ref"])}
-    return None
-
-
-def _map_legacy_capacity(
-    native_config: Mapping[str, Any], settings: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Fold supported global draft capacity controls into native Venue fields.
-
-    The mapper is intentionally conservative: incompatible combinations keep
-    their native configuration unchanged so RunSpec can report a blocker
-    instead of silently changing the selected execution policy.
-    """
-    result = dict(native_config)
-    liquidity = str(settings.get("liquidity_mode") or "infinite").strip().lower()
-    matching = str(settings.get("matching_model") or "auto").strip().lower()
-    capacity = str(settings.get("nt_capacity_policy") or "unconstrained").strip().lower()
-    fill_value = result.get("fill_model")
-    fill = dict(fill_value) if isinstance(fill_value, Mapping) else {"type": "default"}
-    fill_type = str(fill.get("type") or "default").strip().lower()
-
-    if liquidity == "volume_participation":
-        rate = _participation_rate(settings.get("participation_rate", 0.1))
-        if (
-            rate is None
-            or matching != "auto"
-            or capacity != "unconstrained"
-            or result.get("liquidity_consumption") is True
-            or fill_type not in {"default", "volume_participation"}
-        ):
-            return result
-        if fill_type == "volume_participation":
-            current_rate = _participation_rate(fill.get("participation_rate", 0.1))
-            if current_rate != rate:
-                return result
-        else:
-            fill["type"] = "volume_participation"
-            fill["participation_rate"] = str(rate)
-            result["fill_model"] = fill
-        return result
-
-    if matching == "bar_volume_limited":
-        if (
-            liquidity != "infinite"
-            or capacity not in {"unconstrained", "bar_volume"}
-            or str(result.get("book_type") or "L1_MBP").upper() != "L1_MBP"
-            or result.get("bar_execution", True) is not True
-            or fill_type == "volume_participation"
-        ):
-            return result
-        result["liquidity_consumption"] = True
-    return result
-
-
-def _participation_rate(value: object) -> Decimal | None:
-    if isinstance(value, bool):
-        return None
-    try:
-        rate = Decimal(str(value))
-    except (InvalidOperation, ValueError):
-        return None
-    if not rate.is_finite() or rate <= 0 or rate > 1:
-        return None
-    return rate
 
 
 def _starting_balances(raw: Mapping[str, Any], default_currency: str) -> list[str]:

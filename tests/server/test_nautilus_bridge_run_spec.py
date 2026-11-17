@@ -602,11 +602,12 @@ def test_invalid_legacy_volume_participation_rate_blocks_freezing(rate):
     )
 
 
-def test_legacy_volume_participation_does_not_override_explicit_fill_model():
+@pytest.mark.parametrize("model", ["default", "best_price"])
+def test_legacy_volume_participation_does_not_override_explicit_fill_model(model):
     backtest = _backtest(venues=[{
         "name": "CFFEX", "account_type": "MARGIN", "oms_type": "NETTING",
         "starting_balance": "1000000", "currency": "CNY",
-        "native_config": {"fill_model": {"type": "best_price"}},
+        "native_config": {"fill_model": {"type": model}},
     }])
     contract = _compile(
         _settings(liquidity_mode="volume_participation", participation_rate=0.25),
@@ -616,7 +617,20 @@ def test_legacy_volume_participation_does_not_override_explicit_fill_model():
         item["path"] == "matching_model/liquidity_mode"
         for item in contract["blockers"]
     )
-    assert contract["settings"]["venues"][0]["native_config"]["fill_model"]["type"] == "best_price"
+    assert contract["settings"]["venues"][0]["native_config"]["fill_model"]["type"] == model
+
+
+def test_legacy_bar_volume_does_not_override_explicit_venue_choice():
+    backtest = _backtest()
+    backtest["venues"][0]["native_config"] = {"liquidity_consumption": False}
+
+    contract = _compile(_settings(matching_model="bar_volume_limited"), backtest)
+
+    assert contract["settings"]["venues"][0]["native_config"]["liquidity_consumption"] is False
+    assert any(
+        item["path"] == "matching_model/liquidity_mode"
+        for item in contract["blockers"]
+    )
 
 
 @pytest.mark.parametrize("value", ["exchange_base", "openctp_broker"])
