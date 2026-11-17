@@ -9,13 +9,14 @@ import { notify } from "../notifications/core.ts";
 import { usePageInstance } from "../page-instance.ts";
 import { JobDetail } from "../components/job-detail.tsx";
 import type { JobReference } from "../job-model.ts";
+import { ConfigurationTemplates } from "../configuration/templates.tsx";
 import { TestInputs } from "../configuration/test-inputs.tsx";
 import { VenueEditor, type VenueEditorContract } from "../configuration/venue-editor.tsx";
 import { ExecutionTargetPicker } from "../configuration/execution-target.tsx";
-import { configurationDraft, replaceConfiguration, planFromConfiguration, planSchema, executionChoiceFromDocument, resolutionInputKey, applyResolution, type ExecutionChoice, type OutputChoice } from "../configuration/plan-document.ts";
+import { configurationDraft, replaceConfiguration, planFromConfiguration, planSchema, executionChoiceFromDocument, resolutionInputKey, applyResolution, hasUnsavedAuthoringChanges, type ExecutionChoice, type OutputChoice } from "../configuration/plan-document.ts";
 import { runRequest } from "../configuration/run.ts";
 import { request } from "../configuration/api.ts";
-import { PlusOutlined, ReloadOutlined, ArrowLeftOutlined, CodeOutlined, CalendarOutlined, BarChartOutlined, DatabaseOutlined, FileTextOutlined } from "@ant-design/icons";
+import { PlusOutlined, ReloadOutlined, ArrowLeftOutlined, CodeOutlined, CalendarOutlined, BarChartOutlined, DatabaseOutlined, FileTextOutlined, FolderOpenOutlined } from "@ant-design/icons";
 import { settingsSection } from "../configuration/settings-navigation.ts";
 import { useCompactLayout } from "../configuration/layout.ts";
 import { useConfigurationNavigation, type ConfigurationView } from "../configuration/navigation.ts";
@@ -75,6 +76,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const { view, navigate, back } = useConfigurationNavigation();
   const lastFormView = useRef<ConfigurationView>({ page: "overview" });
   if (!["json", "preview"].includes(view.page)) lastFormView.current = view;
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -285,11 +287,26 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
         </div>
         <Button type="text" icon={<PlusOutlined />} aria-label={t("configuration.create")} onClick={() => dirty ? setDiscard({ workspace: "" }) : void create()} disabled={saving || loading} >{!mobile ? t("configuration.create") : null}</Button>
         <Button type="text" icon={<ReloadOutlined />} aria-label={t("configuration.reload")} onClick={() => dirty ? setDiscard({ reload: true }) : setReload((value) => value + 1)} disabled={!workspace || saving} />
+        <Button type="text" icon={<FolderOpenOutlined />} aria-label={t("configurationTemplates.title")}
+          title={t("configurationTemplates.title")} disabled={!workspace || !draft || loading || saving || running || strategy.busy}
+          onClick={() => setTemplatesOpen(true)}>{mobile ? null : t("configurationTemplates.title")}</Button>
         {planDraft ? <span className={`tr-config-status ${dirty ? "is-dirty" : ""}`} role="status" aria-label={dirty ? t("configuration.unsaved") : t("configuration.savedState")} title={dirty ? t("configuration.unsaved") : t("configuration.savedState")} /> : null}
       </div> : null}
       <div className="tr-config-top-actions">{tab !== "results" ? mobile ? <Button type="text" aria-label={t("configuration.json")} title={t("configuration.json")} icon={<CodeOutlined />} disabled={!draft} onClick={() => {setTab("configuration");view.page === "json" ? back() : navigate({ page: "json" });}} /> :
         <label className="tr-config-json-toggle"><Switch size="small" aria-label={t("configuration.json")} disabled={!draft} checked={view.page === "json"} onChange={(checked) => {setTab("configuration");navigate(checked ? { page: "json" } : lastFormView.current);}} /><span>{t("configuration.json")}</span></label> : null}{!mobile && tab === "configuration" ? actions : tab === "execution" ? saveAction : null}</div>
     </header>
+    {templatesOpen && draft && workspace ? <ConfigurationTemplates key={workspace} workspace={workspace} revision={draft.revision}
+      dirty={planDraft ? hasUnsavedAuthoringChanges(planDraft) : dirty} onClose={() => setTemplatesOpen(false)} onApplied={value => {
+        if (activeWorkspace.current !== workspace) return;
+        setPlanDraft(createDraft(value.execution_plan || planFromConfiguration(value.payload), value.revision));
+        setConflict(false);
+        setTemplatesOpen(false);
+        setResolutionEpoch(value => value + 1);
+        setSelectedJob(0);
+        setJobs([]);
+        setTab("execution");
+        navigate({ page: "overview" }, true);
+      }} /> : null}
     {conflict ? <Alert type="warning" showIcon message={t("configuration.conflict")} /> : null}
     {planDraft && availableTypes.length > 0 && !supportedAnalysis ? <Alert type="warning" showIcon message={t("configuration.unsupportedTestType")} /> : null}
     {schemaError ? <Alert type="error" showIcon message={t("configuration.schemaLoadFailed")} description={schemaError} action={<Button onClick={() => setSchemaRevision(value => value + 1)}>{t("retry")}</Button>} /> : null}

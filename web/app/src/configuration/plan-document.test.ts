@@ -105,3 +105,18 @@ test("output selections are explicit and scoped to the registered test type", ()
   assert.equal(accepts("ic", ["after_only"]), false);
   assert.equal(accepts("factor_type_analysis", ["factor_series_values"]), false);
 });
+
+
+test("template writes distinguish authored changes from fresh resolution", async () => {
+  const { hasUnsavedAuthoringChanges } = await import("./plan-document.ts");
+  const plan = planFromConfiguration({ analyses: { backtest: {} } });
+  const saved = createDraft(plan, 4);
+  const resolved = applyResolution(saved, resolutionInputKey(plan), {
+    binding: { target: { node_id: "local" }, inputs: [] }, binding_ref: "fresh",
+  })!;
+  assert.equal(hasUnsavedAuthoringChanges(resolved), false);
+  assert.equal(hasUnsavedAuthoringChanges({ ...saved, text: "{" }), true);
+  assert.equal(hasUnsavedAuthoringChanges({
+    ...resolved, text: resolved.text.replace('"manager_id": ""', '"manager_id": "peer"'),
+  }), true);
+});

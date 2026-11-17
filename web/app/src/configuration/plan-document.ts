@@ -54,14 +54,24 @@ export function executionChoiceFromDocument(value: JSONObject | undefined): Exec
     resolved_ref:typeof execution.resolved_ref==='string'?execution.resolved_ref:undefined};
 }
 
-export function resolutionInputKey(value: JSONObject | undefined): string {
-  if(!value)return '';
-  const clean=structuredClone(value);
-  if(clean.execution && typeof clean.execution==='object' && !Array.isArray(clean.execution)){
-    delete (clean.execution as JSONObject).resolved; delete (clean.execution as JSONObject).resolved_ref;
-  }
-  return JSON.stringify(clean);
+function authoredPlan(value: JSONObject): JSONObject {
+  if (!value.execution || typeof value.execution !== "object" || Array.isArray(value.execution)) return value;
+  const { resolved, resolved_ref, ...execution } = value.execution as JSONObject;
+  return { ...value, execution };
 }
+
+export function resolutionInputKey(value: JSONObject | undefined): string {
+  return value ? JSON.stringify(authoredPlan(value)) : "";
+}
+
+export function hasUnsavedAuthoringChanges(draft: Draft): boolean {
+  if (draft.text === draft.savedText) return false;
+  const edited = parseDraft(draft.text).value;
+  const saved = parseDraft(draft.savedText).value;
+  if (!edited || !saved) return true;
+  return canonicalJSON(authoredPlan(edited)) !== canonicalJSON(authoredPlan(saved));
+}
+
 export function applyResolution(draft: Draft|null, inputKey:string, result?:{binding:JSONObject;binding_ref:string}): Draft|null {
   if(!draft)return draft;
   const value=parseDraft(draft.text).value;
