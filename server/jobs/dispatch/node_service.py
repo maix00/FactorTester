@@ -234,6 +234,27 @@ class ExecutionNodeService:
             return {"record": record_to_wire(updated)}
         raise ValueError("unsupported node Job operation")
 
+    def _register_result_file(self, record, path, size, digest, *, discard_invalid=False):
+        from server.jobs.artifacts import artifact_root
+
+        with path.open("rb") as handle:
+            actual = hashlib.file_digest(handle, "sha256").hexdigest()
+        if actual != digest:
+            if discard_invalid:
+                path.unlink()
+            raise ValueError("result hash mismatch")
+
+        content_type = {
+            ".html": "text/html", ".json": "application/json",
+            ".csv": "text/csv", ".gz": "application/gzip",
+        }.get(path.suffix, "application/octet-stream")
+        self.repository.record_artifact(
+            job_id=record.job_id, name=path.name,
+            relative_path=path.relative_to(artifact_root()).as_posix(),
+            content_type=content_type, content_hash=digest,
+            size_bytes=size, retention_mode="retained",
+        )
+
     def report_file(self, node_id: str, payload: dict) -> dict:
         """Bounded Job-result upload; no arbitrary paths or database access."""
         import base64
@@ -262,17 +283,25 @@ class ExecutionNodeService:
             fcntl.flock(lock, fcntl.LOCK_EX)
             path = folder / name
             existing = path.stat().st_size if path.exists() else 0
+            if path.exists() and existing == offset == size:
+                self._register_result_file(record, path, size, digest)
+                return {"offset": existing}
             if existing != offset:
-                if existing >= offset + len(block):
-                    with path.open("rb") as current:
-                        current.seek(offset)
-                        if current.read(len(block)) == block:
-                            return {"offset": existing}
-                raise ValueError("result upload offset changed")
+                if not offset + len(block) <= existing <= size:
+                    raise ValueError("result upload offset changed")
+                with path.open("rb") as current:
+                    current.seek(offset)
+                    if current.read(len(block)) != block:
+                        raise ValueError("result upload offset changed")
+                if existing == size:
+                    self._register_result_file(record, path, size, digest)
+                return {"offset": existing}
             files = tuple(p for p in folder.iterdir() if p.name != ".upload.lock")
             used = sum(p.stat().st_size for p in files)
             registered = self.repository.list_artifacts(job_id=record.job_id, owner=record.owner)
             registered_paths = {item["relative_path"] for item in registered if item.get("state") == "active"}
+            if path.relative_to(artifact_root()).as_posix() in registered_paths:
+                raise ValueError("registered result bytes are immutable")
             staging = sum(p.stat().st_size for p in files if p.relative_to(artifact_root()).as_posix() not in registered_paths)
             quota = self.repository.storage_quota(owner=record.owner, default_bytes=default_user_quota_bytes())
             if ((len(files) >= 32 and not (folder / name).exists()) or used + len(block) > min(quota, 128*1024**2)
@@ -281,18 +310,7 @@ class ExecutionNodeService:
             with path.open("ab") as handle:
                 handle.write(block)
             if path.stat().st_size == size:
-                actual = hashlib.sha256()
-                with path.open("rb") as handle:
-                    while chunk := handle.read(1024*1024):
-                        actual.update(chunk)
-                if actual.hexdigest() != digest:
-                    path.unlink()
-                    raise ValueError("result hash mismatch")
-                # Register only fully verified bytes in the existing artifact authority.
-                self.repository.record_artifact(job_id=record.job_id, name=name,
-                    relative_path=path.relative_to(artifact_root()).as_posix(),
-                    content_type="text/html" if name.endswith(".html") else "application/octet-stream",
-                    content_hash=digest, size_bytes=size, retention_mode="retained")
+                self._register_result_file(record, path, size, digest, discard_invalid=True)
             return {"offset": offset + len(block)}
 
     def publish_report(self, node_id: str, payload: dict) -> dict:

@@ -147,6 +147,42 @@ def test_node_result_bytes_are_verified_and_registered(transport, tmp_path):
         remote._upload("node-test",path,"../outside.csv")
 
 
+def test_complete_result_upload_retries_registration(transport, tmp_path, monkeypatch):
+    repo, remote, service, binding, _ = transport
+    _job(repo, binding)
+    remote.attempts["node-test"] = 1
+    remote.set_execution_plan("node-test", plan={"kind": "backtest"}, notices=[], requires_confirmation=False)
+    remote.claim_attempt("node-test", 1)
+    result = tmp_path / "factor_series_manifest.json"
+    result.write_bytes(b'{"padding":"' + b"x" * (300 * 1024) + b'"}')
+    register = repo.record_artifact
+
+    def unavailable(**metadata):
+        raise ValueError("test artifact registry unavailable")
+
+    monkeypatch.setattr(repo, "record_artifact", unavailable)
+    with pytest.raises(urllib.error.HTTPError) as failed:
+        remote._upload("node-test", result, result.name)
+    assert failed.value.code == 409
+    assert not repo.list_artifacts(job_id="node-test", owner="alice")
+
+    monkeypatch.setattr(repo, "record_artifact", register)
+    remote._upload("node-test", result, result.name)
+    artifact, = repo.list_artifacts(job_id="node-test", owner="alice")
+    assert artifact["name"] == result.name
+    assert artifact["content_type"] == "application/json"
+    assert artifact["size_bytes"] == result.stat().st_size
+
+    size = result.stat().st_size
+    duplicate = {"job_id": "node-test", "attempt": 1, "name": result.name,
+                 "data": "", "offset": size, "size": size, "sha256": "1" * 64}
+    with pytest.raises(ValueError, match="result hash mismatch"):
+        service.report_file("node-b", duplicate)
+    with pytest.raises(ValueError, match="registered result bytes are immutable"):
+        service.report_file("node-b", {**duplicate, "size": size + 1, "data": "IQ=="})
+    remote._upload("node-test", result, result.name)
+
+
 def test_execution_api_rejects_invalid_oidc_bearer(transport):
     from urllib.request import Request, urlopen
     _, remote, _, _, _=transport
