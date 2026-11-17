@@ -15,10 +15,11 @@ import settings as Settings
 DEFAULT_USER_QUOTA_BYTES = 5 * 1024 * 1024 * 1024
 
 
-def artifact_root() -> Path:
+def artifact_root(*, create: bool = True) -> Path:
     configured = os.environ.get("GTHT_JOB_ARTIFACT_ROOT")
     root = Path(configured).expanduser() if configured else Settings.CACHE_DIR / "research-job-results"
-    root.mkdir(parents=True, exist_ok=True)
+    if create:
+        root.mkdir(parents=True, exist_ok=True)
     return root.resolve()
 
 
