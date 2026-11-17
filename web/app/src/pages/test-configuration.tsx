@@ -312,7 +312,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
         <div className="tr-config-nav-list">
           {outputChoices.length > 0 ? <button type="button" className={view.page === "outputs" ? "is-selected" : ""}
             aria-current={view.page === "outputs" ? "page" : undefined} onClick={() => navigate({ page: "outputs" })}>
-            <span className="tr-config-nav-item-label"><FileTextOutlined /><span>{t("configuration.outputs")}</span></span>
+            <span className="tr-config-nav-item-label"><FileTextOutlined aria-hidden="true" /><span>{t("configuration.outputs")}</span></span>
             <span className="tr-config-chevron">›</span>
           </button> : null}
           {groups.map(([id, field]) => <button type="button" key={id} className={groupID === id ? "is-selected" : ""}

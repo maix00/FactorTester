@@ -6,6 +6,10 @@
 
 .tr-execution-heading h2 { margin:0; font-size:18px; font-weight:600; line-height:28px; }
 
-.tr-execution-resolved { position:relative; display:grid; gap:12px; padding:16px 0; }
-.tr-execution-resolved[aria-busy=true] > label { filter:blur(2px); opacity:.45; }
-.tr-execution-resolving { position:absolute; inset:0; display:flex; gap:10px; align-items:center; justify-content:center; background:rgba(255,255,255,.65); color:var(--tr-text-secondary,#697587); }
+.tr-execution-resolved { padding-top: 12px; border-top: 1px solid var(--tr-border, #e1e6ed); }
+.tr-execution-resolved dl { display: grid; gap: 12px; margin: 0; }
+.tr-execution-resolved dt { color: var(--tr-text-secondary, #566379); }
+.tr-execution-resolved dd { margin: 0; overflow-wrap: anywhere; }
+.tr-execution-resolved ul { list-style: none; padding: 0; margin: 0; }
+.tr-execution-resolved li + li { margin-top: 4px; }
+.tr-execution-resolved [role="status"] { display: flex; gap: 8px; align-items: center; }

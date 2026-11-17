@@ -53,11 +53,20 @@ export function ExecutionTargetPicker({ value, onChange, onCapabilities, onRefre
     <label className="tr-execution-row"><span>Manager</span><Select disabled={disabled} value={manager||undefined} options={managers.map(id=>({value:id,label:id}))} onChange={manager_id=>update({manager_id,target:undefined,bundles:[]})}/></label>
     {value.mode==="manual"?<label className="tr-execution-row"><span>{t("executionTopology.service")}</span><Select disabled={disabled} value={target?.route_id} loading={loading} options={targets.map(row=>({value:row.route_id,label:`${row.target.node_id} · ${row.target.service_id}`,disabled:!row.online}))} onChange={id=>update({target:targets.find(row=>row.route_id===id)?.target,bundles:[]})}/></label>:null}
     <label className="tr-execution-row"><span>{t("bundleName")} <Tooltip title={t("productSelection.autoBundleHint")}><InfoCircleOutlined/></Tooltip></span><Select disabled={disabled} mode="multiple" maxTagCount="responsive" showSearch optionFilterProp="label" value={value.bundles.map(bundle=>JSON.stringify([bundle.bundle_id,bundle.owner]))} options={bundles.map(bundle=>({value:JSON.stringify([bundle.bundle_id,bundle.owner]),disabled:!bundle.owner,label:`${bundle.bundle_id} · ${bundle.owner||t("sources.unknown")} · ${t("productSelection.matchingNodes")}: ${[...bundle.nodes].join(", ")}`}))} onChange={keys=>update({bundles:keys.map(key=>{const [bundle_id,owner]=JSON.parse(key);return {bundle_id,owner};})})}/></label>
-    {value.mode==="auto"?<div className="tr-execution-resolved" aria-busy={resolving}>
-      <label className="tr-execution-row"><span>{t("executionTopology.service")}</span><Select disabled value={resolved?`${resolved.manager_id} → ${resolved.node_id} · ${resolved.service_id}`:undefined} placeholder={t("executionTopology.pending")}/></label>
-      <label className="tr-execution-row"><span>{t("executionTopology.installations")}</span><Select mode="multiple" maxTagCount="responsive" disabled value={resolvedBundles.map(row=>row.value)} options={resolvedBundles}/></label>
-      {resolving?<div className="tr-execution-resolving" role="status"><Spin size="small"/>{t("executionTopology.resolving")}</div>:null}
-    </div>:null}
+    {value.mode === "auto" ? <div className="tr-execution-resolved" aria-busy={resolving}>
+      <dl>
+        <div className="tr-execution-row">
+          <dt>{t("executionTopology.service")}</dt>
+          <dd>{resolved ? `${resolved.manager_id} → ${resolved.node_id} · ${resolved.service_id}` :
+            resolving ? <span role="status"><Spin size="small" />{t("executionTopology.resolving")}</span> :
+            t("executionTopology.pending")}</dd>
+        </div>
+        {resolvedBundles.length ? <div className="tr-execution-row">
+          <dt>{t("executionTopology.installations")}</dt>
+          <dd><ul>{resolvedBundles.map(row => <li key={row.value}>{row.label}</li>)}</ul></dd>
+        </div> : null}
+      </dl>
+    </div> : null}
     {!disabled && manager && !loading && !managerError && !loadError && !targets.length ? <Alert type="info" showIcon message={t("executionTopology.none")}/> : null}
     {error||managerError||loadError?<Alert type="error" showIcon message={error||managerError||loadError}/>:null}
   </section>;
