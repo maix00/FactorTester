@@ -876,7 +876,7 @@ def _run_ic_compute_to_sink(
         from server.jobs.report_outputs.factor_evaluation_definitions import FACTOR_SERIES_OUTPUTS
 
         if FACTOR_SERIES_OUTPUTS.intersection(data.get("output_requests") or ()):
-            from server.modules.single_factor_test.evaluation import (
+            from server.jobs.factor_analysis.evaluation import (
                 factor_series_from_session,
             )
             from tools.factors.formula_identity import require_frozen_factor

@@ -4,16 +4,16 @@ import pandas as pd
 from types import SimpleNamespace
 from unittest.mock import sentinel
 
-from server.modules.single_factor_test.signal_schedule_diagnostics import (
+from server.jobs.factor_analysis.signal_schedule_diagnostics import (
     policy_for_factor,
     summarize_signal_schedule,
 )
-from server.modules.single_factor_test.evaluation import FactorEvaluation
+from server.jobs.factor_analysis.evaluation import FactorEvaluation
 
 
 def test_factor_evaluation_run_spec_keeps_flattened_execution_window(monkeypatch) -> None:
     monkeypatch.setattr(
-        "server.modules.single_factor_test.evaluation.selection_from_request",
+        "server.jobs.factor_analysis.evaluation.selection_from_request",
         lambda data, page_uuid: sentinel.selection,
     )
 
@@ -43,7 +43,7 @@ def test_factor_evaluation_run_spec_keeps_flattened_execution_window(monkeypatch
 
 def test_factor_evaluation_rejects_missing_or_reversed_run_window(monkeypatch) -> None:
     monkeypatch.setattr(
-        "server.modules.single_factor_test.evaluation.selection_from_request",
+        "server.jobs.factor_analysis.evaluation.selection_from_request",
         lambda data, page_uuid: sentinel.selection,
     )
     base = {

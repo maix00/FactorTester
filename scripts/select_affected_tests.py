@@ -967,7 +967,7 @@ for _path in (
     "tools/factors/adapters/alpha/evaluation/run_result.py", "tools/factors/FactorTester.py",
     "tools/factors/evaluation/batch.py",
     "tools/factors/tester_calc/single_factor_test/ic.py",
-    "server/modules/single_factor_test/ic.py", "server/modules/single_factor_test/evaluation.py",
+    "server/modules/single_factor_test/ic.py", "server/jobs/factor_analysis/evaluation.py",
     "tools/factors/host/presentation.py", "tools/factors/host/expression.py",
     "tools/factors/host/bar_search.py", "tools/factors/host/composite.py",
     "tools/factors/host/cross_sectional.py", "tools/factors/host/scopes/groupby.py",
@@ -1548,7 +1548,7 @@ EXACT_PATH_TESTS["tools/factors/PrecomputedFactorArtifact.py"] = (
 EXACT_PATH_TESTS["server/modules/single_factor_test/research_jobs.py"] = (
     "tests/server/test_research_job_lifecycle.py",
 )
-EXACT_PATH_TESTS["server/modules/single_factor_test/evaluation.py"] = (
+EXACT_PATH_TESTS["server/jobs/factor_analysis/evaluation.py"] = (
     "tests/factors/test_factor_evaluation_batch.py",
     "tests/factors/test_alpha_intermediate_queries.py",
     "tests/server/test_factor_series_nested_layers.py",
@@ -1568,11 +1568,11 @@ EXACT_PATH_TESTS["server/modules/single_factor_test/ic_params.py"] = (
     "tests/testers/settings/test_registry.py",
     "tests/server/test_factor_evaluation_runtime.py",
 )
-EXACT_PATH_TESTS["server/modules/single_factor_test/evaluation_support.py"] = (
+EXACT_PATH_TESTS["server/jobs/factor_analysis/evaluation_support.py"] = (
     "tests/server/test_factor_series_market_series.py",
     "tests/server/test_factor_evaluation_runtime.py",
 )
-EXACT_PATH_TESTS["server/modules/single_factor_test/factor_type_analysis.py"] = (
+EXACT_PATH_TESTS["server/jobs/factor_analysis/factor_type_analysis.py"] = (
     "tests/factors/test_factor_type_analysis.py",
 )
 EXACT_PATH_TESTS["server/modules/shared/factor_data_coverage.py"] = (

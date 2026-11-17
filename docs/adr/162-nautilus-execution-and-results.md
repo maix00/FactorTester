@@ -868,7 +868,7 @@ Alpha 批计算和 Nautilus 多因子计划在同一上下文中共享表达式�
 映射，不再进入运行设置解析或客户端 schema。
 
 同日，因子类型分析的 RunSpec/会话编排从 `tools/factors/tester_calc` 移到
-`server/modules/single_factor_test/factor_type_analysis.py`；`FactorTypeAnalyzer`、参照因子
+`server/jobs/factor_analysis/factor_type_analysis.py`；`FactorTypeAnalyzer`、参照因子
 目录和相关性计算仍归计算模块所有。这样 `tools` 不再反向导入服务层，旧因子页面专用的
 `server/modules/factors` 路由包也已退役。
 

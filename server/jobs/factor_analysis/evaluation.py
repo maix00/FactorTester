@@ -8,13 +8,13 @@ from typing import Any
 
 import pandas as pd
 
-from server.modules.single_factor_test.evaluation_support import (
+from server.jobs.factor_analysis.evaluation_support import (
     clip_series_to_session_range,
     find_factor as _find_factor,
     match_product_column as _match_product_column,
     series_to_frontend,
 )
-from server.modules.single_factor_test.signal_schedule_diagnostics import (
+from server.jobs.factor_analysis.signal_schedule_diagnostics import (
     policy_for_factor,
     summarize_signal_schedule,
 )

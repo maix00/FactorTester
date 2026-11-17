@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from server.modules.single_factor_test.evaluation import FactorEvaluation
+from server.jobs.factor_analysis.evaluation import FactorEvaluation
 
 
 class _Frequency:
@@ -150,7 +150,7 @@ def test_market_bars_accept_a_multiindex_frame(monkeypatch):
 
 
 def test_ic_serializer_keeps_computed_values_and_market_bars(monkeypatch):
-    from server.modules.single_factor_test.evaluation import factor_series_from_session
+    from server.jobs.factor_analysis.evaluation import factor_series_from_session
 
     frame = _frame()
     view = _View(frame)

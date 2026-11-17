@@ -50,7 +50,7 @@ def _run_analysis(payload: dict[str, Any], sink: Any, cancel_event: Any, *, kind
             return
         sink.emit_start(total=1, groups=1, phase="compute")
         if kind == "factor_evaluation":
-            from server.modules.single_factor_test.evaluation import FactorEvaluation
+            from server.jobs.factor_analysis.evaluation import FactorEvaluation
 
             from server.jobs.report_outputs.factor_evaluation_definitions import FACTOR_SERIES_OUTPUTS
 
@@ -60,7 +60,7 @@ def _run_analysis(payload: dict[str, Any], sink: Any, cancel_event: Any, *, kind
                 result["factor_series"] = {"schema_version": 1, **result}
                 del result["series"], result["market"]
         else:
-            from server.modules.single_factor_test.factor_type_analysis import (
+            from server.jobs.factor_analysis.factor_type_analysis import (
                 FactorTypeAnalysisRun,
             )
 

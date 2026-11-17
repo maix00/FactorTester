@@ -104,7 +104,7 @@ def test_ic_merge_publishes_intermediate_source_mask_for_group_use(monkeypatch):
 
 def test_ic_rank_panels_survive_real_result_merge_and_artifact_serialization():
     from server.modules.single_factor_test.ic import _ICComputeResult, _merge_ic_result
-    from server.modules.single_factor_test.evaluation import factor_series_from_session
+    from server.jobs.factor_analysis.evaluation import factor_series_from_session
 
     class _Factor:
         alias = "CAPTURED_RANK"

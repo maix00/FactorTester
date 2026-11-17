@@ -163,7 +163,7 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
     assert selector.select({"server/modules/shared/factor_tester_runtime.py"}) == (
         "SCOPED", ["tests/server/test_factor_evaluation_runtime.py"],
     )
-    assert selector.select({"server/modules/single_factor_test/evaluation_support.py"}) == (
+    assert selector.select({"server/jobs/factor_analysis/evaluation_support.py"}) == (
         "SCOPED", [
             "tests/server/test_factor_evaluation_runtime.py",
             "tests/server/test_factor_series_market_series.py",
@@ -176,7 +176,7 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
             "tests/server/test_ic_multi_family_execution.py",
         ],
     )
-    assert selector.select({"server/modules/single_factor_test/evaluation.py"}) == (
+    assert selector.select({"server/jobs/factor_analysis/evaluation.py"}) == (
         "SCOPED", [
             "tests/factors/test_alpha_intermediate_queries.py",
             "tests/factors/test_data_present_mask.py",
@@ -243,8 +243,8 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
         "SCOPED", ["tests/factors/test_factor_evaluation_session.py"],
     )
     mode, targets = selector.select({
-        "server/modules/single_factor_test/evaluation.py",
-        "server/modules/single_factor_test/factor_type_analysis.py",
+        "server/jobs/factor_analysis/evaluation.py",
+        "server/jobs/factor_analysis/factor_type_analysis.py",
     })
     assert mode == "SCOPED"
     assert set(targets) == {
@@ -1068,7 +1068,7 @@ def test_native_catalog_runtime_changes_keep_python_hook_scoped():
 
 def test_latex_and_intermediate_migration_selects_shared_public_contracts():
     mode,targets=selector.select({'tools/factors/adapters/alpha/presentation.py',
-        'tools/factors/adapters/alpha/evaluation/run_result.py','server/modules/single_factor_test/evaluation.py'})
+        'tools/factors/adapters/alpha/evaluation/run_result.py','server/jobs/factor_analysis/evaluation.py'})
     assert mode=='SCOPED'
     assert set(targets)==set(selector.LATEX_QUERY_TESTS) | {
         "tests/factors/test_factor_evaluation_batch.py",

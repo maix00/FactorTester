@@ -1,6 +1,6 @@
 import pytest
 
-from server.modules.single_factor_test.evaluation import FactorEvaluation
+from server.jobs.factor_analysis.evaluation import FactorEvaluation
 from server.modules.shared import factor_param_resolver
 from tools.factors.formula_identity import freeze_factor_identity
 
@@ -33,7 +33,7 @@ def test_evaluation_resolves_primary_and_nested_factor_from_run_snapshot(monkeyp
 
 def test_from_run_spec_retains_frozen_graph(monkeypatch):
     parent = frozen('Parent', 'Parent', {})
-    monkeypatch.setattr('server.modules.single_factor_test.evaluation.selection_from_request',
+    monkeypatch.setattr('server.jobs.factor_analysis.evaluation.selection_from_request',
                         lambda *args, **kwargs: None)
     evaluation = FactorEvaluation.from_run_spec({
         '_owner': 'alice', 'run_id': 'test-run', 'factor_family_alias': 'Parent',

@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import server.modules.single_factor_test.factor_type_analysis as server_facade
+import server.jobs.factor_analysis.factor_type_analysis as server_facade
 from tools.factors.tester_calc.single_factor_test.factor_type_analysis import (
     FactorTypeAnalyzer,
     ReferenceFactorRegistry,
@@ -38,7 +38,7 @@ from tools.factors.tester_calc.single_factor_test.factor_type_analysis.registry 
     create_default_registry,
     default_registry,
 )
-from server.modules.single_factor_test.factor_type_analysis import (
+from server.jobs.factor_analysis.factor_type_analysis import (
     FactorTypeAnalysisRun,
     _infer_asset_classes,
     _load_and_calc_factor,
