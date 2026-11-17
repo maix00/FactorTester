@@ -453,6 +453,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
                 "split_count": 2, "group_index": 1,
                 "screen_rule": "between", "screen_lower": -0.25,
                 "screen_upper": 0.75,
+                "margin_target_ratio": 0.02,
             },
             "factor_roles": {
                 "signal": {"ref": "factor:v2:" + "a" * 43},
@@ -466,6 +467,7 @@ def test_strategy_family_resolves_multiple_factor_roles(monkeypatch, tmp_path):
     )
     assert result == {"ok": True}
     consumer = captured["strategies"][0]
+    assert consumer["margin_target_ratio"] == 0.02
     assert sorted(consumer["factor_bindings"]) == ["screen", "signal"]
     assert consumer["factor_refs"] == {
         "signal": "factor:v2:" + "a" * 43,

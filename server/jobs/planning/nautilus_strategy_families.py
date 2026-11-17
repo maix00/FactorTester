@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from server.services.nautilus_bridge.strategy_families import validate_factor_roles
+from server.services.nautilus_bridge.strategy_families import margin_target_ratio, validate_factor_roles
 
 
 def freeze_strategy_families(specs: list, shared: dict) -> list[dict]:
@@ -65,6 +65,8 @@ def _freeze_family(
         kind = "cross_sectional_group"
     else:
         raise ValueError(f"strategy has no supported native factor family execution: {kind}")
+    if (target := margin_target_ratio(parameters.get("margin_target_ratio"))) is not None:
+        family["margin_target_ratio"] = target
     roles = spec.get("factor_roles")
     if roles is None:
         bindings = spec.get("factor_bindings")

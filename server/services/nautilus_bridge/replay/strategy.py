@@ -16,7 +16,7 @@ from server.services.nautilus_bridge.replay.catalog_replay import (
 )
 from server.services.nautilus_bridge.reports import export_backtest_reports
 from server.services.nautilus_bridge.strategy_families import (
-    CrossSectionalGroup, ThresholdState, validate_factor_roles,
+    CrossSectionalGroup, ThresholdState, margin_target_ratio, validate_factor_roles,
 )
 from .budgets import MAX_PRECOMPUTED_FACTOR_BYTES, catalog_query_memory_budget
 from .input_identity import market_input_digest
@@ -121,6 +121,8 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
             rule=family_policy._family_rule(strategy['family']),
             product_indices=product_indices,
         )
+        if (target := margin_target_ratio(strategy.get("margin_target_ratio"))) is not None:
+            consumer["margin_target_ratio"] = target
         if isinstance(strategy['family'], CrossSectionalGroup):
             consumer["sizing_transform"] = strategy['family'].sizing_transform
             consumer["volatility_lookback"] = strategy['family'].volatility_lookback

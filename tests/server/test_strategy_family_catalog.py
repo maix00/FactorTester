@@ -11,12 +11,12 @@ def test_public_strategy_families_are_owned_by_tradresearch():
         "split_count", "group_index", "screen_rule", "screen_lower", "screen_upper",
         "position_policy", "rebalance_trigger", "allocation_policy",
         "sizing_transform", "volatility_lookback", "volatility_warmup",
-        "quantity_rounding_policy",
+        "quantity_rounding_policy", "margin_target_ratio",
     ]
     assert strategy_family("threshold")["parameters"] == [
         "threshold_mode", "entry_threshold", "exit_threshold",
         "quantile_entry", "quantile_exit", "side_mode",
-        "quantity_rounding_policy",
+        "quantity_rounding_policy", "margin_target_ratio",
     ]
 
 

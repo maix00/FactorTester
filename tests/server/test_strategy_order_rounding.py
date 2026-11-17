@@ -21,8 +21,8 @@ def test_quantity_rounding_is_a_strategy_parameter_for_current_templates() -> No
     catalog = factor_strategy_catalog()
     strategies = {item["kind"]: item for item in catalog["items"]}
 
-    assert strategies["cross_sectional_group"]["revision_ref"].endswith(":4")
-    assert strategies["threshold"]["revision_ref"].endswith(":4")
+    assert strategies["cross_sectional_group"]["revision_ref"].endswith(":5")
+    assert strategies["threshold"]["revision_ref"].endswith(":5")
     for strategy in strategies.values():
         field = next(
             item for item in strategy["configuration_schema"]["fields"]
@@ -51,6 +51,25 @@ def test_signed_exit_threshold_is_versioned_and_survives_freezing() -> None:
         normalize_factor_strategy_binding({
             **raw, "revision_ref": "nautilus-factor-strategy-revision:threshold:3",
         })
+
+
+@pytest.mark.parametrize("target", [0, 0.02, 1, -0.01])
+def test_margin_target_ratio_is_frozen_only_when_enabled(target) -> None:
+    threshold = next(item for item in factor_strategy_catalog()["items"] if item["kind"] == "threshold")
+    signal = "factor:v2:" + "A" * 43
+    raw = {
+        "template_ref": threshold["template_ref"], "revision_ref": threshold["revision_ref"],
+        "strategy_id": "pooled-margin", "binding_id": "binding-pooled",
+        "product_group_ref": "products:rates", "factor_bindings": {"signal": signal},
+        "parameters": {"margin_target_ratio": target},
+    }
+    if not 0 <= target < 1:
+        with pytest.raises(ValueError, match="margin_target_ratio"):
+            normalize_factor_strategy_binding(raw)
+        return
+    binding = normalize_factor_strategy_binding(raw)
+    frozen = freeze_strategy_families([binding], {"factors": [{"ref": signal, "alias": "signal"}]})[0]
+    assert frozen["parameters"].get("margin_target_ratio") == (target or None)
 
 
 def test_historical_template_keeps_its_frozen_parameters_and_runtime_default() -> None:

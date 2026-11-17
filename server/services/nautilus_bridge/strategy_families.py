@@ -18,6 +18,21 @@ _FACTOR_ROLES = {
 }
 
 
+def margin_target_ratio(value: object) -> float | None:
+    """Normalize an optional strategy-side initial margin target."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError("margin_target_ratio must be in [0, 1)")
+    try:
+        ratio = float(value)
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ValueError("margin_target_ratio must be in [0, 1)") from exc
+    if not 0 <= ratio < 1:
+        raise ValueError("margin_target_ratio must be in [0, 1)")
+    return ratio or None
+
+
 def validate_factor_roles(kind: str, roles: object) -> None:
     if not isinstance(roles, Mapping) or "signal" not in roles:
         raise ValueError("strategy family requires an explicit signal factor role")

@@ -45,7 +45,7 @@ _THRESHOLD_V3 = {
     "batch_optimization": "相同信号因子只发布一次事件时间因子值；各阈值策略在同一发布结果上生成目标。",
 }
 
-_TEMPLATES: tuple[dict[str, Any], ...] = (
+_TEMPLATES_V4: tuple[dict[str, Any], ...] = (
     {
         "template_ref": "nautilus-factor-strategy:cross-sectional-group",
         "revision_ref": "nautilus-factor-strategy-revision:cross-sectional-group:4",
@@ -107,8 +107,19 @@ _TEMPLATES: tuple[dict[str, Any], ...] = (
         ],
     },
 )
+_TEMPLATES = tuple({
+    **template,
+    "revision_ref": template["revision_ref"].removesuffix(":4") + ":5",
+    "family_revision_ref": template["family_revision_ref"].removesuffix(":4") + ":5",
+    "version": 5,
+    "parameters": [*template["parameters"], {
+        "key": "margin_target_ratio", "label": "目标保证金占比（0 为停用）", "type": "number",
+        "default": 0, "minimum": 0, "exclusiveMaximum": 1,
+    }],
+} for template in _TEMPLATES_V4)
 _BY_REF = {item["template_ref"]: item for item in _TEMPLATES}
 _HISTORICAL_TEMPLATES: tuple[dict[str, Any], ...] = (
+    *_TEMPLATES_V4,
     _THRESHOLD_V3,
     {
         "template_ref": "nautilus-factor-strategy:threshold",
@@ -236,13 +247,13 @@ _ROLE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 _FAMILY_DEFINITIONS: dict[str, dict[str, Any]] = {
     "cross_sectional_group": {
         "family_ref": "nautilus-strategy-family:factor-cross-sectional-group",
-        "family_revision_ref": "nautilus-strategy-family-revision:factor-cross-sectional-group:4",
+        "family_revision_ref": "nautilus-strategy-family-revision:factor-cross-sectional-group:5",
         "name": "因子横截面分组",
         "description": "按因子横截面排序形成可独立回测的分组策略。",
     },
     "threshold": {
         "family_ref": "nautilus-strategy-family:factor-threshold",
-        "family_revision_ref": "nautilus-strategy-family-revision:factor-threshold:4",
+        "family_revision_ref": "nautilus-strategy-family-revision:factor-threshold:5",
         "name": "因子阈值交易",
         "description": "使用因子阈值生成进出场目标。",
     },
@@ -526,6 +537,8 @@ def _normalize_parameters(template: Mapping[str, Any], raw: Mapping[str, Any]) -
                 raise ValueError(f"{key} must be a finite number at or above {spec.get('minimum', '-infinity')}")
             if number > float(spec.get("maximum", math.inf)):
                 raise ValueError(f"{key} must be no greater than {spec['maximum']}")
+            if number >= float(spec.get("exclusiveMaximum", math.inf)):
+                raise ValueError(f"{key} must be less than {spec['exclusiveMaximum']}")
             result[key] = number
         elif kind == "enum":
             selected = str(value or "")

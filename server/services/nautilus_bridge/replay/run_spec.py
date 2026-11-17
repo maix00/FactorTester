@@ -157,7 +157,8 @@ def _run_strategy_family_run_spec(
                 resolved_factors[ref]=expression
             bindings[str(role)]=resolved_factors[ref];factor_refs[str(role)]=ref
         consumers.append(dict(strategy_id=str(template.get('strategy_id') or f'FactorFamily-{i:03}'),
-            family=family,factor_bindings=bindings,factor_refs=factor_refs,products=template.get('products') or None))
+            family=family,factor_bindings=bindings,factor_refs=factor_refs,products=template.get('products') or None,
+            margin_target_ratio=parameters.get("margin_target_ratio")))
     term_columns = factor_planning._required_term_curve_columns(
         expression
         for consumer in consumers

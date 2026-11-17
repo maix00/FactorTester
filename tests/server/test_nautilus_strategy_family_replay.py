@@ -1505,6 +1505,59 @@ def test_native_target_preparation_failure_keeps_the_signal_batch_out_of_executi
     assert submitted == [0]
 
 
+@pytest.mark.parametrize("mode", ["incremental", "precomputed"])
+@pytest.mark.parametrize("hold", [False, True])
+def test_native_strategies_share_one_margin_target(tmp_path, mode, hold):
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
+    from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
+
+    require_nautilus()
+    inputs, strategies, expected = {}, [], {}
+    for product, month in (("T", "2403"), ("TL", "2406")):
+        directory = tmp_path / product
+        directory.mkdir()
+        source = stage_real_contract_catalog(directory, code=product, month=month)
+        inputs[product] = source
+        _, catalog, receipt, instrument = _load_input(source)
+        close = Decimal(str(catalog.query_bars(identifiers=[receipt["bar_type"]])[0].close))
+        expected[str(instrument.id)] = _floor_to_lot(
+            Decimal(5_000_000) / (close * Decimal(str(instrument.multiplier))),
+            Decimal(str(instrument.lot_size or instrument.size_increment)),
+        )
+        strategies.append({
+            "strategy_id": f"Margin-{product}", "products": [product],
+            "family": CrossSectionalGroup(2, 2, position_policy="buy_and_hold")
+            if hold else ThresholdState(1, 0, side_mode="long_only"),
+            "margin_target_ratio": 0.02,
+            "factor_bindings": {"signal": CLOSE_RAW},
+            "factor_refs": {"signal": "factor:v2:" + "a" * 43},
+        })
+    plan = _sizing_execution_plan(
+        10_000_000, ("Margin-T", "Margin-TL"), factor_mode=mode,
+        venue_native_config={"margin_model": "standard"},
+    )
+    output = tmp_path / "budget"
+    result = run_strategy_families_replay(
+        inputs=inputs, strategies=strategies, output_dir=output, execution_plan=plan,
+        report_outputs=frozenset({"backtest_orders"}),
+    )
+    assert result["factor_precompute_passes"] == (mode == "precomputed")
+    with (output / "orders.csv").open(newline="", encoding="utf-8") as stream:
+        orders = list(csv.DictReader(stream))
+    first = min(int(row["ts_init"]) for row in orders)
+    assert {row["instrument_id"]: Decimal(row["quantity"]) for row in orders
+            if int(row["ts_init"]) == first} == expected
+    if hold:
+        assert len(orders) == 2
+
+    strategies[1]["margin_target_ratio"] = 0.03
+    with pytest.raises((ValueError, RuntimeError), match="same margin target policy"):
+        run_strategy_families_replay(
+            inputs=inputs, strategies=strategies, output_dir=tmp_path / "conflict",
+            execution_plan=plan,
+        )
+
+
 def test_conflicting_frozen_factor_ref_rejected_before_loading_inputs(monkeypatch,tmp_path):
     from server.services.nautilus_bridge.replay import strategy as module
     import pytest
