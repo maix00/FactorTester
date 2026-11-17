@@ -74,7 +74,10 @@ def test_factor_tester_execution_helpers_are_not_public_alpha_operators() -> Non
 
 def test_nautilus_catalog_replay_has_no_legacy_runner_import_path() -> None:
     assert find_spec("server.services.nautilus_bridge.backtest_runner") is None
-    assert find_spec("server.services.nautilus_bridge.replay.catalog_replay") is not None
+    from server.services.nautilus_bridge.replay import catalog_replay
+
+    assert callable(catalog_replay.replay_catalog_batches)
+    assert not hasattr(catalog_replay, "run_small_catalog_replay")
 
 
 def test_retired_factor_visual_graph_serializer_has_no_import_path() -> None:

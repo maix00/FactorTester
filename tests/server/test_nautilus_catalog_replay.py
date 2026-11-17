@@ -11,13 +11,13 @@ import pytest
 from server.services.nautilus_bridge.replay.catalog_replay import (
     ReplayInput,
     preflight_catalogs,
-    run_small_catalog_replay,
 )
 from server.services.nautilus_bridge.catalog import stage_contract_minute_catalog
 from server.services.nautilus_bridge.market_data import (
     FuturesContractSpec,
     iter_minute_bars,
 )
+from tests.nautilus_catalog_probe import run_small_catalog_replay
 from tests.nautilus_runtime import require_nautilus
 from tests.nautilus_source_fixture import resolved_contract_minute_source
 
@@ -160,8 +160,8 @@ def test_real_t_catalog_reports_native_returns_on_both_sides_of_sample_split(
     import pandas as pd
     from nautilus_trader.analysis import MaxDrawdown
     from nautilus_trader.analysis.tearsheet import _resolve_tearsheet_returns
-    from server.services.nautilus_bridge.replay import catalog_replay
     from server.services.nautilus_bridge.reports import export_backtest_reports
+    from tests import nautilus_catalog_probe
 
     item = _real_catalog(tmp_path, count=720, batch_bars=256)
     split_date = "2024-01-03"
@@ -184,7 +184,7 @@ def test_real_t_catalog_reports_native_returns_on_both_sides_of_sample_split(
             },
         )
 
-    monkeypatch.setattr(catalog_replay, "export_backtest_reports", export)
+    monkeypatch.setattr(nautilus_catalog_probe, "export_backtest_reports", export)
     output = tmp_path / "split-reports"
     replay = run_small_catalog_replay(
         (item,), output, max_input_bars=720, max_replay_days=3,
@@ -350,13 +350,6 @@ def test_t_and_tl_share_one_native_replay_clock_without_second_panel(tmp_path):
     assert result.position_cost_basis_by_instrument == {
         "T2403.CFFEX": "FIFO", "TL2406.CFFEX": "HIFO",
     }
-
-
-def test_frozen_ref_without_resolved_expression_is_not_misrepresented(tmp_path):
-    with pytest.raises(NotImplementedError, match="ref alone"):
-        run_small_catalog_replay(
-            (ReplayInput(tmp_path / "missing", "CFFEX|F|T|2403"),),
-            tmp_path / "out", frozen_factor_ref="factor:v2:example")
 
 
 @pytest.mark.parametrize(("invalid_fields", "error"), [

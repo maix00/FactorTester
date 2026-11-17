@@ -6,12 +6,11 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from server.services.nautilus_bridge.replay.catalog_replay import (
-    ReplayInput, run_small_catalog_replay,
-)
+from server.services.nautilus_bridge.replay.catalog_replay import ReplayInput
 from server.services.nautilus_bridge.catalog import stage_contract_daily_catalog
 from server.services.nautilus_bridge.market_data import FuturesContractSpec
 from tests.nautilus_source_fixture import resolved_contract_minute_source
+from tests.nautilus_catalog_probe import run_small_catalog_replay
 from tests.nautilus_runtime import require_nautilus
 
 
