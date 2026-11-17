@@ -236,7 +236,7 @@ def _analysis_selection_ids(analysis: dict[str, Any]) -> set[str]:
         for key in ("product_path_selection_id", "selection_id")
         if str(analysis.get(key) or "").strip()
     }
-    from server.services.configuration_strategies import execution_groups
+    from server.services.strategy_scopes import execution_groups
     for group in execution_groups(analysis):
         if isinstance(group, dict) and _selection_id(group):
             result.add(_selection_id(group))

@@ -589,6 +589,11 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_bridge_adjustment_inputs.py",
         "tests/server/test_execution_adjustment_inputs.py",
     ),
+    "server/services/strategy_scopes.py": (
+        "tests/server/test_nautilus_catalog_plan.py",
+        "tests/server/test_research_job_planning.py",
+        "tests/server/test_nautilus_strategy_runspec.py",
+    ),
     "server/services/nautilus_bridge/catalog_plan.py": (
         "tests/server/test_nautilus_catalog_plan.py",
         "tests/server/test_nautilus_catalog_staging.py",

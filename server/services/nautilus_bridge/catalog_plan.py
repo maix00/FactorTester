@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from server.services.strategy_scopes import execution_groups
+
 
 def configured_catalog_bar_budget() -> int:
     budget = int(os.environ.get("TR_MAX_INPUT_BARS", "1000000"))
@@ -23,9 +25,7 @@ def catalog_staging_requests(run_spec: dict[str, Any]) -> list[dict[str, Any]]:
         raise ValueError("Nautilus RunSpec has no product selections")
     analyses = configuration.get("analyses") or {}
     backtest = analyses.get("backtest") or {}
-    groups = backtest.get("groups") or []
-    if not isinstance(groups, list):
-        raise ValueError("Nautilus RunSpec backtest groups must be a list")
+    groups = execution_groups(backtest)
     by_scope: dict[str, dict[str, Any]] = {}
     for group in groups:
         if not isinstance(group, dict):

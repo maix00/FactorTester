@@ -63,3 +63,36 @@ def test_catalog_plan_keeps_continuous_series_as_distinct_signal_products():
         "scope_ref": "scope", "role": "execution",
         "paths": [primary, secondary], "strategy_ids": ["s"],
     }
+
+
+def test_catalog_plan_accepts_native_strategy_bindings_without_group_rows():
+    path = "Product/Futures/CNFutures/_products/T.CFE"
+    run_spec = {"configuration": {
+        "shared": {"product_selections": {"scope": {"paths": [path]}}},
+        "analyses": {"backtest": {"factor_strategy_bindings": [
+            {"strategy_id": "native", "product_group_ref": "scope"},
+        ]}},
+    }}
+
+    requests = catalog_staging_requests(run_spec)
+
+    assert [(row["role"], row["paths"], row["strategy_ids"]) for row in requests] == [
+        ("signal", [path], ["native"]), ("execution", [path], ["native"]),
+    ]
+
+
+def test_catalog_plan_rejects_conflicting_scope_before_staging():
+    import pytest
+
+    run_spec = {"configuration": {
+        "shared": {"product_selections": {}},
+        "analyses": {"backtest": {
+            "groups": [{"id": "native", "product_scope_ref": "former-scope"}],
+            "factor_strategy_bindings": [
+                {"strategy_id": "native", "product_group_ref": "scope"},
+            ],
+        }},
+    }}
+
+    with pytest.raises(ValueError, match="conflicting product groups"):
+        catalog_staging_requests(run_spec)

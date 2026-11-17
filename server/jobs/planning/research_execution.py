@@ -218,7 +218,7 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
     if portable and covered_products != set(adapters_by_product):
         raise ValueError("execution binding includes products outside the frozen scopes")
 
-    from server.services.configuration_strategies import execution_groups
+    from server.services.strategy_scopes import execution_groups
     backtest_groups = execution_groups(backtest)
     if not isinstance(backtest_groups, list) or not backtest_groups:
         raise ValueError("NautilusTrader RunSpec has no strategy instances")
