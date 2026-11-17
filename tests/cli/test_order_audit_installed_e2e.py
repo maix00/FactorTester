@@ -37,30 +37,45 @@ def order_audit_server():
             "child_count": 1,
         }]}},
     }, separators=(",", ":")).encode()
+    artifacts = {
+        "order_audit": (raw, "application/json"),
+        "account.csv": (
+            b",total,locked,free,currency,account_id\n"
+            b"2025-05-19T00:00:00Z,100.01,20.01,80.00,CNY,CFFEX-001\n",
+            "text/csv",
+        ),
+    }
 
-    @app.post("/api/jobs/job-1/artifacts/order_audit/access")
-    def order_audit_access():
+    @app.get("/api/jobs/job-1/artifacts")
+    def retained_artifacts():
         assert session.get("username") == "alice"
+        return jsonify(success=True, artifacts=[{"name": name, "state": "active"} for name in artifacts])
+
+    @app.post("/api/jobs/job-1/artifacts/<name>/access")
+    def artifact_access(name):
+        assert session.get("username") == "alice"
+        sample, content_type = artifacts[name]
         return jsonify(
             success=True,
             artifact={
-                "name": "order_audit",
-                "content_type": "application/json",
-                "content_hash": hashlib.sha256(raw).hexdigest(),
-                "size_bytes": len(raw),
+                "name": name,
+                "content_type": content_type,
+                "content_hash": hashlib.sha256(sample).hexdigest(),
+                "size_bytes": len(sample),
             },
             access={
-                "url": request.host_url.rstrip("/") + "/data/order_audit",
-                "bearer": "order-audit-capability",
-                "expected_size": len(raw),
+                "url": request.host_url.rstrip("/") + f"/data/{name}",
+                "bearer": f"{name}-capability",
+                "expected_size": len(sample),
             },
         )
 
-    @app.get("/data/order_audit")
-    def order_audit_data():
+    @app.get("/data/<name>")
+    def artifact_data(name):
         assert not request.cookies
-        assert request.headers["Authorization"] == "Bearer order-audit-capability"
-        return Response(raw, content_type="application/json")
+        assert request.headers["Authorization"] == f"Bearer {name}-capability"
+        sample, content_type = artifacts[name]
+        return Response(sample, content_type=content_type)
 
     server = make_server("127.0.0.1", 0, app)
     thread = threading.Thread(target=server.serve_forever)
@@ -97,6 +112,7 @@ def test_installed_cli_reads_order_audit_over_real_http(tmp_path):
         result = run_cli(
             command, ["job", "orders", "job-1", "--json"], env,
         )
+        account = run_cli(command, ["job", "account", "job-1", "--json"], env)
 
     payload = json.loads(result.stdout)
     assert payload["job_id"] == "job-1"
@@ -110,4 +126,12 @@ def test_installed_cli_reads_order_audit_over_real_http(tmp_path):
         "status": "partially_filled",
         "strategy_id": "A1",
         "terminal_unfilled": 4.0,
+    }
+    assert json.loads(account.stdout) == {
+        "job_id": "job-1",
+        "accounts": [{
+            "ts_event": "2025-05-19T00:00:00Z", "total": "100.01", "locked": "20.01",
+            "free": "80.00", "currency": "CNY", "account_id": "CFFEX-001",
+        }],
+        "next_offset": None,
     }

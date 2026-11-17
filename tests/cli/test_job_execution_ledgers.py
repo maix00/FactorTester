@@ -26,7 +26,47 @@ def test_active_native_ledgers_use_one_retained_variant_per_kind():
         {"name": "fills.csv.gz", "state": "active"},
         {"name": "order_events.csv"},
         {"name": "order_audit"},
+        {"name": "account.csv"},
     ]) == {"orders": "orders.csv.gz", "fills": "fills.csv", "events": "order_events.csv"}
+
+
+def test_cli_reads_retained_native_account_events_by_account_and_currency(monkeypatch):
+    import json
+
+    from click.testing import CliRunner
+    from tools.cli.app import cli
+    from tools.cli.commands import job_account
+
+    name = "account.csv.gz"
+    client = LedgerClient({name: gzip.compress(
+        b",total,locked,free,currency,account_id\n"
+        b"2024-01-02,1000.01,0,1000.01,CNY,CFFEX-001\n"
+        b"2024-01-02,100,0,100,USD,SHFE-001\n"
+        b"2024-01-03,1000.01,20.01,980.00,CNY,CFFEX-001\n"
+    )})
+    monkeypatch.setattr(client, "list_job_artifacts", lambda _: [
+        {"name": "account.csv", "state": "deleted"}, {"name": name},
+    ], raising=False)
+    monkeypatch.setattr(job_account, "client_from_config", lambda: client)
+    runner = CliRunner()
+    args = ["job", "account", "job", "--account", "CFFEX-001", "--currency", "cny", "--limit", "1", "--json"]
+    first = runner.invoke(cli, args)
+    assert first.exit_code == 0, first.output
+    assert json.loads(first.output)["next_offset"] == 1
+    second = runner.invoke(cli, [*args, "--offset", "1"])
+    assert second.exit_code == 0, second.output
+    result = json.loads(second.output)
+    assert result["accounts"] == [{
+        "ts_event": "2024-01-03", "total": "1000.01", "locked": "20.01",
+        "free": "980.00", "currency": "CNY", "account_id": "CFFEX-001",
+    }]
+    assert result["next_offset"] is None
+    assert not any(path.exists() for path in client.paths)
+
+    monkeypatch.setattr(client, "list_job_artifacts", lambda _: [{"name": name, "state": "deleted"}])
+    missing = runner.invoke(cli, ["job", "account", "job"])
+    assert missing.exit_code == 1
+    assert "--output backtest_account" in missing.output
 
 
 def test_execution_ledger_filters_before_paginating_and_preserves_decimal_precision():

@@ -83,6 +83,7 @@ traderesearch job list
 traderesearch job watch <job_id>
 traderesearch job orders <job_id>
 traderesearch job order <job_id> <client_order_id>
+traderesearch job account <job_id> --account CFFEX-001 --currency CNY
 traderesearch job status <job_id>
 traderesearch job config <job_id>
 traderesearch job progress <job_id>
@@ -133,6 +134,11 @@ Select `backtest_orders`, `backtest_fills` and `backtest_order_events`
 individually when submitting a new backtest. For historical Jobs with a
 retained `order_audit`, pass the OrderGroup ID to `job order` and optionally
 use `--order-id` to narrow to one historical order.
+
+`job account` reads the native balances from the `backtest_account` output.
+Use `--account` and `--currency` to filter, then `--limit` and `--offset` to page
+through their events. Balance fields in `--json` keep the ledger's decimal
+strings. The historical margin-budget authoring command has been removed.
 
 Every comparison must keep the ranking universe/product mask, signal visibility, forward-return window, next-open execution, fees, capacity, and sample slices aligned. Failed jobs retain their traceback, cancelled jobs retain a reason, and terminal records remain queryable until the configured TTL.
 
