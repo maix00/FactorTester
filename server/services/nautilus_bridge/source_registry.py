@@ -14,6 +14,7 @@ from typing import Any
 
 from server.services.nautilus_bridge.native_configuration import NAUTILUS_BOOK_TYPES
 from traderesearch_data.bundles import BundleDataColumn
+from traderesearch_data.execution import BundleInstallation
 from traderesearch_data.nautilus import NautilusAdapterContract as AdapterContract
 
 _NAUTILUS_BOOK_TYPES = frozenset(NAUTILUS_BOOK_TYPES)
@@ -254,6 +255,27 @@ class NautilusSourceRegistry:
             execution_provider=member.execution_provider,
             member=member,
             bundle_related_members=self._bundle_related.get(str(member_key), ()),
+        )
+
+
+    def resolve_installed_member(
+        self, member_key: str, *, installation: BundleInstallation,
+        adapter_id: str, frequency: str,
+    ) -> ResolvedSource:
+        """Open a source declaration after an exact authorized catalog is staged."""
+        entry = self._members.get(member_key)
+        if entry is None:
+            raise UnsupportedNautilusSource(f"unknown installed source member: {member_key}")
+        capability, member = entry
+        if (capability.bundle_id != installation.bundle_id
+                or capability.bundle_version != installation.bundle_version
+                or capability.bundle_content_fingerprint != installation.bundle_fingerprint
+                or capability.adapter_id != adapter_id or capability.adapter_id is None
+                or capability.frequency != frequency):
+            raise UnsupportedNautilusSource(f"{member_key}: installed source definition differs from binding")
+        return ResolvedSource(
+            capability, self._bindings[member_key], member.execution_provider, member,
+            self._bundle_related.get(member_key, ()),
         )
 
 

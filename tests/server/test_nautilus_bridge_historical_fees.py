@@ -407,3 +407,50 @@ def test_historical_fee_replay_classifies_a_real_next_day_close(request, transpo
         assert [str(fill.commission) for fill in probe.fills] == ["3.00 CNY", "7.00 CNY"]
     finally:
         engine.dispose()
+
+
+def test_bound_fee_reads_share_one_provider_and_reject_other_node(monkeypatch):
+    from types import SimpleNamespace
+    from dataclasses import asdict
+    from traderesearch_data.execution import BundleInstallation
+    from server.services.nautilus_bridge import catalog_fees, source_registry
+    from server.services.nautilus_bridge.trading_fields import HistoricalTradingFieldBinding
+
+    installation = BundleInstallation("manager", "node-a", "local", "Local", "1", "sha256:" + "1" * 64, "owner")
+    calls = []
+
+    def resolve(member, **kwargs):
+        calls.append((member, kwargs))
+        return HistoricalTradingFieldBinding(
+            SOURCE, "test:exchange", "effective_timestamp_or_trading_day", _provider(),
+        )
+
+    monkeypatch.setattr(source_registry, "from_server_sources", lambda: SimpleNamespace(resolve_installed_member=resolve))
+    monkeypatch.setattr(catalog_fees, "bind_trading_fields_from_catalog", lambda bound: bound)
+    start = pd.Timestamp("2025-01-02 09:00", tz="Asia/Shanghai").value
+    end = start + 60_000_000_000
+    first = {
+        "member_id": SOURCE.member_key, "bundle_id": installation.bundle_id,
+        "bundle_version": installation.bundle_version, "bundle_fingerprint": installation.bundle_fingerprint,
+        "source_installation_ref": installation.installation_ref,
+        "source_manager_id": installation.authority, "source_node_id": installation.node_id,
+        "instrument_id": "AU2506.SHFE", "contract_uid": "SHFE|F|AU|2506",
+        "first_event_ns": end, "last_event_ns": end, "selected_count": 1,
+        "session_summaries": [{
+            "trading_day": "2025-01-02", "start_ns": start, "end_ns": end, "bar_count": 1,
+        }],
+    }
+    second = {**first, "instrument_id": "AU2508.SHFE", "contract_uid": "SHFE|F|AU|2508"}
+    binding = {"target": {"manager_id": "manager", "node_id": "node-a"}, "inputs": [{
+        "offer": {"installation": asdict(installation), "member_id": SOURCE.member_key},
+        "runtime_adapter": {"member_key": SOURCE.member_key, "adapter_id": SOURCE.adapter_id, "frequency": "MIN1"},
+        "source_ref": installation.source_ref(SOURCE.member_key),
+    }]}
+    assert set(catalog_fees.freeze_fees_from_bound_catalogs([first, second], binding=binding)) == {
+        "AU2506.SHFE", "AU2508.SHFE",
+    }
+    assert calls == [(SOURCE.member_key, {"installation": installation, "adapter_id": SOURCE.adapter_id, "frequency": "MIN1"})]
+    calls.clear()
+    with pytest.raises(ValueError, match="differs from the selected installation"):
+        catalog_fees.freeze_fees_from_bound_catalogs([{**first, "source_node_id": "node-b"}], binding=binding)
+    assert not calls

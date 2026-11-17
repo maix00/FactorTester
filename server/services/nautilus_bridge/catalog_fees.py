@@ -1,15 +1,18 @@
 """Freeze source-owned fee notices using the clock of a verified physical catalog."""
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import date
 from typing import Any
 
 import pandas as pd
 
+from traderesearch_data.execution import BundleInstallation
 from traderesearch_data.rules import EffectiveTradingFieldProvider
 
 from .historical_fees import FeeRuleAt, freeze_fee_schedule_from_history
-from .trading_fields import HistoricalTradingFieldBinding, TradingFieldEvent
+from .trading_fields import (
+    HistoricalTradingFieldBinding, TradingFieldEvent, bind_trading_fields_from_catalog,
+)
 
 
 def _catalog_clock(receipt: Mapping[str, Any]) -> Iterator[TradingFieldEvent]:
@@ -53,3 +56,54 @@ def freeze_catalog_fee_schedule(
         source=binding.source, instrument=instrument,
         events=_catalog_clock(receipt), provider=binding.provider,
     )
+
+
+def freeze_fees_from_bound_catalogs(
+    receipts: Iterable[Mapping[str, Any]], *, binding: Mapping[str, Any],
+) -> dict[str, tuple[FeeRuleAt, ...]]:
+    """Read fee history only from the installations authorized for these receipts."""
+    from .source_registry import from_server_sources
+
+    declared = {}
+    target = binding["target"]
+    for row in binding["inputs"]:
+        installation = BundleInstallation(**row["offer"]["installation"])
+        runtime = row["runtime_adapter"]
+        member = runtime["member_key"]
+        if (installation.authority != target["manager_id"] or installation.node_id != target["node_id"]
+                or row["source_ref"] != installation.source_ref(member)
+                or row["offer"]["member_id"] != member):
+            raise ValueError("fee source differs from the authorized execution binding")
+        key = (installation.installation_ref, member)
+        definition = (installation, runtime["adapter_id"], runtime["frequency"])
+        if declared.setdefault(key, definition) != definition:
+            raise ValueError("inconsistent fee source installation definitions")
+
+    registry = from_server_sources()
+    histories = {}
+    schedules = {}
+    for receipt in receipts:
+        key = (receipt["source_installation_ref"], receipt["member_id"])
+        definition = declared.get(key)
+        if definition is None:
+            raise ValueError("physical fee catalog is outside the selected source installations")
+        installation, adapter_id, frequency = definition
+        if (receipt["source_manager_id"] != installation.authority
+                or receipt["source_node_id"] != installation.node_id
+                or receipt["bundle_id"] != installation.bundle_id
+                or receipt["bundle_version"] != installation.bundle_version
+                or receipt["bundle_fingerprint"] != installation.bundle_fingerprint):
+            raise ValueError("physical fee catalog differs from the selected installation")
+        if key not in histories:
+            histories[key] = bind_trading_fields_from_catalog(
+                registry.resolve_installed_member(
+                    key[1], installation=installation, adapter_id=adapter_id, frequency=frequency,
+                ),
+            )
+        instrument = receipt["instrument_id"]
+        if instrument in schedules:
+            raise ValueError(f"multiple bound fee clocks for {instrument}")
+        schedules[instrument] = freeze_catalog_fee_schedule(
+            binding=histories[key], receipt=receipt,
+        )
+    return schedules
