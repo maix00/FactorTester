@@ -263,16 +263,18 @@ def load_run(*, run_id: str, owner: str) -> dict[str, Any] | None:
     return project_run(row)
 
 
+def normalise_run_spec_hash(run_spec_hash: str) -> str:
+    digest = str(run_spec_hash).removeprefix("sha256:")
+    if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+        raise ValueError("RunSpec hash must be 64 lowercase hexadecimal characters")
+    return digest
+
+
 def load_run_spec(
     *, run_spec_hash: str, owner: str,
 ) -> dict[str, Any] | None:
     """Return one owner-scoped immutable RunSpec by its content hash."""
-    digest = str(run_spec_hash).removeprefix("sha256:")
-    if (
-        len(digest) != 64
-        or any(character not in "0123456789abcdef" for character in digest)
-    ):
-        raise ValueError("RunSpec hash must be 64 lowercase hexadecimal characters")
+    digest = normalise_run_spec_hash(run_spec_hash)
     with _connect() as conn:
         row = conn.execute(
             """

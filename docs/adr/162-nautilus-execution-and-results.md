@@ -882,6 +882,9 @@ IC、前向收益、因子类型和分位数组合分析已迁入 `tools/analyti
 删除和 `/get_products`；产品树经 Manager 分页读取，历史快照继续按原身份读取。
 正式 HTTP 接口归入 `server/modules/research`。工作区与配置模板、运行输入和
 Job 生成物能力各由相应路由模块提供，现有 HTTP 路径和请求方法沿用。
+冻结 RunSpec 随 Job 保留来源 Manager 身份。指定其它 Manager 时，读取走已登记的
+同侪控制端点与当前 Keycloak 读授权，由目标 realm 持有人查找并校验内容哈希。
+指定来源无记录返回 404，来源与 RunSpec 哈希不符返回服务错误；不会在本机按同一哈希补读。
 
 ### 2026-11-13：全历史 T/TL 策略矩阵复验
 

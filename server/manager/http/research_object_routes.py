@@ -93,12 +93,16 @@ class ResearchObjectRoutesMixin:
                 payload = {"trial_plan": value}
             elif run_spec:
                 try:
-                    value = research_runs.load_run_spec(
-                        run_spec_hash=unquote(run_spec.group(1)),
-                        owner=owner,
+                    value = self._run_spec_value(
+                        parsed, run_spec_hash=unquote(run_spec.group(1)), owner=owner,
                     )
                 except ValueError as exc:
                     json_response(self, {"success": False, "error": str(exc)}, 400)
+                    return True
+                except PermissionError:
+                    raise
+                except (OSError, RuntimeError) as exc:
+                    json_response(self, {"success": False, "error": str(exc)}, 503)
                     return True
                 if value is None:
                     raise KeyError("RunSpec not found")
@@ -111,10 +115,40 @@ class ResearchObjectRoutesMixin:
                 jobs = JobRepository().list(owner=owner, run_id=run_id, limit=200)
                 payload = {"run": value, "jobs": [job.summary() for job in jobs]}
         except (KeyError, PermissionError, TypeError, ValueError, RuntimeError) as exc:
-            self._research_object_error(exc, missing=isinstance(exc, KeyError))
+            self._research_object_error(exc)
             return True
         json_response(self, {"success": True, **payload})
         return True
+
+    def _run_spec_value(self, parsed, *, run_spec_hash: str, owner: str) -> dict | None:
+        servers = parse_qs(parsed.query, keep_blank_values=True).get("server_id", [])
+        if len(servers) > 1:
+            raise ValueError("server_id must identify one Manager")
+        selected = servers[0].strip() if servers else ""
+        if selected in {"", "local", self.state.server_id}:
+            return research_runs.load_run_spec(run_spec_hash=run_spec_hash, owner=owner)
+        if self._is_local_agent_request():
+            raise PermissionError("Profile Agent service requests must stay local")
+
+        from server.modules.nautilus_workbench.execution_nodes import peer_execution_route
+
+        digest = research_runs.normalise_run_spec_hash(run_spec_hash)
+        try:
+            route = peer_execution_route(self.state, selected)
+        except ValueError as exc:
+            raise ConnectionError(str(exc)) from exc
+        response = self.state.federation_gateway.public_data(
+            route, kind="execution", operation="run-spec", principal=owner,
+            payload={"run_spec_hash": digest}, delegated_user_token=self._bearer_token(),
+        )
+        if response.get("source_server_id") != selected or "run_spec" not in response:
+            raise ConnectionError("selected Manager returned an invalid RunSpec response")
+        value = response["run_spec"]
+        if value is not None and (
+            not isinstance(value, dict) or value.get("run_spec_hash") != digest
+        ):
+            raise ConnectionError("selected Manager returned a different RunSpec")
+        return value
 
     def _get_evidence_route(self, parsed) -> bool:
         owner = self._research_owner()
