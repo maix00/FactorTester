@@ -26,7 +26,7 @@ from server.services.research_run_identity import (
     hash_run_spec,
 )
 
-from .job_reports import publish_native_job_report, register_factor_artifacts
+from .job_reports import publish_native_job_outputs
 from .replay.factor_artifacts import factor_artifact_directory
 from .replay.scratch import replay_scratch
 
@@ -115,7 +115,7 @@ class _StrategyRunner:
         )
 
         def check_cancelled() -> None:
-            if cancel_event.is_set():
+            if cancel_event is not None and cancel_event.is_set():
                 raise CancelledError("Nautilus replay cancelled")
 
         frozen_plan = self.record.execution_plan or {}
@@ -209,16 +209,12 @@ class _StrategyRunner:
                 error_code="nautilus_strategy_failed",
             )
             return
-        if report := result.get("reports"):
-            report_ref = publish_native_job_report(
-                self.context.repository, self.record, output, report, mode="strategy_family",
-            )
-            if report_ref:
-                result["report_ref"] = report_ref
-        if result.get("factor_series") is not None:
-            register_factor_artifacts(
-                self.context.repository, self.record.job_id, factor_artifact_directory(output),
-            )
+        report_ref = publish_native_job_outputs(
+            self.context.repository, self.record, output, receipt=result.get("reports"),
+            factor_series=result.get("factor_series"), mode="strategy_family",
+        )
+        if report_ref:
+            result["report_ref"] = report_ref
         sink.emit_result(result)
 
 

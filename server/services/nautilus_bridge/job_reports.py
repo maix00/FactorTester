@@ -19,10 +19,40 @@ _CONTENT_TYPES = {
 }
 
 
-def publish_native_job_report(
-    repository: Any, record: JobRecord, directory: Path,
-    receipt: dict[str, Any], *, mode: str,
+def _artifact_metadata(path: Path, expected: dict[str, Any] | None = None) -> dict[str, Any]:
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("native report entry must be a regular file")
+    with path.open("rb") as handle:
+        digest = hashlib.file_digest(handle, "sha256").hexdigest()
+    size = path.stat().st_size
+    if expected is not None and (size != expected["size_bytes"] or digest != expected["sha256"]):
+        raise ValueError("native report file integrity check failed")
+    return {
+        "name": path.name,
+        "relative_path": path.relative_to(artifact_root()).as_posix(),
+        "content_type": _CONTENT_TYPES[path.suffix],
+        "content_hash": digest,
+        "size_bytes": size,
+    }
+
+
+def publish_native_job_outputs(
+    repository: Any, record: JobRecord, directory: Path, *,
+    receipt: dict[str, Any] | None, factor_series: dict[str, Any] | None, mode: str,
 ) -> str | None:
+    """Validate and register the requested output files for this Job."""
+    if not receipt and factor_series is None:
+        return None
+
+    from .replay.factor_artifacts import factor_artifact_directory
+
+    factors = []
+    if factor_series is not None:
+        factor_dir = factor_artifact_directory(directory)
+        factors = [
+            _artifact_metadata(factor_dir / FACTOR_SERIES_FILE, factor_series),
+            _artifact_metadata(factor_dir / FACTOR_SERIES_MANIFEST),
+        ]
     options = {
         "job_id": record.job_id,
         "attempt": record.attempt,
@@ -35,49 +65,23 @@ def publish_native_job_report(
     if callable(remote_publish):
         # A remote execution node transfers files to the owning Manager,
         # which verifies and registers them. Its local paths are not durable.
-        return remote_publish(**options)
+        ref = remote_publish(**options) if receipt else None
+        for artifact in factors:
+            repository.record_artifact(job_id=record.job_id, **artifact)
+        return ref
 
-    from server.jobs.storage.couchdb_reports import publish_job_report
+    ref = None
+    reports = []
+    if receipt:
+        from server.jobs.storage.couchdb_reports import publish_job_report
 
-    root = artifact_root()
-    expected = {item["name"]: item for item in receipt["artifacts"]}
-    paths = {path.name: path for path in directory.iterdir()}
-    if paths.keys() != expected.keys() | {_RECEIPT}:
-        raise ValueError("native report files differ from their receipt")
-
-    metadata = []
-    for name, path in sorted(paths.items()):
-        if not path.is_file() or path.is_symlink():
-            raise ValueError("native report entry must be a regular file")
-        size = path.stat().st_size
-        with path.open("rb") as handle:
-            digest = hashlib.file_digest(handle, "sha256").hexdigest()
-        item = expected.get(name)
-        if item is not None and (size != item["size_bytes"] or digest != item["sha256"]):
-            raise ValueError("native report file integrity check failed")
-        metadata.append({
-            "name": name,
-            "relative_path": path.relative_to(root).as_posix(),
-            "content_type": _CONTENT_TYPES[path.suffix],
-            "content_hash": digest,
-            "size_bytes": size,
-        })
-    ref = publish_job_report(**options)
-    for artifact in metadata:
-        repository.record_artifact(job_id=record.job_id, **artifact)
+        expected = {item["name"]: item for item in receipt["artifacts"]}
+        paths = {path.name: path for path in directory.iterdir()}
+        if paths.keys() != expected.keys() | {_RECEIPT}:
+            raise ValueError("native report files differ from their receipt")
+        reports = [_artifact_metadata(path, expected.get(name)) for name, path in sorted(paths.items())]
+        ref = publish_job_report(**options)
+    repository.record_artifacts(
+        job_id=record.job_id, attempt=record.attempt, artifacts=[*reports, *factors],
+    )
     return ref
-
-
-def register_factor_artifacts(repository: Any, job_id: str, directory: Path) -> None:
-    root = artifact_root()
-    for name, content_type in (
-        (FACTOR_SERIES_FILE, "application/gzip"),
-        (FACTOR_SERIES_MANIFEST, "application/json"),
-    ):
-        path = directory / name
-        with path.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        repository.record_artifact(
-            job_id=job_id, name=name, relative_path=path.relative_to(root).as_posix(),
-            content_type=content_type, content_hash=digest, size_bytes=path.stat().st_size,
-        )

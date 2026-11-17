@@ -370,67 +370,89 @@ class JobArtifactImplementation:
         logical_path: str = "",
         title_zh: str = "",
     ) -> dict[str, Any]:
+        return self.record_artifacts(job_id=job_id, artifacts=[{
+            "name": name, "relative_path": relative_path, "content_type": content_type,
+            "content_hash": content_hash, "size_bytes": size_bytes,
+            "retention_mode": retention_mode, "artifact_role": artifact_role,
+            "artifact_kind": artifact_kind, "file_name": file_name,
+            "logical_path": logical_path, "title_zh": title_zh,
+        }])[0]
+
+    def record_artifacts(
+        self, *, job_id: str, artifacts: list[dict[str, Any]], attempt: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Register an execution output set in a single SQLite transaction."""
+        if not artifacts:
+            return []
+        if len({entry["name"] for entry in artifacts}) != len(artifacts):
+            raise ValueError("duplicate names in job artifact set")
         now = time.time()
         with self._connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
             job = conn.execute(
-                "SELECT status, owner FROM research_jobs WHERE job_id=?",
+                "SELECT status, owner, attempt, cancel_requested_at FROM research_jobs WHERE job_id=?",
                 (str(job_id),),
             ).fetchone()
             if job is None:
                 raise KeyError("research job not found")
             if JobStatus(job["status"]) in TERMINAL_STATUSES:
                 raise ValueError("terminal job artifacts are immutable")
-            previous = conn.execute(
-                """
-                SELECT artifact_role, size_bytes, state
-                FROM research_job_artifacts
-                WHERE job_id=? AND name=?
-                """,
-                (str(job_id), str(name)),
-            ).fetchone()
-            stored = conn.execute(
-                """
-                INSERT INTO research_job_artifacts (
-                    job_id, name, artifact_role, artifact_kind, file_name,
-                    logical_path, title_zh, retention_mode, state, content_type,
-                    relative_path, content_hash, size_bytes, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)
-                ON CONFLICT(job_id, name) DO UPDATE SET
-                    artifact_role=excluded.artifact_role,
-                    artifact_kind=excluded.artifact_kind,
-                    file_name=excluded.file_name,
-                    logical_path=excluded.logical_path,
-                    title_zh=excluded.title_zh,
-                    retention_mode=excluded.retention_mode,
-                    state='active', content_type=excluded.content_type,
-                    relative_path=excluded.relative_path,
-                    content_hash=excluded.content_hash,
-                    size_bytes=excluded.size_bytes, created_at=excluded.created_at,
-                    deleted_at=NULL
-                RETURNING *
-                """,
-                (
-                    str(job_id),
-                    str(name),
-                    str(artifact_role),
-                    str(artifact_kind),
-                    str(file_name),
-                    str(logical_path),
-                    str(title_zh),
-                    str(retention_mode),
-                    str(content_type),
-                    str(relative_path),
-                    str(content_hash),
-                    max(0, int(size_bytes)),
-                    now,
-                ),
-            ).fetchone()
+            if attempt is not None and (
+                job["attempt"] != attempt or job["cancel_requested_at"] is not None
+                or JobStatus(job["status"]) is not JobStatus.RUNNING
+            ):
+                raise ValueError("job artifacts require the active uncancelled attempt")
+            stored = [self._upsert_artifact(conn, job_id, now, **entry) for entry in artifacts]
+        self._reconcile_control_usage(str(job["owner"]))
+        return stored
+
+    @staticmethod
+    def _upsert_artifact(
+        conn, job_id: str, now: float, *,
+        name: str, relative_path: str, content_type: str, content_hash: str,
+        size_bytes: int, retention_mode: str = "retained", artifact_role: str = "output",
+        artifact_kind: str = "", file_name: str = "", logical_path: str = "", title_zh: str = "",
+    ) -> dict[str, Any]:
+        stored = conn.execute(
+            """
+            INSERT INTO research_job_artifacts (
+                job_id, name, artifact_role, artifact_kind, file_name,
+                logical_path, title_zh, retention_mode, state, content_type,
+                relative_path, content_hash, size_bytes, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)
+            ON CONFLICT(job_id, name) DO UPDATE SET
+                artifact_role=excluded.artifact_role,
+                artifact_kind=excluded.artifact_kind,
+                file_name=excluded.file_name,
+                logical_path=excluded.logical_path,
+                title_zh=excluded.title_zh,
+                retention_mode=excluded.retention_mode,
+                state='active', content_type=excluded.content_type,
+                relative_path=excluded.relative_path,
+                content_hash=excluded.content_hash,
+                size_bytes=excluded.size_bytes, created_at=excluded.created_at,
+                deleted_at=NULL
+            RETURNING *
+            """,
+            (
+                str(job_id),
+                str(name),
+                str(artifact_role),
+                str(artifact_kind),
+                str(file_name),
+                str(logical_path),
+                str(title_zh),
+                str(retention_mode),
+                str(content_type),
+                str(relative_path),
+                str(content_hash),
+                max(0, int(size_bytes)),
+                now,
+            ),
+        ).fetchone()
         if stored is None:
             raise RuntimeError("artifact write returned no record")
-        value = dict(stored)
-        self._reconcile_control_usage(str(job["owner"]), previous_owner_row=previous)
-        return value
+        return dict(stored)
 
     def record_derived_artifact(
         self,

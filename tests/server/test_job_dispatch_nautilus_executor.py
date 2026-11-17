@@ -63,13 +63,14 @@ def test_queued_job_runs_through_nautilus_executor_adapter(tmp_path):
     assert repository.progress(record.job_id, 1)["percent"] == 100.0
 
 
-@pytest.mark.parametrize(("historical_singleton", "save_factor_series"), [
-    (True, False),
-    (False, False),
-    (False, True),
+@pytest.mark.parametrize(("historical_singleton", "save_factor_series", "interrupt_registration"), [
+    (True, False, False),
+    (False, False, False),
+    (False, True, False),
+    (False, True, True),
 ])
 def test_real_strategy_replay_runs_through_dispatch_worker(
-    tmp_path, monkeypatch, historical_singleton, save_factor_series,
+    tmp_path, monkeypatch, historical_singleton, save_factor_series, interrupt_registration,
 ):
     from tests.nautilus_strategy_job_fixture import strategy_job_inputs
 
@@ -97,8 +98,21 @@ def test_real_strategy_replay_runs_through_dispatch_worker(
     repository.transition(record.job_id, JobStatus.QUEUED)
     message = DispatchOutbox(tmp_path / "jobs.db").get((record.job_id, 1)).message
 
+    if interrupt_registration:
+        with repository._connection() as conn:
+            conn.execute("""
+                CREATE TRIGGER fail_factor_manifest BEFORE INSERT ON research_job_artifacts
+                WHEN NEW.name='factor_series_manifest.json'
+                BEGIN SELECT RAISE(ABORT, 'test registration failure'); END
+            """)
+
     result = DispatchWorker(repository).execute(message, NautilusJobExecutor())
     terminal = repository.require(record.job_id)
+    if interrupt_registration:
+        assert terminal.status is JobStatus.FAILED
+        assert "test registration failure" in terminal.error["message"]
+        assert not repository.list_artifacts(job_id=record.job_id, owner=record.owner)
+        return
     assert result["status"] == "succeeded", terminal.error
     assert terminal.status is JobStatus.SUCCEEDED
     assert terminal.execution_plan == plan
