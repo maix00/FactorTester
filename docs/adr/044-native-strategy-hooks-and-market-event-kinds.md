@@ -1,5 +1,7 @@
 # ADR-044：Native 策略钩子与市场事件类型
 
+> 本文记录已退役的 TradeResearch Actor 设计。现行自定义策略入口使用 NautilusTrader 原生 Strategy，参见 [ADR-162](162-nautilus-execution-and-results.md)。
+
 - **日期**：2026-07-27
 - **状态**：针对 issue #172 提议；已实现部分以当前运行时代码和测试为准
 - **相关**：ADR-018、ADR-020、ADR-026、ADR-027、ADR-034、ADR-043

@@ -1,45 +1,37 @@
 from __future__ import annotations
 
-import re
+import ast
+from pathlib import Path
 
-from tools.strategies.actor import Strategy
-
-
-def test_strategy_name_has_alias_uuid_suffix():
-    s = Strategy(alias="GroupA1")
-    assert re.fullmatch(r"GroupA1:[0-9a-f]{32}", s.name)
+from tools.strategy_contract.source_inspection import STRATEGY_CALLBACKS, _NO_EVENT_ARGUMENT
 
 
-def test_strategy_same_name_returns_same_instance():
-    s1 = Strategy(alias="GroupA1")
-    s2 = Strategy(name=s1.name)
-    assert s1 is s2
+def test_static_callback_contract_matches_the_vendored_nautilus_strategy() -> None:
+    root = Path(__file__).resolve().parents[2]
+    stub = root / "vendor/nautilus_trader/python/nautilus_trader/trading/__init__.pyi"
+    tree = ast.parse(stub.read_text(encoding="utf-8"))
+    native = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Strategy")
+    callbacks = {
+        node.name: len(node.args.args) - 1 for node in native.body if isinstance(node, ast.FunctionDef)
+        and (node.name.startswith("on_") or node.name == "post_market_exit")
+    }
+    assert STRATEGY_CALLBACKS == callbacks.keys()
+    assert _NO_EVENT_ARGUMENT == {name for name, count in callbacks.items() if count == 0}
+    assert set(callbacks.values()) == {0, 1}
 
 
-def test_strategy_different_alias_not_equal():
-    s1 = Strategy(alias="GroupA1")
-    s2 = Strategy(alias="GroupA2")
-    assert s1 != s2
-    assert hash(s1) != hash(s2)
+def test_nautilus_supplies_configured_strategy_identity() -> None:
+    from tests.nautilus_runtime import require_nautilus
 
+    require_nautilus()
+    from nautilus_trader.model import StrategyId
+    from nautilus_trader.trading import Strategy, StrategyConfig
 
-def test_actor_contract_has_one_canonical_non_backtest_module() -> None:
-    from importlib.util import find_spec
+    class Probe(Strategy):
+        pass
 
-    assert Strategy.__module__ == "tools.strategies.actor"
-    assert find_spec("tools.testers.backtest") is None
-
-
-def test_callback_discovery_includes_inherited_user_callbacks() -> None:
-    from tools.strategies.actor import STRATEGY_CALLBACKS, overridden_strategy_callbacks
-
-    class Base(Strategy):
-        def on_bar(self, ctx, bar):
-            return None
-
-    class Derived(Base):
-        def on_quote(self, ctx, quote):
-            return None
-
-    assert "on_bar" in STRATEGY_CALLBACKS
-    assert overridden_strategy_callbacks(Derived()) == frozenset({"on_bar", "on_quote"})
+    first = Probe(StrategyConfig(strategy_id=StrategyId("First-001")))
+    second = Probe(StrategyConfig(strategy_id=StrategyId("Second-001")))
+    assert first.strategy_id == StrategyId("First-001")
+    assert second.strategy_id == StrategyId("Second-001")
+    assert first.strategy_id != second.strategy_id

@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import ast
 import json
 from pathlib import Path
 from typing import Any
 
 import click
 
-from tools.strategy_contract import STRATEGY_CALLBACKS
-
-_STRATEGY_CALLBACK_SET = frozenset(STRATEGY_CALLBACKS)
+from tools.strategy_contract.source_inspection import inspect_source
 
 
 def register_strategy_actor_commands(strategy_group) -> None:
@@ -20,54 +17,22 @@ def register_strategy_actor_commands(strategy_group) -> None:
 
     @actor.command("inspect")
     @click.argument("source", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+    @click.option("--entrypoint", help="源码有多个 Nautilus Strategy 类时指定入口")
     @click.option("--json", "as_json", is_flag=True, help="输出机器可读 JSON")
-    def inspect_actor(source: Path, as_json: bool) -> None:
+    def inspect_actor(source: Path, entrypoint: str | None, as_json: bool) -> None:
         try:
-            tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
-        except (OSError, SyntaxError) as exc:
-            raise click.ClickException(f"cannot inspect actor: {exc}") from exc
-        classes = []
-        callbacks = set()
-        imports = []
-        for node in tree.body:
-            if isinstance(node, (ast.Import, ast.ImportFrom)):
-                imports.append(ast.unparse(node))
-            if isinstance(node, ast.ClassDef):
-                method_nodes = [item for item in node.body if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))]
-                methods = [item.name for item in method_nodes]
-                class_callbacks = {name for name in methods if name.startswith("on_")}
-                callbacks.update(class_callbacks)
-                bases = [ast.unparse(base) for base in node.bases]
-                classes.append({
-                    "name": node.name,
-                    "bases": bases,
-                    "is_strategy": any(base.split(".")[-1] == "Strategy" for base in bases),
-                    "callbacks": sorted(class_callbacks),
-            "unknown_callbacks": sorted(class_callbacks - _STRATEGY_CALLBACK_SET),
-                    "signatures": {
-                        item.name: len(item.args.args)
-                        for item in method_nodes if item.name in _STRATEGY_CALLBACK_SET
-                    },
-                })
-        valid_classes = [item for item in classes if item["is_strategy"]]
-        invalid_signatures = [
-            f"{item['name']}.{callback}"
-            for item in valid_classes
-            for callback, count in item["signatures"].items()
-            if count < 2
-        ]
-        result = {
+            inspection = inspect_source(source.read_text(encoding="utf-8"), entrypoint)
+        except (OSError, ValueError) as exc:
+            raise click.ClickException(f"cannot inspect Nautilus Strategy: {exc}") from exc
+        valid = not inspection["unknown_callbacks"]
+        _emit({
+            **inspection,
             "valid_python": True,
-            "valid_actor": bool(valid_classes) and not any(item["unknown_callbacks"] for item in valid_classes) and not invalid_signatures,
-            "valid": bool(valid_classes) and not any(item["unknown_callbacks"] for item in valid_classes) and not invalid_signatures,
+            "valid_actor": valid,
+            "valid": valid,
             "path": str(source.resolve()),
-            "classes": classes,
-            "callbacks": sorted(callbacks),
-            "imports": imports,
-            "invalid_signatures": invalid_signatures,
             "execution": "static_only",
-        }
-        _emit(result, as_json)
+        }, as_json)
 
     @actor.command("scaffold")
     @click.argument("name")
@@ -82,16 +47,30 @@ def register_strategy_actor_commands(strategy_group) -> None:
         target = output.expanduser().resolve()
         target.mkdir(parents=True, exist_ok=False)
         (target / "__init__.py").write_text("", encoding="utf-8")
-        callback = "on_bar" if event == "bar" else "on_market_feed"
+        if event == "bar":
+            data_type, binding = "BarType", "bar_type"
+            subscriptions = "        self.subscribe_bars(self.bar_type)\n"
+            callbacks = "    def on_bar(self, bar):\n        pass\n"
+        else:
+            data_type, binding = "InstrumentId", "instrument_id"
+            subscriptions = (
+                "        self.subscribe_quotes(self.instrument_id)\n"
+                "        self.subscribe_trades(self.instrument_id)\n"
+            )
+            callbacks = (
+                "    def on_quote(self, quote):\n        pass\n\n"
+                "    def on_trade(self, trade):\n        pass\n"
+            )
         source = (
-            "from tools.strategies.actor import Strategy\n\n"
+            f"from nautilus_trader.model import {data_type}\n"
+            "from nautilus_trader.trading import Strategy, StrategyConfig\n\n\n"
             f"class {name}(Strategy):\n"
-            "    def on_start(self, context):\n"
-            "        return None\n\n"
-            f"    def {callback}(self, context, event):\n"
-            "        return None\n\n"
-            "    def on_stop(self, context):\n"
-            "        return None\n"
+            f"    def __init__(self, {binding}: {data_type}, config: StrategyConfig | None = None):\n"
+            "        super().__init__(config)\n"
+            f"        self.{binding} = {binding}\n\n"
+            "    def on_start(self):\n"
+            f"{subscriptions}\n"
+            f"{callbacks}"
         )
         (target / "actor.py").write_text(source, encoding="utf-8")
         strategy_id = strategy_id or name
