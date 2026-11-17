@@ -1207,6 +1207,15 @@ for _path in (
 ):
     EXACT_PATH_TESTS[_path] = DEVICE_CONNECTOR_TESTS
 
+EXACT_PATH_TESTS["server/jobs/dispatch/supplemental_recovery.py"] = (
+    "tests/server/test_supplemental_dispatch_recovery.py",
+    "tests/server/test_job_supplemental_api.py",
+)
+EXACT_PATH_TESTS["server/jobs/dispatch/cli.py"] = (
+    "tests/server/test_supplemental_dispatch_recovery.py",
+    "tests/server/test_job_dispatch_outbox.py",
+)
+
 PREFIX_PATH_TESTS = {
     "tools/analytics/factor_analysis/": (
         "tests/factors/test_cross_section_ic_contract.py",

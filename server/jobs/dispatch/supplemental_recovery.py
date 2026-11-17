@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections import Counter
 from pathlib import Path
 import sqlite3
 import time
@@ -143,7 +144,11 @@ def inspect_missing_outbox(
             (owner, deployment, after, limit + 1),
         ).fetchall()
     entries = [_decision(row, port)[0] for row in rows[:limit]]
-    return {"entries": entries, "next_after": entries[-1]["job_id"] if len(rows) > limit else None}
+    return {
+        "entries": entries,
+        "page_counts": dict(Counter(entry["outcome"] for entry in entries)),
+        "next_after": entries[-1]["job_id"] if len(rows) > limit else None,
+    }
 
 
 def repair_missing_outbox(db_path: Path, *, owner: str, deployment: str, port: int, job_id: str) -> dict:
