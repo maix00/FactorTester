@@ -8,7 +8,7 @@ from traderesearch_data.bundles import bundle_content_fingerprint
 from traderesearch_data.execution import (
     bind_bar_input, deployment_from_dict, offer_from_dict, requirement_from_dict,
 )
-from traderesearch_data.nautilus import CatalogSettlementPin
+from traderesearch_data.nautilus import CatalogHistoryRequirement, CatalogSettlementPin
 
 SETTLEMENT_PLAN_PATH = "/api/execution/market/settlement-plan"
 SETTLEMENT_PLAN_BYTES = 4 * 1024**2
@@ -39,7 +39,7 @@ def validate_settlement_plan(value):
 def read_settlement_plan(descriptor, *, principal, payload):
     from sources.registry import installed_bundles
 
-    if set(payload) != {"principal", "route_id", "start_ns", "end_ns", "inputs"}:
+    if set(payload) - {"history_requirement"} != {"principal", "route_id", "start_ns", "end_ns", "inputs"}:
         raise ValueError("invalid settlement plan request")
     if target_route(descriptor["target"]) != payload["route_id"]:
         raise ValueError("settlement execution deployment changed")
@@ -51,6 +51,19 @@ def read_settlement_plan(descriptor, *, principal, payload):
             or end_ns - start_ns > _MAX_TRADING_DAYS * _NS_PER_DAY
             or not isinstance(inputs, list) or not 1 <= len(inputs) <= _MAX_INSTRUMENTS):
         raise ValueError("invalid settlement plan coverage or time window")
+    history_args = {}
+    if "history_requirement" in payload:
+        units = payload["history_requirement"]
+        if not isinstance(units, dict) or set(units) != {
+            "source_bars", "trading_days", "elapsed_ns", "full_partitions",
+        }:
+            raise ValueError("invalid settlement history requirement")
+        history = CatalogHistoryRequirement(**units)
+        if (history.source_bars > 10_000_000
+                or history.trading_days + history.full_partitions > _MAX_TRADING_DAYS
+                or history.elapsed_ns > _MAX_TRADING_DAYS * _NS_PER_DAY):
+            raise ValueError("settlement history exceeds its budget")
+        history_args["history_requirement"] = history
     offers = tuple(
         offer_from_dict(row) for row in descriptor["offers"]
         if row["installation"]["owner"] in {"platform", principal}
@@ -96,7 +109,7 @@ def read_settlement_plan(descriptor, *, principal, payload):
         provider = getattr(import_module(module), symbol)
         value = validate_settlement_plan(provider(
             inputs=tuple(source_inputs), start_ns=start_ns, end_ns=end_ns,
-            max_instruments=_MAX_INSTRUMENTS,
+            max_instruments=_MAX_INSTRUMENTS, **history_args,
         ))
         candidate_ref = value["rule_set_ref"]
         if rule_set_ref is not None and rule_set_ref != candidate_ref:

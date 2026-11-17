@@ -11,11 +11,11 @@ from .settlement import product_code, settlement_input
 from .settlement_rules import active_rule_ref, read_rule_snapshot
 
 
-def _route_coverage(inputs, *, max_instruments, max_bars):
+def _route_coverage(inputs, *, start_ns, history_requirement, max_instruments, max_bars):
     import pyarrow.compute as pc
     import pyarrow.dataset as ds
 
-    from .nautilus_catalog import _signal_selection
+    from .nautilus_catalog import _signal_selection, _signal_history_start
 
     ranges = set()
     for bound in inputs:
@@ -28,12 +28,17 @@ def _route_coverage(inputs, *, max_instruments, max_bars):
         selection = _signal_selection(path)
         ranges.add((
             selection["source_path"],
-            (requirement.start_ns + 999_999) // 1_000_000,
-            requirement.end_ns // 1_000_000,
+            requirement.start_ns,
+            requirement.end_ns,
         ))
     contracts = set()
     observed_days = {}
-    for source, start_ms, end_ms in sorted(ranges):
+    for source, first_ns, last_ns in sorted(ranges):
+        expanded = _signal_history_start(
+            source, start_ns=first_ns, anchor_ns=start_ns, requirement=history_requirement,
+        )
+        start_ms = (expanded + 999_999) // 1_000_000
+        end_ms = last_ns // 1_000_000
         scanner = ds.dataset(source, format="parquet").scanner(
             columns=["contract_uid", "trading_day"],
             filter=(ds.field("trade_timestamp") >= start_ms) & (ds.field("trade_timestamp") <= end_ms),
@@ -64,7 +69,9 @@ def _route_coverage(inputs, *, max_instruments, max_bars):
     return contracts, observed_days
 
 
-def freeze_settlement_plan(*, inputs, start_ns: int, end_ns: int, max_instruments: int):
+def freeze_settlement_plan(
+    *, inputs, start_ns: int, end_ns: int, max_instruments: int, history_requirement=None,
+):
     """Freeze source calendar, physical memberships and official price hashes together."""
     from . import TERM_STRUCTURE_PATH
     from .nautilus_catalog import _physical_lifecycle
@@ -72,7 +79,8 @@ def freeze_settlement_plan(*, inputs, start_ns: int, end_ns: int, max_instrument
 
     rule_ref = active_rule_ref()
     contracts, observed_days = _route_coverage(
-        inputs, max_instruments=max_instruments, max_bars=configured_catalog_bar_budget(),
+        inputs, start_ns=start_ns, history_requirement=history_requirement,
+        max_instruments=max_instruments, max_bars=configured_catalog_bar_budget(),
     )
     calendars = read_rule_snapshot(rule_ref, frozenset(observed_days))
     for code, days in observed_days.items():

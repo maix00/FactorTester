@@ -26,7 +26,7 @@ from server.services.nautilus_bridge.catalog import (
     SignalCatalogWriteRequest, stage_signal_minute_catalog_group,
 )
 from traderesearch_data.nautilus import (
-    CatalogLoadRequest, CatalogMemberRef, CatalogSet,
+    CatalogHistoryRequirement, CatalogLoadRequest, CatalogMemberRef, CatalogSet,
     CatalogStagingRequest, ContinuousAdjustmentPolicy, ExecutionRouteRef,
     SignalCatalogRef, TermCurveCatalogRef,
 )
@@ -807,13 +807,12 @@ def _execution_contracts_for_routes(
 
 
 def _signal_history_start(
-    source_path: str, *, request: CatalogLoadRequest,
+    source_path: str, *, start_ns: int, anchor_ns: int,
+    requirement: CatalogHistoryRequirement | None,
 ) -> int:
     """Resolve Alpha's history units against this source's trading-day index."""
-    requirement = request.history_requirement
-    anchor_ns = request.performance_start_ns or request.start_ns
     if requirement is None:
-        return request.start_ns
+        return start_ns
     alpha_requirement = {
         "combined": {
             "source_bars": requirement.source_bars,
@@ -824,11 +823,8 @@ def _signal_history_start(
         }
     }
     if not (requirement.source_bars or requirement.trading_days
-            or requirement.elapsed_ns or requirement.full_partitions):
-        return min(request.start_ns, anchor_ns)
-    if not (requirement.source_bars or requirement.trading_days
             or requirement.full_partitions):
-        return min(request.start_ns, anchor_ns - requirement.elapsed_ns)
+        return min(start_ns, anchor_ns - requirement.elapsed_ns)
 
     import numpy as np
     import pyarrow.parquet as pq
@@ -935,7 +931,7 @@ def _signal_history_start(
             if current_day is not None and trading_day != current_day:
                 resolved = finish_current()
                 if resolved is not None:
-                    return min(request.start_ns, resolved)
+                    return min(start_ns, resolved)
                 current = None
             timestamp_ns = int(timestamp_ms) * 1_000_000
             if current_day != trading_day:
@@ -948,7 +944,7 @@ def _signal_history_start(
                 current[2] += 1
 
     finish_current()
-    return min(request.start_ns, required_history_start(
+    return min(start_ns, required_history_start(
         alpha_requirement, trading_start_ns=anchor_ns,
         sessions=[tuple(item) for item in sorted(completed.values(), key=lambda row: row[0])],
     ))
@@ -1049,7 +1045,11 @@ def _stage_signal_execution_catalogs(request: CatalogLoadRequest) -> CatalogSet:
         for source, group in grouped.items():
             if remaining is not None and remaining <= 0:
                 raise ValueError("signal catalogs exceed the total Bar budget")
-            signal_start_ns = _signal_history_start(source, request=request)
+            signal_start_ns = _signal_history_start(
+                source, start_ns=request.start_ns,
+                anchor_ns=request.performance_start_ns or request.start_ns,
+                requirement=request.history_requirement,
+            )
             history_starts[source] = signal_start_ns
             targets = []
             requests = []
@@ -1374,7 +1374,11 @@ def stage_contract_catalogs(request: CatalogLoadRequest) -> dict[str, dict[str, 
             parent = product.get_parent_product()
             if request.frequency == "MIN1":
                 source_path = contract_data_path_for(uid, product)
-                starts.append(_signal_history_start(str(source_path), request=request))
+                starts.append(_signal_history_start(
+                    str(source_path), start_ns=request.start_ns,
+                    anchor_ns=request.performance_start_ns or request.start_ns,
+                    requirement=request.history_requirement,
+                ))
             elif request.frequency == "DAY1":
                 if parent is None:
                     raise ValueError(f"contract has no parent product: {uid}")

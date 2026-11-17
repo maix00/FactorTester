@@ -113,17 +113,12 @@ def _run_strategy_family_run_spec(
         for consumer in consumers
         for expression in consumer["factor_bindings"].values()
     )
-    from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
+    from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests, signal_products_for_staging
 
     source_adapter = plan.get("source_adapter") or {}
     window = plan.get("run_window") or {}
     staging_requests = plan.get("catalog_staging") or catalog_staging_requests(run_spec_value)
-    signal_products = tuple(dict.fromkeys(
-        str(path)
-        for request in staging_requests
-        if isinstance(request, dict) and request.get("role") == "signal"
-        for path in request.get("paths", ())
-    ))
+    signal_products = signal_products_for_staging(staging_requests)
     factor_expressions = family_policy._family_factor_expressions(consumers)
     adjustment_roots = factor_planning.adjustment_planning_roots(
         factor_expressions, factor_mode=execution_plan.factor_mode,
@@ -158,6 +153,9 @@ def _run_strategy_family_run_spec(
             products=signal_products,
             factor_mode=execution_plan.factor_mode,
         )
+    if ("settlement_history_requirement" in run_spec_value
+            and run_spec_value["settlement_history_requirement"] != history_requirement):
+        raise ValueError("Alpha history differs from the frozen settlement plan")
     if warmup_policy.mode == "custom":
         from server.services.nautilus_bridge.catalog_staging import _ns
 

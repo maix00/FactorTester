@@ -122,7 +122,10 @@ def test_localcn_history_prefetch_reads_session_index_and_skips_partial_day(tmp_
         history_requirement=CatalogHistoryRequirement(source_bars=2, trading_days=1),
     )
 
-    start_ns = nautilus_catalog._signal_history_start(str(source), request=request)
+    start_ns = nautilus_catalog._signal_history_start(
+        str(source), start_ns=request.start_ns, anchor_ns=performance_start_ns,
+        requirement=request.history_requirement,
+    )
     expected = int(
         datetime(2024, 1, 3, 9, 30, tzinfo=ZoneInfo("Asia/Shanghai")).timestamp() * 1e9
     )
@@ -506,7 +509,7 @@ def test_dual_plane_staging_keeps_series_refs_and_shares_one_physical_catalog(
     monkeypatch.setattr(nautilus_catalog, "_signal_selection", selections.__getitem__)
     monkeypatch.setattr(nautilus_catalog, "_backward_adjustments", lambda products: {"T.CFE": {}})
     signal_ranges = []
-    monkeypatch.setattr(nautilus_catalog, "_signal_history_start", lambda _source, *, request: 75)
+    monkeypatch.setattr(nautilus_catalog, "_signal_history_start", lambda _source, **_window: 75)
     monkeypatch.setattr(
         nautilus_catalog, "_iter_signal_bar_groups",
         lambda selections, **kwargs: signal_ranges.append(kwargs["start_ns"]) or iter(()),

@@ -72,3 +72,13 @@ def catalog_staging_requests(run_spec: dict[str, Any]) -> list[dict[str, Any]]:
              "strategy_ids": sorted(entry["strategy_ids"])},
         ))
     return result
+
+
+
+def signal_products_for_staging(requests):
+    return tuple(dict.fromkeys(
+        str(path)
+        for request in requests
+        if isinstance(request, dict) and request.get("role") == "signal"
+        for path in request.get("paths", ())
+    ))

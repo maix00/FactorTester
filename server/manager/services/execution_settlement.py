@@ -13,7 +13,7 @@ from server.services.nautilus_bridge.config import parse_frozen_instrument_execu
 _POLICY_PATH = "instrument_execution_policy.daily_settlement"
 
 
-def _read_bound_plan(service, *, principal, binding, start_ns, end_ns):
+def _read_bound_plan(service, *, principal, binding, start_ns, end_ns, history_requirement=None):
     route_id = binding["route_id"]
     rows = [row for row in service.directory() if row["deployment_id"] == route_id and row["online"]]
     if len(rows) != 1:
@@ -32,6 +32,7 @@ def _read_bound_plan(service, *, principal, binding, start_ns, end_ns):
         response = client.post_json(SETTLEMENT_PLAN_PATH, {
             "principal": principal, "route_id": route_id,
             "start_ns": start_ns, "end_ns": end_ns,
+            **({"history_requirement": history_requirement} if history_requirement is not None else {}),
             "inputs": [{
                 "requirement": item["requirement"],
                 "source_ref": item["source_ref"],
@@ -60,7 +61,7 @@ def freeze_bound_settlement(prepared: dict, *, principal: str) -> None:
     contract = execution.get("nautilus_contract") or {}
     settings = contract.get("settings") or {}
     raw_policy = settings.get("instrument_execution_policy")
-    if "settlement_inputs" in run_spec:
+    if {"settlement_inputs", "settlement_history_requirement"} & run_spec.keys():
         raise ValueError("official settlement coverage must be resolved by the target Manager")
     if raw_policy is None:
         return
@@ -76,9 +77,14 @@ def freeze_bound_settlement(prepared: dict, *, principal: str) -> None:
     from server.modules.nautilus_workbench.execution_nodes import node_service
     from server.services.nautilus_bridge.catalog_staging import _ns
 
+    from .execution_settlement_history import settlement_history_requirement
+
+    history = settlement_history_requirement(prepared, settings=settings, owner=principal)
     plan = _read_bound_plan(
         node_service(), principal=principal, binding=prepared["execution_binding"],
         start_ns=_ns(settings["start_utc"]), end_ns=_ns(settings["end_utc"]),
+        history_requirement=({key: value for key, value in history["combined"].items()
+                              if key != "blockers"} if history is not None else None),
     )
     resolved_policy = replace(policy, settlement_rule_set_ref=plan["rule_set_ref"]).manifest()
     settings["instrument_execution_policy"] = resolved_policy
@@ -88,4 +94,6 @@ def freeze_bound_settlement(prepared: dict, *, principal: str) -> None:
         if item["path"] == _POLICY_PATH:
             item.update(status="mapped", note="已从绑定数据源丛冻结官方结算价和交易规则快照。")
     run_spec["settlement_inputs"] = plan["settlement_inputs"]
+    if history is not None:
+        run_spec["settlement_history_requirement"] = history
     prepared["frozen_configuration"]["payload"] = configuration

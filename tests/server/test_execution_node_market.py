@@ -226,6 +226,16 @@ def test_node_freezes_settlement_only_for_the_bound_installation(node, monkeypat
     assert bound.offer == offer
     assert (invoked["start_ns"], invoked["end_ns"]) == (100, 200)
 
+    history = {"source_bars": 30, "trading_days": 0, "elapsed_ns": 0, "full_partitions": 0}
+    client.post_json(node_settlement.SETTLEMENT_PLAN_PATH, {**payload, "history_requirement": history})
+    assert asdict(calls[-1]["history_requirement"]) == history
+    with pytest.raises(HTTPError) as error:
+        client.post_json(node_settlement.SETTLEMENT_PLAN_PATH, {
+            **payload, "history_requirement": {**history, "source_bars": 10_000_001},
+        })
+    assert error.value.code == 422
+    calls.pop()
+
     from server.manager.services import execution_settlement
     from server.modules.nautilus_workbench import execution_nodes
     from server.modules.research import research_jobs
@@ -241,6 +251,7 @@ def test_node_freezes_settlement_only_for_the_bound_installation(node, monkeypat
     policy_path = "instrument_execution_policy.daily_settlement"
     settings = {
         "instrument_execution_policy": policy,
+        "factor_warmup": {"mode": "disabled", "diagnostic_only": True},
         "start_utc": "1970-01-01T00:00:00.000000100Z",
         "end_utc": "1970-01-01T00:00:00.000000200Z",
     }

@@ -273,8 +273,9 @@ def test_acceptance_fixture_uses_the_real_strategy_dispatch_and_explicit_reports
         prepared = {**job_spec, "frozen_configuration": {"payload": run_spec["configuration"]}}
         binding = job_spec["execution_binding"]
 
-        def fixture_settlement_plan(service, *, principal, binding, start_ns, end_ns):
+        def fixture_settlement_plan(service, *, principal, binding, start_ns, end_ns, history_requirement):
             assert principal == "alice"
+            assert history_requirement is None
             assert [row["requirement"]["product_ref"] for row in binding["inputs"]] == [
                 row["product_ref"] for row in run_spec["data_requirements"]
             ]

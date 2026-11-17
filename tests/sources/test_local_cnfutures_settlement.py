@@ -80,6 +80,7 @@ def test_local_provider_pins_real_treasury_rolls(tmp_path, monkeypatch):
     from sources.ContractLifecycle import lifecycle
     from sources.LocalCNFutures.settlement_plan import freeze_settlement_plan
     from tests.benchmarks.native_t_tl_job import source_binding
+    from traderesearch_data.nautilus import CatalogHistoryRequirement
     from traderesearch_data.execution import (
         BoundBarInput, ServiceDeployment, offer_from_dict, requirement_from_dict,
     )
@@ -132,6 +133,21 @@ def test_local_provider_pins_real_treasury_rolls(tmp_path, monkeypatch):
             contract_uid=pin.contract_uid, instrument_id=identity,
             start_ns=start_ns, end_ns=end_ns,
         ) == raw_pin
+
+    after_roll = int(datetime.fromisoformat("2024-02-21T01:30:00+00:00").timestamp()) * 10**9
+    after_roll_inputs = tuple(
+        replace(bound, requirement=replace(bound.requirement, start_ns=after_roll))
+        for bound in inputs
+    )
+    no_history = freeze_settlement_plan(
+        inputs=after_roll_inputs, start_ns=after_roll, end_ns=end_ns, max_instruments=8,
+    )
+    assert set(no_history["settlement_inputs"]) == {"T2406.CFFEX", "TL2406.CFFEX"}
+    with_history = freeze_settlement_plan(
+        inputs=after_roll_inputs, start_ns=after_roll, end_ns=end_ns, max_instruments=8,
+        history_requirement=CatalogHistoryRequirement(trading_days=2),
+    )
+    assert set(with_history["settlement_inputs"]) == set(pins)
 
     with pytest.raises(ValueError, match="instrument budget"):
         freeze_settlement_plan(inputs=inputs, start_ns=start_ns, end_ns=end_ns, max_instruments=3)
