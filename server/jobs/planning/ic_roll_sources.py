@@ -13,7 +13,7 @@ def freeze_ic_roll_sources(spec: dict[str, Any]) -> dict[str, Any]:
     if not (execution.get("product_path_selection") or execution.get("paths")
             or execution.get("selected_paths") or execution.get("product_path_selection_id")):
         return {}
-    selection = selection_from_request(execution, page_uuid="")
+    selection = selection_from_request(execution)
     revisions = {}
     bindings = {}
     for product in selection.products:

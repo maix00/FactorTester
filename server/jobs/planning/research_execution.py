@@ -308,7 +308,7 @@ def _analysis_plan(kind: str, data: dict[str, Any]) -> tuple[dict[str, Any], lis
         product_paths = data.get("product_paths")
         if isinstance(product_paths, list) and product_paths:
             selection_data = {**data, "selected_paths": product_paths}
-    selection = selection_from_request(selection_data, page_uuid="")
+    selection = selection_from_request(selection_data)
     execution = data.get("execution") if isinstance(data.get("execution"), dict) else {}
     settings = execution.get("settings") if isinstance(execution.get("settings"), dict) else {}
     start = settings.get("start_date") or settings.get("start") or data.get("start_date")

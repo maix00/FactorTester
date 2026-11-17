@@ -211,7 +211,7 @@ class FactorTypeAnalysisRun:
         except (TypeError, ValueError):
             min_periods = 30
         try:
-            selection = selection_from_request(data, page_uuid="")
+            selection = selection_from_request(data)
         except AssertionError as exc:
             raise ValueError(str(exc) or "请先选择产品路径") from exc
         return cls(

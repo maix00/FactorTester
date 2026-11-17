@@ -20,41 +20,29 @@ def scope_metadata(paths):
             ).encode()).hexdigest()}
 
 
-from server.modules.shared.run_spec_resolution.products import (
-    selection_for_product_path_selection,
-    selection_from_request,
-)
 from server.modules.research.research_jobs import _execution_payload
+from server.modules.shared.run_spec_resolution.products import selection_from_request
 from server.services.frozen_product_scope import freeze_product_scope
+from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests
 
 
-def test_child_group_uses_parent_product_scope_from_frozen_run_payload(monkeypatch) -> None:
-    product = object()
-    # Avoid expanding domain product data; this exercises only the frozen group
-    # ancestry and selection handoff used by the runtime resolver.
-    monkeypatch.setattr(
-        "tools.products.product_path_selection.resolve_products_from_paths",
-        lambda paths: (paths, [product]),
-    )
-    selection = selection_for_product_path_selection(
-        {
-            "groups": [
-                {
-                    "id": "parent",
-                    "product_path_selection": {
-                        "product_path_selection_id": "scope-parent",
-                        "paths": ["Futures/Metals"],
-                    },
-                },
-                {"id": "child", "parentId": "parent"},
+def test_strategy_bindings_share_one_frozen_catalog_scope() -> None:
+    path = "Futures/Treasury/_products/T.CFE"
+    requests = catalog_staging_requests({"configuration": {
+        "shared": {"product_selections": {"scope-a": {"paths": [path]}}},
+        "analyses": {"backtest": {
+            "groups": [{"id": "parent", "product_path_selection_id": "scope-a"}],
+            "factor_strategy_bindings": [
+                {"strategy_id": "child", "product_group_ref": "scope-a"},
             ],
-        },
-        "scope-parent",
-        page_uuid="",
-    )
+        }},
+    }})
 
-    assert selection.selected_paths == ["Futures/Metals"]
-    assert selection.products == [product]
+    assert requests == [
+        {"scope_ref": "scope-a", "role": role, "paths": [path],
+         "strategy_ids": ["child", "parent"]}
+        for role in ("signal", "execution")
+    ]
 
 
 def test_freeze_product_scope_moves_reusable_objects_to_shared() -> None:
@@ -559,12 +547,25 @@ def test_ic_frozen_scope_and_settings_have_one_runspec_source(monkeypatch) -> No
         "tools.products.product_path_selection.resolve_products_from_paths",
         lambda paths: (paths, [product]),
     )
-    selection = selection_from_request(execution, page_uuid="")
+    selection = selection_from_request(execution)
     assert selection.selected_paths == ["Product/A"]
     assert selection.products == [product]
 
 
-def test_frozen_shared_selection_reaches_backtest_runtime(monkeypatch) -> None:
+def test_incomplete_frozen_scope_does_not_read_current_product_group(monkeypatch):
+    monkeypatch.setattr(
+        "server.modules.shared.run_spec_resolution.products.load_product_groups",
+        lambda _owner: pytest.fail("a frozen scope must not read the current catalog"),
+    )
+    with pytest.raises(ValueError, match="scope-a"):
+        selection_from_request({
+            "product_path_selection_id": "scope-a",
+            "product_selections": {"scope-a": {}},
+        })
+
+
+def test_frozen_shared_selection_reaches_backtest_catalog_planner() -> None:
+    path = "Futures/Treasury/_products/T.CFE"
     configuration = {
         "configuration_id": "config-a",
         "revision": 2,
@@ -574,9 +575,9 @@ def test_frozen_shared_selection_reaches_backtest_runtime(monkeypatch) -> None:
             "shared": {"factor_families": [], "factors": []},
                 "analyses": {"backtest": {
                     "execution": {"settings": {}},
-                    "groups": [{"product_path_selection_id": "scope-a"}],
+                    "groups": [{"id": "treasury", "product_path_selection_id": "scope-a"}],
                 "product_selections": {
-                    "scope-a": {"paths": ["Product/A"]}
+                    "scope-a": {"paths": [path]}
                 },
             }},
             "ui": {},
@@ -585,19 +586,9 @@ def test_frozen_shared_selection_reaches_backtest_runtime(monkeypatch) -> None:
     frozen = freeze_product_scope(
         configuration, owner="alice", analyses=["backtest"]
     )
-    execution = _execution_payload(frozen, "backtest")
-    product = object()
-    monkeypatch.setattr(
-        "tools.products.product_path_selection.resolve_products_from_paths",
-        lambda paths: (paths, [product]),
-    )
-
-    selection = selection_for_product_path_selection(
-        execution, "scope-a", page_uuid=""
-    )
-
-    assert selection.selected_paths == ["Product/A"]
-    assert selection.products == [product]
+    requests = catalog_staging_requests({"configuration": frozen["payload"]})
+    assert [item["paths"] for item in requests] == [[path], [path]]
+    assert all(item["scope_ref"] == "scope-a" for item in requests)
 
 
 def test_execution_excludes_unselected_incomplete_temporary_factor():

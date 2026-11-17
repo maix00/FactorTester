@@ -54,7 +54,7 @@ class FactorEvaluation:
         factor_alias = str(data.get("factor_alias") or data.get("factor_name") or "").strip()
         if not factor_family_alias or not factor_alias:
             raise ValueError("请先选择因子")
-        selection = selection_from_request(data, page_uuid="")
+        selection = selection_from_request(data)
         nested_settings = data.get("settings")
         # RunSpec v4 materializes ``analysis.execution.settings`` onto the
         # worker payload at the execution boundary.  Keep accepting the older

@@ -592,12 +592,11 @@ class TestApiSimulation:
         assert _reference_skip_reason(carry_ref, ("futures",)) == "requires_explicit_enable_or_data:term_structure"
 
     def test_run_spec_parses_min_periods_and_paths(self, monkeypatch):
-        def fake_selection_from_request(data, *, page_uuid):
+        def fake_selection_from_request(data):
             return server_facade.ProductPathSelection(
                 selection_id=data["product_path_selection"]["product_path_selection_id"],
                 selected_paths=list(data["product_path_selection"]["paths"]),
                 label="日盘",
-                page_uuid=page_uuid,
             )
 
         monkeypatch.setattr(server_facade, "selection_from_request", fake_selection_from_request)
@@ -716,11 +715,10 @@ class TestApiSimulation:
             server_facade, "require_factor_data_coverage", lambda *args, **kwargs: None,
         )
         monkeypatch.setattr(server_facade, "default_registry", registry)
-        monkeypatch.setattr(server_facade, "selection_from_request", lambda data, *, page_uuid: server_facade.ProductPathSelection(
+        monkeypatch.setattr(server_facade, "selection_from_request", lambda data: server_facade.ProductPathSelection(
             selection_id=data["product_path_selection"]["product_path_selection_id"],
             selected_paths=list(data["product_path_selection"]["paths"]),
             label="RB",
-            page_uuid=page_uuid,
         ))
 
         run = FactorTypeAnalysisRun.from_run_spec({

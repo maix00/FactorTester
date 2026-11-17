@@ -41,7 +41,6 @@ def test_product_group_template_builds_matching_product_path_selection(monkeypat
     selection = product_group_to_path_selection(
         {"id": "pg-metals", "name": "Metals", "paths": ["New/Metals"]},
         selection_id="metals-selection",
-        page_uuid="page-a",
     )
 
     assert selection.selection_id == "metals-selection"

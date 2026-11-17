@@ -1,4 +1,4 @@
-"""ProductPathSelection —— 页级产品/路径选择的领域对象。
+"""ProductPathSelection —— 产品/路径选择的领域对象。
 
 纯领域对象：只持有"路径/产品组"语义，不反向依赖 server。把"路径 → 产品"的解析
 通过 set_product_resolver() 注入（Manager 启动时注入产品树解析器）。运行计划在 Job
@@ -36,7 +36,7 @@ def resolve_products_from_paths(raw_paths: list[str]) -> tuple[list[str], list]:
 
 @dataclass(slots=True)
 class ProductPathSelection:
-    """A frontend submission: one named product/path universe on a page.
+    """One named product and path selection.
 
     This object deliberately owns path/product semantics only. The immutable
     Job plan resolves the selected products and their execution sources.
@@ -49,7 +49,6 @@ class ProductPathSelection:
     product_group_template_id: str = ""
     source_type: str = "manual_selection"
     source_key: str = ""
-    page_uuid: str = ""
     _products: list[Any] = field(default_factory=list, repr=False)
 
     @classmethod
@@ -63,7 +62,6 @@ class ProductPathSelection:
         product_group_template_id: str = "",
         source_type: str = "manual_selection",
         source_key: str = "",
-        page_uuid: str = "",
     ) -> "ProductPathSelection":
         canonical_paths, products = resolve_products_from_paths(list(selected_paths))
         if not canonical_paths:
@@ -76,7 +74,6 @@ class ProductPathSelection:
             product_group_template_id=str(product_group_template_id or ""),
             source_type=str(source_type or "manual_selection"),
             source_key=str(source_key or product_group_template_id or product_group or selection_id or ""),
-            page_uuid=str(page_uuid or ""),
             _products=list(products),
         )
 
@@ -85,8 +82,6 @@ class ProductPathSelection:
         cls,
         selection_id: str,
         template: dict[str, Any],
-        *,
-        page_uuid: str = "",
     ) -> "ProductPathSelection":
         name = str(template.get("name") or template.get("product_group") or "")
         template_id = str(template.get("id") or template.get("product_group_template_id") or "").strip()
@@ -103,7 +98,6 @@ class ProductPathSelection:
             product_group_template_id=template_id,
             source_type="user_product_group_template",
             source_key=template_id,
-            page_uuid=page_uuid,
         )
 
     @property

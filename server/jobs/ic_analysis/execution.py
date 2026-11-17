@@ -899,7 +899,7 @@ def execute_ic_run_spec(data: dict[str, Any], *, sink: Any, cancel_event: Any) -
     run_id = str(data.get("run_id") or data.get("run_token") or "").strip()
     if not owner or not run_id:
         raise ValueError("IC RunSpec requires owner and run_id")
-    selection = selection_from_request(data, page_uuid="")
+    selection = selection_from_request(data)
     start_dt, end_dt = run_window_datetimes(data)
     if start_dt is None or end_dt is None:
         raise ValueError("IC RunSpec requires start_date and end_date")
