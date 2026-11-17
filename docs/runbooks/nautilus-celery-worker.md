@@ -87,8 +87,9 @@ checkpoint.
 ## Isolated real-worker acceptance
 
 GTHT declares `celery==5.6.3`. Build both alpha and the composed Nautilus extension
-before validating a changed gitlink. Use dedicated localhost RabbitMQ/CouchDB
-instances, an installed Local Bundle with T/TL data, and a new temporary output root:
+before validating a changed gitlink. Use dedicated localhost RabbitMQ, CouchDB
+and Keycloak instances, an installed Local Bundle with T/TL data, and a new
+temporary output root.
 
 ```bash
 conda run -n GTHT python -m tests.benchmarks.verify_native_celery_job \
@@ -98,12 +99,20 @@ conda run -n GTHT python -m tests.benchmarks.verify_native_celery_job \
   --credentials-file /tmp/local-acceptance-credentials.json --family-mode mixed
 ```
 
-The credentials file contains `username`/`password` for the dedicated local
-CouchDB; restrict its permissions. Never point this tool at production or use
-production credentials. `group` and `threshold` modes verify separate Jobs.
+The credentials file contains `username` and `password` for the isolated
+CouchDB, and an `identity` object with the following fields.
+
+- `issuer` identifies the loopback Keycloak realm.
+- `owner_subject` is the UUID of the isolated realm's test user `alice`.
+- `client_id` and `client_secret_file` identify the service account with `uma_protection`.
+- `admin_client_id` and `admin_client_secret_file` identify the separate
+  service account that resolves the report owner in Keycloak.
+
+Restrict the credentials file and both secrets to the fixture operator.
+`group` and `threshold` modes verify separate Jobs.
 The tool starts/stops only its worker, removes only its unique queue, retains
 Job DB/reports/receipt, and verifies the terminal Job plus report attachment
-hashes. RabbitMQ/CouchDB lifetime remains the caller's responsibility. It uses
+hashes. The caller manages the lifetime of the three isolated services. The verifier uses
 normal broker delivery and the real default executor, not eager Celery or mocks.
 
 For a long window, set `TR_MAX_INPUT_BARS` to the intended combined signal
