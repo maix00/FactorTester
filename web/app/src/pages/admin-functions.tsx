@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Card, Descriptions, Spin, Tabs, Tag } from "antd";
+import { Alert, Button, Card, Spin, Tabs, Tag } from "antd";
 import { ExportOutlined, ReloadOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth.tsx";
@@ -52,8 +52,11 @@ export function AdminFunctionsPage(): React.ReactElement {
     ...(isOrganizationAdmin && isFederationAdmin ? ["federation"] : []),
   ] : [], [isFederationAdmin, isIdentityAdmin, isOrganizationAdmin, isSuperAdmin]);
 
+  const activeTab = visibleTabs.includes(tab) ? tab : visibleTabs[0];
+  const identityTab = activeTab === "organizations" || activeTab === "users";
+
   useEffect(() => {
-    if (!isAdmin || (tab !== "organizations" && tab !== "users")) return;
+    if (!identityTab) return;
     const controller = new AbortController();
     setLoading(true);
     setError("");
@@ -62,11 +65,7 @@ export function AdminFunctionsPage(): React.ReactElement {
       .catch((reason) => { if (!controller.signal.aborted) setError(reason.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [isAdmin, revision, tab]);
-
-  useEffect(() => {
-    if (visibleTabs.length && !visibleTabs.includes(tab)) setTab(visibleTabs[0]);
-  }, [tab, visibleTabs]);
+  }, [identityTab, revision, session?.username]);
 
   const adminURL = useMemo(() => safeAdminURL(directory?.admin_console_url), [directory?.admin_console_url]);
 
@@ -77,7 +76,7 @@ export function AdminFunctionsPage(): React.ReactElement {
   }
 
   const identityContent = (area: IdentityArea): React.ReactNode => {
-    if (loading) return <Spin tip={t("loading")} />;
+    if (loading || (!directory && !error)) return <div className="tr-admin-federation-loading"><Spin aria-label={t("loading")} /></div>;
     if (error) return <Alert type="error" showIcon message={t("adminFunctions.loadFailed")} description={error}
       action={<Button icon={<ReloadOutlined />} onClick={() => setRevision(value => value + 1)}>{t("retry")}</Button>} />;
     if (directory?.identity_provider !== "keycloak") return <Alert type="warning" showIcon
@@ -85,9 +84,6 @@ export function AdminFunctionsPage(): React.ReactElement {
       description={directory?.message || t("adminFunctions.keycloakUnavailableHint")} />;
     const isOrganizations = area === "organizations";
     return <div className="tr-admin-identity">
-      <Alert type="info" showIcon
-        message={t(isOrganizations ? "adminFunctions.organizationNotice" : "adminFunctions.userNotice")}
-        description={t(isOrganizations ? "adminFunctions.organizationHint" : "adminFunctions.userHint")} />
       {!isSuperAdmin ? <Alert className="tr-admin-scope-notice" type="warning" showIcon
         message={t("adminFunctions.scopedKeycloakNotice")}
         description={t("adminFunctions.keycloakScopedAdministrationHint")} /> : null}
@@ -108,28 +104,23 @@ export function AdminFunctionsPage(): React.ReactElement {
             : isOrganizations ? "adminFunctions.manageOrganizations" : "adminFunctions.manageUsers")}
         </Button>
       </Card>
-      <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
-        { key: "identity", label: t("adminFunctions.identitySource"), children: "Keycloak" },
-        { key: "permissions", label: t("adminFunctions.permissionsSource"), children: "Keycloak" },
-        { key: "local", label: t("adminFunctions.localCopy"), children: t("adminFunctions.noLocalCopy") },
-      ]} />
     </div>;
   };
 
   const allTabs = [
-    { key: "organizations", label: t("adminFunctions.organizations"), children: tab === "organizations" ? identityContent("organizations") : null },
-    { key: "users", label: t("adminFunctions.users"), children: tab === "users" ? identityContent("users") : null },
-    { key: "devices", label: t("adminFunctions.devices"), children: tab === "devices" ? <DeviceSettings scope="admin" /> : null },
-    { key: "mihomo", label: "Mihomo", children: tab === "mihomo" ? <SettingsSection section="mihomo" adminSurface /> : null },
-    { key: "federation", label: t("adminFunctions.federation"), children: tab === "federation" ? <AdminFederationSettings /> : null },
-    { key: "controlDatabase", label: t("adminFunctions.controlDatabase"), children: tab === "controlDatabase" ? <SettingsSection section="controlDatabase" adminSurface /> : null },
-    { key: "manager", label: t("adminFunctions.runtime"), children: tab === "manager" ? <SettingsSection section="manager" adminSurface /> : null },
+    { key: "organizations", label: t("adminFunctions.organizations"), children: activeTab === "organizations" ? identityContent("organizations") : null },
+    { key: "users", label: t("adminFunctions.users"), children: activeTab === "users" ? identityContent("users") : null },
+    { key: "devices", label: t("adminFunctions.devices"), children: activeTab === "devices" ? <DeviceSettings scope="admin" /> : null },
+    { key: "mihomo", label: "Mihomo", children: activeTab === "mihomo" ? <SettingsSection section="mihomo" adminSurface /> : null },
+    { key: "federation", label: t("adminFunctions.federation"), children: activeTab === "federation" ? <AdminFederationSettings /> : null },
+    { key: "controlDatabase", label: t("adminFunctions.controlDatabase"), children: activeTab === "controlDatabase" ? <SettingsSection section="controlDatabase" adminSurface /> : null },
+    { key: "manager", label: t("adminFunctions.runtime"), children: activeTab === "manager" ? <SettingsSection section="manager" adminSurface /> : null },
   ];
   const tabItems = allTabs.filter(item => visibleTabs.includes(item.key));
 
   return <FunctionPage title={t("adminFunctions.title")}>
     <div className="tr-admin-tab">
-      <Tabs aria-label={t("adminFunctions.title")} activeKey={tab} onChange={setTab} items={tabItems} />
+      <Tabs aria-label={t("adminFunctions.title")} activeKey={activeTab} onChange={setTab} items={tabItems} />
     </div>
   </FunctionPage>;
 }
