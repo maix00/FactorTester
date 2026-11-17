@@ -628,6 +628,7 @@ def test_nautilus_execution_bridge_selects_only_its_focused_tests():
         "tests/server/test_nautilus_bridge_historical_rule_events.py",
         "tests/server/test_nautilus_bridge_catalog.py",
         "tests/server/test_nautilus_catalog_replay.py",
+        "tests/server/test_nautilus_bridge_dmtm.py",
         "tests/server/test_nautilus_catalog_staging.py",
         "tests/server/test_catalog_streaming_limits.py",
         "tests/server/test_nautilus_bridge_reports.py",

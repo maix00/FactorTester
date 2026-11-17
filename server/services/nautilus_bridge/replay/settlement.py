@@ -67,6 +67,7 @@ def resolve_settlement_instruments(
     unmatched = dict(policy.daily_settlement_instrument_overrides).keys() - ids
     if unmatched:
         raise UnsupportedExecutionConfig(_FIELD, "settlement overrides reference unknown instruments")
+    run_start_ns = pd.Timestamp(plan.start_utc).value
     run_end_ns = pd.Timestamp(plan.end_utc).value
     catalogs_by_id: dict[str, list[dict]] = {}
     for _folder, _catalog, receipt, instrument in catalog_rows:
@@ -100,6 +101,8 @@ def resolve_settlement_instruments(
         actual = catalog_settlement_stream_manifest(receipt, records)
         if actual != {**pin, "rule_set_ref": policy.settlement_rule_set_ref}:
             raise UnsupportedExecutionConfig(_FIELD, f"settlement catalog differs from its frozen input for {instrument_id}")
+        if records[0]["event_ns"] < run_start_ns:
+            raise UnsupportedExecutionConfig(_FIELD, f"settlement event is before the frozen run for {instrument_id}")
         if records[-1]["event_ns"] > run_end_ns:
             raise UnsupportedExecutionConfig(_FIELD, f"settlement event is after the frozen run for {instrument_id}")
     return SettlementReplay(eligibility, tuple(sorted(key for key, enabled in decisions.items() if enabled)))
