@@ -17,7 +17,7 @@ from server.jobs.report_outputs import output_requests_for_analysis
 
 from .artifact_events import CancellationFlag, DispatchEventSink
 from .artifact_sink import _WorkerSink
-from .contract import DispatchMessage
+from .contract import DispatchMessage, SUPPLEMENTAL_RUNNER_PATH
 from .worker import ExecutionContext, ExecutionOutcome, JobExecutor
 
 
@@ -28,7 +28,13 @@ class ProcessRunnerExecutor:
     runners: Mapping[str, Callable[[dict[str, Any], Any, Any], None]]
 
     def execute(self, record: JobRecord, message: DispatchMessage, context: ExecutionContext) -> ExecutionOutcome:
-        runner = self.runners.get(str(record.kind))
+        supplemental = record.job_role == "supplemental"
+        if supplemental and record.runner_path == SUPPLEMENTAL_RUNNER_PATH:
+            from server.jobs.supplemental.runners import run_supplemental
+
+            runner = run_supplemental
+        else:
+            runner = None if supplemental else self.runners.get(str(record.kind))
         if runner is None:
             return ExecutionOutcome({}, error={
                 "code": "unsupported_job_kind",
@@ -52,7 +58,7 @@ class ProcessRunnerExecutor:
             "_owner": record.owner,
         })
         run_spec = record.job_spec.get("run_spec") or {}
-        requested = output_requests_for_analysis(
+        requested = [] if supplemental else output_requests_for_analysis(
             run_spec.get("output_requests", payload.get("output_requests")) or (), record.kind,
         )
         payload["output_requests"] = requested
@@ -83,6 +89,6 @@ class JobExecutorRouter:
         self.process = process
 
     def execute(self, record: JobRecord, message: DispatchMessage, context: ExecutionContext) -> ExecutionOutcome:
-        if record.kind == "backtest":
+        if record.kind == "backtest" and record.job_role != "supplemental":
             return self.backtest.execute(record, message, context)
         return self.process.execute(record, message, context)

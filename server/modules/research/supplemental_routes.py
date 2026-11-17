@@ -8,6 +8,7 @@ import uuid
 from flask import jsonify, request, session
 
 from server.jobs.artifacts import artifact_root
+from server.jobs.ports import detect_port
 from server.jobs.report_outputs import OUTPUT_DEFINITIONS
 from server.jobs.states import JobStatus
 from server.jobs.supplemental import SupplementalRequest, request_supplemental
@@ -259,6 +260,7 @@ def create_job_supplemental(parent_job_id: str):
                 params=params,
                 requester=actor,
                 deployment_id=_deployment_id(),
+                service_port=detect_port(request.environ),
             ),
         )
     except LookupError as exc:

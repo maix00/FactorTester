@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from server.jobs.models import JobRecord
 
 SCHEMA_VERSION = 2
+SUPPLEMENTAL_RUNNER_PATH = "server.jobs.supplemental.runners:run_supplemental"
 RESEARCH_PROCESS_RUNNER_PATHS = {
     "ic": "server.jobs.dispatch.research_runners:run_ic",
     "factor_evaluation": "server.jobs.dispatch.research_runners:run_factor_evaluation",

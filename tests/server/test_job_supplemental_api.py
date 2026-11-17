@@ -109,6 +109,11 @@ def _parent(repository: JobRepository, root) -> None:
 
 
 def test_supplemental_routes_create_single_flight_and_page(client):
+    from server.jobs.dispatch.celery_app import execute_dispatch_payload
+    from server.jobs.dispatch.executor_app import executor
+    from server.jobs.dispatch.outbox import DispatchOutbox
+    from tests.server.test_ic_result_semantic_tabs import _result_with_cached_ic_categories
+
     repository = JobRepository()
     repository.create(JobRecord(
         job_id="ic-parent", run_id="ic-run", owner="alice",
@@ -116,11 +121,13 @@ def test_supplemental_routes_create_single_flight_and_page(client):
         kind="ic", status=JobStatus.RUNNING, deployment_id="test",
         job_spec={"run_spec": {"schema_version": 1}},
     ))
-    repository.transition("ic-parent", JobStatus.SUCCEEDED, result_summary={"success": True})
+    repository.transition(
+        "ic-parent", JobStatus.SUCCEEDED, result_summary=_result_with_cached_ic_categories(),
+    )
     path = "/api/jobs/ic-parent/supplementals"
     request = {"kind": "report_output_generation", "params": {"output_requests": ["ic_series"]}}
-    created = client.post(path, json=request)
-    duplicate = client.post(path, json=request)
+    created = client.post(path, json=request, environ_overrides={"SERVER_PORT": "8141"})
+    duplicate = client.post(path, json=request, environ_overrides={"SERVER_PORT": "8141"})
     listed = client.get(path, query_string={"search": "report_output", "limit": 10})
 
     assert created.status_code == 201, created.get_json()
@@ -133,6 +140,19 @@ def test_supplemental_routes_create_single_flight_and_page(client):
     assert payload["jobs"][0]["target"]["outputs"] == [
         {"name": "ic_series", "label": "IC 序列", "label_en": "IC time series"},
     ]
+    child_id = created.get_json()["job"]["job_id"]
+    dispatch = DispatchOutbox(Settings.CACHE_DB_PATH).get((child_id, 1))
+    assert dispatch.message.service_port == 8141
+    outcome = execute_dispatch_payload(
+        dispatch.message.to_dict(), executor=executor, repository=repository,
+        target_deployment=dispatch.message.deployment_id, target_port=8141,
+    )
+    child = repository.require(child_id)
+    assert outcome["status"] == "succeeded", child.error
+    assert child.result_summary["output_requests"] == ["ic_series"]
+    names = {item["name"] for item in repository.list_artifacts(job_id=child_id, owner="alice")}
+    assert {"ic_series_data", "ic_series_report", "ic_series_receipt"} <= names
+    assert "ic_statistics_data" not in names
 
 
 def test_queued_report_payload_validates_before_reading_legacy_backtest_source():

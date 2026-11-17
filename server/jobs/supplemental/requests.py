@@ -9,9 +9,11 @@ import uuid
 from typing import Any
 
 from server.jobs.assurance import canonical_hash
+from server.jobs.dispatch.contract import SUPPLEMENTAL_RUNNER_PATH
 from server.jobs.entitlements import entitlement_for_owner
 from server.jobs.models import JobRecord
 from server.jobs.states import JobStatus, TERMINAL_STATUSES
+from server.services.research_run_identity import hash_run_spec
 
 from .registry import adapter
 
@@ -22,6 +24,7 @@ class SupplementalRequest:
     params: dict[str, Any]
     requester: str
     deployment_id: str
+    service_port: int = 0
     source_revision: str = ""
 
 
@@ -33,6 +36,15 @@ def request_supplemental(repository, parent, request: SupplementalRequest):
         raise ValueError(
             f"{request.kind} is unavailable for parent kind {parent.kind}"
         )
+    service_port = request.service_port or parent.service_port
+    if not 1 <= service_port <= 65535 or not request.deployment_id:
+        raise LookupError("supplemental worker target is unavailable")
+    run_spec = parent.job_spec.get("run_spec")
+    if not isinstance(run_spec, dict):
+        raise ValueError("parent Job has no compatible RunSpec")
+    digest = hash_run_spec(run_spec)
+    if parent.run_spec_hash and parent.run_spec_hash != digest:
+        raise ValueError("parent Job has a mismatched frozen RunSpec")
     prepared = selected.prepare(repository, parent, dict(request.params))
     identity_payload = prepared.get("identity")
     if not isinstance(identity_payload, dict):
@@ -50,9 +62,6 @@ def request_supplemental(repository, parent, request: SupplementalRequest):
         if existing_artifact and existing_artifact.get("state") == "active":
             return {"artifact": existing_artifact, "job": None, "created": False}
     identity = canonical_hash(identity_payload)
-    run_spec = parent.job_spec.get("run_spec")
-    if not isinstance(run_spec, dict):
-        raise ValueError("parent Job has no compatible RunSpec")
     payload = {
         "run_spec": run_spec,
         "supplemental_kind": request.kind,
@@ -83,14 +92,14 @@ def request_supplemental(repository, parent, request: SupplementalRequest):
         source_artifact_hash=source_hash,
         retention_mode="summary",
         deployment_id=str(request.deployment_id),
-        service_port=0,
+        service_port=service_port,
         source_revision=str(
             request.source_revision
             or os.environ.get("GTHT_SOURCE_REVISION") or ""
         ),
-        runner_path="server.jobs.supplemental.runners:run_supplemental",
+        runner_path=SUPPLEMENTAL_RUNNER_PATH,
         job_spec=payload,
-        run_spec_hash=parent.run_spec_hash,
+        run_spec_hash=digest,
         entitlement=entitlement_for_owner(parent.owner),
         execution_plan=plan,
         created_at=time.time(),

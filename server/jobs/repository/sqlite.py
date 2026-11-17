@@ -218,11 +218,16 @@ class JobRepository(
     @staticmethod
     def _enqueue_dispatch(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
         """Write the dispatch row in the same transaction as the Job state."""
-        from server.jobs.dispatch.contract import DispatchMessage, RESEARCH_PROCESS_RUNNER_PATHS
+        from server.jobs.dispatch.contract import (
+            DispatchMessage, RESEARCH_PROCESS_RUNNER_PATHS, SUPPLEMENTAL_RUNNER_PATH,
+        )
         from server.jobs.dispatch.outbox import enqueue
 
         kind = str(row["kind"] or "")
-        if kind == "dispatch_probe":
+        if row["job_role"] == "supplemental":
+            if row["runner_path"] != SUPPLEMENTAL_RUNNER_PATH:
+                return
+        elif kind == "dispatch_probe":
             if branding.env("ALLOW_DISPATCH_PROBE") != "1":
                 return
         elif kind != "backtest":
