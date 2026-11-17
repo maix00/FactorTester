@@ -105,8 +105,12 @@ createRoot(document.getElementById('root')).render(
                 picker = page.get_by_role("dialog", name="Select accounts")
                 picker.get_by_text("P••01").wait_for()
                 assert picker.get_by_text("L••02").count() == 0
-                picker.get_by_role("row").filter(has_text="P••01").get_by_role("checkbox").check()
-                picker.get_by_role("button", name="OK").click()
+                if width == 390:
+                    picker.get_by_text("P••01").click()
+                    assert picker.get_by_role("checkbox", name="P••01").is_checked()
+                else:
+                    picker.get_by_role("row").filter(has_text="P••01").get_by_role("checkbox").check()
+                picker.get_by_role("button", name="Add account").click()
                 page.get_by_role("button", name="Check connection").click()
                 page.get_by_text("Connected", exact=True).wait_for()
                 account = page.get_by_role("button", name="Check connection")
@@ -117,14 +121,15 @@ createRoot(document.getElementById('root')).render(
                         "node => node.scrollWidth <= node.clientWidth",
                     )
                 page.screenshot(path=str(tmp_path / f"trading-{width}.png"), animations="disabled")
-                page.get_by_role("button", name="Read broker account").click()
+                page.get_by_role("button", name="Actions", exact=True).click()
+                page.get_by_role("menuitem", name="Read broker account").click()
                 page.get_by_text("2 recent orders · 1 positions").wait_for()
                 page.get_by_role("button", name="Paper limit order").click()
                 order = page.get_by_role("dialog", name="Paper limit order")
                 order.get_by_role("textbox", name="Symbol").fill("rb-2601.SHF")
                 order.get_by_role("textbox", name="Limit price").fill("3256.12500")
                 order.get_by_role("spinbutton", name="Quantity").fill("250")
-                order.get_by_role("button", name="OK").click()
+                order.get_by_role("button", name="Submit paper order").click()
                 page.get_by_text("Submitted", exact=True).wait_for()
                 submitted = page.evaluate("trCalls.find(m => m.action === 'paper_submit')")
                 assert submitted["account_id"] == "demo.paper"

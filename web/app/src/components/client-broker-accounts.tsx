@@ -130,15 +130,17 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
       onOk={() => void perform("attach", {account_ids: selectedIDs}, "attach")}
       okButtonProps={{disabled: !selectedIDs.length || Boolean(busy), loading: busy === "attach"}} destroyOnHidden>
       {error}
-      {candidates.length ? mobile ? <Checkbox.Group className="tr-broker-candidates" value={selectedIDs} onChange={setSelected}>
-        {candidates.map(row => <Checkbox key={row.id} value={row.id}>
+      {candidates.length ? mobile ? <div className="tr-broker-candidates" role="group" aria-label={t("dataSources.accounts")}>
+        {candidates.map(row => <Checkbox key={row.id} checked={selectedIDs.includes(row.id)} onChange={({target}) =>
+          setSelected(keys => target.checked ? [...keys, row.id] : keys.filter(key => key !== row.id))
+        }>
           <span className="tr-broker-candidate-main">
             <span>{[row.sourceName, row.accountMask].filter(Boolean).join(" · ")}</span>
             {connectionBadge(row.connection)}
           </span>
           {row.bundle ? <small>{row.bundle.bundle_id} · {row.bundle.installation_id}</small> : null}
         </Checkbox>)}
-      </Checkbox.Group> : <TRDataTable rows={candidates} rowKey="id" columns={columns} loading={sources.loading} pagination={pagination(candidates.length)}
+      </div> : <TRDataTable rows={candidates} rowKey="id" columns={columns} loading={sources.loading} pagination={pagination(candidates.length)}
         rowSelection={{selectedRowKeys: selectedIDs, onChange: setSelected}}/> :
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("dataSources.noAccountCandidates")}/>}
     </Modal>
