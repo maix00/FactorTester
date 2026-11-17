@@ -1562,6 +1562,9 @@ EXACT_PATH_TESTS["tools/factors/PrecomputedFactorArtifact.py"] = (
     "tests/factors/test_factor_evaluation_batch.py",
 )
 EXACT_PATH_TESTS["server/manager/http/research_object_routes.py"] = (
+    "tests/server/test_direct_trial_routes.py",
+    "tests/server/test_manager_run_objects.py",
+    "tests/server/test_research_job_lifecycle.py",
     "tests/server/test_research_catalog.py",
     "tests/server/test_research_evidence_applicability_cas.py",
     "tests/server/test_research_evidence_routes.py",

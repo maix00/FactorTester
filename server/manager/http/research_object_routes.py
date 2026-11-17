@@ -92,10 +92,14 @@ class ResearchObjectRoutesMixin:
                     raise KeyError("TrialPlan not found")
                 payload = {"trial_plan": value}
             elif run_spec:
-                value = research_runs.load_run_spec(
-                    run_spec_hash=unquote(run_spec.group(1)),
-                    owner=owner,
-                )
+                try:
+                    value = research_runs.load_run_spec(
+                        run_spec_hash=unquote(run_spec.group(1)),
+                        owner=owner,
+                    )
+                except ValueError as exc:
+                    json_response(self, {"success": False, "error": str(exc)}, 400)
+                    return True
                 if value is None:
                     raise KeyError("RunSpec not found")
                 payload = {"run_spec": value}
@@ -311,10 +315,11 @@ class ResearchObjectRoutesMixin:
         return True
 
     def _clone_run_workspace(self, run_id: str) -> bool:
-        owner = self._research_owner()
+        owner = self._research_owner(close_on_failure=True)
         if owner is None:
             return True
         try:
+            data = self._research_object_body(256 * 1024)
             run = research_runs.load_run(run_id=run_id, owner=owner)
             if run is None:
                 raise KeyError("run not found")
@@ -326,7 +331,6 @@ class ResearchObjectRoutesMixin:
                 != research_configurations.SCHEMA_VERSION
             ):
                 raise ValueError("historical RunSpec configuration is incompatible")
-            data = self._research_object_body(256 * 1024)
             title = str(data.get("title") or f"Restored run {run_id[:8]}").strip()
             workspace = research_workspaces.create_workspace(
                 owner=owner,

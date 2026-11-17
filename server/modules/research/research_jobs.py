@@ -45,7 +45,6 @@ from server.services import (
     research_configuration_snapshots,
     research_configurations,
     research_runs,
-    research_workspaces,
 )
 from server.services.factor_registry import transient_factor_source_scope
 from server.services.federated_factor_sources import (
@@ -1341,57 +1340,3 @@ def preview_research_run_capabilities():
             for plan in plans
         ],
     })
-
-
-@research_bp.get("/api/runs/<run_id>")
-def get_research_run(run_id: str):
-    owner = require_user()
-    run = research_runs.load_run(run_id=run_id, owner=owner)
-    if run is None:
-        return jsonify({"success": False, "error": "run not found"}), 404
-    jobs = JobRepository().list(owner=owner, run_id=run_id, limit=200)
-    return jsonify({"success": True, "run": run, "jobs": [job.summary() for job in jobs]})
-
-
-@research_bp.get("/api/run-specs/<run_spec_hash>")
-def get_research_run_spec(run_spec_hash: str):
-    try:
-        run_spec = research_runs.load_run_spec(
-            run_spec_hash=run_spec_hash,
-            owner=require_user(),
-        )
-    except ValueError as exc:
-        return jsonify({"success": False, "error": str(exc)}), 400
-    if run_spec is None:
-        return jsonify({"success": False, "error": "RunSpec not found"}), 404
-    return jsonify({"success": True, "run_spec": run_spec})
-
-
-@research_bp.post("/api/runs/<run_id>/clone-workspace")
-def clone_research_run_workspace(run_id: str):
-    owner = require_user()
-    run = research_runs.load_run(run_id=run_id, owner=owner)
-    if run is None:
-        return jsonify({"success": False, "error": "run not found"}), 404
-    payload = run["run_spec"].get("configuration")
-    if not isinstance(payload, dict):
-        return jsonify({"success": False, "error": "run has no restorable configuration"}), 409
-    if int(payload.get("schema_version") or 0) != research_configurations.SCHEMA_VERSION:
-        return jsonify({
-            "success": False,
-            "error": (
-                "historical RunSpec configuration is incompatible and cannot be "
-                "restored; create a new editable configuration"
-            ),
-        }), 409
-    data = request.get_json(silent=True) or {}
-    title = str(data.get("title") or f"Restored run {run_id[:8]}").strip()
-    workspace = research_workspaces.create_workspace(
-        owner=owner, title=title, payload=deepcopy(payload),
-    )
-    return jsonify({
-        "success": True,
-        "workspace": workspace,
-        "source_run_id": run_id,
-        "source_run_spec_hash": run["run_spec_hash"],
-    }), 201

@@ -179,8 +179,7 @@ def test_retired_submission_api_is_absent_from_shared_routes() -> None:
     })
 
 
-
-def test_evidence_has_no_retired_execution_blueprint_routes() -> None:
+def test_research_objects_have_no_retired_execution_blueprint_routes() -> None:
     from flask import Flask
     from server.modules.research import research_bp
 
@@ -188,4 +187,10 @@ def test_evidence_has_no_retired_execution_blueprint_routes() -> None:
     app = Flask(__name__)
     app.register_blueprint(research_bp)
 
-    assert all("/api/research-evidence" not in rule.rule for rule in app.url_map.iter_rules())
+    registered = {rule.rule for rule in app.url_map.iter_rules()}
+    assert all(not path.startswith("/api/research-evidence") for path in registered)
+    assert registered.isdisjoint({
+        "/api/runs/<run_id>", "/api/run-specs/<run_spec_hash>",
+        "/api/runs/<run_id>/clone-workspace", "/api/trial-plans/direct",
+        "/api/trial-plans/direct/<trial_plan_hash>",
+    })

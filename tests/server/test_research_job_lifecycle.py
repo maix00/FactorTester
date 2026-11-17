@@ -21,6 +21,7 @@ from server.services import (
     research_workspaces,
 )
 from server.services.factor_revisions import _load_revision_definition
+from tests.server.research_http_support import manager_research_request
 from tools.data.sqlite.db import connect_sqlite
 from tools.factors.factor_set_identity import freeze_factor_set_identity
 from tools.factors.alias_validator import factor_formula_identity
@@ -563,7 +564,7 @@ def test_legacy_workspace_and_runs_require_then_apply_one_time_migration(client)
         ).fetchone() is None
 
 
-def test_run_freezes_configuration_while_workspace_keeps_editing(client) -> None:
+def test_run_freezes_configuration_while_workspace_keeps_editing(client, tmp_path) -> None:
     workspace = _create_workspace(client)
     _update(client, workspace, _payload(workspace))
 
@@ -574,7 +575,10 @@ def test_run_freezes_configuration_while_workspace_keeps_editing(client) -> None
     }).get_json()
     _update(client, workspace, _payload(workspace, n="20d"))
 
-    frozen = client.get(f"/api/runs/{submitted['run_id']}").get_json()["run"]
+    with manager_research_request(tmp_path, owner="alice") as request:
+        response = request("GET", f"/api/runs/{submitted['run_id']}")
+    assert response.status_code == 200
+    frozen = response.json()["run"]
     assert frozen["configuration_revision"] == 2
     assert frozen["run_spec"]["configuration"]["analyses"]["ic"]["factor_configs"] == [{"N": "10d"}]
 
@@ -1715,7 +1719,7 @@ def test_run_rejects_external_factor_when_hash_changes(client, monkeypatch) -> N
     assert "factor_sha256 changed" in response.get_json()["error"]
 
 
-def test_historical_run_can_be_cloned_into_a_new_editable_workspace(client) -> None:
+def test_historical_run_can_be_cloned_into_a_new_editable_workspace(client, tmp_path) -> None:
     workspace = _create_workspace(client)
     _update(client, workspace, _payload(workspace))
     submitted = client.post("/api/runs", json={
@@ -1725,13 +1729,14 @@ def test_historical_run_can_be_cloned_into_a_new_editable_workspace(client) -> N
     }).get_json()
     _update(client, workspace, _payload(workspace, n="20d"))
 
-    cloned = client.post(
-        f"/api/runs/{submitted['run_id']}/clone-workspace",
-        json={"title": "Historical IC clone"},
-    )
+    with manager_research_request(tmp_path, owner="alice") as request:
+        cloned = request(
+            "POST", f"/api/runs/{submitted['run_id']}/clone-workspace",
+            json={"title": "Historical IC clone"},
+        )
 
-    assert cloned.status_code == 201, cloned.get_data(as_text=True)
-    value = cloned.get_json()["workspace"]
+    assert cloned.status_code == 201, cloned.text
+    value = cloned.json()["workspace"]
     assert value["workspace_id"] != workspace["workspace_id"]
     assert value["title"] == "Historical IC clone"
     assert value["configuration"]["revision"] == 1
