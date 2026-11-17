@@ -20,18 +20,18 @@ from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
     ic_metric_selected,
     summarize_ic_series,
 )
-from server.modules.single_factor_test.ic_diagnostics import (
+from server.jobs.ic_analysis.diagnostics import (
     json_safe_diagnostic_value,
     temporal_support_from_dict,
 )
-from server.modules.single_factor_test.ic_rolling_params import (
+from server.jobs.ic_analysis.rolling_params import (
     ROLLING_IC_SCHEMA,
     RollingWindowSpec,
     normalize_rolling_window_specs,
     resolve_window_spec,
     signal_interval_seconds,
 )
-from server.modules.single_factor_test.ic_rolling_fast import (
+from server.jobs.ic_analysis.rolling_fast import (
     _SHAPE_METRIC_NAMES,
     _robust_scale_instability,
     _rolling_shape_metrics,

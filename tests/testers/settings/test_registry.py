@@ -343,7 +343,7 @@ def test_ic_setting_manifest_is_registered_and_lazy_loaded() -> None:
 
 
 def test_ic_prepare_uses_registered_settings_for_both_methods() -> None:
-    from server.modules.single_factor_test.ic import _parse_ic_params, _prepare_ic_compute
+    from server.jobs.ic_analysis.execution import _parse_ic_params, _prepare_ic_compute
     from tools.factors.Parameters import FactorNextPeriodReturns
 
     from tools.data.types import DataFreq
@@ -407,7 +407,7 @@ def test_ic_prepare_uses_registered_settings_for_both_methods() -> None:
 
 
 def test_ic_registered_decay_default_reaches_execution_as_a_lag_list() -> None:
-    from server.modules.single_factor_test.ic import _parse_ic_params
+    from server.jobs.ic_analysis.execution import _parse_ic_params
 
     defaults = analysis_settings_registry.get("ic_test").manifest()["defaults"]
     parsed = _parse_ic_params({
@@ -420,7 +420,7 @@ def test_ic_registered_decay_default_reaches_execution_as_a_lag_list() -> None:
 
 
 def test_ic_prepare_expands_signal_and_explicit_forward_horizons_once() -> None:
-    from server.modules.single_factor_test.ic import _prepare_ic_compute
+    from server.jobs.ic_analysis.execution import _prepare_ic_compute
     from tools.data.types import DataFreq
 
     class FakeFactor:
@@ -464,7 +464,7 @@ def test_ic_prepare_expands_signal_and_explicit_forward_horizons_once() -> None:
 
 
 def test_scale_aware_horizons_scale_with_signal_frequency() -> None:
-    from server.modules.single_factor_test.ic_params import (
+    from server.jobs.ic_analysis.params import (
         SCALE_AWARE_HORIZON_BASE,
         resolve_forward_horizons,
     )
@@ -493,7 +493,7 @@ def test_scale_aware_horizons_scale_with_signal_frequency() -> None:
 
 
 def test_horizon_sampling_policy_is_explicitly_described() -> None:
-    from server.modules.single_factor_test.ic_params import describe_forward_horizon_sampling
+    from server.jobs.ic_analysis.params import describe_forward_horizon_sampling
 
     assert describe_forward_horizon_sampling({}) == {
         "mode": "scale_aware", "source": "default_direct_request",
@@ -510,7 +510,7 @@ def test_horizon_sampling_policy_is_explicitly_described() -> None:
 
 
 def test_forward_ic_half_life_uses_first_half_amplitude_crossing() -> None:
-    from server.modules.single_factor_test.ic_response import _forward_ic_half_life
+    from server.jobs.ic_analysis.response import _forward_ic_half_life
 
     stats = {
         "MIN1": {0: pd.Series({"mean": 0.04})},

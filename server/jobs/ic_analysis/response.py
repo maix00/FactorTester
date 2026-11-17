@@ -23,13 +23,13 @@ from tools.factors.tester_calc.single_factor_test.quantile_portfolio import (
     QUANTILE_PORTFOLIO_SCHEMA,
     compute_quantile_portfolio_statistics,
 )
-from server.modules.single_factor_test.ic_diagnostics import (
+from server.jobs.ic_analysis.diagnostics import (
     json_safe_diagnostic_value,
     period_diagnostics,
     serialise_stats_series,
     temporal_support_from_dict,
 )
-from server.modules.single_factor_test.ic_rolling import (
+from server.jobs.ic_analysis.rolling import (
     ROLLING_IC_SCHEMA,
     build_factor_rolling_ic,
     rolling_stability_semantics,

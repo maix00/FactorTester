@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataFreq
-from server.modules.single_factor_test import ic as ic_module
+from server.jobs.ic_analysis import execution as ic_module
 
 
 @pytest.fixture(autouse=True)

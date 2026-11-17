@@ -12,7 +12,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from server.modules.single_factor_test.ic_diagnostics import temporal_support_from_dict
+from server.jobs.ic_analysis.diagnostics import temporal_support_from_dict
 
 
 ROLLING_IC_SCHEMA = "ic-rolling-v3"

@@ -11,7 +11,7 @@ from tools.factors.Parameters import FactorNextPeriodReturns
 from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
     normalize_ic_metric_selection,
 )
-from server.modules.single_factor_test.ic_rolling_params import (
+from server.jobs.ic_analysis.rolling_params import (
     normalize_rolling_window_specs,
 )
 from server.modules.shared.factor_evaluation_runtime import require_run_window

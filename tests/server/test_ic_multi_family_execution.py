@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from server.modules.single_factor_test import ic
+from server.jobs.ic_analysis import execution as ic
 from server.modules.single_factor_test.research_jobs import _execution_payload
 from tools.factors.formula_identity import freeze_factor_identity
 

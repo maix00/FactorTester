@@ -92,7 +92,7 @@ def test_grouped_ic_http_run_lifecycle_preserves_typed_provenance_and_hash(
     assert job.job_spec["execution_plan"]["kind"] == "ic"
 
     called = []
-    from server.modules.single_factor_test import ic
+    from server.jobs.ic_analysis import execution as ic
     monkeypatch.setattr(ic, "selection_from_request", lambda *a, **k: called.append(1))
     repository = JobRepository()
     repository.transition(job.job_id, "failed", expected="submitted", error={"code": "test"})

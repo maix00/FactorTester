@@ -14,7 +14,7 @@ from server.modules.shared.factor_evaluation_runtime import (
 from server.modules.shared.run_spec_resolution.products import selection_from_request
 from server.modules.shared.factor_data_coverage import require_factor_data_coverage, apply_factor_data_coverage
 from server.modules.shared.factor_warmup import resolve_factor_warmup_policy
-from server.modules.single_factor_test.ic_params import (
+from server.jobs.ic_analysis.params import (
     SCALE_AWARE_HORIZON_BASE,
     describe_forward_horizon_sampling,
     parse_forward_horizon_bases,
@@ -22,11 +22,11 @@ from server.modules.single_factor_test.ic_params import (
     resolve_forward_horizons,
     run_window_datetimes,
 )
-from server.modules.single_factor_test.ic_response import (
+from server.jobs.ic_analysis.response import (
     _extract_product_names,
     build_ic_response,
 )
-from server.modules.single_factor_test.ic_rolling import (
+from server.jobs.ic_analysis.rolling import (
     normalize_rolling_window_specs,
 )
 from server.services.eval_progress import (
@@ -381,7 +381,7 @@ def _merge_ic_result(
         compute.factor_by_column[display_alias] = factor
         compute.method_by_column[display_alias] = method
         if all_products is not None and isinstance(quantile_portfolio_config, dict):
-            from server.modules.single_factor_test.ic_response import (
+            from server.jobs.ic_analysis.response import (
                 _quick_portfolio_statistics,
             )
 

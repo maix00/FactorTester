@@ -6,7 +6,7 @@ import pandas as pd
 
 from server.jobs.report_outputs.builders import build_report_artifacts
 from server.jobs.result_projection import persisted_result_summary
-from server.modules.single_factor_test.ic_rolling import (
+from server.jobs.ic_analysis.rolling import (
     build_factor_rolling_ic,
     normalize_rolling_window_specs,
 )

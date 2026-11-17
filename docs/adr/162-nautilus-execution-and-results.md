@@ -872,6 +872,7 @@ Alpha 批计算和 Nautilus 多因子计划在同一上下文中共享表达式�
 后续把因子序列、因子类型分析和信号时程诊断归入 `server/jobs/factor_analysis`，
 删除两种分析的旧页面同步求值入口。Job 在隔离会话中通过同一个 RunSpec 解析器
 重建冻结的目标因子和参数依赖。因子类型分析的参照因子仍由参照因子目录选择。
+IC 的执行、参数与结果投影归入 `server/jobs/ic_analysis`，由既有的 Job runner 加载。
 
 ### 2026-11-13：全历史 T/TL 策略矩阵复验
 

@@ -69,7 +69,7 @@ def test_column_ref_records_raw_product_presence_once():
 
 def test_ic_merge_publishes_intermediate_source_mask_for_group_use(monkeypatch):
     monkeypatch.chdir(repo_root(Path(__file__)))
-    from server.modules.single_factor_test.ic import _ICComputeResult, _merge_ic_result
+    from server.jobs.ic_analysis.execution import _ICComputeResult, _merge_ic_result
 
     product = _product("MASK_IC_FE")
     index = pd.to_datetime(["2026-05-25 09:00", "2026-05-25 09:01"])
@@ -103,7 +103,7 @@ def test_ic_merge_publishes_intermediate_source_mask_for_group_use(monkeypatch):
 
 
 def test_ic_rank_panels_survive_real_result_merge_and_artifact_serialization():
-    from server.modules.single_factor_test.ic import _ICComputeResult, _merge_ic_result
+    from server.jobs.ic_analysis.execution import _ICComputeResult, _merge_ic_result
     from server.jobs.factor_analysis.evaluation import factor_series_from_session
 
     class _Factor:

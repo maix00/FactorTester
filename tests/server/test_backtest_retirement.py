@@ -147,3 +147,15 @@ def test_python_backtest_factor_series_reevaluator_is_retired() -> None:
 
     assert not hasattr(evaluation, "factor_series_for_run_spec")
     assert callable(evaluation.factor_series_from_session)
+
+
+def test_ic_worker_and_result_projection_have_no_old_blueprint_imports() -> None:
+    for name in ("ic", "ic_params", "ic_diagnostics", "ic_response", "ic_rolling",
+                 "ic_rolling_fast", "ic_rolling_params"):
+        assert find_spec(f"server.modules.single_factor_test.{name}") is None
+
+    from server.jobs.ic_analysis.execution import execute_ic_run_spec
+    from server.jobs.ic_analysis.response import build_ic_response
+
+    assert callable(execute_ic_run_spec)
+    assert callable(build_ic_response)

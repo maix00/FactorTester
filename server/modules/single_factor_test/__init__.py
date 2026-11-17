@@ -33,7 +33,6 @@ from . import (  # noqa: F401
     category_routes,
     configuration_snapshot_routes,
     direct_trial_routes,
-    ic,
     job_api,
     job_port_routes,
     research_jobs,

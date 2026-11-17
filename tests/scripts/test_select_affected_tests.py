@@ -147,7 +147,7 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
     assert selector.select({"tests/factors/test_factor_tester_batch_dispatch.py"}) == (
         "SCOPED", ["tests/factors/test_factor_evaluation_batch.py"],
     )
-    assert selector.select({"server/modules/single_factor_test/ic.py"}) == (
+    assert selector.select({"server/jobs/ic_analysis/execution.py"}) == (
         "SCOPED", [
             "tests/factors/test_factor_evaluation_session.py",
             "tests/factors/test_ic_batch_evaluation.py",
@@ -186,7 +186,7 @@ def test_alpha_batch_migration_and_retirement_select_only_direct_contracts():
             "tests/server/test_factor_series_nested_layers.py",
         ],
     )
-    assert selector.select({"server/modules/single_factor_test/ic_params.py"}) == (
+    assert selector.select({"server/jobs/ic_analysis/params.py"}) == (
         "SCOPED", [
             "tests/server/test_factor_evaluation_runtime.py",
             "tests/testers/settings/test_registry.py",

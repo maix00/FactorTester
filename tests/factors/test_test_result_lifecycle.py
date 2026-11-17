@@ -7,7 +7,7 @@ import weakref
 import numpy as np
 import pandas as pd
 
-from server.modules.single_factor_test.ic import _ICComputeResult, _build_ic_response
+from server.jobs.ic_analysis.execution import _ICComputeResult, _build_ic_response
 from tools.data.types import DataFreq
 from tools.factors.adapters.alpha.evaluation.run_result import FactorRunResult
 from tools.factors.tester_calc.single_factor_test import ic as ic_module
