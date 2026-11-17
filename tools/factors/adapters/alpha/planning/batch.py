@@ -5,6 +5,7 @@ import pandas as pd
 
 from tools.data.types import DataColumnRef
 from alpha.factor import (
+    ColumnRef,
     ConstExpr as AlphaConstExpr,
     ContinuousAdjustmentExpr,
     walk_expression,
@@ -12,7 +13,8 @@ from alpha.factor import (
 from alpha.factor.operators.term_structure import TermStructureExpr as AlphaTermStructureExpr
 from alpha.factor import FactorExpr
 from tools.factors.adapters.alpha.expression import EvaluateContext
-from tools.factors.adapters.alpha.refs import ColumnRef, ConstExpr
+from tools.factors.adapters.alpha.refs import ConstExpr
+from tools.factors.adapters.alpha.inputs.adjustment import matches_precomputed_adjustment
 from tools.factors.adapters.alpha.planning import (
     alpha_batch_plan_context,
     lower_alpha_host_expression, lower_alpha_host_expressions,
@@ -71,24 +73,6 @@ def alpha_plan_identity(expressions: list[FactorExpr]) -> tuple[tuple, ...]:
     return tuple(node._structural_key() for node in _walk(alpha_expressions))
 
 
-def _matches_precomputed_adjustment(
-    expression: ContinuousAdjustmentExpr,
-    ctx: EvaluateContext | None,
-) -> bool:
-    """Allow backtests to reuse a Bundle column only for identical semantics."""
-    if getattr(ctx, "execution_mode", "backtest") != "backtest":
-        return False
-    operator = expression.operator.manifest()
-    if operator.get("reuse_source_data") is not True:
-        return False
-    source = expression.bundle_adjusted_data
-    if not isinstance(source, ColumnRef) or not isinstance(source.column, DataColumnRef):
-        return False
-    from alpha.factor import bundle_adjustment_policy_matches
-
-    return bundle_adjustment_policy_matches(operator, source.column)
-
-
 def _input_binding_blockers(
     expression: FactorExpr, ctx: EvaluateContext | None,
 ) -> tuple[str, ...]:
@@ -102,7 +86,7 @@ def _input_binding_blockers(
 
     for node in walk_expression(expression, skip_children=stop_input_boundaries):
         if isinstance(node, ContinuousAdjustmentExpr):
-            if _matches_precomputed_adjustment(node, ctx):
+            if matches_precomputed_adjustment(node, ctx):
                 bundle_data = node.bundle_adjusted_data
                 if (
                     isinstance(bundle_data, ColumnRef)

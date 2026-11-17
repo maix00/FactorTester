@@ -8,7 +8,23 @@ from collections import defaultdict
 
 import pandas as pd
 
-from tools.data.types import DataColumn
+from tools.data.types import DataColumn, DataColumnRef
+
+
+def matches_precomputed_adjustment(expression, ctx) -> bool:
+    """Allow historical reuse only for a Bundle column with identical semantics."""
+    from alpha.factor import ColumnRef, bundle_adjustment_policy_matches
+
+    if getattr(ctx, "execution_mode", "backtest") != "backtest":
+        return False
+    operator = expression.operator.manifest()
+    source = expression.bundle_adjusted_data
+    return (
+        operator.get("reuse_source_data") is True
+        and isinstance(source, ColumnRef)
+        and isinstance(source.column, DataColumnRef)
+        and bundle_adjustment_policy_matches(operator, source.column)
+    )
 
 
 def prepare_roll_resolver(products, freq, timeline, *, receipts, frozen_sources=None):

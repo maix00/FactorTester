@@ -60,6 +60,7 @@ def lower_alpha_host_expressions(
     from tools.factors.adapters.alpha.scopes.lookback import (
         BarCountScope, SessionScope as HostSessionScope, TradingDayScope,
     )
+    from tools.factors.adapters.alpha.inputs.adjustment import matches_precomputed_adjustment
     from tools.factors.adapters.alpha.refs import ConstExpr
 
     memo: dict[int, AlphaFactorExpr | None] = {}
@@ -146,11 +147,7 @@ def lower_alpha_host_expressions(
             if ctx is None and not preserve_adjustments:
                 memo[identity] = node
                 return node
-            from tools.factors.adapters.alpha.planning.batch import (
-                _matches_precomputed_adjustment,
-            )
-
-            if not preserve_adjustments and _matches_precomputed_adjustment(node, ctx):
+            if not preserve_adjustments and matches_precomputed_adjustment(node, ctx):
                 result = lower(node.bundle_adjusted_data)
                 memo[identity] = result
                 return result

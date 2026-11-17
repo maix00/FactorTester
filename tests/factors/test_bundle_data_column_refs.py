@@ -124,7 +124,11 @@ def test_adjustment_operator_stays_nested_when_used_as_a_column_parameter():
         resolved.evaluate(SimpleNamespace(source=None))
 
 
-def test_rust_plan_resolves_exact_bundle_column_as_an_input_frame():
+@pytest.mark.parametrize("native_alpha", [False, True])
+def test_rust_plan_resolves_exact_bundle_column_as_an_input_frame(native_alpha):
+    from alpha.factor import ColumnRef as NativeColumnRef
+    from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan
+
     ref = _column_ref()
     values = np.arange(1.0, 9.0)
     calls = []
@@ -137,11 +141,12 @@ def test_rust_plan_resolves_exact_bundle_column_as_an_input_frame():
     ctx = EvaluateContext(
         products=("A",), freq=DataFreq.MIN1, source=Source(), cache={}, preloaded={},
     )
-    expression = ColumnRef(ref).rolling(3).semantics(min_periods=1).mean()
+    column = NativeColumnRef(ref) if native_alpha else ColumnRef(ref)
+    expression = column.rolling(3).semantics(min_periods=1).mean()
 
     assert unsupported_alpha_plan_nodes(expression) == ("source-bound Bundle DataColumnRef",)
     assert unsupported_alpha_plan_nodes(expression, ctx) == ()
-    result = expression.evaluate(ctx=ctx)
+    result, = evaluate_alpha_batch_plan([expression], ctx)
     assert calls == [(ref, ("A",))]
     np.testing.assert_allclose(
         result["A"].to_numpy(), pd.Series(values).rolling(3, min_periods=1).mean(),
