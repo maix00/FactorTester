@@ -1,7 +1,6 @@
 /* Workspace pages share one quiet canvas and hierarchy for primary actions. */
 .tr-workspace-surface.tr-function-page { background: color-mix(in srgb, var(--sidebar) 82%, var(--panel)); color: var(--text); }
-.tr-workspace-surface > .tr-function-header { min-height: 82px; padding-inline: max(32px, calc((100% - 1112px) / 2)); background: transparent; border-color: var(--line); }
-.tr-workspace-surface > .tr-function-header h1 { font-size: clamp(22px, 3vw, 30px); font-weight: 690; line-height: 1.16; letter-spacing: -.025em; }
+.tr-workspace-surface > .tr-function-header { padding-inline: max(32px, calc((100% - 1112px) / 2)); }
 .tr-workspace-surface > .tr-function-body { box-sizing: border-box; max-width: 1176px; margin-inline: auto; }
 .tr-workspace-surface .tr-admin-provider {
   border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text);
