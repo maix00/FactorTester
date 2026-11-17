@@ -351,11 +351,11 @@ def test_localcn_bound_provider_stages_real_official_settlement(tmp_path, monkey
     monkeypatch.setattr(nautilus_catalog, "import_module", lambda name: (
         SimpleNamespace(resolve=resolve) if name == "fixture.settlements" else pytest.fail(name)
     ))
-    monkeypatch.setattr(nautilus_catalog, "find_contract_product", lambda _: SimpleNamespace(get_parent_product=lambda: None))
+    monkeypatch.setattr(nautilus_catalog, "find_catalog_contract", lambda _: SimpleNamespace(get_parent_product=lambda: None))
     monkeypatch.setattr(nautilus_catalog, "_physical_lifecycle", lambda _: {})
     monkeypatch.setattr(nautilus_catalog, "instrument_fields", lambda _: {"multiplier": 10000, "price_increment": 0.005})
     monkeypatch.setattr(nautilus_catalog, "build_contract_spec", lambda *_args, **_kwargs: options["instrument_spec"])
-    monkeypatch.setattr(nautilus_catalog, "contract_data_path_for", lambda *_: minute_source)
+    monkeypatch.setattr(nautilus_catalog, "catalog_minute_contract_path", lambda *_: minute_source)
 
     catalog, = nautilus_catalog._stage_contract_catalogs(request, (uid,)).values()
     receipt = json.loads((Path(catalog["catalog_dir"]) / "factor_tester_catalog_receipt.json").read_text())

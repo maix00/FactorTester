@@ -33,11 +33,9 @@ from traderesearch_data.nautilus import (
 from server.services.nautilus_bridge.market_data import (
     FuturesContractSpec, MarketBar, daily_clock, minute_clock,
 )
-from server.modules.shared.price_services import (
-    contract_data_path_for, find_contract_product,
-)
 from server.services.nautilus_bridge.settlement_input import SettlementCatalogInput, settlement_digest_scope
 from server.services.nautilus_bridge.source_registry import from_server_sources
+from .contract_files import catalog_minute_contract_path, find_catalog_contract
 from .instrument_fields import instrument_fields
 from .treasury_sessions import final_treasury_session
 
@@ -1136,7 +1134,7 @@ def _stage_signal_execution_catalogs(request: CatalogLoadRequest) -> CatalogSet:
             for signal_ref, observation in observations:
                 if signal_ref.product_ref in term_refs:
                     continue
-                contract = find_contract_product(str(observation["contract_uid"]))
+                contract = find_catalog_contract(str(observation["contract_uid"]))
                 parent = contract.get_parent_product() if contract is not None else None
                 if parent is None:
                     raise ValueError(
@@ -1377,12 +1375,12 @@ def stage_contract_catalogs(request: CatalogLoadRequest) -> dict[str, dict[str, 
     if request.history_requirement is not None:
         starts = []
         for uid in contracts:
-            product = find_contract_product(uid)
+            product = find_catalog_contract(uid)
             if product is None:
                 raise ValueError(f"contract is not in the product catalog: {uid}")
             parent = product.get_parent_product()
             if request.frequency == "MIN1":
-                source_path = contract_data_path_for(uid, product)
+                source_path = catalog_minute_contract_path(uid)
                 starts.append(_signal_history_start(
                     str(source_path), start_ns=request.start_ns,
                     anchor_ns=request.performance_start_ns or request.start_ns,
@@ -1461,7 +1459,7 @@ def _stage_contract_catalogs(
     catalogs: dict[str, dict[str, str]] = {}
     with settlement_digest_scope(), reuse_latest_contract_fees(), _staged_catalogs() as created:
         for contract_uid in contracts:
-            product = find_contract_product(contract_uid)
+            product = find_catalog_contract(contract_uid)
             if product is None:
                 raise ValueError(f"contract is not in the product catalog: {contract_uid}")
             parent = product.get_parent_product()
@@ -1494,7 +1492,7 @@ def _stage_contract_catalogs(
             )
             if frequency == "MIN1":
                 receipt = stage_contract_minute_catalog(
-                    contract_data_path_for(contract_uid, product), target,
+                    catalog_minute_contract_path(contract_uid), target,
                     contract_uid=contract_uid, instrument_spec=spec,
                     start_ns=clipped_start, end_ns=clipped_end,
                     max_bars=budget, settlement_input=settlement_input,

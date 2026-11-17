@@ -1078,13 +1078,13 @@ def test_physical_staging_writes_each_frozen_contract(monkeypatch, tmp_path, sel
     )
     product = SimpleNamespace(get_parent_product=lambda: parent)
     monkeypatch.setattr("sources.LocalCNFutures.CNFutures.get_all_futures", lambda: [parent])
-    monkeypatch.setattr(nautilus_catalog, "find_contract_product", lambda uid: product)
+    monkeypatch.setattr(nautilus_catalog, "find_catalog_contract", lambda uid: product)
     monkeypatch.setattr(nautilus_catalog, "instrument_fields",
                         lambda product: {"multiplier": 10000, "price_increment": 0.005,
                                          "long_margin_ratio": 0.02, "short_margin_ratio": 0.02,
                                          "trading_spec_source": "test"})
-    monkeypatch.setattr(nautilus_catalog, "contract_data_path_for",
-                        lambda uid, product: "/data/T2403.parquet")
+    monkeypatch.setattr(nautilus_catalog, "catalog_minute_contract_path",
+                        lambda uid: "/data/T2403.parquet")
     monkeypatch.setattr(nautilus_catalog, "build_contract_spec",
                         lambda uid, **kwargs: SimpleNamespace(
                             activation_ns=1700611200000000000,
@@ -1157,10 +1157,10 @@ def test_source_staging_spends_one_frozen_budget_across_products(monkeypatch, tm
     parent = SimpleNamespace(get_contract_list=lambda start, end: [
         {'uid': uid, 'start_ts': 1700611200000, 'end_ts': 1708387200000} for uid in contracts])
     product = SimpleNamespace(get_parent_product=lambda: parent)
-    monkeypatch.setattr(nautilus_catalog, 'find_contract_product', lambda uid: product)
+    monkeypatch.setattr(nautilus_catalog, 'find_catalog_contract', lambda uid: product)
     monkeypatch.setattr(nautilus_catalog, 'instrument_fields', lambda product: {
         'multiplier': 10000, 'price_increment': .005})
-    monkeypatch.setattr(nautilus_catalog, 'contract_data_path_for', lambda *args: '/data/source.parquet')
+    monkeypatch.setattr(nautilus_catalog, 'catalog_minute_contract_path', lambda *args: '/data/source.parquet')
     monkeypatch.setattr(nautilus_catalog, 'build_contract_spec', lambda *args, **kwargs:
                         SimpleNamespace(activation_ns=1700611200000000000, expiration_ns=1708473600000000000))
     budgets = []
@@ -1204,13 +1204,13 @@ def test_physical_diagnostics_stage_multiple_contracts_without_the_legacy_runspe
         get_contract_list=lambda start, end: rows,
     ))
     calls = []
-    monkeypatch.setattr(nautilus_catalog, "find_contract_product", lambda uid: product)
+    monkeypatch.setattr(nautilus_catalog, "find_catalog_contract", lambda uid: product)
     monkeypatch.setattr(nautilus_catalog, "instrument_fields",
                         lambda product: {"multiplier": 10000, "price_increment": 0.005,
                                          "long_margin_ratio": 0.02, "short_margin_ratio": 0.02,
                                          "trading_spec_source": "test"})
-    monkeypatch.setattr(nautilus_catalog, "contract_data_path_for",
-                        lambda uid, product: f"/data/{uid.rsplit('|', 1)[-1]}.parquet")
+    monkeypatch.setattr(nautilus_catalog, "catalog_minute_contract_path",
+                        lambda uid: f"/data/{uid.rsplit('|', 1)[-1]}.parquet")
     monkeypatch.setattr(nautilus_catalog, "build_contract_spec",
                         lambda uid, **kwargs: SimpleNamespace(
                             activation_ns=1700611200000000000,
@@ -1276,7 +1276,7 @@ def test_physical_staging_dispatches_day1_reader(monkeypatch, tmp_path):
     )
     product = SimpleNamespace(get_parent_product=lambda: parent)
     captured = {}
-    monkeypatch.setattr(nautilus_catalog, "find_contract_product", lambda uid: product)
+    monkeypatch.setattr(nautilus_catalog, "find_catalog_contract", lambda uid: product)
     monkeypatch.setattr(nautilus_catalog, "instrument_fields",
                         lambda product: {"multiplier": 10000, "price_increment": 0.005,
                                          "long_margin_ratio": 0.02, "short_margin_ratio": 0.02,

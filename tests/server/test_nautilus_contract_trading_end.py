@@ -65,14 +65,14 @@ def test_local_source_clips_each_contract_at_its_own_final_session(tmp_path, mon
                 price_increment=Decimal("0.01") if product == "TL" else Decimal("0.005"),
                 price_precision=2 if product == "TL" else 3,
             )
-    monkeypatch.setattr(nautilus_catalog, "find_contract_product", lambda uid: SimpleNamespace(
+    monkeypatch.setattr(nautilus_catalog, "find_catalog_contract", lambda uid: SimpleNamespace(
         uid=uid, get_parent_product=lambda: None,
     ))
     monkeypatch.setattr(nautilus_catalog, "instrument_fields", lambda _: {
         "multiplier": 10000, "price_increment": 0.005,
     })
     monkeypatch.setattr(nautilus_catalog, "build_contract_spec", lambda uid, **_: specs[uid])
-    monkeypatch.setattr(nautilus_catalog, "contract_data_path_for", lambda uid, _product: tapes[uid])
+    monkeypatch.setattr(nautilus_catalog, "catalog_minute_contract_path", lambda uid: tapes[uid])
 
     day = date(2024, 3, 8)
     zone = ZoneInfo("Asia/Shanghai")
