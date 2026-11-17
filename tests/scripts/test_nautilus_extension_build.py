@@ -63,7 +63,10 @@ def test_builder_uses_vendor_toolchain_and_reused_dev_target():
     assert "if process.poll() is not None:" in builder
     assert "except PermissionError:" in builder
     assert "if not stop_process_group():" in builder
-    assert '"maturin", "develop", "--profile", "dev", "--locked", "--strip"' in builder
+    assert 'DEV_STRIP_FLAG="--strip"' in builder
+    assert '"maturin", "develop", "--profile", "dev", "--locked", strip_flag' in builder
+    assert '"profile": "dev", "opt_level": opt_level, "strip": strip_flag' in builder
+    assert '"RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "MACOSX_DEPLOYMENT_TARGET"' in builder
     assert 'getattr(native, "__file__", None)' in builder
     assert "_libnautilus" in builder
     assert "traderesearch_nautilus_runtime" in builder

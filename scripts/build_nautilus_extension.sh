@@ -9,6 +9,7 @@ ENV_NAME="${FT_ENV_NAME:-GTHT}"
 BUILD_JOBS="${CARGO_BUILD_JOBS:-1}"
 HOST_TARGET="${CARGO_TARGET_DIR:-${ROOT_DIR}/.artifacts/nautilus-build/host-target}"
 DEV_OPT_LEVEL="${CARGO_PROFILE_DEV_OPT_LEVEL:-1}"
+DEV_STRIP_FLAG="--strip"
 CACHE_LIMIT_GB="${NAUTILUS_HOST_CACHE_MAX_GB:-3}"
 CACHE_TOLERANCE_KB="${NAUTILUS_HOST_CACHE_TOLERANCE_KB:-64}"
 RSS_LIMIT_GB="${NAUTILUS_BUILD_RSS_MAX_GB:-3}"
@@ -65,7 +66,7 @@ import os
 from pathlib import Path
 import sys
 
-expected_version, expected_source, mode = sys.argv[1:]
+expected_version, expected_source, mode, opt_level, strip_flag = sys.argv[1:]
 try:
     import nautilus_trader
     native = importlib.import_module("nautilus_trader._libnautilus")
@@ -104,6 +105,12 @@ for folder in (repo_root / "native", repo_root / "traderesearch_data/rust", repo
         build_inputs.extend(Path(directory) / name for name in files
                             if Path(name).suffix in {".rs", ".toml", ".lock"})
 fingerprint = hashlib.sha256()
+fingerprint.update(json.dumps({
+    "profile": "dev", "opt_level": opt_level, "strip": strip_flag,
+    **{name: os.environ.get(name) for name in (
+        "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "MACOSX_DEPLOYMENT_TARGET",
+    )},
+}, sort_keys=True).encode())
 for path in sorted(set(build_inputs)):
     if path.is_file():
         stat = path.stat()
@@ -126,7 +133,7 @@ else:
         print("needs-build")
         raise SystemExit(0)
 print(f"ready: NautilusTrader {expected_version}: {native_path}")
-' "${EXPECTED_VERSION}" "${PYTHON_SOURCE}" "${1:-check}")"
+' "${EXPECTED_VERSION}" "${PYTHON_SOURCE}" "${1:-check}" "${DEV_OPT_LEVEL}" "${DEV_STRIP_FLAG}")"
   [[ "${state}" == ready:* ]]
 }
 
@@ -254,7 +261,7 @@ CARGO_PROFILE_DEV_OPT_LEVEL="${DEV_OPT_LEVEL}" \
 CARGO_TARGET_DIR="${HOST_TARGET}" \
   python3 - "${HOST_TARGET}" "$CACHE_STOP_LIMIT_KB" "$RSS_STOP_LIMIT_KB" \
     "$MONITOR_INTERVAL_MS" "${ENV_NAME}" "${COMPOSITION_ROOT}/Cargo.toml" \
-    "${MATURIN_SKIP_INSTALL}" <<'PY'
+    "${MATURIN_SKIP_INSTALL}" "${DEV_STRIP_FLAG}" <<'PY'
 import os
 import signal
 import subprocess
@@ -264,10 +271,10 @@ from pathlib import Path
 
 target = Path(sys.argv[1])
 target_stop_kb, rss_stop_kb, interval_ms = map(int, sys.argv[2:5])
-env_name, manifest, skip_install = sys.argv[5:]
+env_name, manifest, skip_install, strip_flag = sys.argv[5:]
 command = [
     "conda", "run", "--no-capture-output", "-n", env_name,
-    "maturin", "develop", "--profile", "dev", "--locked", "--strip", "--manifest-path", manifest,
+    "maturin", "develop", "--profile", "dev", "--locked", strip_flag, "--manifest-path", manifest,
 ]
 if skip_install == "1":
     command.append("--skip-install")
@@ -396,6 +403,7 @@ if stop_reason:
 raise SystemExit(return_code)
 PY
 
+enforce_host_cache_budget
 runtime_is_ready record || {
   echo "NautilusTrader build completed, but the pinned native extension did not load from the vendor source." >&2
   exit 1
