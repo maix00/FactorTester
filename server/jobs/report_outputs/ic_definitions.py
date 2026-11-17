@@ -10,7 +10,7 @@ IC_OUTPUT_DEFINITIONS = {
         "before_run": True, "after_run": False, "requires": [],
     },
     "ic_series": {
-        "label": "IC 序列", "formats": ["svg", "json"],
+        "label": "IC 序列", "label_en": "IC time series", "formats": ["svg", "json"],
         "presentation": "chart", "viewer": "line_chart",
         "artifacts": [
             "ic_series_report", "ic_series_data",
@@ -22,7 +22,7 @@ IC_OUTPUT_DEFINITIONS = {
         "before_run": True, "after_run": True, "requires": ["result"],
     },
     "ic_statistics": {
-        "label": "IC 统计表", "formats": ["csv", "json"],
+        "label": "IC 统计表", "label_en": "IC statistics", "formats": ["csv", "json"],
         "presentation": "table", "viewer": "data_table",
         "artifacts": [
             "ic_statistics_csv", "ic_statistics_data",
@@ -34,7 +34,7 @@ IC_OUTPUT_DEFINITIONS = {
         "before_run": True, "after_run": True, "requires": ["result"],
     },
     "ic_statistics_summary": {
-        "label": "IC 统计摘要表", "formats": ["csv", "json"],
+        "label": "IC 统计摘要表", "label_en": "IC summary statistics", "formats": ["csv", "json"],
         "presentation": "table", "viewer": "data_table",
         "artifacts": [
             "ic_statistics_summary_csv", "ic_statistics_summary_data",
@@ -46,7 +46,7 @@ IC_OUTPUT_DEFINITIONS = {
         "before_run": True, "after_run": True, "requires": ["result"],
     },
     "ic_rolling_stability": {
-        "label": "滚动 IC 稳定性表", "formats": ["csv", "json"],
+        "label": "滚动 IC 稳定性表", "label_en": "Rolling IC stability", "formats": ["csv", "json"],
         "presentation": "table", "viewer": "data_table",
         "artifacts": [
             "ic_rolling_stability_csv", "ic_rolling_stability_data",
@@ -58,7 +58,7 @@ IC_OUTPUT_DEFINITIONS = {
         "before_run": True, "after_run": True, "requires": ["result"],
     },
     "ic_period_diagnostics": {
-        "label": "IC 周期诊断表", "formats": ["csv", "json"],
+        "label": "IC 周期诊断表", "label_en": "IC period diagnostics", "formats": ["csv", "json"],
         "presentation": "table", "viewer": "data_table",
         "artifacts": [
             "ic_period_diagnostics_csv", "ic_period_diagnostics_data",
@@ -70,7 +70,7 @@ IC_OUTPUT_DEFINITIONS = {
         "before_run": True, "after_run": True, "requires": ["result"],
     },
     "ic_quantile_portfolio_statistics": {
-        "label": "IC 分组组合统计表", "formats": ["csv", "json"],
+        "label": "IC 分组组合统计表", "label_en": "IC quantile portfolio statistics", "formats": ["csv", "json"],
         "presentation": "table", "viewer": "data_table",
         "artifacts": [
             "ic_quantile_portfolio_statistics_csv", "ic_quantile_portfolio_statistics_data",
@@ -82,7 +82,7 @@ IC_OUTPUT_DEFINITIONS = {
         "before_run": True, "after_run": True, "requires": ["result"],
     },
     "ic_holding_half_life": {
-        "label": "真实持有期 IC 半衰期图", "formats": ["svg", "json"],
+        "label": "真实持有期 IC 半衰期图", "label_en": "IC half-life by holding period", "formats": ["svg", "json"],
         "presentation": "chart", "viewer": "line_chart",
         "artifacts": [
             "ic_holding_half_life_report", "ic_holding_half_life_data",
@@ -94,7 +94,7 @@ IC_OUTPUT_DEFINITIONS = {
         "before_run": True, "after_run": True, "requires": ["result"],
     },
     "ic_resample_stability": {
-        "label": "IC 重采样稳定性表", "formats": ["csv", "json"],
+        "label": "IC 重采样稳定性表", "label_en": "IC resampling stability", "formats": ["csv", "json"],
         "presentation": "table", "viewer": "data_table",
         "artifacts": [
             "ic_resample_stability_csv", "ic_resample_stability_data",
@@ -106,7 +106,7 @@ IC_OUTPUT_DEFINITIONS = {
         "before_run": True, "after_run": True, "requires": ["result"],
     },
     "ic_autocorrelation": {
-        "label": "IC 自相关表", "formats": ["csv", "json"],
+        "label": "IC 自相关表", "label_en": "IC autocorrelation", "formats": ["csv", "json"],
         "presentation": "table", "viewer": "data_table",
         "artifacts": [
             "ic_autocorrelation_csv", "ic_autocorrelation_data",
