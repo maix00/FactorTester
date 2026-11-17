@@ -71,7 +71,10 @@ def main():
     from server.jobs.storage.couchdb_reports import CouchDBObjectStore
     store=CouchDBObjectStore(args.couch_url,os.environ['FACTORTESTER_COUCHDB_DB'],username=credentials['username'],password=credentials['password'])
     import base64
-    req=urllib.request.Request(args.couch_url+'/'+store.database,data=b'',method='PUT',headers={'Authorization':'Basic '+base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()})
+    token = base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()
+    couch_headers = {"Authorization": "Basic " + token}
+    database_url = f"{args.couch_url.rstrip('/')}/{store.database}"
+    req = urllib.request.Request(database_url, data=b"", method="PUT", headers=couch_headers)
     with urllib.request.urlopen(req):pass
     manager=args.manager_id;node={"node-a":"node-b","node-b":"node-c"}[args.node_client]
     os.environ['FACTORTESTER_JOB_DB']=str(args.root/'manager-jobs.sqlite')
@@ -266,7 +269,9 @@ def main():
         record=repo.create(JobRecord(job_id=job_id,run_id='run-'+job_id,owner='alice',workspace_id='fixture',kind='backtest',status=JobStatus.SUBMITTED,
             deployment_id=route['route_id'],service_port=8000,runner_path='server.services.nautilus_bridge.job_executor:execute_nautilus_job',
             source_revision='candidate-v1',job_spec=spec,run_spec_hash=canonical_hash(run_spec),retention_mode='full'))
-    env={k:v for k,v in os.environ.items() if not k.startswith(('FACTORTESTER_','TRADERESEARCH_','GTHT_JOB_','TR_'))}
+    from tests.benchmarks.native_t_tl_job import isolated_worker_environment
+
+    env = isolated_worker_environment()
     env.update(TR_MANAGER_ENDPOINT=endpoint,TR_EXECUTION_NODE_ID=node,TR_OIDC_ISSUER=issuer,TR_OIDC_CLIENT_ID=args.node_client,
         TR_OIDC_CLIENT_SECRET_FILE=str(args.oidc_fixture_dir/(args.node_client+'.secret')),
         TR_NODE_DESCRIPTOR_FILE=str(descriptor_path),TR_NODE_STATE_DIR=str(args.root/'node-private'),
@@ -306,18 +311,23 @@ def main():
             assert len(result['strategy_publications'])==len(families)
             assert result['orders']>0 and current.report_ref
             report=store.get_report(current.report_ref)
-            for name,stored in report['attachments'].items():
-                import hashlib
-                data=store.get_attachment(current.report_ref,stored)
-                assert hashlib.sha256(data).hexdigest()==stored.split('.')[0]
-            import csv,io,hashlib
-            fills=list(csv.DictReader(io.StringIO(store.get_attachment(current.report_ref,report['attachments']['fills.csv']).decode())))
-            fields=['instrument_id','order_side','last_qty','last_px','commission','ts_event']
-            normalized=[[row.get(key) for key in fields] for row in fills]
-            if not fills or not all(any(value is not None for value in row) for row in normalized):
-                raise AssertionError('fill comparison has no real execution fields')
-            fill_digest=canonical_hash(normalized)
-            receipt={'run_spec_hash':record.run_spec_hash,'fills_sha256':fill_digest,'fill_columns':list(fills[0]),'job_id' :job_id,'manager_id':manager,'node_id':node,'status':current.status.value,
+            from tests.benchmarks.native_report_verification import verify_report_attachments
+
+            report_url = database_url + "/" + urllib.parse.quote(current.report_ref, safe=":")
+            def open_attachment(stored):
+                request = urllib.request.Request(
+                    report_url + "/" + urllib.parse.quote(stored, safe=""), headers=couch_headers,
+                )
+                return urllib.request.urlopen(request, timeout=10)
+
+            verification = verify_report_attachments(
+                report["attachments"], result, open_attachment, compare_fills=True,
+                receipt_sha256=repo.load_artifact(
+                    job_id=job_id, name="nautilus_receipt.json", owner="alice",
+                )["content_hash"],
+            )
+            fill_digest = verification.fills_sha256
+            receipt={'run_spec_hash':record.run_spec_hash,'fills_sha256':fill_digest,'fill_columns':verification.fill_columns,'job_id' :job_id,'manager_id':manager,'node_id':node,'status':current.status.value,
                 'seconds':time.perf_counter()-started,'authoring_freeze_seconds':authoring_seconds,'acceptance_total_seconds':time.perf_counter()-acceptance_started,'sampled_worker_peak_rss_bytes':max(rss),
                 'manager_job_db':str(repo.db_path),'node_has_manager_job_db':False,
                 'saved_plan_roundtrip':args.saved_plan,'stale_binding_rejected':args.saved_plan,'saved_configuration_runspec_compiler':args.saved_plan,'automatic_matching':args.automatic,'cross_manager_job_reads':args.federated,'cross_manager_discovery_preview_submit':args.federated,'origin_manager':origin if args.federated else manager,'real_broker':True,'real_native_strategy':True,'authenticated_http':True,'authentication':'real Keycloak service account and introspection',

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import asdict
 
 from sources.registry import installed_bundles
@@ -13,6 +14,18 @@ T_TL_SIGNAL_PATHS = tuple(
     f"Product/Futures/ContinuousSeries/_products/{symbol}.CFE::primary_causal_back_adjusted"
     for symbol in ("T", "TL")
 )
+
+
+def isolated_worker_environment() -> dict[str, str]:
+    from server.services.nautilus_bridge.catalog_plan import configured_catalog_bar_budget
+
+    environment = {
+        name: value for name, value in os.environ.items()
+        if not name.startswith(("FACTORTESTER_", "TRADERESEARCH_", "GTHT_JOB_", "TR_"))
+    }
+    # The live worker ceiling also applies to an already frozen plan.
+    environment["TR_MAX_INPUT_BARS"] = str(configured_catalog_bar_budget())
+    return environment
 
 
 def source_binding(deployment: str, *, start_ns: int, end_ns: int) -> tuple[dict, dict]:

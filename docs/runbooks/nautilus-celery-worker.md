@@ -90,6 +90,10 @@ Job DB/reports/receipt, and verifies the terminal Job plus report attachment
 hashes. RabbitMQ/CouchDB lifetime remains the caller's responsibility. It uses
 normal broker delivery and the real default executor, not eager Celery or mocks.
 
+For a long window, set `TR_MAX_INPUT_BARS` to the intended combined signal
+and execution Bar ceiling when launching the verifier. It forwards that ceiling
+to the isolated worker. The default is 1,000,000 Bars.
+
 For the Linux memory acceptance, run the same command in the isolated worker
 container with a fresh cgroup v2 hard memory limit and add
 `--cgroup-memory-mib 2048 --timeout-seconds 300`. Use a 2 GiB hard limit

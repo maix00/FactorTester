@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import base64
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -209,8 +208,11 @@ def main():
     deployment='acceptance-'+uuid.uuid4().hex[:12];database=deployment.replace('-','_')
     job_spec, plan, frozen, ids = build_strategy_job(args, deployment)
     request('PUT','/'+database)
-    env={k:v for k,v in os.environ.items() if not k.startswith(('FACTORTESTER_','TRADERESEARCH_','GTHT_JOB_','TR_'))}
-    env.update(FACTORTESTER_BROKER_URL=args.broker,FACTORTESTER_JOB_QUEUE='tr.acceptance',
+    from tests.benchmarks.native_t_tl_job import isolated_worker_environment
+
+    env = isolated_worker_environment()
+    queue = f'tr.{deployment}'
+    env.update(FACTORTESTER_BROKER_URL=args.broker,FACTORTESTER_JOB_QUEUE=queue,
         FACTORTESTER_DEPLOYMENT_ID=deployment,FACTORTESTER_SERVICE_PORT='8000',
         FACTORTESTER_JOB_DB=str((args.root/'jobs.sqlite').resolve()),
         GTHT_JOB_ARTIFACT_ROOT=str((args.root/'artifacts').resolve()),
@@ -234,7 +236,7 @@ def main():
         job_spec=job_spec,job_spec_hash=canonical_hash(job_spec),run_spec_hash=hash_run_spec(run_spec),
         execution_plan=plan,execution_plan_hash=canonical_hash(plan))
     record=repo.create(record);repo.transition(job_id,JobStatus.PLANNING);repo.transition(job_id,JobStatus.QUEUED)
-    app=create_app(broker_url=args.broker,queue='tr.acceptance',target_deployment=deployment,target_port=8000)
+    app=create_app(broker_url=args.broker,queue=queue,target_deployment=deployment,target_port=8000)
     started=time.perf_counter();sampled_rss=[]
     pool = "prefork" if budget is not None else "solo"
     verified_children = set()
@@ -314,7 +316,7 @@ def main():
                 return open_response("GET", report_path + "/" + urllib.parse.quote(stored, safe=""))
 
             warmup = result.get("warmup") or {}
-            closed_positions = verify_report_attachments(
+            verification = verify_report_attachments(
                 report["attachments"], result, open_attachment,
                 minimum_fill_ns=(
                     warmup["trading_start_ns"] if warmup.get("performance_eligible") else None
@@ -330,7 +332,7 @@ def main():
             receipt={'data_start_utc':data_window['start'],'data_end_utc':data_window['end'],
                 'input_kind':'local_t_tl_bundle','signal_ref':frozen['ref'],'signal_alias':frozen['alias'],'complex_match':args.complex_match,'family_mode':args.family_mode,'job_id':job_id,'task_id':task.id,'status':current.status.value,'seconds':time.perf_counter()-started,
                 'sampled_worker_rss_max_bytes':max(sampled_rss,default=0),'worker_pid':worker.pid,'worker_pool':pool,'terminal_worker_pid':current.worker_pid,'result':result,
-                'closed_positions':closed_positions,'cgroup_memory':cgroup_memory,'couchdb_database':database,'verified_attachments':sorted(report['attachments']),
+                'closed_positions':verification.closed_positions,'cgroup_memory':cgroup_memory,'couchdb_database':database,'verified_attachments':sorted(report['attachments']),
                 'limits':'local isolated execution of frozen plan; authoring/planning HTTP and production deployment not covered'}
             (args.root/'receipt.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt))
         finally:

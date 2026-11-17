@@ -5,7 +5,11 @@ import io
 import pandas as pd
 import pytest
 
-from tests.benchmarks.native_report_verification import verify_report_attachments
+from server.jobs.assurance import canonical_hash
+from tests.benchmarks.native_report_verification import (
+    FILL_IDENTITY_FIELDS,
+    verify_report_attachments,
+)
 
 
 class _BoundedResponse(io.BytesIO):
@@ -21,10 +25,16 @@ class _BoundedResponse(io.BytesIO):
 @pytest.mark.parametrize("fault", [None, "hash", "signal_in_fill"])
 def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
     instrument = "SIG.CFFEX" if fault == "signal_in_fill" else "T2403.CFFEX"
+    fills_csv = "\n".join((
+        ",".join(FILL_IDENTITY_FIELDS),
+        f"{instrument},BUY,1,100,0,2026-01-05T01:00:00Z",
+        f"{instrument},SELL,1,101,0,2026-01-05T01:00:00Z",
+        "",
+    ))
     payloads = {
         "tearsheet.html": b"html" * 100_000,
         "orders.csv": b"order_id\n1\n",
-        "fills.csv.gz": gzip.compress(f"instrument_id,ts_event\n{instrument},2026-01-05T01:00:00Z\n".encode()),
+        "fills.csv.gz": gzip.compress(fills_csv.encode()),
         "positions.csv.gz": gzip.compress(b"ts_closed\n2026-01-05T01:00:00Z\n"),
         "account.csv": b"account\nCFFEX\n",
         "nautilus_receipt.json": b"{}",
@@ -56,5 +66,13 @@ def test_receipt_and_gzip_ledgers_are_streamed_once(fault):
         with pytest.raises(AssertionError, match=expected):
             verify_report_attachments(attachments, result, open_attachment, **kwargs)
     else:
-        assert verify_report_attachments(attachments, result, open_attachment, **kwargs) == 1
+        verified = verify_report_attachments(
+            attachments, result, open_attachment, compare_fills=True, **kwargs,
+        )
+        assert verified.closed_positions == 1
+        assert verified.fill_columns == FILL_IDENTITY_FIELDS
+        assert verified.fills_sha256 == canonical_hash([
+            [instrument, "BUY", "1", "100", "0", "2026-01-05T01:00:00Z"],
+            [instrument, "SELL", "1", "101", "0", "2026-01-05T01:00:00Z"],
+        ])
         assert seen == set(attachments.values())

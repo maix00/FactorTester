@@ -201,6 +201,26 @@ def test_worker_verifier_requires_a_ready_data_io_socket(tmp_path):
         checked_data_io_socket(wrong)
 
 
+def test_isolated_worker_receives_the_configured_catalog_budget(monkeypatch):
+    from subprocess import check_output
+    from sys import executable
+
+    from tests.benchmarks.native_t_tl_job import isolated_worker_environment
+
+    monkeypatch.setenv("TR_MAX_INPUT_BARS", "02000000")
+    monkeypatch.setenv("TR_DATA_IO_SOCKET_PATH", "/production/data.sock")
+    monkeypatch.setenv("FACTORTESTER_JOB_QUEUE", "production")
+    environment = isolated_worker_environment()
+    assert "TR_DATA_IO_SOCKET_PATH" not in environment
+    assert "FACTORTESTER_JOB_QUEUE" not in environment
+    output = check_output([
+        executable, "-c",
+        "from server.services.nautilus_bridge.catalog_plan import configured_catalog_bar_budget; "
+        "print(configured_catalog_bar_budget())",
+    ], env=environment, text=True)
+    assert output.strip() == "2000000"
+
+
 def test_t_tl_window_freezes_the_bundle_and_requests_both_catalog_roles(monkeypatch):
     from tests.benchmarks.native_t_tl_job import T_TL_SIGNAL_PATHS
 
