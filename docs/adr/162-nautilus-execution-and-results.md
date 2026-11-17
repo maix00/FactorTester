@@ -880,6 +880,8 @@ IC、前向收益、因子类型和分位数组合分析已迁入 `tools/analyti
 冻结因子的会话、预热和数据覆盖检查由 `server/jobs/factor_inputs` 管理，窗口规则由
 `server/jobs/planning/run_window.py` 提供。共享 Blueprint 已移除页内提交、排序、
 删除和 `/get_products`；产品树经 Manager 分页读取，历史快照继续按原身份读取。
+正式 HTTP 接口归入 `server/modules/research`。工作区与配置模板、运行输入和
+Job 生成物能力各由相应路由模块提供，现有 HTTP 路径和请求方法沿用。
 
 ### 2026-11-13：全历史 T/TL 策略矩阵复验
 

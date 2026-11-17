@@ -31,4 +31,5 @@ from . import (  # noqa: F401
     research_jobs,
     run_input_routes,
     supplemental_routes,
+    workspace_routes,
 )

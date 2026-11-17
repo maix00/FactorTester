@@ -19,6 +19,7 @@ from server.jobs.input_artifacts import FACTOR_SOURCE_PREFIX, artifact_role
 from server.jobs.ports import detect_port
 from server.jobs.report_outputs import (
     artifact_description,
+    output_capabilities,
     output_declarations,
     output_requests_for_artifacts,
 )
@@ -35,6 +36,16 @@ from server.modules.research.job_api.support import (
     require_job_detail,
 )
 from server.services.session_runtime import require_user
+
+
+@research_bp.get("/api/jobs/artifact-capabilities")
+def get_job_artifact_capabilities():
+    """Declare outputs that can be requested before or after a Job."""
+    return jsonify({
+        "success": True,
+        "schema_version": 1,
+        "outputs": output_capabilities(),
+    })
 
 
 def _statuses() -> set[JobStatus] | None:
