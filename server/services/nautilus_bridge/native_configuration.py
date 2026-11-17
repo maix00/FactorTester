@@ -382,15 +382,6 @@ def native_configuration_schema() -> dict[str, object]:
         "native_parameters": native_parameters,
         "parameter_coverage": parameter_coverage,
         "execution_policy_coverage": execution_policy_coverage,
-        "legacy_authoring_keys_hidden": [
-            "fee_mode", "transaction_fee_source", "fixed_fee_rate", "fee_per_contract",
-            "fee_currency", "fee_schedule_ref", "fee_custom_product_fields",
-            "slippage_mode", "slippage_bps", "matching_model", "liquidity_mode",
-            "participation_rate", "volume_execution_price_basis", "nt_capacity_policy",
-            "nt_matching_policy", "nt_price_protection_points", "nautilus_venue",
-            "margin_mode", "fixed_margin_ratio", "margin_call_mode",
-            "liquidation_target_buffer", "target_margin_utilization", "max_margin_utilization",
-        ],
         "venue_fields": venue_fields,
         "defaults": default_native_venue_config(),
         "sections": [
