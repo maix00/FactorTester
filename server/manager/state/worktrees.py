@@ -164,9 +164,9 @@ class WorktreeStateMixin:
             item.port == self.fixed_port for item in result
         ):
             result.append(Worktree(
-                path=getattr(self, "fixed_source", self.repo),
+                path=self.fixed_source,
                 branch=self.fixed_branch or self.server_role,
-                head=self._revision_for_path()[:8],
+                head=self._revision_for_path(self.fixed_source)[:8],
                 label=self.fixed_branch or self.server_role,
                 port=self.fixed_port,
             ))

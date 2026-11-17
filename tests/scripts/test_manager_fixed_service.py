@@ -50,5 +50,21 @@ def test_manager_can_run_fixed_port_from_separate_source(tmp_path, monkeypatch) 
     )
     monkeypatch.setattr(state, "_worktree_entries", lambda: [])
     monkeypatch.setattr(state, "_port_is_in_use", lambda port: port == 8000)
+    monkeypatch.setattr(
+        state, "_revision_for_path",
+        lambda path=None: "a" * 40 if path == old_source else "b" * 40,
+    )
     fixed = {item.port: item for item in state.worktrees()}[8000]
     assert fixed.path == old_source
+    assert fixed.head == "aaaaaaaa"
+    monkeypatch.setattr(state, "worktrees", lambda: pytest.fail("fixed service must skip Git worktree discovery"))
+    route, = state.local_service_routes()
+    assert (route.port, route.branch, route.revision, route.online) == (8000, "main", "a" * 40, True)
+    assert state.service_ports() == [8000]
+    assert state.preferred_service_port() == 8000
+
+    monkeypatch.setattr(state, "_port_is_in_use", lambda _port: False)
+    assert state.local_service_routes(include_offline=False) == []
+    assert state.local_service_routes()[0].online is False
+    assert state.service_ports() == []
+    assert state.preferred_service_port() is None
