@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from concurrent.futures import CancelledError
 import json
+import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -22,6 +23,8 @@ from .budgets import MAX_PRECOMPUTED_FACTOR_BYTES, catalog_query_memory_budget
 from .input_identity import market_input_digest
 from . import family_policy
 from . import factor_planning
+
+_LOG = logging.getLogger(__name__)
 
 _SCHEDULED_FACTOR_ROLES = frozenset({"signal", "ranking", "screen", "sizing"})
 
@@ -410,6 +413,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
         check_cancelled()
     precomputed_series = precomputed.series
 
+    _LOG.info("Native factor preparation finished (mode=%s, rows=%d)", factor_mode, precomputed.rows)
     engine=build_engine()
     rule_scratch = None
     try:
@@ -464,6 +468,8 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
             raise
         except Exception:
             runtime.raise_if_failed();raise
+        _LOG.info("Native trading replay finished (bars=%d, batches=%d, peak_rss_bytes=%d)",
+                  replay["bars"], replay["batch_count"], replay["process_peak_rss_bytes"])
         runtime.ensure_success()
         if check_cancelled is not None:
             check_cancelled()
@@ -477,6 +483,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
                     str(row[3].id): row for row in replay_rows
                     if str(row[3].id) in execution_ids and row[2].get("contract_uid")
                 }
+            _LOG.info("Exporting native replay reports")
             reports = export_backtest_reports(
                 engine, Path(output_dir),
                 performance_window=warmup,
@@ -485,6 +492,7 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
                 output_requests=report_outputs, market_catalogs=market_catalogs.values(),
                 market_inputs_sha256=market_inputs_sha256,
             )
+            _LOG.info("Native replay reports exported")
         public_strategy_slots = {
             identity: {
                 role: slot for role, slot in outputs.items()
