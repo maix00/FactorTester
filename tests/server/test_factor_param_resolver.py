@@ -260,3 +260,25 @@ def test_inline_transient_factor_resolves_from_embedded_source(monkeypatch) -> N
 
     resolved_expression = getattr(resolved, "_source_expr", None) or resolved.expr
     assert resolved_expression.semantic_fingerprint() == frozen["identity"]["self_formula_fingerprint"]
+
+
+def test_implicit_alpha_search_predicate_resolves_a_frozen_factor_param():
+    from alpha.factor import CANDIDATE, CURRENT
+    from tools.factors.adapters.alpha.columns import CLOSE_RAW
+    from tools.factors.adapters.alpha.refs import ParamRef
+    from tools.factors.authoring import scope_bars
+    from tools.factors.factor_param_resolution import factor_param_resolver_scope
+    from tools.parameters import FactorParam
+
+    parameter = FactorParam("Threshold", 0)
+    source = _source(3)
+    frozen = {**_frozen_probe(source), "source_kind": "transient", "source_code": source}
+
+    implicit = CLOSE_RAW.bar_distance(CURRENT - CANDIDATE > parameter, scope=scope_bars(3))
+    explicit = CLOSE_RAW.bar_distance(CURRENT - CANDIDATE > ParamRef(parameter), scope=scope_bars(3))
+    values = {"Threshold": frozen}
+    with factor_param_resolver_scope(lambda value: factor_param_resolver._resolve_frozen_factor(value)):
+        implicit_bound = implicit.resolve(param_values=values)
+        explicit_bound = explicit.resolve(param_values=values)
+
+    assert implicit_bound.semantic_fingerprint() == explicit_bound.semantic_fingerprint()

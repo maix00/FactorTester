@@ -341,6 +341,13 @@ class FactorParam(TypeParam):
         self._typ = (FactorExpr, DataColumnParam, str, dict, type(None))
         Parameter.__init__(self, alias=alias, value_space=space, default_value=default_value, *args, **kwargs)
 
+    def resolve_factor_expression(self, values, **context):
+        """Bind an implicitly wrapped FactorParam through the TradeResearch resolver."""
+        from tools.factors.adapters.alpha.refs import ParamRef
+
+        return ParamRef(self).resolve(param_values=values, **context)
+
+
 
 @factor_workspace
 class FinRangeParam(Parameter):
