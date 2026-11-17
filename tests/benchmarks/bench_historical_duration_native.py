@@ -16,7 +16,7 @@ from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
-from server.modules.shared.factor_param_resolver import _resolve_frozen_factor
+from server.services.factor_inputs.resolver import _resolve_frozen_factor
 from server.services.nautilus_bridge.catalog_staging import _ns, build_run_spec_session_calendar
 from server.services.nautilus_bridge.replay.factor_planning import (
     _required_adjustment_data_columns,

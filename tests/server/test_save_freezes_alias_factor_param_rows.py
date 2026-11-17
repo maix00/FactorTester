@@ -51,7 +51,7 @@ def _patch(monkeypatch, item):
         fls, "normalize_factor_param_row",
         lambda family, params: dict(params), raising=True,
     )
-    import server.modules.shared.factor_param_resolver as resolver
+    import server.services.factor_inputs.resolver as resolver
     monkeypatch.setattr(
         resolver, "_find_visible_factor",
         lambda alias, username=None: item, raising=True,
@@ -92,7 +92,7 @@ def test_constant_and_column_values_are_left_alone(monkeypatch):
 
 def test_unresolvable_alias_raises_instead_of_silently_storing_alias(monkeypatch):
     """解析不到必须报错，不能静默按别名落库。"""
-    import server.modules.shared.factor_param_resolver as resolver
+    import server.services.factor_inputs.resolver as resolver
 
     def _boom(alias, username=None):
         raise ValueError(f"因子库中找不到且无法唯一解析因子: {alias}")

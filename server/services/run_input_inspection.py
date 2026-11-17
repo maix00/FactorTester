@@ -60,7 +60,7 @@ def instantiate_factor_metadata(
         or getattr(family, 'owner_ref', '')
         or '',
     ).strip().removeprefix('principal:')
-    from server.modules.shared.factor_param_resolver import resolve_factor_param_value
+    from server.services.factor_inputs.resolver import resolve_factor_param_value
     from tools.factors.factor_param_resolution import factor_param_resolver_scope
     with factor_param_resolver_scope(lambda value: resolve_factor_param_value(
         value, username=principal or None, frozen_by_ref=frozen_by_ref,

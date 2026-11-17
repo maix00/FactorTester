@@ -62,7 +62,7 @@ def assert_run_spec_factor_revisions_resolvable(
         raise ValueError("RunSpec factors must be canonically deduplicated")
     _assert_role_factor_refs_frozen(configuration, factors)
     from server.services.factor_registry import run_factor_source_policy_scope
-    from server.modules.shared.factor_param_resolver import (
+    from server.services.factor_inputs.resolver import (
         resolve_factor_param_value,
     )
     from tools.factors.factor_param_resolution import factor_param_resolver_scope
@@ -190,7 +190,7 @@ def _assert_dependency_factor_current(
             f"alias={frozen['alias']!r}"
         )
 
-    from server.modules.shared.factor_param_resolver import (
+    from server.services.factor_inputs.resolver import (
         resolve_factor_param_value,
     )
     from tools.factors.factor_param_resolution import factor_param_resolver_scope
@@ -263,7 +263,7 @@ def _load_revision_definition(
     # 没有解析器作用域时 get_factor_family_instance 拿不到 username，会退化成「公共注册表里没有 +
     # 无活动会话」，把本来能冻结的自定义家族判成无法冻结。这里把 owner 绑进作用域，
     # 与登记路径（factor_library_service._configuration_factor_resolver）同一套语义。
-    from server.modules.shared.factor_param_resolver import resolve_factor_param_value
+    from server.services.factor_inputs.resolver import resolve_factor_param_value
     from tools.factors.factor_param_resolution import factor_param_resolver_scope
 
     with factor_param_resolver_scope(

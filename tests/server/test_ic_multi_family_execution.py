@@ -72,7 +72,7 @@ def test_ic_run_spec_resolves_factors_across_families(monkeypatch) -> None:
     )
     monkeypatch.setattr(ic, "user_obj_for_name", lambda _owner: object())
     monkeypatch.setattr(
-        "server.modules.shared.factor_param_resolver.resolve_factor_param_value",
+        "server.services.factor_inputs.resolver.resolve_factor_param_value",
         lambda record, **kwargs: (
             resolved_owners.append(kwargs["username"])
             or factors[record["alias"]]
@@ -146,7 +146,7 @@ def test_ic_run_spec_resolves_nested_factor_from_frozen_dependency(
         return resolved
 
     monkeypatch.setattr(
-        "server.modules.shared.factor_param_resolver.resolve_factor_param_value",
+        "server.services.factor_inputs.resolver.resolve_factor_param_value",
         resolve,
     )
     monkeypatch.setattr(ic, "require_factor_data_coverage", lambda *_args, **_kwargs: None)

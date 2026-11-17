@@ -1,7 +1,7 @@
 import pytest
 
 from server.jobs.factor_analysis.evaluation import FactorEvaluation
-from server.modules.shared import factor_param_resolver
+from server.services.factor_inputs import resolver as factor_param_resolver
 from tools.factors.formula_identity import freeze_factor_identity
 
 

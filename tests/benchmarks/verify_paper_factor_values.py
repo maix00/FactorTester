@@ -92,7 +92,7 @@ def main():
     from alpha import FactorPlanState
     from alpha.algo import _algo
     from alpha.factor import WarmupTimeline,warmup_requirements,required_history_start
-    from server.modules.shared.factor_param_resolver import _resolve_frozen_factor
+    from server.services.factor_inputs.resolver import _resolve_frozen_factor
     from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
     from server.services.nautilus_bridge.session_calendar import TradingCalendarWindow,TradingSession
     from tools.data.types import DataFreq

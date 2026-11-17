@@ -51,7 +51,7 @@ class RunFactorResolver:
             )
             if external is not None:
                 return external
-            from server.modules.shared.factor_param_resolver import (
+            from server.services.factor_inputs.resolver import (
                 resolve_factor_param_value,
             )
 

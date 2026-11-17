@@ -616,7 +616,7 @@ class TestApiSimulation:
         assert run.selection.selected_paths == ["Product/Futures/CNFutures/日夜盘/日盘"]
 
     def test_run_resolves_target_from_frozen_job_and_calculates_references(self, monkeypatch):
-        from server.modules.shared import factor_param_resolver
+        from server.services.factor_inputs import resolver as factor_param_resolver
         from tools.factors.formula_identity import freeze_factor_identity
 
         frozen = freeze_factor_identity(

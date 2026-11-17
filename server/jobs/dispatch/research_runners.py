@@ -11,7 +11,7 @@ from tools.factors.formula_identity import require_frozen_factor
 
 @contextmanager
 def _factor_runtime_scope(payload: dict[str, Any]):
-    from server.modules.shared.factor_param_resolver import (
+    from server.services.factor_inputs.resolver import (
         frozen_factor_param_scope,
     )
     from server.services.factor_registry import (

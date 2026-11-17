@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from server.modules.shared import factor_param_resolver as resolver
+from server.services.factor_inputs import resolver
 
 
 def _counting(monkeypatch):
     calls = {"overview": 0}
 
-    def fake_overview(username, include_subordinates=False):
+    def fake_overview(username, include_subordinates=False, *, authorized_owners=None):
         calls["overview"] += 1
         return {"factors": [], "families": []}
 
@@ -37,7 +37,8 @@ def test_normal_lookup_builds_the_overview_once(monkeypatch):
 
 
 def test_flag_is_cleared_even_when_the_build_raises(monkeypatch):
-    def boom(username, include_subordinates=False):
+    def boom(username, include_subordinates=False, *, authorized_owners=None):
+        assert resolver._overview_build.active
         raise RuntimeError("overview failed")
 
     monkeypatch.setattr(resolver, "build_factor_library_overview", boom)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from flask import Flask
 
-from server.modules.shared import factor_param_resolver as resolver
+from server.services.factor_inputs import resolver
 
 
 class _CountingOverview:

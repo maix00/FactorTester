@@ -880,7 +880,7 @@ def resolve_server_factor(request: dict[str, Any]) -> dict[str, Any]:
     # dependency scope. Legacy FactorParam aliases still need the same visible
     # library resolver; otherwise FactorFamily.get_factor() reaches the engine
     # seam without an adapter and aborts the whole release migration.
-    from server.modules.shared.factor_param_resolver import (
+    from server.services.factor_inputs.resolver import (
         resolve_factor_param_value,
     )
     from tools.factors.factor_param_resolution import factor_param_resolver_scope

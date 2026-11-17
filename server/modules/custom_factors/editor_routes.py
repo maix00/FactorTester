@@ -18,7 +18,7 @@ from server.modules.shared.factor_param_utils import (
     normalize_factor_param_row,
     unique_frozen_factor_records,
 )
-from server.modules.shared.factor_param_resolver import resolve_factor_param_value
+from server.services.factor_inputs.resolver import resolve_factor_param_value
 from server.modules.shared.param_meta import serialize_param_meta
 from server.services.factor_registry import (
     get_factor_family_instance,

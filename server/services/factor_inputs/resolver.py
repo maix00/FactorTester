@@ -24,16 +24,6 @@ from tools.factors.factor_param_resolution import factor_param_resolver_scope
 from tools.factors.formula_identity import require_frozen_factor
 
 
-def _has_request_context() -> bool:
-    """当前是否有可用的 HTTP 请求上下文（worker/守护进程里为 False）。"""
-    try:
-        from flask import has_request_context
-
-        return bool(has_request_context())
-    except Exception:
-        return False
-
-
 def _request_username() -> str:
     """当前请求的用户名；没有任何 HTTP 请求上下文时返回 ''。
 
@@ -317,36 +307,34 @@ def _visible_library_overview(username: str) -> dict:
     the request scope means a later write can never see a stale overview.
     """
     from flask import g, has_request_context
+    from server.modules.custom_factors.factor_library_service import (
+        authorized_factor_library_owners,
+    )
 
-    if not has_request_context():
-        from server.modules.custom_factors.factor_library_service import (
-            authorized_factor_library_owners,
-        )
+    request_active = has_request_context()
+    cache = None
+    if request_active:
+        cache = getattr(g, "_factor_library_overview_cache", None)
+        if not isinstance(cache, dict):
+            cache = {}
+            g._factor_library_overview_cache = cache
+        if username in cache:
+            return cache[username]
+
+    _overview_build.active = True
+    try:
         owners = authorized_factor_library_owners(
-            username, include_shared=False, scope="use",
+            username, include_shared=request_active, scope="use",
         )
-        return build_factor_library_overview(
-            username, include_subordinates=False, authorized_owners=owners,
+        overview = build_factor_library_overview(
+            username, include_subordinates=request_active, authorized_owners=owners,
         )
-    cache = getattr(g, "_factor_library_overview_cache", None)
-    if not isinstance(cache, dict):
-        cache = {}
-        g._factor_library_overview_cache = cache
-    if username not in cache:
-        _overview_build.active = True
-        try:
-            from server.modules.custom_factors.factor_library_service import (
-                authorized_factor_library_owners,
-            )
-            owners = authorized_factor_library_owners(
-                username, include_shared=True, scope="use",
-            )
-            cache[username] = build_factor_library_overview(
-                username, include_subordinates=True, authorized_owners=owners,
-            )
-        finally:
-            _overview_build.active = False
-    return cache[username]
+    finally:
+        _overview_build.active = False
+
+    if cache is not None:
+        cache[username] = overview
+    return overview
 
 
 def _find_visible_factor(alias: str, *, username: str | None = None) -> dict:
@@ -449,6 +437,6 @@ def _params_list_to_dict(params: list) -> dict:
     return row
 
 
-# Register the server adapter at import time. Core factor code now depends only on
-# the engine seam, while the Flask layer decides how serialized UI values resolve.
+# Install the server adapter for authoring. Jobs bind their frozen input scope
+# explicitly so concurrent jobs resolve references against their own records.
 register_factor_param_resolver(resolve_factor_param_value)

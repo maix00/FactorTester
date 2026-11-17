@@ -34,7 +34,7 @@ def test_shared_resolver_passes_complete_multilevel_graph(monkeypatch):
         return SimpleNamespace(alias=record["alias"])
 
     monkeypatch.setattr(
-        "server.modules.shared.factor_param_resolver.resolve_factor_param_value",
+        "server.services.factor_inputs.resolver.resolve_factor_param_value",
         resolve,
     )
     result = RunFactorResolver(
@@ -60,7 +60,7 @@ def test_external_artifact_precedes_registry_for_frozen_factor(monkeypatch):
         ),
     )
     monkeypatch.setattr(
-        "server.modules.shared.factor_param_resolver.resolve_factor_param_value",
+        "server.services.factor_inputs.resolver.resolve_factor_param_value",
         lambda *args, **kwargs: (_ for _ in ()).throw(
             AssertionError("an attached factor has no local source to resolve")
         ),
@@ -93,7 +93,7 @@ def test_frozen_factor_source_resolves_as_its_declared_owner(monkeypatch):
         return SimpleNamespace(alias=_record["alias"])
 
     monkeypatch.setattr(
-        "server.modules.shared.factor_param_resolver.resolve_factor_param_value",
+        "server.services.factor_inputs.resolver.resolve_factor_param_value",
         resolve,
     )
 

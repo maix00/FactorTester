@@ -101,7 +101,7 @@ def _nested_node(
         raise ValueError(f"FactorParam 依赖形成循环: {factor_ref}")
     active.add(factor_ref)
     try:
-        from server.modules.shared.factor_param_resolver import (
+        from server.services.factor_inputs.resolver import (
             resolve_factor_param_value,
         )
         factor = resolve_factor_param_value(

@@ -119,7 +119,7 @@ def _freeze_alias_factor_param_rows(username, factor_family, params_list: list) 
     if not factor_params:
         return params_list
     # 延迟导入：factor_param_resolver 在模块层反向依赖本模块，顶部导入会成环。
-    from server.modules.shared.factor_param_resolver import (
+    from server.services.factor_inputs.resolver import (
         _find_visible_factor,
         _params_list_to_dict,
     )
@@ -167,7 +167,7 @@ def _configuration_factor_resolver(
 ):
     """Resolve stored FactorParam refs only from this config's frozen DAG."""
     frozen_by_ref = _configuration_frozen_factor_map(config, values)
-    from server.modules.shared.factor_param_resolver import resolve_factor_param_value
+    from server.services.factor_inputs.resolver import resolve_factor_param_value
     return factor_param_resolver_scope(lambda value: resolve_factor_param_value(
         value, username=username, frozen_by_ref=frozen_by_ref,
     ))

@@ -73,7 +73,7 @@ def main():
 
     from alpha import FactorPlanState
     from alpha.algo import _algo
-    from server.modules.shared.factor_param_resolver import _resolve_frozen_factor
+    from server.services.factor_inputs.resolver import _resolve_frozen_factor
     from sources.LocalCNFutures.CNFutures import get_all_futures
     from tools.data.types import DataFreq, finest_index
     from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec

@@ -11,7 +11,7 @@ RuntimeError（无请求上下文）时才退化为「无身份」，并改走�
 
 import pytest
 
-from server.modules.shared import factor_param_resolver as resolver
+from server.services.factor_inputs import resolver
 
 
 def _outside_request_context():

@@ -3,9 +3,9 @@ from dataclasses import replace
 import pytest
 from alpha.factor import ConstExpr as AlphaConstExpr
 
-from server.modules.shared import factor_param_resolver
+from server.services.factor_inputs import resolver as factor_param_resolver
 from server.modules.shared.factor_instance_metadata import _dependency_index
-from server.modules.shared.factor_param_resolver import resolve_factor_param_value
+from server.services.factor_inputs.resolver import resolve_factor_param_value
 from server.modules.shared.factor_param_utils import (
     factor_param_value_storage,
     frozen_factor_dependencies,

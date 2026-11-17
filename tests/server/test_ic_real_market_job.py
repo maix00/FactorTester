@@ -55,7 +55,7 @@ def test_real_treasury_ic_job_plans_runs_and_reads_selected_artifacts(tmp_path, 
         lambda paths: (paths, [products[path] for path in paths]),
     )
     monkeypatch.setattr(
-        "server.modules.shared.factor_param_resolver.resolve_factor_param_value",
+        "server.services.factor_inputs.resolver.resolve_factor_param_value",
         lambda value, **_: factor if value["ref"] == frozen["ref"] else None,
     )
     # The calculation uses bars only. Suppress unrelated current fee refresh.

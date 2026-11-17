@@ -80,7 +80,7 @@ def test_execution_resolves_frozen_records_without_reloading_current_catalog(
         "run_spec_version": 3,
         "configuration": frozen_configuration["payload"],
     }
-    from server.modules.shared import factor_param_resolver
+    from server.services.factor_inputs import resolver as factor_param_resolver
 
     resolved = []
 

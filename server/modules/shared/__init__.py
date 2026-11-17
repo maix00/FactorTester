@@ -13,7 +13,6 @@ def register_routes() -> None:
     route_names = (
         "data_availability",
         "client_releases",
-        "factor_param_resolver",
         "product_liquidity",
         "protocol_manifest",
     )

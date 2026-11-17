@@ -17,7 +17,7 @@ def plan_job(payload: dict[str, Any], sink: Any, cancel_event: Any) -> None:
     runner_path = str(payload.get("runner_path") or "").strip()
     if not runner_path:
         raise ValueError("runner_path is required")
-    from server.modules.shared.factor_param_resolver import (
+    from server.services.factor_inputs.resolver import (
         frozen_factor_param_scope,
     )
     from server.services.factor_registry import transient_factor_source_scope
