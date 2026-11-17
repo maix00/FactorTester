@@ -33,10 +33,10 @@ def checked_data_io_socket(path: Path) -> Path:
     return socket_path
 
 
-def _freeze_probe(source: str) -> dict:
+def _freeze_probe(source: str, parameters: dict | None = None) -> dict:
     from tests.server.test_factor_param_resolver import _frozen_probe
 
-    return {**_frozen_probe(source), "source_kind": "transient", "source_code": source, "temporary": True}
+    return {**_frozen_probe(source, parameters), "source_kind": "transient", "source_code": source, "temporary": True}
 
 
 def _quantile_probe_factors() -> tuple[dict, dict]:
@@ -51,8 +51,8 @@ class VersionProbe(FactorFamily):
         return price / price.shift(1) - 1
 """
     return (
-        _freeze_probe(source.format(column="CLOSE_RAW")),
-        _freeze_probe(source.format(column="OPEN_RAW")),
+        _freeze_probe(source.format(column="CLOSE_RAW"), {"$F": "1m"}),
+        _freeze_probe(source.format(column="OPEN_RAW"), {"$F": "1m"}),
     )
 
 

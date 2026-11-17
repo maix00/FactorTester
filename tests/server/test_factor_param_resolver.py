@@ -23,13 +23,13 @@ class VersionProbe(FactorFamily):
 '''
 
 
-def _frozen_probe(source: str) -> dict:
+def _frozen_probe(source: str, parameters: dict | None = None) -> dict:
     factor_cls, _ = factor_param_resolver._load_factor_family_from_source(
         source, "VersionProbe",
     )
     assert factor_cls is not None
     family = factor_cls()
-    normalized = normalize_factor_param_row(family, {})
+    normalized = normalize_factor_param_row(family, parameters or {})
     factor = family.get_factor(**normalized)
     expression = getattr(factor, "_source_expr", None) or factor.expr
     return freeze_factor_identity(

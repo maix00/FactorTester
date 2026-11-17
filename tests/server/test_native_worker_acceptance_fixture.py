@@ -353,6 +353,10 @@ def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode, fa
     )
     deployment = "bound-treasury-test"
     job_spec, plan, _, _ = build_strategy_job(args, deployment)
+    if family == "threshold-quantile":
+        frozen = job_spec["run_spec"]["configuration"]["shared"]["factors"]
+        assert len(frozen) == 2
+        assert all(row["alias"].endswith("$F:1m") for row in frozen)
     repository = JobRepository(tmp_path / "jobs.sqlite")
     record = repository.create(JobRecord(
         job_id=deployment, run_id=deployment, owner="alice",
