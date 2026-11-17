@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 
 import pytest
@@ -90,7 +91,7 @@ def test_real_small_window_market_replay_and_native_reports(tmp_path, code, mont
     out = tmp_path / "reports"
     result = run_small_catalog_replay(
         (item,), out, max_input_bars=8, batch_minutes=3,
-        report_outputs=frozenset({"backtest_report", "backtest_account"}),
+        report_outputs=frozenset({"backtest_report", "backtest_account", "backtest_portfolio_equity"}),
     )
     assert result.input_bars == 8
     assert result.batch_count >= 2
@@ -100,8 +101,14 @@ def test_real_small_window_market_replay_and_native_reports(tmp_path, code, mont
     assert result.factor_claim.startswith("none")
     assert (out / "tearsheet.html").stat().st_size > 100
     assert (out / "account.csv").is_file()
+    curve, = json.loads((out / "portfolio_equity.json").read_text())["series"]
+    assert curve["currency"] == "CNY"
+    assert len(curve["timestamps"]) >= 2
+    assert curve["values"] == [1_000_000] * len(curve["timestamps"])
+    assert curve["drawdown"] == [0] * len(curve["timestamps"])
     assert {path.name for path in out.iterdir()} == {
-        "tearsheet.html", "account.csv", "nautilus_receipt.json", "replay_receipt.json",
+        "tearsheet.html", "account.csv", "portfolio_equity.json",
+        "nautilus_receipt.json", "replay_receipt.json",
     }
 
 
