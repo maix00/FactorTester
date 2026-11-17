@@ -4,6 +4,8 @@ import type { TableProps } from "antd";
 import { useTranslation } from "react-i18next";
 import type { JobReference } from "../job-model.ts";
 import { TRDataTable } from "./data-table.tsx";
+import { ExecutionLedgerView } from "../job-results/execution-ledger-view.tsx";
+import { executionLedgerFiles } from "../job-results/execution-ledger.ts";
 import { JobHtmlReport } from "./job-html-report.tsx";
 
 const SEGMENTS = ["full", "in_sample", "out_of_sample"] as const;
@@ -23,8 +25,10 @@ const FILE_LABELS: Record<string, string> = {
 };
 const TEARSHEET = "tearsheet.html";
 
-export function hasNautilusReportFiles(names: string[]): boolean {
-  return names.includes(TEARSHEET) || names.includes("nautilus_receipt.json");
+export function hasNautilusReportFiles(names: string[], result: unknown): boolean {
+  const report = reportOf(result);
+  return names.includes(TEARSHEET) || names.includes("nautilus_receipt.json") ||
+    Boolean(report && (report.return_segments || report.turnover || Object.keys(executionLedgerFiles(names)).length));
 }
 
 function reportOf(result: unknown): NativeReport | undefined {
@@ -102,5 +106,10 @@ export function NautilusJobResults({ job, result, files, download }: {
       ) },
     ]} />,
   });
-  return <Tabs items={tabs} />;
+  const executionFiles = executionLedgerFiles(files);
+  if (Object.keys(executionFiles).length) tabs.push({
+    key: "execution", label: t("executionLedger.title"),
+    children: <ExecutionLedgerView job={job} files={executionFiles} download={download} />,
+  });
+  return <Tabs destroyOnHidden items={tabs} />;
 }

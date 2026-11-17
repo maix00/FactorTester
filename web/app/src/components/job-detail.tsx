@@ -196,7 +196,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
       { key: "results", label: t("jobs.results"), children: customResultName
         ? <JobCustomAnalysisResult job={job} name={customResultName} />
         : icProjections.length ? <ICJobResults key={jobURL(job)} job={job} projections={icProjections} names={outputNames} />
-        : detail.kind === "backtest" && hasNautilusReportFiles(outputNames) ? <NautilusJobResults
+        : detail.kind === "backtest" && hasNautilusReportFiles(outputNames, result ?? detail.result_summary) ? <NautilusJobResults
         job={job} result={result ?? detail.result_summary} files={outputNames} download={name => void downloadArtifact(name)}
       /> : detail.kind === "factor_evaluation" ? <FactorResults result={result || detail.result_summary} artifactName={seriesArtifact(artifacts, true)} job={job} configuration={detail.configuration || detail.run_spec || detail.job_spec} /> : seriesArtifact(artifacts) ? <Tabs items={[
         { key: "summary", label: t("jobs.overview"), children: <ResultView value={result} /> },
