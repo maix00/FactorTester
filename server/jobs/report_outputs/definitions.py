@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, Literal
 
 from .factor_evaluation_definitions import (
     FACTOR_EVALUATION_OUTPUT_DEFINITIONS,
@@ -29,8 +29,14 @@ OUTPUT_DEFINITIONS = {
     **BACKTEST_TABLE_DEFINITIONS,
     **HISTORICAL_FACTOR_OUTPUTS,
 }
-for _analysis_outputs in _TEST_OUTPUTS.values():
-    OUTPUT_DEFINITIONS.update(_analysis_outputs)
+for _analysis, _analysis_outputs in _TEST_OUTPUTS.items():
+    for _name, _definition in _analysis_outputs.items():
+        _registered = OUTPUT_DEFINITIONS.get(_name)
+        _owners = _registered["analyses"] if _registered else []
+        OUTPUT_DEFINITIONS[_name] = {
+            **_definition,
+            "analyses": [*_owners, _analysis],
+        }
 # Old backtests could request the legacy factor series through a different
 # builder. Preserve their stored viewer contract and artifact identities.
 OUTPUT_DEFINITIONS["factor_series"] = {
@@ -236,19 +242,28 @@ def validate_output_requests(value: Any, analyses: Iterable[str]) -> list[str]:
     return normalized
 
 
-def validate_test_output_requests(value: Any, analyses: Iterable[str]) -> list[str]:
-    """Require that each selected output is registered for a new test run."""
+def validate_test_output_requests(
+    value: Any,
+    analyses: Iterable[str],
+    *,
+    phase: Literal["before_run", "after_run"] = "before_run",
+) -> list[str]:
+    """Validate explicit selections against the test registrations for this phase."""
     selected = set(analyses)
-    requested = validate_output_requests(value, selected)
+    requested = normalize_output_requests(value)
     available = {
         name
         for analysis in selected
         for name, definition in _TEST_OUTPUTS.get(analysis, {}).items()
-        if definition.get("before_run")
+        if definition.get(phase)
     }
     for name in requested:
-        if name not in available:
-            raise ValueError(f"output request {name!r} is unavailable for a new test")
+        if name in available:
+            continue
+        # Keep informative type mismatch errors and the historical viewer contract.
+        validate_output_requests([name], selected)
+        context = "a new test" if phase == "before_run" else "post-run generation"
+        raise ValueError(f"output request {name!r} is unavailable for {context}")
     return requested
 
 

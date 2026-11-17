@@ -62,7 +62,7 @@ FACTOR_EVALUATION_OUTPUT_DEFINITIONS = {
 }
 for definition in FACTOR_EVALUATION_OUTPUT_DEFINITIONS.values():
     definition.update(
-        analyses=["factor_evaluation", "ic"], before_run=True, after_run=False, requires=[],
+        before_run=True, after_run=False, requires=[],
     )
 
 FACTOR_SERIES_OUTPUTS = frozenset(

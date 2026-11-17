@@ -20,7 +20,7 @@ def native_backtest_definitions():
     }
     return {
         name: {
-            "label": label, "label_en": label_en, "analyses": ["backtest"],
+            "label": label, "label_en": label_en,
             "formats": [file.partition(".")[2]], "presentation": "download",
             "viewer": "download", "before_run": True, "after_run": False,
             "artifacts": (

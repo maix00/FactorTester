@@ -570,3 +570,25 @@ def test_new_runs_use_the_same_output_registration_as_the_picker() -> None:
         assert output_requests_for_analysis([historical], "backtest") == [historical]
     with pytest.raises(ValueError, match="requires one of analyses: ic"):
         validate_test_output_requests(["ic_series"], ["backtest"])
+
+
+def test_post_run_selection_only_accepts_outputs_registered_for_that_phase(monkeypatch) -> None:
+    for output in output_capabilities():
+        for analysis in output["analyses"]:
+            requests = [output["name"]]
+            if output["after_run"]:
+                assert validate_test_output_requests(
+                    requests, [analysis], phase="after_run",
+                ) == requests
+            else:
+                with pytest.raises(ValueError, match="unavailable for post-run generation"):
+                    validate_test_output_requests(requests, [analysis], phase="after_run")
+
+    with pytest.raises(ValueError, match="requires one of analyses: ic"):
+        validate_test_output_requests(["ic_series"], ["backtest"], phase="after_run")
+
+    monkeypatch.setitem(IC_OUTPUT_DEFINITIONS["ic_series"], "before_run", False)
+    # IC composes its registration from its own and the shared factor outputs.
+    assert validate_test_output_requests(["ic_series"], ["ic"], phase="after_run") == ["ic_series"]
+    with pytest.raises(ValueError, match="unavailable for a new test"):
+        validate_test_output_requests(["ic_series"], ["ic"])

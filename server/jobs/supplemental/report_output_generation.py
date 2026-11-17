@@ -20,8 +20,8 @@ KIND = "report_output_generation"
 
 
 def _ic_output_requests(value: Any) -> list[str]:
-    requested = validate_test_output_requests(value, ["ic"])
-    if not requested or any(not OUTPUT_DEFINITIONS[name].get("after_run") for name in requested):
+    requested = validate_test_output_requests(value, ["ic"], phase="after_run")
+    if not requested:
         raise ValueError("output_requests must contain only post-run IC outputs")
     return requested
 

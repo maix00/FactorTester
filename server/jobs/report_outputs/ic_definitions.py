@@ -8,7 +8,6 @@ IC_OUTPUT_DEFINITIONS = {
         "formats": ["json"], "presentation": "download", "viewer": "download",
         "artifacts": ["result"], "result_retention_mode": "full",
         "before_run": True, "after_run": False, "requires": [],
-        "analyses": ["ic"],
     },
     "ic_series": {
         "label": "IC 序列", "formats": ["svg", "json"],
@@ -21,7 +20,6 @@ IC_OUTPUT_DEFINITIONS = {
         "rendition_artifacts": ["ic_series_report"],
         "receipt_artifact": "ic_series_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
     },
     "ic_statistics": {
         "label": "IC 统计表", "formats": ["csv", "json"],
@@ -34,7 +32,6 @@ IC_OUTPUT_DEFINITIONS = {
         "rendition_artifacts": ["ic_statistics_csv"],
         "receipt_artifact": "ic_statistics_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
     },
     "ic_statistics_summary": {
         "label": "IC 统计摘要表", "formats": ["csv", "json"],
@@ -47,7 +44,6 @@ IC_OUTPUT_DEFINITIONS = {
         "rendition_artifacts": ["ic_statistics_summary_csv"],
         "receipt_artifact": "ic_statistics_summary_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
     },
     "ic_rolling_stability": {
         "label": "滚动 IC 稳定性表", "formats": ["csv", "json"],
@@ -60,7 +56,6 @@ IC_OUTPUT_DEFINITIONS = {
         "rendition_artifacts": ["ic_rolling_stability_csv"],
         "receipt_artifact": "ic_rolling_stability_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
     },
     "ic_period_diagnostics": {
         "label": "IC 周期诊断表", "formats": ["csv", "json"],
@@ -73,7 +68,6 @@ IC_OUTPUT_DEFINITIONS = {
         "rendition_artifacts": ["ic_period_diagnostics_csv"],
         "receipt_artifact": "ic_period_diagnostics_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
     },
     "ic_quantile_portfolio_statistics": {
         "label": "IC 分组组合统计表", "formats": ["csv", "json"],
@@ -86,7 +80,6 @@ IC_OUTPUT_DEFINITIONS = {
         "rendition_artifacts": ["ic_quantile_portfolio_statistics_csv"],
         "receipt_artifact": "ic_quantile_portfolio_statistics_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
     },
     "ic_holding_half_life": {
         "label": "真实持有期 IC 半衰期图", "formats": ["svg", "json"],
@@ -99,7 +92,6 @@ IC_OUTPUT_DEFINITIONS = {
         "rendition_artifacts": ["ic_holding_half_life_report"],
         "receipt_artifact": "ic_holding_half_life_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
     },
     "ic_resample_stability": {
         "label": "IC 重采样稳定性表", "formats": ["csv", "json"],
@@ -112,7 +104,6 @@ IC_OUTPUT_DEFINITIONS = {
         "rendition_artifacts": ["ic_resample_stability_csv"],
         "receipt_artifact": "ic_resample_stability_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
     },
     "ic_autocorrelation": {
         "label": "IC 自相关表", "formats": ["csv", "json"],
@@ -125,6 +116,5 @@ IC_OUTPUT_DEFINITIONS = {
         "rendition_artifacts": ["ic_autocorrelation_csv"],
         "receipt_artifact": "ic_autocorrelation_receipt",
         "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
     },
 }
