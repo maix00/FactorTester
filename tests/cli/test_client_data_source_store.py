@@ -12,6 +12,8 @@ def test_client_source_model_without_user_keychain_or_sdk(tmp_path):
     result = subprocess.run(['xcrun', 'swiftc', '-swift-version', '5', '-parse-as-library',
         str(root / 'apple/Sources/Services/ClientDataSourceModels.swift'),
         str(root / 'apple/Sources/Services/ClientDataSourceStore.swift'),
+        str(root / 'apple/Sources/Services/ClientExternalSource.swift'),
+        str(root / 'apple/Sources/Networking/Models.swift'),
         str(root / 'tests/fixtures/client_data_source_store.swift'), '-o', str(binary)],
         capture_output=True, text=True, timeout=45)
     assert result.returncode == 0, result.stderr

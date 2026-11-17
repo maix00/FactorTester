@@ -6,13 +6,9 @@ enum KeychainStore {
     static func save(_ value: String, account: String) throws { fatalError("user Keychain accessed") }
     static func delete(account: String) { fatalError("user Keychain accessed") }
 }
-enum ReleaseCommand {
-    static func runObject(_ arguments: [String], executable: String, stdinJSON: [String: Any]? = nil,
-                          timeout: Duration = .seconds(60)) async throws -> [String: Any] {
-        fatalError("SDK process started")
-    }
+enum L10n {
+    static func text(_ key: String) -> String { key }
 }
-
 @main
 struct SourceStoreChecks {
     @MainActor
@@ -21,8 +17,27 @@ struct SourceStoreChecks {
         var secrets: [String: String] = [:]
         let store = ClientDataSourceStore(root: root, read: { secrets[$0] },
             save: { secrets[$0] = $1 }, delete: { secrets.removeValue(forKey: $0) })
-        let credential = ["tiger_id": "fixture-developer-id", "private_key": "fixture-private-key", "account": "fixture-account-number"]
-        let result = try store.save(["provider": "tiger", "name": "Tiger", "modes": ["paper", "live"],
+        let provider = "external.fixture"
+        let bundleID = "fixture-bundle"
+        let manifest = root.deletingLastPathComponent().appendingPathComponent("fixture-connector.json")
+        try Data("""
+        {
+          "schema_version": 1, "id": "\(provider)", "name": "Fixture connector",
+          "bundle_id": "\(bundleID)", "bundle_version": "1.0", "port": 9900,
+          "account_modes": ["paper", "live"],
+          "credential_fields": [
+            {"id": "account", "label": "Account", "secret": false},
+            {"id": "private_key", "label": "Key", "secret": true}
+          ],
+          "members": [
+            {"id": "quotes", "kind": "market", "data_type": "quote",
+             "sampling_mode": "tick", "delivery_mode": "snapshot", "market_depth": "l1"}
+          ]
+        }
+        """.utf8).write(to: manifest)
+        _ = try store.installConnector(from: manifest)
+        let credential = ["private_key": "fixture-private-key", "account": "fixture-account-number"]
+        let result = try store.save(["provider": provider, "name": "Fixture", "modes": ["paper", "live"],
                                      "credentials": ["paper": credential, "live": credential]])
         let connection = (result["connections"] as! [[String: Any]])[0]
         let id = connection["id"] as! String
@@ -32,19 +47,14 @@ struct SourceStoreChecks {
         let bundles = result["bundle_installations"] as! [[String: Any]]
         precondition(bundles.count == 2)
         precondition(Set(bundles.compactMap { $0["installation_id"] as? String }).count == 2)
-        precondition(Set(bundles.compactMap { $0["bundle_id"] as? String }) == [ClientTigerBundle.bundleID])
+        precondition(Set(bundles.compactMap { $0["bundle_id"] as? String }) == [bundleID])
         precondition(Set(bundles.compactMap { $0["account_mode"] as? String }) == ["paper", "live"])
         precondition(bundles.allSatisfy { $0["execution_location"] as? String == "client"
             && $0["registered_node"] as? Bool == false && $0["node_id"] == nil })
-        let sharedProductBindings = bundles.map { bundle in
-            ClientTigerBundle.sourceBinding(sourceID: id, memberID: ClientTigerBundle.catalogMemberID,
-                                            productRef: "product:tiger:stock:HK:00700",
-                                            installation: bundle)
-        }
-        precondition(sharedProductBindings.allSatisfy { $0["source_product_ref"] as? String == "product:tiger:stock:HK:00700" })
-        precondition(Set(sharedProductBindings.compactMap {
-            ($0["installation"] as? [String: Any])?["installation_id"] as? String
-        }).count == 2)
+        precondition(bundles.allSatisfy {
+            ($0["members"] as? [[String: Any]])?.map { $0["id"] as? String } == ["quotes"]
+        })
+        precondition(Set(bundles.compactMap { $0["account_id"] as? String }) == Set(ids))
         let path = root.appendingPathComponent("connections.json")
         let raw = try String(contentsOf: path, encoding: .utf8)
         for value in credential.values { precondition(!raw.contains(value)) }
@@ -58,11 +68,11 @@ struct SourceStoreChecks {
         do { _ = try store.remove(id: id); fatalError("attached source removed") }
         catch ClientDataSourceError.accountAttached {}
         var changed = credential; changed["account"] = "different-fixture-account"
-        do { _ = try store.save(["id": id, "name": "Tiger", "modes": ["paper", "live"],
+        do { _ = try store.save(["id": id, "provider": provider, "name": "Fixture", "modes": ["paper", "live"],
                                 "credentials": ["paper": changed, "live": credential]]); fatalError("attached account changed") }
         catch ClientDataSourceError.accountAttached {}
         _ = try store.setAttached(accountIDs: ids, attached: false)
-        _ = try store.save(["id": id, "name": "Renamed", "modes": ["paper", "live"],
+        _ = try store.save(["id": id, "provider": provider, "name": "Renamed", "modes": ["paper", "live"],
                             "credentials": ["paper": changed, "live": credential]])
         current = (try store.projection()["connections"] as! [[String: Any]])[0]
         let latest = current["accounts"] as! [[String: Any]]
