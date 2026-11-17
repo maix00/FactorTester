@@ -198,6 +198,16 @@ class VersionProbe(FactorFamily):
     return job_spec, plan, frozen, ids
 
 
+
+def verify_replay_workload(result, *, minimum_bars: int, minimum_orders: int) -> None:
+    for field, minimum in (("bars", minimum_bars), ("orders", minimum_orders)):
+        observed = result.get(field)
+        if type(observed) is not int or observed < minimum:
+            raise AssertionError(
+                f"native Job returned {observed!r} {field}; qualification requires at least {minimum}"
+            )
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--t-tl-window", nargs=2, required=True, metavar=("START", "END"),
@@ -215,10 +225,17 @@ def main():
     parser.add_argument("--factor-mode", choices=("incremental", "precomputed"), default="precomputed")
     parser.add_argument("--data-io-socket", type=Path, help="isolated host-local Data I/O socket")
     parser.add_argument("--cgroup-memory-mib", type=int, help="verify a Linux v2 cgroup hard limit")
+    parser.add_argument("--worker-cgroup", type=Path, help="preconfigured cgroup v2 for the Worker tree only")
+    parser.add_argument("--minimum-bars", type=int, default=1, help="minimum completed native replay Bar count")
+    parser.add_argument("--minimum-orders", type=int, default=1, help="minimum completed native order count")
     parser.add_argument("--timeout-seconds", type=int, default=300)
     args = parser.parse_args()
     if args.timeout_seconds <= 0:
         parser.error("--timeout-seconds must be positive")
+    if args.minimum_bars < 1 or args.minimum_orders < 1:
+        parser.error("--minimum-bars and --minimum-orders must be positive")
+    if args.worker_cgroup is not None and args.cgroup_memory_mib is None:
+        parser.error("--worker-cgroup requires --cgroup-memory-mib")
     budget = None
     if args.cgroup_memory_mib is not None:
         from tests.benchmarks.native_worker_cgroup import WorkerCgroupBudget
@@ -226,7 +243,9 @@ def main():
         if args.cgroup_memory_mib <= 0:
             parser.error("--cgroup-memory-mib must be positive")
         try:
-            budget = WorkerCgroupBudget.start(args.cgroup_memory_mib * 1024**2)
+            budget = WorkerCgroupBudget.start(
+                args.cgroup_memory_mib * 1024**2, worker_group=args.worker_cgroup,
+            )
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
     socket_path = None
@@ -235,6 +254,11 @@ def main():
             socket_path = checked_data_io_socket(args.data_io_socket)
         except (OSError, ValueError, RuntimeError) as exc:
             parser.error(str(exc))
+    from tests.benchmarks.native_t_tl_job import isolated_worker_environment
+
+    env = isolated_worker_environment()
+    if args.minimum_bars > int(env["TR_MAX_INPUT_BARS"]):
+        parser.error("--minimum-bars exceeds TR_MAX_INPUT_BARS")
     args.root.mkdir(parents=True, exist_ok=False)
     credentials=json.loads(args.credentials_file.read_text())
     token = base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()
@@ -253,9 +277,6 @@ def main():
     deployment='acceptance-'+uuid.uuid4().hex[:12];database=deployment.replace('-','_')
     job_spec, plan, frozen, ids = build_strategy_job(args, deployment)
     request('PUT','/'+database)
-    from tests.benchmarks.native_t_tl_job import isolated_worker_environment
-
-    env = isolated_worker_environment()
     queue = f'tr.{deployment}'
     env.update(FACTORTESTER_BROKER_URL=args.broker,FACTORTESTER_JOB_QUEUE=queue,
         FACTORTESTER_DEPLOYMENT_ID=deployment,FACTORTESTER_SERVICE_PORT='8000',
@@ -285,12 +306,20 @@ def main():
     started=time.perf_counter();sampled_rss=[]
     pool = "prefork" if budget is not None else "solo"
     verified_children = set()
-    with (args.root/'worker.log').open('w') as log:
-        worker=subprocess.Popen([sys.executable,'-m','celery','-A','server.jobs.dispatch.worker_app:app','worker',
-            f'--pool={pool}','--concurrency=1','--prefetch-multiplier=1',
-            '--loglevel=INFO','--without-gossip','--without-mingle','--without-heartbeat'],env=env,stdout=log,stderr=subprocess.STDOUT)
+    worker_command = [
+        sys.executable, "-m", "celery", "-A", "server.jobs.dispatch.worker_app:app", "worker",
+        f"--pool={pool}", "--concurrency=1", "--prefetch-multiplier=1",
+        "--loglevel=INFO", "--without-gossip", "--without-mingle", "--without-heartbeat",
+    ]
+    if args.worker_cgroup is not None:
+        worker_command = [
+            sys.executable, "-m", "tests.benchmarks.native_worker_cgroup",
+            "--join", str(budget.directory), *worker_command,
+        ]
+    with (args.root / "worker.log").open("w") as log:
+        worker = subprocess.Popen(worker_command, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
-            if budget:
+            if budget and args.worker_cgroup is None:
                 budget.verify_worker(worker.pid)
             message=DispatchMessage(job_id,1,deployment,record.run_spec_hash,record.job_spec_hash,8000)
             task=app.send_task(TASK_NAME,args=[message.to_dict()])
@@ -302,6 +331,7 @@ def main():
                     if execution_pid == worker.pid:
                         raise AssertionError("the Job executed in the parent instead of a prefork child")
                     try:
+                        budget.verify_worker(worker.pid)
                         budget.verify_worker(execution_pid, parent_pid=worker.pid)
                     except FileNotFoundError:
                         # Celery may already have recycled this child. Require
@@ -349,7 +379,9 @@ def main():
             publications = result["strategy_publications"]
             assert len(publications) == len(ids) and all(count > 0 for count in publications)
             assert (result["rank_passes"] == 0) == (args.family_mode in {"threshold", "threshold-quantile"})
-            assert result['orders']>0
+            verify_replay_workload(
+                result, minimum_bars=args.minimum_bars, minimum_orders=args.minimum_orders,
+            )
             ref=result.get('report_ref');assert ref,'successful Job must publish its report'
             report=request('GET','/'+database+'/'+urllib.parse.quote(ref,safe=':'))
             (args.root/'couch-report.json').write_text(json.dumps(report,indent=2))
@@ -377,6 +409,8 @@ def main():
             receipt={'data_start_utc':data_window['start'],'data_end_utc':data_window['end'],
                 'input_kind':'local_t_tl_bundle','signal_ref':frozen['ref'],'signal_alias':frozen['alias'],'complex_match':args.complex_match,'family_mode':args.family_mode,'job_id':job_id,'task_id':task.id,'status':current.status.value,'seconds':time.perf_counter()-started,
                 'sampled_worker_rss_max_bytes':max(sampled_rss,default=0),'worker_pid':worker.pid,'worker_pool':pool,'terminal_worker_pid':current.worker_pid,'result':result,
+                "minimum_bars": args.minimum_bars, "minimum_orders": args.minimum_orders,
+                "controller_outside_worker_cgroup": args.worker_cgroup is not None,
                 'closed_positions':verification.closed_positions,'cgroup_memory':cgroup_memory,'couchdb_database':database,'verified_attachments':sorted(report['attachments']),
                 'limits':'local isolated execution of frozen plan; authoring/planning HTTP and production deployment not covered'}
             (args.root/'receipt.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt))

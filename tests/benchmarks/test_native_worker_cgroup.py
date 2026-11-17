@@ -1,3 +1,7 @@
+from pathlib import Path
+import subprocess
+import sys
+
 import pytest
 
 from tests.benchmarks import native_worker_cgroup as cgroup
@@ -15,6 +19,9 @@ def test_validates_hard_limit_peak_and_oom_events(tmp_path, monkeypatch):
     node = root / "acceptance"
     node.mkdir(parents=True)
     (node / "memory.peak").write_text("100\n")
+    (node / "cgroup.procs").write_text("")
+    events = node / "cgroup.events"
+    events.write_text("populated 0\nfrozen 0\n")
     (node / "memory.events").write_text("oom 4\noom_kill 2\nmax 4\n")
     swap_limit = node / "memory.swap.max"
     swap_limit.write_text("max\n")
@@ -30,6 +37,15 @@ def test_validates_hard_limit_peak_and_oom_events(tmp_path, monkeypatch):
         cgroup.WorkerCgroupBudget.start(1024, proc=proc, root=root)
     swap_limit.write_text("0\n")
     budget = cgroup.WorkerCgroupBudget.start(1024, proc=proc, root=root)
+    with pytest.raises(ValueError, match="outside the dedicated worker cgroup"):
+        cgroup.WorkerCgroupBudget.start(1024, worker_group=node, proc=proc, root=root)
+    (proc / "self" / "cgroup").write_text("0::/controller\n")
+    events.write_text("populated 1\nfrozen 0\n")
+    with pytest.raises(ValueError, match="must be empty"):
+        cgroup.WorkerCgroupBudget.start(1024, worker_group=node, proc=proc, root=root)
+    events.write_text("populated 0\nfrozen 0\n")
+    budget = cgroup.WorkerCgroupBudget.start(1024, worker_group=node, proc=proc, root=root)
+    assert budget.directory == node.resolve()
     budget.verify_worker(17, proc=proc)
     worker_status = proc / "17" / "status"
     worker_status.write_text("Name:\tcelery\nPPid:\t16\n")
@@ -59,3 +75,24 @@ def test_validates_hard_limit_peak_and_oom_events(tmp_path, monkeypatch):
     worker_membership.write_text("0::/different\n")
     with pytest.raises(ValueError, match="outside"):
         budget.verify_worker(17, proc=proc)
+
+
+
+def test_launcher_joins_before_executing_worker(tmp_path):
+    subprocess.run([
+        sys.executable, "-m", "tests.benchmarks.native_worker_cgroup",
+        "--join", str(tmp_path), sys.executable, "-c",
+        "import os, pathlib; assert pathlib.Path('cgroup.procs').read_text().strip() == str(os.getpid())",
+    ], cwd=tmp_path, env={"PYTHONPATH": str(Path(cgroup.__file__).resolve().parents[2])},
+        check=True, timeout=10)
+
+
+def test_full_window_qualification_rejects_underloaded_jobs():
+    from tests.benchmarks.verify_native_celery_job import verify_replay_workload
+
+    floors = {"minimum_bars": 1_154_130, "minimum_orders": 148_278}
+    verify_replay_workload({"bars": 1_154_130, "orders": 148_278}, **floors)
+    with pytest.raises(AssertionError, match="qualification requires at least 148278"):
+        verify_replay_workload({"bars": 1_154_130, "orders": 2_323}, **floors)
+    with pytest.raises(AssertionError, match="qualification requires at least 1154130"):
+        verify_replay_workload({"bars": 128, "orders": 148_278}, **floors)

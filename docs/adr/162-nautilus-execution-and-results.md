@@ -1517,8 +1517,14 @@ CLI 内置阈值和分组策略通过 `requirements.factor_bindings.signal` 指�
 提交真实 T/TL 连续序列回放。输入边界使用带时区的 ISO 时间，正式绩效起点可用
 `--trading-start` 指定。完整窗口可通过环境变量 `TR_MAX_INPUT_BARS=2000000`
 覆盖默认 Bar 数预算，使用 `--cgroup-memory-mib 2048` 核对硬限制，并用
-`--data-io-socket` 指定独立进程的 socket。该入口从 RunSpec 规划并由 worker
-准备行情，旧 `--manifest` 仅用于已隔离的目录夹具。
+`--data-io-socket` 指定独立进程的 socket。若准备用于验收的空 cgroup v2
+允许写入 `cgroup.procs`，加 `--worker-cgroup /sys/fs/cgroup/<group>`，让验收控制器
+和 RabbitMQ、CouchDB、Data I/O 留在 Worker 组外。启动器在导入 Celery 前加入该组，
+其 prefork 子进程和行情暂存子程序继承同一资源限制。完整阈值诊断可设置
+`--family-mode threshold-quantile --diagnostic-only --minimum-bars 1154130
+--minimum-orders 148278`，并分别使用 `--factor-mode incremental` 和
+`--factor-mode precomputed`。回执记录实际规模和预设下限。该入口从 RunSpec
+规划并由 Worker 准备行情。
 
 验收回执核对每条信号路由的 Bundle 安装身份，并流式核对成交账本的合约和文件
 哈希。以 2024-02-19 06:30 至 2024-02-21 02:30 UTC 的真实本机窗口直接运行该

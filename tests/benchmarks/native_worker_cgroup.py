@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,15 +39,33 @@ def _snapshot(directory: Path) -> dict:
 class WorkerCgroupBudget:
     maximum_bytes: int
     directory: Path
-    parent_membership: Path
+    membership: Path
     before: dict
 
     @classmethod
-    def start(cls, maximum_bytes, *, proc=Path("/proc"), root=Path("/sys/fs/cgroup")):
+    def start(
+        cls, maximum_bytes, *, worker_group: Path | None = None,
+        proc=Path("/proc"), root=Path("/sys/fs/cgroup"),
+    ):
         if not sys.platform.startswith("linux"):
             raise ValueError("cgroup acceptance requires Linux")
-        membership = _membership(proc / "self" / "cgroup")
-        directory = root / membership
+        controller_membership = _membership(proc / "self" / "cgroup")
+        root = root.resolve()
+        if worker_group is None:
+            membership = controller_membership
+            directory = root / membership
+        else:
+            directory = worker_group.resolve(strict=True)
+            if not directory.is_relative_to(root):
+                raise ValueError("worker cgroup must be under the cgroup v2 mount")
+            membership = directory.relative_to(root)
+            if controller_membership.is_relative_to(membership):
+                raise ValueError("acceptance controller must be outside the dedicated worker cgroup")
+            if not (directory / "cgroup.procs").is_file():
+                raise ValueError("dedicated worker cgroup has no cgroup.procs")
+            status = dict(line.split() for line in (directory / "cgroup.events").read_text().splitlines())
+            if status.get("populated") != "0":
+                raise ValueError("dedicated worker cgroup must be empty before acceptance")
         before = _snapshot(directory)
         limit = before["limit_bytes"]
         if limit is None or not 0 < limit <= maximum_bytes:
@@ -57,7 +76,7 @@ class WorkerCgroupBudget:
 
     def verify_worker(self, pid, *, parent_pid=None, proc=Path("/proc")) -> None:
         process = proc / str(pid)
-        if _membership(process / "cgroup") != self.parent_membership:
+        if _membership(process / "cgroup") != self.membership:
             raise ValueError("worker is outside the measured memory cgroup")
         if parent_pid is not None:
             for line in (process / "status").read_text().splitlines():
@@ -100,3 +119,16 @@ class WorkerCgroupBudget:
         ):
             raise ValueError("the worker cgroup recorded OOM activity")
         return receipt
+
+
+
+def _join_and_exec(directory: Path, command: list[str]) -> None:
+    """Move only the launching process before importing Celery or its runtime."""
+    (directory / "cgroup.procs").write_text(f"{os.getpid()}\n")
+    os.execv(command[0], command)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 4 or sys.argv[1] != "--join":
+        sys.exit("usage: python -m tests.benchmarks.native_worker_cgroup --join GROUP COMMAND [ARG...]")
+    _join_and_exec(Path(sys.argv[2]), sys.argv[3:])

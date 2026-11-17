@@ -1183,8 +1183,12 @@ EXACT_PATH_TESTS["server/jobs/planning/research_execution.py"] = (
     "tests/server/test_job_planning_import_boundary.py",
 )
 EXACT_PATH_TESTS["tests/benchmarks/bench_shared_strategy_long_replay.py"] = SHARED_STRATEGY_TESTS
+EXACT_PATH_TESTS["tests/benchmarks/native_worker_cgroup.py"] = (
+    "tests/benchmarks/test_native_worker_cgroup.py",
+)
 EXACT_PATH_TESTS["tests/benchmarks/verify_native_celery_job.py"] = (
-    *SHARED_STRATEGY_TESTS,"tests/server/test_job_dispatch_celery.py",
+    *SHARED_STRATEGY_TESTS, "tests/server/test_job_dispatch_celery.py",
+    "tests/benchmarks/test_native_worker_cgroup.py",
     "tests/server/test_nautilus_job_executor.py",
 )
 
