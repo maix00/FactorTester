@@ -280,10 +280,8 @@ def _prepare_local_research_run_request(
             )
     # The saved ResearchConfiguration supplies the execution inputs and default
     # output selection. An explicit per-run request can replace that selection.
-    # When it contains
-    # canonical strategy bindings, compile those bindings once into the
-    # legacy worker input bundle.  This keeps library revisions and inline
-    # configuration sources out of the worker-specific request format.
+    # Compile configured strategies into RunSpec metadata and retain the input
+    # bundle alongside explicit per-run strategy specifications.
     configuration_payload = configuration.get("payload")
     from server.services.execution_plans import selection as saved_execution_selection
     document_metadata = saved_execution_selection(configuration_payload or {})
@@ -315,10 +313,10 @@ def _prepare_local_research_run_request(
                 owner=owner,
                 library=strategy_library,
             )
-            transient_strategy_sources = validate_strategy_entries(
-                compiled_strategies["transient_strategy_sources"]
-            )
-            strategy_specs = compiled_strategies["strategy_specs"]
+            transient_strategy_sources = validate_strategy_entries([
+                *transient_strategy_sources, *compiled_strategies["transient_strategy_sources"],
+            ])
+            strategy_specs = [*strategy_specs, *compiled_strategies["strategy_specs"]]
             uploaded_strategy_paths = {
                 str(item.get("path") or "") for item in transient_strategy_sources
             }

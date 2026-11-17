@@ -504,7 +504,7 @@ def test_t_tl_window_freezes_the_bundle_and_requests_both_catalog_roles(monkeypa
 
 
 @pytest.mark.parametrize("mode", ["precomputed", "incremental"])
-@pytest.mark.parametrize("family", ["threshold", "threshold-quantile"])
+@pytest.mark.parametrize("family", ["threshold", "threshold-quantile", "mixed"])
 def test_dispatch_stages_bound_local_t_tl_bundle(tmp_path, monkeypatch, mode, family):
     from scripts.data_dir import load_runtime_settings
     from sources.ContractLifecycle import lifecycle
@@ -577,7 +577,24 @@ sys.exit(_main(*sys.argv[3:]))
         factor_mode=mode, trading_start="2024-02-19T07:00:00Z", diagnostic_only=False,
     )
     deployment = "bound-treasury-test"
-    job_spec, plan, _, _ = build_strategy_job(args, deployment)
+    job_spec, plan, _, strategy_ids = build_strategy_job(args, deployment)
+    if family == "mixed":
+        from server.jobs.planning.research_execution import build_execution_plan
+
+        run_spec = job_spec["run_spec"]
+        backtest = run_spec["configuration"]["analyses"]["backtest"]
+        threshold = backtest["factor_strategy_bindings"].pop()
+        assert threshold["strategy_id"] == "Threshold-1"
+        backtest["groups"] = [{
+            "id": threshold["strategy_id"], "product_scope_ref": threshold["product_group_ref"],
+        }]
+        run_spec["strategy_plan"] = [{
+            "strategy_id": threshold["strategy_id"], "strategy_kind": "threshold",
+            "parameters": threshold["parameters"],
+            "requirements": {"factor_bindings": threshold["factor_bindings"]},
+        }]
+        plan = build_execution_plan("backtest", job_spec)
+        assert [item["strategy_id"] for item in plan["strategy_families"]] == strategy_ids
     if family == "threshold-quantile":
         frozen = job_spec["run_spec"]["configuration"]["shared"]["factors"]
         assert len(frozen) == 2
@@ -601,6 +618,7 @@ sys.exit(_main(*sys.argv[3:]))
     assert completed.status is JobStatus.SUCCEEDED, completed.error
     result = completed.result_summary
     assert result["factor_mode"] == mode
+    assert set(result["strategy_output_slots"]) == set(strategy_ids)
     if family == "threshold-quantile":
         slots = result["strategy_output_slots"]["Threshold-1"]
         assert len({slots["entry"], slots["exit"], slots["signal"]}) == 3

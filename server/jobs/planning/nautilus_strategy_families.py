@@ -8,6 +8,38 @@ from typing import Any
 from server.services.nautilus_bridge.strategy_families import margin_target_ratio, validate_factor_roles
 
 
+def freeze_run_strategy_families(run_spec: dict[str, Any], shared: dict) -> list[dict]:
+    """Combine configured templates with the remaining explicitly frozen strategies."""
+    from server.services.factor_strategy_templates import (
+        compile_factor_strategy_bindings,
+        normalize_factor_template_plan,
+    )
+
+    configured = compile_factor_strategy_bindings(run_spec["configuration"])
+    by_id = {spec["strategy_id"]: spec for spec in configured}
+    stored = run_spec.get("strategy_plan")
+    if stored is None:
+        return freeze_strategy_families(configured, shared)
+    if not isinstance(stored, list):
+        raise ValueError("strategy_plan must be an array")
+    additional = []
+    seen = set()
+    for spec in stored:
+        if not isinstance(spec, Mapping):
+            raise ValueError("strategy specification must be an object")
+        identity = str(spec.get("strategy_id") or spec.get("id") or "").strip()
+        if identity in seen:
+            raise ValueError(f"duplicate strategy_id in frozen strategy_plan: {identity}")
+        seen.add(identity)
+        configured_spec = by_id.get(identity)
+        if configured_spec is None:
+            additional.append(spec)
+        elif (spec.get("source") != "factor-template"
+              or normalize_factor_template_plan(spec) != normalize_factor_template_plan(configured_spec)):
+            raise ValueError(f"frozen strategy_plan conflicts with configured strategy: {identity}")
+    return freeze_strategy_families([*configured, *additional], shared)
+
+
 def freeze_strategy_families(specs: list, shared: dict) -> list[dict]:
     if not isinstance(specs, list):
         raise ValueError("strategy_specs must be an array")

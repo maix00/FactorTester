@@ -250,13 +250,9 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
         str(item.get("ref") or "")
         for item in factors if isinstance(item, dict) and item.get("ref")
     })
-    from server.services.factor_strategy_templates import compile_factor_strategy_bindings
-    frozen_families = compile_factor_strategy_bindings(configuration)
-    from .nautilus_strategy_families import freeze_strategy_families
+    from .nautilus_strategy_families import freeze_run_strategy_families
 
-    families = freeze_strategy_families(
-        frozen_families or run_spec.get("strategy_plan") or [], shared,
-    )
+    families = freeze_run_strategy_families(run_spec, shared)
     strategy_ids = {item["strategy_id"] for item in strategies}
     consumer_ids = {item["strategy_id"] for item in families}
     if strategy_ids != consumer_ids:

@@ -353,3 +353,40 @@ def test_portable_plan_preserves_each_product_adapter(tmp_path, monkeypatch):
     assert single["source_adapter"] == single_binding["inputs"][0]["runtime_adapter"]
     assert single["resolved"]["data_requirements"][0]["source_member"] == "minute-a"
     assert "source_adapters" not in single["resolved"]
+
+
+def test_mixed_native_strategy_plan_preserves_explicit_and_configured_strategies(monkeypatch):
+    from server.services.factor_strategy_templates import (
+        compile_factor_strategy_bindings,
+        normalize_factor_template_plan,
+    )
+
+    _install_compiler_mocks(monkeypatch)
+    run_spec = _run_spec()
+    configuration = run_spec["configuration"]
+    backtest = configuration["analyses"]["backtest"]
+    backtest["groups"].append({"id": "cli", "product_scope_ref": "scope:t"})
+    backtest["execution"]["nautilus_contract"]["settings"]["strategy_venue_bindings"].append({
+        "strategy_id": "cli", "venue_ids": ["CFFEX"],
+    })
+    ref = configuration["shared"]["factors"][0]["ref"]
+    native, = compile_factor_strategy_bindings(configuration)
+    run_spec["strategy_plan"] = [
+        normalize_factor_template_plan(native),
+        {
+            "strategy_id": "cli", "strategy_kind": "threshold",
+            "parameters": {"entry_threshold": 0.6},
+            "requirements": {"factor_bindings": {"signal": ref}},
+        },
+    ]
+
+    job = {"run_spec": run_spec}
+    plan = build_execution_plan("backtest", job)
+    assert [row["strategy_id"] for row in plan["strategy_families"]] == ["strategy:t", "cli"]
+    assert plan["strategy_families"][1]["parameters"]["entry_threshold"] == 0.6
+    assert all(row["strategy_ids"] == ["cli", "strategy:t"] for row in plan["catalog_staging"])
+    verify_execution_plan("backtest", {**job, "execution_plan": plan})
+
+    run_spec["strategy_plan"][0]["parameters"]["entry_threshold"] = 4
+    with pytest.raises(ValueError, match="conflicts with configured strategy: strategy:t"):
+        build_execution_plan("backtest", job)
