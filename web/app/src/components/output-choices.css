@@ -1,6 +1,6 @@
 .tr-output-choices {
   inline-size: 100%;
-  max-inline-size: 46rem;
+  max-inline-size: 52rem;
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -9,11 +9,11 @@
 
 .tr-output-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px 12px;
-  margin-block-end: 14px;
+  margin-block-end: 16px;
 }
 
 .tr-output-heading h2 {
@@ -28,18 +28,17 @@
 .tr-output-count {
   margin: 0 0 0 auto;
   color: var(--muted);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--sidebar);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
 .tr-output-list.ant-checkbox-group {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  column-gap: 20px;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: 8px;
 }
 
 .tr-output-list .ant-checkbox-wrapper {
@@ -47,16 +46,16 @@
   align-items: center;
   gap: 10px;
   box-sizing: border-box;
-  min-block-size: 40px;
+  min-block-size: 42px;
   margin: 0;
-  padding: 6px 8px;
-  border-block-end: 1px solid var(--line);
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
   font-size: 14px;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
-
-.tr-output-list .ant-checkbox-wrapper:last-child { border-block-end-color: transparent; }
 
 .tr-output-list .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled) {
   color: var(--text);
@@ -64,11 +63,13 @@
 
 .tr-output-list .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):hover {
   background: var(--sidebar);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
 }
 
-.tr-output-list .ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):has(input:checked) {
-  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
-  font-weight: 550;
+.tr-output-list .ant-checkbox-wrapper.ant-checkbox-wrapper-checked {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  font-weight: 600;
 }
 
 .tr-output-list .ant-checkbox-wrapper:has(input:focus-visible) {
