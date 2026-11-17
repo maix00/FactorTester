@@ -13,6 +13,7 @@ import { usePageInstance } from "../page-instance.ts";
 import { readJobArtifact } from "../artifacts.ts";
 import { FactorResults } from "./factor-results.tsx";
 import { seriesArtifact } from "../charts/factor-result.ts";
+import { useJobConfigurationRestore, type RestoreSource } from "../configuration/use-job-configuration-restore.ts";
 import { FrozenJobExecution, FrozenRunSpec } from "./frozen-run-spec.tsx";
 import { PropertyGroups } from "./property-groups.tsx";
 import { ObjectReference } from "./object-reference.tsx";
@@ -184,6 +185,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
         { key: "factor-series", label: t("factorResults.title"), children: <FactorResults result={null} artifactName={seriesArtifact(artifacts)} job={job} configuration={detail.configuration || detail.run_spec || detail.job_spec} /> },
       ]} /> : result ? <ResultView value={result} /> : <Empty description={t(terminalStatus(detail.status) ? "empty" : "jobs.waitingResults")} /> },
       { key: "configuration", label: t("jobs.configuration"), children: <>
+        {!readOnly ? <RestoreJobConfiguration source={{ ...detail, job_id: job.job_id, server_id: job.server_id || detail.server_id }} /> : null}
         <FrozenJobExecution plan={detail.execution_plan} binding={detail.job_spec?.execution_binding} />
         <FrozenRunSpec hash={detail.run_spec_hash} serverID={job.server_id || detail.server_id} />
       </> },
@@ -198,4 +200,13 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
           value={artifactName || undefined} options={htmlOptions} onChange={setArtifactName} /> : null}
         {artifactName ? <JobHtmlReport job={job} name={artifactName} /> : null}</> },
     ]} /></div>;
+}
+
+function RestoreJobConfiguration({ source }: { source: RestoreSource }): React.ReactElement | null {
+  const { t } = useTranslation();
+  const { canRestore, restore, restoring } = useJobConfigurationRestore();
+  if (!canRestore(source)) return null;
+  return <div className="tr-job-configuration-actions">
+    <Button loading={restoring === source.job_id} onClick={() => void restore(source)}>{t("jobs.restoreConfiguration")}</Button>
+  </div>;
 }

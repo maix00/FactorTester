@@ -22,10 +22,15 @@ def test_job_approval_preserves_execution_node_routing_and_refreshes_status(tmp_
 import React from {json.dumps(str(APP / 'node_modules/react/index.js'))};
 import {{createRoot}} from {json.dumps(str(APP / 'node_modules/react-dom/client.js'))};
 import {{JobDetail}} from {json.dumps(str(APP / 'src/components/job-detail.tsx'))};
+import {{AuthGate}} from {json.dumps(str(APP / 'src/auth.tsx'))};
+import {{PageInstanceProvider}} from {json.dumps(str(APP / 'src/page-instance.ts'))};
 import {json.dumps(str(APP / 'src/i18n.ts'))};
-createRoot(document.getElementById('root')!).render(<JobDetail
-  job={{{{ job_id: "job-1", server_id: "peer-manager", execution_node_id: "runner-1" }}}}
-  readOnly={{new URLSearchParams(location.search).has("read-only")}} />);
+createRoot(document.getElementById('root')!).render(<AuthGate><PageInstanceProvider
+  value={{{{id: "test", pageId: "job-detail", args: {{}}, mobile: false,
+    open: (page, args) => {{ window.opened = {{page, args}}; }}}}}}>
+  <JobDetail job={{{{ job_id: "job-1", server_id: "peer-manager", execution_node_id: "runner-1" }}}}
+    readOnly={{new URLSearchParams(location.search).has("read-only")}} />
+</PageInstanceProvider></AuthGate>);
 """, encoding="utf-8",
     )
     subprocess.run(
@@ -44,20 +49,30 @@ createRoot(document.getElementById('root')!).render(<JobDetail
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel="chrome", headless=True)
             try:
-                for width, read_only in ((1100, False), (390, True)):
+                for width, read_only, remote in ((1100, False, False), (390, True, False), (390, False, True)):
                     page = browser.new_page(viewport={"width": width, "height": 800})
                     errors = []
                     page.on("pageerror", lambda error: errors.append(str(error)))
-                    suffix = "?read-only" if read_only else ""
+                    suffix = "?read-only" if read_only else "?remote" if remote else ""
                     page.goto(f"http://127.0.0.1:{server.server_port}/index.html{suffix}")
                     page.evaluate("""() => {
                       localStorage.setItem('tr.language', 'zh');
                       window.EventSource = class { addEventListener() {} close() {} };
                       window.approvals = [];
+                      window.restores = [];
                       window.fetch = async (input, init) => {
                         const path = String(input);
                         let status = 200, data;
-                        if (path.includes('/approve?')) {
+                        if (path === '/api/session') {
+                          data = {session: {username: 'alice'}};
+                        } else if (path === '/api/public/entry') {
+                          data = {};
+                        } else if (path === '/api/server/network-info') {
+                          data = {server_id: location.search.includes('remote') ? 'local-manager' : 'peer-manager'};
+                        } else if (path.endsWith('/restore')) {
+                          window.restores.push([path, init.method]);
+                          data = {workspace: {workspace_id: 'restored-workspace'}, execution_selection_restored: false};
+                        } else if (path.includes('/approve?')) {
                           window.approvals.push([path, init.method]);
                           if (window.approvals.length === 1) {
                             status = 409;
@@ -69,7 +84,7 @@ createRoot(document.getElementById('root')!).render(<JobDetail
                           data = {
                             execution_plan: {kind: 'nautilus_strategy_family', execution_mode: 'process'},
                             job_spec: {execution_binding: {target: {node_id: 'runner-1'}}},
-                            task_detail: {job: {job_id: 'job-1', status: window.approvals.length === 2
+                            task_detail: {job: {job_id: 'job-1', owner: 'alice', status: window.approvals.length === 2
                               ? 'queued' : 'awaiting_confirmation',
                               plan_notices: [{severity: 'confirmation_required', message: '请核对冻结配置'}]}},
                           };
@@ -101,6 +116,20 @@ createRoot(document.getElementById('root')!).render(<JobDetail
                     expect(page.get_by_text("nautilus_strategy_family", exact=True)).to_be_visible()
                     page.get_by_role("button", name="冻结执行绑定").click()
                     expect(page.get_by_text("runner-1", exact=True)).to_be_visible()
+                    restore = page.get_by_role("button", name="用历史配置新建")
+                    if read_only or remote:
+                        expect(restore).to_have_count(0)
+                        assert page.evaluate("window.restores") == []
+                    else:
+                        restore.click()
+                        page.wait_for_function("!!window.opened")
+                        assert page.evaluate("window.restores") == [
+                            ["/api/test-authoring/jobs/job-1/restore", "POST"],
+                        ]
+                        assert page.evaluate("window.opened") == {
+                            "page": "test-bench",
+                            "args": {"workspaceId": "restored-workspace", "testTab": "configuration"},
+                        }
                     assert errors == []
                     page.close()
             finally:
