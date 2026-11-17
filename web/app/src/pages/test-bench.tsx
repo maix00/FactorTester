@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { Tabs } from "antd";
-import { FunctionPageHeader } from "../components/function-page.tsx";
 import { useTranslation } from "react-i18next";
 import { PageInstanceProvider, usePageInstance } from "../page-instance.ts";
 import { TestConfigurationPage } from "./test-configuration.tsx";
@@ -38,10 +37,13 @@ export function TestBenchPage(): React.ReactElement {
   const configurationInstance = { ...instance, active: instance.active !== false && tab === "configuration" };
   const jobsInstance = { ...instance, active: instance.active !== false && tab === "jobs" };
 
+  const localClient = hasDesktopClientBridge(window);
   return <section className="tr-test-bench-page" aria-label={t("nav.test-bench", { defaultValue: "Test bench" })}>
     <div className="tr-test-bench">
-      {!instance.mobile || hasDesktopClientBridge(window) ? <FunctionPageHeader title={t("nav.test-bench")} actions={hasDesktopClientBridge(window) ? <LocalNodeAccess /> : undefined} /> : null}
-      <Tabs className="tr-workbench-tabs" activeKey={tab} onChange={selectTab} items={[
+      <Tabs className="tr-workbench-tabs" activeKey={tab} onChange={selectTab} tabBarExtraContent={{
+        left: !instance.mobile ? <h1 className="tr-test-bench-title">{t("nav.test-bench")}</h1> : undefined,
+        right: localClient ? <LocalNodeAccess /> : undefined,
+      }} items={[
         { key: "configuration", label: t("nav.configuration", { defaultValue: "Test" }), children: <PageInstanceProvider value={configurationInstance}><TestConfigurationPage embedded /></PageInstanceProvider> },
         { key: "jobs", label: t("nav.jobs", { defaultValue: "Task queue" }), children: <PageInstanceProvider value={jobsInstance}><JobsPage embedded /></PageInstanceProvider> },
       ]} />

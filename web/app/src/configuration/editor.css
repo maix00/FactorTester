@@ -24,6 +24,7 @@
 .tr-config-nav-list > button.is-selected { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 600; }
 .tr-config-chevron { color: var(--muted); flex: none; font-size: 10px; }
 .tr-config-content { padding: 24px 28px 36px; min-width: 0; overflow: auto; }
+.tr-config-page[data-view="outputs"] .tr-config-content { background: var(--bg); }
 .tr-config-panel-heading { display: flex; align-items: center; margin-bottom: 18px; }
 .tr-config-panel-heading h2 { font-size: 22px; line-height: 1.3; margin: 0; font-weight: 650; letter-spacing: -.015em; overflow-wrap: anywhere; }
 .tr-config-strategy-form, .tr-config-field-editor, .tr-config-overview-list, .tr-config-strategy-catalog, .tr-config-setting-catalog { max-width: 940px; }
