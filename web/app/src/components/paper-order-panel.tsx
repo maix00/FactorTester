@@ -38,7 +38,8 @@ export function PaperOrderPanel({
     }
   };
   const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
-  return <div className="tr-paper-order-panel">
+  return <section className="tr-paper-order-panel" aria-label={t("dataSources.paperOrders")}>
+    <h2>{t("dataSources.paperOrders")}</h2>
     <Space wrap>
       <Select aria-label={t("dataSources.paper")} value={account.id} disabled={busy || active}
         options={accounts.map(item => ({value: item.id, label: item.label}))} onChange={value => {
@@ -47,7 +48,7 @@ export function PaperOrderPanel({
           setFilled("");
           setReceipt("");
         }}/>
-      <Button disabled={busy || !globalThis.crypto?.getRandomValues} onClick={() => {
+      <Button type="primary" disabled={busy || !globalThis.crypto?.getRandomValues} onClick={() => {
         const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
         bytes[6] = (bytes[6] & 15) | 64;
         bytes[8] = (bytes[8] & 63) | 128;
@@ -91,5 +92,5 @@ export function PaperOrderPanel({
           rules={[{required: true, pattern: /^(?=.*[1-9])[0-9]{1,12}(\.[0-9]{1,8})?$/}]}><Input inputMode="decimal"/></Form.Item>
       </Form>
     </Modal>
-  </div>;
+  </section>;
 }

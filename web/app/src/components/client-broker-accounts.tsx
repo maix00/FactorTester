@@ -104,7 +104,7 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
     </Space>;
   };
 
-  return <Card className="tr-broker-accounts" title={<h2>{t(`dataSources.${mode}`)}</h2>} extra={<Space wrap size={8}>
+  return <div className="tr-broker-workspace"><Card className="tr-broker-accounts" title={<h2>{t(`dataSources.${mode}`)}</h2>} extra={<Space wrap size={8}>
     <Button type="text" icon={<DatabaseOutlined aria-hidden="true" />} onClick={() => setSetupOpen(true)}>{t("dataSources.title")}</Button>
     <Button type="primary" disabled={sources.loading} icon={<PlusOutlined aria-hidden="true" />} onClick={() => setOpen(true)}>{t("dataSources.addAccount")}</Button>
   </Space>}>
@@ -125,11 +125,6 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
     ]} />) : sources.loading ? <div className="tr-broker-empty"><Spin /></div> :
       !error ? <Empty className="tr-broker-empty" image={<WalletOutlined aria-hidden="true" />}
         description={t("dataSources.noAttachedAccounts")}/> : null}
-    {mode === "paper" ? <PaperOrderPanel request={sources.perform} accounts={attached
-      .filter(row => operations.get(row.provider)?.includes("paper_submit") &&
-                     operations.get(row.provider)?.includes("paper_order"))
-      .map(row => ({id: row.id, label: [row.sourceName, row.accountMask].filter(Boolean).join(" · "),
-        canCancel: operations.get(row.provider)?.includes("paper_cancel") === true}))}/> : null}
     <Modal open={open} width={640} title={t("dataSources.selectAccount")}
       okText={t("dataSources.addAccount")} cancelText={t("dataSources.cancel")} onCancel={() => {setOpen(false); setSelected([]);}}
       onOk={() => void perform("attach", {account_ids: selectedIDs}, "attach")}
@@ -158,5 +153,11 @@ export function ClientBrokerAccounts({mode}: {mode: BrokerMode}): React.ReactEle
       onClose={() => setSetupOpen(false)} destroyOnHidden>
       <DataSourceSettings/>
     </Drawer>
-  </Card>;
+  </Card>
+    {mode === "paper" ? <PaperOrderPanel request={sources.perform} accounts={attached
+      .filter(row => operations.get(row.provider)?.includes("paper_submit") &&
+                     operations.get(row.provider)?.includes("paper_order"))
+      .map(row => ({id: row.id, label: [row.sourceName, row.accountMask].filter(Boolean).join(" · "),
+        canCancel: operations.get(row.provider)?.includes("paper_cancel") === true}))}/> : null}
+  </div>;
 }

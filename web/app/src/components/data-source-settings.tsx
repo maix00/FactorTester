@@ -1,6 +1,6 @@
 import React, {useState} from "react";
 import {Alert, Button, Checkbox, Drawer, Empty, Form, Input, Modal, Select, Space, Spin, Tag} from "antd";
-import {DatabaseOutlined, PlusOutlined, ReloadOutlined} from "@ant-design/icons";
+import {DatabaseOutlined, DownloadOutlined, EditOutlined, PlusOutlined, ReloadOutlined} from "@ant-design/icons";
 import {useTranslation} from "react-i18next";
 import {hasDataSourceBridge, sourceCredentialPayload, type BrokerMode, type SourceConnection} from "../data-source-bridge.ts";
 import {useDataSources} from "./use-data-sources.ts";
@@ -59,7 +59,7 @@ export function DataSourceSettings(): React.ReactElement {
   return <section aria-label={t("dataSources.title")}>
     <div className="tr-data-sources-toolbar">
       <Button type="primary" icon={<PlusOutlined/>} disabled={!presets.length || !!busy} onClick={() => open(null)}>{t("dataSources.add")}</Button>
-      {sources.canInstall ? <Button loading={busy === "install_connector"} disabled={!!busy}
+      {sources.canInstall ? <Button icon={<DownloadOutlined />} loading={busy === "install_connector"} disabled={!!busy}
         onClick={() => void perform("install_connector", {})}>{t("dataSources.installConnector")}</Button> : null}
       <Button type="text" className="tr-data-source-refresh" icon={<ReloadOutlined/>} aria-label={t("configuration.reload")} onClick={sources.reload}/>
     </div>
@@ -73,8 +73,8 @@ export function DataSourceSettings(): React.ReactElement {
               {presetNames.get(source.provider) !== source.name ?
                 <small>{presetNames.get(source.provider) ?? source.provider}</small> : null}
             </div></div>
-            <Space size={4}>
-            <Button type="text" disabled={!!busy} onClick={() => open(source)}>{t("dataSources.edit")}</Button>
+            <Space size={4} wrap className="tr-data-source-actions">
+            <Button type="text" icon={<EditOutlined />} disabled={!!busy} onClick={() => open(source)}>{t("dataSources.edit")}</Button>
             <Button type="text" danger disabled={!!busy} onClick={() => Modal.confirm({
               title: t("dataSources.removeTitle"), okText: t("dataSources.remove"),
               cancelText: t("dataSources.cancel"), okButtonProps: {danger: true}, onOk: () => perform("remove", {id: source.id}),
