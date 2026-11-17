@@ -1,5 +1,5 @@
-import React, {useState} from "react";
-import {Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space} from "antd";
+import React, {useId, useState} from "react";
+import {Alert, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space} from "antd";
 import {PlusOutlined, SearchOutlined} from "@ant-design/icons";
 import {useTranslation} from "react-i18next";
 
@@ -13,6 +13,7 @@ export function PaperOrderPanel({
 }): React.ReactElement | null {
   const {t} = useTranslation();
   const [form] = Form.useForm<OrderValues>();
+  const accountLabel = useId(), receiptLabel = useId();
   const [active, setActive] = useState(false);
   const [accountID, setAccountID] = useState<string | undefined>(undefined);
   const [receipt, setReceipt] = useState("");
@@ -39,44 +40,52 @@ export function PaperOrderPanel({
     }
   };
   const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
-  return <section className="tr-paper-order-panel" aria-label={t("dataSources.paperOrders")}>
-    <header className="tr-paper-order-header"><h2>{t("dataSources.paperOrders")}</h2>
-    <Space wrap>
-      <Select aria-label={t("dataSources.paper")} value={account.id} disabled={busy || active}
-        options={accounts.map(item => ({value: item.id, label: item.label}))} onChange={value => {
-          setAccountID(value);
-          setStatus("");
-          setFilled("");
-          setReceipt("");
-        }}/>
-      <Button icon={<PlusOutlined aria-hidden="true"/>} disabled={busy || !globalThis.crypto?.getRandomValues} onClick={() => {
-        const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
-        bytes[6] = (bytes[6] & 15) | 64;
-        bytes[8] = (bytes[8] & 63) | 128;
-        const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-        setReceipt([hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-"));
-        setStatus("");
-        setFilled("");
-        form.resetFields();
-        setActive(true);
-      }}>{t("dataSources.paperOrder")}</Button>
-    </Space></header>
-    <Space.Compact className="tr-paper-order-lookup">
-      <Input aria-label={t("dataSources.paperReceipt")} placeholder={t("dataSources.paperReceipt")}
-        value={receipt} disabled={busy || active} onChange={event => {
-          setReceipt(event.target.value.trim());
-          setStatus("");
-          setFilled("");
-        }}/>
-      <Button icon={<SearchOutlined aria-hidden="true"/>} loading={busy && !active} disabled={!uuid.test(receipt) || active}
-        onClick={() => void invoke("paper_order")}>{t("dataSources.paperRead")}</Button>
-    </Space.Compact>
-    {account.canCancel && ["submitted", "partially_filled", "uncertain"].includes(status) ?
-      <Popconfirm title={t("dataSources.paperCancel")} onConfirm={() => invoke("paper_cancel")}>
-        <Button disabled={busy || active || !uuid.test(receipt)}>{t("dataSources.paperCancel")}</Button>
-      </Popconfirm> : null}
-    {status ? <Alert type={status === "uncertain" || status === "read_failed" ? "warning" : "info"}
-      message={t(`dataSources.paperStatus.${status}`)} description={filled ? t("dataSources.paperFilled", {filled}) : undefined}/> : null}
+  const newOrder = () => {
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    setReceipt([hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-"));
+    setStatus("");
+    setFilled("");
+    form.resetFields();
+    setActive(true);
+  };
+  return <section aria-label={t("dataSources.paperOrders")}>
+    <Card className="tr-broker-accounts tr-paper-order-panel" title={<h2>{t("dataSources.paperOrders")}</h2>}
+      extra={<Button icon={<PlusOutlined aria-hidden="true"/>} disabled={busy || !globalThis.crypto?.getRandomValues}
+        onClick={newOrder}>{t("dataSources.paperOrder")}</Button>}>
+      <div className="tr-paper-order-fields">
+        <div className="tr-paper-order-field">
+          <span id={accountLabel}>{t("dataSources.paper")}</span>
+          <Select aria-labelledby={accountLabel} value={account.id} disabled={busy || active}
+            options={accounts.map(item => ({value: item.id, label: item.label}))} onChange={value => {
+              setAccountID(value);
+              setStatus("");
+              setFilled("");
+              setReceipt("");
+            }}/>
+        </div>
+        <div className="tr-paper-order-field">
+          <label htmlFor={receiptLabel}>{t("dataSources.paperReceipt")}</label>
+          <Space.Compact className="tr-paper-order-lookup" block>
+            <Input id={receiptLabel} value={receipt} disabled={busy || active} onChange={event => {
+              setReceipt(event.target.value.trim());
+              setStatus("");
+              setFilled("");
+            }}/>
+            <Button icon={<SearchOutlined aria-hidden="true"/>} loading={busy && !active} disabled={!uuid.test(receipt) || active}
+              onClick={() => void invoke("paper_order")}>{t("dataSources.paperRead")}</Button>
+          </Space.Compact>
+        </div>
+      </div>
+      {account.canCancel && ["submitted", "partially_filled", "uncertain"].includes(status) ?
+        <Popconfirm title={t("dataSources.paperCancel")} onConfirm={() => invoke("paper_cancel")}>
+          <Button disabled={busy || active || !uuid.test(receipt)}>{t("dataSources.paperCancel")}</Button>
+        </Popconfirm> : null}
+      {status ? <Alert type={status === "uncertain" || status === "read_failed" ? "warning" : "info"}
+        message={t(`dataSources.paperStatus.${status}`)} description={filled ? t("dataSources.paperFilled", {filled}) : undefined}/> : null}
+    </Card>
     <Modal open={active} title={t("dataSources.paperOrder")}
       okText={t("dataSources.paperSubmit")} cancelText={t("dataSources.cancel")} onCancel={() => {if (!busy) setActive(false);}}
       onOk={() => form.submit()} confirmLoading={busy} destroyOnHidden>

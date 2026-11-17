@@ -13,8 +13,7 @@
   border-color: var(--line);
 }
 
-.tr-broker-accounts > .ant-card-head .ant-card-head-title h2,
-.tr-paper-order-panel h2 {
+.tr-broker-accounts > .ant-card-head .ant-card-head-title h2 {
   margin: 0;
   color: var(--text);
   font-size: 16px;
@@ -106,47 +105,35 @@
 @media (max-width: 540px) {
   .tr-broker-accounts > .ant-card-head { padding-inline: 14px; }
   .tr-broker-accounts > .ant-card-head .ant-card-head-wrapper { flex-wrap: wrap; gap: 8px; padding-block: 10px; }
-  .tr-broker-accounts > .ant-card-head .ant-card-head-title { flex: 1 1 auto; min-inline-size: 8rem; white-space: normal; }
+  .tr-broker-accounts > .ant-card-head .ant-card-head-title { flex: 1 1 auto; min-inline-size: min-content; white-space: normal; }
   .tr-broker-accounts > .ant-card-head .ant-card-extra { margin-inline-start: 0; }
 }
 
-.tr-paper-order-panel {
+.tr-paper-order-panel > .ant-card-body {
+  display: grid;
+  gap: 12px;
+  padding: 14px 20px 16px;
+}
+
+.tr-paper-order-fields {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  column-gap: 16px;
-  row-gap: 10px;
-  padding: 14px 20px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
+  gap: 12px 16px;
+}
+
+.tr-paper-order-field {
+  flex: 1 1 13rem;
+  display: grid;
+  align-content: start;
+  gap: 6px;
   min-inline-size: 0;
 }
 
-.tr-paper-order-header {
-  display: flex;
-  flex: 1 0 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding-block-end: 10px;
-  border-block-end: 1px solid var(--line);
-}
-
-.tr-paper-order-lookup {
-  flex: 1 1 26rem;
-  max-inline-size: 32rem;
-  min-inline-size: min(100%, 16rem);
-}
-
-.tr-paper-order-panel > .ant-alert {
-  flex-basis: 100%;
-}
-
-.tr-paper-order-lookup > .ant-input {
-  min-inline-size: 0;
-}
+.tr-paper-order-field:last-child { flex-basis: 23rem; }
+.tr-paper-order-field > :is(label, span) { color: var(--muted); font-size: 13px; }
+.tr-paper-order-lookup > .ant-input { min-inline-size: 0; }
+.tr-paper-order-panel > .ant-card-body > .ant-alert { margin: 0; }
+.tr-paper-order-panel > .ant-card-body > .ant-btn { justify-self: start; }
 
 .tr-broker-candidates .ant-checkbox-wrapper > span:last-child {
   flex: 1;
@@ -161,6 +148,5 @@
 .tr-broker-candidate-main .ant-tag { margin-inline-end: 0; }
 
 @media (max-width: 540px) {
-  .tr-paper-order-panel { padding-inline: 14px; }
-  .tr-paper-order-lookup { flex: 1 1 100%; }
+  .tr-paper-order-panel > .ant-card-body { padding-inline: 14px; }
 }
