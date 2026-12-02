@@ -318,3 +318,23 @@ CouchDB GET -> 200
 
 This validates retry for new Nautilus Jobs without re-planning the strategy
 catalog.  Legacy backtests without a frozen plan still return 409.
+
+## Publisher-confirm wiring correction (2026-12-02, #443)
+
+Static/local inspection found the Celery publisher previously left pyamqp's
+`confirm_publish=False` default in effect and never used its confirmation timeout,
+although the outbox contract above requires an ACK before `sent`. Both planning
+and execution publishers now enable `broker_transport_options.confirm_publish`,
+pass finite positive confirmation/connection/socket read/write timeouts, publish persistent JSON
+messages through durable target queues, and mark mandatory routing. The one-shot
+Celery application is closed after each publish. Timeout or negative ACK reaches
+the existing bounded outbox retry path; it cannot be silently marked `sent`.
+
+Local tests cover actual Celery connection-option propagation without connecting,
+AMQP MessageNacked/confirmation-timeout failure and outbox state, and the shared
+planning/execution settings. The revised isolated LeoMax probe overlays this exact
+publisher, records successful blocking confirmation timings, and checks local Job
+and artifact hashes from a fresh process after the worker has stopped. Actual
+RabbitMQ and post-worker read-back still require a successful raw Linux receipt;
+these tests are not Keycloak or central CouchDB acceptance, and no production
+publisher was changed by this source patch.

@@ -73,3 +73,30 @@ def test_package_contains_only_reviewed_code_and_reproducible_import_mapping(tmp
     with tarfile.open(receipt['archive']) as archive:
         assert all(not m.name.startswith('/') and '..' not in Path(m.name).parts for m in archive.getmembers())
         assert not any(m.name.endswith(('.whl','.parquet','.sqlite')) for m in archive.getmembers())
+
+
+def test_finished_job_and_artifacts_are_readable_in_a_fresh_process(tmp_path):
+    import hashlib,json,os,subprocess,sys
+    from server.jobs.models import JobRecord
+    from server.jobs.repository.sqlite import JobRepository
+    from server.jobs.states import JobStatus
+    repository=JobRepository(tmp_path/'jobs.sqlite')
+    repository.create(JobRecord(job_id='isolated-queue-factor',run_id='r',owner='owner',
+        owner_issuer='urn:isolated-test',owner_subject='synthetic',workspace_id='w',
+        kind='factor_evaluation',status=JobStatus.SUBMITTED))
+    for status in (JobStatus.QUEUED,JobStatus.RUNNING):
+        repository.transition('isolated-queue-factor',status)
+    repository.transition('isolated-queue-factor',JobStatus.SUCCEEDED,result_summary={'finite_values':5})
+    directory=tmp_path/'artifacts'/'isolated-queue-factor';directory.mkdir(parents=True)
+    for name in ('factor_series_data.json','factor_series_receipt.json'):
+        (directory/name).write_text(json.dumps({'synthetic':True}))
+    code=f'''from pathlib import Path
+import json
+from tests.benchmarks.leomax_queue_job_probe import readback
+print(json.dumps(readback(Path({str(tmp_path)!r}))))
+'''
+    process=subprocess.run([sys.executable,'-c',code],capture_output=True,text=True,timeout=20)
+    assert process.returncode==0,process.stderr
+    value=json.loads(process.stdout)
+    assert value['reader_pid']!=os.getpid() and value['finite_values']==5
+    assert value['artifacts']=={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in directory.iterdir()}

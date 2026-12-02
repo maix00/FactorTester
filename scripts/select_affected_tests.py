@@ -684,6 +684,7 @@ EXACT_PATH_TESTS = {
     "tests/benchmarks/run_leomax_queue_job.py": ("tests/benchmarks/test_leomax_queue_job.py",),
     "tests/benchmarks/package_leomax_queue_job.py": ("tests/benchmarks/test_leomax_queue_job.py",),
     "server/services/factor_inputs/resolver.py": ("tests/benchmarks/test_leomax_queue_job.py", "tests/server/test_run_spec_factor_resolution.py", "tests/server/test_research_column_jobs.py"),
+    "server/jobs/dispatch/dispatcher.py": ("tests/server/test_job_dispatch_runner.py", "tests/server/test_job_dispatch_outbox.py", "tests/server/test_job_dispatch_planning.py"),
     "sources/research.py": ("tests/server/test_research_column_jobs.py",),
     "server/modules/research/research_column_routes.py": ("tests/server/test_research_column_jobs.py",),
     "server/modules/research/__init__.py": ("tests/server/test_research_column_jobs.py", "tests/server/test_research_job_lifecycle.py"),

@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "operation": "authorized-readonly-control-follow-up",
+  "observed_at_utc": "2026-12-02T12:13:07.885135+00:00",
+  "scope": "existing-public-TradeResearch-deployment",
+  "production_changed": false,
+  "services_restarted": false,
+  "network_changed": false,
+  "new_principal_login_tested": false,
+  "business_object_write_tested": false,
+  "running_manager_revision": "a69d6bbaa7bfc4893da8199578ce0772b06da23d",
+  "checks": {
+    "actual_process_configured_control_pg": {
+      "configured_host": "172.30.185.3",
+      "port": 5432,
+      "tcp": true,
+      "configuration_credentials_output": false
+    },
+    "couch_dns_health_and_anonymous_boundary": {
+      "dns_name": "couchdb",
+      "up_status": "ok",
+      "anonymous_object_read_http_status": 401
+    },
+    "oidc_discovery_and_jwks": {
+      "issuer": "https://101.133.144.27:7998/identity/realms/traderesearch",
+      "jwks_keys": 2
+    }
+  },
+  "resource_sample_observed_at_utc": "2026-12-02T12:07:45.432011+00:00",
+  "resource_sample": {
+    "manager": {"memory_mib": 449.9, "memory_limit_bytes": 3221225472, "healthy": true},
+    "couchdb": {"memory_mib": 80.69, "memory_limit_bytes": 1073741824, "healthy": true},
+    "control_postgresql": {"memory_mib": 42.97, "container_memory_limit_bytes": 0, "healthy": true},
+    "keycloak": {"memory_mib": 616.5, "memory_limit_bytes": 1073741824, "healthy": true},
+    "rabbitmq": {"memory_mib": 141.1, "container_memory_limit_bytes": 0, "running": true, "healthcheck_configured": false}
+  },
+  "notes": [
+    "One bounded idle sample, not a resource peak or production load test.",
+    "The security-bound control PostgreSQL path remains its configured private fixed address; ordinary dynamic service DNS was not substituted for it.",
+    "An exploratory postgresql-control DNS TCP check was refused because its transport address is not the configured listening path. This was not misreported as a failure of the configured control database.",
+    "OIDC discovery/JWKS availability is not proof of a user grant, token validation or protected Job authorization.",
+    "No read-write CouchDB acceptance or deployment of the new source-column Job/publisher patch is claimed."
+  ]
+}

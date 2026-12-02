@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import os
 
 from server import branding
@@ -27,6 +28,10 @@ class KombuPublisher:
     queue: str = DEFAULT_QUEUE
     confirm_timeout: float = 10.0
 
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.confirm_timeout) or self.confirm_timeout <= 0:
+            raise ValueError("publisher confirmation timeout must be finite and positive")
+
     def target_queue(self, message: DispatchMessage) -> str:
         return f"{self.queue}.{message.deployment_id}.{message.service_port}"
 
@@ -41,20 +46,31 @@ class KombuPublisher:
         from kombu import Exchange, Queue
 
         name = self.target_queue(message)
-        exchange = Exchange("factortester", type="direct")
-        queue = Queue(name, exchange, routing_key=name)
-        app = Celery("factortester.dispatch-publisher", broker=self.broker_url)
-        app.send_task(
-            task,
-            args=[message.to_dict()],
-            queue=queue,
-            exchange=exchange,
-            routing_key=name,
-            declare=[queue],
-            serializer="json",
-            retry=False,
-            ignore_result=True,
-        )
+        exchange = Exchange("factortester", type="direct", durable=True)
+        queue = Queue(name, exchange, routing_key=name, durable=True)
+        # pyamqp defaults to unconfirmed publishes. send_task must block on the
+        # broker's ACK/NACK before DispatchRunner can mark the outbox row sent.
+        with Celery(
+            "factortester.dispatch-publisher", broker=self.broker_url,
+            broker_transport_options={"confirm_publish": True,
+                                      "read_timeout": self.confirm_timeout,
+                                      "write_timeout": self.confirm_timeout},
+            broker_connection_timeout=self.confirm_timeout,
+        ) as app:
+            app.send_task(
+                task,
+                args=[message.to_dict()],
+                queue=queue,
+                exchange=exchange,
+                routing_key=name,
+                declare=[queue],
+                serializer="json",
+                delivery_mode=2,
+                mandatory=True,
+                confirm_timeout=self.confirm_timeout,
+                retry=False,
+                ignore_result=True,
+            )
 
 class DispatchRunner:
     """One dispatcher tick: lease -> publish -> mark sent/failed."""

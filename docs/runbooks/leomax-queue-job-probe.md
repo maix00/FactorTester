@@ -51,3 +51,14 @@ fixture evidence only. Formal HTTP submission already uses existing /api/runs;
 it is separately covered by the verified-principal HTTP fixture. Real Keycloak
 and central CouchDB persistence remain later isolated stages; do not infer them
 from RabbitMQ guest authentication or pull another image without budget admission.
+
+Publisher reliability follow-up: the revised source package also includes
+`server/jobs/dispatch/dispatcher.py`, enabling blocking broker confirmations,
+mandatory persistent messages and bounded socket/confirmation waits. The probe
+records planning/outbox confirmation durations and then stops the worker before
+reopening the terminal Job and artifact hashes from a fresh Python process.
+A non-graceful worker shutdown fails the probe rather than certifying persistence.
+This remains local filesystem/SQLite evidence, not a central CouchDB or broker
+restart-durability claim. Preserve the earlier package and receipts; use a new
+extracted directory and its new independently supplied manifest hash. Do not run
+two copies concurrently or rebuild/re-pull images for this correction.

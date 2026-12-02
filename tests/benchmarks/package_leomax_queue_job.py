@@ -12,6 +12,7 @@ MODULES=(
     'traderesearch_data/research/__init__.py','traderesearch_data/research/columns.py',
     'traderesearch_data/research/catalog.py',
     'server/jobs/factor_analysis/research_columns.py','server/jobs/dispatch/research_runners.py',
+    'server/jobs/dispatch/dispatcher.py',
     'server/jobs/planning/research_execution.py','server/services/factor_inputs/resolver.py',
     'tools/parameters/DataColumnParam.py',
 )

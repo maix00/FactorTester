@@ -108,7 +108,9 @@ def main():
             stdout=log, stderr=subprocess.STDOUT)
         try:
             repo.claim_planning(job.job_id, 1)
+            publish_started=time.monotonic()
             publisher.publish_plan(message)
+            planning_confirm_seconds=time.monotonic()-publish_started
             end = time.monotonic()+90
             while time.monotonic()<end:
                 current = repo.load(job.job_id)
@@ -117,7 +119,9 @@ def main():
                     raise RuntimeError('queue planner failed: '+str(current.error))
                 time.sleep(.2)
             else: raise TimeoutError('actual AMQP planning timeout')
+            publish_started=time.monotonic()
             dispatched = DispatchRunner(DispatchOutbox(settings.CACHE_DB_PATH), publisher).run_once()
+            execution_confirm_seconds=time.monotonic()-publish_started
             if dispatched['sent'] != 1: raise RuntimeError('expected exactly one actual outbox publish')
             end=time.monotonic()+60
             while time.monotonic()<end:
@@ -148,12 +152,47 @@ def main():
                 production_registered=False, couchdb_tested=False, orders=0,
                 controller_pid=os.getpid(), worker_pid=current.worker_pid, job_id=job.job_id,
                 finite_values=5, outbox_sent=dispatched['sent'], duplicate_terminal_unchanged=True,
+                publisher_confirmation_completed=True, planning_confirm_seconds=planning_confirm_seconds,
+                execution_outbox_confirm_seconds=execution_confirm_seconds,
                 artifacts=[dict(name=p.name,sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for p in files])
-            (state/'probe.json').write_text(json.dumps(result,indent=2))
         finally:
             worker.terminate()
             try: worker.wait(timeout=10)
-            except subprocess.TimeoutExpired: worker.kill(); worker.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                worker.kill(); worker.wait(timeout=5)
+                raise RuntimeError('worker did not stop gracefully; no post-stop persistence claim')
+    # Reopen after the executing worker and its prefork child have stopped.
+    # This is local filesystem/SQLite persistence, not central CouchDB proof.
+    fresh=json.loads(subprocess.check_output([sys.executable,__file__,'--readback'],text=True,timeout=20))
+    if fresh['reader_pid'] in {os.getpid(),current.worker_pid} or fresh['job_id']!=job.job_id:
+        raise RuntimeError('fresh-process persistence reader identity mismatch')
+    expected={row['name']:row['sha256'] for row in result['artifacts']}
+    if fresh['artifacts']!=expected or fresh['finite_values']!=5:
+        raise RuntimeError('persisted result changed after worker stopped')
+    result['fresh_process_readback']=fresh
+    (state/'probe.json').write_text(json.dumps(result,indent=2))
 
 
-if __name__ == '__main__': main()
+def readback(state):
+    import settings
+    from scripts import data_dir
+    settings.CACHE_DB_PATH=state/'jobs.sqlite'
+    data_dir.CACHE_DB_PATH=settings.CACHE_DB_PATH
+    from server.jobs.repository.sqlite import JobRepository
+    from server.jobs.states import JobStatus
+    record=JobRepository(settings.CACHE_DB_PATH).load('isolated-queue-factor')
+    if record is None or record.status!=JobStatus.SUCCEEDED:
+        raise RuntimeError('fresh reader did not find a succeeded Job')
+    artifacts={p.name:hashlib.sha256(p.read_bytes()).hexdigest()
+               for p in (state/'artifacts').rglob('*.json')}
+    if 'factor_series_data.json' not in artifacts or 'factor_series_receipt.json' not in artifacts:
+        raise RuntimeError('persisted series/receipt missing')
+    return dict(reader_pid=os.getpid(),job_id=record.job_id,finite_values=record.result_summary['finite_values'],
+                artifacts=artifacts)
+
+
+if __name__ == '__main__':
+    if sys.argv[1:]==['--readback']:
+        print(json.dumps(readback(Path('/shared-cache'))))
+    else:
+        main()

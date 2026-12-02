@@ -1225,3 +1225,11 @@ def test_queue_probe_and_clean_resolver_select_offline_native_boundary_checks():
         mode,targets=selector.select({path})
         assert mode=='SCOPED'
         assert 'tests/benchmarks/test_leomax_queue_job.py' in targets
+
+
+def test_amqp_publisher_change_selects_confirmation_outbox_and_planning_checks():
+    mode,targets=selector.select({'server/jobs/dispatch/dispatcher.py'})
+    assert mode=='SCOPED'
+    assert set(targets)=={'tests/server/test_job_dispatch_runner.py',
+                          'tests/server/test_job_dispatch_outbox.py',
+                          'tests/server/test_job_dispatch_planning.py'}
