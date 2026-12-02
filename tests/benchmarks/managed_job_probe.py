@@ -14,7 +14,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlsplit, urlencode
 
 if __package__:
     from . import managed_job_realm as realm
@@ -64,6 +64,31 @@ def environment(revision):
         'NO_PROXY':'127.0.0.1,localhost','no_proxy':'127.0.0.1,localhost'}
 
 
+
+def service_path(path,**query):
+    """Use this actual isolated Manager identity, not an invented node ID."""
+    return path+'?'+urlencode({'port':8000,'server_id':realm.MANAGER,**query})
+
+
+def http_error_diagnostic(status,url,method,body):
+    """Finite normal-error categories only; never retain provider response text."""
+    category='http_error';format='non_json';oversize=len(body)>4096
+    if not oversize:
+        try:
+            value=json.loads(body);format='json'
+        except (ValueError,UnicodeDecodeError):value={}
+        if isinstance(value,dict):
+            categories={
+                'port is not an active service published by this server':'selected_service_not_published',
+                'port must be an integer or all':'invalid_service_port',
+                'port must be an integer':'invalid_service_port',
+                '不支持的任务范围':'unsupported_job_scope'}
+            error=value.get('error')
+            category=categories.get(error,'unclassified_json_error') if isinstance(error,str) else 'unclassified_json_error'
+    return {'status':int(status),'path':urlsplit(url).path,'method':method,
+        'category':category,'response_format':format,'response_oversize':oversize}
+
+
 def request(url, *, token='', method='GET', payload=None, basic=False):
     headers = {}
     if token: headers['Authorization'] = 'Bearer '+token
@@ -73,10 +98,18 @@ def request(url, *, token='', method='GET', payload=None, basic=False):
     data = None
     if payload is not None:
         data = json.dumps(payload).encode(); headers['Content-Type'] = 'application/json'
-    with urllib.request.urlopen(urllib.request.Request(url, data=data, method=method, headers=headers), timeout=10) as response:
-        value = response.read(4*1024**2+1)
-        if len(value)>4*1024**2: raise ValueError('bounded HTTP response exceeded')
-        return response.status, value
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=data, method=method, headers=headers), timeout=10) as response:
+            value = response.read(4*1024**2+1)
+            if len(value)>4*1024**2: raise ValueError('bounded HTTP response exceeded')
+            return response.status, value
+    except urllib.error.HTTPError as exc:
+        try:
+            exc.safe_diagnostic=http_error_diagnostic(exc.code,url,method,exc.read(4097))
+        finally:
+            exc.close()
+        raise
+
 
 
 
@@ -136,6 +169,22 @@ def json_request(path, token, **kwargs):
     return status, json.loads(data)
 
 
+def await_selected_service(token,*,running,timeout=90):
+    def ready():
+        if not running(): raise RuntimeError('normal backend process exited before service readiness')
+        _,ports=json_request('/api/jobs/ports',token)
+        if 8000 not in ports.get('ports',[]): return None
+        try:
+            status,value=json_request(service_path('/api/jobs',scope='mine'),token)
+        except urllib.error.HTTPError as exc:
+            if exc.code==400 and getattr(exc,'safe_diagnostic',{}).get('category')=='selected_service_not_published':
+                return None  # a disappearing published port is retried within the same deadline
+            raise
+        if status!=200 or not isinstance(value.get('jobs'),list): raise ValueError('normal Job-list readiness response differs')
+        return {'server_id':realm.MANAGER,'port':8000,'scope':'mine','published':True,'job_list_http_status':status}
+    return wait_for(ready,timeout=timeout)
+
+
 def stop(process):
     if process.poll() is None:
         process.terminate()
@@ -161,12 +210,12 @@ def reader():
     if session['keycloak_subject'] != expected['subject']: raise ValueError('reader owner differs')
     if Path(expected['former_output_root']).exists(): raise ValueError('local retained outputs still available')
     path = '/api/reports/'+quote(expected['report_ref'],safe='')
-    _, document = json_request(path+'?port=8000&server_id=local',token)
-    _, listing = json_request(path+'/attachments?port=8000&server_id=local',token)
+    _, document = json_request(service_path(path),token)
+    _, listing = json_request(service_path(path+'/attachments'),token)
     verify_central_manifest(document,listing,expected,session)
     hashes={}
     for name, digest in expected['artifacts'].items():
-        _, data = request(BASE+path+'/attachments/'+quote(name,safe='')+'?port=8000&server_id=local',token=token)
+        _, data = request(BASE+service_path(path+'/attachments/'+quote(name,safe='')),token=token)
         hashes[name]=hashlib.sha256(data).hexdigest()
         if hashes[name]!=digest: raise ValueError('central attachment hash differs from frozen ledger')
     if not hashes: raise ValueError('no selected central artifact read')
@@ -230,7 +279,9 @@ def main():
             raise ValueError('Manager source offers do not include actual owner')
         stage('manager_internal_admission_and_source_offers')
         # Backend readiness must authenticate a real gateway request, not Manager-only authoring.
-        wait_for(lambda: json_request('/api/jobs?port=8000&server_id=local',token))
+        report['pending_operation']='selected_service_readiness'
+        report['selected_service']=await_selected_service(token,running=lambda:state.is_running(SOURCE))
+        stage('authenticated_published_backend_and_job_list')
         for label,command in (
             ('worker',[sys.executable,'-m','celery','-A','server.jobs.dispatch.worker_app','worker','--pool=prefork',
                        '--concurrency=1','--prefetch-multiplier=1','--without-gossip','--without-mingle','--without-heartbeat',
@@ -241,25 +292,29 @@ def main():
         from server.jobs.repository.sqlite import JobRepository
         repository=JobRepository()
         wait_for(lambda: repository.worker_target_online('source-8000',8000),timeout=90,children=processes)
+        report['pending_operation']='workspace_creation'
         _,created=json_request('/api/test-authoring/workspaces',token,method='POST',payload={
             'title':'isolated synthetic numeric research','factors':payload['factors']})
         workspace=created['workspace']
         from server.services.research_configurations import SCHEMA_VERSION
         configuration={'schema_version':SCHEMA_VERSION,'shared':{'factors':payload['factors']},
             'analyses':{'factor_evaluation':{'execution':{'settings':{'input_kind':'research_columns','factor_ref':payload['factor_ref']}}}},'ui':{}}
+        report['pending_operation']='configuration_update'
         _,updated=json_request('/api/test-authoring/workspaces/'+workspace['workspace_id']+'/configuration',token,
             method='PUT',payload={'expected_revision':workspace['configuration']['revision'],'payload':configuration})
-        status,submitted=json_request('/api/runs?port=8000&server_id=local',token,method='POST',payload={
+        report['pending_operation']='run_submission'
+        status,submitted=json_request(service_path('/api/runs'),token,method='POST',payload={
             'workspace_id':workspace['workspace_id'],'configuration_revision':updated['configuration']['revision'],
             'analyses':['factor_evaluation'],'output_requests':['factor_series_values']})
         if status!=202: raise ValueError('normal Manager Run submission did not return 202')
         job_id=submitted['jobs'][0]['job_id'];report['job_id']=job_id
         stage('normal_manager_run_submission')
         def completed():
-            _,job=json_request('/api/jobs/'+job_id+'?port=8000&server_id=local',token)
+            _,job=json_request(service_path('/api/jobs/'+job_id),token)
             status=job.get('status')
             if status in {'failed','canceled'}: raise RuntimeError('normal queued Job failed; inspect owned worker/Job evidence')
             return job if status=='succeeded' else None
+        report['pending_operation']='job_completion'
         job=wait_for(completed,timeout=180,children=processes)
         record=repository.require(job_id,owner=owner)
         if record.owner_subject!=session['keycloak_subject'] or record.owner_issuer!=session['keycloak_issuer']:
@@ -293,7 +348,7 @@ def main():
         readback=json.loads((STATE/'reader.json').read_text())
         if readback['pid'] in {os.getpid(),processes[0].pid}: raise ValueError('independent reader PID differs contract')
         stage('independent_owner_read_after_couch_restart_without_local_outputs')
-        report.update(status='passed',actual_manager_http_runs=True,actual_amqp=True,actual_rust=True,
+        report.update(status='passed',pending_operation=None,actual_manager_http_runs=True,actual_amqp=True,actual_rust=True,
             actual_keycloak=True,actual_couchdb=True,worker_stopped_before_read=True,reader=readback,
             finite_values=5,report_ref=record.report_ref,controller_pid=os.getpid(),worker_pid=processes[0].pid)
     except Exception as exc:
@@ -301,6 +356,7 @@ def main():
         if isinstance(exc,urllib.error.HTTPError):
             report['http_status']=exc.code
             report['http_path']=urlsplit(exc.url).path
+            report['http_diagnostic']=getattr(exc,'safe_diagnostic',{'category':'unclassified_http_error'})
         # Credentials/tokens/provider response bodies never enter the public receipt.
         raise
     finally:

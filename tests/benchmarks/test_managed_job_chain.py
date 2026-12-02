@@ -234,3 +234,40 @@ def test_service_delta_requires_real_failure_and_inherits_actual_peak(tmp_path):
     assert peak==3894350006 and runner.hash_file(previous)==before==runner.SERVICE_FAILURE_SHA
     assert runner.admit(runner.ORIGINAL_FREE,runner.ORIGINAL_LOCAL,peak,runner.PROSPECTIVE)==runner.ORIGINAL_LOCAL
     assert peak+runner.PROSPECTIVE < runner.CAP-runner.RESERVE
+
+
+def test_backend_readiness_waits_for_published_port_then_normal_owner_list(monkeypatch):
+    from tests.benchmarks import managed_job_probe as probe
+    calls=[];ports=iter(([],[8000]))
+    def http(path,token):
+        calls.append(path)
+        if path=='/api/jobs/ports':return 200,{'ports':next(ports)}
+        assert path=='/api/jobs?port=8000&server_id=isolated-manager&scope=mine'
+        return 200,{'success':True,'jobs':[]}
+    monkeypatch.setattr(probe,'json_request',http)
+    monkeypatch.setattr(probe.time,'sleep',lambda _:None)
+    result=probe.await_selected_service('unit-fixture-token',running=lambda:True)
+    assert calls[:2]==['/api/jobs/ports','/api/jobs/ports']
+    assert len(calls)==3 and result['job_list_http_status']==200 and result['server_id']=='isolated-manager'
+
+
+def test_diagnostic_categories_never_retain_response_text_or_unknown_fields():
+    from tests.benchmarks.managed_job_probe import http_error_diagnostic
+    body=json.dumps({'error':'port is not an active service published by this server','details':'private test marker'}).encode()
+    diagnostic=http_error_diagnostic(400,'http://127.0.0.1/api/jobs?private=query','GET',body)
+    assert diagnostic['category']=='selected_service_not_published'
+    assert diagnostic['path']=='/api/jobs'
+    assert 'private' not in json.dumps(diagnostic)
+    unknown=http_error_diagnostic(400,'http://127.0.0.1/api/jobs','GET',b'{"error":{"message":"private marker"}}')
+    assert unknown['category']=='unclassified_json_error' and 'private' not in json.dumps(unknown)
+
+
+def test_request_attaches_only_bounded_safe_diagnostic(monkeypatch):
+    import io,urllib.error
+    from tests.benchmarks import managed_job_probe as probe
+    def failing(*a,**k):raise urllib.error.HTTPError('http://127.0.0.1/api/jobs',400,'Bad Request',{},
+        io.BytesIO(b'{"error":"port is not an active service published by this server","secret":"private marker"}'))
+    monkeypatch.setattr(probe.urllib.request,'urlopen',failing)
+    with pytest.raises(urllib.error.HTTPError) as error:probe.request('http://127.0.0.1/api/jobs')
+    assert error.value.safe_diagnostic['category']=='selected_service_not_published'
+    assert 'private marker' not in json.dumps(error.value.safe_diagnostic)
