@@ -14,22 +14,23 @@ from pathlib import Path
 import sqlite3
 
 
-def factor_payload(selection, state):
+def factor_payload(selection, state, *, family_alias="ObservedFundRank", source_code=None):
     from tools.factors.alias_validator import factor_formula_identity
     from tools.cli.identities.factor import freeze_factor_identity
-    source = f'''from tools.factors import FactorFamily
+    if not family_alias.isidentifier():raise ValueError('valid authored family name required')
+    source = source_code if source_code is not None else f'''from tools.factors import FactorFamily
 from alpha.factor import ColumnRef
 from traderesearch_data.research.columns import ResearchColumn
-class ObservedFundRank(FactorFamily):
+class {family_alias}(FactorFamily):
     @staticmethod
     def factor_expr():
         return ColumnRef(ResearchColumn.from_manifest({selection.manifest()!r})).cs_ordinal_rank(ascending=False)
 '''
-    path = state / 'ObservedFundRank.py'
+    path = state / (family_alias+'.py')
     path.write_text(source)
-    formula = factor_formula_identity(source_file=path, identity='ObservedFundRank|$F:1d',
+    formula = factor_formula_identity(source_file=path, identity=family_alias+'|$F:1d',
                    object_kind='factor', blob_hash=hashlib.sha256(source.encode()).hexdigest())
-    factor = freeze_factor_identity(owner_ref=selection.installation.owner, family_alias='ObservedFundRank',
+    factor = freeze_factor_identity(owner_ref=selection.installation.owner, family_alias=family_alias,
         factor_alias=formula['canonical_identity'], family_formula_fingerprint=formula['family_formula_fingerprint'],
         self_formula_fingerprint=formula['self_formula_fingerprint'], params=formula['params'])
     factor.update(source_kind='transient', source_code=source.strip(), temporary=True, source_origin='test_inline')
