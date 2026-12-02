@@ -62,3 +62,10 @@ This remains local filesystem/SQLite evidence, not a central CouchDB or broker
 restart-durability claim. Preserve the earlier package and receipts; use a new
 extracted directory and its new independently supplied manifest hash. Do not run
 two copies concurrently or rebuild/re-pull images for this correction.
+
+Resource admission now creates each service container without starting it,
+inspects its effective Docker limits, then starts it only when memory/swap,
+aggregate CPU allocation, PID limit, readonly root, unprivileged mode and the
+exact none/shared-loopback namespace match. Any host-port binding is rejected
+before service startup. A rejected owned container is still cleaned, and the
+failed receipt is retained. This does not change the original resource budget.

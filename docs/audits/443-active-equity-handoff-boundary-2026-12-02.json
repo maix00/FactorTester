@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-02T12:20:41.192875+00:00",
+  "snapshot_id": "d5e0d8073de02f5d3d8c",
+  "handoff_version": 4,
+  "package_version": "0.7.strategy-risk-observations",
+  "source_receipt_sha256": "08d99c7a0fc049ecb8e80b1ce1f2af09b9beaad2db8a330fc73e7e609228d883",
+  "source_receipt_hash_matches": true,
+  "scope_denominator": 13,
+  "scope_product_refs_sha256": "83e27018c3a022f8255c60ad9236f9ac6389887eaaf4fc2d193a1d8f8e972519",
+  "current_reference": "90% H300 equity reference plus bond term; exact contracts vary",
+  "strategy_style_certified_same": false,
+  "mode": "observed_after_capture",
+  "historical_PIT_rows": 0,
+  "factor_job_executed_this_round": false,
+  "row_coverage_reverified_this_round": false,
+  "contract_excess_computed": false,
+  "blocked_previous_group_mixed_in": false,
+  "production_changed": false
+}

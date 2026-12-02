@@ -100,3 +100,18 @@ print(json.dumps(readback(Path({str(tmp_path)!r}))))
     value=json.loads(process.stdout)
     assert value['reader_pid']!=os.getpid() and value['finite_values']==5
     assert value['artifacts']=={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in directory.iterdir()}
+
+
+def test_actual_container_limits_are_verified_before_start():
+    from tests.benchmarks.run_leomax_queue_job import validate_container_limits
+    rabbit=dict(Memory=512*1024**2,MemorySwap=512*1024**2,NanoCpus=500_000_000,
+                NetworkMode='none',ReadonlyRootfs=True,Privileged=False,PortBindings={},PidsLimit=128)
+    probe={**rabbit,'Memory':1024**3,'MemorySwap':1024**3,'NanoCpus':1_400_000_000,
+           'NetworkMode':'container:owned-rabbit-id'}
+    assert validate_container_limits(rabbit,'rabbit')['NetworkMode']=='none'
+    assert validate_container_limits(probe,'probe','owned-rabbit','owned-rabbit-id')['Memory']==1024**3
+    for field,value in [('Memory',0),('MemorySwap',-1),('NanoCpus',2_000_000_000),
+                        ('NetworkMode','bridge'),('ReadonlyRootfs',False),('Privileged',True),('PidsLimit',-1),
+                        ('PortBindings',{'8080/tcp':[{'HostPort':'8080'}]})]:
+        with pytest.raises(ValueError,match='before start'):
+            validate_container_limits({**probe,field:value},'probe','owned-rabbit','owned-rabbit-id')

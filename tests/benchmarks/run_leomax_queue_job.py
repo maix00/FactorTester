@@ -55,6 +55,23 @@ def probe_command(name,rabbit,package,state):
         '-e','RAYON_NUM_THREADS=1','--entrypoint=python',IMAGE,'/data-io/leomax_queue_job_probe.py']
 
 
+def validate_container_limits(config, role, rabbit_name=None, rabbit_id=None):
+    if role=='rabbit':
+        memory,cpus,networks=512*1024**2,500_000_000,{'none'}
+    elif role=='probe':
+        memory,cpus=1024**3,1_400_000_000
+        networks={'container:'+value for value in (rabbit_name,rabbit_id) if value}
+    else:
+        raise ValueError('unknown isolated container role')
+    if (config.get('Memory')!=memory or config.get('MemorySwap')!=memory or
+            config.get('NanoCpus')!=cpus or config.get('NetworkMode') not in networks or
+            config.get('ReadonlyRootfs') is not True or config.get('Privileged') is not False or
+            config.get('PidsLimit')!=128 or
+            config.get('PortBindings')):
+        raise ValueError('actual container resource/network boundary differs before start')
+    return {key:config[key] for key in ('Memory','MemorySwap','NanoCpus','NetworkMode','ReadonlyRootfs','PidsLimit')}
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--bundle-root',type=Path,required=True)
@@ -98,6 +115,19 @@ def main():
                 keycloak_tested=False,couchdb_tested=False,services_started=False,
                 historical_peak_extra_bytes=max(s['extra_bytes'] for s in admission['storage_samples']))
     created=[]
+    def create_and_start(command,role):
+        if command[:2]!=['run','-d']: raise ValueError('unexpected reviewed container command')
+        name=command[command.index('--name')+1]
+        created.append(name)
+        docker('create',*command[2:])
+        inspected,=json.loads(docker('inspect',name))
+        rabbit_id=None
+        if role=='probe':
+            rabbit_inspect,=json.loads(docker('inspect',rabbit))
+            rabbit_id=rabbit_inspect['Id']
+        limits=validate_container_limits(inspected['HostConfig'],role,rabbit,rabbit_id)
+        report.setdefault('prestart_limits',{})[role]=limits
+        docker('start',name)
     def sample(prospective=0):
         free=int(docker('exec',monitor,'df','-Pk','/').splitlines()[-1].split()[3])*1024
         local=tree_bytes(accounting)
@@ -107,14 +137,14 @@ def main():
     try:
         created.append(monitor);subprocess.check_output([*prefix,*monitor_command(monitor,IMAGE)[1:]],text=True,stderr=subprocess.PIPE,timeout=30)
         sample(64*1024**2)
-        created.append(rabbit);docker(*rabbit_command(rabbit));report['services_started']=True
+        create_and_start(rabbit_command(rabbit),'rabbit');report['services_started']=True
         end=time.monotonic()+90
         while time.monotonic()<end:
             sample()
             try: docker('exec',rabbit,'rabbitmq-diagnostics','-q','ping');break
             except subprocess.CalledProcessError: time.sleep(1)
         else: raise TimeoutError('isolated RabbitMQ readiness timeout')
-        created.append(probe);docker(*probe_command(probe,rabbit,package,state))
+        create_and_start(probe_command(probe,rabbit,package,state),'probe')
         end=time.monotonic()+150
         while time.monotonic()<end:
             sample()
