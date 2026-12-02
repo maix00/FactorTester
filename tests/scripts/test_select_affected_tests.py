@@ -1136,6 +1136,13 @@ def test_nautilus_roll_acceptance_selects_focused_contracts():
         assert all((selector.ROOT / target).is_file() for target in targets)
 
 
+def test_linux_acceptance_plan_and_real_io_probe_select_their_contracts():
+    for path in ("tests/benchmarks/plan_linux_execution_acceptance.py",
+                 "tests/benchmarks/verify_execution_io.py",
+                 "tests/benchmarks/test_linux_execution_plan.py"):
+        assert selector.select({path}) == ("SCOPED", ["tests/benchmarks/test_linux_execution_plan.py"])
+
+
 def test_report_sync_helpers_select_only_relevant_contracts():
     for path in ("tools/cli/release/research_reporting/local_auto_sync.py",
                  "tools/cli/release/research_reporting/local_pull.py",
