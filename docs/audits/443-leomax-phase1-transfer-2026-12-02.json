@@ -1,0 +1,26 @@
+{
+  "source_revision": "d91314c497b3499a5149d741079815fe19147b99",
+  "archive": ".artifacts/acceptance/443-leomax-phase1-2026-12-02.tar",
+  "archive_bytes": 272353280,
+  "archive_sha256": "264a05594d544b67374aec26fd1447fd6d8c5d89d7588026c87792e0f58b9ead",
+  "files": 2522,
+  "python_wheels": 55,
+  "python_wheel_bytes": 191429795,
+  "native_wheel_bytes": 57793896,
+  "linux_dependency_closure_verified": true,
+  "pypi_digests_verified": true,
+  "archive_no_symlinks_or_secret_files": true,
+  "local_dry_run_verified": true,
+  "leoMax_execution": false,
+  "runtime_image_id": null,
+  "permission_blocker": "Current executor is macOS; no LeoMax execution or transfer endpoint exposed. The prepared runner is for execution on the authorized Windows host and stops on Docker permission/context failures.",
+  "normal_hook_tests_passed": 273,
+  "full_suite_status": "An omitted selector mapping started a full run; interrupted after 583 passed and 6 failures (five workbook fixtures and one optional factor workspace test). No full-suite pass claimed; exact mapping corrected and normal affected hook passed.",
+  "downloads": {
+    "pyyaml_6_0_2_binary_unavailable": true,
+    "acceptance_profile_pyyaml": "6.0.3",
+    "production_profile_changed": false
+  },
+  "docker_started_here": false,
+  "rust_rebuilt": false
+}

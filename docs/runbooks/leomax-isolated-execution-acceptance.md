@@ -222,18 +222,73 @@ Check OOM/swap, Bar counts, source/order/fill/equity digests and CouchDB hashes,
 then stop/remove only named fixture services and scratch artifacts; retain the
 compact receipts. Never use prune or start the old Manager/WireGuard stack.
 
-## Authorization and current validation
+## Authorized phase-1 execution: sealed 2026-12-02 bundle
 
-Offline planning, code inspection and this turn's synthetic local probe are
-complete. Future dedicated-container starts, image transfer/load/build or pulls
-must stay within their explicit execution authorization. Production registration,
-real broker/private-network reachability, market listeners, source publication,
-Keycloak production grants and real trading remain separate operations; none is
-required for the isolated fixture. WSL status is already confirmed and need not
-be requested again.
+The user authorized necessary downloads, transfer, a new execution-only image
+build and isolated container starts on LeoMax, with 4 GiB additional disk and
+5808 MiB total runtime memory. Production connections, formal registration,
+network changes and the old Manager/WireGuard services remain excluded.
 
-The local macOS suite passed 81 admission/probe/selector tests and exercised real
-cross-process descriptor transport. No Docker build/run/pull or Linux cgroup,
-Keycloak/CouchDB publication or LeoMax execution occurred. Remaining gates are
-candidate image inspection/receipt, reviewed fixture assets and authorization
-to execute the isolated run, rather than WSL availability.
+The sealed source revision is `d91314c497b3499a5149d741079815fe19147b99`.
+The archive is `.artifacts/acceptance/443-leomax-phase1-2026-12-02.tar`:
+272353280 bytes, SHA-256
+`264a05594d544b67374aec26fd1447fd6d8c5d89d7588026c87792e0f58b9ead`.
+It contains two verified native wheels (57793896 bytes), 55 Linux Python wheels
+(191429795 bytes), committed allowlisted source and a sanitized T/TL metadata
+seed. Each downloaded wheel matches the official PyPI digest; Linux dependency
+closure was checked. PyYAML 6.0.3 replaces 6.0.2 only in this acceptance profile
+because the latter has no required CPython 3.14 Linux binary. No Rust rebuild or
+production requirements change occurred.
+
+Transfer the archive through the existing authorized device channel. On LeoMax,
+set `$archive` to its actual received path and run this PowerShell block using
+existing native Windows Python. No WSL command or extra Python package is needed:
+
+```powershell
+$archive = 'C:\Acceptance\443-leomax-phase1-2026-12-02.tar'
+$expected = '264a05594d544b67374aec26fd1447fd6d8c5d89d7588026c87792e0f58b9ead'
+if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $expected) {
+    throw 'Archive checksum mismatch'
+}
+$root = Join-Path (Split-Path $archive) ('tr443-phase1-' + [Guid]::NewGuid().ToString('N').Substring(0,8))
+New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null
+tar -xf $archive -C $root
+if ($LASTEXITCODE -ne 0) { throw 'Archive extraction failed' }
+python -I -X utf8 "$root\source\tests\benchmarks\run_leomax_phase1.py" --bundle-root $root --archive $archive --expected-machine LeoMax
+if ($LASTEXITCODE -ne 0) { throw 'Phase1 failed; preserve result.json and logs' }
+```
+
+The runner refuses remote Docker contexts, endpoint overrides, a different host,
+non-Linux/amd64 Docker or an existing container workload. Do not bypass a device
+permission denial. It pulls the official BuildKit image, records its immutable
+ID, and builds a separate execution image from the pinned Python base. All pip
+inputs are offline; no production address or registration is used. A fresh own
+builder is limited to 2 CPU/2 GiB, then removed before the 2 CPU/1 GiB probe.
+The tiny own storage monitor uses 32 MiB and no network. Every Docker call after
+context admission pins that context explicitly.
+
+Storage checks charge the archive, extracted inputs, output and sampled Docker
+filesystem growth against 4 GiB, stopping with a 256 MiB reserve. Sampling is a
+guard with headroom, not a hard filesystem quota. Do not raise the limit after a
+failure without reviewing the recorded charge. Cleanup removes only owned
+containers and builder; the resulting execution image and compact receipts are
+retained for phase 2. No global prune or existing image deletion is performed.
+
+Preserve the printed sibling `tr443-phase1-result-*/result.json`, `phase1.json`
+and logs. They record actual image IDs, inspected limits, cgroup peak/OOM/swap,
+native extension identity and cross-process data I/O results. A successful
+phase 1 verifies native loading and synthetic descriptor transport, not factor
+or historical T/TL execution. Private market data and services are a subsequent
+phase; do not improvise missing source bindings.
+
+Local verification: the sealed bundle dry run passed without Docker access;
+the normal affected pre-commit hook passed 273 tests. An earlier accidentally
+selected full-suite run was interrupted with 583 passed and six failures
+(five workbook-fixture cases and one untriaged optional workspace case). No
+full-suite pass is claimed. See the machine-readable
+[transfer receipt](../audits/443-leomax-phase1-transfer-2026-12-02.json).
+
+This Mac has no exposed LeoMax execution/transfer endpoint. No Linux image has
+yet been built or run here; actual phase-1 status and runtime image ID remain
+pending execution on LeoMax. WSL/Docker availability is already confirmed and
+must not be requested again.
