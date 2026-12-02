@@ -197,6 +197,53 @@ def test_worker_ready_starts_heartbeat_thread_once_after_pool_start(monkeypatch)
     assert len(ThreadStub.created) == 1
 
 
+def test_ready_heartbeat_retries_identity_startup_refusal_without_restarting_worker(monkeypatch):
+    from urllib.error import URLError
+    from server.jobs.dispatch import worker_app
+
+    monkeypatch.setattr(worker_app, "_heartbeat_started", False)
+    monkeypatch.setenv("TR_MANAGER_ENDPOINT", "https://manager.example")
+    monkeypatch.setenv("FACTORTESTER_TARGET_HEARTBEAT_SECONDS", "5")
+    attempts = []
+    waits = []
+    threads = []
+
+    def register():
+        attempts.append("register")
+        if len(attempts) == 1:
+            raise URLError(ConnectionRefusedError(111, "Connection refused"))
+        return True
+
+    class StopProbe(BaseException):
+        pass
+
+    class EventStub:
+        def wait(self, interval):
+            waits.append(interval)
+            if len(waits) == 2:
+                raise StopProbe()
+
+    class ThreadStub:
+        def __init__(self, *, target, name, daemon):
+            self.target = target
+            threads.append(self)
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(worker_app, "heartbeat_target_once", register)
+    monkeypatch.setattr(worker_app.threading, "Thread", ThreadStub)
+    monkeypatch.setattr(worker_app.threading, "Event", EventStub)
+    worker_app._start_target_heartbeat()
+    assert attempts == []  # No identity I/O on the worker-ready callback.
+    with pytest.raises(StopProbe):
+        threads[0].target()
+    assert attempts == ["register", "register"]
+    assert waits == [5.0, 5.0]
+    worker_app._start_target_heartbeat()
+    assert len(threads) == 1
+
+
 def test_remote_node_uses_target_queue_without_broker_remote_control(monkeypatch):
     from dataclasses import asdict
     from types import SimpleNamespace
