@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -18,7 +19,7 @@ IMAGE = 'sha256:310e1081311478563faf80ee7ff5e2bc2f53c3d40bc057f3b786dc26fe65b757
 REVISION = 'd91314c497b3499a5149d741079815fe19147b99'
 MANIFEST_SHA = 'ac965b7c665ba712c37ec453dd577cbf08b0f3ea85a2ead5abc8a405bfd1245a'
 MARKET_SCRIPT_SHA = '948c39f958558e43df683a55c6adfa2a4a69d43cf120059157969d0b6a43cdb1'
-FACTOR_SCRIPT_SHA = 'b807eb1351750aa1313d1f88b9b0a580db310fc8bb01485c833f1c52f79f1e57'
+FACTOR_SCRIPT_SHA = '0701f9646967754dc39005f66962a4aa876929c69e53d5194dca42a2aeafd269'
 PHASE1_PASS_SHA = '23ed77e1ac253420b0835436f13ca4d458d3d4c3bd389fcac4650315a52969c9'
 ARCHIVE_SHA = '264a05594d544b67374aec26fd1447fd6d8c5d89d7588026c87792e0f58b9ead'
 # Original pre-build df free, supplied from the failed run. Never sampled anew.
@@ -81,6 +82,16 @@ def market_audit_command(command, market: Path, script: Path):
     module = result.index('tests.benchmarks.verify_execution_io')
     result[module - 1:module + 1] = ['-c', "import runpy; runpy.run_path('/data-io/" + script.name + "', run_name='__main__')"]
     return [*result, '--root', AUDIT_MARKET_DIR]
+
+
+def validate_probe_scratch(config):
+    options=(config.get('Tmpfs') or {}).get('/tmp','')
+    values=dict(item.split('=',1) for item in options.split(',') if '=' in item)
+    match=re.fullmatch(r'([0-9]+)([kKmMgG]?)',values.get('size',''))
+    size=int(match[1])*{'':1,'k':1024,'m':1024**2,'g':1024**3}[match[2].lower()] if match else 0
+    if config.get('ReadonlyRootfs') is not True or size!=64*1024**2:
+        raise ValueError('readonly rootfs and exact original 64 MiB tmpfs required')
+    return {'root_readonly':True,'tmpfs_bytes':size}
 
 
 def main():
@@ -224,6 +235,7 @@ def main():
                     'NanoCpus': 2_000_000_000, 'NetworkMode': 'none'}
         if any(limits.get(key) != value for key, value in required.items()):
             raise RuntimeError('actual probe limits differ')
+        report['probe_scratch'] = validate_probe_scratch(limits)
         report['probe_limits'] = required
         with (output / 'phase1.json').open('w', encoding='utf-8') as stdout, (output / 'probe.stderr.log').open('w', encoding='utf-8') as stderr:
             child = subprocess.Popen([*prefix, 'start', '--attach', probe], stdout=stdout, stderr=stderr)

@@ -80,7 +80,7 @@ def test_resume_orchestration_reuses_probe_and_never_pulls_builds_or_changes_ima
         elif op == 'image': value = json.dumps([{'Id': resume.IMAGE, 'Config': {'Labels': labels}}])
         elif op == 'exec': value = f'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/root 2000000000 1 {(resume.ORIGINAL_FREE - (4 * 1024**3 if over_budget else 0)) // 1024} 1% /'
         elif op == 'create': value = 'own-probe'
-        elif op == 'inspect': value = json.dumps([{'HostConfig': {'Memory': 1024**3, 'MemorySwap': 1024**3, 'NanoCpus': 2_000_000_000, 'NetworkMode': 'none'}, 'State': {'ExitCode': 0, 'OOMKilled': False}}])
+        elif op == 'inspect': value = json.dumps([{'HostConfig': {'Memory': 1024**3, 'MemorySwap': 1024**3, 'NanoCpus': 2_000_000_000, 'NetworkMode': 'none', 'ReadonlyRootfs': True, 'Tmpfs': {'/tmp':'size=67108864'}}, 'State': {'ExitCode': 0, 'OOMKilled': False}}])
         else: value = ''
         return SimpleNamespace(returncode=0, stdout=value, stderr='')
     monkeypatch.setattr(resume.subprocess, 'run', run)
@@ -135,3 +135,12 @@ def test_imported_image_must_prove_existing_independent_mount_directories():
                     {'/opt/factortester/app/tests': True, '/acceptance-receipt.json': True}):
         with pytest.raises(ValueError, match='existing independent'):
             resume.validate_mountpoints(invalid)
+
+
+def test_actual_probe_requires_original_readonly_root_and_64m_scratch_budget():
+    for size in ('67108864','65536k','64m'):
+        assert resume.validate_probe_scratch({'ReadonlyRootfs':True,'Tmpfs':{'/tmp':'size='+size}})['tmpfs_bytes']==64*1024**2
+    for config in ({'ReadonlyRootfs':False,'Tmpfs':{'/tmp':'size=67108864'}},
+                   {'ReadonlyRootfs':True,'Tmpfs':{'/tmp':'size=128m'}},
+                   {'ReadonlyRootfs':True}):
+        with pytest.raises(ValueError,match='original 64 MiB'):resume.validate_probe_scratch(config)

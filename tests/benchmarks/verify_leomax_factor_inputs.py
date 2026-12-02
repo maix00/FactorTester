@@ -1,6 +1,7 @@
 """Non-trading real T/TL causal source import and two native factor paths."""
 from __future__ import annotations
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from decimal import Decimal
 import hashlib
@@ -17,6 +18,57 @@ SUPPLEMENT_SHA = '0bf021a919f148a91986cfd18088daabcccd1e31b8571aed697dbc36c72495
 EXPECTED_MARKET_SHA = '8fd6da431652d30364796169ff6ad4708702f7a48cabe3e1774f4892199b3410'
 COMPAT_SHA = '866422e7db7b4497c8ab9894dadfad5e840a4505a1ddaea904e780147b7bec93'
 CATALOG_SHA = '419d6cb51d0950c4a4de58ceae4360c2eead8a8b1b86162c00a219df2ddf5aba'
+
+
+def verify_fixture_mounts(text: str) -> dict:
+    mounts={}
+    for line in text.splitlines():
+        left,_,right=line.partition(' - ')
+        fields=left.split();types=right.split()
+        if len(fields)>=6 and types:
+            mounts[fields[4]]=(set(fields[5].split(',')),types[0])
+    if ('ro' not in mounts.get('/',(set(),''))[0]
+            or 'ro' not in mounts.get('/shared-cache',(set(),''))[0]
+            or 'rw' not in mounts.get('/tmp',(set(),''))[0]
+            or mounts.get('/tmp',(set(),''))[1]!='tmpfs'):
+        raise ValueError('readonly root/source and writable tmpfs scratch mounts required')
+    return {'root_readonly':True,'market_readonly':True,'scratch':'/tmp','scratch_tmpfs_rw':True}
+
+
+@contextmanager
+def bounded_input_cache(root: Path, *, scratch_root: Path=Path('/tmp')):
+    from traderesearch_data.shared_cache import host_input_cache,CacheScope
+    root=Path(root).resolve()
+    if root==scratch_root.resolve() or not root.is_relative_to(scratch_root.resolve()):
+        raise ValueError('fixture cache must be a private child of writable scratch')
+    values={'TR_SHARED_DATA_CACHE_ROOT':str(root),'TR_SHARED_DATA_CACHE_BYTES':str(8*1024**2),
+            'TR_SHARED_DATA_ENTRY_BYTES':str(1024**2),'TR_DATA_QUERY_CONCURRENCY':'1',
+            'TR_DATA_HOST_ROLE':'server','TR_DATA_CACHE_AUTHORITY':'leomax-isolated',
+            'TR_DATA_OWNER_REF':'acceptance','TR_DATA_DEVICE_REF':'leomax-isolated'}
+    previous={k:os.environ.get(k) for k in values}
+    try:
+        os.environ.update(values)
+        root.mkdir(parents=False,exist_ok=False,mode=0o700)
+        probe=root/'write-test'
+        with probe.open('xb') as stream:stream.write(b'fixture scratch writable')
+        probe.unlink()
+        cache=host_input_cache(expected_role='server')
+        scope=CacheScope('server','leomax-isolated','acceptance','leomax-isolated')
+        if (cache.base.resolve()!=root or cache.root.name!=scope.key or cache.max_bytes!=8*1024**2
+                or cache.max_entry_bytes!=1024**2 or cache.consumers!=1):
+            raise ValueError('actual fixture cache policy/scope differs')
+        receipt={'root':str(root),'scope':{'role':scope.role,'authority':scope.authority,'owner':scope.owner,'device':scope.device},
+                 'max_arrow_bytes':cache.max_bytes,'max_entry_bytes':cache.max_entry_bytes,'consumers':cache.consumers,
+                 'write_probe_passed':True,'original_source_used_as_cache':False}
+        yield receipt
+        receipt['retained_arrow_bytes']=sum(p.stat().st_size for p in root.rglob('*.arrow'))
+        receipt['total_cache_file_bytes']=sum(p.stat().st_size for p in root.rglob('*') if p.is_file())
+        if receipt['retained_arrow_bytes']>cache.max_bytes:
+            raise ValueError('fixture cache exceeds configured Arrow budget')
+    finally:
+        for key,value in previous.items():
+            if value is None:os.environ.pop(key,None)
+            else:os.environ[key]=value
 
 
 def file_snapshot(path):
@@ -149,8 +201,12 @@ def main():
     runtime=verify_runtime(json.loads(args.receipt.read_text()));before=cgroup_snapshot();verify_cgroup(before,before)
     compat_name='sources.LocalCNFutures.minute_compat';compat_spec=importlib.util.spec_from_file_location(compat_name,folder/'minute_compat.py');compat_module=importlib.util.module_from_spec(compat_spec);sys.modules[compat_name]=compat_module;compat_spec.loader.exec_module(compat_module)
     name='sources.LocalCNFutures.nautilus_catalog';spec=importlib.util.spec_from_file_location(name,folder/'nautilus_catalog.py');module=importlib.util.module_from_spec(spec);sys.modules[name]=module;spec.loader.exec_module(module)
-    with tempfile.TemporaryDirectory(prefix='tr-real-factor-',dir='/tmp') as temp:result=run(args.root,Path(temp),module,expected_sources=json.loads((folder/'expected-market.json').read_text()))
-    print(json.dumps({'runtime':runtime,'factor_probe':result,'payload':{'minute_compat_sha256':COMPAT_SHA,'source_catalog_sha256':CATALOG_SHA,'public_metadata_sha256':SUPPLEMENT_SHA,'expected_market_sha256':EXPECTED_MARKET_SHA,'metadata_used_for_orders':False},'cgroup':verify_cgroup(before,cgroup_snapshot())},indent=2))
+    mounts=verify_fixture_mounts(Path('/proc/self/mountinfo').read_text())
+    with tempfile.TemporaryDirectory(prefix='tr-real-factor-',dir='/tmp') as temp:
+        with bounded_input_cache(Path(temp)/'columnar-cache') as cache:
+            result=run(args.root,Path(temp),module,expected_sources=json.loads((folder/'expected-market.json').read_text()))
+    cache['temporary_removed']=not Path(temp).exists()
+    print(json.dumps({'runtime':runtime,'factor_probe':result,'cache':cache,'mounts':mounts,'payload':{'minute_compat_sha256':COMPAT_SHA,'source_catalog_sha256':CATALOG_SHA,'public_metadata_sha256':SUPPLEMENT_SHA,'expected_market_sha256':EXPECTED_MARKET_SHA,'metadata_used_for_orders':False},'cgroup':verify_cgroup(before,cgroup_snapshot())},indent=2))
 
 
 if __name__=='__main__':main()
