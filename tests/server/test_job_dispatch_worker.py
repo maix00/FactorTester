@@ -13,6 +13,8 @@ def _queued_job(repository: JobRepository, job_id: str = "job-worker") -> None:
             job_id=job_id,
             run_id="run-worker",
             owner="owner",
+            owner_issuer="urn:isolated-worker-fixture",
+            owner_subject="fixture-subject",
             workspace_id="workspace",
             kind="backtest",
             status=JobStatus.SUBMITTED,
@@ -27,7 +29,8 @@ def _queued_job(repository: JobRepository, job_id: str = "job-worker") -> None:
 
 
 def _message(job_id: str = "job-worker") -> DispatchMessage:
-    return DispatchMessage(job_id, 1, "remote-main", "e" * 64, "f" * 64, 8001)
+    from server.jobs.assurance import canonical_hash
+    return DispatchMessage(job_id, 1, "remote-main", "e" * 64, canonical_hash({}), 8001)
 
 
 class _Executor:
@@ -219,6 +222,7 @@ def test_success_persists_report_ref(tmp_path):
 
     repo = JobRepository(tmp_path / "jobs.db")
     repo.create(JobRecord(job_id="job-report", run_id="r", owner="o", workspace_id="w",
+                          owner_issuer="urn:isolated-worker-fixture", owner_subject="fixture-subject",
                           kind="backtest", status=JobStatus.SUBMITTED,
                           deployment_id="d", service_port=8001,
                           run_spec_hash="a" * 64, job_spec={}))
@@ -227,6 +231,26 @@ def test_success_persists_report_ref(tmp_path):
     class E:
         def execute(self, record, message, context):
             return ExecutionOutcome({"report_ref": "report:job-report:1"})
-    DispatchWorker(repo).execute(DispatchMessage("job-report", 1, "d", "a"*64, "b"*64, 8001), E())
+    from server.jobs.assurance import canonical_hash
+    DispatchWorker(repo).execute(DispatchMessage("job-report", 1, "d", "a"*64, canonical_hash({}), 8001), E())
     with repo._connection() as conn:
         assert conn.execute("select report_ref from research_jobs where job_id='job-report'").fetchone()[0] == "report:job-report:1"
+
+
+def test_central_publication_completes_before_success(tmp_path,monkeypatch):
+    repository=JobRepository(tmp_path/'jobs.db');_queued_job(repository)
+    def publish(repo,record):
+        assert repo.require(record.job_id).status is JobStatus.RUNNING
+        return 'report:job-worker:1'
+    monkeypatch.setattr('server.jobs.dispatch.report_publication.publish_retained_outputs',publish)
+    assert DispatchWorker(repository).execute(_message(),_Executor())['status']=='succeeded'
+    result=repository.require('job-worker')
+    assert result.report_ref=='report:job-worker:1' and result.result_summary['report_ref']==result.report_ref
+
+
+def test_central_failure_cannot_be_reported_as_a_success(tmp_path,monkeypatch):
+    repository=JobRepository(tmp_path/'jobs.db');_queued_job(repository)
+    def fail(*args): raise ConnectionError('isolated central store unavailable')
+    monkeypatch.setattr('server.jobs.dispatch.report_publication.publish_retained_outputs',fail)
+    assert DispatchWorker(repository).execute(_message(),_Executor())['status']=='failed'
+    assert repository.require('job-worker').status is JobStatus.FAILED

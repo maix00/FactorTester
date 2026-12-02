@@ -210,7 +210,8 @@ def _attachment(source: bytes | Path, suffix: str) -> Iterator[tuple[str, bytes 
 def write_report(store: CouchDBObjectStore, *, job_id: str, owner: str,
                  revision: int, metadata: dict[str, Any],
                  files: dict[str, tuple[bytes | Path, str]],
-                 owner_subject: str = "") -> JobTestReportDocument:
+                 owner_subject: str = "",
+                 expected_content_hashes: dict[str, str] | None = None) -> JobTestReportDocument:
     report = JobTestReportDocument(
         report_ref=f"report:{job_id}:{int(revision)}", job_id=job_id,
         owner=owner, metadata=dict(metadata), owner_subject=owner_subject,
@@ -219,10 +220,14 @@ def write_report(store: CouchDBObjectStore, *, job_id: str, owner: str,
     # entire logical-name/content mapping before creating the document; retries
     # cannot replace it with a different result or clear a completed manifest.
     with ExitStack() as stack:
+        if expected_content_hashes is not None and set(expected_content_hashes) != set(files):
+            raise ValueError("report frozen artifact manifest differs from selected files")
         prepared = []
         for name, (source, content_type) in files.items():
             suffix = name.rsplit(".", 1)[-1] if "." in name else "bin"
             stored, body = stack.enter_context(_attachment(source, suffix))
+            if expected_content_hashes is not None and stored.partition('.')[0] != expected_content_hashes[name]:
+                raise ValueError("report bytes differ from frozen Job artifact hash")
             report.attachments[name] = stored
             prepared.append((stored, body, content_type))
         store.put_report(report)

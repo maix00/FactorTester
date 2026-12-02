@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import os
 import socket
 import threading
@@ -113,6 +113,13 @@ class DispatchWorker:
                     record, message,
                     ExecutionContext(self.repository, record.job_id, record.attempt),
                 )
+                if (outcome.succeeded and not outcome.result_summary.get("report_ref")
+                        and not self.repository.cancel_requested(record.job_id, record.attempt)):
+                    from .report_publication import publish_retained_outputs
+                    report_ref = publish_retained_outputs(self.repository, record)
+                    if report_ref:
+                        self.repository.set_report_ref(record.job_id, report_ref)
+                        outcome = replace(outcome, result_summary={**outcome.result_summary, "report_ref": report_ref})
         except Exception as exc:
             if self.repository.cancel_requested(record.job_id, record.attempt):
                 self.repository.transition(
@@ -158,7 +165,7 @@ class DispatchWorker:
                 outcome.result_summary.get("report_ref")
                 if isinstance(outcome.result_summary, dict) else ""
             )
-            if report_ref:
+            if report_ref and updated.report_ref != str(report_ref):
                 self.repository.set_report_ref(record.job_id, str(report_ref))
             return {"status": updated.status.value, "job_id": updated.job_id}
         self.repository.transition(

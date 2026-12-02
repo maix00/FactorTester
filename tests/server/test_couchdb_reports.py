@@ -212,3 +212,12 @@ def test_content_addressed_but_undeclared_blob_cannot_extend_a_report():
     with pytest.raises(ValueError,match='not declared'):
         store.put_attachment('r',content_name(b'new','json'),b'new','application/json')
     assert calls==['GET']
+
+
+def test_frozen_job_hash_mismatch_prevents_any_central_write():
+    import pytest
+    class Store:
+        def put_report(self,*a,**k): raise AssertionError('must validate all frozen hashes before write')
+    with pytest.raises(ValueError,match='frozen Job artifact hash'):
+        write_report(Store(),job_id='job',owner='owner',revision=1,metadata={},
+            files={'values.json':(b'{}','application/json')},expected_content_hashes={'values.json':'0'*64})

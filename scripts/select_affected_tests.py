@@ -628,6 +628,10 @@ EXACT_PATH_TESTS = {
         "vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_runtime.py",
         "vendor/py-alpha-lib/py-binding/python/tests/factor/test_identity_and_spec.py",
     ),
+    "server/jobs/dispatch/report_publication.py": ("tests/server/test_job_report_publication.py", "tests/server/test_job_dispatch_worker.py", "tests/server/test_couchdb_reports.py"),
+    "server/jobs/dispatch/worker.py": ("tests/server/test_job_dispatch_worker.py", "tests/server/test_job_report_publication.py"),
+    "tests/server/test_job_report_publication.py": ("tests/server/test_job_report_publication.py",),
+    "tests/server/test_job_dispatch_worker.py": ("tests/server/test_job_dispatch_worker.py",),
     "server/jobs/storage/couchdb_reports.py": (
         "tests/server/test_couchdb_reports.py",
         "tests/server/test_verify_job_reports.py",

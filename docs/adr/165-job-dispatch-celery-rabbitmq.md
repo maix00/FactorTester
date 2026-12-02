@@ -338,3 +338,23 @@ and artifact hashes from a fresh process after the worker has stopped. Actual
 RabbitMQ and post-worker read-back still require a successful raw Linux receipt;
 these tests are not Keycloak or central CouchDB acceptance, and no production
 publisher was changed by this source patch.
+
+
+## Generic retained output publication (2026-12-02, #443)
+
+When central CouchDB authority is configured, the local worker publishes only
+explicitly retained, active output artifacts before marking a successful Job
+terminal. Input/source artifacts are excluded. Publication binds the frozen
+verified owner subject and issuer, Job attempt, run/spec hashes and each ledger
+content hash. A foreign owner realm requires an explicit realm binding; a local
+username alone is insufficient. Missing configuration, changed bytes or failed
+central publication fails the attempt rather than claiming durable success.
+Existing executors that already return a report reference keep their publication
+path. With central authority disabled, local execution remains unchanged.
+
+The generic report uses its analysis kind without a futures engine label. The
+existing immutable report store checks the complete frozen manifest before its
+first write, and normal Keycloak resource ownership controls subsequent reads.
+Focused unit tests verify this wiring and publication failure behavior. Actual
+Manager-to-worker-to-CouchDB identity and persistence remains a separate Linux
+acceptance stage; these tests do not certify that chain or deploy the change.
