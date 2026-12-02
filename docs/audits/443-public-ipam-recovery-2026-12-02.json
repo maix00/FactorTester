@@ -126,7 +126,8 @@
     "factortester-public_transport.after.json": "d3713085e589ca0c2a1d5152c8736cb9997d9ceb23b3df5adeb15f008b53eef4",
     "couch-cold-backup-receipt.json": "3ed8ea62de74f26f80d2bc0e3ffd96cbddbbd8c502e3421110ea44c266bd1f05",
     "factortester-public_private.after.json": "1b5a45ed429b559adf3007f225f52df8cb8de33a5682321e19379544355c3ce9",
-    "restart-readback-acceptance.json": "7c64a7447e2ee0828006b342ef0823f8467a83b79a2edfc04277f01a9e07bc40"
+    "restart-readback-acceptance.json": "7c64a7447e2ee0828006b342ef0823f8467a83b79a2edfc04277f01a9e07bc40",
+    "postgres-logical-backup-acceptance.json": "7d80f41b064ad9b50ac4cacddc8efb6c2ae065afad299814fb912f1c36daad1b"
   },
   "main_candidate": {
     "base_main": "a69d6bbaa7bfc4893da8199578ce0772b06da23d",
@@ -158,7 +159,9 @@
       "scripts/select_affected_tests.py",
       "docs/adr/069-public-two-container-cutover.md"
     ],
-    "application_and_vendor_content_unchanged": true
+    "application_and_vendor_content_unchanged": true,
+    "merged_back_to_443": "21d545e5a2d6420d6fe44a5e45d7effb8406be6a",
+    "temporary_integration_workspace_and_branch_removed": true
   },
   "keycloak_principal_and_roles_unchanged": true,
   "resource_sample": {
@@ -170,5 +173,29 @@
     "host_mem_available_kib": 5210700,
     "swap_free_kib": 2097148,
     "sample_is_not_load_peak": true
+  },
+  "postgres_logical_backup_restore": {
+    "status": "passed",
+    "backup_bytes": 494058,
+    "backup_sha256": "a2dce557c806271e1ae232a170cab3dafa8d6d6470e11c2240602cbe58f2145e",
+    "normal_restore_check_table_count": 11,
+    "disposable_restore_database_removed_by_normal_trap": true,
+    "source_database_replaced": false,
+    "verified_utc": "2026-12-02T09:24:41.595806+00:00"
+  },
+  "credential_cleanup": {
+    "own_oauth_revocation_confirmed": false,
+    "revocation_error_class": "DeviceLoginError",
+    "native_session_file_removed_by_revocation_finally": true,
+    "temporary_credential_directory_removed": true,
+    "shared_keychain_touched": false,
+    "private_noncredential_acceptance_metadata_retained": true
+  },
+  "cli_isolation_fix": {
+    "source_commit": "85a195b96",
+    "installed_app_updated": false,
+    "focused_tests": 24,
+    "hook_tests": 75,
+    "installed_and_repository_skill_bytes_equal": true
   }
 }
