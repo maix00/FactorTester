@@ -255,11 +255,13 @@ networks:
     ipam:
       config:
         - subnet: 172.30.185.0/29
+          ip_range: 172.30.185.4/30
   transport:
     driver: bridge
     ipam:
       config:
         - subnet: 172.30.186.0/29
+          ip_range: 172.30.186.4/30
 
 volumes:
   postgres-data:
