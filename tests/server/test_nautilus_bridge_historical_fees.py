@@ -409,7 +409,16 @@ def test_historical_fee_replay_classifies_a_real_next_day_close(request, transpo
         engine.dispose()
 
 
-def test_bound_fee_reads_share_one_provider_and_reject_other_node(monkeypatch):
+@pytest.mark.parametrize("field,message", [
+    ("source_node_id", "differs from the selected installation"),
+    ("source_manager_id", "differs from the selected installation"),
+    ("bundle_id", "differs from the selected installation"),
+    ("bundle_version", "differs from the selected installation"),
+    ("bundle_fingerprint", "differs from the selected installation"),
+    ("source_installation_ref", "outside the selected source installations"),
+    ("member_id", "outside the selected source installations"),
+])
+def test_bound_fee_reads_share_one_provider_and_reject_other_source(monkeypatch, field, message):
     from types import SimpleNamespace
     from dataclasses import asdict
     from traderesearch_data.execution import BundleInstallation
@@ -451,6 +460,6 @@ def test_bound_fee_reads_share_one_provider_and_reject_other_node(monkeypatch):
     }
     assert calls == [(SOURCE.member_key, {"installation": installation, "adapter_id": SOURCE.adapter_id, "frequency": "MIN1"})]
     calls.clear()
-    with pytest.raises(ValueError, match="differs from the selected installation"):
-        catalog_fees.freeze_fees_from_bound_catalogs([{**first, "source_node_id": "node-b"}], binding=binding)
+    with pytest.raises(ValueError, match=message):
+        catalog_fees.freeze_fees_from_bound_catalogs([{**first, field: "different"}], binding=binding)
     assert not calls

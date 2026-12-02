@@ -29,6 +29,11 @@ def _semantic_fills(path):
     pytest.param(True, False, False, (), id="no-report"),
     pytest.param(False, False, False, ("backtest_factor_series",), id="factor-only"),
     pytest.param(False, False, False, ("backtest_fills", "backtest_factor_series"), id="fills-and-factor"),
+    pytest.param(False, False, False, ("backtest_orders",), id="orders-only"),
+    pytest.param(False, False, False, ("backtest_positions",), id="positions-only"),
+    pytest.param(False, False, False, ("backtest_account",), id="account-only"),
+    pytest.param(False, False, False, ("backtest_portfolio_equity",), id="equity-only"),
+    pytest.param(False, False, False, ("backtest_turnover",), id="turnover-only"),
 ])
 def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
     tmp_path, monkeypatch, stage_inputs, fail_report, report_enabled, outputs,
@@ -183,13 +188,27 @@ def test_frozen_runspec_shares_alpha_plan_across_strategy_families(
             assert len(stage_roots) == 1 and not stage_roots[0].exists()
             return
         result = run_strategy_family_run_spec(job_spec=job_spec, plan=plan, output_dir=output)
+        from server.jobs.report_outputs.native_backtest import NATIVE_REPORT_FILES
+
+        report_requests = set(requested_outputs).intersection(NATIVE_REPORT_FILES)
+        if report_requests:
+            receipt = json.loads((output / "nautilus_receipt.json").read_text())
+            expected_files = {NATIVE_REPORT_FILES[name][2] for name in report_requests}
+            assert {item["name"].removesuffix(".gz") for item in receipt["artifacts"]} == expected_files
+            for item in receipt["artifacts"]:
+                body = (output / item["name"]).read_bytes()
+                assert len(body) == item["size_bytes"]
+                assert hashlib.sha256(body).hexdigest() == item["sha256"]
+            assert {path.name for path in output.iterdir()} == {
+                item["name"] for item in receipt["artifacts"]
+            } | {"nautilus_receipt.json"}
         fills = None
         if report_enabled or "backtest_fills" in outputs:
             fills = _semantic_fills(output / "fills.csv")
             assert (output / "nautilus_receipt.json").is_file()
             if not report_enabled:
                 assert {item.name for item in output.iterdir()} == {"fills.csv", "nautilus_receipt.json"}
-        else:
+        elif not report_requests:
             assert result["reports"] is None
             assert not output.exists()
         trace = None

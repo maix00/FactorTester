@@ -27,6 +27,7 @@ from server.services.nautilus_bridge.replay.factor_planning.adjustment_inputs im
     _load_panel,
     _matches_signal_product,
     _roll_asof_day,
+    _roll_input_days,
 )
 from tools.data.types import DataColumn, DataColumnRef
 
@@ -42,6 +43,27 @@ def test_night_roll_cannot_read_dates_beyond_the_event_even_across_a_weekend():
     effective_ns = int(datetime(2024, 1, 5, 13, tzinfo=UTC).timestamp() * 1e9)
     route = {"effective_at_ns": effective_ns, "trading_day": "2024-01-08"}
     assert _roll_asof_day(route) == date(2024, 1, 5)
+
+
+@pytest.mark.parametrize("close_offset_ns", [-1, 0, 1])
+def test_roll_ratio_uses_only_sessions_closed_by_the_exact_transition(close_offset_ns):
+    event = int(datetime(2024, 1, 5, 13, tzinfo=UTC).timestamp()) * 1_000_000_000
+    route = {
+        "effective_at_ns": event, "trading_day": "2024-01-08",
+        "pre_contract_uid": OLD, "contract_uid": NEW,
+    }
+    receipt = {
+        "route_observations": [route],
+        "session_summaries": [
+            {"trading_day": "2024-01-05", "end_ns": event + close_offset_ns},
+            {"trading_day": "2024-01-08", "end_ns": event + 3 * 86_400_000_000_000},
+        ],
+    }
+    if close_offset_ns > 0:
+        with pytest.raises(ValueError, match="has not closed"):
+            _roll_input_days(receipt)
+    else:
+        assert _roll_input_days(receipt) == [(route, date(2024, 1, 5), True)]
 
 
 def test_adjustment_history_uses_alpha_plan_warmup_for_daily_inputs():

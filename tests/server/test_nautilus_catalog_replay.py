@@ -19,6 +19,7 @@ from tests.nautilus_runtime import require_nautilus
 
 @pytest.mark.parametrize("changed_field", [
     "source_sha256", "bundle_version", "bundle_fingerprint", "source_node_id",
+    "bundle_id", "member_id", "bar_type", "source_manager_id", "source_installation_ref",
 ])
 def test_reopened_physical_catalog_matches_typed_source_identity(tmp_path, changed_field):
     import json
