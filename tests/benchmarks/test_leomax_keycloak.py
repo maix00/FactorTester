@@ -38,7 +38,7 @@ def test_commands_keep_image_root_and_host_network_readonly_and_bounded():
 def inspected_service():
     return {'Config':{'User':'1000:0'},'HostConfig':dict(Memory=2560*1024**2,MemorySwap=2560*1024**2,
         NanoCpus=1_400_000_000,PidsLimit=256,NetworkMode='none',ReadonlyRootfs=True,Privileged=False,
-        PortBindings={},CapDrop=['ALL'],Tmpfs={'/tmp':'rw,size=1024m,uid=1000,gid=0,mode=0700'})}
+        PortBindings={},CapDrop=['ALL'],Tmpfs={'/tmp':'rw,exec,size=1024m,uid=1000,gid=0,mode=0700'})}
 
 
 def test_effective_limits_reject_root_network_ports_swap_and_mount_drift():

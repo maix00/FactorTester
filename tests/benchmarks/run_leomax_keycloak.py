@@ -31,7 +31,7 @@ def service_command(name,package):
     return ['run','-d','--pull=never','--name',name,'--network=none','--read-only',
         '--user=1000:0','--memory=2560m','--memory-swap=2560m','--cpus=1.4','--pids-limit=256',
         '--cap-drop=ALL','--security-opt=no-new-privileges','--log-opt=max-size=1m','--log-opt=max-file=1',
-        '--tmpfs','/tmp:rw,size=1024m,uid=1000,gid=0,mode=0700',
+        '--tmpfs','/tmp:rw,exec,size=1024m,uid=1000,gid=0,mode=0700',
         '--mount',f'type=bind,src={package / "realm"},dst=/opt/keycloak/data,readonly',
         '-e','JAVA_OPTS_KC_HEAP=-Xms64m -Xmx512m -XX:MaxMetaspaceSize=256m',
         '--entrypoint=/bin/bash',KEYCLOAK,'-ec',
@@ -62,7 +62,7 @@ def validate_limits(inspected,role,service_id=None):
             config.get('Privileged') is not False or config.get('PortBindings') or config.get('CapDrop')!=['ALL']):
         raise ValueError('isolated identity resources/network differ before start')
     if role=='service':
-        if inspected['Config'].get('User')!='1000:0' or config.get('Tmpfs')!={'/tmp':'rw,size=1024m,uid=1000,gid=0,mode=0700'}:
+        if inspected['Config'].get('User')!='1000:0' or config.get('Tmpfs')!={'/tmp':'rw,exec,size=1024m,uid=1000,gid=0,mode=0700'}:
             raise ValueError('Keycloak private RAM worktree ownership differs before start')
     return {k:config[k] for k in ('Memory','MemorySwap','NanoCpus','PidsLimit','NetworkMode','ReadonlyRootfs')}
 

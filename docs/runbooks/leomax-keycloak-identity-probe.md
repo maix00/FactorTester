@@ -32,7 +32,7 @@ Keycloak is unprivileged UID1000:GID0, network=none, readonly root, all capabili
 dropped, no swap, 2,560 MiB, 1.4 CPU, 256 PIDs. The existing official image's
 `/opt/keycloak/data` is mounted with readonly synthetic realm input (no invented
 mountpoint inside a readonly root). Its distribution is copied **inside its own
-1,024 MiB tmpfs** at /tmp and started there with `start-dev --import-realm`,
+1,024 MiB tmpfs** at /tmp (explicit exec for the admitted distribution) and started there with `start-dev --import-realm`,
 loopback HTTP8080 and local cache. Automatic first-start Quarkus configuration
 writes only that bounded RAM worktree; the image and host remain unchanged.
 Java heap is capped512 MiB and metaspace256 MiB. This avoids an image rebuild or
