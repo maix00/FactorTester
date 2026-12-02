@@ -1827,5 +1827,8 @@ for _minute_compat_path in ("sources/LocalCNFutures/minute_compat.py", "tests/pr
 for _receipt_path in ("tests/benchmarks/verify_leomax_factor_receipt.py", "tests/benchmarks/test_leomax_factor_receipt.py"):
     EXACT_PATH_TESTS[_receipt_path] = ("tests/benchmarks/test_leomax_factor_receipt.py",)
 
+for _queue_images_path in ("tests/benchmarks/admit_leomax_queue_images.py", "tests/benchmarks/test_leomax_queue_images.py"):
+    EXACT_PATH_TESTS[_queue_images_path] = ("tests/benchmarks/test_leomax_queue_images.py",)
+
 if __name__ == "__main__":
     raise SystemExit(main())

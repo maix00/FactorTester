@@ -1,5 +1,10 @@
 # LeoMax private fixture, phase 2
 
+Current entry point after the actual real-factor pass is the bounded
+[queue/identity image admission](leomax-queue-image-admission.md). The preparation
+commands below describe the earlier fixture layout; do not start all services
+or use the original failed build receipt as a successful runtime receipt.
+
 Run only after the already-running phase 1 succeeds. Do not repeat phase 1 or
 transfer wheels again. The current patch uses the admitted image by immutable
 ID from its successful exact-source receipt. It creates only a private Linux
