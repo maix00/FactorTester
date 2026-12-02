@@ -18,6 +18,7 @@ IMAGE = 'sha256:310e1081311478563faf80ee7ff5e2bc2f53c3d40bc057f3b786dc26fe65b757
 REVISION = 'd91314c497b3499a5149d741079815fe19147b99'
 MANIFEST_SHA = 'ac965b7c665ba712c37ec453dd577cbf08b0f3ea85a2ead5abc8a405bfd1245a'
 MARKET_SCRIPT_SHA = '948c39f958558e43df683a55c6adfa2a4a69d43cf120059157969d0b6a43cdb1'
+FACTOR_SCRIPT_SHA = '142d853f65f1553bc7a6347e86788b23bd7ea58a68ffe9a06b1fc1d93a9d99e1'
 PHASE1_PASS_SHA = '23ed77e1ac253420b0835436f13ca4d458d3d4c3bd389fcac4650315a52969c9'
 ARCHIVE_SHA = '264a05594d544b67374aec26fd1447fd6d8c5d89d7588026c87792e0f58b9ead'
 # Original pre-build df free, supplied from the failed run. Never sampled anew.
@@ -116,7 +117,8 @@ def main():
                 or not market.is_dir() or not passed.is_relative_to(accounting_root)
                 or audit_script.is_relative_to(root)):
             parser.error('only the reviewed existing LeoMax market root and separate audit script are allowed')
-        if digest(audit_script) != MARKET_SCRIPT_SHA or digest(passed) != PHASE1_PASS_SHA:
+        trusted_programs = {'audit_leomax_market_snapshot.py': MARKET_SCRIPT_SHA, 'verify_leomax_factor_inputs.py': FACTOR_SCRIPT_SHA}
+        if digest(audit_script) != trusted_programs.get(audit_script.name) or digest(passed) != PHASE1_PASS_SHA:
             parser.error('audited script or actual successful phase1 receipt checksum mismatch')
         phase1 = json.loads(passed.read_text(encoding='utf-8'))
         if phase1.get('status') != 'passed' or phase1.get('runtime_image_id') != IMAGE:
@@ -137,7 +139,7 @@ def main():
               'original_baseline_free_bytes': ORIGINAL_FREE, 'original_local_input_bytes': ORIGINAL_LOCAL,
               'failed_receipt_sha256': digest(failed), 'historical_recorded_peak_bytes': historical_peak,
               'historical_peak_limit': 'Original guard failed before appending its triggering sample; recorded peak is a lower bound.',
-              'operation': 'readonly-local-market-audit' if market_mode else 'phase1-native-io',
+              'operation': ('non-trading-real-factor-probe' if audit_script and audit_script.name == 'verify_leomax_factor_inputs.py' else 'readonly-local-market-audit') if market_mode else 'phase1-native-io',
               'storage_samples': [], 'rebuilt': False, 'pulled': False, 'production_registration': False}
     prefix = ['docker']
     monitor = 'tr443-resume-space-' + uuid.uuid4().hex[:10]
