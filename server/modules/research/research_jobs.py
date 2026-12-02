@@ -608,9 +608,13 @@ def prepare_manager_run_context(
     prepared = _prepare_local_research_run_request(
         local_request, owner=owner, strategy_library=strategy_library,
     )
-    portable_sources = freeze_federated_factor_sources(
-        prepared, owner=owner,
-    )
+    try:
+        portable_sources = freeze_federated_factor_sources(prepared, owner=owner)
+    except ImportError as exc:
+        raise _RunRequestError(
+            "Factor source is unavailable; supply the owned transient source for this Run or synchronize its authorized source",
+            details={"code": "factor_source_unavailable", "detail": str(exc)},
+        ) from exc
     prepared["portable_factor_sources"] = portable_sources
     all_sources = [
         *(prepared.get("transient_sources") or []),

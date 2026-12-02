@@ -226,7 +226,7 @@ def test_federated_node_access_uses_target_account_without_rewriting_source_cont
     from server.modules.research import research_jobs
 
     run_spec = {"owner": "source-name", "nested": {"owner": "source-name"}}
-    prepared = {"owner": "source-name", "run_spec": run_spec,
+    prepared = {"owner": "source-name", "run_spec": run_spec, "analyses": ["factor_evaluation"],
                 "execution_selection": {"mode": "manual"}}
     monkeypatch.setattr(research_jobs, "load_manager_run_context", lambda _value, *, owner: prepared)
     observed = []

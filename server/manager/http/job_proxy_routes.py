@@ -653,7 +653,7 @@ class JobProxyRoutesMixin:
                 path=self._forwarded_service_path(parsed),
                 principal=principal,
                 method=method,
-                body=body,
+                body=(self._run_body_for_route(body, route, principal) if run_request else body),
                 content_type=content_type,
                 origin_server_id=(
                     self.state.server_id

@@ -271,3 +271,13 @@ def test_request_attaches_only_bounded_safe_diagnostic(monkeypatch):
     with pytest.raises(urllib.error.HTTPError) as error:probe.request('http://127.0.0.1/api/jobs')
     assert error.value.safe_diagnostic['category']=='selected_service_not_published'
     assert 'private marker' not in json.dumps(error.value.safe_diagnostic)
+
+
+def test_synthetic_run_uses_normal_explicit_transient_source_upload():
+    from tests.benchmarks.managed_job_probe import run_request
+    from server.services.transient_factor_sources import validate_entries
+    payload={'factors':[{'identity':{'family_alias':'Observed'},'source_code':'class Observed: pass'}]}
+    request=run_request('workspace',2,payload)
+    entries=validate_entries(request['transient_factor_sources'])
+    assert entries[0]['factor_id']=='Observed' and entries[0]['source_code']=='class Observed: pass'
+    assert request['workspace_id']=='workspace' and request['output_requests']==['factor_series_values']

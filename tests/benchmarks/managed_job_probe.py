@@ -65,6 +65,19 @@ def environment(revision):
 
 
 
+def run_request(workspace_id,revision,payload):
+    sources={}
+    for factor in payload['factors']:
+        family=factor['identity']['family_alias'];source=factor.get('source_code')
+        if not isinstance(source,str) or not source.strip():raise ValueError('synthetic factor source missing')
+        if family in sources and sources[family]!=source:raise ValueError('conflicting synthetic family source')
+        sources[family]=source
+    return {'workspace_id':workspace_id,'configuration_revision':revision,
+        'analyses':['factor_evaluation'],'output_requests':['factor_series_values'],
+        'transient_factor_sources':[{'path':f'custom_factors/{family}.py','source_code':source}
+            for family,source in sources.items()]}
+
+
 def service_path(path,**query):
     """Use this actual isolated Manager identity, not an invented node ID."""
     return path+'?'+urlencode({'port':8000,'server_id':realm.MANAGER,**query})
@@ -313,8 +326,7 @@ def main():
             method='PUT',payload={'expected_revision':workspace['configuration']['revision'],'payload':configuration})
         report['pending_operation']='run_submission'
         status,submitted=json_request(service_path('/api/runs'),token,method='POST',payload={
-            'workspace_id':workspace['workspace_id'],'configuration_revision':updated['configuration']['revision'],
-            'analyses':['factor_evaluation'],'output_requests':['factor_series_values']})
+            **run_request(workspace['workspace_id'],updated['configuration']['revision'],payload)})
         if status!=202: raise ValueError('normal Manager Run submission did not return 202')
         job_id=submitted['jobs'][0]['job_id'];report['job_id']=job_id
         stage('normal_manager_run_submission')

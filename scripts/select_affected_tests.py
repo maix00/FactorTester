@@ -107,6 +107,8 @@ EXACT_PATH_TESTS = {
         "tests/scripts/test_research_sharing_smoke_fixture.py",
     ),
     "tools/testers/settings/json_schema.py": ("tests/server/test_configuration_editor_schema.py",),
+    "tests/server/test_nonbar_manager_transient_sources.py": ("tests/server/test_nonbar_manager_transient_sources.py",),
+    "server/manager/http/service_selection.py": ("tests/scripts/test_worktree_manager_client_app.py", "tests/server/test_nonbar_manager_transient_sources.py", "tests/server/test_federated_job_delegation.py"),
     "server/manager/services/test_authoring.py": (
         "tests/server/test_configuration_editor_schema.py",
         "tests/server/test_job_configuration_restore.py",
@@ -1754,6 +1756,7 @@ EXACT_PATH_TESTS["server/modules/research/run_input_routes.py"] = (
 )
 EXACT_PATH_TESTS["server/modules/research/research_jobs.py"] = (
     "tests/server/test_research_job_lifecycle.py",
+    "tests/server/test_nonbar_manager_transient_sources.py",
 )
 EXACT_PATH_TESTS["server/jobs/factor_analysis/evaluation.py"] = (
     "tests/factors/test_factor_evaluation_batch.py",

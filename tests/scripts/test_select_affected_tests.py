@@ -664,6 +664,7 @@ def test_nautilus_execution_bridge_selects_only_its_focused_tests():
         "tests/server/test_nautilus_bridge_engine_factory.py",
         "tests/server/test_research_run_sample_use.py",
         "tests/server/test_research_job_lifecycle.py",
+        "tests/server/test_nonbar_manager_transient_sources.py",
         "tests/server/test_strategy_plan_freeze.py",
         "tests/server/test_nautilus_bridge_position_offsets.py",
         "tests/server/test_job_repository.py",
@@ -897,7 +898,7 @@ def test_factor_batch_and_parameter_resolution_select_direct_consumers():
 
 def test_research_job_route_run_window_uses_the_shared_evaluation_contract():
     assert selector.select({"server/modules/research/research_jobs.py"}) == (
-        "SCOPED", ["tests/server/test_research_job_lifecycle.py"],
+        "SCOPED", ["tests/server/test_nonbar_manager_transient_sources.py", "tests/server/test_research_job_lifecycle.py"],
     )
 
 
