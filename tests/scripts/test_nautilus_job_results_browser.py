@@ -15,8 +15,10 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "web/app"
 
 
-@pytest.mark.parametrize("ledger_only", [False, True], ids=["full-results", "positions-only"])
-def test_native_results_render_and_download_retained_gzip_ledger(tmp_path, ledger_only):
+@pytest.mark.parametrize("mode", ["full-results", "positions-only", "historical-table"])
+def test_native_results_render_and_download_retained_gzip_ledger(tmp_path, mode):
+    ledger_only = mode == "positions-only"
+    historical = mode == "historical-table"
     harness = tmp_path / "results.tsx"
     bundle = tmp_path / "results.js"
     harness.write_text(f"""
@@ -72,6 +74,11 @@ createRoot(document.getElementById("root")!).render(
     files = (file,) if ledger_only else (
         "tearsheet.html", file, "nautilus_receipt.json", "portfolio_equity.json",
     )
+    if historical:
+        result = {"groups": []}
+        file = "order_detail_data.json"
+        files = (file,)
+    download_name = f"下载 · {file}" if historical else f"下载 {file_label}"
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel="chrome", headless=True)
@@ -101,9 +108,23 @@ createRoot(document.getElementById("root")!).render(
                             "values": [100, 98], "drawdown": [0, -0.02], "max_drawdown": [0, -0.02],
                         }]}})
                     page.route("**/api/jobs/replay/artifacts/portfolio_equity.json/query?*", equity)
+                    projections = []
+
+                    def historical_table(route):
+                        projections.append(route.request.post_data_json)
+                        route.fulfill(json={"data": {
+                            "columns": ["instrument_id", "quantity"],
+                            "rows": [{"instrument_id": "T2403.CFFEX", "quantity": 1}],
+                            "page": 1, "page_size": 20, "total": 1,
+                        }})
+
+                    page.route("**/api/jobs/replay/artifacts/order_detail_data.json/query?*", historical_table)
 
                     def grant(route):
                         issued.append(route.request.url)
+                        if (ledger_only or historical) and len(issued) == 1:
+                            route.fulfill(status=404, json={"success": False, "error": "Retained file is missing"})
+                            return
                         route.fulfill(json={"access": {
                             "url": f"{url.rsplit('/', 1)[0]}/download", "bearer": "test-token",
                         }})
@@ -116,7 +137,11 @@ createRoot(document.getElementById("root")!).render(
                     page.get_by_role("tab", name="结果", exact=True).click()
                     assert issued == []
                     assert metrics == []
-                    if ledger_only:
+                    if historical:
+                        expect(page.get_by_role("cell", name="T2403.CFFEX", exact=True)).to_be_visible()
+                        assert projections == [{"mode": "table", "page": 1, "page_size": 20}]
+                        page.get_by_role("tab", name="生成物", exact=True).click()
+                    elif ledger_only:
                         expect(page.get_by_role("heading", name="结果文件")).to_be_visible()
                     else:
                         expect(page.get_by_text("样本内截至 2024-01-02（UTC）")).to_be_visible()
@@ -130,13 +155,22 @@ createRoot(document.getElementById("root")!).render(
                         assert metrics == ["values", "drawdown"]
                         page.get_by_role("tab", name="结果文件").click()
                     expect(page.get_by_text(file, exact=True)).to_be_visible()
+                    if ledger_only or historical:
+                        page.get_by_role("button", name=download_name, exact=True).click()
+                        expect(page.get_by_text("Retained file is missing", exact=True)).to_be_visible()
+                        expect(page.get_by_role("tab", name="运行配置", exact=True)).to_be_visible()
+                        expect(page.get_by_text(file, exact=True)).to_be_visible()
                     page.screenshot(path=str(tmp_path / f"native-results-{width}.png"), animations="disabled")
                     with page.expect_download() as download:
-                        page.get_by_role("button", name=f"下载 {file_label}", exact=True).click()
+                        page.get_by_role("button", name=download_name, exact=True).click()
                     assert download.value.suggested_filename == file
                     assert download.value.path().read_bytes() == b"compressed ledger sample"
-                    assert issued == [f"{url.rsplit('/', 1)[0]}/api/jobs/replay/artifacts/{file}/access?server_id=peer&node_execution=1"]
-                    assert errors == []
+                    expect(page.get_by_text("Retained file is missing", exact=True)).to_have_count(0)
+                    assert issued == [f"{url.rsplit('/', 1)[0]}/api/jobs/replay/artifacts/{file}/access?server_id=peer&node_execution=1"] * (2 if ledger_only or historical else 1)
+                    assert errors == (
+                        ["Failed to load resource: the server responded with a status of 404 (Not Found)"]
+                        if ledger_only or historical else []
+                    )
                     assert page.url == url
                     page.close()
             finally:

@@ -44,6 +44,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
   const [artifactPage, setArtifactPage] = useState(1);
   const [artifactPageSize, setArtifactPageSize] = useState(20);
   const [outputError, setOutputError] = useState("");
+  const [downloadError, setDownloadError] = useState("");
   const [artifactName, setArtifactName] = useState("");
   const [approving, setApproving] = useState(false);
   const [approvalError, setApprovalError] = useState("");
@@ -68,19 +69,20 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
   };
   useEffect(() => () => artifactRequest.current?.abort(), []);
   const downloadArtifact = async (name: string): Promise<void> => {
+    setDownloadError("");
     artifactRequest.current?.abort(); const controller = new AbortController(); artifactRequest.current = controller;
     try {
       const blob = await readJobArtifact(job, name, controller.signal); if (controller.signal.aborted) return;
       const url = URL.createObjectURL(blob), link = document.createElement("a");
       link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (reason) { if (!controller.signal.aborted) setError(String((reason as Error).message)); }
+    } catch (reason) { if (!controller.signal.aborted) setDownloadError(String((reason as Error).message)); }
   };
   useEffect(() => {
     if (instance.active === false || !job.job_id) return;
     const controller = new AbortController(); let stream: EventSource | undefined; let fallback: ReturnType<typeof setTimeout> | undefined;
     artifactRequest.current?.abort(); setArtifactName("");
     setApproving(false); setApprovalError("");
-    setDetail(null); setError(""); setOutputError(""); setArtifactPage(1); setResult(null); setArtifactCatalog(null); setProgress(null);
+    setDetail(null); setError(""); setOutputError(""); setDownloadError(""); setArtifactPage(1); setResult(null); setArtifactCatalog(null); setProgress(null);
     const loadOutputs = async (status: string): Promise<void> => {
       const options = { signal: controller.signal };
       const [artifacts, result] = await Promise.allSettled([
@@ -190,7 +192,7 @@ export function JobDetail({ job, readOnly = false }: { job: JobReference; readOn
     {confirmationMessages.length ? <Alert type="warning" showIcon message={confirmationMessages.join(" · ")} /> : null}
     {awaitingApproval && approvalError ? <Alert type="error" showIcon message={approvalError} /> : null}
     {detail.error ? <Alert type="error" showIcon message={typeof detail.error === "string" ? detail.error : detail.error.message || JSON.stringify(detail.error)} /> : null}
-    {outputError ? <Alert type="error" showIcon message={outputError} action={<Button onClick={() => setRefresh(value => value + 1)}>{t("retry")}</Button>} /> : null}
+    {outputError || downloadError ? <Alert type="error" showIcon message={[outputError, downloadError].filter(Boolean).join(" · ")} action={<Button onClick={() => setRefresh(value => value + 1)}>{t("retry")}</Button>} /> : null}
     <Tabs className="tr-job-tabs" activeKey={activeTab} destroyOnHidden onChange={(key) => { setActiveTab(key); setArtifactPage(1); }} items={[
       { key: "overview", label: t("jobs.overview"), children: <><PropertyGroups groups={[{key:"job",title:t("jobs.overview"),items:[
         {key:"kind",label:t("configuration.testKind"),value:detail.kind,render:value => t(`configuration.analysisNames.${value}`,{defaultValue:String(value)})},
