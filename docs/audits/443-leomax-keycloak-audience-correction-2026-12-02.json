@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "base_revision": "407ea2ced",
+  "source_revision": "d040917168c8cf072d1756a8a2d2ffad76cc2c06",
+  "actual_failed_receipt_sha256": "3bb2b221d0504997344872408afdaaaf1c1c42b18cd35bc128ce495ffa2063e1",
+  "actual_previous_error": "identity probe failed; inspect retained logs",
+  "previous_peak_extra_bytes": 3407753333,
+  "coordinating_host_log_evidence": "Keycloak26.8.1 started/imported/issued token; introspection invalid_token: isolated-probe not in token audience",
+  "raw_log_not_copied_to_mac": true,
+  "root_cause": "synthetic fixture emitted resource custom audience but omitted authenticated introspector client; Keycloak audience guard correctly rejected introspection",
+  "audience_mapper_configs": [
+    {
+      "included.custom.audience": "tr-manager",
+      "access.token.claim": "true",
+      "introspection.token.claim": "true"
+    },
+    {
+      "included.client.audience": "isolated-probe",
+      "access.token.claim": "true",
+      "introspection.token.claim": "true"
+    }
+  ],
+  "full_scope_allowed": false,
+  "production_verifier_modified": false,
+  "authentication_bypass_enabled": false,
+  "positive_probe_requires_both_declared_audiences": true,
+  "previous_receipt_required_on_retry": true,
+  "native_or_image_build": false,
+  "archive_name": "443-leomax-keycloak-audience-20261202.tar",
+  "archive_bytes": 133120,
+  "archive_sha256": "bd02b9329b028673f8fba51b7ba35381fd7dea02589e86966bdcc9533496d67b",
+  "manifest_sha256": "f5272555457e4763b8335826d64495dd49f91d64b0377c2e1c16469ebf6264d2",
+  "archive_hashes_verified": true,
+  "focused_normal_hook_tests_passed": 8,
+  "actual_retry_passed": false,
+  "original_baseline_free_bytes": 1020757929984,
+  "original_local_input_bytes": 540163880,
+  "cap_bytes": 4294967296,
+  "reserve_bytes": 268435456,
+  "production_changed": false,
+  "official_references": [
+    "https://www.keycloak.org/docs/26.8.1/server_admin/",
+    "https://github.com/keycloak/keycloak/blob/26.8.1/services/src/main/java/org/keycloak/protocol/oidc/mappers/AudienceProtocolMapper.java"
+  ],
+  "platform_contract_reference": "server/identity/keycloak_profile.py identity_mappers declares included.client.audience; existing live UserSessionVerifier unchanged"
+}
