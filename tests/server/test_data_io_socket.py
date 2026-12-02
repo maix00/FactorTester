@@ -203,7 +203,7 @@ def test_windows_does_not_fall_back_to_process_local_cache(monkeypatch, tmp_path
     client = DataIOClient(tmp_path / "unused.sock")
     with monkeypatch.context() as patch:
         patch.setattr(client_module.os, "name", "nt")
-        with pytest.raises(DataIOProtocolError, match="configure Arrow Flight"):
+        with pytest.raises(DataIOProtocolError, match="Arrow Flight transport is not implemented"):
             list(client.iter_parquet_handles(tmp_path / "input.parquet"))
 
 

@@ -27,7 +27,9 @@ class DataIOClient:
         """Yield read-only cache handles; each handle owns an OS descriptor."""
         if os.name == "nt" or not hasattr(socket, "SCM_RIGHTS"):
             raise DataIOProtocolError(
-                "local file-handle transport is unavailable on this platform; configure Arrow Flight"
+                "local file-handle transport requires Unix descriptor passing; "
+                "run worker and data-I/O together on Linux (including WSL2); "
+                "Windows-native and cross-host Arrow Flight transport is not implemented"
             )
         request = {
             "operation": "parquet_handles",
