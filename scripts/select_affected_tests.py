@@ -675,6 +675,7 @@ EXACT_PATH_TESTS = {
         "tests/server/test_nautilus_source_declarations.py",
         "tests/server/test_bundle_data_column_declarations.py",
     ),
+    "tests/benchmarks/verify_fund_provider.py": ("tests/server/test_research_columns.py",),
     "traderesearch_data/research/__init__.py": ("tests/server/test_research_columns.py",),
     "traderesearch_data/research/columns.py": ("tests/server/test_research_columns.py",),
     "traderesearch_data/research/catalog.py": ("tests/server/test_research_columns.py",),

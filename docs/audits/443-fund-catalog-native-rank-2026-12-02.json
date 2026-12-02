@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-02T10:54:20.690496+00:00",
+  "snapshot_id": "3dad5334b6fff4ee3063",
+  "content_revision": "8d80066589fd7678d4a1f2630df7abf78be5169ad686dfb457de3238fbecda39",
+  "input_rows": 538,
+  "input_sha256": "9e0d402ad17734028e7c8ae295e220c914529487f7ef33d8bfdefffeade30762",
+  "installation": {
+    "authority": "isolated-local-acceptance",
+    "node_id": "mac-local",
+    "installation_id": "fund-snapshot-probe",
+    "bundle_id": "cn-public-funds-research",
+    "bundle_version": "0.4.observed-capture-columns",
+    "bundle_fingerprint": "sha256:4010cc3550b3069f0038452f63c704442bc0f20b2c69c7fb67e668d8e52061c0",
+    "owner": "local-research"
+  },
+  "product_count": 19,
+  "parent_relations": 10,
+  "parent_statuses": [
+    "current_name_proxy_not_official"
+  ],
+  "classification_count": 10,
+  "taxonomy_ids": [
+    "eastmoney.observed_fund_type"
+  ],
+  "pit_rows": 0,
+  "pit_unknown_excluded": 538,
+  "observed_after_capture_rows": 538,
+  "historical_availability_claimed": false,
+  "native_alpha_rank_shape": [
+    60,
+    9
+  ],
+  "native_ranking_matches_oracle": true,
+  "native_rank_sha256": "d2cac8be2e52511240a1db0f96d9136cf100205c68149f049d6d2d91a3a6851d",
+  "elapsed_seconds": 0.2861295831389725,
+  "platform_column_binding_blocker": "source must declare this typed column",
+  "platform_job_executed": false,
+  "production_registered": false,
+  "orders": 0
+}

@@ -1196,7 +1196,8 @@ def test_manager_token_migration_avoids_unrelated_test_directories():
 
 
 def test_non_bar_research_boundary_selects_actual_alpha_and_source_contracts():
-    for path in ("traderesearch_data/research/__init__.py",
+    for path in ("tests/benchmarks/verify_fund_provider.py",
+                 "traderesearch_data/research/__init__.py",
                  "traderesearch_data/research/columns.py",
                  "traderesearch_data/research/catalog.py",
                  "server/jobs/factor_analysis/research_columns.py"):
