@@ -76,6 +76,31 @@ def request(url, *, token='', method='GET', payload=None, basic=False):
         return response.status, value
 
 
+
+def initialize_couch(requester=None):
+    """Normal authenticated single-node setup and verified DB replication."""
+    requester=requester or request
+    def get(path):
+        _,data=requester(COUCH+path,basic=True)
+        return json.loads(data)
+    config={key:get('/_node/_local/_config/cluster/'+key) for key in ('n','q')}
+    if config!={'n':'1','q':'1'}: raise ValueError('effective isolated CouchDB cluster n/q must be one')
+    receipt={}
+    for name in ('_users','_replicator','_global_changes','tr443_acceptance'):
+        try:
+            status,_=requester(COUCH+'/'+name+'?n=1&q=1',method='PUT',basic=True)
+            if status!=201: raise ValueError('database creation did not return 201')
+        except urllib.error.HTTPError as exc:
+            if name=='tr443_acceptance' or exc.code!=412: raise
+        data=get('/'+name)
+        if data.get('db_name')!=name or data.get('cluster',{}).get('n')!=1 or data.get('cluster',{}).get('q')!=1:
+            raise ValueError('actual isolated database shard/replication differs')
+        receipt[name]={'n':1,'q':1}
+    requester(COUCH+'/tr443_acceptance/_security',method='PUT',basic=True,payload={
+        'admins':{'names':[COUCH_USER],'roles':[]},'members':{'names':[COUCH_USER],'roles':[]}})
+    return receipt
+
+
 def wait_for(operation, *, timeout=180, children=()):
     deadline = time.monotonic()+timeout
     while time.monotonic()<deadline:
@@ -181,11 +206,7 @@ def main():
         wait_for(amqp_ready)
         stage('authenticated_amqp_listener')
         wait_for(lambda: request(COUCH+'/', basic=True))
-        # Fresh owned database; no reuse/destructive repair of an unknown database.
-        status,_=request(COUCH+'/tr443_acceptance',method='PUT',basic=True)
-        if status!=201: raise ValueError('fresh central database was not created')
-        request(COUCH+'/tr443_acceptance/_security',method='PUT',basic=True,payload={
-            'admins':{'names':[COUCH_USER],'roles':[]},'members':{'names':[COUCH_USER],'roles':[]}})
+        report['couch_initialization']=initialize_couch()
         stage('authenticated_private_couch_database')
         from managed_job_source import install
         from verify_declared_research_job import factor_payload

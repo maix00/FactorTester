@@ -170,3 +170,24 @@ def test_patch_packet_contains_no_duplicate_application_payload(tmp_path):
         assert {p.name for p in archive.getmembers()}=={'run_leomax_managed_job.py','RUN.md','manifest.json'}
         assert all(p.isfile() for p in archive.getmembers())
     with pytest.raises(ValueError,match='fresh sibling'): package(root,output,require_clean=False)
+
+
+def test_single_node_couch_configuration_and_authenticated_system_db_setup():
+    import configparser
+    from tests.benchmarks.managed_job_probe import initialize_couch
+    config=configparser.ConfigParser();config.read_string(c.COUCH_CONFIG)
+    assert dict(config['cluster'])=={'n':'1','q':'1'}
+    assert config['couchdb']['single_node']=='true'
+    assert not {'n','q'}.intersection(config['couchdb'])
+    calls=[]
+    def normal_http(url,**kwargs):
+        calls.append((url,kwargs))
+        assert kwargs['basic'] is True
+        if '/_config/cluster/' in url: return 200,b'"1"'
+        if kwargs.get('method')=='PUT': return 201,b'{}'
+        return 200,json.dumps({'db_name':url.rsplit('/',1)[-1],'cluster':{'n':1,'q':1}}).encode()
+    receipt=initialize_couch(normal_http)
+    assert set(receipt)=={'_users','_replicator','_global_changes','tr443_acceptance'}
+    creates=[url for url,kw in calls if kw.get('method')=='PUT' and not url.endswith('_security')]
+    assert all(url.endswith('?n=1&q=1') for url in creates) and len(creates)==4
+    assert calls[-1][1]['payload']['members']=={'names':['isolated-backend'],'roles':[]}

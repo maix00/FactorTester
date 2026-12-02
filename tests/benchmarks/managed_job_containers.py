@@ -92,12 +92,13 @@ def validate(value,role,*,anchor_id='',expected_image='',expected_mounts=(),expe
 
 COUCH_CONFIG='''[couchdb]
 single_node = true
-n = 1
-q = 1
 max_dbs_open = 64
 database_dir = /opt/couchdb/data/dbs
 view_index_dir = /opt/couchdb/data/views
 uri_file = /opt/couchdb/data/couch.uri
+[cluster]
+n = 1
+q = 1
 [chttpd]
 bind_address = 127.0.0.1
 port = 5984

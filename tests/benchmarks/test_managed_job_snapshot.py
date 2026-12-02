@@ -28,6 +28,9 @@ def test_realm_uses_platform_claims_and_least_privilege_directory():
     profile = json.loads(component['config']['kc.user.profile.config'][0])
     attrs = {a['name']: a for a in profile['attributes']}
     assert profile['unmanagedAttributePolicy'] == 'ADMIN_EDIT'
+    assert {'username','email','firstName','lastName'} <= attrs.keys()
+    assert not any(attrs[name].get('required') for name in ('email','firstName','lastName'))
+    assert attrs['email']['validations']['email']=={}
     for name in CLAIM_ATTRIBUTES.values():
         assert attrs[name]['permissions'] == {'view': ['admin'], 'edit': ['admin']}
 

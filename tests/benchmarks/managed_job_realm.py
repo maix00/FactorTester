@@ -22,6 +22,10 @@ def realm_definition():
              config={'included.custom.audience':AUDIENCE,'access.token.claim':'true','introspection.token.claim':'true'})]
     profile = {'unmanagedAttributePolicy':'ADMIN_EDIT','attributes':[
         {'name':'username','permissions':{'view':['admin','user'],'edit':['admin']},'validations':{'length':{'min':3,'max':255}}},
+        {'name':'email','permissions':{'view':['admin','user'],'edit':['admin','user']},
+         'validations':{'email':{},'length':{'max':320}}},
+        *[{'name':name,'permissions':{'view':['admin','user'],'edit':['admin','user']},
+           'validations':{'length':{'max':255}}} for name in ('firstName','lastName')],
         *[{'name':name,'multivalued':False,'permissions':{'view':['admin'],'edit':['admin']}}
           for name in sorted(set(CLAIM_ATTRIBUTES.values()))]]}
     return dict(realm=REALM,enabled=True,sslRequired='none',registrationAllowed=False,
