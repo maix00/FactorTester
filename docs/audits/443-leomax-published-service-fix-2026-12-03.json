@@ -1,0 +1,66 @@
+{
+  "scope": "normal selected-service contract and safe diagnostic correction; Linux retry pending",
+  "base_sha": "f999e366b",
+  "commits": [
+    "502ea3e8c",
+    "519feb46e"
+  ],
+  "archive": ".artifacts/acceptance/443-leomax-published-service-fix-20261203.tar.gz",
+  "archive_bytes": 22013,
+  "archive_sha256": "c7afddab1246b67316fb421729f0c9eb3b129e5ad44c0d145e5ef508b0a50808",
+  "manifest_sha256": "97985d0f3d5bd0a26bc847e37db2b26c3c9c9d0ce5f114cdc1d540585c26882b",
+  "expanded_bytes": 71854,
+  "runner_sha256": "ecfd8c816016c29efb3949c22137d687a777da655bb90731dbd24aa054ab64db",
+  "source_revision": "519feb46ea20f76fd6dead53ab17527126758ef4",
+  "original_source_manifest_sha256_unchanged": "189e428bedaf136843f90ee08e2d233bf9c4dabd0dd6c89aecf9d3207801a6ae",
+  "realm_and_container_contract_hashes_unchanged": true,
+  "previous_result_sha256": "c1d1961563839d83e4db5bb28ed034b748b051481878cbe182826efc8250875a",
+  "previous_status": "failed",
+  "actual_completed_stages": [
+    "actual_keycloak_identity",
+    "authenticated_amqp_listener",
+    "authenticated_private_couch_database",
+    "manager_internal_admission_and_source_offers"
+  ],
+  "actual_couch_initialization": {
+    "_users": {
+      "n": 1,
+      "q": 1
+    },
+    "_replicator": {
+      "n": 1,
+      "q": 1
+    },
+    "_global_changes": {
+      "n": 1,
+      "q": 1
+    },
+    "tr443_acceptance": {
+      "n": 1,
+      "q": 1
+    }
+  },
+  "actual_memory_peak_bytes": 550649856,
+  "actual_oom_kill": 0,
+  "historical_peak_bytes": 3895239150,
+  "original_cap_bytes": 4294967296,
+  "reserve_bytes": 268435456,
+  "normal_hook_tests": [
+    99,
+    99
+  ],
+  "focused_tests": 23,
+  "observations": {
+    "actual_old_http_status": 400,
+    "actual_old_http_path": "/api/jobs",
+    "old_response_body_available": false,
+    "local_route_reproduction": "400 before TCP publication, 200 after; route-only identity/gateway unit seams",
+    "local_alias_supported": true,
+    "exact_old_400_branch_confirmed": false
+  },
+  "correction": "authenticated published-port discovery, explicit configured Manager ID and mine scope, then normal Job-list read",
+  "safe_diagnostic": "status/method/path without query/finite category/format/oversize plus fixed phase; no body, token or arbitrary text",
+  "all_archive_hashes_verified": true,
+  "actual_new_linux_run": false,
+  "production_changed": false
+}
