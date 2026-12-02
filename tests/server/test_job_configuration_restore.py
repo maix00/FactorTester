@@ -116,6 +116,42 @@ def test_restore_refuses_unverified_or_incompatible_records_without_creating_a_w
     assert research_workspaces.list_workspaces(owner="alice") == []
 
 
+@pytest.mark.parametrize(("product", "target", "cap"), [("T", 0.02, 0.03), ("TL", 0.035, 0.045)])
+def test_historical_backtest_restore_preserves_strategy_settings_without_inventing_source_binding(
+    restore_environment, frozen_job, product, target, cap,
+):
+    configuration = research_configurations.empty_payload()
+    settings = {"engine": "native", "factor_mode": "auto", "fee_mode": "auto",
+                "warmup_mode": "fixed", "warmup_window": "260d", "signal_freq": "1d",
+                "bar_open_visibility_delay": "1us", "position_policy": "rebalance_to_target",
+                "rollover_policy": "date_before_expiry", "account_currency": "CNY"}
+    configuration["analyses"] = {"backtest": {
+        "execution": {"settings": settings},
+        "groups": [{"id": "historical-group", "product_path_selection_id": "historical-scope",
+                    "target_margin_utilization": target, "max_margin_utilization": cap}],
+        "ls_configs": [], "strategy_bindings": [],
+    }}
+    configuration["shared"]["product_selections"] = {"historical-scope": {
+        "paths": [f"CFFEX|F|{product}|2503"],
+    }}
+    run_spec = {"configuration": configuration, "run_spec_version": 4,
+                "data_requirements": [{"data_source": "LocalCNFuturesContractMIN1",
+                                       "factor_columns": ["CLOSE", "CLOSE_ADJUSTED"]}]}
+    spec = {"run_spec": run_spec, "retention_mode": "full"}
+    original = deepcopy(spec)
+    restore_environment["job"] = replace(
+        frozen_job, kind="backtest", job_spec=spec,
+        job_spec_hash=canonical_hash(spec), run_spec_hash=hash_run_spec(run_spec),
+    )
+    result = AuthoringService().write("POST", "/api/test-authoring/jobs/job-a/restore", owner="alice", payload={})
+    plan = execution_plans.document(result.payload["workspace"]["configuration"]["payload"])
+    assert plan["run_spec"]["configuration"] == configuration
+    assert plan["execution"] == {"mode": "auto", "manager_id": "", "bundles": []}
+    assert "data_requirements" not in plan["run_spec"]
+    assert result.payload["execution_selection_restored"] is False
+    assert restore_environment["job"].job_spec == original
+
+
 def test_restore_does_not_disclose_another_users_job(restore_environment):
     with pytest.raises(AuthoringError) as error:
         AuthoringService().write("POST", "/api/test-authoring/jobs/job-a/restore", owner="bob", payload={})
