@@ -1,0 +1,713 @@
+{
+  "observed_date": "2026-12-02 Asia/Taipei",
+  "checkout": "59f97b23b",
+  "manager_url": "https://101.133.144.27:7998",
+  "manager_revision": "a69d6bbaa7bfc4893da8199578ce0772b06da23d",
+  "access": "Existing authorized maxjjw principal, endpoint-scoped isolated OAuth device session, Manager CLI jobs show and artifacts list/download. Execution-target GET reused that isolated session because Manager CLI has no corresponding command. No browser cookie or host service credential used for Manager reads.",
+  "job_count": 4,
+  "downloaded_artifacts": 20,
+  "downloaded_bytes": 1049837,
+  "private_export_location": ".artifacts/acceptance/443-public-history-2026-12-02",
+  "raw_packets_committed": false,
+  "jobs": [
+    {
+      "job_id": "b9f55303ad454ccc85df3de83cb114ef",
+      "status": "succeeded",
+      "job_packet_bytes": 167595,
+      "job_packet_sha256": "55f6903c22f2c9d955281f34ecbe8f1d7da73620d8c0257e7c3feb08d324bc52",
+      "run_spec_hash": "aff515c158612a43860fcf48e7a7cc3dae63e9e6e9c81fef68ac5570dd629979",
+      "source_revision": "bf6bddc0288d1112ed1a16817f01afd51c2b1e2f",
+      "reference_matches": {
+        "run_spec_hash": true,
+        "source_revision": true,
+        "metrics": true
+      },
+      "compatibility": {
+        "migration": "read-through",
+        "missing_fields": [],
+        "note": "\u5386\u53f2\u4efb\u52a1\u4fdd\u7559\u539f\u59cb job_spec\uff1b\u5f53\u524d\u63a5\u53e3\u53ea\u5bf9\u5916\u9690\u85cf\u51ed\u8bc1\u5b57\u6bb5\u5e76\u8865\u9f50\u517c\u5bb9\u6295\u5f71\u3002",
+        "original_fields_available": true,
+        "source": "research_jobs",
+        "stored_format": "4"
+      },
+      "artifact_manifest": [
+        {
+          "name": "product_scope_snapshot",
+          "size_bytes": 544,
+          "content_hash": "d1da7eb1d4977e61d1bd32cd4d006d216a711403687aa3255d3ef65901e6baeb",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__SgChgDurDay__4ee7b630dce40414",
+          "size_bytes": 1156,
+          "content_hash": "fadff76b7343ccca69e5429db37ef7384d0974f34cc0d7489d48733c71b1fa52",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__SgChgPct__a93f7f1f19f7510e",
+          "size_bytes": 1199,
+          "content_hash": "5723ad8721907007b9dae3554b8480528589fac915f11a765c87e3ecab2bf381",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__TsDurDev__b1df1b1a122a0e8c",
+          "size_bytes": 1679,
+          "content_hash": "578fb89793fccc7ca6b243cb3bae094b58bf53c0ef8d921951813c2de01845ce",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__TsHistCmp__a6284e2deceaeab7",
+          "size_bytes": 1455,
+          "content_hash": "290bd372df6f03eed5e7f187dda2b55c05c96ed7b5ee4a1343874972696f65cb",
+          "state": "active"
+        },
+        {
+          "name": "strategy_analysis_source",
+          "size_bytes": 107804,
+          "content_hash": "a7988d36b1fc95422562e1d5c3accaf033512b114e8b5dcdc4cf4650303c5855",
+          "state": "active"
+        },
+        {
+          "name": "equity_curve_report",
+          "size_bytes": 32610,
+          "content_hash": "7828cb156ea79be8ebdbab17b900794ae5577820d7c4a0100dad628a52bb151e",
+          "state": "active"
+        },
+        {
+          "name": "equity_curve_data",
+          "size_bytes": 145384,
+          "content_hash": "80f207781e6eb62dc20b946e4d62717630313a1770aaca0222070812088cb168",
+          "state": "active"
+        },
+        {
+          "name": "equity_curve_receipt",
+          "size_bytes": 246,
+          "content_hash": "26c499846e9e7389937bdaa48a8cff0f3e77141d4fc5ed402c296eebd73ee213",
+          "state": "active"
+        }
+      ],
+      "downloaded_verified": [
+        {
+          "job_id": "b9f55303ad454ccc85df3de83cb114ef",
+          "name": "product_scope_snapshot",
+          "exit": 0,
+          "size_bytes": 544,
+          "sha256": "d1da7eb1d4977e61d1bd32cd4d006d216a711403687aa3255d3ef65901e6baeb"
+        },
+        {
+          "job_id": "b9f55303ad454ccc85df3de83cb114ef",
+          "name": "factor_source__SgChgDurDay__4ee7b630dce40414",
+          "exit": 0,
+          "size_bytes": 1156,
+          "sha256": "fadff76b7343ccca69e5429db37ef7384d0974f34cc0d7489d48733c71b1fa52"
+        },
+        {
+          "job_id": "b9f55303ad454ccc85df3de83cb114ef",
+          "name": "factor_source__SgChgPct__a93f7f1f19f7510e",
+          "exit": 0,
+          "size_bytes": 1199,
+          "sha256": "5723ad8721907007b9dae3554b8480528589fac915f11a765c87e3ecab2bf381"
+        },
+        {
+          "job_id": "b9f55303ad454ccc85df3de83cb114ef",
+          "name": "factor_source__TsDurDev__b1df1b1a122a0e8c",
+          "exit": 0,
+          "size_bytes": 1679,
+          "sha256": "578fb89793fccc7ca6b243cb3bae094b58bf53c0ef8d921951813c2de01845ce"
+        },
+        {
+          "job_id": "b9f55303ad454ccc85df3de83cb114ef",
+          "name": "factor_source__TsHistCmp__a6284e2deceaeab7",
+          "exit": 0,
+          "size_bytes": 1455,
+          "sha256": "290bd372df6f03eed5e7f187dda2b55c05c96ed7b5ee4a1343874972696f65cb"
+        },
+        {
+          "job_id": "b9f55303ad454ccc85df3de83cb114ef",
+          "name": "strategy_analysis_source",
+          "exit": 0,
+          "size_bytes": 107804,
+          "sha256": "a7988d36b1fc95422562e1d5c3accaf033512b114e8b5dcdc4cf4650303c5855"
+        },
+        {
+          "job_id": "b9f55303ad454ccc85df3de83cb114ef",
+          "name": "equity_curve_data",
+          "exit": 0,
+          "size_bytes": 145384,
+          "sha256": "80f207781e6eb62dc20b946e4d62717630313a1770aaca0222070812088cb168"
+        },
+        {
+          "job_id": "b9f55303ad454ccc85df3de83cb114ef",
+          "name": "equity_curve_receipt",
+          "exit": 0,
+          "size_bytes": 246,
+          "sha256": "26c499846e9e7389937bdaa48a8cff0f3e77141d4fc5ed402c296eebd73ee213"
+        }
+      ],
+      "series": [
+        {
+          "currency": "CNY",
+          "points": 2702,
+          "timestamp_unit": "ms",
+          "first_utc": "2025-02-05T02:00:00+00:00",
+          "last_utc": "2026-05-27T06:45:00+00:00",
+          "timestamps_sha256": "2af21eb51a836c1b474cb41733761d2f23d0d7e5592bf417a3d139538fad391b",
+          "total_return_summary_error_percentage_points": 1.5543122344752192e-13,
+          "max_drawdown_summary_error_percentage_points": 2.393707454473315e-11
+        }
+      ],
+      "execution_settings": {
+        "engine": "native",
+        "factor_mode": "auto",
+        "start_date": "2025-02-03",
+        "end_date": "2026-05-27",
+        "warmup_mode": "fixed",
+        "warmup_window": "260d",
+        "target_margin_utilization": 0.02,
+        "max_margin_utilization": 0.03,
+        "fee_mode": "auto",
+        "matching_model": "auto",
+        "position_policy": "rebalance_to_target",
+        "rollover_policy": "date_before_expiry",
+        "account_currency": "CNY"
+      },
+      "data_requirements": {
+        "count": 8,
+        "data_sources": [
+          "LocalCNFuturesContractMIN1",
+          "LocalCNFuturesMIN1"
+        ],
+        "products": [
+          "CFFEX|F|T|2503",
+          "CFFEX|F|T|2506",
+          "CFFEX|F|T|2509",
+          "CFFEX|F|T|2512",
+          "CFFEX|F|T|2603",
+          "CFFEX|F|T|2606",
+          "CFFEX|F|T|2609",
+          "T.CFE"
+        ],
+        "fields": [
+          "data_source",
+          "end",
+          "factor_columns",
+          "frequency",
+          "product",
+          "start"
+        ]
+      },
+      "orders_or_fills_artifact_listed": false,
+      "equity_curve_points_persisted_flag": false
+    },
+    {
+      "job_id": "4cc0b3ef8407403ba5eb2932d9ecda73",
+      "status": "succeeded",
+      "job_packet_bytes": 168060,
+      "job_packet_sha256": "9a30295ff394c79bb70e0c6a1c7bdf2dcc069a1cb353fcdb25080e2adad51afd",
+      "run_spec_hash": "bcffcac0ec13232c85536efbf3bdc4ef6643ded00c902c589dae6d01caa4710b",
+      "source_revision": "4140495b7b9b3c43b54e09b75bc7d892697c67f2",
+      "reference_matches": {
+        "run_spec_hash": true,
+        "source_revision": true,
+        "metrics": true
+      },
+      "compatibility": {
+        "migration": "read-through",
+        "missing_fields": [],
+        "note": "\u5386\u53f2\u4efb\u52a1\u4fdd\u7559\u539f\u59cb job_spec\uff1b\u5f53\u524d\u63a5\u53e3\u53ea\u5bf9\u5916\u9690\u85cf\u51ed\u8bc1\u5b57\u6bb5\u5e76\u8865\u9f50\u517c\u5bb9\u6295\u5f71\u3002",
+        "original_fields_available": true,
+        "source": "research_jobs",
+        "stored_format": "4"
+      },
+      "artifact_manifest": [
+        {
+          "name": "product_scope_snapshot",
+          "size_bytes": 547,
+          "content_hash": "a939fb486b9d0a76de170d92db134ad8903d4c0c305f6e00b0a1dab12c8bb689",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__SgChgDurDay__4ee7b630dce40414",
+          "size_bytes": 1156,
+          "content_hash": "fadff76b7343ccca69e5429db37ef7384d0974f34cc0d7489d48733c71b1fa52",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__SgChgPct__a93f7f1f19f7510e",
+          "size_bytes": 1199,
+          "content_hash": "5723ad8721907007b9dae3554b8480528589fac915f11a765c87e3ecab2bf381",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__TsDurDev__b1df1b1a122a0e8c",
+          "size_bytes": 1679,
+          "content_hash": "578fb89793fccc7ca6b243cb3bae094b58bf53c0ef8d921951813c2de01845ce",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__TsHistCmp__a6284e2deceaeab7",
+          "size_bytes": 1455,
+          "content_hash": "290bd372df6f03eed5e7f187dda2b55c05c96ed7b5ee4a1343874972696f65cb",
+          "state": "active"
+        },
+        {
+          "name": "strategy_analysis_source",
+          "size_bytes": 107840,
+          "content_hash": "cadf957650b79b9dfce9dbf84a53473e8a8642ae50b084735da9cc5f1397f8ff",
+          "state": "active"
+        },
+        {
+          "name": "equity_curve_report",
+          "size_bytes": 33183,
+          "content_hash": "aa5dfe79b121ea67b71ce65000834c9e802d021e6be93b8c0b65c231304c7003",
+          "state": "active"
+        },
+        {
+          "name": "equity_curve_data",
+          "size_bytes": 147939,
+          "content_hash": "50eeddef406c0da1bce130509e52b8a8e853f879c37fc6cee4d99f960880d057",
+          "state": "active"
+        },
+        {
+          "name": "equity_curve_receipt",
+          "size_bytes": 241,
+          "content_hash": "95a7ed4a5e254192f9041a81d6286906edbb22ab054a798ce43bfab5dde37173",
+          "state": "active"
+        }
+      ],
+      "downloaded_verified": [
+        {
+          "job_id": "4cc0b3ef8407403ba5eb2932d9ecda73",
+          "name": "product_scope_snapshot",
+          "exit": 0,
+          "size_bytes": 547,
+          "sha256": "a939fb486b9d0a76de170d92db134ad8903d4c0c305f6e00b0a1dab12c8bb689"
+        },
+        {
+          "job_id": "4cc0b3ef8407403ba5eb2932d9ecda73",
+          "name": "strategy_analysis_source",
+          "exit": 0,
+          "size_bytes": 107840,
+          "sha256": "cadf957650b79b9dfce9dbf84a53473e8a8642ae50b084735da9cc5f1397f8ff"
+        },
+        {
+          "job_id": "4cc0b3ef8407403ba5eb2932d9ecda73",
+          "name": "equity_curve_data",
+          "exit": 0,
+          "size_bytes": 147939,
+          "sha256": "50eeddef406c0da1bce130509e52b8a8e853f879c37fc6cee4d99f960880d057"
+        },
+        {
+          "job_id": "4cc0b3ef8407403ba5eb2932d9ecda73",
+          "name": "equity_curve_receipt",
+          "exit": 0,
+          "size_bytes": 241,
+          "sha256": "95a7ed4a5e254192f9041a81d6286906edbb22ab054a798ce43bfab5dde37173"
+        }
+      ],
+      "series": [
+        {
+          "currency": "CNY",
+          "points": 2702,
+          "timestamp_unit": "ms",
+          "first_utc": "2025-02-05T02:00:00+00:00",
+          "last_utc": "2026-05-27T06:45:00+00:00",
+          "timestamps_sha256": "2af21eb51a836c1b474cb41733761d2f23d0d7e5592bf417a3d139538fad391b",
+          "total_return_summary_error_percentage_points": 3.774758283725532e-13,
+          "max_drawdown_summary_error_percentage_points": 1.261923898709938e-11
+        }
+      ],
+      "execution_settings": {
+        "engine": "native",
+        "factor_mode": "auto",
+        "start_date": "2025-02-03",
+        "end_date": "2026-05-27",
+        "warmup_mode": "fixed",
+        "warmup_window": "260d",
+        "target_margin_utilization": 0.035,
+        "max_margin_utilization": 0.045,
+        "fee_mode": "auto",
+        "matching_model": "auto",
+        "position_policy": "rebalance_to_target",
+        "rollover_policy": "date_before_expiry",
+        "account_currency": "CNY"
+      },
+      "data_requirements": {
+        "count": 8,
+        "data_sources": [
+          "LocalCNFuturesContractMIN1",
+          "LocalCNFuturesMIN1"
+        ],
+        "products": [
+          "CFFEX|F|TL|2503",
+          "CFFEX|F|TL|2506",
+          "CFFEX|F|TL|2509",
+          "CFFEX|F|TL|2512",
+          "CFFEX|F|TL|2603",
+          "CFFEX|F|TL|2606",
+          "CFFEX|F|TL|2609",
+          "TL.CFE"
+        ],
+        "fields": [
+          "data_source",
+          "end",
+          "factor_columns",
+          "frequency",
+          "product",
+          "start"
+        ]
+      },
+      "orders_or_fills_artifact_listed": false,
+      "equity_curve_points_persisted_flag": false
+    },
+    {
+      "job_id": "7f115a04a7df4551982f8c8dac34c99e",
+      "status": "succeeded",
+      "job_packet_bytes": 167581,
+      "job_packet_sha256": "d6c72a93734a20d63e4989fafaeef8a4e8345218ecb7550e753d26cd842aa8cc",
+      "run_spec_hash": "e86429399c7654fe33980af652320f2d2e488f44cd9f663ebe95d63b6a74c6b7",
+      "source_revision": "bf6bddc0288d1112ed1a16817f01afd51c2b1e2f",
+      "reference_matches": {
+        "run_spec_hash": true,
+        "source_revision": true,
+        "metrics": true
+      },
+      "compatibility": {
+        "migration": "read-through",
+        "missing_fields": [],
+        "note": "\u5386\u53f2\u4efb\u52a1\u4fdd\u7559\u539f\u59cb job_spec\uff1b\u5f53\u524d\u63a5\u53e3\u53ea\u5bf9\u5916\u9690\u85cf\u51ed\u8bc1\u5b57\u6bb5\u5e76\u8865\u9f50\u517c\u5bb9\u6295\u5f71\u3002",
+        "original_fields_available": true,
+        "source": "research_jobs",
+        "stored_format": "4"
+      },
+      "artifact_manifest": [
+        {
+          "name": "product_scope_snapshot",
+          "size_bytes": 544,
+          "content_hash": "d1da7eb1d4977e61d1bd32cd4d006d216a711403687aa3255d3ef65901e6baeb",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__SgChgDurDay__4ee7b630dce40414",
+          "size_bytes": 1156,
+          "content_hash": "fadff76b7343ccca69e5429db37ef7384d0974f34cc0d7489d48733c71b1fa52",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__SgChgPct__a93f7f1f19f7510e",
+          "size_bytes": 1199,
+          "content_hash": "5723ad8721907007b9dae3554b8480528589fac915f11a765c87e3ecab2bf381",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__TsDurDev__b1df1b1a122a0e8c",
+          "size_bytes": 1679,
+          "content_hash": "578fb89793fccc7ca6b243cb3bae094b58bf53c0ef8d921951813c2de01845ce",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__TsHistCmp__a6284e2deceaeab7",
+          "size_bytes": 1455,
+          "content_hash": "290bd372df6f03eed5e7f187dda2b55c05c96ed7b5ee4a1343874972696f65cb",
+          "state": "active"
+        },
+        {
+          "name": "strategy_analysis_source",
+          "size_bytes": 109660,
+          "content_hash": "982cb7e252821c8eab8e260cffad1faa958e98c5f19259b104ba40dbcdf2a172",
+          "state": "active"
+        },
+        {
+          "name": "equity_curve_report",
+          "size_bytes": 35565,
+          "content_hash": "9327c6000a0230a3cc8c1a8ea905361f9cb60d612b8cd1f425a97ebcb690d87a",
+          "state": "active"
+        },
+        {
+          "name": "equity_curve_data",
+          "size_bytes": 153131,
+          "content_hash": "aec6b8e282adff7bccaf99ce5ab15eb7055932931a103be045e62a16faa01d54",
+          "state": "active"
+        },
+        {
+          "name": "equity_curve_receipt",
+          "size_bytes": 246,
+          "content_hash": "4b77d2ef79474f740530dc7546933d0ae41a0ff12bb7f908067fe3b2525ac262",
+          "state": "active"
+        }
+      ],
+      "downloaded_verified": [
+        {
+          "job_id": "7f115a04a7df4551982f8c8dac34c99e",
+          "name": "product_scope_snapshot",
+          "exit": 0,
+          "size_bytes": 544,
+          "sha256": "d1da7eb1d4977e61d1bd32cd4d006d216a711403687aa3255d3ef65901e6baeb"
+        },
+        {
+          "job_id": "7f115a04a7df4551982f8c8dac34c99e",
+          "name": "strategy_analysis_source",
+          "exit": 0,
+          "size_bytes": 109660,
+          "sha256": "982cb7e252821c8eab8e260cffad1faa958e98c5f19259b104ba40dbcdf2a172"
+        },
+        {
+          "job_id": "7f115a04a7df4551982f8c8dac34c99e",
+          "name": "equity_curve_data",
+          "exit": 0,
+          "size_bytes": 153131,
+          "sha256": "aec6b8e282adff7bccaf99ce5ab15eb7055932931a103be045e62a16faa01d54"
+        },
+        {
+          "job_id": "7f115a04a7df4551982f8c8dac34c99e",
+          "name": "equity_curve_receipt",
+          "exit": 0,
+          "size_bytes": 246,
+          "sha256": "4b77d2ef79474f740530dc7546933d0ae41a0ff12bb7f908067fe3b2525ac262"
+        }
+      ],
+      "series": [
+        {
+          "currency": "CNY",
+          "points": 2702,
+          "timestamp_unit": "ms",
+          "first_utc": "2025-02-05T02:00:00+00:00",
+          "last_utc": "2026-05-27T06:45:00+00:00",
+          "timestamps_sha256": "2af21eb51a836c1b474cb41733761d2f23d0d7e5592bf417a3d139538fad391b",
+          "total_return_summary_error_percentage_points": 4.440892098500626e-13,
+          "max_drawdown_summary_error_percentage_points": 2.263167431237889e-11
+        }
+      ],
+      "execution_settings": {
+        "engine": "native",
+        "factor_mode": "auto",
+        "start_date": "2025-02-03",
+        "end_date": "2026-05-27",
+        "warmup_mode": "fixed",
+        "warmup_window": "260d",
+        "target_margin_utilization": 0.02,
+        "max_margin_utilization": 0.03,
+        "fee_mode": "auto",
+        "matching_model": "auto",
+        "position_policy": "rebalance_to_target",
+        "rollover_policy": "date_before_expiry",
+        "account_currency": "CNY"
+      },
+      "data_requirements": {
+        "count": 8,
+        "data_sources": [
+          "LocalCNFuturesContractMIN1",
+          "LocalCNFuturesMIN1"
+        ],
+        "products": [
+          "CFFEX|F|T|2503",
+          "CFFEX|F|T|2506",
+          "CFFEX|F|T|2509",
+          "CFFEX|F|T|2512",
+          "CFFEX|F|T|2603",
+          "CFFEX|F|T|2606",
+          "CFFEX|F|T|2609",
+          "T.CFE"
+        ],
+        "fields": [
+          "data_source",
+          "end",
+          "factor_columns",
+          "frequency",
+          "product",
+          "start"
+        ]
+      },
+      "orders_or_fills_artifact_listed": false,
+      "equity_curve_points_persisted_flag": false
+    },
+    {
+      "job_id": "a48b865b2fae454bbd8f54a4bae3d1de",
+      "status": "succeeded",
+      "job_packet_bytes": 168049,
+      "job_packet_sha256": "b16cd8e7a96f632985023e6234feb5251581ad4a4d2121e252d11fa51a1fd851",
+      "run_spec_hash": "d9c8fba5b80d9d784f2c868f870906a88a1eab50706a39693e1026138540c9a2",
+      "source_revision": "4140495b7b9b3c43b54e09b75bc7d892697c67f2",
+      "reference_matches": {
+        "run_spec_hash": true,
+        "source_revision": true,
+        "metrics": true
+      },
+      "compatibility": {
+        "migration": "read-through",
+        "missing_fields": [],
+        "note": "\u5386\u53f2\u4efb\u52a1\u4fdd\u7559\u539f\u59cb job_spec\uff1b\u5f53\u524d\u63a5\u53e3\u53ea\u5bf9\u5916\u9690\u85cf\u51ed\u8bc1\u5b57\u6bb5\u5e76\u8865\u9f50\u517c\u5bb9\u6295\u5f71\u3002",
+        "original_fields_available": true,
+        "source": "research_jobs",
+        "stored_format": "4"
+      },
+      "artifact_manifest": [
+        {
+          "name": "product_scope_snapshot",
+          "size_bytes": 547,
+          "content_hash": "a939fb486b9d0a76de170d92db134ad8903d4c0c305f6e00b0a1dab12c8bb689",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__SgChgDurDay__4ee7b630dce40414",
+          "size_bytes": 1156,
+          "content_hash": "fadff76b7343ccca69e5429db37ef7384d0974f34cc0d7489d48733c71b1fa52",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__SgChgPct__a93f7f1f19f7510e",
+          "size_bytes": 1199,
+          "content_hash": "5723ad8721907007b9dae3554b8480528589fac915f11a765c87e3ecab2bf381",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__TsDurDev__b1df1b1a122a0e8c",
+          "size_bytes": 1679,
+          "content_hash": "578fb89793fccc7ca6b243cb3bae094b58bf53c0ef8d921951813c2de01845ce",
+          "state": "active"
+        },
+        {
+          "name": "factor_source__TsHistCmp__a6284e2deceaeab7",
+          "size_bytes": 1455,
+          "content_hash": "290bd372df6f03eed5e7f187dda2b55c05c96ed7b5ee4a1343874972696f65cb",
+          "state": "active"
+        },
+        {
+          "name": "strategy_analysis_source",
+          "size_bytes": 113792,
+          "content_hash": "6d7de3496270e05b13294cb64e7c88c9196e1998b4aee392c5cfee14b5cdaccf",
+          "state": "active"
+        },
+        {
+          "name": "equity_curve_report",
+          "size_bytes": 38707,
+          "content_hash": "eb9a8ffa779cc456208c078e3044a9129cdbb7521e697f8a91a19487f67ea6c0",
+          "state": "active"
+        },
+        {
+          "name": "equity_curve_data",
+          "size_bytes": 155642,
+          "content_hash": "a461ee6e8524a451e3abc1d1ed8938c0409fea65fc9a853d7b054164a04d2f92",
+          "state": "active"
+        },
+        {
+          "name": "equity_curve_receipt",
+          "size_bytes": 241,
+          "content_hash": "1a9aadf3d85b7f6b8fc3efaade855fb81fad57eba6ce4a1e752714d36285f49f",
+          "state": "active"
+        }
+      ],
+      "downloaded_verified": [
+        {
+          "job_id": "a48b865b2fae454bbd8f54a4bae3d1de",
+          "name": "product_scope_snapshot",
+          "exit": 0,
+          "size_bytes": 547,
+          "sha256": "a939fb486b9d0a76de170d92db134ad8903d4c0c305f6e00b0a1dab12c8bb689"
+        },
+        {
+          "job_id": "a48b865b2fae454bbd8f54a4bae3d1de",
+          "name": "strategy_analysis_source",
+          "exit": 0,
+          "size_bytes": 113792,
+          "sha256": "6d7de3496270e05b13294cb64e7c88c9196e1998b4aee392c5cfee14b5cdaccf"
+        },
+        {
+          "job_id": "a48b865b2fae454bbd8f54a4bae3d1de",
+          "name": "equity_curve_data",
+          "exit": 0,
+          "size_bytes": 155642,
+          "sha256": "a461ee6e8524a451e3abc1d1ed8938c0409fea65fc9a853d7b054164a04d2f92"
+        },
+        {
+          "job_id": "a48b865b2fae454bbd8f54a4bae3d1de",
+          "name": "equity_curve_receipt",
+          "exit": 0,
+          "size_bytes": 241,
+          "sha256": "1a9aadf3d85b7f6b8fc3efaade855fb81fad57eba6ce4a1e752714d36285f49f"
+        }
+      ],
+      "series": [
+        {
+          "currency": "CNY",
+          "points": 2702,
+          "timestamp_unit": "ms",
+          "first_utc": "2025-02-05T02:00:00+00:00",
+          "last_utc": "2026-05-27T06:45:00+00:00",
+          "timestamps_sha256": "2af21eb51a836c1b474cb41733761d2f23d0d7e5592bf417a3d139538fad391b",
+          "total_return_summary_error_percentage_points": 6.750155989720952e-14,
+          "max_drawdown_summary_error_percentage_points": 3.779998536401763e-11
+        }
+      ],
+      "execution_settings": {
+        "engine": "native",
+        "factor_mode": "auto",
+        "start_date": "2025-02-03",
+        "end_date": "2026-05-27",
+        "warmup_mode": "fixed",
+        "warmup_window": "260d",
+        "target_margin_utilization": 0.035,
+        "max_margin_utilization": 0.045,
+        "fee_mode": "auto",
+        "matching_model": "auto",
+        "position_policy": "rebalance_to_target",
+        "rollover_policy": "date_before_expiry",
+        "account_currency": "CNY"
+      },
+      "data_requirements": {
+        "count": 8,
+        "data_sources": [
+          "LocalCNFuturesContractMIN1",
+          "LocalCNFuturesMIN1"
+        ],
+        "products": [
+          "CFFEX|F|TL|2503",
+          "CFFEX|F|TL|2506",
+          "CFFEX|F|TL|2509",
+          "CFFEX|F|TL|2512",
+          "CFFEX|F|TL|2603",
+          "CFFEX|F|TL|2606",
+          "CFFEX|F|TL|2609",
+          "TL.CFE"
+        ],
+        "fields": [
+          "data_source",
+          "end",
+          "factor_columns",
+          "frequency",
+          "product",
+          "start"
+        ]
+      },
+      "orders_or_fills_artifact_listed": false,
+      "equity_curve_points_persisted_flag": false
+    }
+  ],
+  "all_four_equity_grids_identical": true,
+  "comparison_limitations": [
+    "Historical summary/configuration match is not Nautilus numerical equivalence.",
+    "Listed result artifacts do not include orders/fills ledgers. Missing historical results remain missing; no recovery or rerun attempted.",
+    "Data requirements name LocalCNFuturesContractMIN1 and contracts but contain no immutable Bundle installation/node identity, Bar file inventory hash, or fee-rule revision.",
+    "Retained source hashes match current local sources; the earlier separate formula-registry snapshots differ for SgChgPct/SgChgDurDay. Byte verification against retained Job manifest does not prove identity-fingerprint correspondence or justify replacing frozen factor refs.",
+    "Historical grids contain 2702 points; earlier native diagnostic receipt reported 878 snapshots. No interpolation, exact-grid equivalence or trade-level comparison is claimed.",
+    "equity_curve_points_persisted is false while real equity artifacts and receipts are readable; attachment receipt/bytes were inspected rather than treating that flag as proof of absence."
+  ],
+  "dispatch_readback": {
+    "outbox": {
+      "pending": 0,
+      "publishing": 0,
+      "sent": 17,
+      "failed": 0,
+      "dead": 0
+    },
+    "remote_main_8000_worker_online": false,
+    "authorized_execution_targets": 0,
+    "execution_targets_request_success": true,
+    "interpretation": "Dispatch overview checks the legacy Manager/port route. Node registrations use distinct route IDs and use grants; an empty authorized directory does not prove no globally registered nodes. No schedulable target for this principal was established.",
+    "no_jobs_submitted": true
+  },
+  "isolation": "Recovered public daemon runs production containers and is not used as an acceptance runner. Local Docker socket remains unavailable per prior preflight; no daemon started.",
+  "shared_factor_sources_identical_in_all_four_manifests": true,
+  "isolated_session_logout_success": true,
+  "private_export_bytes": 1751311
+}

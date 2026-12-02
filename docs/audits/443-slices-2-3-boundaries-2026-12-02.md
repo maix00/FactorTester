@@ -8,6 +8,12 @@ with producer/consumer contracts for functional slices 2 and 3.
 
 ### Original Job comparison
 
+Update after public recovery: the four packets and available selected attachments
+were read through the formal API. Manual export is no longer required. See
+[the readback and remaining limits](443-public-historical-readback-2026-12-02.md).
+The following records the earlier prerequisite; absent order/fill artifacts
+must remain absent rather than being reconstructed.
+
 Provide an authorized read-only export location for the four corrected-report
 Jobs already listed in paper-duration-reference-2026-11-03.json:
 

@@ -51,6 +51,12 @@ No new visual redesign is claimed by this error-state repair.
 
 ## Read-only container observations
 
+The public endpoint observations below preceded the separately authorized
+reboot. SSH and production containers subsequently recovered; see
+[the recovery evidence](443-public-reboot-review-2026-12-02.md) and
+[formal historical Job readback](443-public-historical-readback-2026-12-02.md).
+The recovered production daemon is still outside the isolated fixture boundary.
+
 - default uses the local /var/run/docker.sock endpoint; its daemon socket was absent.
 - desktop-linux uses the Docker Desktop socket; its daemon socket was absent.
 - ft-local-1 resolves to that same Docker Desktop endpoint. A different context
