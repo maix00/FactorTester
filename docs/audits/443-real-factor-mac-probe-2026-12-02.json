@@ -1,0 +1,113 @@
+{
+  "runtime": {
+    "system": "Darwin",
+    "machine": "arm64",
+    "python": "3.14.0"
+  },
+  "cache": "warm; repeated local fixture validation, not a benchmark",
+  "sample_count": 1,
+  "elapsed_seconds": 0.43308745813556015,
+  "process_peak_rss_bytes": 214663168,
+  "result": {
+    "kind": "real-local-T-TL-non-trading-factor-parity",
+    "window_utc": [
+      "2024-01-02T01:31:00Z",
+      "2024-01-02T02:00:00Z"
+    ],
+    "source_files": {
+      "derived_artifacts/LocalCNFutures/roller_info.parquet": {
+        "bytes": 887353,
+        "sha256": "9b8c4d3f62d8c283ffece58b2f1d2c72c34106ee19ae48a3c9cc5e76bd9dbbef",
+        "signature": [
+          16777231,
+          31017714,
+          887353,
+          1783258058963947520,
+          1783258153218034250
+        ]
+      },
+      "sources/LocalCNFutures/main_mink/T.CFE.parquet": {
+        "bytes": 8136604,
+        "sha256": "9dc18db2f6fb8f36e9124fee9ffd61be83da6233ccfcf865512db18e1912469b",
+        "signature": [
+          16777231,
+          75072787,
+          8136604,
+          1785859391771814606,
+          1785859391778283593
+        ]
+      },
+      "sources/LocalCNFutures/main_mink/TL.CFE.parquet": {
+        "bytes": 8194120,
+        "sha256": "076a90caf014628f8d9fabc777644f2a735c044c0ef2d02aec3bb17abe6ac2e6",
+        "signature": [
+          16777231,
+          75072804,
+          8194120,
+          1785859392143889813,
+          1785859392150562297
+        ]
+      },
+      "sources/LocalCNFutures/data_mink_product/CFFEX_F_T_2403.parquet": {
+        "bytes": 548228,
+        "sha256": "02d74fe55e817027c7a3bdb7e2fa49a934a2b40b5e6a42aa726e18af4e36e0d4",
+        "signature": [
+          16777231,
+          26368010,
+          548228,
+          1783268665801161597,
+          1783268665801161597
+        ]
+      },
+      "sources/LocalCNFutures/data_mink_product/CFFEX_F_TL_2403.parquet": {
+        "bytes": 534374,
+        "sha256": "7a828929569a866720df05672afa7ae60f8a513ae24dc6f99be881b2c6588ad8",
+        "signature": [
+          16777231,
+          26365664,
+          534374,
+          1783268666980679304,
+          1783268666980679304
+        ]
+      }
+    },
+    "bundle_fingerprint": "sha256:199d45d7b34b720dea4a1046e5408ff2582274f3cd5e553e5c11904b7afc8d9b",
+    "causal_source_verification": {
+      "T.CFE": {
+        "prefix_segments": 35,
+        "anchor": "2015-03-20 00:00:00",
+        "rust_prefix_matches": true,
+        "future_current_segment_close_invariant": true
+      },
+      "TL.CFE": {
+        "prefix_segments": 4,
+        "anchor": "2023-04-21 00:00:00",
+        "rust_prefix_matches": true,
+        "future_current_segment_close_invariant": true
+      }
+    },
+    "source_causal_column_reused": true,
+    "realtime_adjustment_operator_tested": false,
+    "factor_calculation": "Alpha Rust via Nautilus native actor/precompute",
+    "modes": {
+      "incremental": {
+        "bars": 60,
+        "factor_slices": 30,
+        "precompute_passes": 0,
+        "orders": 0
+      },
+      "precomputed": {
+        "bars": 60,
+        "factor_slices": 30,
+        "precompute_passes": 1,
+        "orders": 0
+      }
+    },
+    "trace_sha256": "f064fc136b2e42fb83617019dc78313be9905cb9f5be4d46584fe7b778dca70a",
+    "traces_equal": true,
+    "default_window_nan_first_two": true,
+    "trading_qualified": false,
+    "couchdb_or_broker_tested": false
+  },
+  "linux_cgroup_tested": false
+}
