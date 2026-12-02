@@ -14,11 +14,14 @@ from server.jobs.dispatch.research_runners import (
 )
 from server.services.nautilus_bridge.job_executor import NautilusJobExecutor
 
+from server.jobs.source_tasks.runner import run as run_source_task
+
 from .executors import JobExecutorRouter, ProcessRunnerExecutor
 
 executor = JobExecutorRouter(
     backtest=NautilusJobExecutor(),
     process=ProcessRunnerExecutor({
+        "source_task": run_source_task,
         "ic": run_ic,
         "factor_evaluation": run_factor_evaluation,
         "factor_type_analysis": run_factor_type_analysis,

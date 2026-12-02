@@ -431,6 +431,9 @@ def build_execution_plan(kind: str, data: dict[str, Any]) -> dict[str, Any]:
         )
     if kind == "ic" and isinstance(run_spec, dict) and isinstance(run_spec.get("typed_ic"), dict):
         resolved, notices = _typed_ic_plan(data)
+    elif kind == "source_task":
+        from server.jobs.source_tasks.registry import plan
+        resolved, notices = plan(data)
     elif kind == "backtest":
         resolved, notices = _backtest_plan(data)
     elif kind in {"ic", "factor_evaluation", "factor_type_analysis"}:

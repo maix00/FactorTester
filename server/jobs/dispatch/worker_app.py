@@ -40,10 +40,12 @@ def heartbeat_target_once(
     interval = max(5.0, float(os.environ.get("FACTORTESTER_TARGET_HEARTBEAT_SECONDS", "20")))
     repository = repository_from_env()
     worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:12]}"
+    from server.jobs.source_tasks.registry import offers as source_task_offers
     repository.heartbeat_worker_target(
         deployment, port, worker_id,
         capabilities={
             "executor": branding.env("NAUTILUS_EXECUTOR", ""),
+            "source_tasks": source_task_offers(),
         },
         ttl_seconds=max(interval * 3, 60.0),
     )

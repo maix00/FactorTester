@@ -70,6 +70,8 @@ class TestAuthoringService:
     _RESTORE_JOB_RE = re.compile(r"/api/test-authoring/jobs/([^/]{1,128})/restore")
     @classmethod
     def handles(cls, path: str, method: str) -> bool:
+        if path in {"/api/test-authoring/source-tasks", "/api/test-authoring/source-tasks/runs", "/api/test-authoring/source-tasks/schedules"}:
+            return method == "GET" or (method == "POST" and path.endswith(("/runs", "/schedules")))
         if method == "GET":
             return bool(
                 path in {
@@ -151,6 +153,8 @@ class TestAuthoringService:
         owner: str,
         query: dict[str, list[str]] | None = None,
     ) -> TestAuthoringResponse:
+        if path.startswith("/api/test-authoring/source-tasks"):
+            return self._source_task_api("GET", path, owner, {})
         if path == "/api/test-authoring/research-column-sources":
             from sources.research import offers
             return TestAuthoringResponse({"success": True, "sources": offers(owner)})
@@ -308,11 +312,22 @@ class TestAuthoringService:
             response = app.make_response(action(job_id))
             return TestAuthoringResponse(response.get_json(), response.status_code)
 
+    @staticmethod
+    def _source_task_api(method, path, owner, payload):
+        from server.jobs.source_tasks.api import dispatch
+        try:
+            value,status=dispatch(method,path,owner,payload)
+            return TestAuthoringResponse(value,status)
+        except PermissionError as exc:raise TestAuthoringError("verified source owner required",403) from exc
+        except (ValueError,KeyError,TypeError) as exc:raise TestAuthoringError(str(exc),400) from exc
+
     def write(
         self, method: str, path: str, *, owner: str, payload: dict[str, Any],
         trusted_context: bool = False,
         verified_source_owner: str | None = None,
     ) -> TestAuthoringResponse:
+        if path.startswith("/api/test-authoring/source-tasks"):
+            return self._source_task_api(method, path, owner, payload)
         from server.services import research_configurations, research_workspaces
 
         if method == "POST" and (match := self._RESTORE_JOB_RE.fullmatch(path)):

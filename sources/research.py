@@ -28,10 +28,10 @@ def installations(owner):
         if path.stat().st_size > 65536:
             raise ValueError('research installation metadata budget exceeded')
         config = json.loads(path.read_text())
-        if set(config) != {'installation', 'snapshot_id', 'content_revision', 'snapshot_root', 'reader_integration'}:
+        if set(config)-{'tasks'} != {'installation', 'snapshot_id', 'content_revision', 'snapshot_root', 'reader_integration'}:
             raise ValueError('invalid local research installation configuration')
         installation = BundleInstallation(**config['installation'])
-        if installation.owner != owner:
+        if owner is not None and installation.owner != owner:
             continue
         bundle = parse_bundle_manifest(json.loads((path.parent / 'bundle.json').read_text()))
         if (installation.bundle_id != bundle.bundle_id or installation.bundle_version != bundle.version

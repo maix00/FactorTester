@@ -28,7 +28,7 @@ class PlanningDispatcher:
         result = {"claimed": 0, "sent": 0, "failed": 0, "deferred": 0}
         deployments = {_deployment_id()}
         deployments.update(row["deployment_id"] for row in self.repository.list_worker_targets()
-                           if row.get("capabilities", {}).get("execution_target"))
+                           if row.get("capabilities", {}).get("execution_target") or row.get("capabilities", {}).get("source_tasks"))
         jobs = sorted((job for deployment in deployments
                        for job in self.repository.list_for_deployment(
                            deployment_id=deployment, statuses=(JobStatus.SUBMITTED,), limit=limit)),

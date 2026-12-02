@@ -1345,7 +1345,19 @@ for _research_path in (
     EXACT_PATH_TESTS[_research_path] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get(_research_path, ()),
                                                          "tests/server/test_research_column_jobs.py")))
 
+# Installed source tasks use the ordinary planner/executor and owner API.
+for _path in (
+    'server/jobs/dispatch/contract.py', 'server/jobs/dispatch/executor_app.py',
+    'server/jobs/dispatch/planning.py', 'server/jobs/dispatch/service.py',
+    'server/jobs/dispatch/worker_app.py', 'server/jobs/planning/research_execution.py',
+    'server/manager/services/test_authoring.py', 'server/modules/research/__init__.py',
+    'sources/research.py',
+):
+    EXACT_PATH_TESTS[_path] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get(_path, ('tests/server/test_job_dispatch_celery.py',)), 'tests/server/test_source_tasks.py')))
+
 PREFIX_PATH_TESTS = {
+    'server/jobs/source_tasks/': ('tests/server/test_source_tasks.py',),
+    'server/modules/research/source_task_routes.py': ('tests/server/test_source_tasks.py',),
     "tools/analytics/factor_analysis/": (
         "tests/factors/test_cross_section_ic_contract.py",
         "tests/factors/test_factor_type_analysis.py",

@@ -54,7 +54,7 @@ def test_job_configuration_restore_selects_its_focused_contract_tests():
 
 def test_worker_app_changes_select_celery_dispatch_contract():
     assert selector.select({"server/jobs/dispatch/worker_app.py"}) == (
-        "SCOPED", ["tests/server/test_job_dispatch_celery.py"],
+        "SCOPED", ["tests/server/test_job_dispatch_celery.py", "tests/server/test_source_tasks.py"],
     )
     assert selector.select({"deploy/docker/execution-node/compose.yaml"}) == (
         "SCOPED", ["tests/scripts/test_public_container_deployment.py"],
@@ -644,6 +644,7 @@ def test_nautilus_execution_bridge_selects_only_its_focused_tests():
     assert mode == "SCOPED"
     assert set(targets) == {
         "tests/server/test_research_column_jobs.py",
+        "tests/server/test_source_tasks.py",
         "tests/server/test_nautilus_bridge_data_contract.py",
         "tests/server/test_nautilus_bridge_historical_rule_events.py",
         "tests/server/test_nautilus_bridge_catalog.py",

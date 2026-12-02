@@ -28,6 +28,7 @@ from . import (  # noqa: F401
     job_port_routes,
     research_jobs,
     research_column_routes,
+    source_task_routes,
     run_input_routes,
     supplemental_routes,
     workspace_routes,
