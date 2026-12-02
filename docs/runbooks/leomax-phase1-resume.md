@@ -1,5 +1,10 @@
 # Resume the imported LeoMax phase-1 probe
 
+Historical procedure for script revision `4b38e7c2e`; the actual resume has now
+passed. Current wrapper includes an explicit readonly market-audit mode and a
+new checksum. Use [existing-market admission](leomax-existing-market-readonly.md)
+for the next step; do not rerun this historical phase-1 command.
+
 The build guard stopped at OCI export/import. The operator independently found
 an imported Linux amd64 image and no remaining containers/builder. Preserve the
 failed receipt and logs; successful import is not a successful native probe.

@@ -1,0 +1,46 @@
+{
+  "evidence_sha256": {
+    "result.json": "23ed77e1ac253420b0835436f13ca4d458d3d4c3bd389fcac4650315a52969c9",
+    "phase1.json": "6f8d7d8e1e8770d38b1c66b4de04d1b06b63f7327a0e94dc9e9c87c5cb13060a"
+  },
+  "actual_linux_phase1": "passed",
+  "cross_file_probe_equal": true,
+  "runtime_image_id": "sha256:310e1081311478563faf80ee7ff5e2bc2f53c3d40bc057f3b786dc26fe65b757",
+  "probe_limits": {
+    "Memory": 1073741824,
+    "MemorySwap": 1073741824,
+    "NanoCpus": 2000000000,
+    "NetworkMode": "none"
+  },
+  "native_extension_sha256": "cb59c51a0d8a0da600b1b9148fee7351a26e3c98ec10948c596bbb5a2146cdd7",
+  "io": {
+    "rows": 8193,
+    "chunks": 3,
+    "readonly_descriptors": true,
+    "warm_inodes_reused": true,
+    "producer_pid_differs": true,
+    "platform": "linux",
+    "native_factor_execution_tested": false
+  },
+  "cgroup": {
+    "memory_max": 1073741824,
+    "swap_max": 0,
+    "swap_current": 0,
+    "memory_peak": 521068544,
+    "events": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    }
+  },
+  "original_baseline_free_bytes": 1020757929984,
+  "resume_cumulative_disk_peak_bytes": 2265347142,
+  "remaining_to_4gib_bytes": 2029620154,
+  "remaining_after_256mib_reserve_bytes": 1761184698,
+  "failed_receipt_unchanged": true,
+  "historical_peak_caveat": "Original guard failed before appending its triggering sample; recorded peak is a lower bound.",
+  "scope": "Native loading and synthetic IPC only; no factor, T/TL market replay or CouchDB acceptance yet."
+}
