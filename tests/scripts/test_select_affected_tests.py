@@ -1193,3 +1193,11 @@ def test_manager_token_migration_avoids_unrelated_test_directories():
         mode, targets = selector.select({path})
         assert mode == "SCOPED"
         assert targets == ["tests/release/test_manager_session_token_isolation.py"]
+
+
+def test_non_bar_research_boundary_selects_actual_alpha_and_source_contracts():
+    for path in ("traderesearch_data/research/__init__.py",
+                 "traderesearch_data/research/columns.py",
+                 "traderesearch_data/research/catalog.py",
+                 "server/jobs/factor_analysis/research_columns.py"):
+        assert selector.select({path}) == ("SCOPED", ["tests/server/test_research_columns.py"])
