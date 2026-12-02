@@ -1,0 +1,153 @@
+{
+  "status": "passed",
+  "snapshot_id": "fc271429741eebc83ff4",
+  "content_revision": "eb746cb0a8ed560a4fe5c99948934005d6921410dce08c2d56eac4b99b730565",
+  "provider_code_revision": "87b4c1e788c5b4065b77309a1c1e07c8060a832e",
+  "provider_code_sha256": {
+    "src/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/scrape/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/scrape/fund_data/__init__.py": "7727b537ad6c06fa6ee4e24a10953d84b882aec28323add1ac487c177b9ecaca",
+    "src/scrape/fund_data/bundle/__init__.py": "d18296be9dbb23317b3cb5513980865d77f7834403050216894ff6baf8d7f815",
+    "src/scrape/fund_data/bundle/adapter.py": "13ceec2afdb21d3a41dea905c0e520ec6b424a1e87e58f2c47f896e5680e5df2",
+    "src/scrape/fund_data/bundle/columns.py": "8b375723ab02b6c27739c719d6c704be10d00bf30d66a95c12b6409fbe103954"
+  },
+  "handoff_factor_input_rows_marker": 19383,
+  "full_nav_rows": 40473,
+  "handoff_sha256": "3378e8f1116c4dca33dc428faecabbe2d7da6be9d12a741669f06b35d347435f",
+  "source_receipt_sha256": "67ac5f82e2bc848352306d87fb9e1480f243275d7da2e950b9dc4243d29f6d65",
+  "as_of": "2026-12-03T00:48:26.254684+08:00",
+  "columns": [
+    {
+      "member": "nav",
+      "column": "unit_nav",
+      "rows": 40473,
+      "column_ref": "research-column:sha256:2354338b28bdf42ac59bedd66148ea77b34fca1002b6deb8f1ec5329ceedc42a",
+      "selected_rows_sha256": "9c7293877e39c5b0b8e597ca56a1719cab7c8b09bf6dbdfe489339a9ec5e5619",
+      "unit": "CNY_per_share",
+      "null_rows": 0
+    },
+    {
+      "member": "nav",
+      "column": "accumulated_nav",
+      "rows": 40473,
+      "column_ref": "research-column:sha256:81fd205ce0c1e4f0946319279766af0155ef2a0bd0c21ed006c98b733657763e",
+      "selected_rows_sha256": "9c7293877e39c5b0b8e597ca56a1719cab7c8b09bf6dbdfe489339a9ec5e5619",
+      "unit": "CNY_per_share_provider_accumulated",
+      "null_rows": 0
+    },
+    {
+      "member": "nav",
+      "column": "provider_daily_return_pct",
+      "rows": 40473,
+      "column_ref": "research-column:sha256:7f7a49a4a4043362b86c83b97d61af8fe00cb560e602a94c90c8d2cfeebe5e5d",
+      "selected_rows_sha256": "9c7293877e39c5b0b8e597ca56a1719cab7c8b09bf6dbdfe489339a9ec5e5619",
+      "unit": "percent_points_per_provider_day",
+      "null_rows": 11
+    },
+    {
+      "member": "cash",
+      "column": "cash_per_share",
+      "rows": 1493,
+      "column_ref": "research-column:sha256:2b6413e3e1447a7c6fbc20f9c1645b107816ee4b44b72e9112b8c73fecc9e7a2",
+      "selected_rows_sha256": "f66f1ede09c9f15f5d7bc47aa442837ca0a5db2d099b95bd740226be34b29310",
+      "unit": "CNY_per_share",
+      "null_rows": 34
+    },
+    {
+      "member": "income",
+      "column": "realized_income",
+      "rows": 3867,
+      "column_ref": "research-column:sha256:e02d216b6f3e0dbf7a04c3a9ffebbb2c952c4dd75b93967af7c152a1232a4f5f",
+      "selected_rows_sha256": "53ac8706c79f45e82451c22fbbc665731920225dbad010fb4f7d97c8e3f1a482",
+      "unit": "CNY_per_10000_shares",
+      "null_rows": 0
+    },
+    {
+      "member": "benchmark",
+      "column": "index_level",
+      "rows": 126,
+      "column_ref": "research-column:sha256:0e01b9c26adc8a7c70c7b893be12f431efe9c245b46ed938cd9a42946d314739",
+      "selected_rows_sha256": "5314251ba908a26bff36e72a9e935ea7e851ac0b1156bb1ec0ce2b06ddc6b742",
+      "unit": "index_points_CSI_H00300_gross_total_return",
+      "null_rows": 0
+    },
+    {
+      "member": "fee_quote",
+      "column": "management_fee_annual_fraction",
+      "rows": 341,
+      "column_ref": "research-column:sha256:d3f514545ab5d9e2883ad561cc05f744471a649f04df0b0e1f9ede1c7f5cca83",
+      "selected_rows_sha256": "39ce9cb9095a5ff8869938def527fd6d4b4e9502ba0c519b688b8f0d5720fd77",
+      "unit": "annual_fraction",
+      "null_rows": 1
+    },
+    {
+      "member": "fee_quote",
+      "column": "custody_fee_annual_fraction",
+      "rows": 341,
+      "column_ref": "research-column:sha256:ca8ca79f552aa8518a7bf686903af74ec32157d5651c31335819320fb9972864",
+      "selected_rows_sha256": "39ce9cb9095a5ff8869938def527fd6d4b4e9502ba0c519b688b8f0d5720fd77",
+      "unit": "annual_fraction",
+      "null_rows": 0
+    },
+    {
+      "member": "fee_quote",
+      "column": "management_custody_annual_fraction",
+      "rows": 341,
+      "column_ref": "research-column:sha256:0c8064e1ac45036cdbcb5d53964c7c40adc309b6d00ddf9453876aabe7152d0d",
+      "selected_rows_sha256": "39ce9cb9095a5ff8869938def527fd6d4b4e9502ba0c519b688b8f0d5720fd77",
+      "unit": "annual_fraction",
+      "null_rows": 1
+    }
+  ],
+  "cohorts": {
+    "etf25": {
+      "rows": 25,
+      "selected_rows_sha256": "e251e0cf916fb6a03df030d9fd38fd1b21c9bf3461e532e5f64cd81903c2e401",
+      "column_ref": "research-column:sha256:59de6e08999f7a14fc31d5606fe9c5e18ffcb0e9f0c8abdf3d9b4731534dda75"
+    },
+    "enhanced66": {
+      "rows": 66,
+      "selected_rows_sha256": "1efe843448a69bfa7b88784d446f1abdbbbe24d4ef3e3e946e83e778def43a7d",
+      "column_ref": "research-column:sha256:3531e4a7a83868a893117687e08e50593c4c5d0ffe6b6d0c9088ee938672b7fb"
+    }
+  },
+  "native_etf_rank_sha256": "9ed05f2c9cb14871340eede48e504d454a386a1d08a1809cc3589d71b47de1fc",
+  "job_id": "fund-v12-etf-fee-observed",
+  "job_spec_hash": "4d53d1886e31dbbdff86862c6da5c16f4da4aa965764c01118f1fc1b453513ed",
+  "artifacts": [
+    {
+      "name": "factor_series_data",
+      "sha256": "feddd740927cac4877e9f9e7c4fa1a4e8ce66c7825c949a18ec50ae40143e181",
+      "bytes": 8330
+    },
+    {
+      "name": "factor_series_receipt",
+      "sha256": "8679b072c293e5171f449706a32f7bd49bb3f7ad302b0d41f5c327f257e909cd",
+      "bytes": 88
+    }
+  ],
+  "revision_mismatch_rejected": true,
+  "capture_boundary_excluded": true,
+  "same_instant_offsets_equal": true,
+  "historical_fee_pit_rows": 0,
+  "source_files_unchanged": true,
+  "fee_unit": "annual_fraction",
+  "fee_subtracted_from_nav": false,
+  "predictive_effectiveness_claimed": false,
+  "elapsed_seconds": 10.428523666923866,
+  "peak_rss_bytes": 399949824,
+  "orders": 0,
+  "production_registered": false,
+  "direct_local_dispatch": true,
+  "amqp_tested": false,
+  "keycloak_tested": false,
+  "couchdb_tested": false,
+  "raw_receipt": ".artifacts/acceptance/443-fund-v12-fee-local-r4-20261203/receipt.json",
+  "raw_receipt_sha256": "cd28b60a3aa55ce91e1797d084808faf58846bb1ebe36c21c24fef7a79dc56c4",
+  "repeat_job_spec_and_artifact_hashes_identical": true,
+  "native_rank_direction": "descending high-fee warning only, not an investment preference or forecast",
+  "normal_hook_tests": 108,
+  "focused_tests": 8,
+  "implementation_commit": "d879100d2",
+  "actual_legacy_scope_counter_is_not_full_nav_count": true
+}
