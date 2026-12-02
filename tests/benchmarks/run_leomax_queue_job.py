@@ -21,6 +21,7 @@ import uuid
 IMAGE='sha256:310e1081311478563faf80ee7ff5e2bc2f53c3d40bc057f3b786dc26fe65b757'
 RABBIT='rabbitmq@sha256:9cfb7e92ae7d296aec4d1ae799e431209f7ed57d55f9c929d95667d0ccf1c920'
 ADMISSION_SHA='addfa899cf5d4efd9371bee25aa41076cffcfa9ebeed6cfd7d182fa1a4c5129d'
+PREVIOUS_SHA='4d0d51e774d047d9d696e5681ece42ace977a87c2fbe7672572cdf59d9ccb565'
 ORIGINAL_FREE=1020757929984
 ORIGINAL_LOCAL=540163880
 CAP=4*1024**3
@@ -34,13 +35,35 @@ def admit(free, local, prospective=0):
     return charge
 
 
-def rabbit_command(name):
+def rabbit_identity_command(name):
+    # Query the already verified image's account database, not a guessed distro UID.
+    # No broker, cookie, writable mount or privileged identity is needed here.
     return ['run','-d','--pull=never','--name',name,'--network=none','--read-only',
+        '--user=65534:65534','--memory=32m','--memory-swap=32m','--cpus=0.1',
+        '--pids-limit=16','--cap-drop=ALL','--security-opt=no-new-privileges',
+        '--log-opt=max-size=1m','--log-opt=max-file=1','--entrypoint=/bin/sh',RABBIT,
+        '-ec','id -u rabbitmq; id -g rabbitmq']
+
+
+def parse_rabbit_identity(output):
+    values=output.splitlines()
+    if len(values)!=2 or any(not value.isascii() or not value.isdecimal() for value in values):
+        raise ValueError('RabbitMQ image account lookup did not return numeric uid/gid')
+    uid,gid=map(int,values)
+    if not (0<uid<2**31 and 0<gid<2**31):
+        raise ValueError('RabbitMQ must use a non-root image account')
+    return uid,gid
+
+
+def rabbit_command(name,uid,gid):
+    uid,gid=parse_rabbit_identity(f'{uid}\n{gid}')
+    return ['run','-d','--pull=never','--name',name,'--network=none','--read-only',
+        f'--user={uid}:{gid}','--cap-drop=ALL',
         '--memory=512m','--memory-swap=512m','--cpus=0.5','--pids-limit=128',
         '--security-opt=no-new-privileges','--log-opt=max-size=1m','--log-opt=max-file=1',
-        '--tmpfs','/var/lib/rabbitmq:rw,size=64m,uid=999,gid=999,mode=0700',
-        '--tmpfs','/var/log/rabbitmq:rw,size=8m,uid=999,gid=999', '--tmpfs','/tmp:rw,size=32m,mode=1777',
-        '-e','RABBITMQ_NODENAME=rabbit@localhost','-e','RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=+S 2:2 +A 2', RABBIT]
+        '--tmpfs',f'/var/lib/rabbitmq:rw,size=64m,uid={uid},gid={gid},mode=0700',
+        '--tmpfs',f'/var/log/rabbitmq:rw,size=8m,uid={uid},gid={gid},mode=0700', '--tmpfs','/tmp:rw,size=32m,mode=1777',
+        '-e','HOME=/var/lib/rabbitmq','-e','RABBITMQ_NODENAME=rabbit@localhost','-e','RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=+S 2:2 +A 2', RABBIT]
 
 
 def probe_command(name,rabbit,package,state):
@@ -61,31 +84,66 @@ def validate_container_limits(config, role, rabbit_name=None, rabbit_id=None):
     elif role=='probe':
         memory,cpus=1024**3,1_400_000_000
         networks={'container:'+value for value in (rabbit_name,rabbit_id) if value}
+    elif role=='identity':
+        memory,cpus,networks=32*1024**2,100_000_000,{'none'}
     else:
         raise ValueError('unknown isolated container role')
     if (config.get('Memory')!=memory or config.get('MemorySwap')!=memory or
             config.get('NanoCpus')!=cpus or config.get('NetworkMode') not in networks or
             config.get('ReadonlyRootfs') is not True or config.get('Privileged') is not False or
-            config.get('PidsLimit')!=128 or
+            config.get('PidsLimit')!=(16 if role=='identity' else 128) or
             config.get('PortBindings')):
         raise ValueError('actual container resource/network boundary differs before start')
     return {key:config[key] for key in ('Memory','MemorySwap','NanoCpus','NetworkMode','ReadonlyRootfs','PidsLimit')}
+
+
+def validate_rabbit_ownership(inspected,uid,gid):
+    expected=rabbit_command('unused',uid,gid)
+    mounts={expected[i+1].split(':',1)[0]:expected[i+1].split(':',1)[1]
+            for i,value in enumerate(expected) if value=='--tmpfs'}
+    if (inspected['Config'].get('User')!=f'{uid}:{gid}' or
+            inspected['HostConfig'].get('Tmpfs')!=mounts or
+            inspected['HostConfig'].get('CapDrop')!=['ALL']):
+        raise ValueError('RabbitMQ account/tmpfs ownership differs before start')
+
+
+def wait_rabbit_ready(docker,name,sample,timeout=90,clock=time.monotonic,sleep=time.sleep):
+    end=clock()+timeout
+    while clock()<end:
+        sample()
+        inspected,=json.loads(docker('inspect',name))
+        state=inspected['State']
+        if not state['Running'] or state.get('OOMKilled'):
+            raise RuntimeError(f'isolated RabbitMQ exited before readiness (exit={state.get("ExitCode")}, OOM={state.get("OOMKilled",False)})')
+        try:
+            docker('exec',name,'rabbitmq-diagnostics','-q','ping')
+            return
+        except subprocess.CalledProcessError:
+            sleep(1)
+    raise TimeoutError('isolated RabbitMQ readiness timeout')
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--bundle-root',type=Path,required=True)
     p.add_argument('--image-admission',type=Path,required=True)
+    p.add_argument('--previous-attempt',type=Path,required=True)
     p.add_argument('--expected-manifest-sha256',required=True)
     args=p.parse_args()
     if platform.system()!='Windows' or socket.gethostname().casefold()!='leomax': p.error('LeoMax Windows only')
     root=args.bundle_root.resolve(strict=True);accounting=root.parent
     package=Path(__file__).resolve().parent;passed=args.image_admission.resolve(strict=True)
-    if not package.is_relative_to(accounting) or not passed.is_relative_to(accounting): p.error('all inputs must remain under original Acceptance accounting root')
+    previous_path=args.previous_attempt.resolve(strict=True)
+    if any(not path.is_relative_to(accounting) for path in (package,passed,previous_path)): p.error('all inputs must remain under original Acceptance accounting root')
     if any(c in str(package)+str(accounting) for c in ',\n\r'): p.error('unsafe mount path')
     if hashlib.sha256(passed.read_bytes()).hexdigest()!=ADMISSION_SHA: p.error('exact successful image admission receipt required')
     admission=json.loads(passed.read_text())
     if admission.get('status')!='images-verified' or admission.get('original_baseline_free_bytes')!=ORIGINAL_FREE: p.error('image admission/baseline mismatch')
+    if hashlib.sha256(previous_path.read_bytes()).hexdigest()!=PREVIOUS_SHA: p.error('exact previous failed receipt required')
+    previous=json.loads(previous_path.read_text())
+    if (previous.get('original_baseline_free_bytes')!=ORIGINAL_FREE or previous.get('original_local_input_bytes')!=ORIGINAL_LOCAL
+            or previous.get('image')!=IMAGE or previous.get('rabbit')!=RABBIT or previous.get('status')!='failed'):
+        p.error('previous attempt identity/baseline mismatch')
     if hashlib.sha256((package/'manifest.json').read_bytes()).hexdigest()!=args.expected_manifest_sha256: p.error('independently supplied probe manifest checksum mismatch')
     manifest=json.loads((package/'manifest.json').read_text())
     for relative,digest in manifest['files'].items():
@@ -109,11 +167,13 @@ def main():
         or rabbit_image.get('Os')!='linux' or rabbit_image['Id'] not in {proof['manifest_digest'],proof['config_digest']}
         or rabbit_image['RootFS']['Layers']!=proof['diff_ids']): raise ValueError('RabbitMQ immutable manifest/config/rootfs mismatch')
     suffix=uuid.uuid4().hex[:10];monitor='tr443-q-monitor-'+suffix;rabbit='tr443-q-rabbit-'+suffix;probe='tr443-q-probe-'+suffix
+    identity='tr443-q-identity-'+suffix
     state=accounting/('tr443-queue-job-'+suffix);state.mkdir()
     report=dict(status='failed',image=IMAGE,rabbit=RABBIT,original_baseline_free_bytes=ORIGINAL_FREE,
                 original_local_input_bytes=ORIGINAL_LOCAL,storage_samples=[],production_registered=False,
                 keycloak_tested=False,couchdb_tested=False,services_started=False,
-                historical_peak_extra_bytes=max(s['extra_bytes'] for s in admission['storage_samples']))
+                previous_attempt_sha256=PREVIOUS_SHA,
+                historical_peak_extra_bytes=max(s['extra_bytes'] for receipt in (admission,previous) for s in receipt['storage_samples']))
     created=[]
     def create_and_start(command,role):
         if command[:2]!=['run','-d']: raise ValueError('unexpected reviewed container command')
@@ -126,6 +186,9 @@ def main():
             rabbit_inspect,=json.loads(docker('inspect',rabbit))
             rabbit_id=rabbit_inspect['Id']
         limits=validate_container_limits(inspected['HostConfig'],role,rabbit,rabbit_id)
+        if role=='rabbit': validate_rabbit_ownership(inspected,report['rabbit_account']['uid'],report['rabbit_account']['gid'])
+        if role=='identity' and (inspected['Config'].get('User')!='65534:65534' or inspected['HostConfig'].get('CapDrop')!=['ALL']):
+            raise ValueError('image account lookup must be unprivileged before start')
         report.setdefault('prestart_limits',{})[role]=limits
         docker('start',name)
     def sample(prospective=0):
@@ -137,13 +200,21 @@ def main():
     try:
         created.append(monitor);subprocess.check_output([*prefix,*monitor_command(monitor,IMAGE)[1:]],text=True,stderr=subprocess.PIPE,timeout=30)
         sample(64*1024**2)
-        create_and_start(rabbit_command(rabbit),'rabbit');report['services_started']=True
-        end=time.monotonic()+90
+        create_and_start(rabbit_identity_command(identity),'identity')
+        end=time.monotonic()+15
         while time.monotonic()<end:
             sample()
-            try: docker('exec',rabbit,'rabbitmq-diagnostics','-q','ping');break
-            except subprocess.CalledProcessError: time.sleep(1)
-        else: raise TimeoutError('isolated RabbitMQ readiness timeout')
+            inspected,=json.loads(docker('inspect',identity))
+            if not inspected['State']['Running']: break
+            time.sleep(.1)
+        else: raise TimeoutError('RabbitMQ image account lookup timeout')
+        if inspected['State']['ExitCode']!=0 or inspected['State'].get('OOMKilled'):
+            raise RuntimeError('RabbitMQ image account lookup failed')
+        uid,gid=parse_rabbit_identity(docker('logs',identity))
+        report['rabbit_account']=dict(uid=uid,gid=gid)
+        docker('rm',identity);created.remove(identity)
+        create_and_start(rabbit_command(rabbit,uid,gid),'rabbit');report['services_started']=True
+        wait_rabbit_ready(docker,rabbit,sample)
         create_and_start(probe_command(probe,rabbit,package,state),'probe')
         end=time.monotonic()+150
         while time.monotonic()<end:
@@ -161,9 +232,11 @@ def main():
         report['error']=str(exc)
         raise
     finally:
-        for name in (probe,rabbit):
+        for name in (probe,rabbit,identity):
             if name in created:
                 try:
+                    inspected,=json.loads(docker('inspect',name))
+                    report.setdefault('final_container_states',{})[name]=inspected['State']
                     log=subprocess.run([*prefix,'logs','--tail','200',name],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=30)
                     (state/(name+'.log')).write_text(log.stdout,encoding='utf-8')
                 except Exception: report.setdefault('log_errors',[]).append(name)

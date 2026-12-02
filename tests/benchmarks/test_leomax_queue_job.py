@@ -12,7 +12,7 @@ def test_original_cumulative_budget_is_never_rebased():
 
 
 def test_loopback_namespace_and_bounded_commands_do_not_create_networks_or_ports():
-    rabbit = rabbit_command('owned-rabbit')
+    rabbit = rabbit_command('owned-rabbit',100,101)
     probe = probe_command('owned-probe','owned-rabbit',Path('C:/Acceptance/package'),Path('C:/Acceptance/result'))
     assert '--network=none' in rabbit
     assert '--network=container:owned-rabbit' in probe
@@ -115,3 +115,62 @@ def test_actual_container_limits_are_verified_before_start():
                         ('PortBindings',{'8080/tcp':[{'HostPort':'8080'}]})]:
         with pytest.raises(ValueError,match='before start'):
             validate_container_limits({**probe,field:value},'probe','owned-rabbit','owned-rabbit-id')
+
+
+@pytest.mark.parametrize('uid,gid', [(100,101),(999,999),(1001,1002)])
+def test_broker_account_and_private_mounts_follow_verified_image(uid,gid):
+    from tests.benchmarks.run_leomax_queue_job import parse_rabbit_identity, validate_rabbit_ownership
+    assert parse_rabbit_identity(f'{uid}\n{gid}\n') == (uid,gid)
+    command=rabbit_command('owned',uid,gid)
+    assert f'--user={uid}:{gid}' in command and '--cap-drop=ALL' in command
+    mounts=dict(command[i+1].split(':',1) for i,arg in enumerate(command) if arg=='--tmpfs')
+    assert mounts['/var/lib/rabbitmq']==f'rw,size=64m,uid={uid},gid={gid},mode=0700'
+    assert 'HOME=/var/lib/rabbitmq' in command
+    inspected={'Config':{'User':f'{uid}:{gid}'},'HostConfig':{'Tmpfs':mounts,'CapDrop':['ALL']}}
+    validate_rabbit_ownership(inspected,uid,gid)
+    for changed in ({**inspected,'Config':{'User':'0:0'}},
+                    {**inspected,'HostConfig':{**inspected['HostConfig'],'Tmpfs':{**mounts,'/var/lib/rabbitmq':'rw,mode=0777'}}}):
+        with pytest.raises(ValueError,match='ownership differs before start'):
+            validate_rabbit_ownership(changed,uid,gid)
+
+
+@pytest.mark.parametrize('output', ['0\n0','100\n0','rabbitmq\n100','100\n100\nextra','100','-1\n100'])
+def test_unknown_or_root_broker_identity_is_rejected(output):
+    from tests.benchmarks.run_leomax_queue_job import parse_rabbit_identity
+    with pytest.raises(ValueError): parse_rabbit_identity(output)
+
+
+def test_image_account_lookup_has_no_broker_or_writable_mounts():
+    from tests.benchmarks.run_leomax_queue_job import rabbit_identity_command
+    command=rabbit_identity_command('owned')
+    for boundary in ('--read-only','--network=none','--pull=never','--memory=32m','--memory-swap=32m','--user=65534:65534','--cap-drop=ALL'):
+        assert boundary in command
+    assert '--tmpfs' not in command and '--mount' not in command
+    assert command[-1]=='id -u rabbitmq; id -g rabbitmq'
+
+
+def test_exited_broker_fails_before_ping_or_sleep():
+    import json
+    from tests.benchmarks.run_leomax_queue_job import wait_rabbit_ready
+    calls=[]
+    def docker(*args):
+        calls.append(args)
+        assert args==('inspect','owned')
+        return json.dumps([{'State':{'Running':False,'ExitCode':1,'OOMKilled':False}}])
+    def no_sleep(_): raise AssertionError('exited broker must fail immediately')
+    with pytest.raises(RuntimeError,match='exited before readiness.*exit=1'):
+        wait_rabbit_ready(docker,'owned',lambda:None,clock=lambda:0,sleep=no_sleep)
+    assert calls==[('inspect','owned')]
+
+
+def test_live_broker_retries_diagnostics_then_becomes_ready():
+    import json,subprocess
+    from tests.benchmarks.run_leomax_queue_job import wait_rabbit_ready
+    attempts=[];sleeps=[]
+    def docker(*args):
+        if args[0]=='inspect': return json.dumps([{'State':{'Running':True,'OOMKilled':False}}])
+        attempts.append(args)
+        if len(attempts)==1: raise subprocess.CalledProcessError(1,args)
+        return 'Ping succeeded'
+    wait_rabbit_ready(docker,'owned',lambda:None,clock=lambda:0,sleep=sleeps.append)
+    assert len(attempts)==2 and sleeps==[1]

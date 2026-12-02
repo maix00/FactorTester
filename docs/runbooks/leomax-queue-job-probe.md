@@ -17,7 +17,7 @@ new folder under the original Windows Acceptance directory. Do not change the
 sealed phase1 package. Run Windows Python with absolute paths:
 
 ```
-python <new-folder>\run_leomax_queue_job.py --bundle-root C:\Users\22805\Acceptance\tr443-phase1-43acf16a --image-admission <successful-admission-result.json> --expected-manifest-sha256 <printed-manifest-sha256>
+python <new-folder>\run_leomax_queue_job.py --bundle-root C:\Users\22805\Acceptance\tr443-phase1-43acf16a --image-admission <successful-admission-result.json> --previous-attempt <cookie-failure-result.json> --expected-manifest-sha256 <printed-manifest-sha256>
 ```
 
 Admission preserves the original Docker-free baseline (1,020,757,929,984 bytes),
@@ -69,3 +69,32 @@ aggregate CPU allocation, PID limit, readonly root, unprivileged mode and the
 exact none/shared-loopback namespace match. Any host-port binding is rejected
 before service startup. A rejected owned container is still cleaned, and the
 failed receipt is retained. This does not change the original resource budget.
+
+Cookie-permission correction: the first actual run failed before the worker
+started, with Erlang reporting EACCES on `/var/lib/rabbitmq/.erlang.cookie`.
+Preserve that failed receipt (SHA-256
+`4d0d51e774d047d9d696e5681ece42ace977a87c2fbe7672572cdf59d9ccb565`)
+and supply it as `--previous-attempt`; its measured peak 3,406,229,556 bytes is
+carried forward alongside the original image-admission peak and baseline.
+
+The old tmpfs command assumed UID/GID 999 without measuring the pinned image's
+account. The revised runner first executes only `id -u rabbitmq; id -g rabbitmq`
+inside that same verified image, as an unprivileged numeric account, readonly,
+network none, 32 MiB/no swap, 0.1 CPU, 16 PIDs and all capabilities dropped.
+It inspects limits before starting and removes this short-lived lookup container
+before starting the broker. Non-numeric, root or unsuccessful lookup fails.
+The broker then explicitly uses the discovered UID/GID, drops all capabilities,
+sets HOME to `/var/lib/rabbitmq`, and mounts its data and log tmpfs owned by that
+same account with mode 0700. User, capability drop and exact tmpfs options are
+checked before start. The official image entrypoint remains in use; no cookie
+is supplied, copied, printed, or made world-readable. See the
+[official image entrypoint](https://github.com/docker-library/rabbitmq/blob/master/docker-entrypoint.sh)
+for its support of a caller-selected non-root user. The exact failed image UID
+was not captured in the original receipt; the new lookup records it rather than
+claiming a guessed numeric mismatch as proven.
+
+Readiness now inspects process state before each diagnostic call and immediately
+fails if the broker exits or is OOM-killed. Final states and bounded logs remain
+in the new result directory before cleanup. Authentication and subsequent real
+queue/Job tests are unchanged. No image rebuild, pull, budget increase or baseline
+reset is needed; Linux startup still requires the actual LeoMax retry receipt.
