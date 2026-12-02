@@ -20,7 +20,10 @@ def package(root,output,*,require_clean=True):
     instructions=(output/'RUN.md').read_text()
     instructions=instructions.replace('# Runner-only receipt-contract patch','# Isolated realm / single-node CouchDB service-fixture fix')
     marker='$arguments = @('
-    lookup=f'''$previous = @(Get-ChildItem "$root\\tr443-managed-job-*\\result.json" -File | Where-Object {{
+    lookup=f'''$previous = @(Get-ChildItem $root -Directory -Filter 'tr443-managed-job-*' | ForEach-Object {{
+    $receipt = Join-Path $_.FullName 'result.json'
+    if (Test-Path -LiteralPath $receipt -PathType Leaf) {{ Get-Item -LiteralPath $receipt }}
+}} | Where-Object {{
     (Get-FileHash $_.FullName -Algorithm SHA256).Hash -eq '{SERVICE_FAILURE_SHA}'
 }})
 if ($previous.Count -ne 1) {{ throw 'Exactly one original startup failure receipt required' }}
