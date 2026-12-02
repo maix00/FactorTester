@@ -23,6 +23,7 @@ else:
 
 KEYCLOAK='quay.io/keycloak/keycloak@sha256:3e1ac632e743660017b1e6bb4c3ffc800fd02c82cdd0db858cd03456a98a8dfc'
 QUEUE_SHA='2093e073b56a9265b99f5ef8539ea2e7827febbd6e4421476b6bb9d4b197a2b1'
+IDENTITY_FAILURE_SHA='3bb2b221d0504997344872408afdaaaf1c1c42b18cd35bc128ce495ffa2063e1'
 
 
 def service_command(name,package):
@@ -72,16 +73,22 @@ def main():
     parser.add_argument('--bundle-root',type=Path,required=True)
     parser.add_argument('--image-admission',type=Path,required=True)
     parser.add_argument('--queue-pass',type=Path,required=True)
+    parser.add_argument('--identity-failure',type=Path,required=True)
     parser.add_argument('--expected-manifest-sha256',required=True)
     args=parser.parse_args()
     if platform.system()!='Windows' or socket.gethostname().casefold()!='leomax': parser.error('LeoMax Windows only')
     root=args.bundle_root.resolve(strict=True);accounting=root.parent;package=Path(__file__).resolve().parent
-    if any(not path.resolve(strict=True).is_relative_to(accounting) for path in (package,args.image_admission,args.queue_pass)):
+    if any(not path.resolve(strict=True).is_relative_to(accounting) for path in (package,args.image_admission,args.queue_pass,args.identity_failure)):
         parser.error('all materials must stay under original Acceptance accounting root')
     if any(char in str(accounting)+str(package) for char in ',\r\n'): parser.error('unsafe mount path')
-    for path,expected in ((args.image_admission,ADMISSION_SHA),(args.queue_pass,QUEUE_SHA),(package/'manifest.json',args.expected_manifest_sha256)):
+    for path,expected in ((args.image_admission,ADMISSION_SHA),(args.queue_pass,QUEUE_SHA),(args.identity_failure,IDENTITY_FAILURE_SHA),(package/'manifest.json',args.expected_manifest_sha256)):
         if hashlib.sha256(path.read_bytes()).hexdigest()!=expected: parser.error('independent receipt/manifest checksum differs')
     admission=json.loads(args.image_admission.read_text());queue=json.loads(args.queue_pass.read_text())
+    previous=json.loads(args.identity_failure.read_text())
+    if (previous.get('status')!='failed' or previous.get('queue_receipt_sha256')!=QUEUE_SHA or
+            previous.get('keycloak')!=KEYCLOAK or previous.get('image')!=IMAGE or
+            previous.get('original_baseline_free_bytes')!=ORIGINAL_FREE or previous.get('original_local_input_bytes')!=ORIGINAL_LOCAL):
+        parser.error('prior identity failure baseline/image differs')
     if queue.get('status')!='passed' or not queue.get('probe',{}).get('actual_amqp') or queue.get('original_baseline_free_bytes')!=ORIGINAL_FREE:
         parser.error('successful original-budget queue receipt required')
     manifest=json.loads((package/'manifest.json').read_text())
@@ -110,8 +117,9 @@ def main():
     suffix=uuid.uuid4().hex[:10];monitor='tr443-k-monitor-'+suffix;service='tr443-k-service-'+suffix;probe='tr443-k-probe-'+suffix
     state=accounting/('tr443-keycloak-'+suffix);state.mkdir();created=[]
     report=dict(status='failed',queue_receipt_sha256=QUEUE_SHA,image=IMAGE,keycloak=KEYCLOAK,
+        previous_identity_failure_sha256=IDENTITY_FAILURE_SHA,
         original_baseline_free_bytes=ORIGINAL_FREE,original_local_input_bytes=ORIGINAL_LOCAL,
-        historical_peak_extra_bytes=max(max(s['extra_bytes'] for s in queue['storage_samples']),queue['historical_peak_extra_bytes']),
+        historical_peak_extra_bytes=max(max(s['extra_bytes'] for receipt in (queue,previous) for s in receipt['storage_samples']),queue['historical_peak_extra_bytes'],previous['historical_peak_extra_bytes']),
         storage_samples=[],production_registered=False,couchdb_tested=False,orders=0)
     def sample():
         free=int(docker('exec',monitor,'df','-Pk','/').splitlines()[-1].split()[3])*1024

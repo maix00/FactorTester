@@ -20,14 +20,19 @@ AUDIENCE='tr-manager'
 def realm_definition():
     return dict(realm=REALM,enabled=True,sslRequired='none',registrationAllowed=False,
         accessTokenLifespan=120,clients=[dict(clientId=CLIENT,enabled=True,protocol='openid-connect',
-            publicClient=False,secret=SECRET,serviceAccountsEnabled=True,standardFlowEnabled=False,
+            publicClient=False,secret=SECRET,serviceAccountsEnabled=True,standardFlowEnabled=False,fullScopeAllowed=False,
             implicitFlowEnabled=False,directAccessGrantsEnabled=False,
             defaultClientScopes=['basic','profile','roles'],protocolMappers=[
                 dict(name='username',protocol='openid-connect',protocolMapper='oidc-usermodel-property-mapper',
                      config={'user.attribute':'username','claim.name':'preferred_username','jsonType.label':'String',
                              'access.token.claim':'true','introspection.token.claim':'true'}),
                 dict(name='audience',protocol='openid-connect',protocolMapper='oidc-audience-mapper',
-                     config={'included.custom.audience':AUDIENCE,'access.token.claim':'true','introspection.token.claim':'true'})])])
+                     config={'included.custom.audience':AUDIENCE,'access.token.claim':'true','introspection.token.claim':'true'}),
+                # The real introspector must itself be an intended recipient.
+                # Separate mappers: Keycloak's client audience takes precedence
+                # over custom audience when both are supplied in one mapper.
+                dict(name='introspector-audience',protocol='openid-connect',protocolMapper='oidc-audience-mapper',
+                     config={'included.client.audience':CLIENT,'access.token.claim':'true','introspection.token.claim':'true'})])])
 
 
 def discovery(timeout=180,clock=time.monotonic,sleep=time.sleep,opener=urllib.request.urlopen):
@@ -54,6 +59,10 @@ def verify_identity(client,verifier_factory):
     verifier=verifier_factory(client,issuer=issuer,audience=AUDIENCE)
     claims=client.introspect(token)
     if claims.get('active') is not True: raise ValueError('issued token not active')
+    audiences=claims.get('aud',[])
+    if isinstance(audiences,str): audiences=[audiences]
+    if not isinstance(audiences,list) or not {CLIENT,AUDIENCE}.issubset(audiences):
+        raise ValueError('issued token missing declared resource/introspector audiences')
     session=verifier.session(token,use_cache=False,fail_on_unavailable=True)
     if not session or session['keycloak_issuer']!=issuer or not session['keycloak_subject']:
         raise ValueError('platform live session verification failed')
@@ -70,7 +79,7 @@ def verify_identity(client,verifier_factory):
         raise ValueError('platform accepted tampered token')
     # No token, secret, username or complete claims are retained.
     return dict(active_introspection=True,platform_live_session=True,issuer=issuer,
-                audience=AUDIENCE,subject_present=True,wrong_issuer_rejected=True,
+                audience=AUDIENCE,introspecting_client_in_audience=True,subject_present=True,wrong_issuer_rejected=True,
                 wrong_audience_rejected=True,tampered_token_rejected=True)
 
 

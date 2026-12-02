@@ -8,7 +8,7 @@ import time
 import urllib.error
 import pytest
 from tests.benchmarks.run_leomax_keycloak import service_command,probe_command,validate_limits,KEYCLOAK
-from tests.benchmarks.leomax_keycloak_probe import realm_definition,verify_identity,BASE,REALM,AUDIENCE
+from tests.benchmarks.leomax_keycloak_probe import realm_definition,verify_identity,BASE,REALM,AUDIENCE,CLIENT
 
 
 def test_fixture_uses_only_isolated_service_accounts_no_human_password_grant():
@@ -17,6 +17,8 @@ def test_fixture_uses_only_isolated_service_accounts_no_human_password_grant():
     assert client['serviceAccountsEnabled'] and not client['publicClient']
     assert not any(client[k] for k in ('standardFlowEnabled','implicitFlowEnabled','directAccessGrantsEnabled'))
     assert 'users' not in realm
+    assert client['fullScopeAllowed'] is False
+    assert not any('introspection-without-audience' in k for k in client.get('attributes',{}))
 
 
 def test_commands_keep_image_root_and_host_network_readonly_and_bounded():
@@ -56,7 +58,7 @@ def test_real_platform_verifier_uses_active_introspection_and_negative_boundarie
     class Client:
         def client_credentials(self): return {'access_token':'header.payload.signature'}
         def introspect(self,token):
-            return dict(active=token=='header.payload.signature',iss=f'{BASE}/realms/{REALM}',aud=[AUDIENCE],
+            return dict(active=token=='header.payload.signature',iss=f'{BASE}/realms/{REALM}',aud=[AUDIENCE,CLIENT],
                         azp='isolated-probe',exp=time.time()+60,sub='actual-subject',preferred_username='service-account')
     result=verify_identity(Client(),UserSessionVerifier)
     assert result['active_introspection'] and result['tampered_token_rejected']
@@ -92,3 +94,21 @@ def test_small_package_hashes_exact_production_identity_sources(tmp_path):
             assert hashlib.sha256(archive.extractfile(name).read()).hexdigest()==digest
     for name in MODULES:
         assert (directory/'overlay'/name).read_bytes()==(root/name).read_bytes()
+
+
+def test_resource_and_introspector_have_separate_legitimate_audience_mappers():
+    client=realm_definition()['clients'][0]
+    configs=[mapper['config'] for mapper in client['protocolMappers'] if mapper['protocolMapper']=='oidc-audience-mapper']
+    assert len(configs)==2
+    assert {c.get('included.client.audience') for c in configs}=={None,CLIENT}
+    assert {c.get('included.custom.audience') for c in configs}=={None,AUDIENCE}
+    assert all(not ('included.custom.audience' in c and 'included.client.audience' in c) for c in configs)
+    assert all(c['access.token.claim']=='true' and c['introspection.token.claim']=='true' for c in configs)
+
+
+def test_active_response_still_requires_both_declared_audiences():
+    class Client:
+        def client_credentials(self): return {'access_token':'header.payload.signature'}
+        def introspect(self,token): return {'active':True,'aud':[AUDIENCE]}
+    with pytest.raises(ValueError,match='missing declared resource/introspector audiences'):
+        verify_identity(Client(),lambda *a,**k:None)

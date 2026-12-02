@@ -16,7 +16,7 @@ a new folder under the original Windows Acceptance root, retaining old packets
 and receipts. Windows command (one line):
 
 ```
-python <new-folder>\run_leomax_keycloak.py --bundle-root C:\Users\22805\Acceptance\tr443-phase1-43acf16a --image-admission C:\Users\22805\Acceptance\tr443-queue-images-7349d30c\result.json --queue-pass <actual-AMQP-pass-result.json> --expected-manifest-sha256 <independently-supplied-manifest-sha256>
+python <new-folder>\run_leomax_keycloak.py --bundle-root C:\Users\22805\Acceptance\tr443-phase1-43acf16a --image-admission C:\Users\22805\Acceptance\tr443-queue-images-7349d30c\result.json --queue-pass <actual-AMQP-pass-result.json> --identity-failure <first-Keycloak-failure-result.json> --expected-manifest-sha256 <independently-supplied-manifest-sha256>
 ```
 
 The runner verifies original sealed inputs, exact successful receipts and
@@ -76,3 +76,22 @@ acceptance; do not use production as a load-test lab or assume storage fits.
 The CDB bond cohort297a24f64e463ee426f5 remains a separate source handoff. Its
 peer-relative evidence is not actual index excess/TE; no cohort rerun is needed
 for this identity stage.
+
+Audience correction after the first real run: Keycloak started/imported the realm
+and issued a token, but introspection returned inactive. The coordinating host's
+service log reported that `isolated-probe` was not in the token audience. Preserve
+that raw failed receipt SHA-256
+`3bb2b221d0504997344872408afdaaaf1c1c42b18cd35bc128ce495ffa2063e1`
+and supply it as `--identity-failure`; peak3,407,753,333 is carried forward.
+
+The corrected synthetic client retains `tr-manager` as its resource audience and
+adds `isolated-probe` as a separate explicit client-audience mapper. This follows
+the platform's `identity_mappers` pattern and [Keycloak's strict introspection rule](https://www.keycloak.org/docs/26.8.1/server_admin/).
+Two separate mappers are necessary: [the image-version mapper implementation](https://github.com/keycloak/keycloak/blob/26.8.1/services/src/main/java/org/keycloak/protocol/oidc/mappers/AudienceProtocolMapper.java)
+uses client audience in preference to custom audience, not both from one mapper.
+Both are included in access and introspection tokens. Positive verification now
+requires both declared audiences. Full Scope Allowed is explicitly false; no new
+role/administrative grant, wildcard audience or introspection compatibility bypass
+is introduced. Platform verifier code and all negative checks remain unchanged.
+Real successful retry is still required; the failed import/start boundary does
+not certify positive introspection or Manager login.
