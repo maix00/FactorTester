@@ -17,6 +17,8 @@ import uuid
 IMAGE = 'sha256:310e1081311478563faf80ee7ff5e2bc2f53c3d40bc057f3b786dc26fe65b757'
 REVISION = 'd91314c497b3499a5149d741079815fe19147b99'
 MANIFEST_SHA = 'ac965b7c665ba712c37ec453dd577cbf08b0f3ea85a2ead5abc8a405bfd1245a'
+MARKET_SCRIPT_SHA = '52d0418eba187053f766268818edb20a5f307d2658df2e807aae6512ec0d7e13'
+PHASE1_PASS_SHA = '23ed77e1ac253420b0835436f13ca4d458d3d4c3bd389fcac4650315a52969c9'
 ARCHIVE_SHA = '264a05594d544b67374aec26fd1447fd6d8c5d89d7588026c87792e0f58b9ead'
 # Original pre-build df free, supplied from the failed run. Never sampled anew.
 ORIGINAL_FREE = 1020757929984
@@ -55,11 +57,25 @@ def admit_failure(previous):
     return peak
 
 
+def market_audit_command(command, market: Path, script: Path):
+    if any(c in str(market) + str(script) for c in (',', '\n', '\r')):
+        raise ValueError('unsafe audit bind mount path')
+    result = list(command)
+    offset = result.index(IMAGE)
+    result[offset:offset] = ['--mount', f'type=bind,src={market},dst=/market,readonly',
+                             '--mount', f'type=bind,src={script},dst=/opt/factortester/app/tests/benchmarks/audit_leomax_market_snapshot.py,readonly']
+    result[result.index('tests.benchmarks.verify_execution_io')] = 'tests.benchmarks.audit_leomax_market_snapshot'
+    return [*result, '--root', '/market']
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bundle-root', type=Path, required=True)
     parser.add_argument('--archive', type=Path, required=True)
     parser.add_argument('--failed-receipt', type=Path, required=True)
+    parser.add_argument('--market-audit-script', type=Path)
+    parser.add_argument('--market-root', type=Path)
+    parser.add_argument('--phase1-receipt', type=Path)
     args = parser.parse_args()
     if platform.system() != 'Windows' or socket.gethostname().casefold() != 'leomax':
         parser.error('authorized LeoMax Windows host required')
@@ -73,6 +89,24 @@ def main():
         parser.error('unsafe bind mount path')
     if digest(root / 'bundle-manifest.json') != MANIFEST_SHA or digest(archive) != ARCHIVE_SHA:
         parser.error('original manifest/archive checksum mismatch')
+    market_mode = any((args.market_audit_script, args.market_root, args.phase1_receipt))
+    audit_script = None
+    market = None
+    if market_mode:
+        if not all((args.market_audit_script, args.market_root, args.phase1_receipt)):
+            parser.error('market audit requires script, local market root and successful phase1 receipt')
+        audit_script = args.market_audit_script.resolve(strict=True)
+        market = args.market_root.resolve(strict=True)
+        passed = args.phase1_receipt.resolve(strict=True)
+        if (str(market).casefold() != r'd:\documents\gtht-data'
+                or not market.is_dir() or not passed.is_relative_to(accounting_root)
+                or audit_script.is_relative_to(root)):
+            parser.error('only the reviewed existing LeoMax market root and separate audit script are allowed')
+        if digest(audit_script) != MARKET_SCRIPT_SHA or digest(passed) != PHASE1_PASS_SHA:
+            parser.error('audited script or actual successful phase1 receipt checksum mismatch')
+        phase1 = json.loads(passed.read_text(encoding='utf-8'))
+        if phase1.get('status') != 'passed' or phase1.get('runtime_image_id') != IMAGE:
+            parser.error('successful actual phase1 image receipt required')
     previous = json.loads(failed.read_text(encoding='utf-8'))
     historical_peak = admit_failure(previous)
     sys.dont_write_bytecode = True
@@ -89,6 +123,7 @@ def main():
               'original_baseline_free_bytes': ORIGINAL_FREE, 'original_local_input_bytes': ORIGINAL_LOCAL,
               'failed_receipt_sha256': digest(failed), 'historical_recorded_peak_bytes': historical_peak,
               'historical_peak_limit': 'Original guard failed before appending its triggering sample; recorded peak is a lower bound.',
+              'operation': 'readonly-local-market-audit' if market_mode else 'phase1-native-io',
               'storage_samples': [], 'rebuilt': False, 'pulled': False, 'production_registration': False}
     prefix = ['docker']
     monitor = 'tr443-resume-space-' + uuid.uuid4().hex[:10]
@@ -109,6 +144,8 @@ def main():
         script = Path(__file__).resolve()
         if not script.is_relative_to(accounting_root):
             local += script.stat().st_size
+        if audit_script and not audit_script.is_relative_to(accounting_root):
+            local += audit_script.stat().st_size
         # Persist the triggering sample too; the original runner omitted it.
         report['storage_samples'].append({'extra_bytes': max(0, ORIGINAL_FREE - free) + local,
                                           'docker_available_bytes': free, 'local_accounted_bytes': local})
@@ -144,6 +181,8 @@ def main():
         monitor_created = True
         sample()  # Includes imported image, all Acceptance files and monitor, against ORIGINAL free.
         command = probe_command(IMAGE, root / 'source/tests', receipt_path)
+        if market_mode:
+            command = market_audit_command(command, market, audit_script)
         probe = docker('create', '--name', 'tr443-resume-probe-' + uuid.uuid4().hex[:10],
                        *(part for part in command[2:] if part != '--rm'))
         inspected, = json.loads(docker('inspect', probe))

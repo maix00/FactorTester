@@ -108,3 +108,16 @@ def test_resume_orchestration_reuses_probe_and_never_pulls_builds_or_changes_ima
     assert not any(part in {'pull', 'build', 'buildx', 'tag', 'load', 'push', 'prune'} for command in calls for part in command)
     create, = [command for command in calls if 'create' in command]
     assert '--network=none' in create and '--memory=1g' in create and '--memory-swap=1g' in create and '--cpus=2' in create
+
+
+def test_market_audit_reuses_original_probe_caps_and_adds_only_readonly_mounts(tmp_path):
+    from tests.benchmarks.plan_linux_execution_acceptance import probe_command
+    command = probe_command(resume.IMAGE, tmp_path / 'tests', tmp_path / 'receipt.json')
+    changed = resume.market_audit_command(command, Path('/market-input'), Path('/audit-script.py'))
+    assert command[-4:] == ['-m', 'tests.benchmarks.verify_execution_io', '--receipt', '/acceptance-receipt.json']
+    assert '--network=none' in changed and '--memory=1g' in changed and '--memory-swap=1g' in changed
+    assert 'type=bind,src=/market-input,dst=/market,readonly' in changed
+    assert changed[-2:] == ['--root', '/market']
+    assert changed[changed.index('-m') + 1] == 'tests.benchmarks.audit_leomax_market_snapshot'
+    with pytest.raises(ValueError, match='unsafe'):
+        resume.market_audit_command(command, Path('/market,evil'), Path('/audit.py'))

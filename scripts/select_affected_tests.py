@@ -1812,5 +1812,8 @@ for _phase2_path in ("tests/benchmarks/prepare_leomax_phase2.py", "tests/benchma
 for _resume_path in ("tests/benchmarks/resume_leomax_phase1.py", "tests/benchmarks/test_leomax_phase1_resume.py"):
     EXACT_PATH_TESTS[_resume_path] = ("tests/benchmarks/test_leomax_phase1_resume.py", "tests/benchmarks/test_leomax_phase1.py", "tests/benchmarks/test_linux_execution_plan.py")
 
+for _market_path in ("tests/benchmarks/audit_leomax_market_snapshot.py", "tests/benchmarks/test_leomax_market_snapshot.py"):
+    EXACT_PATH_TESTS[_market_path] = ("tests/benchmarks/test_leomax_market_snapshot.py", "tests/benchmarks/test_leomax_phase1_resume.py", "tests/products/test_local_execution_inventory.py")
+
 if __name__ == "__main__":
     raise SystemExit(main())
