@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "source_revision": "0903a1fdbec70391ed9e1f93f9894d354c186c6c",
+  "archive_name": "443-leomax-keycloak-identity-20261202.tar",
+  "archive_bytes": 122880,
+  "archive_sha256": "16f5cdcb6faba8cfb4d93a5d3374b9e4ad4a6de061441bc5c6133485c96f58c6",
+  "manifest_sha256": "f1cef2f90421c21049eb4e445784aad6ceb618b915082cedc79ab6fe03aaab7c",
+  "queue_pass_sha256": "2093e073b56a9265b99f5ef8539ea2e7827febbd6e4421476b6bb9d4b197a2b1",
+  "actual_keycloak_executed": false,
+  "original_baseline_free_bytes": 1020757929984,
+  "original_local_input_bytes": 540163880,
+  "original_cap_bytes": 4294967296,
+  "reserve_bytes": 268435456,
+  "prior_peak_extra_bytes": 3407504649,
+  "headroom_after_original_reserve_at_prior_peak_bytes": 619027191,
+  "prospective_disk_buffer_bytes": 67108864,
+  "container_memory_limit_mib": {
+    "keycloak": 2560,
+    "probe": 1024,
+    "monitor": 32
+  },
+  "aggregate_cpu_limit": 2,
+  "keycloak_tmpfs_limit_mib": 1024,
+  "keycloak_worktree": "copy pinned distribution into private executable RAM worktree; first-start Java configuration there; image and host readonly",
+  "scope": "isolated service account client_credentials + exact production ServiceOIDCClient and UserSessionVerifier live introspection; negative secret/signature/issuer/audience checks",
+  "excluded": [
+    "human login",
+    "Manager use permission",
+    "authenticated Job HTTP submission",
+    "revocation",
+    "CouchDB",
+    "production registration",
+    "trading"
+  ],
+  "focused_tests_and_selector_checks_passed": 82,
+  "post_exec_tmpfs_correction_tests_passed": 6,
+  "archive_source_hashes_verified": true,
+  "couchdb_candidate_admitted": false,
+  "couchdb_next": "qualify exact image and prospective acquisition/unpacked/state against measured original cap; otherwise controlled remote acceptance under separate operational boundary",
+  "fund_cdb_bond_cohort": "297a24f64e463ee426f5 stays separate, peer-relative not actual index excess/TE; no rerun",
+  "production_changed": false,
+  "native_or_image_build": false
+}
