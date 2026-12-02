@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 from collections.abc import Iterable
@@ -10,6 +11,48 @@ from decimal import Decimal
 from pathlib import Path
 
 _FIELDS = ("timestamps", "values", "drawdown", "max_drawdown")
+
+
+def retained_equity_page(job_id: str, manifest: dict, data_bytes: bytes, receipt_bytes: bytes) -> dict:
+    """Read a complete retained curve, checking its original manifest and receipt.
+
+    This adapter describes actual attachment bytes, not sampled API pages. It
+    never fills timestamps, interpolates observations or manufactures a Job.
+    """
+    artifacts = manifest.get("artifacts", [])
+    values = []
+    for name, raw in (("equity_curve_data", data_bytes), ("equity_curve_receipt", receipt_bytes)):
+        entries = [item for item in artifacts if item.get("name") == name]
+        if len(entries) != 1 or entries[0].get("job_id") != job_id:
+            raise ValueError("equity attachment requires one manifest entry for the exact Job")
+        entry = entries[0]
+        if (entry.get("state") != "active" or len(raw) != entry.get("size_bytes")
+                or hashlib.sha256(raw).hexdigest() != entry.get("content_hash")):
+            raise ValueError("equity attachment bytes do not match the active manifest")
+        value = json.loads(raw, parse_float=Decimal)
+        if value.get("artifact_kind") != "equity_curve" or value.get("schema_version") != 1:
+            raise ValueError("unsupported retained equity schema")
+        values.append(value)
+    data, receipt = values
+    if len(data.get("series", [])) != 1 or len(receipt.get("series", [])) != 1:
+        raise ValueError("equity verification requires one retained curve")
+    curve, declared = data["series"][0], receipt["series"][0]
+    if not curve.get("label") or curve["label"] != declared.get("label"):
+        raise ValueError("retained equity receipt labels differ")
+    count = declared.get("points")
+    if type(count) is not int or count < 1 or any(
+        not isinstance(curve.get(field), list) or len(curve[field]) != count for field in _FIELDS
+    ):
+        raise ValueError("retained equity receipt does not cover every observation")
+    page = {
+        "job_id": job_id, "artifact_name": "equity_curve_data",
+        "storage_server_id": manifest.get("storage_server_id"),
+        "data": {"query_mode": "series", "series": [curve], "sampling": {
+            "source_points": count, "visible_points": count, "returned_points": count,
+        }},
+    }
+    complete_equity([page])
+    return page
 
 
 def _timestamp_ns(value: object, integer_unit: str) -> int:

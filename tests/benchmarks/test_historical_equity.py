@@ -1,8 +1,10 @@
 from decimal import Decimal
+import hashlib
+import json
 
 import pytest
 
-from tests.benchmarks.verify_historical_equity import compare_equity, complete_equity
+from tests.benchmarks.verify_historical_equity import compare_equity, complete_equity, retained_equity_page
 
 
 def page(job, timestamps, values, *, total=3, visible=None):
@@ -20,6 +22,58 @@ def page(job, timestamps, values, *, total=3, visible=None):
             },
         },
     }
+
+
+def retained_fixture(*, job="original", count=3, currency="CNY"):
+    curve = page(job, [1, 2, 3], [100, 101, 103])["data"]["series"][0]
+    curve.update(label="T", currency=currency)
+    data = {"schema_version": 1, "artifact_kind": "equity_curve", "series": [curve]}
+    receipt = {"schema_version": 1, "artifact_kind": "equity_curve",
+               "series": [{"label": "T", "points": count}]}
+    raw = [json.dumps(value).encode() for value in (data, receipt)]
+    manifest = {"storage_server_id": "public-manager", "artifacts": [
+        {"job_id": job, "name": name, "state": "active", "size_bytes": len(value),
+         "content_hash": hashlib.sha256(value).hexdigest()}
+        for name, value in zip(("equity_curve_data", "equity_curve_receipt"), raw, strict=True)
+    ]}
+    return manifest, *raw
+
+
+def test_retained_attachment_adapter_preserves_original_job_and_observations():
+    manifest, data, receipt = retained_fixture()
+    original = retained_equity_page("original", manifest, data, receipt)
+    replay = page("native", [1, 2, 3], [100, 101, 103])
+    assert compare_equity([original], [replay])["exact"]
+    assert original["storage_server_id"] == "public-manager"
+    assert original["data"]["series"][0]["timestamps"] == [1, 2, 3]
+
+
+@pytest.mark.parametrize("changed", ["data", "receipt", "job", "missing", "duplicate", "deleted"])
+def test_retained_adapter_requires_exact_manifest_bytes_and_identity(changed):
+    manifest, data, receipt = retained_fixture()
+    job = "original"
+    if changed == "data":
+        data += b" "
+    elif changed == "receipt":
+        receipt += b" "
+    elif changed == "job":
+        job = "other"
+    elif changed == "missing":
+        manifest["artifacts"].pop()
+    elif changed == "duplicate":
+        manifest["artifacts"].append(manifest["artifacts"][0])
+    else:
+        manifest["artifacts"][0]["state"] = "deleted"
+    with pytest.raises(ValueError, match="manifest"):
+        retained_equity_page(job, manifest, data, receipt)
+
+
+@pytest.mark.parametrize(("count", "currency", "error"), [(4, "CNY", "every observation"),
+                                                          (3, None, "explicit currency")])
+def test_retained_receipt_count_and_currency_cannot_be_inferred(count, currency, error):
+    manifest, data, receipt = retained_fixture(count=count, currency=currency)
+    with pytest.raises(ValueError, match=error):
+        retained_equity_page("original", manifest, data, receipt)
 
 
 def test_equity_comparison_accepts_disjoint_unsampled_pages_in_any_order():
