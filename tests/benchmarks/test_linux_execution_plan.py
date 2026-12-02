@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.benchmarks.plan_linux_execution_acceptance import plan, probe_command
+from tests.benchmarks.plan_linux_execution_acceptance import expected_inputs, plan, probe_command
 from tests.benchmarks.verify_execution_io import run_io_probe
 
 
@@ -51,6 +51,14 @@ def test_probe_never_uses_image_entrypoint_network_or_download(admitted):
     assert not any("docker.sock" in item for item in command)
     with pytest.raises(ValueError):
         probe_command("factortester-local-server-manager:latest", Path("tests"), Path("receipt.json"))
+
+
+def test_worker_subset_has_its_own_frozen_dependency_profile():
+    root = Path(__file__).resolve().parents[2]
+    public = expected_inputs(root)
+    worker = expected_inputs(root, requirements_profile=Path(__file__).parent / "fixtures/worker-runtime-requirements.txt")
+    assert worker.pop("requirements_sha256") != public.pop("requirements_sha256")
+    assert worker == public
 
 
 def test_real_cross_process_descriptor_probe_is_small_and_reuses_warm_inodes():

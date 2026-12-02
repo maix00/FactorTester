@@ -1521,6 +1521,19 @@ for _linux_acceptance_path in (
     "tests/benchmarks/fixtures/execution-runtime.Dockerfile.dockerignore",
 ):
     EXACT_PATH_TESTS[_linux_acceptance_path] = ("tests/benchmarks/test_linux_execution_plan.py",)
+for _native_fixture_path in (
+    "tests/benchmarks/audit_execution_native.py",
+    "tests/benchmarks/test_execution_native_audit.py",
+    "tests/benchmarks/fixtures/worker-runtime.Dockerfile",
+    "tests/benchmarks/fixtures/worker-runtime.Dockerfile.dockerignore",
+    "tests/benchmarks/fixtures/worker-runtime-requirements.txt",
+):
+    EXACT_PATH_TESTS[_native_fixture_path] = ("tests/benchmarks/test_execution_native_audit.py",)
+for _identity_fixture_path in (
+    "tests/benchmarks/prepare_execution_fixture.py",
+    "tests/benchmarks/test_execution_fixture.py",
+):
+    EXACT_PATH_TESTS[_identity_fixture_path] = ("tests/benchmarks/test_execution_fixture.py",)
 EXACT_PATH_TESTS["tests/benchmarks/bench_historical_duration_native.py"] = (
     "tests/benchmarks/test_historical_duration_native.py",
     "tests/benchmarks/test_nautilus_policy_benchmark.py",

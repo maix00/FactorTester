@@ -1145,6 +1145,17 @@ def test_linux_acceptance_plan_and_real_io_probe_select_their_contracts():
         assert selector.select({path}) == ("SCOPED", ["tests/benchmarks/test_linux_execution_plan.py"])
 
 
+def test_linux_native_audit_and_identity_fixture_select_only_local_contracts():
+    for path, test in [
+        ("tests/benchmarks/audit_execution_native.py", "tests/benchmarks/test_execution_native_audit.py"),
+        ("tests/benchmarks/fixtures/worker-runtime.Dockerfile", "tests/benchmarks/test_execution_native_audit.py"),
+        ("tests/benchmarks/fixtures/worker-runtime.Dockerfile.dockerignore", "tests/benchmarks/test_execution_native_audit.py"),
+        ("tests/benchmarks/fixtures/worker-runtime-requirements.txt", "tests/benchmarks/test_execution_native_audit.py"),
+        ("tests/benchmarks/prepare_execution_fixture.py", "tests/benchmarks/test_execution_fixture.py"),
+    ]:
+        assert selector.select({path}) == ("SCOPED", [test])
+
+
 def test_report_sync_helpers_select_only_relevant_contracts():
     for path in ("tools/cli/release/research_reporting/local_auto_sync.py",
                  "tools/cli/release/research_reporting/local_pull.py",

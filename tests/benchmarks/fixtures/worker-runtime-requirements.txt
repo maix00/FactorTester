@@ -1,0 +1,23 @@
+# Execution/acceptance subset of deploy/requirements-public-linux.txt.
+# Linux binary wheels and their complete transitive lock/checksums are supplied
+# by the reviewed python-wheels context; no resolver downloads during build.
+flask==3.1.3
+duckdb==1.5.3
+waitress==3.0.2
+pandas==3.0.2
+numpy==2.3.4
+scipy==1.16.3
+matplotlib==3.10.7
+pyarrow==22.0.0
+openpyxl==3.1.5
+tqdm==4.67.1
+rich==15.0.0
+markdown-it-py==4.2.0
+nh3==0.3.6
+statsmodels==0.14.6
+orjson==3.11.9
+pyyaml==6.0.2
+cryptography>=43,<50
+celery==5.6.3
+plotly==7.1.0
+pytest==9.0.3

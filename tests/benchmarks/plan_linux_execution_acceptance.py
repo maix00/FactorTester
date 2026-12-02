@@ -9,7 +9,7 @@ import re
 import subprocess
 
 
-def expected_inputs(repo: Path) -> dict:
+def expected_inputs(repo: Path, *, requirements_profile: Path | None = None) -> dict:
     def git(*args):
         return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
     return {
@@ -19,7 +19,7 @@ def expected_inputs(repo: Path) -> dict:
         "composition_lock_sha256": hashlib.sha256(
             (repo / "native/traderesearch_nautilus_runtime/Cargo.lock").read_bytes()).hexdigest(),
         "requirements_sha256": hashlib.sha256(
-            (repo / "deploy/requirements-public-linux.txt").read_bytes()).hexdigest(),
+            (requirements_profile or repo / "deploy/requirements-public-linux.txt").read_bytes()).hexdigest(),
         "platform": "linux/amd64", "python_abi": "cp314",
     }
 
@@ -79,6 +79,7 @@ def main():
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--image-inspect", type=Path)
     parser.add_argument("--receipt", type=Path)
+    parser.add_argument("--requirements-profile", type=Path)
     args = parser.parse_args()
     image = json.loads(args.image_inspect.read_text()) if args.image_inspect else None
     if isinstance(image, list):
@@ -86,7 +87,7 @@ def main():
             parser.error("inspect exactly one image")
         image = image[0]
     receipt = json.loads(args.receipt.read_text()) if args.receipt else None
-    value = plan(expected_inputs(args.repo), image, receipt)
+    value = plan(expected_inputs(args.repo, requirements_profile=args.requirements_profile), image, receipt)
     if value["admitted_for_offline_probe"]:
         value["probe_command"] = probe_command(value["image_id"], args.repo / "tests", args.receipt)
     print(json.dumps(value, indent=2))
