@@ -168,3 +168,29 @@ def test_frozen_economic_window_and_immutable_product_scope():
         replace(selection, start='20260101')
     with pytest.raises(ValueError, match='interval'):
         read_column(bundle, reader, replace(selection, start='2026-01-02'))
+
+
+def test_income_input_keeps_per_10000_values_and_all_90_natural_dates():
+    """Income is an observed numeric input, never an inferred return/NAV series."""
+    from datetime import date, timedelta
+    from alpha.factor import ColumnRef
+    from server.jobs.factor_analysis.research_columns import evaluate_columns
+    bundle, selection, rows, reader = fixture()
+    member = replace(bundle.members[0], id='income', data_type='example.income.v1',
+                     data_columns=(BundleDataColumn('realized_income', 'float64', 'income', None, 'Income', None),))
+    bundle = replace(bundle, members=(member,), product_bindings=(ProductBinding('A', 'income', 'A'),))
+    selection = replace(selection, member_id='income', column_key='realized_income', products=('A',),
+        installation=replace(selection.installation, bundle_fingerprint=bundle_content_fingerprint(bundle)))
+    days = [(date(2026, 9, 3) + timedelta(days=i)).isoformat() for i in range(90)]
+    values = [0.5 + i / 100 for i in range(90)]
+    rows[:] = [dict(product_ref='A', economic_date=day, income=value,
+                   unit='CNY_per10000_shares', face_value=None, capitalization_contract_verified=False,
+                   source_ref='synthetic-income') for day, value in zip(days, values)]
+    loaded = read_column(bundle, reader, selection)
+    result = evaluate_columns([loaded], [ColumnRef(selection)])[0]
+    assert [day.date().isoformat() for day in result.index] == days
+    assert result['A'].tolist() == values
+    assert any(day.weekday() == 5 for day in result.index)
+    assert any(day.weekday() == 6 for day in result.index)
+    assert all(row['unit'] == 'CNY_per10000_shares' and row['face_value'] is None for row in loaded['rows'])
+    assert not loaded['historical_availability_claimed']
