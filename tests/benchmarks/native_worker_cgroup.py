@@ -8,6 +8,28 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+def process_rss_bytes(pid: int, *, proc: Path = Path("/proc")) -> int | None:
+    """Sample Linux directly; the execution image needs no procps package."""
+    if type(pid) is not int or pid < 1:
+        raise ValueError("a positive process ID is required")
+    if sys.platform.startswith("linux") or proc != Path("/proc"):
+        try:
+            with (proc / str(pid) / "status").open() as file:
+                status = file.read(65536)
+        except (FileNotFoundError, PermissionError):
+            return None
+        for line in status.splitlines():
+            if line.startswith("VmRSS:"):
+                _, value, unit = line.split()
+                if unit != "kB" or int(value) < 0:
+                    raise ValueError("invalid Linux RSS observation")
+                return int(value) * 1024
+        return None
+    import subprocess
+    result = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True)
+    return int(result.stdout.strip()) * 1024 if result.returncode == 0 and result.stdout.strip() else None
+
+
 def _membership(proc_file: Path) -> Path:
     for line in proc_file.read_text().splitlines():
         if line.startswith("0::"):

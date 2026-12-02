@@ -460,12 +460,10 @@ def _verify_job(cleanup: ExitStack):
                         verified_children.add(execution_pid)
                 if current.status in {JobStatus.SUCCEEDED,JobStatus.FAILED,JobStatus.CANCELLED}:break
                 if worker.poll() is not None:raise RuntimeError('worker exited; inspect isolated worker.log')
-                sample = subprocess.run(
-                    ["ps", "-o", "rss=", "-p", str(execution_pid or worker.pid)],
-                    capture_output=True, text=True,
-                )
-                if sample.returncode == 0 and sample.stdout.strip():
-                    sampled_rss.append(int(sample.stdout.strip()) * 1024)
+                from tests.benchmarks.native_worker_cgroup import process_rss_bytes
+                sample = process_rss_bytes(execution_pid or worker.pid)
+                if sample is not None:
+                    sampled_rss.append(sample)
                 time.sleep(.2)
             if current.status in {JobStatus.SUCCEEDED, JobStatus.FAILED}:
                 if budget is not None:

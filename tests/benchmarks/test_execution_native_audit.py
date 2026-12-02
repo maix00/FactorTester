@@ -53,5 +53,6 @@ def test_worker_image_consumes_wheels_offline_without_a_manager_or_native_build(
     public = set((Path(__file__).parents[2] / "deploy/requirements-public-linux.txt").read_text().splitlines())
     requirements = [line for line in (root / "worker-runtime-requirements.txt").read_text().splitlines()
                     if line and not line.startswith("#")]
-    assert all(line in public or line == "pytest==9.0.3" for line in requirements)
+    assert all(line in public or line in {"pytest==9.0.3", "pyyaml==6.0.3"} for line in requirements)
+    assert "pyyaml==6.0.2" not in requirements
     assert not any(name in "\n".join(requirements) for name in ("playwright", "pyright", "akshare"))

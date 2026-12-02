@@ -92,12 +92,40 @@ def verify_runtime(receipt: dict) -> dict:
     return {"extension_sha256": digest, "source_revision": revision}
 
 
+def cgroup_snapshot(root: Path = Path("/sys/fs/cgroup")) -> dict:
+    return {
+        "memory_max": int((root / "memory.max").read_text()),
+        "swap_max": int((root / "memory.swap.max").read_text()),
+        "swap_current": int((root / "memory.swap.current").read_text()),
+        "memory_peak": int((root / "memory.peak").read_text()),
+        "events": {name: int(value) for name, value in (
+            line.split() for line in (root / "memory.events").read_text().splitlines())},
+    }
+
+
+def verify_cgroup(before: dict, after: dict) -> dict:
+    if before["memory_max"] != 1024**3 or after["memory_max"] != before["memory_max"]:
+        raise ValueError("phase-1 cgroup must retain its exact 1 GiB limit")
+    if any(snapshot["swap_max"] or snapshot["swap_current"] for snapshot in (before, after)):
+        raise ValueError("phase-1 cgroup must disable swap")
+    if after["memory_peak"] > after["memory_max"]:
+        raise ValueError("phase-1 peak exceeds memory limit")
+    for key in ("oom", "oom_kill"):
+        if key not in before["events"] or key not in after["events"] or after["events"][key] != before["events"][key]:
+            raise ValueError("phase-1 cgroup recorded OOM activity")
+    return after
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--receipt", type=Path, required=True)
     args = parser.parse_args()
+    before = cgroup_snapshot()
+    verify_cgroup(before, before)
     runtime = verify_runtime(json.loads(args.receipt.read_text()))
-    print(json.dumps({"runtime": runtime, "io": run_io_probe()}, indent=2))
+    io = run_io_probe()
+    memory = verify_cgroup(before, cgroup_snapshot())
+    print(json.dumps({"runtime": runtime, "io": io, "cgroup": memory}, indent=2))
 
 
 if __name__ == "__main__":

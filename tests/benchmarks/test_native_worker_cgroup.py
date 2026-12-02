@@ -7,6 +7,17 @@ import pytest
 from tests.benchmarks import native_worker_cgroup as cgroup
 
 
+def test_linux_rss_sampling_needs_no_external_ps(tmp_path, monkeypatch):
+    folder = tmp_path / "42"
+    folder.mkdir()
+    (folder / "status").write_text("Name:\tpython\nVmRSS:\t2048 kB\n")
+    monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: pytest.fail("ps must not run on Linux"))
+    assert cgroup.process_rss_bytes(42, proc=tmp_path) == 2 * 1024**2
+    assert cgroup.process_rss_bytes(43, proc=tmp_path) is None
+    with pytest.raises(ValueError):
+        cgroup.process_rss_bytes(-1, proc=tmp_path)
+
+
 def test_validates_hard_limit_peak_and_oom_events(tmp_path, monkeypatch):
     monkeypatch.setattr(cgroup.sys, "platform", "linux")
     proc = tmp_path / "proc"

@@ -1213,6 +1213,9 @@ EXACT_PATH_TESTS["tests/benchmarks/bench_shared_strategy_long_replay.py"] = SHAR
 EXACT_PATH_TESTS["tests/benchmarks/native_worker_cgroup.py"] = (
     "tests/benchmarks/test_native_worker_cgroup.py",
 )
+EXACT_PATH_TESTS["tests/benchmarks/test_native_worker_cgroup.py"] = (
+    "tests/benchmarks/test_native_worker_cgroup.py",
+)
 EXACT_PATH_TESTS["tests/benchmarks/verify_native_celery_job.py"] = (
     *SHARED_STRATEGY_TESTS, "tests/server/test_job_dispatch_celery.py",
     "tests/server/test_native_worker_acceptance_fixture.py",
@@ -1534,6 +1537,15 @@ for _identity_fixture_path in (
     "tests/benchmarks/test_execution_fixture.py",
 ):
     EXACT_PATH_TESTS[_identity_fixture_path] = ("tests/benchmarks/test_execution_fixture.py",)
+for _portable_phase1_path in (
+    "tests/benchmarks/run_leomax_phase1.py",
+    "tests/benchmarks/package_leomax_phase1.py",
+    "tests/benchmarks/test_leomax_phase1.py",
+):
+    EXACT_PATH_TESTS[_portable_phase1_path] = ("tests/benchmarks/test_leomax_phase1.py",)
+EXACT_PATH_TESTS["tests/benchmarks/verify_execution_io.py"] = (
+    "tests/benchmarks/test_linux_execution_plan.py", "tests/benchmarks/test_leomax_phase1.py",
+)
 EXACT_PATH_TESTS["tests/benchmarks/bench_historical_duration_native.py"] = (
     "tests/benchmarks/test_historical_duration_native.py",
     "tests/benchmarks/test_nautilus_policy_benchmark.py",

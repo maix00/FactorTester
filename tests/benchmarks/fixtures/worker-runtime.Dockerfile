@@ -26,6 +26,7 @@ ARG FACTORTESTER_REVISION
 ARG ALPHA_VENDOR_REVISION
 ARG NAUTILUS_VENDOR_REVISION
 RUN python -c "import os,re; from pathlib import Path; revision=os.environ['FACTORTESTER_REVISION']; assert re.fullmatch('[0-9a-f]{40}', revision); Path('.git').mkdir(); Path('.deployment-revision').write_text(revision+'\n')"
+RUN python -c "import os,json; from pathlib import Path; [(Path(p).mkdir(),os.chown(p,1000,1000)) for p in ['/acceptance','/data-io','/shared-cache']]; Path('/opt/factortester/.settings').write_text(json.dumps({'data_dir':'/data','sqlite_db_path':'/acceptance/metadata.sqlite'}))"
 LABEL org.opencontainers.image.revision="$FACTORTESTER_REVISION" \
       org.traderesearch.alpha.revision="$ALPHA_VENDOR_REVISION" \
       org.traderesearch.nautilus.revision="$NAUTILUS_VENDOR_REVISION" \

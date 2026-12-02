@@ -1142,7 +1142,10 @@ def test_linux_acceptance_plan_and_real_io_probe_select_their_contracts():
                  "tests/benchmarks/test_linux_execution_plan.py",
                  "tests/benchmarks/fixtures/execution-runtime.Dockerfile",
                  "tests/benchmarks/fixtures/execution-runtime.Dockerfile.dockerignore"):
-        assert selector.select({path}) == ("SCOPED", ["tests/benchmarks/test_linux_execution_plan.py"])
+        expected = ["tests/benchmarks/test_linux_execution_plan.py"]
+        if path == "tests/benchmarks/verify_execution_io.py":
+            expected = sorted([*expected, "tests/benchmarks/test_leomax_phase1.py"])
+        assert selector.select({path}) == ("SCOPED", expected)
 
 
 def test_linux_native_audit_and_identity_fixture_select_only_local_contracts():
@@ -1154,6 +1157,15 @@ def test_linux_native_audit_and_identity_fixture_select_only_local_contracts():
         ("tests/benchmarks/prepare_execution_fixture.py", "tests/benchmarks/test_execution_fixture.py"),
     ]:
         assert selector.select({path}) == ("SCOPED", [test])
+
+
+def test_portable_phase1_tools_select_the_budget_and_integrity_contracts():
+    for path in ("tests/benchmarks/run_leomax_phase1.py", "tests/benchmarks/package_leomax_phase1.py",
+                 "tests/benchmarks/test_leomax_phase1.py"):
+        assert selector.select({path}) == ("SCOPED", ["tests/benchmarks/test_leomax_phase1.py"])
+    assert selector.select({"tests/benchmarks/test_native_worker_cgroup.py"}) == (
+        "SCOPED", ["tests/benchmarks/test_native_worker_cgroup.py"],
+    )
 
 
 def test_report_sync_helpers_select_only_relevant_contracts():
