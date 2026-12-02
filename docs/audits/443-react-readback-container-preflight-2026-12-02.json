@@ -1,0 +1,85 @@
+{
+  "observed_at": "2026-12-02 Asia/Taipei",
+  "checkout": "e78f262d7ecc006264930b13b7f59208aa495db1",
+  "docker_contexts": {
+    "default": {
+      "container_listing": "unavailable",
+      "reason": "local daemon socket absent"
+    },
+    "desktop-linux": {
+      "container_listing": "unavailable",
+      "reason": "local daemon socket absent"
+    },
+    "ft-local-1": {
+      "container_listing": "not_repeated",
+      "reason": "same endpoint as desktop-linux"
+    },
+    "ft-public-1": {
+      "container_listing": "unknown",
+      "reason": "read-only request timed out after 8 seconds"
+    }
+  },
+  "runtime_container_inventory_verified": false,
+  "configuration_only": true,
+  "production_env_loaded": false,
+  "fixture_project": "tr443-node-preflight-20261202",
+  "service_configuration": {
+    "data-io": {
+      "mem_limit": "1073741824",
+      "memswap_limit": null,
+      "cpus": 2,
+      "command": [
+        "python",
+        "-m",
+        "server.data_io.service"
+      ],
+      "ports": null
+    },
+    "market": {
+      "mem_limit": "536870912",
+      "memswap_limit": null,
+      "cpus": 2,
+      "command": [
+        "python",
+        "-m",
+        "server.jobs.dispatch.node_cli",
+        "serve-data",
+        "--bind",
+        "0.0.0.0",
+        "--port",
+        "18000"
+      ],
+      "ports": [
+        {
+          "mode": "ingress",
+          "host_ip": "127.0.0.1",
+          "target": 18000,
+          "published": "18000",
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "worker": {
+      "mem_limit": "2147483648",
+      "memswap_limit": "2147483648",
+      "cpus": 2,
+      "command": [
+        "python",
+        "-m",
+        "server.jobs.dispatch.node_cli",
+        "worker",
+        "--pool=prefork",
+        "--concurrency=1",
+        "--prefetch-multiplier=1",
+        "--loglevel=INFO"
+      ],
+      "ports": null
+    }
+  },
+  "services_started": false,
+  "tests": {
+    "react_model_tests": 248,
+    "react_browser_and_asset_commit_hook": 16,
+    "historical_api_restore_retirement": 43
+  }
+}
