@@ -1,0 +1,110 @@
+from copy import deepcopy
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from tests.benchmarks import resume_leomax_phase1 as resume
+
+
+def failure():
+    return {'status': 'failed', 'source_revision': resume.REVISION,
+            'error': '4 GiB additional-storage admission reached; stopping before reserve',
+            'builder_limits': {'Memory': 2 * 1024**3, 'MemorySwap': 2 * 1024**3,
+                               'CpuPeriod': 100000, 'CpuQuota': 200000},
+            'storage_samples': [{'extra_bytes': resume.ORIGINAL_LOCAL + 123}]}
+
+
+def test_storage_keeps_original_baseline_and_counts_retained_inputs_after_cleanup():
+    assert resume.cumulative_charge(resume.ORIGINAL_FREE - 100, resume.ORIGINAL_LOCAL) == resume.ORIGINAL_LOCAL + 100
+    assert resume.cumulative_charge(resume.ORIGINAL_FREE + 100, resume.ORIGINAL_LOCAL) == resume.ORIGINAL_LOCAL
+    with pytest.raises(ValueError, match='cumulative storage'):
+        resume.cumulative_charge(resume.ORIGINAL_FREE - 4 * 1024**3, resume.ORIGINAL_LOCAL)
+    with pytest.raises(ValueError, match='original-baseline'):
+        resume.cumulative_charge(resume.ORIGINAL_FREE, 0)
+
+
+@pytest.mark.parametrize('field', ['status', 'source_revision', 'error', 'builder_limits', 'storage_samples'])
+def test_different_failure_or_missing_original_evidence_is_rejected(field):
+    record = failure()
+    record.pop(field)
+    with pytest.raises(ValueError):
+        resume.admit_failure(record)
+
+
+def test_previous_peak_is_preserved_without_rewriting_failed_receipt():
+    record = failure()
+    original = deepcopy(record)
+    assert resume.admit_failure(record) == record['storage_samples'][0]['extra_bytes']
+    assert record == original
+    record['storage_samples'][0]['extra_bytes'] = resume.LIMIT + 1
+    with pytest.raises(ValueError, match='historical disk peak'):
+        resume.admit_failure(record)
+
+
+@pytest.mark.parametrize("over_budget", [False, True])
+def test_resume_orchestration_reuses_probe_and_never_pulls_builds_or_changes_image(tmp_path, monkeypatch, over_budget):
+    from tests.benchmarks import run_leomax_phase1 as sealed
+    from tests.benchmarks import plan_linux_execution_acceptance as planner
+    root = tmp_path / 'bundle'
+    root.mkdir()
+    archive, failed = tmp_path / 'bundle.tar', tmp_path / 'failed.json'
+    archive.write_bytes(b'archive')
+    failed.write_text(json.dumps(failure()))
+    before = failed.read_bytes()
+    manifest_path = root / 'bundle-manifest.json'
+    manifest_path.write_bytes(b'manifest')
+    monkeypatch.setattr(resume, 'MANIFEST_SHA', resume.digest(manifest_path))
+    monkeypatch.setattr(resume, 'ARCHIVE_SHA', resume.digest(archive))
+    monkeypatch.setattr(resume.platform, 'system', lambda: 'Windows')
+    monkeypatch.setattr(resume.socket, 'gethostname', lambda: 'LeoMax')
+    monkeypatch.setattr(resume.sys, 'argv', ['resume', '--bundle-root', str(root), '--archive', str(archive), '--failed-receipt', str(failed)])
+    monkeypatch.delenv('DOCKER_HOST', raising=False)
+    monkeypatch.delenv('DOCKER_CONTEXT', raising=False)
+    expected = {'source_revision': resume.REVISION, 'alpha_revision': 'alpha', 'nautilus_revision': 'nt'}
+    monkeypatch.setattr(sealed, 'verify_bundle', lambda _: {'expected': expected, 'extension_sha256': 'a' * 64})
+    monkeypatch.setattr(sealed, 'tree_bytes', lambda _: resume.ORIGINAL_LOCAL)
+    monkeypatch.setattr(resume.shutil, 'disk_usage', lambda _: SimpleNamespace(free=10 * 1024**3))
+    monkeypatch.setattr(planner, 'plan', lambda *args: {'admitted_for_offline_probe': True})
+    labels = {'org.traderesearch.alpha.revision': 'alpha', 'org.traderesearch.runtime.role': 'isolated-execution-acceptance'}
+    calls = []
+    def run(command, **kwargs):
+        calls.append(command)
+        parts = command[3:] if '--context' in command else command[1:]
+        op = parts[0]
+        if parts[:2] == ['context', 'show']: value = 'desktop-linux'
+        elif parts[:2] == ['context', 'inspect']: value = json.dumps('npipe:////./pipe/dockerDesktopLinuxEngine')
+        elif op == 'info': value = json.dumps({'OSType': 'linux', 'Architecture': 'amd64'})
+        elif op == 'ps': value = ''
+        elif op == 'image': value = json.dumps([{'Id': resume.IMAGE, 'Config': {'Labels': labels}}])
+        elif op == 'exec': value = f'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/root 2000000000 1 {(resume.ORIGINAL_FREE - (4 * 1024**3 if over_budget else 0)) // 1024} 1% /'
+        elif op == 'create': value = 'own-probe'
+        elif op == 'inspect': value = json.dumps([{'HostConfig': {'Memory': 1024**3, 'MemorySwap': 1024**3, 'NanoCpus': 2_000_000_000, 'NetworkMode': 'none'}, 'State': {'ExitCode': 0, 'OOMKilled': False}}])
+        else: value = ''
+        return SimpleNamespace(returncode=0, stdout=value, stderr='')
+    monkeypatch.setattr(resume.subprocess, 'run', run)
+    class Child:
+        returncode = 0
+        def __init__(self, command, stdout, stderr):
+            calls.append(command)
+            stdout.write(json.dumps({'orchestration_test_only': True}))
+        def poll(self): return 0
+    monkeypatch.setattr(resume.subprocess, 'Popen', Child)
+    if over_budget:
+        with pytest.raises(ValueError, match='cumulative storage'):
+            resume.main()
+        assert not any('create' in command for command in calls)
+        report = json.loads(next(tmp_path.glob('tr443-phase1-resume-*/result.json')).read_text())
+        assert report['status'] == 'failed' and report['storage_samples'][-1]['extra_bytes'] > resume.LIMIT
+        assert failed.read_bytes() == before
+        return
+    resume.main()
+    assert failed.read_bytes() == before
+    result, = tmp_path.glob('tr443-phase1-resume-*/result.json')
+    report = json.loads(result.read_text())
+    assert report['status'] == 'passed' and report['original_baseline_free_bytes'] == resume.ORIGINAL_FREE
+    assert report['failed_receipt_unchanged'] and report['historical_recorded_peak_bytes'] == resume.ORIGINAL_LOCAL + 123
+    assert not any(part in {'pull', 'build', 'buildx', 'tag', 'load', 'push', 'prune'} for command in calls for part in command)
+    create, = [command for command in calls if 'create' in command]
+    assert '--network=none' in create and '--memory=1g' in create and '--memory-swap=1g' in create and '--cpus=2' in create
