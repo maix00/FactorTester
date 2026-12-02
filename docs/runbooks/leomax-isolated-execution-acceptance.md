@@ -48,6 +48,25 @@ receipt has yet been supplied in this review; admission currently stays false.
 
 ## Image preparation, without repeated native builds
 
+The subsequent actual cache audit found the exact current Linux build
+96d4197085f5ab3892f5544258286af1c357bb8442cc598b0d562426576f20ab.
+Both retained checksums pass, its ELF64 binaries target x86_64, and all 56
+Nautilus Python facade files equal the pinned source. The two wheels total
+57,793,896 bytes and unpack to 181,840,124 bytes. See
+[the measured cache evidence](../audits/443-linux-native-cache-match-2026-12-02.json).
+No Rust compilation is needed for these exact inputs. They require CPython
+3.14 and the Nautilus wheel declares manylinux_2_39; check the receiving glibc.
+This qualifies wheel inputs, not a running image or successful Linux replay.
+
+An independent image can now use
+tests/benchmarks/fixtures/worker-runtime.Dockerfile directly, rather than using
+the existing Manager/WireGuard image as a service. Its pinned Python base,
+execution dependency subset, prebuilt wheel contexts and Python entrypoint
+exclude their service launchers and native compilation. The dependency profile
+is worker-runtime-requirements.txt; pass that file through the planner's
+--requirements-profile option when checking its image receipt. Its Dockerfile
+has no networked RUN, compiler or Agent-tool installation. No image was built.
+
 Prefer an existing matching Linux amd64 runtime from a trusted dedicated builder.
 After transfer authorization, stream docker image save/load directly over the
 established authorized channel, or use one archive whose byte hash is verified
@@ -91,6 +110,15 @@ target cache, exceeding the earlier 3 GiB cache budget; any cold-build disk
 budget needs explicit review on LeoMax before allocation. Keep one Cargo job,
 2 CPUs and a 3 GiB build-memory limit, no extra swap, with capacity checks.
 Never compile on the recovered public application host or reuse macOS targets.
+
+The conditional cold-build paragraph does not apply to the exact wheels now
+verified above. Pure local preparation also produced a fresh private realm,
+separate report/lookup client secrets, CouchDB/bootstrap environment files and
+runtime settings through prepare_execution_fixture. A sanitized 24,576-byte
+SQLite seed contains only the two T/TL product rows and empty factor-source
+tables; no account, Job, private factor source or complete source DB was copied.
+The files are outside version control. Realm import and service execution remain
+unverified until the authorized isolated run.
 
 ## Phase 1: executable, network-free runtime and Data I/O probe
 
