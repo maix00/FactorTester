@@ -124,8 +124,9 @@ def test_remote_plan_uses_frozen_sources_and_cannot_store_catalog_paths(transpor
                 "node-test", plan={"kind": "nautilus_strategy_family", **injected},
                 notices=[], requires_confirmation=False,
             )
-        assert denied.value.code == 409
-        assert b"stage catalogs from frozen Bundle inputs" in denied.value.read()
+        with denied.value:
+            assert denied.value.code == 409
+            assert b"stage catalogs from frozen Bundle inputs" in denied.value.read()
         assert repo.require("node-test").status is JobStatus.PLANNING
 
     remote.descriptor["catalog_inputs"] = local_catalogs
@@ -147,7 +148,8 @@ def test_wrong_node_and_other_manager_are_rejected_before_job_access(transport, 
     descriptor = {**remote.descriptor, "target": {**remote.descriptor["target"], "manager_id":"manager-other"}}
     with pytest.raises(urllib.error.HTTPError) as error:
         remote.client.post_json("/api/federation/execution/register", descriptor)
-    assert error.value.code == 403
+    with error.value:
+        assert error.value.code == 403
     with pytest.raises(PermissionError):
         service.operation("node-b", {"job_id":"node-test","attempt":2,"action":"load"})
 
@@ -161,8 +163,9 @@ def test_node_result_bytes_are_verified_and_registered(transport, tmp_path):
     remote._upload("node-test",path,"orders.csv")
     artifacts=repo.list_artifacts(job_id="node-test",owner="alice")
     assert artifacts[0]["size_bytes"] == path.stat().st_size
-    with pytest.raises(urllib.error.HTTPError):
+    with pytest.raises(urllib.error.HTTPError) as denied:
         remote._upload("node-test",path,"../outside.csv")
+    denied.value.close()
 
 
 def test_complete_result_upload_retries_registration(transport, tmp_path, monkeypatch):
@@ -181,7 +184,8 @@ def test_complete_result_upload_retries_registration(transport, tmp_path, monkey
     monkeypatch.setattr(repo, "record_artifact", unavailable)
     with pytest.raises(urllib.error.HTTPError) as failed:
         remote._upload("node-test", result, result.name)
-    assert failed.value.code == 409
+    with failed.value:
+        assert failed.value.code == 409
     assert not repo.list_artifacts(job_id="node-test", owner="alice")
 
     monkeypatch.setattr(repo, "record_artifact", register)
@@ -241,7 +245,8 @@ def test_execution_api_rejects_invalid_oidc_bearer(transport):
         headers={"Authorization":"Bearer invalid-token","Content-Type":"application/json"})
     with pytest.raises(urllib.error.HTTPError) as error:
         urlopen(request)
-    assert error.value.code==403
+    with error.value:
+        assert error.value.code==403
 
 
 def test_saved_automatic_binding_is_revalidated_even_without_client_hash(transport, monkeypatch):
