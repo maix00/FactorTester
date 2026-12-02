@@ -1,0 +1,14 @@
+{
+  "revision": "f2ba70d0ca9f627cd4e678eb2b873b0885679c08",
+  "archive": ".artifacts/acceptance/443-leomax-market-sqlite-fix-2026-12-02.tar",
+  "archive_bytes": 40960,
+  "archive_sha256": "3962d2afdc2bb017cadde838db1e1ef5f83ea9df29b3856195e8539af351aa83",
+  "wrapper_sha256": "766940245d3a3632e6f73b583d11d39d7aa36e8bdd440f3429d2a52170ca3e7b",
+  "audit_script_sha256": "948c39f958558e43df683a55c6adfa2a4a69d43cf120059157969d0b6a43cdb1",
+  "normal_affected_hooks_passed": 52,
+  "focused_tests_passed": 21,
+  "windows_operator_db_sha256": "ac70c2181f12afd70a666776a756d444a6d8a3c6194284676892da6138f2bba8",
+  "actual_linux_retry": "pending operator execution",
+  "data_modified_or_copied": false,
+  "image_rebuilt": false
+}

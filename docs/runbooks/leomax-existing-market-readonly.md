@@ -52,8 +52,8 @@ $base = 'C:\Users\22805\Acceptance'
 # Set this to the newly extracted audit microbundle directory.
 $patch = Join-Path $base 'tr443-market-audit'
 $expected = @{
-  'resume_leomax_phase1.py' = 'f37ddb9c81e80e2935a8fcda53c2369e97cf691f71ae9277c6547fb104812cf7'
-  'audit_leomax_market_snapshot.py' = '52d0418eba187053f766268818edb20a5f307d2658df2e807aae6512ec0d7e13'
+  'resume_leomax_phase1.py' = '766940245d3a3632e6f73b583d11d39d7aa36e8bdd440f3429d2a52170ca3e7b'
+  'audit_leomax_market_snapshot.py' = '948c39f958558e43df683a55c6adfa2a4a69d43cf120059157969d0b6a43cdb1'
 }
 foreach ($name in $expected.Keys) {
   if ((Get-FileHash (Join-Path $patch $name) -Algorithm SHA256).Hash -ne $expected[$name]) { throw "Changed script: $name" }
@@ -111,3 +111,36 @@ scripts/reports and a temporary tmpfs; it pulls no images. The later five-servic
 runtime remains capped at 5808 MiB total. If missing data, schema or service
 space prevents the next stage, report the specific gap before any migration,
 new data acquisition, budget change or permission request.
+
+## SQLite metadata snapshot repair
+
+The actual first mount repair reached metadata PRAGMA, where plain `mode=ro`
+failed on the readonly Desktop mount. The operator independently verified the
+local 2433024-byte source with SHA-256
+`ac70c2181f12afd70a666776a756d444a6d8a3c6194284676892da6138f2bba8`:
+no WAL/SHM/journal existed, both product rows were present, lifecycle/history
+tables were absent. These are operator observations, not a Linux read receipt.
+
+The revised audit permits only `mode=ro&immutable=1`, after checking all three
+sidecar names (including dangling symlinks), a SQLite header and a 16 MiB file
+budget. Complete SHA-256 and file identity/size/mtime/ctime are captured before
+and after the query and must match; sidecars must remain absent. Connections
+close explicitly. No checkpoint, default-mode fallback, copied database or
+schema creation is attempted. The same original hash/storage/mount/cgroup gates
+remain in force; only the external wrapper's pinned audit hash changes.
+
+Any missing/unreadable DB, SQLite failure, sidecar or unstable snapshot produces
+`public_metadata.state=blocked`, with `snapshot_verified=false` and no unverified
+metadata rows. Already completed price footer/inventory results remain in the
+JSON. A stable DB with missing tables retains verified product observations,
+but each missing table has `state=missing_table`, an explicit blocking reason,
+and top-level `metadata_blocked=true`. No empty historical table is fabricated.
+Even a successful audit remains `replay_ready=false` pending coverage/binding.
+
+Replace both external scripts in `tr443-market-audit` using the new microbundle
+and its checksums, then repeat the unchanged command above. Do not substitute a
+new failed-attempt receipt for the original failure or the actual phase-1 pass.
+The readonly mount targets remain `/data-io` and `/shared-cache`, checked in the
+actual immutable image before binding; no rebuild, data copy or budget change.
+Local focused tests passed 21 cases and normal affected hooks passed 52. The
+new actual Linux metadata read remains pending operator execution.
