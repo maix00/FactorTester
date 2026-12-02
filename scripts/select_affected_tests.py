@@ -1805,7 +1805,8 @@ for _path in (
     EXACT_PATH_TESTS[_path] = ("tests/factors/test_factor_evaluation_session.py",)
 
 # Private phase-2 initialization has no production/service startup side effects.
-for _phase2_path in ("tests/benchmarks/prepare_leomax_phase2.py", "tests/benchmarks/test_leomax_phase2.py"):
+for _phase2_path in ("tests/benchmarks/prepare_leomax_phase2.py", "tests/benchmarks/test_leomax_phase2.py",
+                     "tests/benchmarks/fixtures/initialize-leomax-phase2.ps1"):
     EXACT_PATH_TESTS[_phase2_path] = ("tests/benchmarks/test_leomax_phase2.py", "tests/benchmarks/test_execution_fixture.py")
 
 if __name__ == "__main__":
