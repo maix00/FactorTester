@@ -116,8 +116,22 @@ def test_market_audit_reuses_original_probe_caps_and_adds_only_readonly_mounts(t
     changed = resume.market_audit_command(command, Path('/market-input'), Path('/audit-script.py'))
     assert command[-4:] == ['-m', 'tests.benchmarks.verify_execution_io', '--receipt', '/acceptance-receipt.json']
     assert '--network=none' in changed and '--memory=1g' in changed and '--memory-swap=1g' in changed
-    assert 'type=bind,src=/market-input,dst=/market,readonly' in changed
-    assert changed[-2:] == ['--root', '/market']
-    assert changed[changed.index('-m') + 1] == 'tests.benchmarks.audit_leomax_market_snapshot'
+    assert 'type=bind,src=/market-input,dst=/shared-cache,readonly' in changed
+    assert 'type=bind,src=/,dst=/data-io,readonly' in changed
+    original_mounts = [command[i + 1] for i, part in enumerate(command) if part == '--mount']
+    assert all(item in changed for item in original_mounts)
+    assert not any('dst=/opt/factortester/app/tests/benchmarks/' in part for part in changed)
+    assert changed[-2:] == ['--root', '/shared-cache']
+    assert '-m' not in changed
+    assert changed[changed.index('-c') + 1] == "import runpy; runpy.run_path('/data-io/audit-script.py', run_name='__main__')"
     with pytest.raises(ValueError, match='unsafe'):
         resume.market_audit_command(command, Path('/market,evil'), Path('/audit.py'))
+
+
+def test_imported_image_must_prove_existing_independent_mount_directories():
+    resume.validate_mountpoints({'/data-io': True, '/shared-cache': True})
+    for invalid in ({}, {'/data-io': False, '/shared-cache': True},
+                    {'/data-io': True, '/shared-cache': False},
+                    {'/opt/factortester/app/tests': True, '/acceptance-receipt.json': True}):
+        with pytest.raises(ValueError, match='existing independent'):
+            resume.validate_mountpoints(invalid)

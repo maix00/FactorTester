@@ -57,15 +57,29 @@ def admit_failure(previous):
     return peak
 
 
+# Both directories are explicitly created by the sealed worker-runtime Dockerfile.
+# A runtime preflight must still confirm the imported image, before any bind mount.
+AUDIT_SCRIPT_DIR = '/data-io'
+AUDIT_MARKET_DIR = '/shared-cache'
+
+
+def validate_mountpoints(value):
+    if value != {AUDIT_SCRIPT_DIR: True, AUDIT_MARKET_DIR: True}:
+        raise ValueError('imported image lacks existing independent audit mount directories')
+
+
 def market_audit_command(command, market: Path, script: Path):
     if any(c in str(market) + str(script) for c in (',', '\n', '\r')):
         raise ValueError('unsafe audit bind mount path')
     result = list(command)
     offset = result.index(IMAGE)
-    result[offset:offset] = ['--mount', f'type=bind,src={market},dst=/market,readonly',
-                             '--mount', f'type=bind,src={script},dst=/opt/factortester/app/tests/benchmarks/audit_leomax_market_snapshot.py,readonly']
-    result[result.index('tests.benchmarks.verify_execution_io')] = 'tests.benchmarks.audit_leomax_market_snapshot'
-    return [*result, '--root', '/market']
+    result[offset:offset] = ['--mount', f'type=bind,src={market},dst={AUDIT_MARKET_DIR},readonly',
+                             '--mount', f'type=bind,src={script.parent},dst={AUDIT_SCRIPT_DIR},readonly']
+    # Keep the sealed tests/receipt binds untouched; execute the separately
+    # mounted trusted script from the existing app cwd so its imports resolve.
+    module = result.index('tests.benchmarks.verify_execution_io')
+    result[module - 1:module + 1] = ['-c', "import runpy; runpy.run_path('/data-io/" + script.name + "', run_name='__main__')"]
+    return [*result, '--root', AUDIT_MARKET_DIR]
 
 
 def main():
@@ -180,6 +194,23 @@ def main():
         docker(*monitor_command(monitor, monitor_image['Id'])[1:])
         monitor_created = True
         sample()  # Includes imported image, all Acceptance files and monitor, against ORIGINAL free.
+        if market_mode:
+            # No mounts: confirm the actual immutable imported image has both
+            # directories, without trying to create any new rootfs mountpoint.
+            probe = docker('create', '--name', 'tr443-mountcheck-' + uuid.uuid4().hex[:10],
+                           '--pull=never', '--network=none', '--read-only', '--user=1000:1000',
+                           '--cap-drop=ALL', '--security-opt=no-new-privileges', '--cpus=0.1',
+                           '--memory=32m', '--memory-swap=32m', '--pids-limit=16', '--entrypoint=python',
+                           IMAGE, '-c', "import json; from pathlib import Path; print(json.dumps({p: Path(p).is_dir() and not Path(p).is_symlink() for p in ('/data-io','/shared-cache')}))")
+            mountpoints = json.loads(docker('start', '--attach', probe))
+            inspected, = json.loads(docker('inspect', probe))
+            if inspected['State'].get('ExitCode') != 0 or inspected['State'].get('OOMKilled'):
+                raise RuntimeError('mountpoint preflight failed')
+            validate_mountpoints(mountpoints)
+            report['mountpoint_preflight'] = mountpoints
+            docker('rm', probe)
+            probe = None
+            sample()
         command = probe_command(IMAGE, root / 'source/tests', receipt_path)
         if market_mode:
             command = market_audit_command(command, market, audit_script)
