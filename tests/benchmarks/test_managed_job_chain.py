@@ -1,0 +1,119 @@
+"""Focused offline contracts: not a substitute for the real Linux whole-chain run."""
+import copy
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import pytest
+from tests.benchmarks import managed_job_containers as c
+from tests.benchmarks import run_leomax_managed_job as runner
+from tests.benchmarks.managed_job_probe import environment
+
+
+def test_simultaneous_resources_fit_original_total_and_share_only_loopback():
+    roles=('keycloak','rabbit','couch','runtime','monitor')
+    assert sum(c.ROLES[r][0] for r in roles)==5664<=5808
+    assert sum(c.ROLES[r][1] for r in roles)==2_000_000_000
+    commands=[c.keycloak_command('kc',Path('packet')),c.rabbit_command('rm','anchor',999,999),
+        c.couch_command('db','anchor',Path('packet'),Path('state'),5984,5984),
+        c.runtime_command('run','anchor',Path('packet'),Path('state'))]
+    assert '--network=none' in commands[0]
+    for command in commands:
+        assert command[0]=='create' and '--pull=never' in command and '--read-only' in command
+        assert '--cap-drop=ALL' in command
+        assert not any(x.startswith(('--publish','--privileged','--network=host')) for x in command)
+    assert all('--network=container:anchor' in command for command in commands[1:])
+    couch=commands[2]
+    assert 'nofile=65536:65536' in couch
+    assert 'dst=/opt/couchdb/data' in ' '.join(couch)
+    assert 'COUCHDB_ARGS_FILE' in couch[-1] and 'exec /opt/couchdb/bin/couchdb' in couch[-1]
+    assert '-setcookie' in couch[-1] and 'cat /opt/couchdb/data/erlang-cookie' in couch[-1]
+    subprocess.run(['/bin/sh','-n','-c',couch[-1]],check=True)
+
+
+def inspected(role):
+    memory,cpu,pids=c.ROLES[role]
+    return {'Image':'image','Config':{'User':'5984:5984'},'Mounts':[],
+        'HostConfig':{'Memory':memory*1024**2,'MemorySwap':memory*1024**2,'NanoCpus':cpu,
+            'PidsLimit':pids,'ReadonlyRootfs':True,'Privileged':False,'NetworkMode':'container:anchor',
+            'PortBindings':{},'CapDrop':['ALL'],'SecurityOpt':['no-new-privileges'],
+            'Ulimits':[{'Name':'nofile','Hard':65536,'Soft':65536}]}}
+
+
+def test_effective_inspection_fails_before_start_on_different_resources():
+    original=inspected('couch')
+    c.validate(original,'couch',anchor_id='anchor',expected_image='image',expected_user='5984:5984')
+    for key,value in [('MemorySwap',-1),('ReadonlyRootfs',False),('NetworkMode','bridge'),('PortBindings',{'5984/tcp':[]}),('Ulimits',[])]:
+        changed=copy.deepcopy(original);changed['HostConfig'][key]=value
+        with pytest.raises(ValueError): c.validate(changed,'couch',anchor_id='anchor',expected_image='image')
+
+
+def test_original_peak_and_reserve_admission_never_reset():
+    assert runner.admit(runner.ORIGINAL_FREE,runner.ORIGINAL_LOCAL,runner.HISTORICAL_PEAK,runner.PROSPECTIVE)==runner.ORIGINAL_LOCAL
+    with pytest.raises(ValueError): runner.admit(runner.ORIGINAL_FREE,runner.ORIGINAL_LOCAL,0)
+    with pytest.raises(ValueError): runner.admit(runner.ORIGINAL_FREE,runner.CAP-runner.RESERVE,runner.HISTORICAL_PEAK,1)
+    with pytest.raises(ValueError): runner.admit(runner.RESERVE-1,runner.ORIGINAL_LOCAL,runner.HISTORICAL_PEAK)
+
+
+def test_runtime_uses_real_internal_identity_and_independent_storage_roots():
+    env=environment('a'*40)
+    assert env['FACTORTESTER_PUBLIC_SERVER']=='0'
+    assert env['TR_MANAGER_ENDPOINT']==''
+    assert env['TRADERESEARCH_COUCHDB_AUTHORITY']=='1'
+    assert env['GTHT_JOB_ARTIFACT_ROOT']=='/shared-cache/data/job-results'
+    assert env['DERIVED_ARTIFACT_AUTO_ENSURE']=='0'
+    assert env['FACTORTESTER_JOB_DB']=='/shared-cache/jobs.sqlite'
+    assert env['TRADERESEARCH_KEYCLOAK_ADMIN_CLIENT_ID']!=env['TR_USER_OIDC_CLIENT_ID']
+
+
+def test_packet_checksum_covers_nested_manifests_and_rejects_extra_file(tmp_path):
+    source=tmp_path/'source/product_docs';source.mkdir(parents=True)
+    (source/'manifest.json').write_text('{}')
+    manifest={'files':{'source/product_docs/manifest.json':hashlib.sha256(b'{}').hexdigest()},'production_registration':False}
+    (tmp_path/'manifest.json').write_text(json.dumps(manifest))
+    digest=runner.hash_file(tmp_path/'manifest.json')
+    runner.verify_packet(tmp_path,digest)
+    (tmp_path/'extra.py').write_text('unsealed')
+    with pytest.raises(ValueError,match='file set'): runner.verify_packet(tmp_path,digest)
+
+
+def test_complete_tree_accounting_does_not_ignore_symlinks(tmp_path):
+    (tmp_path/'a').write_bytes(b'123')
+    assert runner.tree_bytes(tmp_path)==3
+    (tmp_path/'bad').symlink_to(tmp_path/'a')
+    with pytest.raises(ValueError,match='symbolic'): runner.tree_bytes(tmp_path)
+
+
+def test_installed_synthetic_bundle_runs_existing_alpha_native_column_path(tmp_path,monkeypatch):
+    from tests.benchmarks.managed_job_source import install
+    from tests.benchmarks.verify_declared_research_job import factor_payload
+    from sources import registry
+    from server.jobs.factor_analysis.research_columns import run_columns
+    monkeypatch.setattr(registry,'BUNDLE_ROOT',tmp_path/'inventory')
+    monkeypatch.setattr(registry,'_INVENTORY',None)
+    monkeypatch.setattr(registry,'_MODULES',())
+    monkeypatch.syspath_prepend(str(tmp_path))
+    try:
+        selection=install(tmp_path,'isolated-owner')
+        payload=factor_payload(selection,tmp_path)
+        result=run_columns(payload,include_series=True)
+        assert result['finite_values']==5 and result['orders']==0
+        assert result['historical_availability_claimed'] is False
+        assert len(result['factor_series']['series'])==3
+    finally:
+        import sys
+        sys.modules.pop('managed_fixture_reader',None)
+
+
+def test_central_read_uses_real_serialized_report_identity_and_frozen_manifest():
+    from server.jobs.storage.couchdb_reports import JobTestReportDocument
+    from tests.benchmarks.managed_job_probe import verify_central_manifest
+    digest=hashlib.sha256(b'{}').hexdigest()
+    stored=JobTestReportDocument('report:job:1','job','owner',metadata={'owner_issuer':'urn:fixture'},
+        attachments={'values.json':digest+'.json'},keycloak_resource_id='fixture-resource').to_doc()
+    expected={'report_ref':'report:job:1','owner':'owner','artifacts':{'values.json':digest}}
+    listing={'attachments':[{'name':digest+'.json'}]}
+    verify_central_manifest({'document':stored},listing,expected,{'keycloak_issuer':'urn:fixture'})
+    stored['attachments']['values.json']='0'*64+'.json'
+    with pytest.raises(ValueError,match='manifest differs'):
+        verify_central_manifest({'document':stored},listing,expected,{'keycloak_issuer':'urn:fixture'})

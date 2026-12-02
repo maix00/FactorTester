@@ -1,0 +1,293 @@
+"""Real normal Manager/AMQP/Rust/CouchDB chain; synthetic source, no orders.
+
+Runs only inside the isolated Linux namespace. No authentication replacement,
+request-context injection, direct Job creation or direct task execution.
+"""
+from __future__ import annotations
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from urllib.parse import quote
+
+if __package__:
+    from . import managed_job_realm as realm
+else:
+    import managed_job_realm as realm
+
+STATE = Path('/shared-cache')
+SOURCE = Path('/data-io/source')
+BASE = 'http://127.0.0.1:7998'
+COUCH = 'http://127.0.0.1:5984'
+COUCH_USER = 'isolated-backend'
+COUCH_PASSWORD = 'isolated-couch-fixture-only'
+NATIVE_SHA = 'cb59c51a0d8a0da600b1b9148fee7351a26e3c98ec10948c596bbb5a2146cdd7'
+
+
+def write(name, value):
+    path = STATE/name
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps(value, indent=2))
+    temporary.replace(path)
+
+
+def environment(revision):
+    return {**realm.runtime_environment(),
+        'FACTORTESTER_IMMUTABLE_SOURCE':'1', 'GTHT_SOURCE_REVISION':revision,
+        'TR_SOURCE_BUNDLE_ROOT':str(STATE/'inventory'),
+        'TR_MANAGER_ENDPOINT':'', 'FACTORTESTER_JOB_DB':str(STATE/'jobs.sqlite'),
+        'GTHT_JOB_ARTIFACT_ROOT':str(STATE/'data/job-results'),
+        'FACTORTESTER_DEPLOYMENT_ID':'source-8000','GTHT_DEPLOYMENT_ID':'source-8000',
+        'FACTORTESTER_SERVICE_PORT':'8000','FACTORTESTER_JOB_QUEUE':'tr443.acceptance',
+        'FACTORTESTER_BROKER_URL':'amqp://guest:guest@127.0.0.1:5672//',
+        'FACTORTESTER_COUCHDB_URL':f'http://{COUCH_USER}:{COUCH_PASSWORD}@127.0.0.1:5984',
+        'FACTORTESTER_COUCHDB_USER':COUCH_USER,'FACTORTESTER_COUCHDB_PASSWORD':COUCH_PASSWORD,
+        'FACTORTESTER_COUCHDB_DB':'tr443_acceptance','TRADERESEARCH_COUCHDB_AUTHORITY':'1',
+        'FACTORTESTER_WORKER_MAX_MEMORY_KB':'1000000','FACTORTESTER_TARGET_HEARTBEAT_SECONDS':'5',
+        'FACTORTESTER_DISPATCH_INTERVAL':'0.5','FACTORTESTER_WAITRESS_THREADS':'2',
+        'DERIVED_ARTIFACT_AUTO_ENSURE':'0','FACTORTESTER_HOT_RELOAD':'0',
+        'FACTORTESTER_SERVICE_DEBUG':'0','WERKZEUG_USE_RELOADER':'0','BROWSER':'/bin/true',
+        'FLASK_SECRET_KEY':'isolated-fixture-session-key',
+        'HOME':str(STATE),'XDG_CACHE_HOME':str(STATE/'cache'),'MPLCONFIGDIR':str(STATE/'mpl'),
+        'TR_SHARED_DATA_CACHE_ROOT':str(STATE/'column-cache'),
+        'PYTHONPATH':f'{SOURCE}:/data-io:{STATE}:/opt/factortester/app',
+        'PYTHONDONTWRITEBYTECODE':'1','OPENBLAS_NUM_THREADS':'1','OMP_NUM_THREADS':'1','RAYON_NUM_THREADS':'1',
+        'NO_PROXY':'127.0.0.1,localhost','no_proxy':'127.0.0.1,localhost'}
+
+
+def request(url, *, token='', method='GET', payload=None, basic=False):
+    headers = {}
+    if token: headers['Authorization'] = 'Bearer '+token
+    if basic:
+        import base64
+        headers['Authorization'] = 'Basic '+base64.b64encode(f'{COUCH_USER}:{COUCH_PASSWORD}'.encode()).decode()
+    data = None
+    if payload is not None:
+        data = json.dumps(payload).encode(); headers['Content-Type'] = 'application/json'
+    with urllib.request.urlopen(urllib.request.Request(url, data=data, method=method, headers=headers), timeout=10) as response:
+        value = response.read(4*1024**2+1)
+        if len(value)>4*1024**2: raise ValueError('bounded HTTP response exceeded')
+        return response.status, value
+
+
+def wait_for(operation, *, timeout=180, children=()):
+    deadline = time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        for child in children:
+            if child.poll() is not None: raise RuntimeError('required application process exited before readiness')
+        try:
+            value = operation()
+            if value: return value
+        except urllib.error.HTTPError as exc:
+            if exc.code not in {404,502,503}: raise
+        except (urllib.error.URLError, ConnectionError, TimeoutError): pass
+        time.sleep(.5)
+    raise TimeoutError('bounded isolated application readiness deadline')
+
+
+def identity():
+    from server.identity.keycloak import ServiceOIDCClient
+    from server.identity.user_session import UserSessionVerifier
+    client = ServiceOIDCClient(realm.BASE, realm.REALM, realm.CLIENT, client_secret=realm.SECRET, timeout=5)
+    token = str(client.client_credentials().get('access_token') or '')
+    session = UserSessionVerifier(client, issuer=f'{realm.BASE}/realms/{realm.REALM}', audience=realm.AUDIENCE).session(
+        token, use_cache=False, fail_on_unavailable=True)
+    if not session or not session.get('keycloak_subject') or not session.get('username'):
+        raise ValueError('actual Keycloak verified identity missing')
+    return token,session
+
+
+def json_request(path, token, **kwargs):
+    status, data = request(BASE+path, token=token, **kwargs)
+    return status, json.loads(data)
+
+
+def stop(process):
+    if process.poll() is None:
+        process.terminate()
+        try: process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            process.kill();process.wait(timeout=5)
+
+
+def verify_central_manifest(document,listing,expected,session):
+    stored=document.get('document',{})
+    declared=stored.get('attachments',{})
+    if (stored.get('_id')!=expected['report_ref'] or stored.get('owner')!=expected['owner']
+            or not stored.get('keycloak_resource_id')
+            or stored.get('metadata',{}).get('owner_issuer')!=session['keycloak_issuer']
+            or {name:value.partition('.')[0] for name,value in declared.items()}!=expected['artifacts']
+            or {item['name'] for item in listing.get('attachments',[])}!=set(declared.values())):
+        raise ValueError('central immutable document/attachment manifest differs')
+
+
+def reader():
+    expected = json.loads((STATE/'producer-complete.json').read_text())
+    token,session = identity()  # fresh token/process, never copied from producer
+    if session['keycloak_subject'] != expected['subject']: raise ValueError('reader owner differs')
+    if Path(expected['former_output_root']).exists(): raise ValueError('local retained outputs still available')
+    path = '/api/reports/'+quote(expected['report_ref'],safe='')
+    _, document = json_request(path+'?port=8000&server_id=local',token)
+    _, listing = json_request(path+'/attachments?port=8000&server_id=local',token)
+    verify_central_manifest(document,listing,expected,session)
+    hashes={}
+    for name, digest in expected['artifacts'].items():
+        _, data = request(BASE+path+'/attachments/'+quote(name,safe='')+'?port=8000&server_id=local',token=token)
+        hashes[name]=hashlib.sha256(data).hexdigest()
+        if hashes[name]!=digest: raise ValueError('central attachment hash differs from frozen ledger')
+    if not hashes: raise ValueError('no selected central artifact read')
+    write('reader.json',dict(status='passed',pid=os.getpid(),authenticated_manager_read=True,
+        report_document_read=True,attachment_listing_read=True,immutable_manifest_verified=True,hashes=hashes,
+        local_outputs_absent=True,owner_subject_equal=True,couch_restarted=True))
+
+
+def main():
+    revision=json.loads(Path('/data-io/manifest.json').read_text())['source_revision']
+    os.environ.update(environment(revision))
+    if '--reader' in sys.argv:
+        reader();return
+    stages=[];processes=[];logs=[];state=None;http=None
+    report=dict(status='failed',stages=stages,orders=0,production_registered=False,
+        synthetic_only=True,human_login_tested=False,postgres_control_tested=False)
+    def stage(name):
+        stages.append(name)
+        write('managed-job-progress.json',report)
+    try:
+        import nautilus_trader._libnautilus as native
+        with Path(native.__file__).open('rb') as stream: native_sha=hashlib.file_digest(stream,'sha256').hexdigest()
+        if native_sha!=NATIVE_SHA: raise ValueError('admitted native extension checksum differs')
+        report['native_sha256']=native_sha
+        def discovery():
+            _,data=request(f'{realm.BASE}/realms/{realm.REALM}/.well-known/openid-configuration')
+            value=json.loads(data)
+            if value.get('issuer')!=f'{realm.BASE}/realms/{realm.REALM}': raise ValueError('issuer differs')
+            return True
+        wait_for(discovery)
+        token,session=identity()
+        owner=session['username']
+        stage('actual_keycloak_identity')
+        from kombu import Connection
+        def amqp_ready():
+            with Connection(os.environ['FACTORTESTER_BROKER_URL'], connect_timeout=3,
+                            transport_options={'read_timeout':3,'write_timeout':3}) as connection:
+                connection.connect();channel=connection.channel();channel.close()
+            return True
+        wait_for(amqp_ready)
+        stage('authenticated_amqp_listener')
+        wait_for(lambda: request(COUCH+'/', basic=True))
+        # Fresh owned database; no reuse/destructive repair of an unknown database.
+        status,_=request(COUCH+'/tr443_acceptance',method='PUT',basic=True)
+        if status!=201: raise ValueError('fresh central database was not created')
+        request(COUCH+'/tr443_acceptance/_security',method='PUT',basic=True,payload={
+            'admins':{'names':[COUCH_USER],'roles':[]},'members':{'names':[COUCH_USER],'roles':[]}})
+        stage('authenticated_private_couch_database')
+        from managed_job_source import install
+        from verify_declared_research_job import factor_payload
+        selection=install(STATE,owner);payload=factor_payload(selection,STATE)
+        from http.server import ThreadingHTTPServer
+        from server.manager.runtime import Handler,ManagerState
+        state=ManagerState(SOURCE,sys.executable,data_root=STATE/'data',state_root=STATE/'manager',
+            server_id=realm.MANAGER,fixed_port=8000,fixed_branch='isolated',fixed_source=SOURCE)
+        handler=type('IsolatedHandler',(Handler,),{'state':state})
+        http=ThreadingHTTPServer(('127.0.0.1',7998),handler)
+        threading.Thread(target=http.serve_forever,daemon=True).start()
+        state.start(SOURCE,8000)
+        def api_ready():
+            if not state.is_running(SOURCE): raise RuntimeError('normal backend process exited')
+            return json_request('/api/test-authoring/research-column-sources',token)
+        _,offers=wait_for(api_ready)
+        if not any(s['installation']['owner']==owner for s in offers['sources']):
+            raise ValueError('Manager source offers do not include actual owner')
+        stage('manager_internal_admission_and_source_offers')
+        # Backend readiness must authenticate a real gateway request, not Manager-only authoring.
+        wait_for(lambda: json_request('/api/jobs?port=8000&server_id=local',token))
+        for label,command in (
+            ('worker',[sys.executable,'-m','celery','-A','server.jobs.dispatch.worker_app','worker','--pool=prefork',
+                       '--concurrency=1','--prefetch-multiplier=1','--without-gossip','--without-mingle','--without-heartbeat',
+                       '-Q','tr443.acceptance.source-8000.8000','--loglevel=WARNING']),
+            ('planner',[sys.executable,'-m','server.jobs.dispatch.service'])):
+            log=(STATE/(label+'.log')).open('wb');logs.append(log)
+            processes.append(subprocess.Popen(command,cwd=SOURCE,env=os.environ.copy(),stdout=log,stderr=subprocess.STDOUT))
+        from server.jobs.repository.sqlite import JobRepository
+        repository=JobRepository()
+        wait_for(lambda: repository.worker_target_online('source-8000',8000),timeout=90,children=processes)
+        _,created=json_request('/api/test-authoring/workspaces',token,method='POST',payload={
+            'title':'isolated synthetic numeric research','factors':payload['factors']})
+        workspace=created['workspace']
+        from server.services.research_configurations import SCHEMA_VERSION
+        configuration={'schema_version':SCHEMA_VERSION,'shared':{'factors':payload['factors']},
+            'analyses':{'factor_evaluation':{'execution':{'settings':{'input_kind':'research_columns','factor_ref':payload['factor_ref']}}}},'ui':{}}
+        _,updated=json_request('/api/test-authoring/workspaces/'+workspace['workspace_id']+'/configuration',token,
+            method='PUT',payload={'expected_revision':workspace['configuration']['revision'],'payload':configuration})
+        status,submitted=json_request('/api/runs?port=8000&server_id=local',token,method='POST',payload={
+            'workspace_id':workspace['workspace_id'],'configuration_revision':updated['configuration']['revision'],
+            'analyses':['factor_evaluation'],'output_requests':['factor_series_values']})
+        if status!=202: raise ValueError('normal Manager Run submission did not return 202')
+        job_id=submitted['jobs'][0]['job_id'];report['job_id']=job_id
+        stage('normal_manager_run_submission')
+        def completed():
+            _,job=json_request('/api/jobs/'+job_id+'?port=8000&server_id=local',token)
+            status=job.get('status')
+            if status in {'failed','canceled'}: raise RuntimeError('normal queued Job failed; inspect owned worker/Job evidence')
+            return job if status=='succeeded' else None
+        job=wait_for(completed,timeout=180,children=processes)
+        record=repository.require(job_id,owner=owner)
+        if record.owner_subject!=session['keycloak_subject'] or record.owner_issuer!=session['keycloak_issuer']:
+            raise ValueError('durable Job owner differs from verified submitting identity')
+        if record.result_summary.get('finite_values')!=5 or record.result_summary.get('orders')!=0 or not record.report_ref:
+            raise ValueError('native Job result or centrally published report reference differs')
+        stage('amqp_rust_job_and_central_publication')
+        for process in reversed(processes): stop(process)
+        if any(p.poll() is None for p in processes): raise ValueError('worker/planner not stopped')
+        artifacts={};roots=set()
+        from server.jobs.artifacts import artifact_root
+        root=artifact_root()
+        for row in repository.list_artifacts(job_id=job_id,owner=owner):
+            if row.get('artifact_role','output')!='output' or row.get('state')!='active': continue
+            path=root/row['relative_path'];artifacts[path.name]=row['content_hash'];roots.add(path.parent)
+        if len(roots)!=1 or not artifacts: raise ValueError('unexpected bounded output layout')
+        former=roots.pop()
+        evidence=STATE/'retained-output-evidence'
+        former.rename(evidence)
+        write('producer-complete.json',dict(pid=os.getpid(),worker_pid=processes[0].pid,job_id=job_id,
+            report_ref=record.report_ref,subject=session['keycloak_subject'],owner=owner,artifacts=artifacts,former_output_root=str(former),
+            orders=0,finite_values=5))
+        wait_for(lambda:(STATE/'couch-restarted.json').is_file(),timeout=90)
+        wait_for(lambda:request(COUCH+'/',basic=True),timeout=90)
+        reader_log=(STATE/'reader.log').open('wb');logs.append(reader_log)
+        reader_process=subprocess.Popen([sys.executable,'/data-io/managed_job_probe.py','--reader'],
+            cwd=SOURCE,env=os.environ.copy(),stdout=reader_log,stderr=subprocess.STDOUT)
+        processes.append(reader_process)
+        code=reader_process.wait(timeout=90)
+        if code: raise RuntimeError('independent authenticated central read failed; inspect owned reader log')
+        readback=json.loads((STATE/'reader.json').read_text())
+        if readback['pid'] in {os.getpid(),processes[0].pid}: raise ValueError('independent reader PID differs contract')
+        stage('independent_owner_read_after_couch_restart_without_local_outputs')
+        report.update(status='passed',actual_manager_http_runs=True,actual_amqp=True,actual_rust=True,
+            actual_keycloak=True,actual_couchdb=True,worker_stopped_before_read=True,reader=readback,
+            finite_values=5,report_ref=record.report_ref,controller_pid=os.getpid(),worker_pid=processes[0].pid)
+    except Exception as exc:
+        report['error_type']=type(exc).__name__
+        # Credentials/tokens/provider response bodies never enter the public receipt.
+        raise
+    finally:
+        for process in reversed(processes): stop(process)
+        if state is not None: state.stop(SOURCE,force=True)
+        if http is not None: http.shutdown();http.server_close()
+        for log in logs: log.close()
+        report['memory_peak_bytes']=int(Path('/sys/fs/cgroup/memory.peak').read_text())
+        report['memory_max_bytes']=int(Path('/sys/fs/cgroup/memory.max').read_text())
+        report['memory_swap_max_bytes']=int(Path('/sys/fs/cgroup/memory.swap.max').read_text())
+        report['memory_swap_current_bytes']=int(Path('/sys/fs/cgroup/memory.swap.current').read_text())
+        report['memory_events']={key:int(value) for key,value in (line.split() for line in Path('/sys/fs/cgroup/memory.events').read_text().splitlines())}
+        write('managed-job.json',report)
+
+
+if __name__=='__main__':
+    main()
