@@ -77,11 +77,15 @@ python -m tests.benchmarks.package_leomax_managed_job --output /absolute/fresh/p
 
 Transfer only the resulting `.tar.gz`, independently verify its printed SHA256,
 and extract into a fresh directory under the existing Windows Acceptance root.
-Do not overwrite a sealed prior packet. The run requires the exact original
+Keep the archive outside that directory as a counted sibling. Start with
+`python -B` so sibling imports cannot create `__pycache__` before verification.
+Do not copy new runner patches into a sealed packet, ignore extra files or
+overwrite a prior packet. Move accidental archives/bytecode to another counted
+sibling directory and retain them. The run requires the exact original
 bundle and the two original raw admission receipts already present on LeoMax:
 
 ```powershell
-python .\run_leomax_managed_job.py `
+python -B .\run_leomax_managed_job.py `
   --bundle-root C:\Users\22805\Acceptance\tr443-phase1-43acf16a `
   --image-admission C:\Users\22805\Acceptance\tr443-queue-images-7349d30c\result.json `
   --couch-admission <actual-couch-image-admission-result.json> `
@@ -100,3 +104,28 @@ runner removes only its own containers, checks cleanup, and records each stage.
 Actual Linux execution is pending until a raw successful result is returned.
 This phase does not certify PostgreSQL control state, production Manager version,
 production data migration, complete T/TL trading replay or any live account.
+
+
+## Receipt-contract runner patch (2026-12-02)
+
+The actual immutable queue admission producer emits `status=images-verified`,
+`operation=queue-image-admission-only`; Couch emits `image-verified`,
+`couchdb-image-admission-only`. The original v2 host runner incorrectly expected
+queue status `passed`. The checksum-identical original raw receipts reproduce
+that pre-container error locally and are now regression fixtures. Do not edit
+those receipts or treat a dry-run admission as verified.
+
+Use the source-only runner patch in a fresh sibling directory, keeping the entire
+v2 source packet and its manifest unchanged. Its generated `RUN.md` supplies the
+exact new runner hash, old packet manifest hash and commands. The new
+`--packet-root` explicitly reuses v2; an independently supplied
+`--expected-runner-sha256` is mandatory for a sibling patch. The runner verifies
+all old packet files and original receipts before importing packet helpers.
+Bytecode is also disabled at entry, before any such import, even without `-B`.
+
+First execute the generated command with `--preflight-only`. It verifies source
+and real producer receipt contracts, preserves original baseline/peak, prints
+`inputs-verified`, and performs no Docker operation. Then run without that flag.
+The normal full run still inspects admitted images and all effective container
+limits, and applies the unchanged cumulative budget and isolation checks. No
+application source, native wheel or image needs to be resent or rebuilt.

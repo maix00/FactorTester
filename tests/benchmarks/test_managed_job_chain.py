@@ -152,3 +152,21 @@ def test_runner_entry_does_not_import_or_write_packet_modules_before_verificatio
     assert result.returncode==0,result.stderr
     assert '--packet-root' in result.stdout and '--preflight-only' in result.stdout
     assert list(tmp_path.iterdir())==[path]
+
+
+def test_patch_packet_contains_no_duplicate_application_payload(tmp_path):
+    import tarfile
+    from tests.benchmarks.package_leomax_managed_runner_patch import package,BASE_MANIFEST
+    root=Path(__file__).resolve().parents[2]
+    output=tmp_path/'patch'
+    result=package(root,output,require_clean=False)
+    manifest=json.loads((output/'manifest.json').read_text())
+    assert manifest['base_packet_manifest_sha256']==BASE_MANIFEST
+    assert manifest['application_payload_changed'] is False
+    assert set(manifest['files'])=={'run_leomax_managed_job.py','RUN.md'}
+    assert result['expanded_bytes']<64*1024
+    assert result['runner_sha256']==runner.hash_file(output/'run_leomax_managed_job.py')
+    with tarfile.open(result['archive'],'r:gz') as archive:
+        assert {p.name for p in archive.getmembers()}=={'run_leomax_managed_job.py','RUN.md','manifest.json'}
+        assert all(p.isfile() for p in archive.getmembers())
+    with pytest.raises(ValueError,match='fresh sibling'): package(root,output,require_clean=False)
