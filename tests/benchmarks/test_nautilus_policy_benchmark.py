@@ -11,6 +11,16 @@ import pytest
 from tests.benchmarks import bench_nautilus_real_t_tl_policy_matrix as benchmark
 
 
+def test_receipt_serialization_failure_preserves_previous_complete_evidence(tmp_path):
+    path = tmp_path / "receipt.json"
+    previous = {"factor_trace_order_fill_parity": True}
+    benchmark._write_receipt(path, previous)
+    with pytest.raises(ValueError):
+        benchmark._write_receipt(path, {"incomplete": float("nan")})
+    assert json.loads(path.read_text()) == previous
+    assert list(tmp_path.iterdir()) == [path]
+
+
 def test_real_policy_benchmark_uses_one_frozen_window_for_catalog_and_run_spec(tmp_path):
     start = "2025-01-01T00:00:00Z"
     end = "2025-02-01T00:00:00Z"

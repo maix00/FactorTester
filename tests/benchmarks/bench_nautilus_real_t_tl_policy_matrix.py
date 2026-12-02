@@ -503,6 +503,8 @@ def _latency_summary(samples: list[float]) -> dict[str, float | int]:
 
 
 def _runtime_info() -> dict[str, object]:
+    import nautilus_trader._libnautilus as native
+
     def package_version(name: str) -> str | None:
         try:
             return version(name)
@@ -516,7 +518,29 @@ def _runtime_info() -> dict[str, object]:
         "cpu_count": os.cpu_count(),
         "nautilus_trader": package_version("nautilus-trader"),
         "py_alpha_lib": package_version("py-alpha-lib"),
+        "native_extension_sha256": _sha256_file(Path(native.__file__)),
+        "repository_revision": subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
+        ).strip(),
+        "repository_dirty": bool(subprocess.check_output(
+            ["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, text=True,
+        ).strip()),
     }
+
+
+def _write_receipt(path: Path, output: dict) -> None:
+    """Publish a complete receipt after replay, parity checks and cleanup."""
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                         dir=path.parent, delete=False) as handle:
+            temporary = Path(handle.name)
+            json.dump(output, handle, sort_keys=True, indent=2, allow_nan=False)
+            handle.write("\n")
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def _stage_catalogs(root: Path, start_utc: str, end_utc: str):
@@ -590,6 +614,8 @@ def main() -> None:
     )
     parser.add_argument("--start-utc", default=START_UTC)
     parser.add_argument("--end-utc", default=END_UTC)
+    parser.add_argument("--receipt", type=Path,
+                        help="atomically save the verified summary outside the temporary replay directory")
     parser.add_argument("--query-memory-mib", type=int, default=256)
     parser.add_argument(
         "--full-report", action="store_true",
@@ -673,6 +699,20 @@ def main() -> None:
             parser.error("case offset is past the available policy matrix")
         calendar = build_run_spec_session_calendar(catalogs=catalogs)
         staged_bytes = _dir_bytes(root / "catalogs")
+        source_coverage = []
+        for refs, filename in (
+            (typed.refs, "factor_tester_catalog_receipt.json"),
+            (typed.signal_refs, "factor_tester_signal_catalog_receipt.json"),
+        ):
+            for ref in refs:
+                receipt = json.loads((Path(ref.catalog_dir) / filename).read_text(encoding="utf-8"))
+                source_coverage.append({
+                    key: receipt[key] for key in (
+                        "contract_uid", "signal_product_ref", "series_ref", "instrument_id",
+                        "source_sha256", "selected_sha256", "selected_clock_sha256",
+                        "selected_count", "first_available_ns", "last_available_ns", "trading_end_ns",
+                    ) if key in receipt
+                })
         staging_peak_rss_bytes = _peak_rss_bytes()
         if staged_bytes > MAX_ARTIFACT_BYTES:
             raise RuntimeError(f"staged replay catalogs exceed {MAX_ARTIFACT_BYTES} bytes")
@@ -944,6 +984,7 @@ def main() -> None:
             "acceptance_scope": "requested LocalCNFutures T/TL causal MIN1 window; real listed contracts; diagnostic account/fees/factor; native Rust strategy and Nautilus matching",
             "window_utc": [args.start_utc, args.end_utc],
             "runtime": _runtime_info(),
+            "source_coverage": source_coverage,
             "continuous_products": [
                 {"series_ref": ref.series_ref, "bars": json.loads(
                     (Path(ref.catalog_dir) / "factor_tester_signal_catalog_receipt.json")
@@ -999,6 +1040,8 @@ def main() -> None:
     output["data_io_process_peak_rss_bytes"] = (
         data_io_metrics["peak_rss_bytes"] if data_io_metrics is not None else None
     )
+    if args.receipt is not None:
+        _write_receipt(args.receipt, output)
     print(json.dumps(output, sort_keys=True))
 
 if __name__ == "__main__":
