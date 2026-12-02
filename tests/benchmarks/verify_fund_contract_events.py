@@ -65,11 +65,8 @@ def verify(handoff_path,provider_root,state):
     # declared reader modules from its immutable commit, never its dirty tree.
     export=state.with_name(state.name+'-provider')
     if state.exists() or export.exists():raise ValueError('fresh isolated state and pinned reader required')
-    for name in ('src/__init__.py','src/scrape/__init__.py','src/scrape/fund_data/__init__.py',
-        'src/scrape/fund_data/bundle/__init__.py','src/scrape/fund_data/bundle/adapter.py','src/scrape/fund_data/bundle/columns.py'):
-        target=export/name;target.parent.mkdir(parents=True,exist_ok=True)
-        target.write_bytes(subprocess.check_output(['git','show',handoff['source_code_commit']+':'+name],cwd=provider_root))
-    pin={p.relative_to(export).as_posix():sha(p)for p in export.rglob('*.py')}
+    from tests.benchmarks.fund_snapshot_fixture import export_reader
+    pin=export_reader(provider_root,handoff['source_code_commit'],export)
     configure(state,export)
     def offline(event,args):
         if event=='socket.connect':raise RuntimeError('local v13 fixture forbids network')
