@@ -89,3 +89,6 @@ retrospective source result retains category/benchmark/unknown-fee distinctions;
 it supplies no missing historical availability or mature out-of-sample labels.
 Rollback disables mandates, reverts the commits, and retains the additive table
 and immutable Job evidence; no source data migration is required.
+
+Mac service availability check and exact next-stage contract (blocked before
+execution): [AMQP/central readback plan](source-task-managed-mac-next.md).
