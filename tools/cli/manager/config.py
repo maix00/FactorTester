@@ -22,6 +22,11 @@ LEGACY_KEYCHAIN_SERVICE = "com.gtht.factortester.manager"
 _KEYCHAIN_ITEM_NOT_FOUND = 44
 
 
+def _isolated_credentials_configured() -> bool:
+    """Both overrides select a private endpoint file and native-session home."""
+    return bool(config_env(MANAGER_CONFIG_ENV) and config_env("TRADERESEARCH_HOME"))
+
+
 @dataclass(frozen=True, slots=True)
 class ManagerConfig:
     base_url: str
@@ -82,7 +87,7 @@ class ManagerCredentialStore:
         native = load_token(self.config.base_url)
         if native:
             return native
-        if platform.system() == "Darwin":
+        if platform.system() == "Darwin" and not _isolated_credentials_configured():
             result = subprocess.run(
                 [
                     "security", "find-generic-password", "-w",
@@ -108,7 +113,7 @@ class ManagerCredentialStore:
         value = str(token or "").strip()
         if not value:
             raise ValueError("Manager session token is empty")
-        if platform.system() == "Darwin":
+        if platform.system() == "Darwin" and not _isolated_credentials_configured():
             subprocess.run(
                 [
                     "security", "add-generic-password", "-U",
@@ -129,7 +134,7 @@ class ManagerCredentialStore:
         path.chmod(0o600)
 
     def clear(self) -> None:
-        if platform.system() == "Darwin":
+        if platform.system() == "Darwin" and not _isolated_credentials_configured():
             for service in (KEYCHAIN_SERVICE, LEGACY_KEYCHAIN_SERVICE):
                 subprocess.run(
                     ["security", "delete-generic-password", "-s", service, "-a", self.account],

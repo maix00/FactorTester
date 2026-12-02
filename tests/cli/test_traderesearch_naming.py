@@ -225,6 +225,28 @@ def test_manager_keychain_write_deletes_legacy_only_after_success(monkeypatch):
     assert [call[call.index('-s') + 1] for call in calls] == [manager.KEYCHAIN_SERVICE, manager.LEGACY_KEYCHAIN_SERVICE]
 
 
+@pytest.mark.parametrize('prefix', ['TRADERESEARCH_', 'FACTORTESTER_'])
+def test_isolated_manager_store_never_reads_writes_or_clears_shared_keychain(monkeypatch, tmp_path, prefix):
+    from tools.cli.manager import config as manager
+    from tools.cli import native_session
+
+    monkeypatch.setenv(prefix+'HOME', str(tmp_path/'home'))
+    monkeypatch.setenv(prefix+'MANAGER_CONFIG', str(tmp_path/'manager.json'))
+    monkeypatch.setattr(manager.platform, 'system', lambda: 'Darwin')
+    monkeypatch.setattr(native_session, 'load_token', lambda endpoint: '')
+    def unexpected_keychain(*args, **kwargs):
+        raise AssertionError('isolated credentials touched the shared macOS Keychain')
+    monkeypatch.setattr(manager.subprocess, 'run', unexpected_keychain)
+    store = manager.ManagerCredentialStore(manager.ManagerConfig('https://manager.example:7998'))
+    assert store.read() == ''
+    store.write('isolated-fixture')
+    assert store.read() == 'isolated-fixture'
+    assert store._fallback_path().is_relative_to(tmp_path)
+    assert store._fallback_path().stat().st_mode & 0o777 == 0o600
+    store.clear()
+    assert store.read() == '' and not store._fallback_path().exists()
+
+
 def test_release_builder_bundles_strategy_contract_with_canonical_cli(monkeypatch, tmp_path):
     from scripts.release import assets
 
