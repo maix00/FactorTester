@@ -14,6 +14,7 @@ import tempfile
 START = 1704159060000000000  # 2024-01-02 09:31 Asia/Shanghai
 END = START + 29 * 60_000_000_000
 SUPPLEMENT_SHA = '0bf021a919f148a91986cfd18088daabcccd1e31b8571aed697dbc36c72495e0'
+EXPECTED_MARKET_SHA = '8fd6da431652d30364796169ff6ad4708702f7a48cabe3e1774f4892199b3410'
 CATALOG_SHA = '419d6cb51d0950c4a4de58ceae4360c2eead8a8b1b86162c00a219df2ddf5aba'
 
 
@@ -50,7 +51,7 @@ def check_causal_prefix(path):
     return result
 
 
-def run(root: Path, output: Path, catalog_module):
+def run(root: Path, output: Path, catalog_module, *, expected_sources: dict | None = None):
     from alpha.factor import ColumnRef
     from nautilus_trader import _libnautilus as native
     from nautilus_trader.backtest import BacktestEngine
@@ -72,6 +73,16 @@ def run(root: Path, output: Path, catalog_module):
         if not (root/p).resolve(strict=True).is_relative_to(root.resolve()):
             raise ValueError('selected market path escapes reviewed root')
     snapshots = {p:file_snapshot(root/p) for p in paths}
+    if expected_sources is not None:
+        if set(expected_sources) != set(paths): raise ValueError('reviewed source set changed')
+        for path,expected in expected_sources.items():
+            with (root/path).open('rb') as stream:
+                stream.seek(-8,2); size=int.from_bytes(stream.read(4),'little')
+                if not 0<size<=8*1024**2:raise ValueError('invalid reviewed footer size')
+                stream.seek(-8-size,2); footer=hashlib.sha256(stream.read(size)).hexdigest()
+            if (snapshots[path]['bytes']!=expected['bytes'] or footer!=expected['footer_sha256']
+                    or (expected['file_sha256'] and snapshots[path]['sha256']!=expected['file_sha256'])):
+                raise ValueError('source drift since actual LeoMax market audit')
     causal = check_causal_prefix(root/paths[0])
     bundle, = (b for b in installed_bundles() if b.bundle_id=='Local')
     fingerprint = bundle_content_fingerprint(bundle)
@@ -127,15 +138,15 @@ def run(root: Path, output: Path, catalog_module):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--root',type=Path,required=True);parser.add_argument('--receipt',type=Path,required=True);args=parser.parse_args()
     folder=Path(__file__).resolve().parent
-    for name,expected in [('nautilus_catalog.py',CATALOG_SHA),('public-metadata.json',SUPPLEMENT_SHA)]:
+    for name,expected in [('nautilus_catalog.py',CATALOG_SHA),('public-metadata.json',SUPPLEMENT_SHA),('expected-market.json',EXPECTED_MARKET_SHA)]:
         if file_snapshot(folder/name)['sha256']!=expected:raise ValueError('reviewed auxiliary payload checksum mismatch')
     os.environ['GTHT_SOURCE_DATA_DIR_LOCALCNFUTURES']=str(args.root/'sources/LocalCNFutures')
     os.environ['GTHT_ARTIFACT_DIR_LOCALCNFUTURES']=str(args.root/'derived_artifacts/LocalCNFutures')
     from tests.benchmarks.verify_execution_io import verify_runtime,cgroup_snapshot,verify_cgroup
     runtime=verify_runtime(json.loads(args.receipt.read_text()));before=cgroup_snapshot();verify_cgroup(before,before)
     name='sources.LocalCNFutures.nautilus_catalog';spec=importlib.util.spec_from_file_location(name,folder/'nautilus_catalog.py');module=importlib.util.module_from_spec(spec);sys.modules[name]=module;spec.loader.exec_module(module)
-    with tempfile.TemporaryDirectory(prefix='tr-real-factor-',dir='/tmp') as temp:result=run(args.root,Path(temp),module)
-    print(json.dumps({'runtime':runtime,'factor_probe':result,'payload':{'source_catalog_sha256':CATALOG_SHA,'public_metadata_sha256':SUPPLEMENT_SHA,'metadata_used_for_orders':False},'cgroup':verify_cgroup(before,cgroup_snapshot())},indent=2))
+    with tempfile.TemporaryDirectory(prefix='tr-real-factor-',dir='/tmp') as temp:result=run(args.root,Path(temp),module,expected_sources=json.loads((folder/'expected-market.json').read_text()))
+    print(json.dumps({'runtime':runtime,'factor_probe':result,'payload':{'source_catalog_sha256':CATALOG_SHA,'public_metadata_sha256':SUPPLEMENT_SHA,'expected_market_sha256':EXPECTED_MARKET_SHA,'metadata_used_for_orders':False},'cgroup':verify_cgroup(before,cgroup_snapshot())},indent=2))
 
 
 if __name__=='__main__':main()
