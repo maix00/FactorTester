@@ -39,7 +39,12 @@ The new wrapper preserves the original fixed df baseline and all Acceptance
 file charges, requires the actual successful phase-1 receipt hash, and verifies
 the immutable runtime/native identity. It reuses the original 1 GiB/2 CPU,
 no-network/no-swap probe configuration with two additional readonly mounts:
-the inspected existing Windows data root and the audit script. No service,
+the inspected existing Windows data root at `/shared-cache` and the audit
+script directory at `/data-io`. Both targets are explicitly created in the
+sealed Dockerfile; a separate no-mount 32 MiB/no-network readonly preflight
+checks the actual imported image first. The script executes explicitly via
+`runpy.run_path` without adding a nested mount under the sealed tests bind.
+Rootfs remains readonly and no image is modified. No service,
 worker, database migration, directory rename or market copy occurs.
 
 ```powershell
@@ -47,7 +52,7 @@ $base = 'C:\Users\22805\Acceptance'
 # Set this to the newly extracted audit microbundle directory.
 $patch = Join-Path $base 'tr443-market-audit'
 $expected = @{
-  'resume_leomax_phase1.py' = 'bbe93bc9ee5014c95791f46e39084c02dfa62ce7afb31399d1170348580fb482'
+  'resume_leomax_phase1.py' = 'f37ddb9c81e80e2935a8fcda53c2369e97cf691f71ae9277c6547fb104812cf7'
   'audit_leomax_market_snapshot.py' = '52d0418eba187053f766268818edb20a5f307d2658df2e807aae6512ec0d7e13'
 }
 foreach ($name in $expected.Keys) {

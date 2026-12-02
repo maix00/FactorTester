@@ -1,0 +1,13 @@
+{
+  "revision": "c0474b5c00e3ce881926442af3ad4a1308e917f8",
+  "archive": ".artifacts/acceptance/443-leomax-market-mount-fix-2026-12-02.tar",
+  "archive_bytes": 30720,
+  "archive_sha256": "8186fe852a5f485e7bf343c8f95f42dac1749730fa5f4799333ebb0277b25f34",
+  "script_sha256": "f37ddb9c81e80e2935a8fcda53c2369e97cf691f71ae9277c6547fb104812cf7",
+  "audit_script_unchanged": true,
+  "normal_affected_hook_passed": 33,
+  "targeted_resume_and_market_tests_passed": 14,
+  "actual_windows_retry": "pending operator execution",
+  "runtime_preflight": "actual image directories must exist; no binds on preflight",
+  "original_failure": "nested new file target inside readonly sealed tests bind failed before any data read"
+}
