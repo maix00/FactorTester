@@ -94,9 +94,9 @@ def fetch_registry_proof(expected):
                 raise ValueError('registry metadata exceeds its byte bound')
             return raw
 
-    if expected['role'] == 'rabbitmq':
-        repository = 'library/rabbitmq'
-        token = json.loads(read('https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/rabbitmq:pull'))['token']
+    if expected['role'] in {'rabbitmq', 'couchdb'}:
+        repository = 'library/'+expected['role']
+        token = json.loads(read('https://auth.docker.io/token?service=registry.docker.io&scope=repository:'+repository+':pull'))['token']
         base = 'https://registry-1.docker.io/v2/'+repository+'/'
         headers = {'Authorization': 'Bearer '+token}
     elif expected['role'] == 'keycloak':
@@ -113,7 +113,7 @@ def validate_image(value, expected, proof):
     manifest = expected['reference'].split('@', 1)[1]
     reference = expected['reference']
     aliases = {reference}
-    if expected['role'] == 'rabbitmq':
+    if expected['role'] in {'rabbitmq', 'couchdb'}:
         aliases |= {'docker.io/library/'+reference, 'registry-1.docker.io/library/'+reference}
     if (proof['manifest_digest'] != manifest or proof['config_digest'] != expected['config'] or
             not aliases.intersection(value.get('RepoDigests') or []) or

@@ -687,6 +687,9 @@ EXACT_PATH_TESTS = {
     "tests/benchmarks/leomax_keycloak_probe.py": ("tests/benchmarks/test_leomax_keycloak.py",),
     "tests/benchmarks/package_leomax_keycloak.py": ("tests/benchmarks/test_leomax_keycloak.py",),
     "tests/benchmarks/test_leomax_keycloak.py": ("tests/benchmarks/test_leomax_keycloak.py",),
+    "tests/benchmarks/admit_leomax_couchdb.py": ("tests/benchmarks/test_leomax_couchdb.py",),
+    "tests/benchmarks/package_leomax_couchdb.py": ("tests/benchmarks/test_leomax_couchdb.py",),
+    "tests/benchmarks/test_leomax_couchdb.py": ("tests/benchmarks/test_leomax_couchdb.py",),
     "server/services/factor_inputs/resolver.py": ("tests/benchmarks/test_leomax_queue_job.py", "tests/server/test_run_spec_factor_resolution.py", "tests/server/test_research_column_jobs.py"),
     "server/jobs/dispatch/dispatcher.py": ("tests/server/test_job_dispatch_runner.py", "tests/server/test_job_dispatch_outbox.py", "tests/server/test_job_dispatch_planning.py"),
     "sources/research.py": ("tests/server/test_research_column_jobs.py",),
@@ -1860,7 +1863,7 @@ for _receipt_path in ("tests/benchmarks/verify_leomax_factor_receipt.py", "tests
     EXACT_PATH_TESTS[_receipt_path] = ("tests/benchmarks/test_leomax_factor_receipt.py",)
 
 for _queue_images_path in ("tests/benchmarks/admit_leomax_queue_images.py", "tests/benchmarks/test_leomax_queue_images.py"):
-    EXACT_PATH_TESTS[_queue_images_path] = ("tests/benchmarks/test_leomax_queue_images.py",)
+    EXACT_PATH_TESTS[_queue_images_path] = ("tests/benchmarks/test_leomax_queue_images.py", "tests/benchmarks/test_leomax_couchdb.py")
 
 if __name__ == "__main__":
     raise SystemExit(main())
