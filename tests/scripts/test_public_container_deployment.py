@@ -736,3 +736,28 @@ def test_immutable_public_service_cannot_follow_retired_host_source():
     assert '--fixed-source /opt/factortester/app' in entrypoint
     assert '$FACTORTESTER_FIXED_SOURCE' not in entrypoint
     assert 'FACTORTESTER_FIXED_SOURCE' not in _compose()['services']['factortester-public']['environment']
+
+
+def test_public_dynamic_pools_cannot_allocate_security_bound_static_addresses() -> None:
+    import ipaddress
+
+    document = yaml.safe_load((DEPLOYMENT / 'compose.couchdb.yaml').read_text())
+    couch = document['services']['couchdb']
+    assert couch['networks'] == ['private']  # DNS, no new fixed CouchDB address.
+    for name, network in _compose()['networks'].items():
+        config = network['ipam']['config'][0]
+        subnet = ipaddress.ip_network(config['subnet'])
+        dynamic = ipaddress.ip_network(config['ip_range'])
+        assert dynamic.subnet_of(subnet)
+        usable = set(subnet.hosts()) & set(dynamic)
+        assert len(usable) >= 3
+        for service in _compose()['services'].values():
+            if isinstance(service.get('networks'), dict) and name in service['networks']:
+                address = ipaddress.ip_address(service['networks'][name]['ipv4_address'])
+                assert address in subnet and address not in dynamic
+    assert document['networks']['private'] == {
+        'external': True, 'name': 'factortester-public_private'}
+    assert couch['container_name'] == 'factortester-couchdb'
+    assert not couch.get('ports')
+    assert couch['pull_policy'] == 'never'
+    assert all(volume['bind']['create_host_path'] is False for volume in couch['volumes'])

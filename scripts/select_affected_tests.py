@@ -888,5 +888,8 @@ EXACT_PATH_TESTS["vendor/py-alpha-lib"] = (*ALPHA_RUNTIME_TESTS, *FACTOR_WARMUP_
 
 EXACT_PATH_TESTS["tests/benchmarks/verify_paper_factor_values.py"] = ("tests/server/test_factor_session_rolling.py", "tests/factors/test_complex_match_rust.py", "tests/factors/test_alpha_intermediate_queries.py", "vendor/py-alpha-lib/py-binding/python/tests/test_factor_warmup.py")
 
+for _ipam_path in ("deploy/docker/factortester-public/compose.yaml", "deploy/docker/factortester-public/compose.couchdb.yaml", "tests/scripts/test_public_container_deployment.py"):
+    EXACT_PATH_TESTS[_ipam_path] = ("tests/scripts/test_public_container_deployment.py",)
+
 if __name__ == "__main__":
     raise SystemExit(main())
