@@ -280,6 +280,10 @@ class JobProxyRoutesMixin:
             and (
                 parsed.path == "/api/data-capabilities"
                 or re.fullmatch(
+                    r"/api/(?:job-test-reports|reports)/[A-Za-z0-9._:-]{1,256}(?:/attachments(?:/[A-Za-z0-9._-]{1,255})?)?",
+                    unquote(parsed.path),
+                ) is not None
+                or re.fullmatch(
                     r"/api/data-availability/profiles/[^/]{1,1024}",
                     parsed.path,
                 ) is not None

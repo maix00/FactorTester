@@ -81,6 +81,7 @@ class TestAuthoringService:
                     "/api/test-authoring/configuration-schema",
                     "/api/test-authoring/execution-targets",
                     "/api/test-authoring/data-column-options",
+                    "/api/test-authoring/research-column-sources",
                 }
                 or cls._WORKSPACE_RE.fullmatch(path)
                 or cls._CONFIG_RE.fullmatch(path)
@@ -150,6 +151,9 @@ class TestAuthoringService:
         owner: str,
         query: dict[str, list[str]] | None = None,
     ) -> TestAuthoringResponse:
+        if path == "/api/test-authoring/research-column-sources":
+            from sources.research import offers
+            return TestAuthoringResponse({"success": True, "sources": offers(owner)})
         if path == "/api/test-authoring/execution-targets":
             from server.modules.nautilus_workbench.execution_nodes import visible_targets
             return TestAuthoringResponse({"success": True, "targets": visible_targets(owner)})

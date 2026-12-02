@@ -62,7 +62,7 @@ def test_authenticated_authoring_dispatch_exposes_schema_without_workspace_reads
     assert {item["name"] for item in value["outputs"] if "backtest" in item["analyses"]} == {
         "backtest_report", "backtest_orders", "backtest_fills", "backtest_order_events", "backtest_positions",
         "backtest_market_bars", "backtest_resting_prices",
-        "backtest_account", "backtest_turnover", "backtest_factor_series",
+        "backtest_account", "backtest_turnover", "backtest_factor_series", "backtest_portfolio_equity",
     }
 
 

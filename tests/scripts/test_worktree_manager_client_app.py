@@ -2708,6 +2708,9 @@ def test_job_port_metadata_includes_automatic_selection(tmp_path, monkeypatch) -
     "method,path,payload,expected_path",
     [
         ("GET", "/api/data-capabilities", None, "/api/data-capabilities?keep=yes"),
+        ("GET", "/api/reports/report%3Ajob%3A1", None, "/api/reports/report%3Ajob%3A1?keep=yes"),
+        ("GET", "/api/reports/report:job:1/attachments", None, "/api/reports/report:job:1/attachments?keep=yes"),
+        ("GET", "/api/job-test-reports/report:job:1/attachments/values.json", None, "/api/job-test-reports/report:job:1/attachments/values.json?keep=yes"),
         (
             "GET",
             "/api/data-availability/profiles/availability%3Av1%3Asample",
@@ -2904,3 +2907,14 @@ def test_retired_strategy_urls_select_react_views(tmp_path):
                 assert parse_qs(target.query) == expected
             else:
                 raise AssertionError('retired strategy page rendered a legacy shell')
+
+
+def test_manager_research_source_offers_are_owner_scoped_without_service(monkeypatch):
+    calls = []
+    monkeypatch.setattr('sources.research.offers', lambda owner: calls.append(owner) or [{'member_id': 'numeric'}])
+    service = TestAuthoringService()
+    path = '/api/test-authoring/research-column-sources'
+    assert service.handles(path, 'GET')
+    response = service.get(path, owner='verified-owner')
+    assert response.payload == {'success': True, 'sources': [{'member_id': 'numeric'}]}
+    assert calls == ['verified-owner']
