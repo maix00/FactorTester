@@ -119,3 +119,28 @@ validation, strict zero-order mode, image/auxiliary hashes, readonly mounts and
 the original resource/disk budgets remain unchanged. No actual legacy file rows
 have been claimed verified until the next Linux receipt. Normal hooks passed
 115 tests; focused adapter/factor/resume tests passed 21.
+
+## Readonly-root cache admission
+
+The next actual Linux attempt passed identity normalization but reached the
+host input cache's default `/.cache`, which cannot be created on the readonly
+root. In this fixture `/shared-cache` is the **readonly original data mount**;
+it must not be made writable or treated as cache storage. Direct physical
+Parquet reading alone would not resolve canonical replay's batch-admission
+cache initialization, so the fix configures the existing shared-cache facility.
+
+Apply the cache-root microbundle to the external factor directory, including
+its complete updated manifest, then repeat the original command. No image,
+source data, old evidence or production configuration changes. No HOME override.
+The existing 64 MiB `/tmp` tmpfs contains a fresh private cache directory, capped
+at 8 MiB Arrow bytes, 1 MiB per entry, one consumer and an explicit isolated
+server/authority/owner/device scope. The actual cache policy/root/key is checked,
+a write/delete probe tests permission, and all scratch is removed on exit.
+
+Before any market read, the host inspects readonly rootfs and exact 64 MiB
+scratch config; Linux mountinfo must independently confirm root/source readonly
+and `/tmp` writable tmpfs. The receipt retains actual cache location/scope,
+limits, used bytes, cleanup result and mount evidence. The original 1 GiB cgroup
+includes tmpfs pages; original CPU/no-swap/network/disk baseline limits remain.
+Local tests cover rejected mounts/changed scratch size and real Mac replay
+under the bounded cache; actual Linux readonly-root proof remains pending retry.

@@ -1,0 +1,22 @@
+{
+  "revision": "cdce34da8b32187b8b169f6feb2f32c1b5ce0959",
+  "archive": ".artifacts/acceptance/443-leomax-cache-root-fix-2026-12-02.tar",
+  "bytes": 51200,
+  "sha256": "3d0e2bf59eea2472a0ca98ada7d9544ea43ccd55c600b36f4a5aebbe6cbfe8b3",
+  "changed_files_sha256": {
+    "resume_leomax_phase1.py": "605b8a414e0bc52957fd3562a12a256cdaa2a9cea02c4089f2a93c7ff0e84704",
+    "verify_leomax_factor_inputs.py": "0701f9646967754dc39005f66962a4aa876929c69e53d5194dca42a2aeafd269"
+  },
+  "focused_tests_passed": 24,
+  "normal_affected_hooks_passed": 38,
+  "actual_linux_retry": "pending operator execution",
+  "writable_cache": "private directory under existing /tmp tmpfs; original /shared-cache stays readonly market data",
+  "limits_bytes": {
+    "tmpfs": 67108864,
+    "cache": 8388608,
+    "entry": 1048576
+  },
+  "concurrency": 1,
+  "original_budget_or_baseline_changed": false,
+  "production_changed": false
+}
