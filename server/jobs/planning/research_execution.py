@@ -304,6 +304,9 @@ def _backtest_plan(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str,
 
 
 def _analysis_plan(kind: str, data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    if kind == "factor_evaluation" and data.get("input_kind") == "research_columns":
+        from server.jobs.factor_analysis.research_columns import plan_columns
+        return plan_columns(data)
     from server.services.run_spec_resolution.products import selection_from_request
 
     selection_data = data

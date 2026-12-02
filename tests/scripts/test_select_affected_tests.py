@@ -560,6 +560,7 @@ def test_nautilus_adjustment_and_node_routes_select_contract_tests():
     })
     assert mode == "SCOPED"
     assert set(targets) == {
+        "tests/server/test_research_column_jobs.py",
         "tests/server/test_execution_node_market.py",
         "tests/server/test_job_dispatch_preflight.py",
         "tests/server/test_job_dispatch_executors.py",
@@ -642,6 +643,7 @@ def test_nautilus_execution_bridge_selects_only_its_focused_tests():
     mode, targets = selector.select(paths)
     assert mode == "SCOPED"
     assert set(targets) == {
+        "tests/server/test_research_column_jobs.py",
         "tests/server/test_nautilus_bridge_data_contract.py",
         "tests/server/test_nautilus_bridge_historical_rule_events.py",
         "tests/server/test_nautilus_bridge_catalog.py",
@@ -1201,4 +1203,16 @@ def test_non_bar_research_boundary_selects_actual_alpha_and_source_contracts():
                  "traderesearch_data/research/columns.py",
                  "traderesearch_data/research/catalog.py",
                  "server/jobs/factor_analysis/research_columns.py"):
-        assert selector.select({path}) == ("SCOPED", ["tests/server/test_research_columns.py"])
+        expected = ["tests/server/test_research_columns.py"]
+        if path in {"traderesearch_data/research/columns.py", "server/jobs/factor_analysis/research_columns.py"}:
+            expected.insert(0, "tests/server/test_research_column_jobs.py")
+        assert selector.select({path}) == ("SCOPED", expected)
+
+
+def test_non_bar_job_wiring_keeps_existing_and_new_regression_suites():
+    for path in ('sources/research.py', 'server/modules/research/research_column_routes.py',
+                 'server/jobs/planning/research_execution.py', 'server/jobs/dispatch/research_runners.py',
+                 'tools/parameters/DataColumnParam.py', 'traderesearch_data/research/columns.py'):
+        mode, targets = selector.select({path})
+        assert mode == 'SCOPED'
+        assert 'tests/server/test_research_column_jobs.py' in targets

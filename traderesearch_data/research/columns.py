@@ -67,6 +67,23 @@ class ResearchColumn:
     def manifest(self) -> dict[str, Any]:
         return {'schema_version': 1, **asdict(self)}
 
+    @classmethod
+    def from_manifest(cls, value):
+        item = dict(value)
+        if item.pop('schema_version', None) != 1:
+            raise ValueError('unsupported research column binding')
+        item['installation'] = BundleInstallation(**item['installation'])
+        item['products'] = tuple(item['products'])
+        return cls(**item)
+
+    @property
+    def name(self):
+        return self.column_key
+
+    @property
+    def value(self):
+        return self.column_key
+
     @property
     def ref(self) -> str:
         return 'research-column:sha256:' + digest(self.manifest())

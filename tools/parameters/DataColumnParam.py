@@ -1,4 +1,5 @@
 from typing import Optional, Any
+from traderesearch_data.research.columns import ResearchColumn
 
 from tools.decorators import factor_workspace
 from tools.data.types import DataColumn, DataColumnRef, normalize_data_column
@@ -53,7 +54,7 @@ class DataColumnParam(Parameter):
 def _is_valid_datacolumn(value: Any) -> bool:
     if value is None:
         return True
-    if _is_factor_expr(value):
+    if _is_factor_expr(value) or isinstance(value, ResearchColumn):
         return True
     try:
         normalize_data_column(value)
@@ -75,6 +76,9 @@ def _normalize_data_column_parameter(value: Any) -> Any:
         return None
     if _is_factor_expr(value):
         return value
+    if isinstance(value, ResearchColumn):
+        from alpha.factor import ColumnRef
+        return ColumnRef(value)
     if isinstance(value, dict) and value.get("schema") == _EXPR_SCHEMA:
         return _data_column_expression_from_manifest(value)
     return normalize_data_column(value)
@@ -112,6 +116,8 @@ def data_column_parameter_manifest(value: Any) -> Any:
     def encode(expression: Any, parameter_stack: tuple[str, ...] = ()) -> dict[str, Any]:
         if isinstance(expression, (ColumnRef, AlphaColumnRef)):
             column = expression.column
+            if isinstance(column, ResearchColumn):
+                return {"kind": "research_column", "column": column.manifest()}
             if isinstance(column, DataColumnRef):
                 return {"kind": "source_column", "column": column.manifest()}
             if isinstance(column, DataColumn):
@@ -221,6 +227,9 @@ def _data_column_expression_from_manifest(value: dict[str, Any]) -> Any:
         if not isinstance(expression, dict):
             raise ValueError("data-column expression node must be an object")
         kind = expression.get("kind")
+        if kind == "research_column" and set(expression) == {"kind", "column"}:
+            from alpha.factor import ColumnRef as AlphaColumnRef
+            return AlphaColumnRef(ResearchColumn.from_manifest(expression["column"]))
         if kind == "source_column" and set(expression) == {"kind", "column"}:
             return ColumnRef(DataColumnRef.from_value(expression["column"]))
         if kind == "native_column" and set(expression) == {"kind", "column"}:
