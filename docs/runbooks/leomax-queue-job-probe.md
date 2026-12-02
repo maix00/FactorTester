@@ -17,7 +17,7 @@ new folder under the original Windows Acceptance directory. Do not change the
 sealed phase1 package. Run Windows Python with absolute paths:
 
 ```
-python <new-folder>\run_leomax_queue_job.py --bundle-root C:\Users\22805\Acceptance\tr443-phase1-43acf16a --image-admission <successful-admission-result.json> --previous-attempt <cookie-failure-result.json> --expected-manifest-sha256 <printed-manifest-sha256>
+python <new-folder>\run_leomax_queue_job.py --bundle-root C:\Users\22805\Acceptance\tr443-phase1-43acf16a --image-admission <successful-admission-result.json> --previous-attempt <cookie-failure-result.json> --latest-attempt <listener-failure-result.json> --expected-manifest-sha256 <printed-manifest-sha256>
 ```
 
 Admission preserves the original Docker-free baseline (1,020,757,929,984 bytes),
@@ -98,3 +98,28 @@ fails if the broker exits or is OOM-killed. Final states and bounded logs remain
 in the new result directory before cleanup. Authentication and subsequent real
 queue/Job tests are unchanged. No image rebuild, pull, budget increase or baseline
 reset is needed; Linux startup still requires the actual LeoMax retry receipt.
+
+AMQP readiness correction: the next actual run measured UID/GID **999:999** and
+passed the cookie startup boundary, then the Python probe's AMQP connection was
+refused while the broker was still booting. Thus a numeric UID mismatch was not
+proven; explicit matching non-root startup is retained. The second failed receipt
+SHA-256 is `53ab6c08f1f9cc309029b6dc97cf7cc7df9df0f441a1a2f974ba68f2e1a21c91`,
+peak 3,406,892,459 bytes. Supply it as `--latest-attempt` as well as the first
+failure. Both immutable receipts and all historical peaks remain accounted for.
+
+An Erlang `ping` is insufficient. Host readiness now requires `check_running`
+and `check_port_listener 5672`, with bounded CLI calls, and records `listeners`
+output. This observes the pinned image's existing configuration; it does not
+change any listener, credentials, ports or networks. These CLI checks alone do
+not authenticate AMQP. Before creating any Job or worker, the existing Python
+probe in the broker's isolated loopback namespace requires a successful AMQP
+connection, authentication to the existing disposable guest identity, vhost open
+and channel open/close. Transport-startup retries have a 30-second deadline and
+bounded socket waits; authentication rejection fails immediately. Only then
+does the unchanged wrong-password rejection and real dispatch/worker test run.
+The host also checks broker exit/OOM throughout the probe and fails immediately.
+The actual CLI and authenticated-handshake receipts are retained separately.
+See [RabbitMQ diagnostics](https://www.rabbitmq.com/docs/man/rabbitmq-diagnostics.8)
+for the distinction between listener checks and protocol/authentication checks.
+The Mac has only the raw result JSON plus the coordinating host's log summary;
+no claim of an independently read complete boot log or actual retry pass is made.

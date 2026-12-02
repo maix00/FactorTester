@@ -22,6 +22,7 @@ IMAGE='sha256:310e1081311478563faf80ee7ff5e2bc2f53c3d40bc057f3b786dc26fe65b757'
 RABBIT='rabbitmq@sha256:9cfb7e92ae7d296aec4d1ae799e431209f7ed57d55f9c929d95667d0ccf1c920'
 ADMISSION_SHA='addfa899cf5d4efd9371bee25aa41076cffcfa9ebeed6cfd7d182fa1a4c5129d'
 PREVIOUS_SHA='4d0d51e774d047d9d696e5681ece42ace977a87c2fbe7672572cdf59d9ccb565'
+LATEST_SHA='53ab6c08f1f9cc309029b6dc97cf7cc7df9df0f441a1a2f974ba68f2e1a21c91'
 ORIGINAL_FREE=1020757929984
 ORIGINAL_LOCAL=540163880
 CAP=4*1024**3
@@ -116,8 +117,11 @@ def wait_rabbit_ready(docker,name,sample,timeout=90,clock=time.monotonic,sleep=t
         if not state['Running'] or state.get('OOMKilled'):
             raise RuntimeError(f'isolated RabbitMQ exited before readiness (exit={state.get("ExitCode")}, OOM={state.get("OOMKilled",False)})')
         try:
-            docker('exec',name,'rabbitmq-diagnostics','-q','ping')
-            return
+            docker('exec',name,'rabbitmq-diagnostics','-q','-t','5','check_running')
+            docker('exec',name,'rabbitmq-diagnostics','-q','-t','5','check_port_listener','5672')
+            listeners=docker('exec',name,'rabbitmq-diagnostics','-q','-t','5','listeners')
+            return dict(application_running=True,port=5672,listeners=listeners[:4096],
+                        authenticated_amqp=False)
         except subprocess.CalledProcessError:
             sleep(1)
     raise TimeoutError('isolated RabbitMQ readiness timeout')
@@ -128,22 +132,30 @@ def main():
     p.add_argument('--bundle-root',type=Path,required=True)
     p.add_argument('--image-admission',type=Path,required=True)
     p.add_argument('--previous-attempt',type=Path,required=True)
+    p.add_argument('--latest-attempt',type=Path,required=True)
     p.add_argument('--expected-manifest-sha256',required=True)
     args=p.parse_args()
     if platform.system()!='Windows' or socket.gethostname().casefold()!='leomax': p.error('LeoMax Windows only')
     root=args.bundle_root.resolve(strict=True);accounting=root.parent
     package=Path(__file__).resolve().parent;passed=args.image_admission.resolve(strict=True)
     previous_path=args.previous_attempt.resolve(strict=True)
-    if any(not path.is_relative_to(accounting) for path in (package,passed,previous_path)): p.error('all inputs must remain under original Acceptance accounting root')
+    latest_path=args.latest_attempt.resolve(strict=True)
+    if any(not path.is_relative_to(accounting) for path in (package,passed,previous_path,latest_path)): p.error('all inputs must remain under original Acceptance accounting root')
     if any(c in str(package)+str(accounting) for c in ',\n\r'): p.error('unsafe mount path')
     if hashlib.sha256(passed.read_bytes()).hexdigest()!=ADMISSION_SHA: p.error('exact successful image admission receipt required')
     admission=json.loads(passed.read_text())
     if admission.get('status')!='images-verified' or admission.get('original_baseline_free_bytes')!=ORIGINAL_FREE: p.error('image admission/baseline mismatch')
     if hashlib.sha256(previous_path.read_bytes()).hexdigest()!=PREVIOUS_SHA: p.error('exact previous failed receipt required')
     previous=json.loads(previous_path.read_text())
+    if hashlib.sha256(latest_path.read_bytes()).hexdigest()!=LATEST_SHA: p.error('exact latest failed receipt required')
+    latest=json.loads(latest_path.read_text())
     if (previous.get('original_baseline_free_bytes')!=ORIGINAL_FREE or previous.get('original_local_input_bytes')!=ORIGINAL_LOCAL
             or previous.get('image')!=IMAGE or previous.get('rabbit')!=RABBIT or previous.get('status')!='failed'):
         p.error('previous attempt identity/baseline mismatch')
+    if (latest.get('original_baseline_free_bytes')!=ORIGINAL_FREE or latest.get('original_local_input_bytes')!=ORIGINAL_LOCAL
+            or latest.get('previous_attempt_sha256')!=PREVIOUS_SHA or latest.get('image')!=IMAGE
+            or latest.get('rabbit')!=RABBIT or latest.get('status')!='failed'):
+        p.error('latest attempt identity/baseline mismatch')
     if hashlib.sha256((package/'manifest.json').read_bytes()).hexdigest()!=args.expected_manifest_sha256: p.error('independently supplied probe manifest checksum mismatch')
     manifest=json.loads((package/'manifest.json').read_text())
     for relative,digest in manifest['files'].items():
@@ -173,7 +185,8 @@ def main():
                 original_local_input_bytes=ORIGINAL_LOCAL,storage_samples=[],production_registered=False,
                 keycloak_tested=False,couchdb_tested=False,services_started=False,
                 previous_attempt_sha256=PREVIOUS_SHA,
-                historical_peak_extra_bytes=max(s['extra_bytes'] for receipt in (admission,previous) for s in receipt['storage_samples']))
+                latest_attempt_sha256=LATEST_SHA,
+                historical_peak_extra_bytes=max(s['extra_bytes'] for receipt in (admission,previous,latest) for s in receipt['storage_samples']))
     created=[]
     def create_and_start(command,role):
         if command[:2]!=['run','-d']: raise ValueError('unexpected reviewed container command')
@@ -214,11 +227,14 @@ def main():
         report['rabbit_account']=dict(uid=uid,gid=gid)
         docker('rm',identity);created.remove(identity)
         create_and_start(rabbit_command(rabbit,uid,gid),'rabbit');report['services_started']=True
-        wait_rabbit_ready(docker,rabbit,sample)
+        report['broker_listener_readiness']=wait_rabbit_ready(docker,rabbit,sample)
         create_and_start(probe_command(probe,rabbit,package,state),'probe')
         end=time.monotonic()+150
         while time.monotonic()<end:
             sample()
+            broker,=json.loads(docker('inspect',rabbit))
+            if not broker['State']['Running'] or broker['State'].get('OOMKilled'):
+                raise RuntimeError('isolated RabbitMQ exited during AMQP/Job probe')
             inspected,=json.loads(docker('inspect',probe))
             if not inspected['State']['Running']: break
             time.sleep(.5)

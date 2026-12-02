@@ -173,4 +173,71 @@ def test_live_broker_retries_diagnostics_then_becomes_ready():
         if len(attempts)==1: raise subprocess.CalledProcessError(1,args)
         return 'Ping succeeded'
     wait_rabbit_ready(docker,'owned',lambda:None,clock=lambda:0,sleep=sleeps.append)
-    assert len(attempts)==2 and sleeps==[1]
+    assert [call[6] for call in attempts]==['check_running','check_running','check_port_listener','listeners']
+    assert all('ping' not in call for call in attempts)
+    assert sleeps==[1]
+
+
+def test_node_application_is_insufficient_until_amqp_listener_is_ready():
+    import json,subprocess
+    from tests.benchmarks.run_leomax_queue_job import wait_rabbit_ready
+    checks=[];sleeps=[]
+    def docker(*args):
+        if args[0]=='inspect': return json.dumps([{'State':{'Running':True,'OOMKilled':False}}])
+        command=args[6];checks.append(command)
+        if checks==['check_running','check_port_listener']:
+            raise subprocess.CalledProcessError(1,args)
+        return 'Interface: [::], port: 5672, protocol: amqp'
+    result=wait_rabbit_ready(docker,'owned',lambda:None,clock=lambda:0,sleep=sleeps.append)
+    assert checks==['check_running','check_port_listener','check_running','check_port_listener','listeners']
+    assert result['port']==5672 and not result['authenticated_amqp'] and sleeps==[1]
+
+
+def test_authenticated_readiness_retries_transport_then_opens_channel_and_closes():
+    from tests.benchmarks.leomax_queue_job_probe import wait_authenticated_amqp
+    calls=[];events=[];now=[0.]
+    class Connection:
+        def __init__(self,url,**kwargs): calls.append(kwargs)
+        def __enter__(self): return self
+        def __exit__(self,*args): events.append('connection-closed')
+        def ensure_connection(self,**kwargs):
+            assert kwargs['max_retries']==0 and kwargs['reraise_as_library_errors'] is False
+            if len(calls)==1: raise ConnectionRefusedError()
+        def channel(self): events.append('channel-opened');return self
+        def close(self): events.append('channel-closed')
+    def sleep(seconds): now[0]+=seconds
+    result=wait_authenticated_amqp('synthetic-only',connection_factory=Connection,clock=lambda:now[0],sleep=sleep)
+    assert result['authenticated'] and result['channel_opened'] and result['attempts']==2
+    assert result['last_transient_error']=='ConnectionRefusedError'
+    assert events==['connection-closed','channel-opened','channel-closed','connection-closed']
+    assert all(0<call['connect_timeout']<=3 for call in calls)
+    assert calls[-1]['transport_options']=={'read_timeout':3,'write_timeout':3}
+
+
+def test_authenticated_readiness_authentication_error_is_immediate():
+    from amqp.exceptions import AccessRefused
+    from tests.benchmarks.leomax_queue_job_probe import wait_authenticated_amqp
+    calls=[]
+    class Connection:
+        def __init__(self,*args,**kwargs): calls.append(1)
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def ensure_connection(self,**kwargs): raise AccessRefused('denied')
+    def no_sleep(_): raise AssertionError('invalid authentication must not retry')
+    with pytest.raises(AccessRefused):
+        wait_authenticated_amqp('synthetic-only',connection_factory=Connection,clock=lambda:0,sleep=no_sleep)
+    assert calls==[1]
+
+
+def test_authenticated_readiness_is_bounded_when_transport_never_starts():
+    from tests.benchmarks.leomax_queue_job_probe import wait_authenticated_amqp
+    now=[0.]
+    class Connection:
+        def __init__(self,*args,**kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def ensure_connection(self,**kwargs): raise ConnectionRefusedError()
+    def sleep(seconds): now[0]+=seconds
+    with pytest.raises(TimeoutError,match='authenticated AMQP readiness timeout'):
+        wait_authenticated_amqp('synthetic-only',timeout=1,connection_factory=Connection,clock=lambda:now[0],sleep=sleep)
+    assert now[0]==1

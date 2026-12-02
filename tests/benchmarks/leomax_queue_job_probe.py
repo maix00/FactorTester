@@ -13,6 +13,32 @@ import sys
 import time
 
 
+def wait_authenticated_amqp(url,timeout=30,connection_factory=None,clock=time.monotonic,sleep=time.sleep):
+    """Prove protocol authentication, vhost and channel access before any Job."""
+    from kombu import Connection
+    from amqp.exceptions import AccessRefused, RecoverableConnectionError
+    if connection_factory is None: connection_factory=Connection
+    start=clock();deadline=start+timeout;attempts=0;last_error=None
+    while clock()<deadline:
+        attempts+=1
+        remaining=max(.01,min(3,deadline-clock()))
+        try:
+            with connection_factory(url,connect_timeout=remaining,
+                    transport_options={'read_timeout':remaining,'write_timeout':remaining}) as connection:
+                connection.ensure_connection(max_retries=0,timeout=remaining,reraise_as_library_errors=False)
+                channel=connection.channel()
+                channel.close()
+            return dict(authenticated=True,channel_opened=True,attempts=attempts,
+                        elapsed_seconds=clock()-start,last_transient_error=last_error)
+        except AccessRefused:
+            raise  # An invalid identity is a failure, never a readiness success/retry.
+        except (ConnectionRefusedError,ConnectionResetError,BrokenPipeError,TimeoutError,RecoverableConnectionError) as exc:
+            last_error=type(exc).__name__
+            left=deadline-clock()
+            if left>0: sleep(min(.5,left))
+    raise TimeoutError(f'isolated authenticated AMQP readiness timeout (attempts={attempts}, last={last_error})')
+
+
 def synthetic_source(state):
     from dataclasses import asdict
     from traderesearch_data.bundles import parse_bundle_manifest, bundle_content_fingerprint
@@ -63,6 +89,8 @@ def main():
         TR_SHARED_DATA_CACHE_BYTES=str(8*1024**2), FACTORTESTER_DEPLOYMENT_ID='isolated-queue',
         FACTORTESTER_SERVICE_PORT='8000', FACTORTESTER_JOB_QUEUE='tr443.acceptance',
         FACTORTESTER_BROKER_URL='amqp://guest:guest@127.0.0.1:5672//', TR_MANAGER_ENDPOINT='')
+    broker_ready=wait_authenticated_amqp(os.environ['FACTORTESTER_BROKER_URL'])
+    (state/'amqp-readiness.json').write_text(json.dumps(broker_ready,indent=2))
     import settings
     from scripts import data_dir
     settings.CACHE_DB_PATH = state/'jobs.sqlite'
@@ -148,6 +176,7 @@ def main():
             result = dict(status='passed', actual_amqp=True, synthetic_source=True,
                 native_sha256=native_sha, memory_peak_bytes=memory_peak, memory_max_bytes=memory_max,
                 memory_swap_max_bytes=swap_max, broker_rejects_wrong_password=broker_rejects_wrong_password,
+                broker_authenticated_readiness=broker_ready,
                 broker_identity='isolated-disposable-local-guest', keycloak_authenticated=False,
                 production_registered=False, couchdb_tested=False, orders=0,
                 controller_pid=os.getpid(), worker_pid=current.worker_pid, job_id=job.job_id,
