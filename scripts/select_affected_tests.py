@@ -1821,5 +1821,8 @@ EXACT_PATH_TESTS["tests/products/test_local_signal_scan.py"] = ("tests/products/
 for _factor_probe_path in ("tests/benchmarks/export_leomax_metadata.py", "tests/benchmarks/verify_leomax_factor_inputs.py", "tests/benchmarks/test_leomax_factor_inputs.py"):
     EXACT_PATH_TESTS[_factor_probe_path] = ("tests/benchmarks/test_leomax_factor_inputs.py", "tests/benchmarks/test_leomax_phase1_resume.py")
 
+for _minute_compat_path in ("sources/LocalCNFutures/minute_compat.py", "tests/products/test_local_minute_compat.py"):
+    EXACT_PATH_TESTS[_minute_compat_path] = ("tests/products/test_local_minute_compat.py", "tests/benchmarks/test_leomax_factor_inputs.py")
+
 if __name__ == "__main__":
     raise SystemExit(main())

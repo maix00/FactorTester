@@ -15,6 +15,7 @@ START = 1704159060000000000  # 2024-01-02 09:31 Asia/Shanghai
 END = START + 29 * 60_000_000_000
 SUPPLEMENT_SHA = '0bf021a919f148a91986cfd18088daabcccd1e31b8571aed697dbc36c72495e0'
 EXPECTED_MARKET_SHA = '8fd6da431652d30364796169ff6ad4708702f7a48cabe3e1774f4892199b3410'
+COMPAT_SHA = '866422e7db7b4497c8ab9894dadfad5e840a4505a1ddaea904e780147b7bec93'
 CATALOG_SHA = '419d6cb51d0950c4a4de58ceae4360c2eead8a8b1b86162c00a219df2ddf5aba'
 
 
@@ -59,7 +60,7 @@ def run(root: Path, output: Path, catalog_module, *, expected_sources: dict | No
     from nautilus_trader.execution import MakerTakerFeeModel
     from nautilus_trader.model import Venue, Currency, Money, OmsType, AccountType
     from server.services.nautilus_bridge.catalog import stage_signal_minute_catalog
-    from server.services.nautilus_bridge.market_data import iter_minute_bars
+    from sources.LocalCNFutures.minute_compat import iter_contract_minute_bars, layout as physical_layout
     from server.services.nautilus_bridge.replay.catalog_replay import SignalReplayInput, _load_input, replay_catalog_batches
     from server.services.nautilus_bridge.replay.factor_planning import _compile_frozen_roots
     from server.services.nautilus_bridge.replay.factor_precompute import precompute_factor_series
@@ -88,13 +89,15 @@ def run(root: Path, output: Path, catalog_module, *, expected_sources: dict | No
     fingerprint = bundle_content_fingerprint(bundle)
     if fingerprint != 'sha256:199d45d7b34b720dea4a1046e5408ff2582274f3cd5e553e5c11904b7afc8d9b': raise ValueError('Local Bundle manifest drift')
     backward = catalog_module._backward_adjustments({'T.CFE','TL.CFE'})
-    opened = {}
+    opened = {};physical_layouts = {}
     for symbol in ('T','TL'):
         product = f'Product/Futures/ContinuousSeries/_products/{symbol}.CFE::primary_causal_back_adjusted'
         source = root/f'sources/LocalCNFutures/main_mink/{symbol}.CFE.parquet'
         selection = {'source_path':str(source),'series_ref':product,'price_basis':'causal_back_adjusted','backing_product_name':f'{symbol}.CFE'}
         bars = list(catalog_module._iter_signal_bars(selection,start_ns=START,end_ns=END,backward_factors=backward))
-        physical = list(iter_minute_bars(root/f'sources/LocalCNFutures/data_mink_product/CFFEX_F_{symbol}_2403.parquet',start_ns=START,end_ns=END,batch_size=64))
+        physical_path=root/f'sources/LocalCNFutures/data_mink_product/CFFEX_F_{symbol}_2403.parquet'
+        physical_layouts[symbol]=physical_layout(physical_path,contract_uid=f'CFFEX|F|{symbol}|2403')
+        physical = list(iter_contract_minute_bars(physical_path,contract_uid=f'CFFEX|F|{symbol}|2403',start_ns=START,end_ns=END,batch_size=64))
         if len(bars)!=30 or len(physical)!=30 or [b.clock.interval_end_ns for b in bars] != list(range(START,END+1,60_000_000_000)): raise ValueError('real window has missing/duplicate/wrong-time rows')
         intervals = backward[f'{symbol}.CFE'][f'CFFEX|F|{symbol}|2403'][1]
         factors = [row[2] for row in intervals if row[0] <= datetime(2024,1,2).date() <= row[1]]
@@ -132,21 +135,22 @@ def run(root: Path, output: Path, catalog_module, *, expected_sources: dict | No
     if len(records)!=30 or any(v is not None for row in records[:2] for v in row['values']) or any(v is None for row in records[2:] for v in row['values']):
         raise ValueError('default three-bar window did not retain expected initial NaN outputs')
     if any(file_snapshot(root/p)!=value for p,value in snapshots.items()):raise ValueError('source changed across two factor paths')
-    return {'kind':'real-local-T-TL-non-trading-factor-parity','window_utc':['2024-01-02T01:31:00Z','2024-01-02T02:00:00Z'],'source_files':snapshots,'bundle_fingerprint':fingerprint,'causal_source_verification':causal,'source_causal_column_reused':True,'realtime_adjustment_operator_tested':False,'factor_calculation':'Alpha Rust via Nautilus native actor/precompute','modes':stats,'trace_sha256':hashlib.sha256(traces['incremental']).hexdigest(),'traces_equal':True,'default_window_nan_first_two':True,'trading_qualified':False,'couchdb_or_broker_tested':False}
+    return {'kind':'real-local-T-TL-non-trading-factor-parity','window_utc':['2024-01-02T01:31:00Z','2024-01-02T02:00:00Z'],'source_files':snapshots,'bundle_fingerprint':fingerprint,'physical_source_layouts':physical_layouts,'causal_source_verification':causal,'source_causal_column_reused':True,'realtime_adjustment_operator_tested':False,'factor_calculation':'Alpha Rust via Nautilus native actor/precompute','modes':stats,'trace_sha256':hashlib.sha256(traces['incremental']).hexdigest(),'traces_equal':True,'default_window_nan_first_two':True,'trading_qualified':False,'couchdb_or_broker_tested':False}
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--root',type=Path,required=True);parser.add_argument('--receipt',type=Path,required=True);args=parser.parse_args()
     folder=Path(__file__).resolve().parent
-    for name,expected in [('nautilus_catalog.py',CATALOG_SHA),('public-metadata.json',SUPPLEMENT_SHA),('expected-market.json',EXPECTED_MARKET_SHA)]:
+    for name,expected in [('nautilus_catalog.py',CATALOG_SHA),('minute_compat.py',COMPAT_SHA),('public-metadata.json',SUPPLEMENT_SHA),('expected-market.json',EXPECTED_MARKET_SHA)]:
         if file_snapshot(folder/name)['sha256']!=expected:raise ValueError('reviewed auxiliary payload checksum mismatch')
     os.environ['GTHT_SOURCE_DATA_DIR_LOCALCNFUTURES']=str(args.root/'sources/LocalCNFutures')
     os.environ['GTHT_ARTIFACT_DIR_LOCALCNFUTURES']=str(args.root/'derived_artifacts/LocalCNFutures')
     from tests.benchmarks.verify_execution_io import verify_runtime,cgroup_snapshot,verify_cgroup
     runtime=verify_runtime(json.loads(args.receipt.read_text()));before=cgroup_snapshot();verify_cgroup(before,before)
+    compat_name='sources.LocalCNFutures.minute_compat';compat_spec=importlib.util.spec_from_file_location(compat_name,folder/'minute_compat.py');compat_module=importlib.util.module_from_spec(compat_spec);sys.modules[compat_name]=compat_module;compat_spec.loader.exec_module(compat_module)
     name='sources.LocalCNFutures.nautilus_catalog';spec=importlib.util.spec_from_file_location(name,folder/'nautilus_catalog.py');module=importlib.util.module_from_spec(spec);sys.modules[name]=module;spec.loader.exec_module(module)
     with tempfile.TemporaryDirectory(prefix='tr-real-factor-',dir='/tmp') as temp:result=run(args.root,Path(temp),module,expected_sources=json.loads((folder/'expected-market.json').read_text()))
-    print(json.dumps({'runtime':runtime,'factor_probe':result,'payload':{'source_catalog_sha256':CATALOG_SHA,'public_metadata_sha256':SUPPLEMENT_SHA,'expected_market_sha256':EXPECTED_MARKET_SHA,'metadata_used_for_orders':False},'cgroup':verify_cgroup(before,cgroup_snapshot())},indent=2))
+    print(json.dumps({'runtime':runtime,'factor_probe':result,'payload':{'minute_compat_sha256':COMPAT_SHA,'source_catalog_sha256':CATALOG_SHA,'public_metadata_sha256':SUPPLEMENT_SHA,'expected_market_sha256':EXPECTED_MARKET_SHA,'metadata_used_for_orders':False},'cgroup':verify_cgroup(before,cgroup_snapshot())},indent=2))
 
 
 if __name__=='__main__':main()
