@@ -78,3 +78,4 @@ ADR-156 对 ADR-040、ADR-047、ADR-094、ADR-142 的 Graph 专属约束作部�
 - [180 — 因子边界输入与共享交易日窗口](180-factor-boundary-input-and-shared-session-windows.md)
 
 - [194 — 产品树的有界派生索引与多源身份边界](194-product-tree-derived-index.md)
+- [195 — 数据源丛自有任务、普通 Job 与现有派发循环的每日计划](195-installed-source-tasks.md)
