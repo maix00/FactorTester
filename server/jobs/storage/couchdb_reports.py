@@ -13,7 +13,7 @@ import json
 import os
 import urllib.request
 from collections.abc import Iterable
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, BinaryIO, Iterator
@@ -103,32 +103,46 @@ class CouchDBObjectStore:
                 owner_subject=report.owner_subject,
             )
         doc = report.to_doc()
-        if overwrite:
-            try:
-                _, raw = self._request("GET", report.report_ref)
-                current = json.loads(raw)
-                doc["_rev"] = current["_rev"]
-                if "_attachments" in current:
-                    doc["_attachments"] = current["_attachments"]
-            except Exception:
-                pass
+        # ``overwrite`` is retained for caller compatibility, never permission
+        # to replace immutable JobAttempt facts. Couch-managed revisions and
+        # attachment transport metadata are excluded from the comparison.
         try:
             self._request("PUT", report.report_ref, json.dumps(doc).encode())
         except urllib.error.HTTPError as exc:
             if exc.code != 409:
                 raise
-            if not overwrite:
-                return self.put_report(report, overwrite=True)
-            raise
+            current = self.get_report(report.report_ref)
+            if any(current.get(key) != value for key, value in doc.items()):
+                raise ValueError("immutable JobAttempt report differs; publish a new attempt") from exc
 
     def put_attachment(self, report_ref: str, name: str, data: bytes | BinaryIO,
                        content_type: str) -> None:
+        expected = name.partition(".")[0]
+        if len(expected) != 64 or any(char not in "0123456789abcdef" for char in expected):
+            raise ValueError("report attachment requires a SHA256 content name")
+        if isinstance(data, bytes):
+            actual = hashlib.sha256(data).hexdigest()
+        else:
+            position = data.tell()
+            try:
+                actual = hashlib.file_digest(data, "sha256").hexdigest()
+            finally:
+                data.seek(position)
+        if actual != expected:
+            raise ValueError("report attachment bytes differ from content name")
         _, raw = self._request("GET", report_ref)
         current = json.loads(raw)
-        self._request(
-            "PUT", f"{report_ref}/{name}?rev={current['_rev']}", data,
-            content_type=content_type,
-        )
+        declared = current.get("attachments")
+        if not isinstance(declared, dict) or name not in declared.values():
+            raise ValueError("attachment is not declared by immutable report manifest")
+        if name in current.get("_attachments", {}):
+            return
+        try:
+            self._request("PUT", f"{report_ref}/{name}?rev={current['_rev']}", data,
+                          content_type=content_type)
+        except urllib.error.HTTPError as exc:
+            if exc.code != 409 or name not in self.get_report(report_ref).get("_attachments", {}):
+                raise
 
     def get_report(self, report_ref: str) -> dict[str, Any]:
         _, raw = self._request("GET", report_ref)
@@ -147,7 +161,12 @@ class CouchDBObjectStore:
         return self.conflicts(report_ref)
 
     def get_attachment(self, report_ref: str, name: str) -> bytes:
-        return self._request("GET", f"{report_ref}/{name}")[1]
+        raw = self._request("GET", f"{report_ref}/{name}")[1]
+        expected = name.partition(".")[0]
+        if (len(expected) == 64 and all(char in "0123456789abcdef" for char in expected)
+                and hashlib.sha256(raw).hexdigest() != expected):
+            raise ValueError("stored attachment differs from SHA256 content name")
+        return raw
 
     def start_replication(self, target_url: str, *, continuous: bool = True,
                           filter: str = "") -> dict[str, Any]:
@@ -196,13 +215,23 @@ def write_report(store: CouchDBObjectStore, *, job_id: str, owner: str,
         report_ref=f"report:{job_id}:{int(revision)}", job_id=job_id,
         owner=owner, metadata=dict(metadata), owner_subject=owner_subject,
     )
-    store.put_report(report)
-    for name, (source, content_type) in files.items():
-        suffix = name.rsplit(".", 1)[-1] if "." in name else "bin"
-        with _attachment(source, suffix) as (stored, body):
+    # Compute content names from the same open handles to transfer. Freeze the
+    # entire logical-name/content mapping before creating the document; retries
+    # cannot replace it with a different result or clear a completed manifest.
+    with ExitStack() as stack:
+        prepared = []
+        for name, (source, content_type) in files.items():
+            suffix = name.rsplit(".", 1)[-1] if "." in name else "bin"
+            stored, body = stack.enter_context(_attachment(source, suffix))
+            report.attachments[name] = stored
+            prepared.append((stored, body, content_type))
+        store.put_report(report)
+        uploaded = set()
+        for stored, body, content_type in prepared:
+            if stored in uploaded:
+                continue
             store.put_attachment(report.report_ref, stored, body, content_type)
-        report.attachments[name] = stored
-    store.put_report(report, overwrite=True)
+            uploaded.add(stored)
     return report
 
 
