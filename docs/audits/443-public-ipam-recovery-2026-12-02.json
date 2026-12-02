@@ -1,0 +1,174 @@
+{
+  "schema": "tr443-public-ipam-recovery-v1",
+  "application_revision": "a69d6bbaa7bfc4893da8199578ce0772b06da23d",
+  "configuration_applied": true,
+  "application_image_rebuilt": false,
+  "shared_branches_pushed": true,
+  "recovery": {
+    "status": "restored",
+    "started_utc": "2026-12-02T08:19:26.061912+00:00",
+    "source_changed": false,
+    "images_rebuilt": false,
+    "data_migrated": false,
+    "operations": [
+      "verified-couch-cold-copy",
+      "verified-postgres-cold-copy"
+    ],
+    "finished_utc": "2026-12-02T08:20:01.085803+00:00",
+    "couch_reference_sets_unchanged": true,
+    "control_healthy": true,
+    "manager_healthy": true
+  },
+  "cold_couch_backup": {
+    "verified": true,
+    "files": 7,
+    "source_bytes": 732747007,
+    "same_file_set_and_hashes": true
+  },
+  "restart_readback": {
+    "status": "passed",
+    "attachment_sha256": "0356bc7caca9277a0d77d677c0d70e1a89606fc6bee6cbe916725ef63f68d1eb",
+    "created_utc": "2026-12-02T08:38:41.392244+00:00",
+    "before_restart_readback": true,
+    "dynamic_couch_ip_while_postgres_absent": "172.30.185.6",
+    "after_restart_readback": true,
+    "images_mounts_ports_unchanged": true,
+    "keycloak_rabbit_processes_unchanged": true,
+    "anonymous_user_database_status": 401,
+    "own_test_database_removed": true,
+    "postgres_healthy_after_couch_restart": true,
+    "verified_utc": "2026-12-02T08:38:55.220591+00:00"
+  },
+  "repeat_deploy": {
+    "status": "passed",
+    "compose_sha256": "54af216c0fc6264716161d231a099f1dada369d1bec9cc2667f78785d32b6466",
+    "same_application_env_as_running": true,
+    "existing_images_reused": true,
+    "no_build_or_pull": true,
+    "all_five_existing_services_unchanged": true,
+    "verified_utc": "2026-12-02T08:55:51.165103+00:00"
+  },
+  "jobs": {
+    "scope": "server",
+    "total": 449,
+    "active_count": 0,
+    "status_counts": {
+      "failed": 70,
+      "cancelled": 4,
+      "succeeded": 375
+    },
+    "ref_status_sha256": "94d7d01914b2f03458815f6271e46eacb719b93af6db7b66ec367e2d3d30a21c",
+    "matches_before": true
+  },
+  "devices": {
+    "backend": "postgresql",
+    "authoritative": true,
+    "count": 8,
+    "ref_enabled_sha256": "46ea7b4687b61a6d44ee2f241a400801287a80b7d8e8f5008e486a528dbf56e0",
+    "same_after_restart": true
+  },
+  "sql": {
+    "live_manager_credentials": true,
+    "read_only": true,
+    "tls_in_use": true,
+    "public_table_count": 11
+  },
+  "anonymous_manager_device_status": 401,
+  "couch_reference_inventory": {
+    "same_before_after": true,
+    "sha256": "687a53833fd9d8380a8f2327ce7269306995e2f1ae98df74a25b7146c63f81df"
+  },
+  "original_postgres_mac_backup": {
+    "files": 1334,
+    "source_bytes": 70221692,
+    "archive_bytes": 17591728,
+    "archive_sha256": "d66278871d7834bc71a7043f19a0c00f5effae0885448b76568a835f0176ce1f",
+    "all_files_verified": true
+  },
+  "networks": {
+    "factortester-public_private": {
+      "internal": true,
+      "ipam": [
+        {
+          "Subnet": "172.30.185.0/29",
+          "IPRange": "172.30.185.4/30",
+          "Gateway": "172.30.185.1"
+        }
+      ],
+      "endpoints": {
+        "traderesearch-identity-public-keycloak-1": "172.30.185.5/29",
+        "factortester-public-postgresql-control-1": "172.30.185.3/29",
+        "factortester-public-factortester-public-1": "172.30.185.2/29",
+        "factortester-couchdb": "172.30.185.6/29",
+        "factortester-job-rabbit": "172.30.185.4/29"
+      }
+    },
+    "factortester-public_transport": {
+      "internal": false,
+      "ipam": [
+        {
+          "Subnet": "172.30.186.0/29",
+          "IPRange": "172.30.186.4/30",
+          "Gateway": "172.30.186.1"
+        }
+      ],
+      "endpoints": {
+        "factortester-public-postgresql-control-1": "172.30.186.3/29",
+        "factortester-public-factortester-public-1": "172.30.186.2/29"
+      }
+    }
+  },
+  "receipt_sha256": {
+    "couch-refs-after.json": "687a53833fd9d8380a8f2327ce7269306995e2f1ae98df74a25b7146c63f81df",
+    "result.json": "71fa5ec73a938a85e96f0445c01b9fb3b048ae4b6772e4c85e88f32ee1cca1ac",
+    "couch-refs-before.json": "687a53833fd9d8380a8f2327ce7269306995e2f1ae98df74a25b7146c63f81df",
+    "repeat-deploy-acceptance.json": "821833f44cbfc8a7f0253fe84464380dd52e1de97cd96c6085941d7e662ba14a",
+    "factortester-public_transport.after.json": "d3713085e589ca0c2a1d5152c8736cb9997d9ceb23b3df5adeb15f008b53eef4",
+    "couch-cold-backup-receipt.json": "3ed8ea62de74f26f80d2bc0e3ffd96cbddbbd8c502e3421110ea44c266bd1f05",
+    "factortester-public_private.after.json": "1b5a45ed429b559adf3007f225f52df8cb8de33a5682321e19379544355c3ce9",
+    "restart-readback-acceptance.json": "7c64a7447e2ee0828006b342ef0823f8467a83b79a2edfc04277f01a9e07bc40"
+  },
+  "main_candidate": {
+    "base_main": "a69d6bbaa7bfc4893da8199578ce0772b06da23d",
+    "source_443": "b3fbe4863398547d2c6e13ec4be65b73a4d12f40",
+    "paths": [
+      "deploy/docker/factortester-public/compose.yaml",
+      "deploy/docker/factortester-public/compose.couchdb.yaml",
+      "tests/scripts/test_public_container_deployment.py",
+      "scripts/select_affected_tests.py",
+      "docs/adr/069-public-two-container-cutover.md"
+    ],
+    "patch_sha256": "4b3a3556efba7ab9a2faaced8d7e14789080bfca81e241bcb74af180ea6773f1",
+    "application_or_vendor_files_changed": false,
+    "isolated_main_baseline_network_test": ".                                                                        [100%]\n1 passed, 43 deselected in 0.06s"
+  },
+  "limits": [
+    "No full #443 suite pass claimed",
+    "No factor/trading production qualification",
+    "No production node registration or real trades",
+    "Raw backup/configuration credentials remain in restricted storage"
+  ],
+  "integration": {
+    "origin/feat": "68a9b142085ac96c65203084b1dcd5583fc27c62",
+    "origin/main": "2adc3bad30c201a36f699065bd88a81be74b2bde",
+    "released_paths": [
+      "deploy/docker/factortester-public/compose.yaml",
+      "deploy/docker/factortester-public/compose.couchdb.yaml",
+      "tests/scripts/test_public_container_deployment.py",
+      "scripts/select_affected_tests.py",
+      "docs/adr/069-public-two-container-cutover.md"
+    ],
+    "application_and_vendor_content_unchanged": true
+  },
+  "keycloak_principal_and_roles_unchanged": true,
+  "resource_sample": {
+    "manager_mib": 409,
+    "couchdb_mib": 80.92,
+    "postgresql_mib": 17,
+    "worker_mib": 149.1,
+    "host_free_kib": 9405728,
+    "host_mem_available_kib": 5210700,
+    "swap_free_kib": 2097148,
+    "sample_is_not_load_peak": true
+  }
+}

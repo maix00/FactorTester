@@ -1,0 +1,28 @@
+{
+  "schema": "tr443-fund-handoff-observation-v1",
+  "observer": "TradeResearch #443 read-only handoff verification",
+  "observed_at_utc": "2026-12-02T09:02:17.167979+00:00",
+  "snapshot_id": "62af8fffe51b320bb7ca",
+  "content_revision": "33bfdea012c75fae654e0ff06244112bf4343fa807cadff895dfa96899777c19",
+  "declared_snapshot_created_at": "2026-12-02T15:23:08.369782+08:00",
+  "snapshot_receipt_sha256": "e80726556f2e7879642aeb16ebb0181333f3ed770e959f233b51249f37a4e251",
+  "factor_input_csv_sha256": "bfc3522cffc1758c3c8fc6f883c176a7920c1af814dd03c654f9ef2d48a420aa",
+  "rows": 240,
+  "products": [
+    "cn_public_fund_share:000015",
+    "cn_public_fund_share:000311",
+    "cn_public_fund_share:000312",
+    "cn_public_fund_share:015679"
+  ],
+  "economic_date_range": [
+    "2026-09-01",
+    "2026-12-01"
+  ],
+  "unknown_row_available_at": 240,
+  "historical_publication_clock_inferred": false,
+  "row_availability_filled": false,
+  "source_repository_modified": false,
+  "platform_catalog_registered": false,
+  "factor_job_executed": false,
+  "interpretation": "This records actual platform observation of a checksum-bound snapshot. It is not a public publication timestamp or proof of historical point-in-time availability."
+}
