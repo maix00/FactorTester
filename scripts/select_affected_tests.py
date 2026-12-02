@@ -1517,6 +1517,9 @@ EXACT_PATH_TESTS["tests/benchmarks/bench_historical_duration_native.py"] = (
     "tests/benchmarks/test_historical_duration_native.py",
     "tests/benchmarks/test_nautilus_policy_benchmark.py",
 )
+EXACT_PATH_TESTS["tests/benchmarks/test_historical_duration_native.py"] = (
+    "tests/benchmarks/test_historical_duration_native.py",
+)
 EXACT_PATH_TESTS["tests/benchmarks/verify_paper_batch_stream.py"] = (
     "tests/benchmarks/test_paper_factor_values.py",
     "tests/factors/test_factor_incremental_compile.py",

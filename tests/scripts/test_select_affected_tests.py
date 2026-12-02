@@ -32,7 +32,10 @@ def test_historical_replay_tools_select_their_comparison_and_report_contracts():
     }) == (
         "SCOPED", ["tests/benchmarks/test_historical_equity.py"],
     )
-    assert selector.select({"tests/benchmarks/bench_historical_duration_native.py"}) == (
+    assert selector.select({
+        "tests/benchmarks/bench_historical_duration_native.py",
+        "tests/benchmarks/test_historical_duration_native.py",
+    }) == (
         "SCOPED", [
             "tests/benchmarks/test_historical_duration_native.py",
             "tests/benchmarks/test_nautilus_policy_benchmark.py",

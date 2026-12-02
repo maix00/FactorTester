@@ -14,6 +14,9 @@ def test_raw_diagnostic_stages_one_physical_and_one_unadjusted_scope_per_product
         assert signals.role == "signal"
         assert execution.role == "execution"
         assert len(execution.paths) == 2
+        assert request.source_manager_id == request.source_node_id == "duration-diagnostic"
+        assert request.source_installation_ref
+        assert request.source_authority == request.source_installation_ref
         return benchmark.CatalogSet(())
 
     monkeypatch.setattr(benchmark.source_catalog, "stage_catalogs", stage)

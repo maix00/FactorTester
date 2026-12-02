@@ -11,7 +11,7 @@ import multiprocessing
 import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import replace
+from dataclasses import asdict, replace
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -44,13 +44,22 @@ from tests.benchmarks.bench_nautilus_real_t_tl_policy_matrix import (
     _write_receipt,
 )
 from traderesearch_data.nautilus import CatalogSet
+from traderesearch_data.execution import BundleInstallation
 
 
 def stage_raw_catalogs(root: Path, start: str, end: str) -> tuple:
     request = _request(root, start_utc=start, end_utc=end)
+    installation = BundleInstallation(
+        "duration-diagnostic", "duration-diagnostic", "historical-duration",
+        request.bundle_id, request.bundle_version, request.bundle_fingerprint, "platform",
+    )
     signals, executions = request.staging_requests
     catalogs = source_catalog.stage_catalogs(replace(
         request,
+        source_authority=installation.installation_ref,
+        source_manager_id=installation.authority,
+        source_node_id=installation.node_id,
+        source_installation_ref=installation.installation_ref,
         staging_requests=(
             replace(signals, paths=tuple(
                 path.replace("::primary_causal_back_adjusted", "::primary_raw")
@@ -71,6 +80,21 @@ def bind_native_roll_prices(expression, signal_refs, products):
     if not operators or plans or columns:
         raise ValueError("duration diagnostic requires the native previous-close adjustment")
     by_series = {ref.series_ref: ref for ref in signal_refs}
+    bindings = {}
+    for ref in signal_refs:
+        installation = BundleInstallation(
+            ref.source_manager_id, ref.source_node_id, "historical-duration",
+            ref.bundle_id, ref.bundle_version, ref.bundle_fingerprint, "platform",
+        )
+        if installation.installation_ref != ref.source_installation_ref:
+            raise ValueError("diagnostic roll input belongs to another Bundle installation")
+        bindings[ref.series_ref] = {
+            "column_ref": {
+                "kind": "native_column", "column": "CLOSE", "product_ref": ref.series_ref,
+            },
+            "source_ref": installation.source_ref(ref.member_id),
+            "offer": {"installation": asdict(installation)},
+        }
 
     def read_local_daily_inputs(**request):
         reference = request["column_ref"]
@@ -81,15 +105,13 @@ def bind_native_roll_prices(expression, signal_refs, products):
         )
         return {
             **result, "column_ref": reference,
-            "source_ref": f"Local/{signal.source_installation_ref}",
+            "source_ref": bindings[signal.series_ref]["source_ref"],
             "node_id": signal.source_node_id,
         }
 
     result, metrics = build_adjustment_ratio_overrides(
         signal_refs=signal_refs, operators=operators, plans=plans, data_columns=columns,
-        bound_inputs=tuple({"column_ref": {
-            "kind": "native_column", "column": "CLOSE", "product_ref": ref.series_ref,
-        }} for ref in signal_refs),
+        bound_inputs=tuple(bindings.values()),
         reader=read_local_daily_inputs,
     )
     if set(result) != {ref.product_ref for ref in signal_refs} or any(not pairs for pairs in result.values()):
