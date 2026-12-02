@@ -35,6 +35,9 @@ def complete_equity(pages: Iterable[dict], *, integer_unit: str = "ms") -> tuple
         if data["query_mode"] != "series" or len(series) != 1:
             raise ValueError("equity verification requires one series per projection")
         curve = series[0]
+        currency = curve.get("currency")
+        if not isinstance(currency, str) or not currency.strip():
+            raise ValueError("equity projection requires an explicit currency")
         source_points = sampling["source_points"]
         if type(source_points) is not int or source_points < 1:
             raise ValueError("projection has no source points")

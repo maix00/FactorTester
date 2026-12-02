@@ -25,6 +25,21 @@ def test_real_t_tl_shared_factor_benchmark_selects_its_replay_contract():
     ) == ("SCOPED", ["tests/server/test_nautilus_strategy_family_replay.py"])
 
 
+def test_historical_replay_tools_select_their_comparison_and_report_contracts():
+    assert selector.select({
+        "tests/benchmarks/verify_historical_equity.py",
+        "tests/benchmarks/test_historical_equity.py",
+    }) == (
+        "SCOPED", ["tests/benchmarks/test_historical_equity.py"],
+    )
+    assert selector.select({"tests/benchmarks/bench_historical_duration_native.py"}) == (
+        "SCOPED", [
+            "tests/benchmarks/test_historical_duration_native.py",
+            "tests/benchmarks/test_nautilus_policy_benchmark.py",
+        ],
+    )
+
+
 def test_job_configuration_restore_selects_its_focused_contract_tests():
     assert selector.select({"server/services/job_configuration_restore.py"}) == (
         "SCOPED", ["tests/server/test_job_configuration_restore.py"],

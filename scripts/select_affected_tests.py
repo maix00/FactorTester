@@ -1507,6 +1507,16 @@ EXACT_PATH_TESTS["tools/migrations/research_configurations/legacy_group_setting_
 EXACT_PATH_TESTS["vendor/py-alpha-lib"] = (*ALPHA_RUNTIME_TESTS, *FACTOR_WARMUP_TESTS)
 
 EXACT_PATH_TESTS["tests/benchmarks/verify_paper_factor_values.py"] = ("tests/server/test_factor_session_rolling.py", "tests/factors/test_complex_match_rust.py", "tests/factors/test_alpha_intermediate_queries.py", "vendor/py-alpha-lib/py-binding/python/tests/test_factor_warmup.py")
+EXACT_PATH_TESTS["tests/benchmarks/verify_historical_equity.py"] = (
+    "tests/benchmarks/test_historical_equity.py",
+)
+EXACT_PATH_TESTS["tests/benchmarks/test_historical_equity.py"] = (
+    "tests/benchmarks/test_historical_equity.py",
+)
+EXACT_PATH_TESTS["tests/benchmarks/bench_historical_duration_native.py"] = (
+    "tests/benchmarks/test_historical_duration_native.py",
+    "tests/benchmarks/test_nautilus_policy_benchmark.py",
+)
 EXACT_PATH_TESTS["tests/benchmarks/verify_paper_batch_stream.py"] = (
     "tests/benchmarks/test_paper_factor_values.py",
     "tests/factors/test_factor_incremental_compile.py",

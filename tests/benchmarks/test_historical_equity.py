@@ -41,6 +41,16 @@ def test_equity_comparison_reports_clock_and_value_mismatches():
     assert report["value_mismatches"] == {"values": 1, "drawdown": 0, "max_drawdown": 0}
 
 
+@pytest.mark.parametrize("currency", [None, "", " ", 1])
+def test_missing_currency_cannot_make_two_unknown_units_compare_as_equal(currency):
+    reference = page("T", [1], [100], total=1)
+    replay = page("new-T", [1], [100], total=1)
+    for value in (reference, replay):
+        value["data"]["series"][0]["currency"] = currency
+    with pytest.raises(ValueError, match="explicit currency"):
+        compare_equity([reference], [replay])
+
+
 @pytest.mark.parametrize(("pages", "error"), [
     ([page("T", [1, 3], [100, 103], visible=3)], "sampled"),
     ([page("T", [1, 2], [100, 101])], "missing source points"),

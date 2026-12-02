@@ -38,8 +38,10 @@ from tests.benchmarks.bench_nautilus_real_t_tl_policy_matrix import (
     _open_csv,
     _peak_rss_bytes,
     _request,
+    _runtime_info,
     _summarize_ledgers,
     _verify_report_artifacts,
+    _write_receipt,
 )
 from traderesearch_data.nautilus import CatalogSet
 
@@ -199,6 +201,8 @@ def main() -> None:
     parser.add_argument("--exit-threshold", type=float, default=0.0)
     parser.add_argument("--side-mode", choices=("long_only", "short_only", "long_short"), default="long_only")
     parser.add_argument("--margin-target-ratio", type=float, default=0.0)
+    parser.add_argument("--receipt", type=Path,
+                        help="atomically save a successful diagnostic after mode comparison")
     args = parser.parse_args()
     start_ns, end_ns = _ns(args.compare_from), _ns(args.end)
     if not _ns(args.data_start) < start_ns < end_ns:
@@ -298,8 +302,12 @@ def main() -> None:
         parity_fields = ("comparison", "orders_sha256", "fills_sha256", "commission_cny")
         matches = {field: results["incremental"][field] == results["precomputed"][field]
                    for field in parity_fields}
-        print(json.dumps({
+        output = {
             "scope": "locally re-frozen factors, native roll and diagnostic strategy",
+            "runtime": _runtime_info(),
+            "factor_input_sha256": hashlib.sha256(args.factors.read_bytes()).hexdigest(),
+            "factor_source_sha256": frozen["source_sha256"],
+            "historical_source_evidence": frozen.get("historical_source_evidence"),
             "threshold": {"entry": family.entry, "exit": family.exit, "side_mode": family.side_mode},
             "margin_target_ratio": margin_target,
             "data_start_utc": args.data_start, "formal_window_utc": [args.compare_from, args.end],
@@ -307,9 +315,12 @@ def main() -> None:
             "adjustment_inputs": input_metrics, "fees": fee_metrics, "modes": results, "parity": matches,
             "staging_process_peak_rss": staging_peak, "temporary_artifact_bytes_peak": artifact_peak,
             "data_io_process_peak_rss": data_io["peak_rss_bytes"],
-        }, indent=2))
+        }
         if not all(matches.values()):
             raise SystemExit("native duration outputs or ledgers differ across modes")
+    if args.receipt is not None:
+        _write_receipt(args.receipt, output)
+    print(json.dumps(output, indent=2))
 
 
 if __name__ == "__main__":
