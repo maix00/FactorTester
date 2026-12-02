@@ -19,14 +19,8 @@ import sys
 import time
 import uuid
 
-if __package__:
-    from .managed_job_containers import (RUNTIME,KEYCLOAK,RABBIT,COUCH,ROLES,COUCH_CONFIG,
-        identity_command,keycloak_command,rabbit_command,couch_command,runtime_command,validate,base)
-    from .admit_leomax_queue_images import validate_image
-else:
-    from managed_job_containers import (RUNTIME,KEYCLOAK,RABBIT,COUCH,ROLES,COUCH_CONFIG,
-        identity_command,keycloak_command,rabbit_command,couch_command,runtime_command,validate,base)
-    from admit_leomax_queue_images import validate_image
+# Set before importing any sibling/packet module, including without python -B.
+sys.dont_write_bytecode=True
 
 CAP=4*1024**3
 RESERVE=256*1024**2
@@ -87,31 +81,64 @@ def verify_packet(packet,digest):
     return manifest
 
 
+
+def verify_admissions(image_path,couch_path):
+    """Read-only producer receipt contract, before any Docker operation."""
+    for path,digest in ((image_path,IMAGES_SHA),(couch_path,COUCH_SHA)):
+        if hash_file(path)!=digest: raise ValueError('independently verified prior receipt checksum differs')
+    images=json.loads(image_path.read_bytes());couch=json.loads(couch_path.read_bytes())
+    for receipt in (images,couch):
+        if (receipt.get('original_baseline_free_bytes')!=ORIGINAL_FREE
+                or receipt.get('original_local_input_bytes')!=ORIGINAL_LOCAL):
+            raise ValueError('original budget baseline differs')
+        if (receipt.get('services_started') is not False or receipt.get('production_registration') is not False
+                or receipt.get('built') is not False):
+            raise ValueError('not a service-free immutable image admission receipt')
+    if (images.get('status')!='images-verified' or images.get('operation')!='queue-image-admission-only'
+            or couch.get('status')!='image-verified' or couch.get('operation')!='couchdb-image-admission-only'):
+        raise ValueError('image qualification stage not passed')
+    historical=max(HISTORICAL_PEAK,couch['historical_peak_extra_bytes'],*(s['extra_bytes'] for s in couch['storage_samples']))
+    return images,couch,historical
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bundle-root',type=Path,required=True)
     parser.add_argument('--image-admission',type=Path,required=True)
     parser.add_argument('--couch-admission',type=Path,required=True)
     parser.add_argument('--expected-manifest-sha256',required=True)
+    parser.add_argument('--packet-root',type=Path,help='Reuse an unchanged sealed source packet from a sibling runner patch')
+    parser.add_argument('--expected-runner-sha256',help='Independent runner hash required for a sibling patch')
+    parser.add_argument('--preflight-only',action='store_true',help='Verify original source/receipts only; no Docker operation')
     args=parser.parse_args()
     if platform.system()!='Windows' or socket.gethostname().casefold()!='leomax': parser.error('LeoMax Windows only')
     sys.dont_write_bytecode=True
-    root=args.bundle_root.resolve(strict=True);accounting=root.parent;packet=Path(__file__).resolve().parent
-    paths=(packet,args.image_admission.resolve(strict=True),args.couch_admission.resolve(strict=True))
+    root=args.bundle_root.resolve(strict=True);accounting=root.parent;runner=Path(__file__).resolve()
+    packet=(args.packet_root or runner.parent).resolve(strict=True)
+    if args.expected_runner_sha256:
+        if hash_file(runner)!=args.expected_runner_sha256: parser.error('independent runner checksum differs')
+    elif packet!=runner.parent:
+        parser.error('sibling runner patch requires --expected-runner-sha256')
+    paths=(packet,runner.parent,args.image_admission.resolve(strict=True),args.couch_admission.resolve(strict=True))
     if not all(p.is_relative_to(accounting) for p in paths): parser.error('all inputs must remain under original Acceptance root')
     if any(c in str(accounting)+str(packet) for c in ',\r\n'): parser.error('unsafe mount path')
     manifest=verify_packet(packet,args.expected_manifest_sha256)
-    for path,digest in ((root/'bundle-manifest.json',ORIGINAL_MANIFEST_SHA),(args.image_admission,IMAGES_SHA),(args.couch_admission,COUCH_SHA)):
-        if hash_file(path)!=digest: parser.error('independently verified prior receipt checksum differs')
-    images=json.loads(args.image_admission.read_text());couch=json.loads(args.couch_admission.read_text())
-    for receipt in (images,couch):
-        if receipt['original_baseline_free_bytes']!=ORIGINAL_FREE or receipt['original_local_input_bytes']!=ORIGINAL_LOCAL:
-            parser.error('original budget baseline differs')
-    if images['status']!='passed' or couch['status']!='image-verified': parser.error('image qualification stage not passed')
-    historical=max(HISTORICAL_PEAK,couch['historical_peak_extra_bytes'],*(s['extra_bytes'] for s in couch['storage_samples']))
+    if hash_file(root/'bundle-manifest.json')!=ORIGINAL_MANIFEST_SHA:
+        parser.error('sealed original bundle manifest checksum differs')
+    images,couch,historical=verify_admissions(args.image_admission,args.couch_admission)
     sys.path.insert(0,str(root/'source'))
     from tests.benchmarks.run_leomax_phase1 import verify_bundle,admit_local_context
     verify_bundle(root)
+    if args.preflight_only:
+        print(json.dumps(dict(status='inputs-verified',queue_status=images['status'],couch_status=couch['status'],
+            original_source_verified=True,source_revision=manifest['source_revision'],historical_peak_extra_bytes=historical,
+            host_runner_sha256=hash_file(runner),docker_operations=False,services_started=False)))
+        return 0
+    # Import only already verified source packet helpers; patch stays a sibling.
+    sys.path.insert(0,str(packet))
+    from managed_job_containers import (RUNTIME,KEYCLOAK,RABBIT,COUCH,ROLES,COUCH_CONFIG,
+        identity_command,keycloak_command,rabbit_command,couch_command,runtime_command,validate,base)
+    from admit_leomax_queue_images import validate_image
     context=subprocess.check_output(['docker','context','show'],text=True).strip()
     endpoint=json.loads(subprocess.check_output(['docker','context','inspect',context,'--format','{{json .Endpoints.docker.Host}}'],text=True))
     admit_local_context(endpoint,os.environ)
@@ -147,7 +174,7 @@ def main():
     report=dict(status='failed',operation='isolated-normal-manager-job-chain',source_revision=manifest['source_revision'],
         original_baseline_free_bytes=ORIGINAL_FREE,original_local_input_bytes=ORIGINAL_LOCAL,
         historical_peak_extra_bytes=historical,storage_samples=[],containers={},orders=0,production_registration=False,
-        built=False,pulled=False,couch_image_admission_sha256=COUCH_SHA,image_admission_sha256=IMAGES_SHA)
+        built=False,pulled=False,host_runner_sha256=hash_file(runner),couch_image_admission_sha256=COUCH_SHA,image_admission_sha256=IMAGES_SHA)
     def inspect(name): return json.loads(docker('inspect',name))[0]
     def sample(prospective=0):
         nonlocal historical,sample_count

@@ -117,3 +117,38 @@ def test_central_read_uses_real_serialized_report_identity_and_frozen_manifest()
     stored['attachments']['values.json']='0'*64+'.json'
     with pytest.raises(ValueError,match='manifest differs'):
         verify_central_manifest({'document':stored},listing,expected,{'keycloak_issuer':'urn:fixture'})
+
+
+
+def test_actual_sealed_image_admission_receipts_match_producer_contract_readonly(monkeypatch):
+    monkeypatch.setattr(subprocess,'run',lambda *a,**k:pytest.fail('receipt preflight must not invoke Docker or other commands'))
+    root=Path(__file__).parent/'fixtures/managed-image-admissions'
+    paths=(root/'queue.json',root/'couch.json')
+    before=[runner.hash_file(path) for path in paths]
+    images,couch,peak=runner.verify_admissions(*paths)
+    assert images['status']=='images-verified'
+    assert couch['status']=='image-verified'
+    assert images['operation']=='queue-image-admission-only'
+    assert couch['operation']=='couchdb-image-admission-only'
+    assert peak==3877536386
+    assert before==[runner.IMAGES_SHA,runner.COUCH_SHA]
+    assert before==[runner.hash_file(path) for path in paths]
+
+
+
+def test_changed_receipt_bytes_do_not_pass_preflight(tmp_path):
+    root=Path(__file__).parent/'fixtures/managed-image-admissions'
+    changed=tmp_path/'queue.json'
+    changed.write_bytes((root/'queue.json').read_bytes()+b'\n')
+    with pytest.raises(ValueError,match='checksum differs'):
+        runner.verify_admissions(changed,root/'couch.json')
+
+
+def test_runner_entry_does_not_import_or_write_packet_modules_before_verification(tmp_path):
+    import sys
+    path=tmp_path/'run_leomax_managed_job.py'
+    path.write_bytes(Path(runner.__file__).read_bytes())
+    result=subprocess.run([sys.executable,str(path),'--help'],capture_output=True,text=True,timeout=10)
+    assert result.returncode==0,result.stderr
+    assert '--packet-root' in result.stdout and '--preflight-only' in result.stdout
+    assert list(tmp_path.iterdir())==[path]
