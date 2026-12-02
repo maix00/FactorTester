@@ -46,7 +46,7 @@ def test_old_manager_tag_or_unrelated_receipt_cannot_pass(admitted, mutation):
 def test_probe_never_uses_image_entrypoint_network_or_download(admitted):
     command = probe_command(admitted[1]["Id"], Path("/fixture/tests"), Path("/fixture/receipt.json"))
     for flag in ["--pull=never", "--entrypoint=python", "--network=none", "--read-only",
-                 "--memory=1g", "--memory-swap=1g", "--cap-drop=ALL"]:
+                 "--memory=1g", "--memory-swap=1g", "--cap-drop=ALL", "--user=1000:1000"]:
         assert flag in command
     assert not any("docker.sock" in item for item in command)
     with pytest.raises(ValueError):
@@ -58,3 +58,16 @@ def test_real_cross_process_descriptor_probe_is_small_and_reuses_warm_inodes():
     assert result["rows"] == 8193
     assert result["producer_pid_differs"]
     assert result["readonly_descriptors"] and result["warm_inodes_reused"]
+
+
+def test_acceptance_overlay_is_offline_and_does_not_compile_or_launch_managed_services():
+    dockerfile = Path(__file__).parent / "fixtures/execution-runtime.Dockerfile"
+    text = dockerfile.read_text()
+    assert "FROM ${BASE_IMAGE}" in text
+    assert "RUN --network=none" in text
+    assert "sha256sum --check checksums.sha256" in text
+    assert "--no-index" in text
+    assert 'ENTRYPOINT ["python"]' in text
+    assert "USER 1000:1000" in text
+    assert "maturin build" not in text and "cargo build" not in text
+    assert "manager-entrypoint" not in text and "wireguard" not in text.lower()

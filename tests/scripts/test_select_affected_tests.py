@@ -1139,7 +1139,8 @@ def test_nautilus_roll_acceptance_selects_focused_contracts():
 def test_linux_acceptance_plan_and_real_io_probe_select_their_contracts():
     for path in ("tests/benchmarks/plan_linux_execution_acceptance.py",
                  "tests/benchmarks/verify_execution_io.py",
-                 "tests/benchmarks/test_linux_execution_plan.py"):
+                 "tests/benchmarks/test_linux_execution_plan.py",
+                 "tests/benchmarks/fixtures/execution-runtime.Dockerfile"):
         assert selector.select({path}) == ("SCOPED", ["tests/benchmarks/test_linux_execution_plan.py"])
 
 

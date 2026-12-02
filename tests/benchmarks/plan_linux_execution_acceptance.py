@@ -65,7 +65,7 @@ def probe_command(image_id: str, tests_root: Path, receipt_path: Path) -> list[s
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id):
         raise ValueError("an inspected immutable image ID is required")
     return ["docker", "run", "--rm", "--pull=never", "--network=none", "--read-only",
-            "--cap-drop=ALL", "--security-opt=no-new-privileges", "--cpus=2",
+            "--cap-drop=ALL", "--security-opt=no-new-privileges", "--user=1000:1000", "--cpus=2",
             "--memory=1g", "--memory-swap=1g", "--pids-limit=128",
             "--tmpfs=/tmp:size=67108864", "--env=PYTHONDONTWRITEBYTECODE=1",
             "--mount", f"type=bind,src={tests_root.resolve()},dst=/opt/factortester/app/tests,readonly",
