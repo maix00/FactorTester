@@ -1,0 +1,14 @@
+{
+  "revision": "4b38e7c2e",
+  "script": "tests/benchmarks/resume_leomax_phase1.py",
+  "bytes": 10562,
+  "sha256": "51a268e190cf19db6dbe5786326519751e679b6827eb86cc9a3bdf729bfc8372",
+  "original_baseline_free_bytes": 1020757929984,
+  "original_local_input_bytes": 540163880,
+  "image_id": "sha256:310e1081311478563faf80ee7ff5e2bc2f53c3d40bc057f3b786dc26fe65b757",
+  "baseline_source": "operator report from original failed execution; not remeasured",
+  "hook_tests_passed": 103,
+  "docker_executed_on_mac": false,
+  "actual_resume_status": "pending operator execution",
+  "historical_peak": "recorded samples are a lower bound; triggering sample absent in original receipt"
+}
