@@ -1,0 +1,214 @@
+{
+  "status": "passed_with_source_clock_limitation",
+  "handoff_sha256": "0975aa49192da3e6ad4ee4f2e51a96a7d6558646caeaad18c736596d116c562f",
+  "source_code_revision": "4920300c54a5846a1f9552f410cf32d9bf14c091",
+  "source_reader_sha256": {
+    "src/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/scrape/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/scrape/fund_data/__init__.py": "7727b537ad6c06fa6ee4e24a10953d84b882aec28323add1ac487c177b9ecaca",
+    "src/scrape/fund_data/bundle/__init__.py": "e0d11cf8c7e27f777ede47cee0dc59cbcf0fc434a8f6f07d69b11b84cfee845e",
+    "src/scrape/fund_data/bundle/adapter.py": "13ceec2afdb21d3a41dea905c0e520ec6b424a1e87e58f2c47f896e5680e5df2",
+    "src/scrape/fund_data/bundle/columns.py": "b96858619aa7987705385741eae672b97abc3434fe25b057601096c5e8e497e3"
+  },
+  "snapshot_id": "367a067eab46e55fee31",
+  "content_revision": "2525b5d4cb4c225ef692599c66801b7f288ca9ba4102cd92bf5a55fb3a204a02",
+  "source_receipt_sha256": "806eecc739a430501b0e7721c28246a83dba4ba133477f7638882f4d32e6af19",
+  "as_of": "2026-12-02T18:13:04.599930+00:00",
+  "shares": 358,
+  "handoff_version": 15,
+  "numeric_columns": [
+    {
+      "member": "nav",
+      "column": "unit_nav",
+      "rows": 41964,
+      "selected_rows_sha256": "a7ef993a3e65b7a09eb33764bf243ee2144ca23046f39c0902449b8a094aff22",
+      "unit": "CNY_per_share"
+    },
+    {
+      "member": "nav",
+      "column": "accumulated_nav",
+      "rows": 41964,
+      "selected_rows_sha256": "a7ef993a3e65b7a09eb33764bf243ee2144ca23046f39c0902449b8a094aff22",
+      "unit": "CNY_per_share_provider_accumulated"
+    },
+    {
+      "member": "nav",
+      "column": "provider_daily_return_pct",
+      "rows": 41964,
+      "selected_rows_sha256": "a7ef993a3e65b7a09eb33764bf243ee2144ca23046f39c0902449b8a094aff22",
+      "unit": "percent_points_per_provider_day"
+    },
+    {
+      "member": "cash",
+      "column": "cash_per_share",
+      "rows": 1507,
+      "selected_rows_sha256": "219aa4d07f9ca0683efe1815e45ced37888d6eebfa9f26aa748cac766eb25351",
+      "unit": "CNY_per_share"
+    },
+    {
+      "member": "income",
+      "column": "realized_income",
+      "rows": 3867,
+      "selected_rows_sha256": "b36ea20b77ae014d8435e204c25f91638414e812015e0b0001e1d46f2ad8ef2a",
+      "unit": "CNY_per_10000_shares"
+    },
+    {
+      "member": "benchmark",
+      "column": "index_level",
+      "rows": 126,
+      "selected_rows_sha256": "5314251ba908a26bff36e72a9e935ea7e851ac0b1156bb1ec0ce2b06ddc6b742",
+      "unit": "index_points_CSI_H00300_gross_total_return"
+    },
+    {
+      "member": "fee_quote",
+      "column": "management_fee_annual_fraction",
+      "rows": 355,
+      "selected_rows_sha256": "a043f6773c4f3eda6261711d9ec7eaca0b685b749a681ec2cf61382fc4f72c4a",
+      "unit": "annual_fraction"
+    },
+    {
+      "member": "fee_quote",
+      "column": "custody_fee_annual_fraction",
+      "rows": 355,
+      "selected_rows_sha256": "a043f6773c4f3eda6261711d9ec7eaca0b685b749a681ec2cf61382fc4f72c4a",
+      "unit": "annual_fraction"
+    },
+    {
+      "member": "fee_quote",
+      "column": "management_custody_annual_fraction",
+      "rows": 355,
+      "selected_rows_sha256": "a043f6773c4f3eda6261711d9ec7eaca0b685b749a681ec2cf61382fc4f72c4a",
+      "unit": "annual_fraction"
+    }
+  ],
+  "group_results": [
+    {
+      "group_version": "cross-border-economic-peer.v1",
+      "scope": [
+        "cn_public_fund_share:006297",
+        "cn_public_fund_share:006880",
+        "cn_public_fund_share:011557",
+        "cn_public_fund_share:012386"
+      ],
+      "window": [
+        "2026-08-25",
+        "2026-11-30"
+      ],
+      "dates": 64,
+      "selected_rows_sha256": "1ff678780048bfcfce884193a379709a20fe65893df408c385c518bebaa2e777",
+      "column_ref": "research-column:sha256:8d8b6c342d24546b194574fd5b1969fd856a1061858c4c3c0b7d3c1264793999",
+      "job_id": "fund-v15-fof_original-daily-rank",
+      "job_spec_hash": "5ae6513a12f3c2d3b9b86c2d4d5be9e4c36f82c08f4cc2e4e70e18f59275e94b",
+      "rank_sha256": "94a823a0d7c2147b540b95834d2e207b8816d85430cc9ffb0253940835eae5a0",
+      "finite_values": 256,
+      "reported_stock_range": null,
+      "reported_risk_denominator_verified": false,
+      "artifacts": [
+        {
+          "name": "factor_series_data",
+          "sha256": "581c2aa8c59a6ddb6f4935ed353e0f33cb4501cbebc9c752186f49df5f7a3688",
+          "bytes": 7525
+        },
+        {
+          "name": "factor_series_receipt",
+          "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+          "bytes": 87
+        }
+      ]
+    },
+    {
+      "group_version": "fof-c800-totalwealth20-80.v1",
+      "scope": [
+        "cn_public_fund_share:010277",
+        "cn_public_fund_share:010866",
+        "cn_public_fund_share:012508",
+        "cn_public_fund_share:013539"
+      ],
+      "window": [
+        "2026-08-25",
+        "2026-11-30"
+      ],
+      "dates": 64,
+      "selected_rows_sha256": "58b1506efdf0a77075413e3a4d9f75eab6d223bdb66308bb45b48571ac4a7831",
+      "column_ref": "research-column:sha256:6a5b22556817017d08ca5692d45383ce2128b29ca6beb167659c3f2025ce9bc3",
+      "job_id": "fund-v15-fof_c800-daily-rank",
+      "job_spec_hash": "714a73739720ba6adee7ef5e56d3a6cacad4709bfa7acfe6a47abf7c139e9819",
+      "rank_sha256": "a59183aa8203e6c375495623cbbb638aa4e98f82ca2f6f5934a60bc1cf1327fc",
+      "finite_values": 256,
+      "reported_stock_range": null,
+      "reported_risk_denominator_verified": false,
+      "artifacts": [
+        {
+          "name": "factor_series_data",
+          "sha256": "b7c61a8b549dd5aac2260a36d64cfc2c4f2d81c6ab4b8b8282ce33dd87f1bdd7",
+          "bytes": 7534
+        },
+        {
+          "name": "factor_series_receipt",
+          "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+          "bytes": 87
+        }
+      ]
+    }
+  ],
+  "groups_not_mixed": true,
+  "bond_reference_quarantined": true,
+  "actual_lookthrough_verified": false,
+  "paid_costs_verified": false,
+  "reported_allocation_not_numeric": true,
+  "source_files_unchanged": true,
+  "cash_clock": {
+    "same_instant": true,
+    "same_rows": false,
+    "utc_asof": "2026-12-02T18:13:04.599930+00:00",
+    "offset_asof": "2026-12-03T02:13:04.599930+08:00",
+    "utc_rows": 1507,
+    "offset_rows": 1508,
+    "utc_sha256": "219aa4d07f9ca0683efe1815e45ced37888d6eebfa9f26aa748cac766eb25351",
+    "offset_sha256": "8530c2e20b1c481be80f675d079c7ff94f33770b19cb81283767a5965c5ad74d",
+    "historical_publication_inferred": false
+  },
+  "frontend_model": {
+    "status": "passed",
+    "model": "existing-factor-result",
+    "blocks": 2,
+    "series": 8,
+    "civil_dates": true,
+    "non_bar": true,
+    "rendered_browser": false
+  },
+  "screener_total_return_decisions_reproduced": false,
+  "historical_pit_claimed": false,
+  "predictive_effectiveness_claimed": false,
+  "orders": 0,
+  "production_registered": false,
+  "local_identity_fixture": true,
+  "direct_local_dispatch": true,
+  "keycloak_tested": false,
+  "amqp_tested": false,
+  "couchdb_tested": false,
+  "browser_render_tested": false,
+  "elapsed_seconds": 14.245545292040333,
+  "peak_rss_bytes": 432553984,
+  "acceptance_code_revision": "4601feba2",
+  "original_receipt_sha256": "dad80f58a909c986e64905210471e458d44c161e99b7c99414bf76e97ebfd5d2",
+  "repeat_r1_r2_job_rank_artifact_hashes_equal": true,
+  "validation": {
+    "normal_hooks_passed": 88,
+    "focused_passed": 11
+  },
+  "quoted_reference_texts": {
+    "cross-border-economic-peer.v1": [
+      "\u4e2d\u503a\u7efc\u5408\u5168\u4ef7\u6307\u6570\u6536\u76ca\u7387*80%+\u6caa\u6df1300\u6307\u6570\u6536\u76ca\u7387*20%",
+      "\u6caa\u6df1300\u6307\u6570\u6536\u76ca\u7387*20%+\u4e2d\u503a\u7efc\u5408\u5168\u4ef7\u6307\u6570\u6536\u76ca\u7387*80%"
+    ],
+    "fof-c800-totalwealth20-80.v1": [
+      "\u4e2d\u503a\u603b\u8d22\u5bcc\u6307\u6570\u6536\u76ca\u7387*80%+\u4e2d\u8bc1800\u80a1\u7968\u6307\u6570\u6536\u76ca\u7387*20%"
+    ]
+  },
+  "membership_binding": "Exact four-code scope per frozen group; broad economic_peer_group label shared by eight is not used as membership authority.",
+  "scope_limit": "Existing Alpha daily source-return ordinal ranks, local direct-dispatch fixture identity, retained artifact hash readback and frontend data model only. Does not reproduce cumulative wealth/DD/peer-return screener, retention choices or future labels. No browser/Keycloak/AMQP/CouchDB managed proof.",
+  "source_owner_unchanged": true,
+  "v14_acceptance_not_rerun": true,
+  "leomax_and_identity_work_paused": true
+}
