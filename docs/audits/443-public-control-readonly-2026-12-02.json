@@ -28,17 +28,47 @@
   },
   "resource_sample_observed_at_utc": "2026-12-02T12:07:45.432011+00:00",
   "resource_sample": {
-    "manager": {"memory_mib": 449.9, "memory_limit_bytes": 3221225472, "healthy": true},
-    "couchdb": {"memory_mib": 80.69, "memory_limit_bytes": 1073741824, "healthy": true},
-    "control_postgresql": {"memory_mib": 42.97, "container_memory_limit_bytes": 0, "healthy": true},
-    "keycloak": {"memory_mib": 616.5, "memory_limit_bytes": 1073741824, "healthy": true},
-    "rabbitmq": {"memory_mib": 141.1, "container_memory_limit_bytes": 0, "running": true, "healthcheck_configured": false}
+    "manager": {
+      "memory_mib": 449.9,
+      "memory_limit_bytes": 3221225472,
+      "healthy": true
+    },
+    "couchdb": {
+      "memory_mib": 80.69,
+      "memory_limit_bytes": 1073741824,
+      "healthy": true
+    },
+    "control_postgresql": {
+      "memory_mib": 42.97,
+      "container_memory_limit_bytes": 0,
+      "healthy": true
+    },
+    "keycloak": {
+      "memory_mib": 616.5,
+      "memory_limit_bytes": 1073741824,
+      "healthy": true
+    },
+    "rabbitmq": {
+      "memory_mib": 141.1,
+      "container_memory_limit_bytes": 0,
+      "running": true,
+      "healthcheck_configured": false
+    }
   },
   "notes": [
     "One bounded idle sample, not a resource peak or production load test.",
     "The security-bound control PostgreSQL path remains its configured private fixed address; ordinary dynamic service DNS was not substituted for it.",
     "An exploratory postgresql-control DNS TCP check was refused because its transport address is not the configured listening path. This was not misreported as a failure of the configured control database.",
     "OIDC discovery/JWKS availability is not proof of a user grant, token validation or protected Job authorization.",
-    "No read-write CouchDB acceptance or deployment of the new source-column Job/publisher patch is claimed."
-  ]
+    "No read-write CouchDB acceptance or deployment of the new source-column Job/publisher patch is claimed.",
+    "The effective CouchDB/Erlang nofile limit was read from the actual process and matches Docker: 65536 soft/hard. No further limit change was made."
+  ],
+  "couchdb_file_handle_sample": {
+    "observed_at_utc": "2026-12-02T12:19:55.275712+00:00",
+    "docker_nofile_soft": 65536,
+    "docker_nofile_hard": 65536,
+    "beam_smp_nofile_soft": 65536,
+    "beam_smp_nofile_hard": 65536,
+    "beam_smp_open_descriptors": 29
+  }
 }
