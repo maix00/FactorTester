@@ -101,3 +101,26 @@ plus one constrained native runtime. It proves AMQP credentials, real planning /
 outbox execution, separate prefork worker, durable local Job/result read-back
 and duplicate redelivery. Keycloak, CouchDB and full T/TL trading replay remain
 separate pending stages. No Linux queue result is claimed before its raw receipt.
+
+## Validation and handoff checkpoint
+
+Normal hooks passed339 tests for `dd64f5815` and231 for `0c90652d9`.
+Additional focused boundary/selector checks passed86; the factor-result Node
+suite passed6; TypeScript passed. The real66-product desktop/mobile component
+interaction rerun passed in3.90s, with no market requests or browser errors.
+This is not a browser/server p95 performance claim.
+
+One missing selector mapping briefly launched a full suite, which was interrupted
+and then corrected before the successful normal scoped hook. At interruption it
+reported641 passes and6 failures: five calc-workbook cases and one optional factor
+workspace case. The latter passed when rerun alone. Those full-suite failures are
+not fully triaged here, so no full-suite pass or proven baseline cause is claimed.
+
+Queue source-only package generated from clean `0c90652d9`:
+163,840 bytes; tar SHA-256
+`e4f66ffcfbc1a8a87d547c14703eb56f90feb890e4621be3681c8ce3ce7f5079`;
+manifest SHA-256
+`09e20ced181a5414d54a08c6cd312b37da16233e6a36787c30b569a2e99387eb`.
+Only ignored acceptance storage contains the tar/extracted files; the programs,
+package manifest recipe, tests and runbook are committed. A raw LeoMax receipt
+is still required before calling the actual AMQP stage passed.
