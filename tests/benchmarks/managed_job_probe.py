@@ -228,7 +228,11 @@ def main():
     revision=json.loads(Path('/data-io/manifest.json').read_text())['source_revision']
     os.environ.update(environment(revision))
     if '--reader' in sys.argv:
-        reader();return
+        try:reader()
+        except urllib.error.HTTPError as exc:
+            write('reader-error.json',{'phase':'independent_central_read','http_diagnostic':getattr(exc,'safe_diagnostic',{'category':'unclassified_http_error'})})
+            raise
+        return
     stages=[];processes=[];logs=[];state=None;http=None
     report=dict(status='failed',stages=stages,orders=0,production_registered=False,
         synthetic_only=True,human_login_tested=False,postgres_control_tested=False)
@@ -245,6 +249,7 @@ def main():
             value=json.loads(data)
             if value.get('issuer')!=f'{realm.BASE}/realms/{realm.REALM}': raise ValueError('issuer differs')
             return True
+        report['pending_operation']='keycloak_identity'
         wait_for(discovery)
         token,session=identity()
         owner=session['username']
@@ -255,8 +260,10 @@ def main():
                             transport_options={'read_timeout':3,'write_timeout':3}) as connection:
                 connection.connect();channel=connection.channel();channel.close()
             return True
+        report['pending_operation']='amqp_readiness'
         wait_for(amqp_ready)
         stage('authenticated_amqp_listener')
+        report['pending_operation']='couch_initialization'
         wait_for(lambda: request(COUCH+'/', basic=True))
         report['couch_initialization']=initialize_couch()
         stage('authenticated_private_couch_database')
@@ -274,6 +281,7 @@ def main():
         def api_ready():
             if not state.is_running(SOURCE): raise RuntimeError('normal backend process exited')
             return json_request('/api/test-authoring/research-column-sources',token)
+        report['pending_operation']='manager_source_offers'
         _,offers=wait_for(api_ready)
         if not any(s['installation']['owner']==owner for s in offers['sources']):
             raise ValueError('Manager source offers do not include actual owner')
@@ -282,6 +290,7 @@ def main():
         report['pending_operation']='selected_service_readiness'
         report['selected_service']=await_selected_service(token,running=lambda:state.is_running(SOURCE))
         stage('authenticated_published_backend_and_job_list')
+        report['pending_operation']='dispatch_startup'
         for label,command in (
             ('worker',[sys.executable,'-m','celery','-A','server.jobs.dispatch.worker_app','worker','--pool=prefork',
                        '--concurrency=1','--prefetch-multiplier=1','--without-gossip','--without-mingle','--without-heartbeat',
@@ -340,11 +349,14 @@ def main():
         wait_for(lambda:(STATE/'couch-restarted.json').is_file(),timeout=90)
         wait_for(lambda:request(COUCH+'/',basic=True),timeout=90)
         reader_log=(STATE/'reader.log').open('wb');logs.append(reader_log)
+        report['pending_operation']='independent_central_read'
         reader_process=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'--reader'],
             cwd=SOURCE,env=os.environ.copy(),stdout=reader_log,stderr=subprocess.STDOUT)
         processes.append(reader_process)
         code=reader_process.wait(timeout=90)
-        if code: raise RuntimeError('independent authenticated central read failed; inspect owned reader log')
+        if code:
+            if (STATE/'reader-error.json').is_file():report['reader_error']=json.loads((STATE/'reader-error.json').read_text())
+            raise RuntimeError('independent authenticated central read failed; inspect owned reader log')
         readback=json.loads((STATE/'reader.json').read_text())
         if readback['pid'] in {os.getpid(),processes[0].pid}: raise ValueError('independent reader PID differs contract')
         stage('independent_owner_read_after_couch_restart_without_local_outputs')

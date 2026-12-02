@@ -102,7 +102,7 @@ def verify_admissions(image_path,couch_path):
 
 
 
-SERVICE_FAILURE_SHA='50fcff4b693e7e69bc588c43f8626137b3c91d861cdc7955e724f27a8ea19ced'
+SERVICE_FAILURE_SHA='c1d1961563839d83e4db5bb28ed034b748b051481878cbe182826efc8250875a'
 SERVICE_PATCH_FILES={'managed_job_realm.py','managed_job_containers.py','managed_job_probe.py',
     'run_leomax_managed_job.py','realm/import/tr443-isolated-realm.json','RUN.md'}
 
@@ -122,7 +122,7 @@ def verify_service_patch(patch,digest,base_manifest,previous):
             or receipt.get('production_registration') is not False or receipt.get('orders')!=0):
         raise ValueError('previous service failure scope/baseline differs')
     peak=max(receipt['historical_peak_extra_bytes'],*(s['extra_bytes'] for s in receipt['storage_samples']))
-    if peak<3894350006: raise ValueError('previous service failure peak lost')
+    if peak<3895239150: raise ValueError('previous service failure peak lost')
     return manifest,peak
 
 

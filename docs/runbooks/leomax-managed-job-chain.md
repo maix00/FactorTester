@@ -169,3 +169,42 @@ whole-Acceptance accounting plus the existing 64MiB prospective allowance decide
 admission. This is not an increased cap or new baseline. First run the generated
 `python -B ... --preflight-only` command, then the full command. Local tests and
 static configuration checks are not successful Linux service or E2E evidence.
+
+## Published backend and selected Job-list readiness (2026-12-03)
+
+The next raw failed result SHA256
+`c1d1961563839d83e4db5bb28ed034b748b051481878cbe182826efc8250875a`
+actually passed Keycloak identity, authenticated AMQP, all four single-node DBs,
+and internal Manager admission/source offers. No Job was submitted. It reports
+HTTP400 at `/api/jobs`, zero orders/registration, removed owned containers,
+550,649,856-byte runtime memory peak and zero OOM. Its cumulative disk peak is
+3,895,239,150 bytes; the revised patch requires this exact receipt and inherits
+that peak. After the original reserve, 131,292,690 bytes remain before this small
+delta. Earlier receipt/archive/state stays retained and counted.
+
+Code contract: `local` is a supported alias for this Manager; it is not evidence
+of a wrong or missing production registration. `ManagerState.start` reports the
+spawned child, whereas fixed `service_ports()` publishes its port only after TCP
+listening. Manager-owned authoring/source APIs can return200 before that happens.
+The normal selected `/api/jobs` route returns400 if the requested local port is
+not yet published. A local HTTP route test with a real delayed TCP listener
+reproduces this400 and then200 after publication. Its identity/gateway use the
+existing unit seams; this is not new live OIDC/E2E evidence. Because the original
+response body was not retained, the exact branch causing that old400 remains
+unconfirmed.
+
+The probe now authenticates `/api/jobs/ports`, waits within a bounded deadline
+for8000 while checking that the backend child remains alive, then reads the
+normal selected Job list with `server_id=isolated-manager&scope=mine`. The actual
+Manager is constructed with that ID and the verified reciprocal organization
+binding. Run/detail/report requests use the same explicit ID. No target,
+permission or registration is invented. A narrowly classified disappearing-port
+400 may retry within the same readiness deadline; other400 responses fail.
+
+HTTP errors read at most4097 bytes for classification, close the response, and
+retain only status, method, path without query, finite error category, format and
+oversize flag. Unknown JSON/text bodies are never retained. Main/independent
+reader errors carry the fixed operation phase and the same safe metadata.
+The generated service-delta `RUN.md` discovers the latest SHA-exact failed receipt
+and provides preflight/full commands. Source/native/images, auth and resource
+limits remain unchanged. Whole-chain Job success still requires a new Linux run.

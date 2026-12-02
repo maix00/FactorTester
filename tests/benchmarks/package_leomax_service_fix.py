@@ -18,7 +18,7 @@ def package(root,output,*,require_clean=True):
     realm=output/'realm/import';realm.mkdir(parents=True)
     (realm/'tr443-isolated-realm.json').write_text(json.dumps(definition(),indent=2)+'\n')
     instructions=(output/'RUN.md').read_text()
-    instructions=instructions.replace('# Runner-only receipt-contract patch','# Isolated realm / single-node CouchDB service-fixture fix')
+    instructions=instructions.replace('# Runner-only receipt-contract patch','# Published backend readiness and safe normal-HTTP diagnostics')
     marker='$arguments = @('
     lookup=f'''$previous = @(Get-ChildItem $root -Directory -Filter 'tr443-managed-job-*' | ForEach-Object {{
     $receipt = Join-Path $_.FullName 'result.json'
@@ -39,9 +39,9 @@ bind is /shared-cache/service-patch, under a precreated directory of owned state
 Root/source remain readonly. Runtime and independent reader use the same sealed
 delta; the original owner/admission/UMA contracts are unchanged.
 
-The exact previous failure receipt is required. Its cumulative peak 3894350006
+The exact previous failure receipt is required. Its cumulative peak 3895239150
 bytes is inherited, never a new baseline. All old evidence remains counted.
-4GiB total less 256MiB reserve leaves 132181834 bytes before this small delta;
+4GiB total less 256MiB reserve leaves 131292690 bytes before this small delta;
 actual full-root accounting and 64MiB prospective admission still decide startup.
 Nothing here certifies successful Linux service startup or the full Job chain.
 '''
