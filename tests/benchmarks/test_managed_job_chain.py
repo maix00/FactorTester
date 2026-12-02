@@ -201,10 +201,16 @@ def test_service_delta_is_readonly_and_preserves_base_source_and_reader_path(tmp
     result=package(root,output,require_clean=False)
     manifest=json.loads((output/'manifest.json').read_text())
     assert set(manifest['files'])==runner.SERVICE_PATCH_FILES
-    assert result['expanded_bytes']<128*1024
-    assert not (output/'source').exists()
+    assert result['expanded_bytes']<512*1024
+    assert manifest['application_payload_changed'] is True
+    assert sorted(p.relative_to(output/'source').as_posix() for p in (output/'source').rglob('*.py'))==sorted(runner.SOURCE_PATCHES)
+    for path in runner.SOURCE_PATCHES:
+        assert (root/path).is_file()
+        assert (output/'source'/path).read_bytes()==(root/path).read_bytes()
     command=c.runtime_command('runtime','anchor',Path('base'),Path('state'),output)
     assert 'dst=/shared-cache/service-patch,readonly' in ' '.join(command)
+    for path in runner.SOURCE_PATCHES:
+        assert f'dst=/data-io/source/{path},readonly' in ' '.join(command)
     assert command[-1]=='/shared-cache/service-patch/managed_job_probe.py'
     assert next(i for i,v in enumerate(command) if 'dst=/shared-cache,readonly' not in v and v.endswith('dst=/shared-cache')) < next(i for i,v in enumerate(command) if 'dst=/shared-cache/service-patch,readonly' in v)
     assert '--read-only' in command and '--network=container:anchor' in command
@@ -226,12 +232,12 @@ def test_single_node_system_db_existing_is_verified_and_app_db_is_fresh():
 def test_service_delta_requires_real_failure_and_inherits_actual_peak(tmp_path):
     from tests.benchmarks.package_leomax_service_fix import package
     from tests.benchmarks.package_leomax_managed_runner_patch import BASE_MANIFEST
-    previous=Path(__file__).parent/'fixtures/managed-image-admissions/job-list-failure.json'
+    previous=Path(__file__).parent/'fixtures/managed-image-admissions/run-source-failure.json'
     before=runner.hash_file(previous)
     output=tmp_path/'delta'
     result=package(Path(__file__).resolve().parents[2],output,require_clean=False)
     _,peak=runner.verify_service_patch(output,result['manifest_sha256'],BASE_MANIFEST,previous)
-    assert peak==3895239150 and runner.hash_file(previous)==before==runner.SERVICE_FAILURE_SHA
+    assert peak==3896409295 and runner.hash_file(previous)==before==runner.SERVICE_FAILURE_SHA
     assert runner.admit(runner.ORIGINAL_FREE,runner.ORIGINAL_LOCAL,peak,runner.PROSPECTIVE)==runner.ORIGINAL_LOCAL
     assert peak+runner.PROSPECTIVE < runner.CAP-runner.RESERVE
 

@@ -102,9 +102,11 @@ def verify_admissions(image_path,couch_path):
 
 
 
-SERVICE_FAILURE_SHA='c1d1961563839d83e4db5bb28ed034b748b051481878cbe182826efc8250875a'
+SERVICE_FAILURE_SHA='08373bed8a90533df99b836e5ae6b96062a2c6a7a9436b07d573e45fb2d18878'
+SOURCE_PATCHES=('server/manager/http/service_selection.py','server/manager/http/job_proxy_routes.py',
+    'server/modules/research/research_jobs.py')
 SERVICE_PATCH_FILES={'managed_job_realm.py','managed_job_containers.py','managed_job_probe.py',
-    'run_leomax_managed_job.py','realm/import/tr443-isolated-realm.json','RUN.md'}
+    'run_leomax_managed_job.py','realm/import/tr443-isolated-realm.json','RUN.md'} | {'source/'+p for p in SOURCE_PATCHES}
 
 
 def verify_service_patch(patch,digest,base_manifest,previous):
@@ -112,7 +114,8 @@ def verify_service_patch(patch,digest,base_manifest,previous):
     if (set(manifest['files'])!=SERVICE_PATCH_FILES or manifest.get('purpose')!='isolated-service-startup-fix'
             or manifest.get('base_packet_manifest_sha256')!=base_manifest
             or manifest.get('previous_result_sha256')!=SERVICE_FAILURE_SHA
-            or manifest.get('application_payload_changed') is not False):
+            or manifest.get('application_payload_changed') is not True
+            or manifest.get('source_patches')!=list(SOURCE_PATCHES)):
         raise ValueError('unexpected service fixture delta')
     if hash_file(previous)!=SERVICE_FAILURE_SHA: raise ValueError('original service failure receipt checksum differs')
     receipt=json.loads(previous.read_bytes())
@@ -122,7 +125,7 @@ def verify_service_patch(patch,digest,base_manifest,previous):
             or receipt.get('production_registration') is not False or receipt.get('orders')!=0):
         raise ValueError('previous service failure scope/baseline differs')
     peak=max(receipt['historical_peak_extra_bytes'],*(s['extra_bytes'] for s in receipt['storage_samples']))
-    if peak<3895239150: raise ValueError('previous service failure peak lost')
+    if peak<3896409295: raise ValueError('previous service failure peak lost')
     return manifest,peak
 
 
@@ -159,8 +162,10 @@ def main():
                 or service_patch.is_relative_to(packet) or packet.is_relative_to(service_patch)
                 or not args.previous_result.resolve(strict=True).is_relative_to(accounting)):
             parser.error('separate counted service patch and original failure receipt required')
-        _,service_history=verify_service_patch(service_patch,args.expected_service_patch_manifest_sha256,
+        patch_manifest,service_history=verify_service_patch(service_patch,args.expected_service_patch_manifest_sha256,
             args.expected_manifest_sha256,args.previous_result)
+        for path in SOURCE_PATCHES:
+            if not (packet/'source'/path).is_file(): raise ValueError('source overlay target absent from original packet')
     elif args.expected_service_patch_manifest_sha256 or args.previous_result:
         parser.error('service patch arguments must be supplied together')
     if hash_file(root/'bundle-manifest.json')!=ORIGINAL_MANIFEST_SHA:
@@ -218,6 +223,7 @@ def main():
         historical_peak_extra_bytes=historical,storage_samples=[],containers={},orders=0,production_registration=False,
         built=False,pulled=False,host_runner_sha256=hash_file(runner),
         service_patch_manifest_sha256=args.expected_service_patch_manifest_sha256,
+        application_source_patches=({p:patch_manifest['files']['source/'+p] for p in SOURCE_PATCHES} if service_patch is not None else {}),
         previous_result_sha256=SERVICE_FAILURE_SHA if service_patch is not None else None,couch_image_admission_sha256=COUCH_SHA,image_admission_sha256=IMAGES_SHA)
     def inspect(name): return json.loads(docker('inspect',name))[0]
     def sample(prospective=0):
@@ -284,6 +290,7 @@ def main():
         if service_patch is not None:
             (state/'service-patch').mkdir()  # existing target beneath the owned RW bind; root stays readonly
             mounts+=(('/shared-cache/service-patch',False),)
+            mounts+=tuple(('/data-io/source/'+p,False) for p in SOURCE_PATCHES)
         create(runtime_command(names['runtime'],anchor,packet,state,service_patch),'runtime',RUNTIME,anchor=anchor,
             mounts=mounts)
         restarted=False;deadline=time.monotonic()+600

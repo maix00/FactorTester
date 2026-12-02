@@ -1234,3 +1234,9 @@ def test_amqp_publisher_change_selects_confirmation_outbox_and_planning_checks()
     assert set(targets)=={'tests/server/test_job_dispatch_runner.py',
                           'tests/server/test_job_dispatch_outbox.py',
                           'tests/server/test_job_dispatch_planning.py'}
+
+
+def test_managed_run_failure_receipt_selects_its_reader_contract():
+    assert selector.select({"tests/benchmarks/fixtures/managed-image-admissions/run-source-failure.json"}) == (
+        "SCOPED", ["tests/benchmarks/test_managed_job_chain.py"],
+    )

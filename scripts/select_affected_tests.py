@@ -699,6 +699,7 @@ EXACT_PATH_TESTS = {
     "tests/benchmarks/package_leomax_managed_runner_patch.py": ("tests/benchmarks/test_managed_job_chain.py",),
     "tests/benchmarks/package_leomax_service_fix.py": ("tests/benchmarks/test_managed_job_chain.py",),
     "tests/benchmarks/fixtures/managed-image-admissions/startup-failure.json": ("tests/benchmarks/test_managed_job_chain.py",),
+    "tests/benchmarks/fixtures/managed-image-admissions/run-source-failure.json": ("tests/benchmarks/test_managed_job_chain.py",),
     "tests/benchmarks/fixtures/managed-image-admissions/job-list-failure.json": ("tests/benchmarks/test_managed_job_chain.py",),
     "tests/benchmarks/run_leomax_managed_job.py": ("tests/benchmarks/test_managed_job_chain.py", "tests/benchmarks/test_managed_job_snapshot.py"),
     "tests/benchmarks/package_leomax_managed_job.py": ("tests/benchmarks/test_managed_job_chain.py", "tests/benchmarks/test_managed_job_snapshot.py"),

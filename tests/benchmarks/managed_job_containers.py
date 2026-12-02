@@ -67,6 +67,9 @@ def runtime_command(name,anchor,packet,state,service_patch=None):
     if service_patch is not None:
         extra=['--mount',f'type=bind,src={service_patch},dst={patch_root},readonly',
                '-e','TR_ISOLATED_SERVICE_PATCH_ROOT='+patch_root]
+        for path in ('server/manager/http/service_selection.py','server/manager/http/job_proxy_routes.py',
+                     'server/modules/research/research_jobs.py'):
+            extra+=['--mount',f'type=bind,src={service_patch / "source" / path},dst=/data-io/source/{path},readonly']
     entry=patch_root+'/managed_job_probe.py' if service_patch is not None else '/data-io/managed_job_probe.py'
     return base(name,'runtime',anchor)+['--tmpfs','/tmp:rw,size=64m,mode=1777',
         '--workdir=/data-io/source','--mount',f'type=bind,src={packet},dst=/data-io,readonly',
