@@ -254,7 +254,7 @@ def main():
                 # Dummy credentials still do not belong in collected logs.
                 for secret in ('isolated-couch-fixture-only','isolated-fixture-only-not-a-production-credential','isolated-directory-fixture-only'):
                     log=log.replace(secret,'[redacted]')
-                (state/(role+'.docker.log')).write_text(log)
+                (state/(role+'.docker.log')).write_text(log,encoding='utf-8')
             except Exception: report['log_collection_failed']=True
         errors=[]
         for name in reversed(created):

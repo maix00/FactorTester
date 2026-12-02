@@ -14,7 +14,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 if __package__:
     from . import managed_job_realm as realm
@@ -274,6 +274,9 @@ def main():
             finite_values=5,report_ref=record.report_ref,controller_pid=os.getpid(),worker_pid=processes[0].pid)
     except Exception as exc:
         report['error_type']=type(exc).__name__
+        if isinstance(exc,urllib.error.HTTPError):
+            report['http_status']=exc.code
+            report['http_path']=urlsplit(exc.url).path
         # Credentials/tokens/provider response bodies never enter the public receipt.
         raise
     finally:
