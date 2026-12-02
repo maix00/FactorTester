@@ -241,3 +241,17 @@ def test_authenticated_readiness_is_bounded_when_transport_never_starts():
     with pytest.raises(TimeoutError,match='authenticated AMQP readiness timeout'):
         wait_authenticated_amqp('synthetic-only',timeout=1,connection_factory=Connection,clock=lambda:now[0],sleep=sleep)
     assert now[0]==1
+
+
+def test_manager_import_has_no_implicit_local_futures_installation():
+    import subprocess,sys
+    code='''import importlib.abc,sys
+class Guard(importlib.abc.MetaPathFinder):
+    def find_spec(self,fullname,*args):
+        if fullname=='sources.LocalCNFutures.CNFutures':
+            raise AssertionError('Manager startup loaded an unselected futures source')
+sys.meta_path.insert(0,Guard())
+import server.manager.runtime
+'''
+    result=subprocess.run([sys.executable,'-c',code],capture_output=True,text=True,timeout=20)
+    assert result.returncode==0,result.stderr

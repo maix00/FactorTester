@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any, List, cast
 from tools.products.Futures import FuturesContract
 import settings as Settings
@@ -256,4 +257,7 @@ def build_submission_tree():
         return Settings.get_cat_tree().tree
 
 
-tree = build_submission_tree()
+@lru_cache(maxsize=1)
+def get_submission_tree():
+    """Resolve the submission catalog only for an actual product-path request."""
+    return build_submission_tree()

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from server.services.product_tree import find_node_by_path, get_minimal_paths, tree
+from server.services.product_tree import find_node_by_path, get_minimal_paths, get_submission_tree
 from tools.products.product_path_selection import set_product_resolver
 
 
@@ -75,7 +75,7 @@ def resolve_selection_products(raw_paths: list[str] | None, tree) -> tuple[list[
 
 def resolve_products_from_paths(raw_paths: list[str]):
     """Resolve immutable selection paths against the submission product tree."""
-    return resolve_selection_products(raw_paths, tree)
+    return resolve_selection_products(raw_paths, get_submission_tree())
 
 
 set_product_resolver(resolve_products_from_paths)
