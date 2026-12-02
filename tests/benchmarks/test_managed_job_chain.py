@@ -232,12 +232,12 @@ def test_single_node_system_db_existing_is_verified_and_app_db_is_fresh():
 def test_service_delta_requires_real_failure_and_inherits_actual_peak(tmp_path):
     from tests.benchmarks.package_leomax_service_fix import package
     from tests.benchmarks.package_leomax_managed_runner_patch import BASE_MANIFEST
-    previous=Path(__file__).parent/'fixtures/managed-image-admissions/run-source-failure.json'
+    previous=Path(__file__).parent/'fixtures/managed-image-admissions/job-owner-failure.json'
     before=runner.hash_file(previous)
     output=tmp_path/'delta'
     result=package(Path(__file__).resolve().parents[2],output,require_clean=False)
     _,peak=runner.verify_service_patch(output,result['manifest_sha256'],BASE_MANIFEST,previous)
-    assert peak==3896409295 and runner.hash_file(previous)==before==runner.SERVICE_FAILURE_SHA
+    assert peak==3897714181 and runner.hash_file(previous)==before==runner.SERVICE_FAILURE_SHA
     assert runner.admit(runner.ORIGINAL_FREE,runner.ORIGINAL_LOCAL,peak,runner.PROSPECTIVE)==runner.ORIGINAL_LOCAL
     assert peak+runner.PROSPECTIVE < runner.CAP-runner.RESERVE
 

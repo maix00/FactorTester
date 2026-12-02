@@ -107,8 +107,10 @@ EXACT_PATH_TESTS = {
         "tests/scripts/test_research_sharing_smoke_fixture.py",
     ),
     "tools/testers/settings/json_schema.py": ("tests/server/test_configuration_editor_schema.py",),
+    "tests/server/test_manager_local_run_identity.py": ("tests/server/test_manager_local_run_identity.py",),
+    "tests/benchmarks/fixtures/managed-image-admissions/job-owner-failure.json": ("tests/benchmarks/test_managed_job_chain.py",),
     "tests/server/test_nonbar_manager_transient_sources.py": ("tests/server/test_nonbar_manager_transient_sources.py",),
-    "server/manager/http/service_selection.py": ("tests/scripts/test_worktree_manager_client_app.py", "tests/server/test_nonbar_manager_transient_sources.py", "tests/server/test_federated_job_delegation.py"),
+    "server/manager/http/service_selection.py": ("tests/server/test_manager_local_run_identity.py", "tests/scripts/test_worktree_manager_client_app.py", "tests/server/test_nonbar_manager_transient_sources.py", "tests/server/test_federated_job_delegation.py"),
     "server/manager/services/test_authoring.py": (
         "tests/server/test_configuration_editor_schema.py",
         "tests/server/test_job_configuration_restore.py",

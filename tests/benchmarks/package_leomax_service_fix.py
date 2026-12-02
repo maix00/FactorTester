@@ -21,7 +21,7 @@ def package(root,output,*,require_clean=True):
     realm=output/'realm/import';realm.mkdir(parents=True)
     (realm/'tr443-isolated-realm.json').write_text(json.dumps(definition(),indent=2)+'\n')
     instructions=(output/'RUN.md').read_text()
-    instructions=instructions.replace('# Runner-only receipt-contract patch','# Explicit Run-source upload and authenticated loopback source handoff')
+    instructions=instructions.replace('# Runner-only receipt-contract patch','# Existing local Run Bearer delegation repair')
     instructions=instructions.replace('No application source, wheel or image is copied or rebuilt.',
         'Three reviewed application modules are overlaid read-only at existing source file targets; no wheel or image is rebuilt.')
     marker='$arguments = @('
@@ -46,9 +46,9 @@ bind is /shared-cache/service-patch, under a precreated directory of owned state
 Root/source remain readonly. Runtime and independent reader use the same sealed
 delta; the original owner/admission/UMA contracts are unchanged.
 
-The exact previous failure receipt is required. Its cumulative peak 3896409295
+The exact previous failure receipt is required. Its cumulative peak 3897714181
 bytes is inherited, never a new baseline. All old evidence remains counted.
-4GiB total less 256MiB reserve leaves 130122545 bytes before this small delta;
+4GiB total less 256MiB reserve leaves 128817659 bytes before this small delta;
 actual full-root accounting and 64MiB prospective admission still decide startup.
 Nothing here certifies successful Linux service startup or the full Job chain.
 '''

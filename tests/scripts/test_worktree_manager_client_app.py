@@ -682,6 +682,7 @@ def test_run_submission_honours_the_requested_business_port(
     calls = []
 
     def route_request(route, **values):
+        assert values["delegated_user_token"] == "user-token"
         calls.append((route.server_id, route.port, values["path"]))
         return manager.GatewayResponse(
             status=(200 if values["path"].endswith("capability-preview") else 202),

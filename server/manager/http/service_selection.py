@@ -552,6 +552,7 @@ class ServiceSelectionRoutesMixin:
                     method="POST",
                     body=self._run_body_for_route(body, route, principal),
                     content_type=content_type,
+                    **({"delegated_user_token": self._bearer_token()} if not route.remote else {}),
                 )
             except (ConnectionError, OSError, RuntimeError, ValueError) as exc:
                 unavailable.append({

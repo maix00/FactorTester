@@ -102,7 +102,7 @@ def verify_admissions(image_path,couch_path):
 
 
 
-SERVICE_FAILURE_SHA='08373bed8a90533df99b836e5ae6b96062a2c6a7a9436b07d573e45fb2d18878'
+SERVICE_FAILURE_SHA='50c873723919b72761d19ddcd3ae4dfc35f90c53a931d44dd5ec078d34388669'
 SOURCE_PATCHES=('server/manager/http/service_selection.py','server/manager/http/job_proxy_routes.py',
     'server/modules/research/research_jobs.py')
 SERVICE_PATCH_FILES={'managed_job_realm.py','managed_job_containers.py','managed_job_probe.py',
@@ -125,7 +125,7 @@ def verify_service_patch(patch,digest,base_manifest,previous):
             or receipt.get('production_registration') is not False or receipt.get('orders')!=0):
         raise ValueError('previous service failure scope/baseline differs')
     peak=max(receipt['historical_peak_extra_bytes'],*(s['extra_bytes'] for s in receipt['storage_samples']))
-    if peak<3896409295: raise ValueError('previous service failure peak lost')
+    if peak<3897714181: raise ValueError('previous service failure peak lost')
     return manifest,peak
 
 
