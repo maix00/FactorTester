@@ -1,0 +1,65 @@
+{
+  "observed_at": "2026-12-02 Asia/Taipei",
+  "checkout": "7cb94a1a3b1be4d9e86f0f8c97143854e88ab92a",
+  "reference_document": "docs/audits/paper-duration-reference-2026-11-03.json",
+  "local_job_presence": {
+    "b9f55303ad454ccc85df3de83cb114ef": false,
+    "4cc0b3ef8407403ba5eb2932d9ecda73": false,
+    "7f115a04a7df4551982f8c8dac34c99e": false,
+    "a48b865b2fae454bbd8f54a4bae3d1de": false,
+    "48e49b3569804312a47b2333ca6804cf": false,
+    "31b43a58677d43f5bcab41e1d81c9ddc": false
+  },
+  "historical_job_packets_present": false,
+  "historical_ledger_equity_bytes_verified": false,
+  "current_source_sha256": {
+    "SgChgPct": "5723ad8721907007b9dae3554b8480528589fac915f11a765c87e3ecab2bf381",
+    "SgChgDurDay": "fadff76b7343ccca69e5429db37ef7384d0974f34cc0d7489d48733c71b1fa52",
+    "TsDurDev": "578fb89793fccc7ca6b243cb3bae094b58bf53c0ef8d921951813c2de01845ce",
+    "TsHistCmp": "290bd372df6f03eed5e7f187dda2b55c05c96ed7b5ee4a1343874972696f65cb"
+  },
+  "historical_source_snapshots": [
+    {
+      "family": "TsHistCmp",
+      "requested_fingerprint": "980ecd128aa37d4e7af2014cbc80967f90610b61f989a9605b30b94b4192437c",
+      "response_recomputed_fingerprint": "f61ab67f363d9f227ffa1c9d1a1a01f3cdbd7728d09362e15b0dd0998c3d152e",
+      "source_sha256": "290bd372df6f03eed5e7f187dda2b55c05c96ed7b5ee4a1343874972696f65cb"
+    },
+    {
+      "family": "SgChgPct",
+      "requested_fingerprint": "4c8cbc2982b3b15da00e8c393d8935ce11b528e91c09f1f5027ef88e5255f8f4",
+      "response_recomputed_fingerprint": "468cd3d32270049c59ceb972a716e2a241a881e00523f75065ab6e79abcb22b2",
+      "source_sha256": "c85dce708d21f639a578d1860d336e63ed18322eb6447a937c26e9d8c947a695"
+    },
+    {
+      "family": "SgChgDurDay",
+      "requested_fingerprint": "51c8da080339888a556f9df002d319f52e8265342058e6236fb61660cc6efd35",
+      "response_recomputed_fingerprint": "0aac2d4a462ea7f6c8af8b2404cf8d06fb4add4c41b1717805ede291373c9d65",
+      "source_sha256": "fd7805d7db4a78eca57a4f34287858b76315965f66f7afdb8fdff60fdbd53c2d"
+    },
+    {
+      "family": "TsDurDev",
+      "requested_fingerprint": "d52a8b1e43471c1ac6361b81a25c3ffa8b7a75eb8780a7129cd59f2f723ceae2",
+      "response_recomputed_fingerprint": "cadfadece90f5e6786f70c62ec339b5bd0aafe33298ce8ac028d30a0fdbe7749",
+      "source_sha256": "578fb89793fccc7ca6b243cb3bae094b58bf53c0ef8d921951813c2de01845ce"
+    }
+  ],
+  "source_snapshot_match": {
+    "TsHistCmp": true,
+    "SgChgPct": false,
+    "SgChgDurDay": false,
+    "TsDurDev": true
+  },
+  "original_signal_align_source_sha256": {
+    "4140495b7b9b3c43b54e09b75bc7d892697c67f2": "027aa12c46c54c3a613fa05f40969db819cdd7dd00e3982074b6b9f7f5831c91",
+    "bf6bddc0288d1112ed1a16817f01afd51c2b1e2f": "027aa12c46c54c3a613fa05f40969db819cdd7dd00e3982074b6b9f7f5831c91"
+  },
+  "missing_for_exact_equivalence": [
+    "original frozen RunSpec and strategy/execution configuration per Job",
+    "verified original per-layer factor source bytes and parameter resolution",
+    "original source and trading-rule revisions or documented differences",
+    "original orders, fills and complete unsampled equity projections with currency and clocks"
+  ],
+  "offline_diagnostic_receipt": "docs/audits/nautilus-duration-native-diagnostic-2026-12-02.json",
+  "diagnostic_is_historical_equivalence": false
+}
