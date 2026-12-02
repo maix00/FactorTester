@@ -40,6 +40,30 @@ class ObservedFundRank(FactorFamily):
                          'analyses': ['factor_evaluation'], 'configuration': {'shared': {'factors': [factor]}}}}
 
 
+def execute_local_fixture(payload, state, *, job_id):
+    """Existing isolated direct-dispatch fixture, not an HTTP/auth/queue substitute."""
+    import settings
+    from server.jobs.models import JobRecord
+    from server.jobs.states import JobStatus
+    from server.jobs.repository.sqlite import JobRepository
+    from server.jobs.dispatch.contract import DispatchMessage, RESEARCH_PROCESS_RUNNER_PATHS
+    from server.jobs.dispatch.celery_app import execute_plan_payload, execute_dispatch_payload
+    repository = JobRepository(settings.CACHE_DB_PATH)
+    job = repository.create(JobRecord(job_id=job_id, run_id=payload['run_id'], owner=payload['_owner'],
+        owner_issuer='urn:isolated-acceptance:identity-fixture', owner_subject='local-fixture-not-keycloak-validated',
+        workspace_id=payload['workspace_id'], kind='factor_evaluation', status=JobStatus.SUBMITTED,
+        deployment_id='isolated-fund-acceptance', service_port=8000, job_spec=payload,
+        run_spec_hash=hashlib.sha256(json.dumps(payload['run_spec'], sort_keys=True).encode()).hexdigest(),
+        runner_path=RESEARCH_PROCESS_RUNNER_PATHS['factor_evaluation']))
+    message = DispatchMessage(job.job_id, 1, job.deployment_id, job.run_spec_hash, job.job_spec_hash, 8000)
+    repository.claim_planning(job.job_id, 1)
+    assert execute_plan_payload(message.to_dict(), repository=repository)['status'] == 'planned', repository.load(job.job_id).error
+    status = execute_dispatch_payload(message.to_dict(), repository=repository)
+    reopened = JobRepository(settings.CACHE_DB_PATH).load(job.job_id)
+    assert status['status'] == 'succeeded', reopened.error
+    return job,reopened
+
+
 def run(handoff_path, state, *, start=None, end=None, require_benchmark_calendar=False):
     if state.exists():
         raise ValueError('fresh isolated state directory required; preserve previous receipts')
@@ -116,24 +140,7 @@ def run(handoff_path, state, *, start=None, end=None, require_benchmark_calendar
     if require_benchmark_calendar and not calendar_matches:
         raise ValueError('common benchmark-date source coverage incomplete; inspect coverage.json')
     payload = factor_payload(selection, state)
-    from server.jobs.models import JobRecord
-    from server.jobs.states import JobStatus
-    from server.jobs.repository.sqlite import JobRepository
-    from server.jobs.dispatch.contract import DispatchMessage, RESEARCH_PROCESS_RUNNER_PATHS
-    from server.jobs.dispatch.celery_app import execute_plan_payload, execute_dispatch_payload
-    repository = JobRepository(settings.CACHE_DB_PATH)
-    job = repository.create(JobRecord(job_id='fund-observed-rank', run_id=payload['run_id'], owner=installation.owner,
-        owner_issuer='urn:isolated-acceptance:identity-fixture', owner_subject='local-fixture-not-keycloak-validated',
-        workspace_id=payload['workspace_id'], kind='factor_evaluation', status=JobStatus.SUBMITTED,
-        deployment_id='isolated-fund-acceptance', service_port=8000, job_spec=payload,
-        run_spec_hash=hashlib.sha256(json.dumps(payload['run_spec'], sort_keys=True).encode()).hexdigest(),
-        runner_path=RESEARCH_PROCESS_RUNNER_PATHS['factor_evaluation']))
-    message = DispatchMessage(job.job_id, 1, job.deployment_id, job.run_spec_hash, job.job_spec_hash, 8000)
-    repository.claim_planning(job.job_id, 1)
-    assert execute_plan_payload(message.to_dict(), repository=repository)['status'] == 'planned', repository.load(job.job_id).error
-    status = execute_dispatch_payload(message.to_dict(), repository=repository)
-    reopened = JobRepository(settings.CACHE_DB_PATH).load(job.job_id)
-    assert status['status'] == 'succeeded', reopened.error
+    job,reopened=execute_local_fixture(payload,state,job_id='fund-observed-rank')
     artifacts = [{'name': p.name, 'bytes': p.stat().st_size, 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()}
                  for p in (state / 'artifacts').rglob('*') if p.is_file()]
     assert any(a['name'].endswith('.json') for a in artifacts)
