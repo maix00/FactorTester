@@ -86,6 +86,9 @@ def _normalize_data_column_parameter(value: Any) -> Any:
 
 def data_column_parameter_manifest(value: Any) -> Any:
     """Return a JSON-safe, source-preserving value for a data-column parameter."""
+    if isinstance(value, ResearchColumn):
+        return {"schema": _EXPR_SCHEMA, "version": _EXPR_VERSION,
+                "expression": {"kind": "research_column", "column": value.manifest()}}
     if isinstance(value, DataColumnRef):
         return value.manifest()
     if isinstance(value, DataColumn):

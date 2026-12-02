@@ -1,3 +1,4 @@
+import {formatDate} from "../../format.ts";
 import {chartInteraction} from "./chart-interaction";
 import {adaptRotatedChartInput} from "./rotated-input";
 import {useEffect, useRef, useState} from "react";
@@ -23,7 +24,7 @@ type Chart = {addSeries: (type: unknown, options: object, pane?: number) => Seri
   remove: () => void};
 type Library = {createChart: (node: HTMLElement, options: object) => Chart;
   CandlestickSeries: unknown; HistogramSeries: unknown; LineSeries: unknown};
-type Options = {bars: Bar[]; indicators: Indicator[]; product: string;
+type Options = {dateOnly?: boolean; bars: Bar[]; indicators: Indicator[]; product: string;
   loadRange: (minimum: number, maximum: number, maxPoints: number) => Promise<Bar[] | null>;
   translate?: (value: string) => string};
 type Controller = {dispose: () => void; setVisibleRange: (minimum: number, maximum: number) => void};
@@ -53,7 +54,7 @@ function normalizedPoints(points: Point[]) {
     value === null ? {time} : {time, value});
 }
 
-function FactorChart({bars, indicators, product, loadRange, controller,
+function FactorChart({bars, indicators, product, loadRange, controller, dateOnly=false,
   translate = value => value}: Options & {controller: {current: Chart | null}}) {
   const chartNode = useRef<HTMLDivElement>(null);
   const chart = useRef<Chart | null>(null);
@@ -84,11 +85,11 @@ function FactorChart({bars, indicators, product, loadRange, controller,
       grid: {vertLines: {color: "#edf0f4"}, horzLines: {color: "#edf0f4"}},
       timeScale: {timeVisible: true, secondsVisible: true, rightOffset: 6,
         tickMarkFormatter: (time: number, kind: number, locale: string) =>
-          new Date(Number(time) * 1000).toLocaleString(locale, kind < 3
+          dateOnly ? formatDate(new Date(Number(time) * 1000).toISOString().slice(0,10), {month:"numeric",day:"numeric"}) : new Date(Number(time) * 1000).toLocaleString(locale, kind < 3
             ? {month: "numeric", day: "numeric"}
             : {hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false})},
       localization: {timeFormatter: (time: number) =>
-        new Date(Number(time) * 1000).toLocaleString()},
+        dateOnly ? formatDate(new Date(Number(time) * 1000).toISOString().slice(0,10)) : formatDate(Number(time), {dateStyle:"short",timeStyle:"medium"})},
       ...chartInteraction,
     });
     chart.current = instance;
@@ -213,7 +214,7 @@ function FactorChart({bars, indicators, product, loadRange, controller,
         style={{height: hasPrices ? Math.max(620, 340 + indicators.length * 130) : Math.max(320, 160 + indicators.length * 130)}}
         aria-label={`${product} · ${translate(hasPrices ? "价格与因子指标" : "因子指标")}`} />
       {selected && <ChartPopover anchor={selected.anchor}
-        title={new Date(selected.timestamp).toLocaleString()}
+        title={dateOnly ? formatDate(new Date(selected.timestamp).toISOString().slice(0,10)) : formatDate(selected.timestamp, {dateStyle:"short",timeStyle:"medium"}, "milliseconds")}
         onClose={() => setSelected(null)}>
         <dl>{selected.rows.map(([label, value]) => <div key={label}>
           <dt>{label}</dt><dd>{value}</dd></div>)}</dl>

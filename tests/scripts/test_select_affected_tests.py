@@ -1216,3 +1216,12 @@ def test_non_bar_job_wiring_keeps_existing_and_new_regression_suites():
         mode, targets = selector.select({path})
         assert mode == 'SCOPED'
         assert 'tests/server/test_research_column_jobs.py' in targets
+
+
+def test_queue_probe_and_clean_resolver_select_offline_native_boundary_checks():
+    for path in ('tests/benchmarks/package_leomax_queue_job.py', 'tests/benchmarks/run_leomax_queue_job.py',
+                 'tests/benchmarks/leomax_queue_job_probe.py', 'tests/benchmarks/verify_declared_research_job.py',
+                 'server/services/factor_inputs/resolver.py'):
+        mode,targets=selector.select({path})
+        assert mode=='SCOPED'
+        assert 'tests/benchmarks/test_leomax_queue_job.py' in targets

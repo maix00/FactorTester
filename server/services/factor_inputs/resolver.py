@@ -5,7 +5,6 @@ import threading
 from contextlib import contextmanager
 from typing import cast
 
-from server.modules.custom_factors.factor_library_service import build_factor_library_overview
 from tools.factors.source_loading import load_factor_family_from_source
 from server.services.factor_inputs.frozen_records import (
     frozen_factor_record,
@@ -324,6 +323,7 @@ def _visible_library_overview(username: str) -> dict:
         owners = authorized_factor_library_owners(
             username, include_shared=request_active, scope="use",
         )
+        from server.modules.custom_factors.factor_library_service import build_factor_library_overview
         overview = build_factor_library_overview(
             username, include_subordinates=request_active, authorized_owners=owners,
         )

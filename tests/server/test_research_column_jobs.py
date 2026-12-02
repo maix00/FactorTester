@@ -100,6 +100,8 @@ def test_research_parameter_roundtrip_preserves_source_and_factor_composition(tm
     expression = ColumnRef(selection)
     restored = _normalize_data_column_parameter(data_column_parameter_manifest(expression))
     assert restored._structural_key() == expression._structural_key()
+    direct = data_column_parameter_manifest(selection)
+    assert _normalize_data_column_parameter(json.loads(json.dumps(direct))).column == selection
     parameter = DataColumnParam('SourceNAVColumn443', default_value=selection)
     assert parameter.default_value.column == selection
 
@@ -179,3 +181,15 @@ def test_existing_run_api_submits_non_bar_without_trial_plan(client, tmp_path, m
     assert listing.status_code == 200
     assert listing.get_json()['sources'][0]['installation']['owner'] == 'alice'
     assert 'snapshot_root' not in listing.get_data(as_text=True)
+
+
+def test_plan_hash_freezes_source_unit_semantics(tmp_path, monkeypatch):
+    from server.jobs.planning.research_execution import build_execution_plan, verify_execution_plan
+    selection = setup_source(tmp_path, monkeypatch)
+    payload = frozen_payload(tmp_path, selection)
+    definition = {'semantics_version': '1', 'definition': {'unit': 'CNY_per_share'}}
+    monkeypatch.setattr('sources.research.describe_column', lambda *args, **kwargs: definition)
+    payload['execution_plan'] = build_execution_plan('factor_evaluation', payload)
+    definition['definition']['unit'] = 'CNY_per_10_shares'
+    with pytest.raises(RuntimeError, match='changed after planning'):
+        verify_execution_plan('factor_evaluation', payload)

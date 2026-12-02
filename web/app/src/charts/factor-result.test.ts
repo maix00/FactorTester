@@ -41,3 +41,18 @@ test("factor price request uses frozen settings and product identity", () => {
     start_date:undefined,end_date:undefined,
   });
 });
+
+test("research columns never request market overlay and retain civil date axis", async () => {
+  const {isResearchColumnResult, factorDatesAreCivil} = await import("./factor-result.ts");
+  assert.equal(isResearchColumnResult({input_kind:"research_columns"}), true);
+  assert.equal(isResearchColumnResult({configuration:{analyses:{factor_evaluation:{execution:{settings:{input_kind:"research_columns"}}}}}}), true);
+  assert.equal(isResearchColumnResult({configuration:{analyses:{factor_evaluation:{execution:{settings:{data_source:"Local"}}}}}}), false);
+  assert.equal(factorDatesAreCivil([{dates:["2026-08-26","2026-12-01"],values:[1,2]}]), true);
+  assert.equal(factorDatesAreCivil([{dates:["2026-08-26T00:00:00Z"],values:[1]}]), false);
+});
+
+test("product display uses source names without changing full selection identity", async () => {
+  const {factorProductLabel} = await import("./factor-result.ts");
+  assert.equal(factorProductLabel("source:product:000311", [{product:"source:product:000311",desc:"基金A",dates:[],values:[]}]), "000311 · 基金A");
+  assert.equal(factorProductLabel("cn_public_fund_share:000311", []), "000311");
+});

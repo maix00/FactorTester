@@ -46,8 +46,6 @@ def _run_analysis(payload: dict[str, Any], sink: Any, cancel_event: Any, *, kind
             return
         sink.emit_start(total=1, groups=1, phase="compute")
         if kind == "factor_evaluation":
-            from server.jobs.factor_analysis.evaluation import FactorEvaluation
-
             from server.jobs.report_outputs.factor_evaluation_definitions import FACTOR_SERIES_OUTPUTS
 
             include_series = bool(FACTOR_SERIES_OUTPUTS.intersection(payload.get("output_requests") or ()))
@@ -55,6 +53,7 @@ def _run_analysis(payload: dict[str, Any], sink: Any, cancel_event: Any, *, kind
                 from server.jobs.factor_analysis.research_columns import run_columns
                 result = run_columns(payload, include_series=include_series)
             else:
+                from server.jobs.factor_analysis.evaluation import FactorEvaluation
                 result = FactorEvaluation.from_run_spec(payload).run(include_series=include_series)
             if include_series and payload.get("input_kind") != "research_columns":
                 result["factor_series"] = {"schema_version": 1, **result}

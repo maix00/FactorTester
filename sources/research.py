@@ -46,7 +46,7 @@ def installations(owner):
     return result
 
 
-def resolve(selection: ResearchColumn, *, owner: str):
+def _installed(selection: ResearchColumn, *, owner: str):
     if selection.installation.owner != owner:
         raise PermissionError('research installation is not owned by this principal')
     matches = [(bundle, installation, config) for bundle, installation, config in installations(owner)
@@ -59,14 +59,37 @@ def resolve(selection: ResearchColumn, *, owner: str):
     member = next((m for m in bundle.members if m.id == selection.member_id), None)
     if member is None:
         raise ValueError('unknown installed research member')
-    target = dict(member.integrations).get(config['reader_integration'])
-    if not target:
-        raise ValueError('source does not declare the installed reader capability')
+    return bundle, member, config
+
+
+def _capability(target):
     module, symbol = target.split(':', 1)
     factory = importlib.import_module(module)
     for part in symbol.split('.'):
         factory = getattr(factory, part)
-    return bundle, factory(Path(config['snapshot_root']))
+    return factory
+
+
+def describe_column(selection, *, owner):
+    bundle, member, config = _installed(selection, owner=owner)
+    target = dict(member.integrations).get('field_semantics')
+    if target is None:
+        return None
+    semantics = _capability(target)()
+    definition = semantics['members'][member.id][selection.column_key]
+    if definition.get('source_column') != next(c.source_column for c in member.data_columns if c.key == selection.column_key):
+        raise ValueError('column semantics and Bundle declaration differ')
+    if definition.get('allowed_for_numeric_research') is not True:
+        raise ValueError('source does not allow numeric research on this field')
+    return {'semantics_version': semantics['semantics_version'], 'definition': definition}
+
+
+def resolve(selection: ResearchColumn, *, owner: str):
+    bundle, member, config = _installed(selection, owner=owner)
+    target = dict(member.integrations).get(config['reader_integration'])
+    if not target:
+        raise ValueError('source does not declare the installed reader capability')
+    return bundle, _capability(target)(Path(config['snapshot_root']))
 
 
 def offers(owner):

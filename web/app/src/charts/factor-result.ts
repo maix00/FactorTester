@@ -85,3 +85,29 @@ export function observationBounds(series: FactorSeries[], timestampOf: (time: un
   }
   return Number.isFinite(first) && Number.isFinite(last) ? { start_date: new Date(first).toISOString(), end_date: new Date(last).toISOString() } : {};
 }
+
+/** Non-Bar research must not infer an OHLC/market feed from its product ID. */
+export function isResearchColumnResult(...values: unknown[]): boolean {
+  const visit = (value: unknown, depth: number): boolean => {
+    if (depth > 5 || !value || typeof value !== "object" || Array.isArray(value)) return false;
+    const row = value as Record<string, any>;
+    if (row.input_kind === "research_columns") return true;
+    return [row.result, row.configuration, row.job_spec, row.run_spec,
+      row.analyses?.factor_evaluation, row.execution, row.settings].some(child => visit(child, depth + 1));
+  };
+  return values.some(value => visit(value, 0));
+}
+
+export function factorDatesAreCivil(series: FactorSeries[]): boolean {
+  return series.length > 0 && series.every(item => item.dates.length > 0 &&
+    item.dates.every(value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)));
+}
+
+
+/** Short display only; the complete ref remains the selection value and title. */
+export function factorProductLabel(product: string, series: FactorSeries[]): string {
+  const desc = series.find(item => factorProductIdentity(item) === product)?.desc;
+  const suffix = product.includes(":") ? product.slice(product.lastIndexOf(":") + 1) : "";
+  if (desc && desc !== product) return suffix && suffix.length <= 16 && suffix !== desc ? `${suffix} · ${desc}` : desc;
+  return product.length > 20 && product.includes(":") ? product.slice(product.lastIndexOf(":") + 1) : product;
+}

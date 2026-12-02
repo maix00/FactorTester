@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Empty, Select, Spin } from "antd";
 import { FullscreenOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
-import { buildFactorModel, factorIndicators, factorPriceRequest, factorProductIdentity, observationBounds, type FactorModel } from "../charts/factor-result.ts";
+import { buildFactorModel, isResearchColumnResult, factorDatesAreCivil, factorProductLabel, factorIndicators, factorPriceRequest, factorProductIdentity, observationBounds, type FactorModel } from "../charts/factor-result.ts";
 import { loadChartRuntime, mountFactorChart, type MarketBar } from "../charts/runtime.ts";
 import { barsOf, timestampOf } from "../charts/market-data.ts";
 import { readJobArtifact } from "../artifacts.ts";
@@ -23,7 +23,7 @@ export function FactorResults({ result, artifactName, job, marketOverlay }: {
   const [model, setModel] = useState<FactorModel | null>(null), [product, setProduct] = useState("");
   const [bars, setBars] = useState<MarketBar[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState(""), [priceError, setPriceError] = useState("");
   const host = useRef<HTMLDivElement>(null);
-  const showMarketOverlay = marketOverlay !== undefined;
+  const showMarketOverlay = marketOverlay !== undefined && !isResearchColumnResult(result, marketOverlay.configuration, model?.payload);
   const priceConfiguration = marketOverlay?.configuration;
   useEffect(() => {
     const abort = new AbortController(); setLoading(true); setError(""); setModel(null);
@@ -37,6 +37,14 @@ export function FactorResults({ result, artifactName, job, marketOverlay }: {
   }, [result, artifactName, job.job_id, job.server_id, job.service_port, job.execution_node_id]);
   const layers = useMemo(() => model?.series.filter((item) => factorProductIdentity(item) === product) || [], [model, product]);
   const products = useMemo(() => [...new Set(model?.series.map(factorProductIdentity) || [])], [model]);
+  const productLabels = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const item of model?.series || []) {
+      const id = factorProductIdentity(item);
+      if (!labels.has(id)) labels.set(id, factorProductLabel(id, [item]));
+    }
+    return labels;
+  }, [model]);
   useEffect(() => {
     if (!showMarketOverlay || !model || !product) return;
     const abort = new AbortController(); setLoading(true); setPriceError(""); setBars([]);
@@ -54,7 +62,7 @@ export function FactorResults({ result, artifactName, job, marketOverlay }: {
     let cancelled = false, dispose: (() => void) | undefined;
     void loadChartRuntime().then(() => {
       if (cancelled || !host.current) return;
-      dispose = mountFactorChart(host.current, { bars: showMarketOverlay ? bars : [], indicators: factorIndicators(layers, timestampOf), product, loadRange: async () => null,
+      dispose = mountFactorChart(host.current, { bars: showMarketOverlay ? bars : [], indicators: factorIndicators(layers, timestampOf), product, dateOnly: !showMarketOverlay && factorDatesAreCivil(layers), loadRange: async () => null,
         translate: (value) => ({"因子指标":t("factorResults.layers"),"价格与因子指标":t("factorResults.chart"),"开盘价":t("market.open"),"最高价":t("market.high"),"最低价":t("market.low"),"收盘价":t("market.close"),"成交量":t("market.volume"),"持仓量":t("market.openInterest")} as Record<string,string>)[value] || value }).dispose;
     }).catch((cause) => { if (!cancelled) setError(cause.message); });
     return () => { cancelled = true; if (dispose) queueMicrotask(dispose); };
@@ -63,7 +71,7 @@ export function FactorResults({ result, artifactName, job, marketOverlay }: {
   if (!model) return <Spin />;
   if (!model.series.length) return <Empty description={t("empty")} />;
   return <section className="tr-factor-results">
-    <header><h2>{t("factorResults.title")}</h2><Select aria-label={t("factorResults.product")} value={product} options={products.map((value) => ({value,label:value}))} onChange={setProduct} />{mobile && <Button type="text" icon={<FullscreenOutlined />} aria-label={t("market.fullscreen")} onClick={() => setExpanded(true)} />}</header>
+    <header><h2>{t("factorResults.title")}</h2><Select aria-label={t("factorResults.product")} value={product} options={products.map((value) => ({value,label:<span title={value}>{productLabels.get(value) || value}</span>}))} onChange={setProduct} />{mobile && <Button type="text" icon={<FullscreenOutlined />} aria-label={t("market.fullscreen")} onClick={() => setExpanded(true)} />}</header>
     {priceError ? <Alert type="warning" message={t("factorResults.priceUnavailable")} description={priceError} /> : null}
     <div className="tr-factor-result-formulas">{layers.map((item,index) => <div key={index}><span className="tr-factor-index">F{index+1}</span><span>{item.layer || item.factor_alias || model.factor.alias}</span>{item.math_expr ? <Formula latex={item.math_expr} /> : null}</div>)}</div>
     {expanded ? <DetailsPanel title={t(showMarketOverlay ? "factorResults.chart" : "factorResults.title")} forceFullscreen landscape onClose={() => setExpanded(false)}><div className="tr-chart-fullscreen tr-factor-result-chart"><div ref={host} /></div></DetailsPanel> : <div className="tr-chart-host tr-factor-result-chart"><div ref={host} />{loading ? <div className="tr-market-loading" role="status"><Spin /><span>{t("market.loading")}</span></div> : null}</div>}

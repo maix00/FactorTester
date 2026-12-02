@@ -88,7 +88,7 @@ def bound_expressions(payload):
 
 
 def plan_columns(payload):
-    from sources.research import installations
+    from sources.research import installations, describe_column
     _, _, selections = bound_expressions(payload)
     installed = {installation: (bundle, config) for bundle, installation, config in installations(payload['_owner'])}
     for selection in selections:
@@ -108,27 +108,41 @@ def plan_columns(payload):
     return {'kind': 'factor_evaluation', 'input_kind': 'research_columns',
             'factor_ref': payload['factor_ref'], 'factors': payload['factors'],
             'products': sorted({p for s in selections for p in s.products}),
-            'research_columns': [s.manifest() for s in selections]}, []
+            'research_columns': [s.manifest() for s in selections],
+            'column_semantics': [{"column_ref": s.ref, "semantics": describe_column(s, owner=payload['_owner'])} for s in selections]}, []
 
 
 def run_columns(payload, *, include_series):
-    from sources.research import resolve
+    from sources.research import resolve, describe_column
     from traderesearch_data.research.columns import read_column
     factor, expression, selections = bound_expressions(payload)
-    inputs = [read_column(*resolve(selection, owner=payload['_owner']), selection) for selection in selections]
+    resolved = [resolve(selection, owner=payload['_owner']) for selection in selections]
+    inputs = [read_column(bundle, reader, selection) for (bundle, reader), selection in zip(resolved, selections, strict=True)]
     output = evaluate_columns(inputs, [expression])[0]
     import numpy as np
     finite = np.isfinite(output.to_numpy())
     result = {'schema_version': 1, 'input_kind': 'research_columns', 'factor_ref': payload['factor_ref'],
               'factor_alias': factor.alias, 'rows': len(output), 'products': list(output.columns),
               'finite_values': int(finite.sum()), 'missing_values': int((~finite).sum()),
-              'source_evidence': [{k: data[k] for k in ('column_ref', 'binding', 'source_receipt', 'selected_rows_sha256')}
-                                  for data in inputs],
+              'source_evidence': [{**{k: data[k] for k in ('column_ref', 'binding', 'source_receipt', 'selected_rows_sha256')},
+                                   'column_semantics': describe_column(selection, owner=payload['_owner'])}
+                                  for data, selection in zip(inputs, selections, strict=True)],
               'historical_availability_claimed': all(s.mode == 'point_in_time' for s in selections),
               'orders': 0}
     if include_series:
-        result['factor_series'] = {'schema_version': 1, 'series': [
-            {'product': str(product), 'desc': str(product), 'factor_ref': payload['factor_ref'], 'factor_alias': factor.alias, 'dates': [d.date().isoformat() for d in output.index],
+        from traderesearch_data.research.catalog import read_catalog
+        labels = {}
+        for (bundle, reader), selection in zip(resolved, selections, strict=True):
+            members = tuple(m.id for m in bundle.members if m.kind == 'instrument_definitions')
+            if members:
+                catalog = read_catalog(bundle, selection.installation, reader, snapshot_id=selection.snapshot_id,
+                    content_revision=selection.content_revision, identity_members=members)
+                for item in catalog['products']:
+                    if item['product_ref'] in selection.products:
+                        labels.setdefault(item['product_ref'], item.get('name') or item.get('current_name') or item['product_ref'])
+        result['factor_series'] = {'schema_version': 1, 'input_kind': 'research_columns',
+            'source_evidence': result['source_evidence'], 'historical_availability_claimed': result['historical_availability_claimed'], 'series': [
+            {'product': str(product), 'desc': labels.get(str(product), str(product)), 'factor_ref': payload['factor_ref'], 'factor_alias': factor.alias, 'dates': [d.date().isoformat() for d in output.index],
              'values': [float(v) if np.isfinite(v) else None for v in output[product]]}
             for product in output.columns]}
     return result
