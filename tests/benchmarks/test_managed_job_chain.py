@@ -206,6 +206,7 @@ def test_service_delta_is_readonly_and_preserves_base_source_and_reader_path(tmp
     command=c.runtime_command('runtime','anchor',Path('base'),Path('state'),output)
     assert 'dst=/shared-cache/service-patch,readonly' in ' '.join(command)
     assert command[-1]=='/shared-cache/service-patch/managed_job_probe.py'
+    assert next(i for i,v in enumerate(command) if 'dst=/shared-cache,readonly' not in v and v.endswith('dst=/shared-cache')) < next(i for i,v in enumerate(command) if 'dst=/shared-cache/service-patch,readonly' in v)
     assert '--read-only' in command and '--network=container:anchor' in command
     monkeypatch.setenv('TR_ISOLATED_SERVICE_PATCH_ROOT','/shared-cache/service-patch')
     assert '/data-io/source:/shared-cache/service-patch:/data-io:' in environment('a'*40)['PYTHONPATH']

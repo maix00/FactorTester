@@ -68,9 +68,9 @@ def runtime_command(name,anchor,packet,state,service_patch=None):
         extra=['--mount',f'type=bind,src={service_patch},dst={patch_root},readonly',
                '-e','TR_ISOLATED_SERVICE_PATCH_ROOT='+patch_root]
     entry=patch_root+'/managed_job_probe.py' if service_patch is not None else '/data-io/managed_job_probe.py'
-    return base(name,'runtime',anchor)+extra+['--tmpfs','/tmp:rw,size=64m,mode=1777',
+    return base(name,'runtime',anchor)+['--tmpfs','/tmp:rw,size=64m,mode=1777',
         '--workdir=/data-io/source','--mount',f'type=bind,src={packet},dst=/data-io,readonly',
-        '--mount',f'type=bind,src={state},dst=/shared-cache',
+        '--mount',f'type=bind,src={state},dst=/shared-cache']+extra+[
         '-e','PYTHONPATH=/data-io/source:/data-io:/shared-cache:/opt/factortester/app',
         '-e','PYTHONDONTWRITEBYTECODE=1','-e','OPENBLAS_NUM_THREADS=1','-e','OMP_NUM_THREADS=1',
         '-e','RAYON_NUM_THREADS=1','-e','NO_PROXY=127.0.0.1,localhost','-e','TR_MANAGER_ENDPOINT=',
