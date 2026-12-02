@@ -709,7 +709,7 @@ def main() -> None:
                 source_coverage.append({
                     key: receipt[key] for key in (
                         "contract_uid", "signal_product_ref", "series_ref", "instrument_id",
-                        "source_sha256", "selected_sha256", "selected_clock_sha256",
+                        "source_sha256", "selected_bars_sha256", "selected_clock_sha256",
                         "selected_count", "first_available_ns", "last_available_ns", "trading_end_ns",
                     ) if key in receipt
                 })
