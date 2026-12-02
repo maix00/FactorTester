@@ -1,0 +1,17 @@
+{
+  "archive": ".artifacts/acceptance/443-leomax-physical-schema-fix-2026-12-02.tar",
+  "bytes": 51200,
+  "sha256": "b8ea7035d18ef51da8c7cca0242607026e92985031a9e286d315f576d558dd4f",
+  "revision": "8dff6fb2435f9b214a035d593fac536900c37ede",
+  "changed_files_sha256": {
+    "resume_leomax_phase1.py": "460f4b7c9a3fd66307e1be261453ba53012e81d4285ca7ef71acc6295219a14e",
+    "verify_leomax_factor_inputs.py": "b807eb1351750aa1313d1f88b9b0a580db310fc8bb01485c833f1c52f79f1e57",
+    "minute_compat.py": "866422e7db7b4497c8ab9894dadfad5e840a4505a1ddaea904e780147b7bec93"
+  },
+  "normal_affected_hook_passed": 115,
+  "focused_tests_passed": 21,
+  "generic_canonical_reader_changed": false,
+  "market_data_modified_or_copied": false,
+  "Linux_factor_retry": "pending operator execution",
+  "reported_failure": "Legacy T2403 physical input lacks contract_uid; previous footer inventory did not retain full schemas."
+}

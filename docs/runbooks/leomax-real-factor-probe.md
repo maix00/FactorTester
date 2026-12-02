@@ -93,3 +93,29 @@ hash as a substitute for LeoMax's actual receipts.
 Mac real-source native validation passed with no Rust rebuild. Canonical bridge
 catalog/precompute helpers match the sealed image source. Focused source tests
 and normal hooks are retained separately; the final Linux run remains pending.
+
+## Legacy physical identity compatibility
+
+The first actual Linux factor attempt reached the physical T2403 input and
+failed because the old physical file lacks `contract_uid`. The prior 22-file
+footer receipt retained required-field/clock summaries, not full column names;
+Mac schema cannot be presumed identical to LeoMax. Source-owned preprocessing
+already documents `unique_instrument_id` as the historical UID column.
+
+Apply the small physical-schema patch to the external `tr443-real-factor`
+directory (including its new manifest), then repeat the same command. The
+source-owned `minute_compat.py` checks the actual header/rows and exact portable
+filename against the frozen UID. It accepts canonical UID, verified legacy full
+unique UID, or a verified row exchange+full contract-symbol pair. Contradiction,
+null identity, missing independent identity, wrong file or clock fails. It never
+infers identity from the filename alone. Compatibility is normalization in
+bounded Arrow/MarketBar memory; no source file or canonical bridge reader is
+changed. Canonical reader's missing-contract_uid rejection remains tested.
+
+The new result records each selected physical schema and identity profile plus
+the compatibility module SHA. Extra identity columns must agree even when a
+canonical UID exists. Factor calculation, complete source hashes, causal-prefix
+validation, strict zero-order mode, image/auxiliary hashes, readonly mounts and
+the original resource/disk budgets remain unchanged. No actual legacy file rows
+have been claimed verified until the next Linux receipt. Normal hooks passed
+115 tests; focused adapter/factor/resume tests passed 21.
