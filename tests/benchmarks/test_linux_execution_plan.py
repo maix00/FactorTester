@@ -71,3 +71,5 @@ def test_acceptance_overlay_is_offline_and_does_not_compile_or_launch_managed_se
     assert "USER 1000:1000" in text
     assert "maturin build" not in text and "cargo build" not in text
     assert "manager-entrypoint" not in text and "wireguard" not in text.lower()
+    ignored = Path(str(dockerfile) + ".dockerignore").read_text().splitlines()
+    assert ignored == ["**", "!tests/", "!tests/**/", "!tests/**/*.py"]

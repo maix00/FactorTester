@@ -1518,6 +1518,7 @@ for _linux_acceptance_path in (
     "tests/benchmarks/verify_execution_io.py",
     "tests/benchmarks/test_linux_execution_plan.py",
     "tests/benchmarks/fixtures/execution-runtime.Dockerfile",
+    "tests/benchmarks/fixtures/execution-runtime.Dockerfile.dockerignore",
 ):
     EXACT_PATH_TESTS[_linux_acceptance_path] = ("tests/benchmarks/test_linux_execution_plan.py",)
 EXACT_PATH_TESTS["tests/benchmarks/bench_historical_duration_native.py"] = (
