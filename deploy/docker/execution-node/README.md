@@ -74,3 +74,57 @@ download package, but it does not invoke the user's local runtime. This
 operator Compose is only for Manager-managed execution nodes and does not
 auto-download or enable the desktop runtime. No local-runtime package is
 published until a signed catalog entry and matching artifact are installed.
+
+## Windows host admission
+
+A Windows computer can host this Linux execution node through WSL2 and a
+compatible Linux container engine. The worker, Data I/O socket and shared
+cache must live in the same Linux environment. Give that environment a unique
+storage-domain ID, separate from the Windows host and every other machine.
+Keep active Parquet, cache and node-state files in its Linux filesystem.
+Check source adapters against the mounted paths before advertising offers.
+ChatGPT device access and a signed-in desktop application do not enroll a
+Manager-managed node.
+
+For LeoMax, the reported 32 GB RAM and x86_64 CPU are sufficient to attempt
+one bounded worker. These hardware details have not been independently
+verified on that machine. WSL2 access, a running container engine, a compatible
+tested image and the following network/identity configuration remain prerequisites.
+The installed Python 3.13, Git and Node do not supply this runtime. Reuse a
+tested Linux amd64 image with its matching Alpha/Nautilus wheels. CUDA and the
+reported RTX 5060 are not prerequisites for the current CPU factor/replay path.
+
+| Connection | Direction and authority |
+| --- | --- |
+| Node registration, leases, Job RPC and result upload | Node to its owning Manager over authenticated HTTPS. Node tokens bind issuer, audience, node and Manager, with `tr:execution:node`. |
+| Work delivery | Node to the owning Manager's RabbitMQ, with ACLs limited to the exact target queue. The Compose bundle supplies no broker listener or external firewall rule. |
+| Market API | Authorized Manager to the node's advertised market endpoint with `tr:market:read`. The default host binding is loopback, so it does not provide remote reachability. |
+| Local data batches | Worker to Data I/O over a private Linux Unix socket and shared immutable cache files. |
+| Persisted authority | Manager retains Jobs and publishes verified reports. Node SQLite is private metadata. Node report/input transfers use bounded, hashed HTTP blocks, without direct access to Manager SQLite, PostgreSQL or CouchDB. |
+
+Use an existing approved private route, such as the site's WireGuard network,
+for broker and market reachability. A node behind NAT can initiate control and
+broker connections, but its market endpoint also needs a Manager-reachable
+route. Site-specific listener, TLS and routing configuration must be reviewed
+before activation. PostgreSQL's independent tunnel does not authorize general
+node or broker access. Never reuse a desktop user's browser session as the
+node service identity.
+
+Node registration has a 60-second directory TTL and requires continuing
+heartbeats. Registration alone grants no user access. The user needs the
+existing resource-scoped `use` authorization for the selected node and source
+installation. The descriptor must identify the actual tested service deployment,
+Bundle version/fingerprint, offers and adapters; empty offers cannot satisfy
+data requirements.
+
+Before enabling a persistent node, validate Compose without starting services,
+verify CA/issuer/audience and the exact queue ACL, and review the proposed
+descriptor and resource grants. Then run an isolated one-worker acceptance
+against a non-production Manager/broker namespace: register, check permissions
+and expiry, preview/submit a small frozen T/TL Job, download and hash-check all
+selected outputs, exercise cancellation and worker restart, and compare both
+factor modes on identical source inputs. Retain cgroup peak, swap/OOM counters,
+elapsed time and disk peak. Start with 2 CPUs, one prefork child and prefetch one;
+budget worker, Data I/O, market service and OS headroom separately. The existing
+2 GiB worker and 1 GiB Data I/O defaults require workload-specific verification.
+This procedure does not authorize production registration, new grants or trades.
