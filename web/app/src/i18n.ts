@@ -1,3 +1,4 @@
+import {sourceTaskMessages} from "./source-task-messages.ts";
 import {dataSourceMessages} from "./data-source-messages.ts";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
@@ -6,6 +7,7 @@ export const resources = {
   zh: {
     common: {
       dataSources: dataSourceMessages.zh,
+      sourceTasks:sourceTaskMessages.zh,
       factorType: { overview: "类型概览", target: "待测因子", bestMatch: "最匹配类型", method: "相关性方法",
         productCount: "产品数", category: "类型", correlation: "相关系数", reference: "因子", references: "参照因子",
         products: "产品画像", product: "产品", profiles: "画像", ranking: "类型排名", score: "匹配分",
@@ -111,6 +113,7 @@ export const resources = {
   en: {
     common: {
       dataSources: dataSourceMessages.en,
+      sourceTasks:sourceTaskMessages.en,
       factorType: { overview: "Type overview", target: "Target factor", bestMatch: "Closest type", method: "Correlation method",
         productCount: "Products", category: "Type", correlation: "Correlation", reference: "Factor", references: "Reference factors",
         products: "Product profiles", product: "Product", profiles: "Profiles", ranking: "Type ranking", score: "Match score",

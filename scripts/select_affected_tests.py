@@ -1345,6 +1345,11 @@ for _research_path in (
     EXACT_PATH_TESTS[_research_path] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get(_research_path, ()),
                                                          "tests/server/test_research_column_jobs.py")))
 
+for _path in ('web/app/src/pages/jobs.tsx','web/app/src/components/source-tasks.tsx','web/app/src/source-task-messages.ts'):
+    EXACT_PATH_TESTS[_path] = ('tests/scripts/test_source_tasks_browser.py',)
+EXACT_PATH_TESTS['web/app/src/i18n.ts'] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get('web/app/src/i18n.ts', ('tests/release/test_configuration_editor_frontend.py',)), 'tests/scripts/test_source_tasks_browser.py')))
+EXACT_PATH_TESTS['tests/benchmarks/verify_installed_closeout.py'] = ('tests/server/test_source_tasks.py',)
+
 # Installed source tasks use the ordinary planner/executor and owner API.
 for _path in (
     'server/jobs/dispatch/contract.py', 'server/jobs/dispatch/executor_app.py',

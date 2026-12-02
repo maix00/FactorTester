@@ -35,6 +35,8 @@ def run(payload,sink,cancel):
                 if time.monotonic()>deadline or logs.stat().st_size>1024*1024:raise TimeoutError('source task runtime budget exceeded')
                 time.sleep(.05)
             if child.returncode:raise ValueError('source task command failed; inspect owned diagnostics')
+        except InterruptedError:
+            sink.emit_error('cancelled',cancelled=True);return
         finally:
             if child.poll()is None:child.terminate()
             try:child.wait(timeout=5)
@@ -52,5 +54,5 @@ def run(payload,sink,cancel):
             else:sink.emit_core_artifact(name,value)
         else:sink.emit_bytes_artifact(name,path.read_bytes(),extension='csv',content_type='text/csv')
     sink.emit_result_summary({'source_task_ref':binding['offer']['task_ref'],'as_of':binding['as_of'],
-        'clock_simulation':binding['clock_simulation'],'result_available':True,'orders':0,
+        'clock_simulation':binding['clock_simulation'],'result_available':True,
         **{key:result[key]for key in ('current_peer_rows','current_status_counts','candidate_version')if key in result}})

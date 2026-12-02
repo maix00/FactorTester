@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Alert, Button, Select, Tabs, Tag } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { SourceTasksPanel } from "../components/source-tasks.tsx";
 import { FunctionPage } from "../components/function-page.tsx";
 import { TRDataTable } from "../components/data-table.tsx";
 import { JobDetail } from "../components/job-detail.tsx";
@@ -15,6 +16,7 @@ import { formatDate } from "../format.ts";
 import { useJobConfigurationRestore } from "../configuration/use-job-configuration-restore.ts";
 export function JobsPage({ embedded = false }: { embedded?: boolean }): React.ReactElement {
   const { t } = useTranslation(); const instance = usePageInstance(); const mobile = useCompactLayout();
+  const [sourceTasksOpen,setSourceTasksOpen]=useState(false);
   const { canRestore, restore, restoring } = useJobConfigurationRestore();
   const [rows, setRows] = useState<any[]>([]), [page, setPage] = useState(1), [size, setSize] = useState(20), [total, setTotal] = useState(0);
   const [actualPage, setActualPage] = useState(1), [hasMore, setHasMore] = useState(false);
@@ -42,9 +44,10 @@ export function JobsPage({ embedded = false }: { embedded?: boolean }): React.Re
   }, [page, size, scope, username, revision, instance.active, objectFilter.objectKind, objectFilter.objectRef, objectFilter.objectOwnerRef, objectFilter.objectAlias]);
   const scopes = ["server", "cross-server", "mine", "subordinates"].map((key) => ({ key, value: key, label: t(`jobs.scopes.${key}`) }));
   const changeScope = (value: string): void => { setScope(value as JobScope); setPage(1); setActualPage(1); setUsername(""); setRows([]); setUsers([]); };
-  const refresh = <Button icon={<ReloadOutlined />} loading={loading} onClick={() => setRevision((value) => value + 1)}>{t("configuration.reload")}</Button>;
+  const refresh = <><Button onClick={()=>setSourceTasksOpen(true)}>{t("sourceTasks.title")}</Button><Button icon={<ReloadOutlined />} loading={loading} onClick={() => setRevision((value) => value + 1)}>{t("configuration.reload")}</Button></>;
   const objectLabel = instance.args.jobObjectAlias || instance.args.jobObjectRef || "";
   const content = <>
+    {sourceTasksOpen?<SourceTasksPanel onClose={()=>setSourceTasksOpen(false)}/>:null}
     {objectLabel ? <div className="tr-page-filters"><Tag>{t("jobs.objectHistory", { object: objectLabel })}</Tag><Button type="link" onClick={() => instance.open("jobs")}>{t("jobs.clearObjectHistory")}</Button></div> : null}
     {mobile ? <div className="tr-page-filters tr-job-scope-control">
       <Select aria-label={t("jobs.scope")} value={scope} options={scopes} onChange={changeScope} />
