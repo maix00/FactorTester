@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
+import os
 from dataclasses import asdict
 from datetime import date, datetime
 import hashlib
@@ -83,20 +85,75 @@ def roll_contracts(path: Path):
     return records, summary
 
 
-def metadata_summary(path: Path) -> dict:
-    # No schema migration, accounts/source code reads, fallback or network lookup.
-    with sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True) as database:
-        database.execute('PRAGMA query_only=ON')
-        tables = ('local_cnfutures_products', 'src_contract_lifecycle', 'historical_field_values')
-        result = {table: {'columns': [row[1] for row in database.execute('PRAGMA table_info("' + table + '")')]} for table in tables}
-        if '_product_name' in result[tables[0]]['columns']:
-            result[tables[0]]['selected_products'] = [row[0] for row in database.execute(
-                'SELECT _product_name FROM local_cnfutures_products WHERE _product_name IN (?,?) ORDER BY 1', ('T.CFE', 'TL.CFE'))]
-        required = {'exchange', 'product_code', 'contract_code', 'list_date', 'last_trading_date'}
-        if required <= set(result[tables[1]]['columns']):
-            result[tables[1]]['selected_lifecycle_count'] = database.execute(
-                "SELECT count(*) FROM src_contract_lifecycle WHERE exchange='CFFEX' AND product_code IN ('T','TL')").fetchone()[0]
-        return result
+class MetadataSnapshotError(ValueError):
+    pass
+
+
+def _sidecars_absent(path: Path):
+    if any(os.path.lexists(str(path) + suffix) for suffix in ('-wal', '-shm', '-journal')):
+        raise MetadataSnapshotError('sqlite_sidecar_present')
+
+
+def _metadata_snapshot(path: Path):
+    _sidecars_absent(path)
+    before = path.stat()
+    if not 16 <= before.st_size <= 16 * 1024**2:
+        raise MetadataSnapshotError('metadata_byte_budget_or_header')
+    fields = lambda stat: (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+    with path.open('rb') as stream:
+        if stream.read(16) != b'SQLite format 3\x00':
+            raise MetadataSnapshotError('invalid_sqlite_header')
+        stream.seek(0)
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        if fields(os.fstat(stream.fileno())) != fields(before):
+            raise MetadataSnapshotError('metadata_changed_during_hash')
+    if fields(path.stat()) != fields(before):
+        raise MetadataSnapshotError('metadata_changed_during_hash')
+    _sidecars_absent(path)
+    return fields(before), digest
+
+
+def metadata_summary(path: Path, *, allowed_root: Path | None = None) -> dict:
+    # Immutable is permitted only for an explicitly sidecar-free stable file.
+    # No default sqlite mode, migration, checkpoint, copying or retry fallback.
+    try:
+        path = path.resolve(strict=True)
+        if allowed_root is not None and not path.is_relative_to(allowed_root.resolve()):
+            raise MetadataSnapshotError('metadata_path_outside_reviewed_root')
+        before, digest = _metadata_snapshot(path)
+        requirements = {
+            'local_cnfutures_products': {'_product_name'},
+            'src_contract_lifecycle': {'exchange', 'product_code', 'contract_code', 'list_date', 'last_trading_date'},
+            'historical_field_values': {'instrument', 'exchange', 'field_name', 'effective_trading_day'},
+        }
+        result = {}
+        with closing(sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1', uri=True, timeout=2)) as database:
+            database.execute('PRAGMA query_only=ON')
+            for table, required in requirements.items():
+                columns = [row[1] for row in database.execute('PRAGMA table_info("' + table + '")')]
+                state = 'missing_table' if not columns else ('incompatible_schema' if required - set(columns) else 'schema_observed')
+                result[table] = {'columns': columns, 'state': state, 'missing_required_columns': sorted(required - set(columns))}
+            product = result['local_cnfutures_products']
+            if product['state'] == 'schema_observed':
+                product['selected_products'] = [row[0] for row in database.execute(
+                    'SELECT _product_name FROM local_cnfutures_products WHERE _product_name IN (?,?) ORDER BY 1', ('T.CFE', 'TL.CFE'))]
+                if product['selected_products'] != ['T.CFE', 'TL.CFE']:
+                    product['state'] = 'missing_selected_products'
+            lifecycle = result['src_contract_lifecycle']
+            if lifecycle['state'] == 'schema_observed':
+                lifecycle['selected_lifecycle_count'] = database.execute(
+                    "SELECT count(*) FROM src_contract_lifecycle WHERE exchange='CFFEX' AND product_code IN ('T','TL')").fetchone()[0]
+        after, after_hash = _metadata_snapshot(path)
+        if before != after or digest != after_hash:
+            raise MetadataSnapshotError('metadata_changed_during_query')
+        blockers = [table + ':' + value['state'] for table, value in result.items() if value['state'] != 'schema_observed']
+        return {**result, 'state': 'blocked' if blockers else 'schema_observed_not_coverage_qualified',
+                'blocking_reasons': blockers, 'snapshot_verified': True, 'query_mode': 'ro&immutable=1',
+                'file_sha256': digest, 'file_bytes': before[2], 'sidecars_absent_before_and_after': True}
+    except (OSError, sqlite3.Error, MetadataSnapshotError) as error:
+        return {'state': 'blocked', 'snapshot_verified': False, 'query_mode': 'ro&immutable=1',
+                'blocking_reasons': [str(error) if isinstance(error, MetadataSnapshotError) else 'metadata_read_failed:' + type(error).__name__],
+                'metadata_observations_discarded': True, 'price_audit_preserved': True}
 
 
 def audit(root: Path) -> dict:
@@ -121,11 +178,13 @@ def audit(root: Path) -> dict:
         _schema, info = footer(checked_path(root, f'sources/LocalCNFutures/main_mink/{symbol}.CFE.parquet'))
         signals[symbol] = info
     _schema, settlement = footer(checked_path(root, 'derived_artifacts/LocalCNFutures/term_structure-listed_contracts.parquet'))
+    metadata = metadata_summary(root / 'sqlite/unifieddata.sqlite', allowed_root=root)
     return {'schema_version': 1, 'dry_run': True, 'production_contacted': False,
+            'metadata_blocked': metadata['state'] == 'blocked',
             'data_modified_or_copied': False, 'registered': False,
             'installation': asdict(installation), 'roll': roll_summary, 'selected_roll_contracts': roll,
             'physical_inventory': inventory, 'signals': signals, 'settlement': settlement,
-            'public_metadata': metadata_summary(checked_path(root, 'sqlite/unifieddata.sqlite')),
+            'public_metadata': metadata,
             'replay_ready': False, 'remaining_checks': ['full selected source hashes and stable snapshot',
                 'selected lifecycle completeness', 'historical trading rules and settlement coverage',
                 'causal adjustment inputs and gap-free selected range', 'isolated runtime binding and budget']}
