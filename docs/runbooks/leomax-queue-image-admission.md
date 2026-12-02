@@ -71,7 +71,8 @@ digest, with a ten-minute timeout per image. Every sample counts all Acceptance
 files against original Docker free space; the triggering failure sample is
 retained. It refuses a remote Docker endpoint, an unexpected host/platform,
 existing containers, modified sealed files, wrong factor receipt or insufficient
-headroom. Post-pull image ID, OS/architecture and unpacked byte size must match.
+headroom. The immutable manifest, config, OS/architecture and RootFS diff IDs
+must match. The reported size must match the verified metric for that store.
 
 Return the new `tr443-queue-images-*/result.json` and any failed pull log. The
 runner removes only its own monitor. It leaves acquired/partial image state
@@ -79,6 +80,42 @@ accounted for, never prunes images, never resets the baseline, and never starts
 Keycloak/RabbitMQ or a worker. A pull client being terminated does not prove
 daemon-side extraction ceased instantly; preserve failure evidence and remeasure
 before any retry.
+
+## Resume after the Docker 29 store-metric rejection
+
+The actual RabbitMQ pull succeeded, but the first runner rejected its inspect
+result. Raw failure receipt SHA-256:
+`db017cb9cf5d908e547894feb432b599c5a6bc3e65b0c59022f12e85e6866076`;
+pull-log SHA-256:
+`57a85b31341d7c3dac035dbb7ea9fba49fb95213e874a0e8e276f6eefdf568f2`.
+The observed cumulative disk peak was 2,655,009,668 bytes, below the unchanged
+limit/reserve. No service was started.
+
+Docker Desktop 29.7.2's containerd image store returns the manifest digest as
+this image's ID and 114,471,774 as its Size. This is **exactly** the sum of the
+pinned manifest's 2,888 bytes, its SHA-verified config's 9,983 bytes, and its
+114,458,903 compressed layer bytes. The earlier 251,482,532 value was the
+classic store's unpacked virtual size; it is not a portable inspect metric.
+[Docker documents distinct containerd storage behavior](https://docs.docker.com/engine/storage/containerd/),
+and the [OCI manifest contract](https://github.com/opencontainers/image-spec/blob/main/manifest.md)
+binds the config and layer descriptors.
+
+The revised single-file runner fetches only bounded public HTTPS manifest/config
+metadata by the fixed digests, verifies both raw SHA-256 values and declared
+sizes, then compares the daemon's ordered RootFS diff IDs with that config.
+It requires an exact immutable RepoDigest; a tag is insufficient. Classic IDs
+must equal the config digest and their known virtual size. Manifest IDs must
+equal the manifest digest and the verified sum of its content-blob sizes;
+any exposed Descriptor digest/size must also match. It records that metric
+explicitly, rather than treating it as unpacked allocation. Filesystem sampling
+against the original baseline remains the actual disk-admission measurement.
+
+Replace only `admit_leomax_queue_images.py` outside the sealed bundle and repeat
+the same two commands. Existing RabbitMQ is cryptographically checked and
+reused; it is not pulled again. Only missing Keycloak is considered for pulling.
+Keep the original success/failure receipts, all acquired bytes and the 4 GiB
+baseline. Config/manifest bytes are metadata, not a native rebuild or layer
+export. No service or production registration is introduced by this patch.
 
 ## Subsequent acceptance boundary
 

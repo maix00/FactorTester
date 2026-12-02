@@ -18,6 +18,8 @@ import subprocess
 import sys
 import time
 import uuid
+import urllib.request
+import urllib.parse
 
 ORIGINAL_FREE = 1020757929984
 ORIGINAL_LOCAL = 540163880
@@ -48,10 +50,92 @@ def admit_storage(free, local, prospective=0):
     return charge
 
 
-def validate_image(value, expected):
-    if (value.get('Id') != expected['config'] or value.get('Os') != 'linux' or
-            value.get('Architecture') != 'amd64' or value.get('Size') != expected['unpacked_bytes']):
-        raise ValueError('candidate image identity, platform or measured size differs')
+def registry_proof(manifest_raw, config_raw, expected):
+    """Bind the immutable manifest to its exact config and uncompressed diff IDs."""
+    manifest_digest = expected['reference'].split('@', 1)[1]
+    digest = lambda raw: 'sha256:'+hashlib.sha256(raw).hexdigest()
+    if (len(manifest_raw) > 2*1024**2 or len(config_raw) > 2*1024**2 or
+            digest(manifest_raw) != manifest_digest or digest(config_raw) != expected['config']):
+        raise ValueError('registry manifest/config content checksum mismatch')
+    manifest, config = json.loads(manifest_raw), json.loads(config_raw)
+    descriptor = manifest.get('config', {})
+    layers = manifest.get('layers', [])
+    if (manifest.get('schemaVersion') != 2 or descriptor.get('digest') != expected['config'] or
+            descriptor.get('size') != len(config_raw) or not layers or
+            any(type(x.get('size')) is not int or x['size'] < 0 for x in layers) or
+            sum(x['size'] for x in layers) != expected['compressed_bytes'] or
+            config.get('os') != 'linux' or config.get('architecture') != 'amd64' or
+            config.get('rootfs', {}).get('type') != 'layers' or
+            len(config['rootfs'].get('diff_ids', [])) != len(layers)):
+        raise ValueError('registry platform/config/layer descriptors differ')
+    return {'manifest_digest': manifest_digest, 'config_digest': expected['config'],
+            'manifest_bytes': len(manifest_raw), 'config_bytes': len(config_raw),
+            'compressed_layer_bytes': expected['compressed_bytes'],
+            'content_bytes': len(manifest_raw)+len(config_raw)+expected['compressed_bytes'],
+            'diff_ids': config['rootfs']['diff_ids']}
+
+
+def fetch_registry_proof(expected):
+    # Fetch metadata only, never a layer or a mutable tag. No user credentials.
+    class TLSRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            if urllib.parse.urlsplit(newurl).scheme != 'https':
+                raise ValueError('registry metadata redirect requires TLS')
+            value = super().redirect_request(req, fp, code, msg, headers, newurl)
+            if urllib.parse.urlsplit(req.full_url).netloc != urllib.parse.urlsplit(newurl).netloc:
+                value.remove_header('Authorization')
+            return value
+    opener = urllib.request.build_opener(TLSRedirect())
+
+    def read(url, headers=None):
+        with opener.open(urllib.request.Request(url, headers=headers or {}), timeout=30) as response:
+            raw = response.read(2*1024**2+1)
+            if len(raw) > 2*1024**2:
+                raise ValueError('registry metadata exceeds its byte bound')
+            return raw
+
+    if expected['role'] == 'rabbitmq':
+        repository = 'library/rabbitmq'
+        token = json.loads(read('https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/rabbitmq:pull'))['token']
+        base = 'https://registry-1.docker.io/v2/'+repository+'/'
+        headers = {'Authorization': 'Bearer '+token}
+    elif expected['role'] == 'keycloak':
+        base, headers = 'https://quay.io/v2/keycloak/keycloak/', {}
+    else:
+        raise ValueError('unreviewed registry repository')
+    headers['Accept'] = 'application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'
+    manifest = read(base+'manifests/'+expected['reference'].split('@', 1)[1], headers)
+    config = read(base+'blobs/'+expected['config'], headers)
+    return registry_proof(manifest, config, expected)
+
+
+def validate_image(value, expected, proof):
+    manifest = expected['reference'].split('@', 1)[1]
+    reference = expected['reference']
+    aliases = {reference}
+    if expected['role'] == 'rabbitmq':
+        aliases |= {'docker.io/library/'+reference, 'registry-1.docker.io/library/'+reference}
+    if (proof['manifest_digest'] != manifest or proof['config_digest'] != expected['config'] or
+            not aliases.intersection(value.get('RepoDigests') or []) or
+            value.get('Os') != 'linux' or value.get('Architecture') != 'amd64' or
+            not proof['diff_ids'] or value.get('RootFS', {}).get('Layers') != proof['diff_ids']):
+        raise ValueError('candidate manifest/config/platform/rootfs identity differs')
+    descriptor = value.get('Descriptor')
+    if descriptor and (descriptor.get('digest') != manifest or descriptor.get('size') != proof['manifest_bytes']):
+        raise ValueError('daemon image descriptor differs from the verified manifest')
+    if value.get('Id') == expected['config']:
+        kind, size = 'config', expected['unpacked_bytes']
+    elif value.get('Id') == manifest:
+        # Docker 29 containerd reports this image's content blobs (manifest,
+        # config and compressed layers), unlike the classic store's virtual size.
+        kind, size = 'manifest', proof['content_bytes']
+    else:
+        raise ValueError('candidate immutable image ID differs')
+    if type(value.get('Size')) is not int or value['Size'] != size:
+        raise ValueError('candidate size differs from its verified store-specific metric')
+    return {'id_kind': kind, 'reported_size_bytes': size,
+            'size_metric': 'content-blobs' if kind == 'manifest' else 'classic-virtual-unpacked',
+            'manifest_config_rootfs_verified': True, 'registry_proof': proof}
 
 
 def main():
@@ -118,11 +202,14 @@ def main():
         created = True  # Cleanup our unique name even if Docker run times out after creation.
         docker(*monitor_command(monitor, monitor_image['Id'])[1:])
         missing = []
+        proofs = {item['role']: fetch_registry_proof(item) for item in IMAGES}
+        report['verified_images'] = {}
         for item in IMAGES:
             raw = docker('image', 'inspect', item['reference'], missing_ok=True)
             if raw is None: missing.append(item)
             else:
-                value, = json.loads(raw); validate_image(value, item)
+                value, = json.loads(raw)
+                report['verified_images'][item['role']] = validate_image(value, item, proofs[item['role']])
         report['prospective_gross_bytes'] = image_budget(missing) if missing else 0
         sample(report['prospective_gross_bytes'])
         if args.pull:
@@ -143,7 +230,7 @@ def main():
                             try: child.wait(timeout=5)
                             except subprocess.TimeoutExpired: child.kill(); child.wait(timeout=5)
                 value, = json.loads(docker('image', 'inspect', item['reference']))
-                validate_image(value, item)
+                report['verified_images'][item['role']] = validate_image(value, item, proofs[item['role']])
                 sample()
         report['status'] = 'images-verified' if args.pull or not missing else 'admitted-dry-run'
     except BaseException as error:
