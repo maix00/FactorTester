@@ -429,6 +429,9 @@ EXACT_PATH_TESTS = {
     "deploy/docker/factortester-public/compose.yaml": (
         "tests/scripts/test_public_container_deployment.py",
     ),
+    "deploy/docker/factortester-public/compose.couchdb.yaml": (
+        "tests/scripts/test_public_container_deployment.py",
+    ),
     "deploy/docker/factortester-public/public.env.example": (
         "tests/scripts/test_public_container_deployment.py",
     ),
