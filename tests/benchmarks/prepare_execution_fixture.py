@@ -5,7 +5,31 @@ import argparse
 import json
 from pathlib import Path
 import secrets
+import sqlite3
 import uuid
+
+
+def export_product_metadata(source: Path, destination: Path) -> dict:
+    """Copy two public product rows, never accounts, Jobs or factor source bytes."""
+    with sqlite3.connect(Path(source).resolve().as_uri() + "?mode=ro", uri=True) as database:
+        columns = list(database.execute("PRAGMA table_info(local_cnfutures_products)"))
+        rows = database.execute('SELECT * FROM local_cnfutures_products WHERE _product_name IN (?,?)',
+                                ("T.CFE", "TL.CFE")).fetchall()
+    names = [column[1] for column in columns]
+    if not names or len(rows) != 2 or {row[names.index("_product_name")] for row in rows} != {"T.CFE", "TL.CFE"}:
+        raise ValueError("exact T/TL public product metadata is required")
+    if any(column[2].upper() not in {"", "TEXT", "INTEGER", "REAL", "BLOB", "NUMERIC"} for column in columns):
+        raise ValueError("unsupported product metadata column type")
+    definition = ",".join('"' + column[1].replace('"', '""') + '" ' + column[2] for column in columns)
+    with Path(destination).open("xb"):
+        Path(destination).chmod(0o600)
+    from tools.data.sqlite.factor_source_store import _ensure_schema
+    with sqlite3.connect(destination) as database:
+        database.execute("CREATE TABLE local_cnfutures_products (" + definition + ")")
+        database.executemany("INSERT INTO local_cnfutures_products VALUES (" + ",".join("?" for _ in names) + ")", rows)
+        _ensure_schema(database)  # Empty schema for transient diagnostic factors.
+    return {"products": 2, "factor_source_rows": 0, "accounts_or_jobs_copied": False,
+            "bytes": Path(destination).stat().st_size}
 
 
 def prepare(root: Path) -> dict:
@@ -44,6 +68,7 @@ def prepare(root: Path) -> dict:
               "report-store.secret": resource_secret, "owner-lookup.secret": lookup_secret,
               "couch.env": f"COUCHDB_USER=tr-fixture\nCOUCHDB_PASSWORD={couch_password}\n",
               "keycloak.env": "KC_BOOTSTRAP_ADMIN_USERNAME=tr-fixture\nKC_BOOTSTRAP_ADMIN_PASSWORD=" + secrets.token_urlsafe(32) + "\n",
+              "runtime.settings": json.dumps({"data_dir": "/data", "sqlite_db_path": "/acceptance/metadata.sqlite"}),
               "fixture.json": json.dumps({"fixture_id": fixture_id, "realm": realm,
                                          "production": False, "services_started": False})}
     for name, value in values.items():
@@ -57,8 +82,12 @@ def prepare(root: Path) -> dict:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--metadata-source", type=Path)
     args = parser.parse_args()
-    print(json.dumps(prepare(args.root), indent=2))
+    result = prepare(args.root)
+    if args.metadata_source:
+        result["metadata"] = export_product_metadata(args.metadata_source, args.root / "metadata.sqlite")
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":
