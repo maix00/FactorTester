@@ -11,5 +11,7 @@ test("term ranges retain explicit timestamps and do not change request selection
   const settings = { ...DEFAULT_MARKET_SETTINGS };
   assert.deepEqual(termBands([{ uid: "x", start_ts: "2025-01-01T09:00:00+08:00", end_ts: "2025-01-01T15:00:00+08:00" }]), [{ id: "x", label: "x", start: Date.parse("2025-01-01T01:00:00Z"), end: Date.parse("2025-01-01T07:00:00Z") }]);
   assert.deepEqual(priceRequest("p", undefined, settings), priceRequest("p", undefined, DEFAULT_MARKET_SETTINGS));
-  assert.equal(marketZone(settings, "Asia/Shanghai"), "Asia/Shanghai");
+  assert.equal(marketZone(settings, "Asia/Shanghai"), Intl.DateTimeFormat().resolvedOptions().timeZone);
+  assert.equal(marketZone({ ...settings, zone: "product" }, "Asia/Shanghai"), "Asia/Shanghai");
+  assert.equal(marketZone({ ...settings, zone: "utc" }, "Asia/Shanghai"), "UTC");
 });
