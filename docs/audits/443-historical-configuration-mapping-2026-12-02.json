@@ -1,0 +1,1251 @@
+{
+  "observed_date": "2026-12-02 Asia/Taipei",
+  "scope": "offline verification only; no production restore or new workspace",
+  "jobs": [
+    {
+      "job_id": "4cc0b3ef8407403ba5eb2932d9ecda73",
+      "run_spec_hash_matches": true,
+      "projected_job_spec_hash_matches": false,
+      "projected_job_spec_computed_hash": "30e6d6baf809be84844f42932a465bdf6b17967013f24e986ef43b6be28c70a4",
+      "configuration_roundtrip_lossless": true,
+      "historical_execution_binding_present": false,
+      "equity_points_verified": 2702,
+      "timestamp_ns_first": 1738720800000000000,
+      "timestamp_ns_last": 1779864300000000000,
+      "frozen_configuration_sha256": "4d4304ce36f8127efa71fca0a49ab58dbfbc9efacf8d89d8dd4c9646ceb2d9df",
+      "factor_refs": [
+        "factor:v2:gZRo7V8xzFJ8sxJU7KWdPX6OdYlDt4_v41N_LkT6x0c",
+        "factor:v2:Z3hxL0ykqs834sS7DxnBroeQNBaAMjpTWEy9bDlEHEI",
+        "factor:v2:Ce2gtET_HmMPI3L7VNduvdajY9TP3LYSqlgsUkLPHO4",
+        "factor:v2:aw2S0Q_rtklgqc2xh1XAwfpxm-_Nc1gl2dTau7XVHA0"
+      ],
+      "data_requirements_sha256": "fe5489737c6fee39aeda766156045dd70ee775e5f4f0cfe01afe3daa1d3c4a2c",
+      "mapping_required": [
+        "explicit current Manager/node/Bundle installation and Bar inventory",
+        "review retained source bytes against frozen factor identity",
+        "per-strategy fee/margin, sizing, roll and clock policy",
+        "verified original Job specification for restore; do not rewrite supplied hash"
+      ],
+      "source_review": {
+        "retained_factor_source_hashes": {
+          "factor_source__SgChgDurDay__4ee7b630dce40414": "fadff76b7343ccca69e5429db37ef7384d0974f34cc0d7489d48733c71b1fa52",
+          "factor_source__SgChgPct__a93f7f1f19f7510e": "5723ad8721907007b9dae3554b8480528589fac915f11a765c87e3ecab2bf381",
+          "factor_source__TsDurDev__b1df1b1a122a0e8c": "578fb89793fccc7ca6b243cb3bae094b58bf53c0ef8d921951813c2de01845ce",
+          "factor_source__TsHistCmp__a6284e2deceaeab7": "290bd372df6f03eed5e7f187dda2b55c05c96ed7b5ee4a1343874972696f65cb"
+        },
+        "frozen_factor_identities": [
+          {
+            "ref": "factor:v2:gZRo7V8xzFJ8sxJU7KWdPX6OdYlDt4_v41N_LkT6x0c",
+            "family_alias": "TsHistCmp",
+            "family_formula_fingerprint": "980ecd128aa37d4e7af2014cbc80967f90610b61f989a9605b30b94b4192437c",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "N": "20d",
+              "X": "factor:v2:aw2S0Q_rtklgqc2xh1XAwfpxm-_Nc1gl2dTau7XVHA0"
+            }
+          },
+          {
+            "ref": "factor:v2:Z3hxL0ykqs834sS7DxnBroeQNBaAMjpTWEy9bDlEHEI",
+            "family_alias": "SgChgPct",
+            "family_formula_fingerprint": "4c8cbc2982b3b15da00e8c393d8935ce11b528e91c09f1f5027ef88e5255f8f4",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "B": "1",
+              "M": "0.6",
+              "N": "250d",
+              "P": "CA"
+            }
+          },
+          {
+            "ref": "factor:v2:Ce2gtET_HmMPI3L7VNduvdajY9TP3LYSqlgsUkLPHO4",
+            "family_alias": "SgChgDurDay",
+            "family_formula_fingerprint": "51c8da080339888a556f9df002d319f52e8265342058e6236fb61660cc6efd35",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "P": "CA",
+              "Th": "factor:v2:Z3hxL0ykqs834sS7DxnBroeQNBaAMjpTWEy9bDlEHEI"
+            }
+          },
+          {
+            "ref": "factor:v2:aw2S0Q_rtklgqc2xh1XAwfpxm-_Nc1gl2dTau7XVHA0",
+            "family_alias": "TsDurDev",
+            "family_formula_fingerprint": "d52a8b1e43471c1ac6361b81a25c3ffa8b7a75eb8780a7129cd59f2f723ceae2",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "Dur": "factor:v2:Ce2gtET_HmMPI3L7VNduvdajY9TP3LYSqlgsUkLPHO4",
+              "N": "1d",
+              "V": "C"
+            }
+          }
+        ]
+      },
+      "strategy_review": {
+        "groups": [
+          {
+            "id": "bg_paper_TL_20d",
+            "target_margin_utilization": 0.035,
+            "max_margin_utilization": 0.045,
+            "entry_threshold": 0.5,
+            "exit_threshold": -0.5,
+            "factor_candidate_refs": [
+              "factor:v2:gZRo7V8xzFJ8sxJU7KWdPX6OdYlDt4_v41N_LkT6x0c"
+            ],
+            "product_path_selection_id": "product-group:pg_73a905539079"
+          }
+        ],
+        "legacy_settings": {
+          "account_currency": "CNY",
+          "accounting_mode": "Auto",
+          "allocation_policy": "equal_notional",
+          "bar_end_visibility_delay": "0ns",
+          "bar_open_visibility_delay": "1us",
+          "base_currency": "CNY",
+          "basepoint": "last",
+          "calendar_frequency": "auto",
+          "cash_reserve_major": 0,
+          "cash_reserve_ratio": 0,
+          "category": "",
+          "collateral_fraction": 1,
+          "cost_basis_method": "auto",
+          "counterparty_profile": "",
+          "currency_conversion_fee_rate": 0,
+          "daily_basepoint": null,
+          "daily_mark_to_market_enabled": "auto",
+          "data_source_mode": "auto",
+          "end_date": "2026-05-27",
+          "end_session_gap": "3h",
+          "end_session_skip": false,
+          "end_time": "15:00",
+          "engine": "native",
+          "engine_mode": "custom",
+          "equity_compute_live": true,
+          "evaluation_split": null,
+          "factor_mode": "auto",
+          "fee_mode": "auto",
+          "force_close_before_expiry": "2d",
+          "freq_mode": "auto",
+          "historical_field_policy": "auto",
+          "initial_capital_major": 100000000,
+          "ledger_session_policy": "error",
+          "liquidation_target_buffer": 0,
+          "liquidity_mode": "infinite",
+          "margin_call_mode": "auto",
+          "margin_mode": "auto",
+          "margin_utilization_tolerance": 0.01,
+          "matching_model": "auto",
+          "max_margin_utilization": 0.045,
+          "order_type": "market",
+          "position_policy": "rebalance_to_target",
+          "quantity_rounding_policy": "floor_to_lot",
+          "rebalance_trigger": "on_factor_signal",
+          "rollover_before_expiry": "5d",
+          "rollover_policy": "date_before_expiry",
+          "screen_rule": "disabled",
+          "signal_freq": "1d",
+          "slippage_mode": "none",
+          "start_date": "2025-02-03",
+          "start_time": "09:00",
+          "strategy_book_mode": "per_strategy_one_ledger",
+          "strategy_intent_mode": "threshold",
+          "target_margin_utilization": 0.035,
+          "time_precision": "exact",
+          "timezone": "Asia/Shanghai",
+          "transaction_fee_source": "auto",
+          "use_int_position": "auto",
+          "use_minor_units": "auto",
+          "volume_execution_price_basis": "close",
+          "warmup_mode": "fixed",
+          "warmup_window": "260d"
+        }
+      },
+      "input_mapping": [
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2503",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2503",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2506",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2506",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2509",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2509",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2512",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2512",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2603",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2603",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2606",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2606",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2609",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2609",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "TL.CFE",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "TL.CFE",
+          "semantic_role": "continuous_signal",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        }
+      ]
+    },
+    {
+      "job_id": "7f115a04a7df4551982f8c8dac34c99e",
+      "run_spec_hash_matches": true,
+      "projected_job_spec_hash_matches": false,
+      "projected_job_spec_computed_hash": "4136a71e812b28b32e646d2fe7adc7d214c84d990b64de9ac91dc35aa0e5fb85",
+      "configuration_roundtrip_lossless": true,
+      "historical_execution_binding_present": false,
+      "equity_points_verified": 2702,
+      "timestamp_ns_first": 1738720800000000000,
+      "timestamp_ns_last": 1779864300000000000,
+      "frozen_configuration_sha256": "d9ed1cfc169559593606248bada6d99a2a8c97587361b5d178d24eb4b58438fb",
+      "factor_refs": [
+        "factor:v2:Yx7nTNOukgjUThus-H8vrGViGOzaFRVWOPKBH1-iClE",
+        "factor:v2:Z3hxL0ykqs834sS7DxnBroeQNBaAMjpTWEy9bDlEHEI",
+        "factor:v2:Ce2gtET_HmMPI3L7VNduvdajY9TP3LYSqlgsUkLPHO4",
+        "factor:v2:aw2S0Q_rtklgqc2xh1XAwfpxm-_Nc1gl2dTau7XVHA0"
+      ],
+      "data_requirements_sha256": "2b51c50ae521b014570a92177a72aa8205be4199803435a993ff66dd94877ac5",
+      "mapping_required": [
+        "explicit current Manager/node/Bundle installation and Bar inventory",
+        "review retained source bytes against frozen factor identity",
+        "per-strategy fee/margin, sizing, roll and clock policy",
+        "verified original Job specification for restore; do not rewrite supplied hash"
+      ],
+      "source_review": {
+        "retained_factor_source_hashes": {
+          "factor_source__SgChgDurDay__4ee7b630dce40414": "fadff76b7343ccca69e5429db37ef7384d0974f34cc0d7489d48733c71b1fa52",
+          "factor_source__SgChgPct__a93f7f1f19f7510e": "5723ad8721907007b9dae3554b8480528589fac915f11a765c87e3ecab2bf381",
+          "factor_source__TsDurDev__b1df1b1a122a0e8c": "578fb89793fccc7ca6b243cb3bae094b58bf53c0ef8d921951813c2de01845ce",
+          "factor_source__TsHistCmp__a6284e2deceaeab7": "290bd372df6f03eed5e7f187dda2b55c05c96ed7b5ee4a1343874972696f65cb"
+        },
+        "frozen_factor_identities": [
+          {
+            "ref": "factor:v2:Yx7nTNOukgjUThus-H8vrGViGOzaFRVWOPKBH1-iClE",
+            "family_alias": "TsHistCmp",
+            "family_formula_fingerprint": "980ecd128aa37d4e7af2014cbc80967f90610b61f989a9605b30b94b4192437c",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "N": "10d",
+              "X": "factor:v2:aw2S0Q_rtklgqc2xh1XAwfpxm-_Nc1gl2dTau7XVHA0"
+            }
+          },
+          {
+            "ref": "factor:v2:Z3hxL0ykqs834sS7DxnBroeQNBaAMjpTWEy9bDlEHEI",
+            "family_alias": "SgChgPct",
+            "family_formula_fingerprint": "4c8cbc2982b3b15da00e8c393d8935ce11b528e91c09f1f5027ef88e5255f8f4",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "B": "1",
+              "M": "0.6",
+              "N": "250d",
+              "P": "CA"
+            }
+          },
+          {
+            "ref": "factor:v2:Ce2gtET_HmMPI3L7VNduvdajY9TP3LYSqlgsUkLPHO4",
+            "family_alias": "SgChgDurDay",
+            "family_formula_fingerprint": "51c8da080339888a556f9df002d319f52e8265342058e6236fb61660cc6efd35",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "P": "CA",
+              "Th": "factor:v2:Z3hxL0ykqs834sS7DxnBroeQNBaAMjpTWEy9bDlEHEI"
+            }
+          },
+          {
+            "ref": "factor:v2:aw2S0Q_rtklgqc2xh1XAwfpxm-_Nc1gl2dTau7XVHA0",
+            "family_alias": "TsDurDev",
+            "family_formula_fingerprint": "d52a8b1e43471c1ac6361b81a25c3ffa8b7a75eb8780a7129cd59f2f723ceae2",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "Dur": "factor:v2:Ce2gtET_HmMPI3L7VNduvdajY9TP3LYSqlgsUkLPHO4",
+              "N": "1d",
+              "V": "C"
+            }
+          }
+        ]
+      },
+      "strategy_review": {
+        "groups": [
+          {
+            "id": "bg_paper_T_10d",
+            "target_margin_utilization": 0.02,
+            "max_margin_utilization": 0.03,
+            "entry_threshold": 0.5,
+            "exit_threshold": -0.5,
+            "factor_candidate_refs": [
+              "factor:v2:Yx7nTNOukgjUThus-H8vrGViGOzaFRVWOPKBH1-iClE"
+            ],
+            "product_path_selection_id": "product-group:pg_12b125d8d354"
+          }
+        ],
+        "legacy_settings": {
+          "account_currency": "CNY",
+          "accounting_mode": "Auto",
+          "allocation_policy": "equal_notional",
+          "bar_end_visibility_delay": "0ns",
+          "bar_open_visibility_delay": "1us",
+          "base_currency": "CNY",
+          "basepoint": "last",
+          "calendar_frequency": "auto",
+          "cash_reserve_major": 0,
+          "cash_reserve_ratio": 0,
+          "category": "",
+          "collateral_fraction": 1,
+          "cost_basis_method": "auto",
+          "counterparty_profile": "",
+          "currency_conversion_fee_rate": 0,
+          "daily_basepoint": null,
+          "daily_mark_to_market_enabled": "auto",
+          "data_source_mode": "auto",
+          "end_date": "2026-05-27",
+          "end_session_gap": "3h",
+          "end_session_skip": false,
+          "end_time": "15:00",
+          "engine": "native",
+          "engine_mode": "custom",
+          "equity_compute_live": true,
+          "evaluation_split": null,
+          "factor_mode": "auto",
+          "fee_mode": "auto",
+          "force_close_before_expiry": "2d",
+          "freq_mode": "auto",
+          "historical_field_policy": "auto",
+          "initial_capital_major": 100000000,
+          "ledger_session_policy": "error",
+          "liquidation_target_buffer": 0,
+          "liquidity_mode": "infinite",
+          "margin_call_mode": "auto",
+          "margin_mode": "auto",
+          "margin_utilization_tolerance": 0.01,
+          "matching_model": "auto",
+          "max_margin_utilization": 0.03,
+          "order_type": "market",
+          "position_policy": "rebalance_to_target",
+          "quantity_rounding_policy": "floor_to_lot",
+          "rebalance_trigger": "on_factor_signal",
+          "rollover_before_expiry": "5d",
+          "rollover_policy": "date_before_expiry",
+          "screen_rule": "disabled",
+          "signal_freq": "1d",
+          "slippage_mode": "none",
+          "start_date": "2025-02-03",
+          "start_time": "09:00",
+          "strategy_book_mode": "per_strategy_one_ledger",
+          "strategy_intent_mode": "threshold",
+          "target_margin_utilization": 0.02,
+          "time_precision": "exact",
+          "timezone": "Asia/Shanghai",
+          "transaction_fee_source": "auto",
+          "use_int_position": "auto",
+          "use_minor_units": "auto",
+          "volume_execution_price_basis": "close",
+          "warmup_mode": "fixed",
+          "warmup_window": "260d"
+        }
+      },
+      "input_mapping": [
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2503",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2503",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2506",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2506",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2509",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2509",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2512",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2512",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2603",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2603",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2606",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2606",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2609",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2609",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "T.CFE",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "T.CFE",
+          "semantic_role": "continuous_signal",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        }
+      ]
+    },
+    {
+      "job_id": "a48b865b2fae454bbd8f54a4bae3d1de",
+      "run_spec_hash_matches": true,
+      "projected_job_spec_hash_matches": false,
+      "projected_job_spec_computed_hash": "0d0375e860de29038eb0482ebfcb2b651998e3df629d368a2e5d469d1a19fe7d",
+      "configuration_roundtrip_lossless": true,
+      "historical_execution_binding_present": false,
+      "equity_points_verified": 2702,
+      "timestamp_ns_first": 1738720800000000000,
+      "timestamp_ns_last": 1779864300000000000,
+      "frozen_configuration_sha256": "96c8f0f44ed4ae0037371767e5a9b483506b8091ecfca2405c942e41576085f0",
+      "factor_refs": [
+        "factor:v2:Yx7nTNOukgjUThus-H8vrGViGOzaFRVWOPKBH1-iClE",
+        "factor:v2:Z3hxL0ykqs834sS7DxnBroeQNBaAMjpTWEy9bDlEHEI",
+        "factor:v2:Ce2gtET_HmMPI3L7VNduvdajY9TP3LYSqlgsUkLPHO4",
+        "factor:v2:aw2S0Q_rtklgqc2xh1XAwfpxm-_Nc1gl2dTau7XVHA0"
+      ],
+      "data_requirements_sha256": "fe5489737c6fee39aeda766156045dd70ee775e5f4f0cfe01afe3daa1d3c4a2c",
+      "mapping_required": [
+        "explicit current Manager/node/Bundle installation and Bar inventory",
+        "review retained source bytes against frozen factor identity",
+        "per-strategy fee/margin, sizing, roll and clock policy",
+        "verified original Job specification for restore; do not rewrite supplied hash"
+      ],
+      "source_review": {
+        "retained_factor_source_hashes": {
+          "factor_source__SgChgDurDay__4ee7b630dce40414": "fadff76b7343ccca69e5429db37ef7384d0974f34cc0d7489d48733c71b1fa52",
+          "factor_source__SgChgPct__a93f7f1f19f7510e": "5723ad8721907007b9dae3554b8480528589fac915f11a765c87e3ecab2bf381",
+          "factor_source__TsDurDev__b1df1b1a122a0e8c": "578fb89793fccc7ca6b243cb3bae094b58bf53c0ef8d921951813c2de01845ce",
+          "factor_source__TsHistCmp__a6284e2deceaeab7": "290bd372df6f03eed5e7f187dda2b55c05c96ed7b5ee4a1343874972696f65cb"
+        },
+        "frozen_factor_identities": [
+          {
+            "ref": "factor:v2:Yx7nTNOukgjUThus-H8vrGViGOzaFRVWOPKBH1-iClE",
+            "family_alias": "TsHistCmp",
+            "family_formula_fingerprint": "980ecd128aa37d4e7af2014cbc80967f90610b61f989a9605b30b94b4192437c",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "N": "10d",
+              "X": "factor:v2:aw2S0Q_rtklgqc2xh1XAwfpxm-_Nc1gl2dTau7XVHA0"
+            }
+          },
+          {
+            "ref": "factor:v2:Z3hxL0ykqs834sS7DxnBroeQNBaAMjpTWEy9bDlEHEI",
+            "family_alias": "SgChgPct",
+            "family_formula_fingerprint": "4c8cbc2982b3b15da00e8c393d8935ce11b528e91c09f1f5027ef88e5255f8f4",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "B": "1",
+              "M": "0.6",
+              "N": "250d",
+              "P": "CA"
+            }
+          },
+          {
+            "ref": "factor:v2:Ce2gtET_HmMPI3L7VNduvdajY9TP3LYSqlgsUkLPHO4",
+            "family_alias": "SgChgDurDay",
+            "family_formula_fingerprint": "51c8da080339888a556f9df002d319f52e8265342058e6236fb61660cc6efd35",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "P": "CA",
+              "Th": "factor:v2:Z3hxL0ykqs834sS7DxnBroeQNBaAMjpTWEy9bDlEHEI"
+            }
+          },
+          {
+            "ref": "factor:v2:aw2S0Q_rtklgqc2xh1XAwfpxm-_Nc1gl2dTau7XVHA0",
+            "family_alias": "TsDurDev",
+            "family_formula_fingerprint": "d52a8b1e43471c1ac6361b81a25c3ffa8b7a75eb8780a7129cd59f2f723ceae2",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "Dur": "factor:v2:Ce2gtET_HmMPI3L7VNduvdajY9TP3LYSqlgsUkLPHO4",
+              "N": "1d",
+              "V": "C"
+            }
+          }
+        ]
+      },
+      "strategy_review": {
+        "groups": [
+          {
+            "id": "bg_paper_TL_10d",
+            "target_margin_utilization": 0.035,
+            "max_margin_utilization": 0.045,
+            "entry_threshold": 0.5,
+            "exit_threshold": -0.5,
+            "factor_candidate_refs": [
+              "factor:v2:Yx7nTNOukgjUThus-H8vrGViGOzaFRVWOPKBH1-iClE"
+            ],
+            "product_path_selection_id": "product-group:pg_73a905539079"
+          }
+        ],
+        "legacy_settings": {
+          "account_currency": "CNY",
+          "accounting_mode": "Auto",
+          "allocation_policy": "equal_notional",
+          "bar_end_visibility_delay": "0ns",
+          "bar_open_visibility_delay": "1us",
+          "base_currency": "CNY",
+          "basepoint": "last",
+          "calendar_frequency": "auto",
+          "cash_reserve_major": 0,
+          "cash_reserve_ratio": 0,
+          "category": "",
+          "collateral_fraction": 1,
+          "cost_basis_method": "auto",
+          "counterparty_profile": "",
+          "currency_conversion_fee_rate": 0,
+          "daily_basepoint": null,
+          "daily_mark_to_market_enabled": "auto",
+          "data_source_mode": "auto",
+          "end_date": "2026-05-27",
+          "end_session_gap": "3h",
+          "end_session_skip": false,
+          "end_time": "15:00",
+          "engine": "native",
+          "engine_mode": "custom",
+          "equity_compute_live": true,
+          "evaluation_split": null,
+          "factor_mode": "auto",
+          "fee_mode": "auto",
+          "force_close_before_expiry": "2d",
+          "freq_mode": "auto",
+          "historical_field_policy": "auto",
+          "initial_capital_major": 100000000,
+          "ledger_session_policy": "error",
+          "liquidation_target_buffer": 0,
+          "liquidity_mode": "infinite",
+          "margin_call_mode": "auto",
+          "margin_mode": "auto",
+          "margin_utilization_tolerance": 0.01,
+          "matching_model": "auto",
+          "max_margin_utilization": 0.045,
+          "order_type": "market",
+          "position_policy": "rebalance_to_target",
+          "quantity_rounding_policy": "floor_to_lot",
+          "rebalance_trigger": "on_factor_signal",
+          "rollover_before_expiry": "5d",
+          "rollover_policy": "date_before_expiry",
+          "screen_rule": "disabled",
+          "signal_freq": "1d",
+          "slippage_mode": "none",
+          "start_date": "2025-02-03",
+          "start_time": "09:00",
+          "strategy_book_mode": "per_strategy_one_ledger",
+          "strategy_intent_mode": "threshold",
+          "target_margin_utilization": 0.035,
+          "time_precision": "exact",
+          "timezone": "Asia/Shanghai",
+          "transaction_fee_source": "auto",
+          "use_int_position": "auto",
+          "use_minor_units": "auto",
+          "volume_execution_price_basis": "close",
+          "warmup_mode": "fixed",
+          "warmup_window": "260d"
+        }
+      },
+      "input_mapping": [
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2503",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2503",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2506",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2506",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2509",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2509",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2512",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2512",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2603",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2603",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2606",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2606",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|TL|2609",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|TL|2609",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "TL.CFE",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "TL.CFE",
+          "semantic_role": "continuous_signal",
+          "parent_product_label": "TL.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        }
+      ]
+    },
+    {
+      "job_id": "b9f55303ad454ccc85df3de83cb114ef",
+      "run_spec_hash_matches": true,
+      "projected_job_spec_hash_matches": false,
+      "projected_job_spec_computed_hash": "234361887db5866847bec61285d61db55ff66c59b73fd05d86915b8f426fee4d",
+      "configuration_roundtrip_lossless": true,
+      "historical_execution_binding_present": false,
+      "equity_points_verified": 2702,
+      "timestamp_ns_first": 1738720800000000000,
+      "timestamp_ns_last": 1779864300000000000,
+      "frozen_configuration_sha256": "55644261309decac87b0f9d819eb3dcb6614186b329ada14bf0c846efc7c548d",
+      "factor_refs": [
+        "factor:v2:gZRo7V8xzFJ8sxJU7KWdPX6OdYlDt4_v41N_LkT6x0c",
+        "factor:v2:Z3hxL0ykqs834sS7DxnBroeQNBaAMjpTWEy9bDlEHEI",
+        "factor:v2:Ce2gtET_HmMPI3L7VNduvdajY9TP3LYSqlgsUkLPHO4",
+        "factor:v2:aw2S0Q_rtklgqc2xh1XAwfpxm-_Nc1gl2dTau7XVHA0"
+      ],
+      "data_requirements_sha256": "2b51c50ae521b014570a92177a72aa8205be4199803435a993ff66dd94877ac5",
+      "mapping_required": [
+        "explicit current Manager/node/Bundle installation and Bar inventory",
+        "review retained source bytes against frozen factor identity",
+        "per-strategy fee/margin, sizing, roll and clock policy",
+        "verified original Job specification for restore; do not rewrite supplied hash"
+      ],
+      "source_review": {
+        "retained_factor_source_hashes": {
+          "factor_source__SgChgDurDay__4ee7b630dce40414": "fadff76b7343ccca69e5429db37ef7384d0974f34cc0d7489d48733c71b1fa52",
+          "factor_source__SgChgPct__a93f7f1f19f7510e": "5723ad8721907007b9dae3554b8480528589fac915f11a765c87e3ecab2bf381",
+          "factor_source__TsDurDev__b1df1b1a122a0e8c": "578fb89793fccc7ca6b243cb3bae094b58bf53c0ef8d921951813c2de01845ce",
+          "factor_source__TsHistCmp__a6284e2deceaeab7": "290bd372df6f03eed5e7f187dda2b55c05c96ed7b5ee4a1343874972696f65cb"
+        },
+        "frozen_factor_identities": [
+          {
+            "ref": "factor:v2:gZRo7V8xzFJ8sxJU7KWdPX6OdYlDt4_v41N_LkT6x0c",
+            "family_alias": "TsHistCmp",
+            "family_formula_fingerprint": "980ecd128aa37d4e7af2014cbc80967f90610b61f989a9605b30b94b4192437c",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "N": "20d",
+              "X": "factor:v2:aw2S0Q_rtklgqc2xh1XAwfpxm-_Nc1gl2dTau7XVHA0"
+            }
+          },
+          {
+            "ref": "factor:v2:Z3hxL0ykqs834sS7DxnBroeQNBaAMjpTWEy9bDlEHEI",
+            "family_alias": "SgChgPct",
+            "family_formula_fingerprint": "4c8cbc2982b3b15da00e8c393d8935ce11b528e91c09f1f5027ef88e5255f8f4",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "B": "1",
+              "M": "0.6",
+              "N": "250d",
+              "P": "CA"
+            }
+          },
+          {
+            "ref": "factor:v2:Ce2gtET_HmMPI3L7VNduvdajY9TP3LYSqlgsUkLPHO4",
+            "family_alias": "SgChgDurDay",
+            "family_formula_fingerprint": "51c8da080339888a556f9df002d319f52e8265342058e6236fb61660cc6efd35",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "P": "CA",
+              "Th": "factor:v2:Z3hxL0ykqs834sS7DxnBroeQNBaAMjpTWEy9bDlEHEI"
+            }
+          },
+          {
+            "ref": "factor:v2:aw2S0Q_rtklgqc2xh1XAwfpxm-_Nc1gl2dTau7XVHA0",
+            "family_alias": "TsDurDev",
+            "family_formula_fingerprint": "d52a8b1e43471c1ac6361b81a25c3ffa8b7a75eb8780a7129cd59f2f723ceae2",
+            "params": {
+              "$F": "30m",
+              "$Rev": "0",
+              "Dur": "factor:v2:Ce2gtET_HmMPI3L7VNduvdajY9TP3LYSqlgsUkLPHO4",
+              "N": "1d",
+              "V": "C"
+            }
+          }
+        ]
+      },
+      "strategy_review": {
+        "groups": [
+          {
+            "id": "bg_paper_T_20d",
+            "target_margin_utilization": 0.02,
+            "max_margin_utilization": 0.03,
+            "entry_threshold": 0.5,
+            "exit_threshold": -0.5,
+            "factor_candidate_refs": [
+              "factor:v2:gZRo7V8xzFJ8sxJU7KWdPX6OdYlDt4_v41N_LkT6x0c"
+            ],
+            "product_path_selection_id": "product-group:pg_12b125d8d354"
+          }
+        ],
+        "legacy_settings": {
+          "account_currency": "CNY",
+          "accounting_mode": "Auto",
+          "allocation_policy": "equal_notional",
+          "bar_end_visibility_delay": "0ns",
+          "bar_open_visibility_delay": "1us",
+          "base_currency": "CNY",
+          "basepoint": "last",
+          "calendar_frequency": "auto",
+          "cash_reserve_major": 0,
+          "cash_reserve_ratio": 0,
+          "category": "",
+          "collateral_fraction": 1,
+          "cost_basis_method": "auto",
+          "counterparty_profile": "",
+          "currency_conversion_fee_rate": 0,
+          "daily_basepoint": null,
+          "daily_mark_to_market_enabled": "auto",
+          "data_source_mode": "auto",
+          "end_date": "2026-05-27",
+          "end_session_gap": "3h",
+          "end_session_skip": false,
+          "end_time": "15:00",
+          "engine": "native",
+          "engine_mode": "custom",
+          "equity_compute_live": true,
+          "evaluation_split": null,
+          "factor_mode": "auto",
+          "fee_mode": "auto",
+          "force_close_before_expiry": "2d",
+          "freq_mode": "auto",
+          "historical_field_policy": "auto",
+          "initial_capital_major": 100000000,
+          "ledger_session_policy": "error",
+          "liquidation_target_buffer": 0,
+          "liquidity_mode": "infinite",
+          "margin_call_mode": "auto",
+          "margin_mode": "auto",
+          "margin_utilization_tolerance": 0.01,
+          "matching_model": "auto",
+          "max_margin_utilization": 0.03,
+          "order_type": "market",
+          "position_policy": "rebalance_to_target",
+          "quantity_rounding_policy": "floor_to_lot",
+          "rebalance_trigger": "on_factor_signal",
+          "rollover_before_expiry": "5d",
+          "rollover_policy": "date_before_expiry",
+          "screen_rule": "disabled",
+          "signal_freq": "1d",
+          "slippage_mode": "none",
+          "start_date": "2025-02-03",
+          "start_time": "09:00",
+          "strategy_book_mode": "per_strategy_one_ledger",
+          "strategy_intent_mode": "threshold",
+          "target_margin_utilization": 0.02,
+          "time_precision": "exact",
+          "timezone": "Asia/Shanghai",
+          "transaction_fee_source": "auto",
+          "use_int_position": "auto",
+          "use_minor_units": "auto",
+          "volume_execution_price_basis": "close",
+          "warmup_mode": "fixed",
+          "warmup_window": "260d"
+        }
+      },
+      "input_mapping": [
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2503",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2503",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2506",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2506",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2509",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2509",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2512",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2512",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2603",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2603",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2606",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2606",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesContractMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "CFFEX|F|T|2609",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "CFFEX|F|T|2609",
+          "semantic_role": "physical_contract",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        },
+        {
+          "legacy_requirement": {
+            "data_source": "LocalCNFuturesMIN1",
+            "end": "2026-05-27T15:00:00+08:00",
+            "factor_columns": [
+              "CLOSE",
+              "CLOSE_ADJUSTED"
+            ],
+            "frequency": "MIN1",
+            "product": "T.CFE",
+            "start": "2025-02-03T09:00:00+08:00"
+          },
+          "preserved_product_ref": "T.CFE",
+          "semantic_role": "continuous_signal",
+          "parent_product_label": "T.CFE",
+          "current_installation_binding": null,
+          "status": "identity-preserved; installation and data/fee revisions require explicit review"
+        }
+      ]
+    }
+  ],
+  "new_execution_scope": "Unresolved selection used only to test editor codec; no installation identity inferred, no execution attempted.",
+  "limitations": [
+    "Formal API job_spec is a compatibility/redacted projection; its canonical hash does not reproduce the declared job_spec_hash. The RunSpec hash does reproduce. The precise difference from stored bytes has not been established.",
+    "Lossless editor roundtrip is not a verified Job restore or approved migration mapping.",
+    "Original order/fill ledgers absent; no reconstruction."
+  ],
+  "verification": {
+    "focused_tests_passed": 43,
+    "normal_hooks": {
+      "6e1e23565": 31,
+      "9027f58f9": 12
+    },
+    "actual_retained_exports_passed": 4,
+    "points_each": 2702,
+    "native_builds": 0,
+    "production_writes": 0
+  }
+}

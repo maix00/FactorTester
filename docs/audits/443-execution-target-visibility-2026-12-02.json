@@ -1,0 +1,58 @@
+{
+  "observed_utc": "2026-12-02T03:17:27.257817+00:00",
+  "scope": "bounded logs, container metadata and source hashes; prior formal user API readback",
+  "manager_id": "remote-main",
+  "manager_revision": "a69d6bbaa7bfc4893da8199578ce0772b06da23d",
+  "deployed_visibility_module": "server/modules/single_factor_test/execution_nodes.py",
+  "deployed_visibility_sha256": "b23833cde67dd208e2749d068a437362f752cd46b87651da1931c861cd56870a",
+  "matches_main_source_file": true,
+  "issue_443_visibility_module": "server/modules/nautilus_workbench/execution_nodes.py",
+  "node_id": "remote-main-compute",
+  "node_revision": "823a4a67c3e417ecaf4b6f3574d2035ea68880d7",
+  "node_test_types": [
+    "backtest",
+    "factor_series"
+  ],
+  "node_service_port": 8000,
+  "node_source_offers": 0,
+  "heartbeat_log_review": {
+    "window_minutes": 20,
+    "tail_line_limit": 500,
+    "matching_registration_requests": 60,
+    "last_five_utc": [
+      "2026-12-02T03:15:20.590888624Z",
+      "2026-12-02T03:15:40.657088715Z",
+      "2026-12-02T03:16:00.723775818Z",
+      "2026-12-02T03:16:20.785742754Z",
+      "2026-12-02T03:16:40.847093856Z"
+    ],
+    "last_five_http_status": [
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "tracebacks_in_bounded_tail": 0
+  },
+  "worker_restarts": 1,
+  "manager_healthy": true,
+  "visibility_contract": {
+    "requires_matching_verified_user": true,
+    "requires_per_node_use_permission": true,
+    "manager_admin_implies_node_use": false,
+    "expired_nodes_still_listed_when_authorized": true,
+    "zero_offers_nodes_still_listed_when_authorized": true,
+    "authorization_errors_distinct_from_empty_success": true,
+    "lease_ttl_seconds": 60
+  },
+  "conclusion": "Repeated accepted registration and matching Manager identity argue against startup failure or stopped heartbeat. Lease expiry and zero offers alone do not remove authorized rows in deployed code. Remaining authorization/resource-registration or directory-projection cause cannot be distinguished by available user API.",
+  "unverified": [
+    "Exact persisted target row and current lease",
+    "Per-node Keycloak use-policy decision/resource existence for user",
+    "Whether registration and directory reads use identical effective storage"
+  ],
+  "next_authorized_read": "An already authorized operator can inspect the exact node resource, evaluate existing use policy for the same subject, and confirm the directory row. No grant changes, registration, service-secret reads or identity substitution.",
+  "production_changes": false,
+  "new_login_or_credentials": false
+}
