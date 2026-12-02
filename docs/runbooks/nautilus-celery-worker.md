@@ -20,9 +20,9 @@ used by `factor:v2` records; it is separate from the Job database.
 ## Start
 
 ```bash
-celery -A server.jobs.dispatch.celery_app:app worker \
+celery -A server.jobs.dispatch.worker_app:app worker \
   --hostname "nautilus@%h" \
-  --pool=solo --concurrency=1 \
+  --pool=prefork --concurrency=1 \
   --prefetch-multiplier=1 \
   --max-tasks-per-child=1 \
   --loglevel=INFO
