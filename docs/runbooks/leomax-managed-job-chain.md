@@ -129,3 +129,43 @@ and real producer receipt contracts, preserves original baseline/peak, prints
 The normal full run still inspects admitted images and all effective container
 limits, and applies the unchanged cumulative budget and isolation checks. No
 application source, native wheel or image needs to be resent or rebuilt.
+
+## Isolated service startup correction (2026-12-03)
+
+The preserved raw failure receipt SHA256
+`50fcff4b693e7e69bc588c43f8626137b3c91d861cdc7955e724f27a8ea19ced`
+records removed owned containers, no production registration/orders, and cumulative
+peak 3,894,350,006 bytes. Keycloak rejected removing its built-in email attribute;
+the fixture now retains username/email/firstName/lastName with optional contact
+fields and keeps all platform ownership claims admin-owned. Client scopes,
+organization/Manager binding, live issuer/audience checks and UMA owner policy
+are unchanged. See [Keycloak user profiles](https://www.keycloak.org/docs/latest/server_admin/#_user-profile).
+
+CouchDB's `n` and `q` belong in `[cluster]`, not `[couchdb]`; see the official
+[cluster configuration](https://docs.couchdb.org/en/stable/config/cluster.html)
+and [single-node setup](https://docs.couchdb.org/en/stable/setup/single-node.html).
+The owned fixture uses single_node=true, cluster n=1/q=1. The authenticated probe
+reads effective configuration, creates/verifies `_users`, `_replicator`,
+`_global_changes` and the fresh acceptance DB with n=1/q=1, then installs the
+same private database membership. Existing system DBs are checked after 412;
+reusing an acceptance DB is still an error. No authentication is disabled.
+
+Use `package_leomax_service_fix` to seal only the four acceptance drivers and
+generated realm, together with exact `RUN.md` commands. Place the archive and its
+fresh extracted directory as separate counted siblings of v2. Do not overwrite
+v2, prior runner patches, failed state or receipts. `--service-patch-root` and its
+independently verified manifest select the small readonly delta. Original v2
+source and all file hashes are still verified. Keycloak mounts the revised realm;
+the runtime mounts the delta readonly at `/shared-cache/service-patch`, a directory
+precreated beneath the owned state bind, so readonly root needs no new mountpoint.
+Producer and independent reader use the same reviewed fixture. Server and native
+code stay in v2/the admitted image. No production service/configuration is touched.
+
+`--previous-result` requires that exact raw failure and carries its peak forward.
+The original 4GiB baseline, 256MiB reserve, 5808MiB memory authorization, no swap,
+namespace isolation and effective-limit inspection are unchanged. After the
+recorded peak and reserve, 132,181,834 bytes remain before this delta; actual
+whole-Acceptance accounting plus the existing 64MiB prospective allowance decides
+admission. This is not an increased cap or new baseline. First run the generated
+`python -B ... --preflight-only` command, then the full command. Local tests and
+static configuration checks are not successful Linux service or E2E evidence.

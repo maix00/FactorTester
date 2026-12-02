@@ -191,3 +191,45 @@ def test_single_node_couch_configuration_and_authenticated_system_db_setup():
     creates=[url for url,kw in calls if kw.get('method')=='PUT' and not url.endswith('_security')]
     assert all(url.endswith('?n=1&q=1') for url in creates) and len(creates)==4
     assert calls[-1][1]['payload']['members']=={'names':['isolated-backend'],'roles':[]}
+
+
+def test_service_delta_is_readonly_and_preserves_base_source_and_reader_path(tmp_path,monkeypatch):
+    from tests.benchmarks.package_leomax_service_fix import package
+    from tests.benchmarks.managed_job_probe import environment
+    root=Path(__file__).resolve().parents[2]
+    output=tmp_path/'delta'
+    result=package(root,output,require_clean=False)
+    manifest=json.loads((output/'manifest.json').read_text())
+    assert set(manifest['files'])==runner.SERVICE_PATCH_FILES
+    assert result['expanded_bytes']<128*1024
+    assert not (output/'source').exists()
+    command=c.runtime_command('runtime','anchor',Path('base'),Path('state'),output)
+    assert 'dst=/shared-cache/service-patch,readonly' in ' '.join(command)
+    assert command[-1]=='/shared-cache/service-patch/managed_job_probe.py'
+    assert '--read-only' in command and '--network=container:anchor' in command
+    monkeypatch.setenv('TR_ISOLATED_SERVICE_PATCH_ROOT','/shared-cache/service-patch')
+    assert '/data-io/source:/shared-cache/service-patch:/data-io:' in environment('a'*40)['PYTHONPATH']
+
+
+def test_single_node_system_db_existing_is_verified_and_app_db_is_fresh():
+    import urllib.error
+    from tests.benchmarks.managed_job_probe import initialize_couch
+    def http(url,**kwargs):
+        if '/_config/' in url:return 200,b'"1"'
+        if kwargs.get('method')=='PUT':raise urllib.error.HTTPError(url,412,'exists',{},None)
+        return 200,json.dumps({'db_name':url.rsplit('/',1)[-1],'cluster':{'n':1,'q':1}}).encode()
+    with pytest.raises(urllib.error.HTTPError) as error:initialize_couch(http)
+    assert '/tr443_acceptance?' in error.value.url
+
+
+def test_service_delta_requires_real_failure_and_inherits_actual_peak(tmp_path):
+    from tests.benchmarks.package_leomax_service_fix import package
+    from tests.benchmarks.package_leomax_managed_runner_patch import BASE_MANIFEST
+    previous=Path(__file__).parent/'fixtures/managed-image-admissions/startup-failure.json'
+    before=runner.hash_file(previous)
+    output=tmp_path/'delta'
+    result=package(Path(__file__).resolve().parents[2],output,require_clean=False)
+    _,peak=runner.verify_service_patch(output,result['manifest_sha256'],BASE_MANIFEST,previous)
+    assert peak==3894350006 and runner.hash_file(previous)==before==runner.SERVICE_FAILURE_SHA
+    assert runner.admit(runner.ORIGINAL_FREE,runner.ORIGINAL_LOCAL,peak,runner.PROSPECTIVE)==runner.ORIGINAL_LOCAL
+    assert peak+runner.PROSPECTIVE < runner.CAP-runner.RESERVE

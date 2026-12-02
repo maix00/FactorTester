@@ -1,0 +1,66 @@
+"""Tiny readonly service-fixture delta, keeping the original v2 source sealed."""
+from __future__ import annotations
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import tarfile
+from tests.benchmarks.package_leomax_managed_runner_patch import package as runner_packet,BASE_MANIFEST
+from tests.benchmarks.managed_job_realm import definition
+from tests.benchmarks.run_leomax_managed_job import SERVICE_FAILURE_SHA
+
+
+def package(root,output,*,require_clean=True):
+    root=Path(root);output=Path(output)
+    runner_packet(root,output,require_clean=require_clean)
+    for name in ('managed_job_realm.py','managed_job_containers.py','managed_job_probe.py'):
+        (output/name).write_bytes((root/'tests/benchmarks'/name).read_bytes())
+    realm=output/'realm/import';realm.mkdir(parents=True)
+    (realm/'tr443-isolated-realm.json').write_text(json.dumps(definition(),indent=2)+'\n')
+    instructions=(output/'RUN.md').read_text()
+    instructions=instructions.replace('# Runner-only receipt-contract patch','# Isolated realm / single-node CouchDB service-fixture fix')
+    marker='$arguments = @('
+    lookup=f'''$previous = @(Get-ChildItem "$root\\tr443-managed-job-*\\result.json" -File | Where-Object {{
+    (Get-FileHash $_.FullName -Algorithm SHA256).Hash -eq '{SERVICE_FAILURE_SHA}'
+}})
+if ($previous.Count -ne 1) {{ throw 'Exactly one original startup failure receipt required' }}
+'''
+    instructions=instructions.replace(marker,lookup+marker)
+    instructions=instructions.replace("    '--packet-root', $packet,", "    '--packet-root', $packet,\n    '--service-patch-root', (Get-Location).Path,\n    '--expected-service-patch-manifest-sha256', (Get-FileHash .\\manifest.json -Algorithm SHA256).Hash.ToLowerInvariant(),\n    '--previous-result', $previous[0].FullName,")
+    instructions+='''
+The archive and this directory remain counted siblings, outside the unchanged v2.
+Independently verify the patch archive and manifest hashes before these commands.
+Only four reviewed acceptance drivers and the generated realm are transferred;
+no server/Alpha/Nautilus source, wheel or image is resent. The new readonly fixture
+bind is /shared-cache/service-patch, under a precreated directory of owned state.
+Root/source remain readonly. Runtime and independent reader use the same sealed
+delta; the original owner/admission/UMA contracts are unchanged.
+
+The exact previous failure receipt is required. Its cumulative peak 3894350006
+bytes is inherited, never a new baseline. All old evidence remains counted.
+4GiB total less 256MiB reserve leaves 132181834 bytes before this small delta;
+actual full-root accounting and 64MiB prospective admission still decide startup.
+Nothing here certifies successful Linux service startup or the full Job chain.
+'''
+    (output/'RUN.md').write_text(instructions,encoding='utf-8')
+    manifest=json.loads((output/'manifest.json').read_text())
+    manifest.update(purpose='isolated-service-startup-fix',base_packet_manifest_sha256=BASE_MANIFEST,
+        previous_result_sha256=SERVICE_FAILURE_SHA,application_payload_changed=False,
+        files={p.relative_to(output).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(output.rglob('*')) if p.is_file() and p!=output/'manifest.json'})
+    (output/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    archive=output.with_suffix('.tar.gz')
+    # runner_packet owns this newly created archive; no existing packet is replaced.
+    with tarfile.open(archive,'w:gz') as tar:
+        for path in sorted(output.rglob('*')):
+            if path.is_file():tar.add(path,arcname=path.relative_to(output).as_posix(),recursive=False)
+    return dict(archive=str(archive.resolve()),archive_bytes=archive.stat().st_size,
+        expanded_bytes=sum(p.stat().st_size for p in output.rglob('*') if p.is_file()),
+        archive_sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
+        manifest_sha256=hashlib.sha256((output/'manifest.json').read_bytes()).hexdigest(),
+        runner_sha256=manifest['files']['run_leomax_managed_job.py'],source_revision=manifest['source_revision'])
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--output',type=Path,required=True)
+    args=parser.parse_args();print(json.dumps(package(Path(__file__).resolve().parents[2],args.output.resolve())))

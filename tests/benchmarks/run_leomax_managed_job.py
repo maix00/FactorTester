@@ -101,6 +101,31 @@ def verify_admissions(image_path,couch_path):
     return images,couch,historical
 
 
+
+SERVICE_FAILURE_SHA='50fcff4b693e7e69bc588c43f8626137b3c91d861cdc7955e724f27a8ea19ced'
+SERVICE_PATCH_FILES={'managed_job_realm.py','managed_job_containers.py','managed_job_probe.py',
+    'run_leomax_managed_job.py','realm/import/tr443-isolated-realm.json','RUN.md'}
+
+
+def verify_service_patch(patch,digest,base_manifest,previous):
+    manifest=verify_packet(patch,digest)
+    if (set(manifest['files'])!=SERVICE_PATCH_FILES or manifest.get('purpose')!='isolated-service-startup-fix'
+            or manifest.get('base_packet_manifest_sha256')!=base_manifest
+            or manifest.get('previous_result_sha256')!=SERVICE_FAILURE_SHA
+            or manifest.get('application_payload_changed') is not False):
+        raise ValueError('unexpected service fixture delta')
+    if hash_file(previous)!=SERVICE_FAILURE_SHA: raise ValueError('original service failure receipt checksum differs')
+    receipt=json.loads(previous.read_bytes())
+    if (receipt.get('status')!='failed' or receipt.get('owned_containers_removed') is not True
+            or receipt.get('original_baseline_free_bytes')!=ORIGINAL_FREE
+            or receipt.get('original_local_input_bytes')!=ORIGINAL_LOCAL
+            or receipt.get('production_registration') is not False or receipt.get('orders')!=0):
+        raise ValueError('previous service failure scope/baseline differs')
+    peak=max(receipt['historical_peak_extra_bytes'],*(s['extra_bytes'] for s in receipt['storage_samples']))
+    if peak<3894350006: raise ValueError('previous service failure peak lost')
+    return manifest,peak
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bundle-root',type=Path,required=True)
@@ -110,6 +135,9 @@ def main():
     parser.add_argument('--packet-root',type=Path,help='Reuse an unchanged sealed source packet from a sibling runner patch')
     parser.add_argument('--expected-runner-sha256',help='Independent runner hash required for a sibling patch')
     parser.add_argument('--preflight-only',action='store_true',help='Verify original source/receipts only; no Docker operation')
+    parser.add_argument('--service-patch-root',type=Path)
+    parser.add_argument('--expected-service-patch-manifest-sha256')
+    parser.add_argument('--previous-result',type=Path)
     args=parser.parse_args()
     if platform.system()!='Windows' or socket.gethostname().casefold()!='leomax': parser.error('LeoMax Windows only')
     sys.dont_write_bytecode=True
@@ -123,19 +151,33 @@ def main():
     if not all(p.is_relative_to(accounting) for p in paths): parser.error('all inputs must remain under original Acceptance root')
     if any(c in str(accounting)+str(packet) for c in ',\r\n'): parser.error('unsafe mount path')
     manifest=verify_packet(packet,args.expected_manifest_sha256)
+    service_patch=args.service_patch_root.resolve(strict=True) if args.service_patch_root else None
+    service_history=HISTORICAL_PEAK
+    if service_patch is not None:
+        if (not args.expected_service_patch_manifest_sha256 or not args.previous_result
+                or not service_patch.is_relative_to(accounting) or service_patch==packet
+                or service_patch.is_relative_to(packet) or packet.is_relative_to(service_patch)
+                or not args.previous_result.resolve(strict=True).is_relative_to(accounting)):
+            parser.error('separate counted service patch and original failure receipt required')
+        _,service_history=verify_service_patch(service_patch,args.expected_service_patch_manifest_sha256,
+            args.expected_manifest_sha256,args.previous_result)
+    elif args.expected_service_patch_manifest_sha256 or args.previous_result:
+        parser.error('service patch arguments must be supplied together')
     if hash_file(root/'bundle-manifest.json')!=ORIGINAL_MANIFEST_SHA:
         parser.error('sealed original bundle manifest checksum differs')
     images,couch,historical=verify_admissions(args.image_admission,args.couch_admission)
+    historical=max(historical,service_history)
     sys.path.insert(0,str(root/'source'))
     from tests.benchmarks.run_leomax_phase1 import verify_bundle,admit_local_context
     verify_bundle(root)
     if args.preflight_only:
         print(json.dumps(dict(status='inputs-verified',queue_status=images['status'],couch_status=couch['status'],
             original_source_verified=True,source_revision=manifest['source_revision'],historical_peak_extra_bytes=historical,
-            host_runner_sha256=hash_file(runner),docker_operations=False,services_started=False)))
+            host_runner_sha256=hash_file(runner),service_patch_manifest_sha256=args.expected_service_patch_manifest_sha256,docker_operations=False,services_started=False)))
         return 0
     # Import only already verified source packet helpers; patch stays a sibling.
     sys.path.insert(0,str(packet))
+    if service_patch is not None: sys.path.insert(0,str(service_patch))
     from managed_job_containers import (RUNTIME,KEYCLOAK,RABBIT,COUCH,ROLES,COUCH_CONFIG,
         identity_command,keycloak_command,rabbit_command,couch_command,runtime_command,validate,base)
     from admit_leomax_queue_images import validate_image
@@ -174,7 +216,9 @@ def main():
     report=dict(status='failed',operation='isolated-normal-manager-job-chain',source_revision=manifest['source_revision'],
         original_baseline_free_bytes=ORIGINAL_FREE,original_local_input_bytes=ORIGINAL_LOCAL,
         historical_peak_extra_bytes=historical,storage_samples=[],containers={},orders=0,production_registration=False,
-        built=False,pulled=False,host_runner_sha256=hash_file(runner),couch_image_admission_sha256=COUCH_SHA,image_admission_sha256=IMAGES_SHA)
+        built=False,pulled=False,host_runner_sha256=hash_file(runner),
+        service_patch_manifest_sha256=args.expected_service_patch_manifest_sha256,
+        previous_result_sha256=SERVICE_FAILURE_SHA if service_patch is not None else None,couch_image_admission_sha256=COUCH_SHA,image_admission_sha256=IMAGES_SHA)
     def inspect(name): return json.loads(docker('inspect',name))[0]
     def sample(prospective=0):
         nonlocal historical,sample_count
@@ -230,14 +274,18 @@ def main():
         couch_root=state/'couch';couch_root.mkdir()
         (couch_root/'acceptance.ini').write_text(COUCH_CONFIG)
         (couch_root/'erlang-cookie').write_text(cookie+'\n')
-        anchor=create(keycloak_command(names['keycloak'],packet),'keycloak',KEYCLOAK,mounts=(('/opt/keycloak/data',False),),user='1000:0')
+        anchor=create(keycloak_command(names['keycloak'],service_patch or packet),'keycloak',KEYCLOAK,mounts=(('/opt/keycloak/data',False),),user='1000:0')
         uid,gid=identities['rabbitmq']
         create(rabbit_command(names['rabbit'],anchor,uid,gid),'rabbit',RABBIT,anchor=anchor,user=f'{uid}:{gid}')
         uid,gid=identities['couchdb']
         create(couch_command(names['couch'],anchor,packet,state,uid,gid),'couch',COUCH,anchor=anchor,
             mounts=(('/opt/couchdb/data',True),),user=f'{uid}:{gid}')
-        create(runtime_command(names['runtime'],anchor,packet,state),'runtime',RUNTIME,anchor=anchor,
-            mounts=(('/data-io',False),('/shared-cache',True)))
+        mounts=(('/data-io',False),('/shared-cache',True))
+        if service_patch is not None:
+            (state/'service-patch').mkdir()  # existing target beneath the owned RW bind; root stays readonly
+            mounts+=(('/shared-cache/service-patch',False),)
+        create(runtime_command(names['runtime'],anchor,packet,state,service_patch),'runtime',RUNTIME,anchor=anchor,
+            mounts=mounts)
         restarted=False;deadline=time.monotonic()+600
         while time.monotonic()<deadline:
             for role in ('keycloak','rabbit','couch'): alive(names[role])

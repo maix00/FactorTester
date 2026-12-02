@@ -38,6 +38,9 @@ def write(name, value):
 
 
 def environment(revision):
+    patch=os.environ.get('TR_ISOLATED_SERVICE_PATCH_ROOT','')
+    if patch and patch!='/shared-cache/service-patch': raise ValueError('unexpected isolated service patch mount')
+    imports=f'{SOURCE}:'+((patch+':') if patch else '')+f'/data-io:{STATE}:/opt/factortester/app'
     return {**realm.runtime_environment(),
         'FACTORTESTER_IMMUTABLE_SOURCE':'1', 'GTHT_SOURCE_REVISION':revision,
         'TR_SOURCE_BUNDLE_ROOT':str(STATE/'inventory'),
@@ -56,7 +59,7 @@ def environment(revision):
         'FLASK_SECRET_KEY':'isolated-fixture-session-key',
         'HOME':str(STATE),'XDG_CACHE_HOME':str(STATE/'cache'),'MPLCONFIGDIR':str(STATE/'mpl'),
         'TR_SHARED_DATA_CACHE_ROOT':str(STATE/'column-cache'),
-        'PYTHONPATH':f'{SOURCE}:/data-io:{STATE}:/opt/factortester/app',
+        'PYTHONPATH':imports,
         'PYTHONDONTWRITEBYTECODE':'1','OPENBLAS_NUM_THREADS':'1','OMP_NUM_THREADS':'1','RAYON_NUM_THREADS':'1',
         'NO_PROXY':'127.0.0.1,localhost','no_proxy':'127.0.0.1,localhost'}
 
@@ -282,7 +285,7 @@ def main():
         wait_for(lambda:(STATE/'couch-restarted.json').is_file(),timeout=90)
         wait_for(lambda:request(COUCH+'/',basic=True),timeout=90)
         reader_log=(STATE/'reader.log').open('wb');logs.append(reader_log)
-        reader_process=subprocess.Popen([sys.executable,'/data-io/managed_job_probe.py','--reader'],
+        reader_process=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'--reader'],
             cwd=SOURCE,env=os.environ.copy(),stdout=reader_log,stderr=subprocess.STDOUT)
         processes.append(reader_process)
         code=reader_process.wait(timeout=90)
