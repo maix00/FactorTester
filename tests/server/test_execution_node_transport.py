@@ -94,6 +94,24 @@ def test_signed_job_plan_claim_progress_and_terminal_share_one_authority(transpo
     assert not hasattr(remote, "db_path")
 
 
+def test_empty_descriptor_registration_replaces_offers_without_discovering_sources(transport, monkeypatch):
+    from sources import registry
+
+    repo, remote, service, _, route = transport
+    assert service.directory()[0]["capabilities"]["offers"]
+    remote.descriptor = {**remote.descriptor, "offers": [], "runtime_adapters": {}}
+    monkeypatch.setattr(registry, "installed_bundles", lambda **_kwargs: pytest.fail(
+        "heartbeat must not activate installed source discovery"))
+    assert remote.register() == route
+    row, = service.directory()
+    assert row["online"] is True
+    assert row["capabilities"]["offers"] == []
+    assert row["capabilities"]["runtime_adapters"] == {}
+    with pytest.raises(ValueError):
+        service.bind(target=remote.descriptor["target"], requirements=[asdict(_requirement())],
+                     selections={_requirement().requirement_ref: _offer().source_ref}, test_type="backtest")
+
+
 def test_remote_plan_uses_frozen_sources_and_cannot_store_catalog_paths(transport):
     repo, remote, _, binding, _ = transport
     _job(repo, binding)

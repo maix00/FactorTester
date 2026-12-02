@@ -77,6 +77,23 @@ def test_missing_and_escaped_files_remain_explicit_without_deletion(installed, t
     assert outside.read_bytes() == b'private'
 
 
+def test_inventory_reviews_only_explicit_products_and_never_applies_candidates(installed, tmp_path, monkeypatch):
+    selected = write_contract(tmp_path)
+    unselected = write_contract(tmp_path, uid='CFFEX|F|TL|2403')
+    descriptor = tmp_path / 'node.json'
+    descriptor.write_text('{"offers":[],"runtime_adapters":{}}')
+    before = {p.name: p.read_bytes() for p in (selected, unselected, descriptor)}
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, 'glob', lambda *_a, **_k: pytest.fail('inventory must not list products'))
+        patch.setattr(Path, 'rglob', lambda *_a, **_k: pytest.fail('inventory must not scan products'))
+        result = probe(installed, tmp_path)
+    assert result['counts'] == {'candidate': 1}
+    assert len(result['offers']) == 1
+    assert result['records'][0]['source_product_ref'] == 'CFFEX|F|T|2403'
+    assert result['dry_run'] is True and result['applied'] is False
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
 def test_limits_reject_rows_and_footer_before_parsing(installed, tmp_path, monkeypatch):
     write_contract(tmp_path)
     assert probe(installed, tmp_path, max_row_groups=1)['records'][0]['reason'] == 'row_group_budget_exceeded'
