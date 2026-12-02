@@ -865,6 +865,7 @@ def test_data_column_and_series_catalog_changes_select_typed_contracts():
     })
     assert mode == "SCOPED"
     assert set(targets) == {
+        "tests/products/test_local_signal_scan.py",
         "tests/factors/test_bundle_data_column_refs.py",
         "tests/factors/test_adjusted_data_column_composition.py",
         "tests/server/test_bundle_data_column_declarations.py",

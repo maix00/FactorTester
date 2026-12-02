@@ -713,6 +713,7 @@ EXACT_PATH_TESTS = {
         "tests/products/test_product_source_projection.py",
     ),
     "sources/LocalCNFutures/nautilus_catalog.py": (
+        "tests/products/test_local_signal_scan.py",
         "tests/server/test_local_cnfutures_series_catalog.py",
         "tests/server/test_nautilus_catalog_staging.py",
         "tests/server/test_nautilus_bridge_catalog.py",
@@ -1814,6 +1815,8 @@ for _resume_path in ("tests/benchmarks/resume_leomax_phase1.py", "tests/benchmar
 
 for _market_path in ("tests/benchmarks/audit_leomax_market_snapshot.py", "tests/benchmarks/test_leomax_market_snapshot.py"):
     EXACT_PATH_TESTS[_market_path] = ("tests/benchmarks/test_leomax_market_snapshot.py", "tests/benchmarks/test_leomax_phase1_resume.py", "tests/products/test_local_execution_inventory.py")
+
+EXACT_PATH_TESTS["tests/products/test_local_signal_scan.py"] = ("tests/products/test_local_signal_scan.py",)
 
 if __name__ == "__main__":
     raise SystemExit(main())

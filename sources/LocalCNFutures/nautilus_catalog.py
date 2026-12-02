@@ -472,6 +472,34 @@ def _iter_signal_bars(
         yield row[0]
 
 
+def _selected_signal_rows(parquet, source: Path, *, columns, start_ms: int, end_ms: int):
+    """Bound Arrow rows independently of legacy Parquet row-group sizes."""
+    import numpy as np
+    offset = 0
+    previous_ms = None
+    index = parquet.schema_arrow.get_field_index('trade_timestamp')
+    for group in range(parquet.metadata.num_row_groups):
+        metadata = parquet.metadata.row_group(group)
+        stats = metadata.column(index).statistics
+        if stats is not None and stats.has_min_max and (stats.max < start_ms or stats.min > end_ms):
+            offset += metadata.num_rows
+            continue
+        group_offset = 0
+        for batch in parquet.iter_batches(batch_size=2048, row_groups=[group], columns=sorted(columns), use_threads=False):
+            timestamps = batch.column(batch.schema.get_field_index('trade_timestamp')).to_numpy(zero_copy_only=False)
+            if len(timestamps):
+                if ((previous_ms is not None and timestamps[0] <= previous_ms)
+                        or np.any(timestamps[1:] <= timestamps[:-1])):
+                    raise ValueError(f'{source.name} trade_timestamp is not strictly increasing')
+                previous_ms = int(timestamps[-1])
+            lower = int(np.searchsorted(timestamps, start_ms, side='left'))
+            upper = int(np.searchsorted(timestamps, end_ms, side='right'))
+            for selected_index, row in enumerate(batch.slice(lower, upper - lower).to_pylist()):
+                yield offset + group_offset + lower + selected_index + 1, row
+            group_offset += batch.num_rows
+        offset += metadata.num_rows
+
+
 def _iter_signal_bar_groups(
     selections: tuple[dict[str, str], ...], *, start_ns: int, end_ns: int,
     backward_factors: dict[
@@ -479,7 +507,6 @@ def _iter_signal_bar_groups(
     ],
 ):
     """Scan one MIN1 Parquet once and fan out bounded rows to series variants."""
-    import numpy as np
     import pyarrow.parquet as pq
 
     if not selections or len(selections) > 6:
@@ -522,109 +549,83 @@ def _iter_signal_bar_groups(
     )
     previous_ns: int | None = None
     source_path = str(source)
-    source_row_offset = 0
-    for row_group_index in range(parquet.metadata.num_row_groups):
-        metadata = parquet.metadata.row_group(row_group_index)
-        row_count = metadata.num_rows
-        if row_count > _MAX_SIGNAL_ROW_GROUP_ROWS:
-            raise ValueError(
-                f"{source.name} row group {row_group_index} exceeds the bounded signal scan limit"
-            )
-        stats = metadata.column(time_column_index).statistics
-        if stats is not None and stats.has_min_max and (
-            stats.max < start_ms or stats.min > end_ms
-        ):
-            source_row_offset += row_count
-            continue
-        table = parquet.read_row_group(
-            row_group_index, columns=sorted(columns), use_threads=False,
+    for row_number, row in _selected_signal_rows(
+        parquet, source, columns=columns, start_ms=start_ms, end_ms=end_ms,
+    ):
+        uid = str(row["contract_uid"] or "")
+        if not uid:
+            raise ValueError("continuous signal row has no physical contract mapping")
+        clock = minute_clock(
+            row["trade_time"], int(row["trade_timestamp"]), raw_unit="ms",
         )
-        timestamps = table.column("trade_timestamp").to_numpy(zero_copy_only=False)
-        if len(timestamps) > 1 and np.any(timestamps[1:] <= timestamps[:-1]):
-            raise ValueError(f"{source.name} trade_timestamp is not strictly increasing")
-        lower = int(np.searchsorted(timestamps, start_ms, side="left"))
-        upper = int(np.searchsorted(timestamps, end_ms, side="right"))
-        selected = table.slice(lower, upper - lower)
-        selected_offset = 0
-        for batch in selected.to_batches(max_chunksize=2048):
-            for row_in_batch, row in enumerate(batch.to_pylist()):
-                row_number = source_row_offset + lower + selected_offset + row_in_batch + 1
-                uid = str(row["contract_uid"] or "")
-                if not uid:
-                    raise ValueError("continuous signal row has no physical contract mapping")
-                clock = minute_clock(
-                    row["trade_time"], int(row["trade_timestamp"]), raw_unit="ms",
-                )
-                if previous_ns is not None and clock.interval_end_ns <= previous_ns:
-                    raise ValueError("continuous signal rows are duplicated or out of order")
-                previous_ns = clock.interval_end_ns
-                if not start_ns <= clock.available_at_ns <= end_ns:
-                    continue
-                raw_day = row["trading_day"]
-                trading_day = raw_day.date() if isinstance(raw_day, datetime) else raw_day
-                bars = []
-                for index, selection in enumerate(selections):
-                    basis = selection["price_basis"]
-                    if basis == "causal_back_adjusted":
-                        factor_cache = factor_caches[index]
-                        cached_interval = factor_cache.get(uid)
-                        if cached_interval is not None and cached_interval[0] <= trading_day <= cached_interval[1]:
-                            multiplier = cached_interval[2]
-                        else:
-                            indexed = factors_by_selection[index].get(uid)
-                            intervals = () if indexed is None else indexed[1]
-                            factor_index = -1 if indexed is None else bisect_right(
-                                indexed[0], trading_day,
-                            ) - 1
-                            if (factor_index < 0 or factor_index >= len(intervals)
-                                    or trading_day > intervals[factor_index][1]):
-                                multiplier = None
-                            else:
-                                cached_interval = intervals[factor_index]
-                                factor_cache[uid] = cached_interval
-                                multiplier = cached_interval[2]
-                        if multiplier is None:
-                            raise ValueError(
-                                f"{selection['backing_product_name']}/{uid}/{trading_day}: missing causal factor"
-                            )
-                        additive = Decimal(0)
-                    elif basis == "front_adjusted_future_dependent":
-                        multiplier = _finite_decimal(
-                            row["adjustment_mul"], "adjustment_mul", uid,
-                        )
-                        additive = _finite_decimal(
-                            row.get("adjustment_add") or 0, "adjustment_add", uid,
-                        )
+        if previous_ns is not None and clock.interval_end_ns <= previous_ns:
+            raise ValueError("continuous signal rows are duplicated or out of order")
+        previous_ns = clock.interval_end_ns
+        if not start_ns <= clock.available_at_ns <= end_ns:
+            continue
+        raw_day = row["trading_day"]
+        trading_day = raw_day.date() if isinstance(raw_day, datetime) else raw_day
+        bars = []
+        for index, selection in enumerate(selections):
+            basis = selection["price_basis"]
+            if basis == "causal_back_adjusted":
+                factor_cache = factor_caches[index]
+                cached_interval = factor_cache.get(uid)
+                if cached_interval is not None and cached_interval[0] <= trading_day <= cached_interval[1]:
+                    multiplier = cached_interval[2]
+                else:
+                    indexed = factors_by_selection[index].get(uid)
+                    intervals = () if indexed is None else indexed[1]
+                    factor_index = -1 if indexed is None else bisect_right(
+                        indexed[0], trading_day,
+                    ) - 1
+                    if (factor_index < 0 or factor_index >= len(intervals)
+                            or trading_day > intervals[factor_index][1]):
+                        multiplier = None
                     else:
-                        multiplier, additive = Decimal(1), Decimal(0)
-                    if multiplier <= 0:
-                        raise ValueError(
-                            f"{uid}: signal adjustment multiplier must be positive"
-                        )
+                        cached_interval = intervals[factor_index]
+                        factor_cache[uid] = cached_interval
+                        multiplier = cached_interval[2]
+                if multiplier is None:
+                    raise ValueError(
+                        f"{selection['backing_product_name']}/{uid}/{trading_day}: missing causal factor"
+                    )
+                additive = Decimal(0)
+            elif basis == "front_adjusted_future_dependent":
+                multiplier = _finite_decimal(
+                    row["adjustment_mul"], "adjustment_mul", uid,
+                )
+                additive = _finite_decimal(
+                    row.get("adjustment_add") or 0, "adjustment_add", uid,
+                )
+            else:
+                multiplier, additive = Decimal(1), Decimal(0)
+            if multiplier <= 0:
+                raise ValueError(
+                    f"{uid}: signal adjustment multiplier must be positive"
+                )
 
-                    def adjusted(field: str) -> Decimal:
-                        value = _finite_decimal(row[field], field, uid) * multiplier + additive
-                        return value.quantize(
-                            Decimal("0.000000001"), rounding=ROUND_HALF_EVEN,
-                        )
+            def adjusted(field: str) -> Decimal:
+                value = _finite_decimal(row[field], field, uid) * multiplier + additive
+                return value.quantize(
+                    Decimal("0.000000001"), rounding=ROUND_HALF_EVEN,
+                )
 
-                    bars.append(MarketBar(
-                        contract_uid=uid,
-                        instrument_code=str(row["instrument_id"] or uid),
-                        trading_day=trading_day,
-                        clock=clock,
-                        open=adjusted("open_price"), high=adjusted("highest_price"),
-                        low=adjusted("lowest_price"), close=adjusted("close_price"),
-                        volume=_finite_decimal(row["volume"], "volume", uid),
-                        open_interest=_finite_decimal(
-                            row.get("open_interest"), "open_interest", uid, optional=True,
-                        ),
-                        source_path=source_path, row_number=row_number,
-                        continuous_product=selection["series_ref"],
-                    ))
-                yield tuple(bars)
-            selected_offset += batch.num_rows
-        source_row_offset += row_count
+            bars.append(MarketBar(
+                contract_uid=uid,
+                instrument_code=str(row["instrument_id"] or uid),
+                trading_day=trading_day,
+                clock=clock,
+                open=adjusted("open_price"), high=adjusted("highest_price"),
+                low=adjusted("lowest_price"), close=adjusted("close_price"),
+                volume=_finite_decimal(row["volume"], "volume", uid),
+                open_interest=_finite_decimal(
+                    row.get("open_interest"), "open_interest", uid, optional=True,
+                ),
+                source_path=source_path, row_number=row_number,
+                continuous_product=selection["series_ref"],
+            ))
+        yield tuple(bars)
 
 _SESSION_RE = re.compile(r"(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})")
 
@@ -817,6 +818,7 @@ def _signal_history_start(
     requirement: CatalogHistoryRequirement | None,
 ) -> int:
     """Resolve Alpha's history units against this source's trading-day index."""
+    import numpy as np
     if requirement is None:
         return start_ns
     alpha_requirement = {
@@ -832,7 +834,6 @@ def _signal_history_start(
             or requirement.full_partitions):
         return min(start_ns, anchor_ns - requirement.elapsed_ns)
 
-    import numpy as np
     import pyarrow.parquet as pq
     from alpha.factor import required_history_start
 
