@@ -1,9 +1,9 @@
-# Fund integration: short read-only interface check
+# TradeResearch fund integration: short read-only interface check
 
 Draft for coordination with fund_scraper; no API/schema publication or separate
 fund repository changes. #443 LeoMax execution remains the immediate task.
 
-Existing reusable interfaces, verified in this source tree:
+Existing reusable TradeResearch interfaces, verified in this source tree:
 
 - `traderesearch_data/bundles.py`: engine-neutral BundleManifest, member columns,
   labels, product bindings, semantic adjustment metadata and manifest fingerprint.
@@ -69,3 +69,33 @@ publication/revision-aware timeline; explicit fund forward-label adapter; fund
 screen runner/view integration. ADR-184/188 provide architectural direction, not
 proof these fund-specific contracts already exist. No duplicate broker, database,
 node registration protocol, factor engine or research report store is needed.
+
+
+## Classification and research infrastructure clarification
+
+The current eight-class taxonomy is only a versioned default paradigm. Fund
+share/economic identities are independent of classification. A membership must
+bind taxonomy_id/version, stable category ID, rule version, source, effective
+interval, announced/available time and data revision. Multiple paradigms,
+multiple labels and user-defined groups can coexist. Benchmarks and comparison
+universes are separate configurable references. Each screen/factor Run freezes
+the chosen taxonomy version and scope; new classification cannot rewrite old
+snapshots. No eight-value enum belongs in Product identity, Bundle core, Alpha
+operators or permanent UI schema.
+
+Parameter variants, optional experiment organization, Run/Job execution,
+comparison, evidence and reports belong to TradeResearch's generic research
+infrastructure. ADR-156/157 and CONTEXT already remove TrialPlan as a prerequisite
+for ordinary Run/Job/Evidence creation. Do not introduce a new mandatory fund
+plan or approval workflow. A practical first loop is: select a versioned share
+universe and explicit as-of columns -> run an exploratory rank/parameter variant
+-> inspect/compare actual outputs -> freeze a chosen configuration for validation
+and report the evidence. Optional plans organize work; they do not authorize it.
+
+Existing RunSpec freezing, actual source/permission checks, availability-time
+and label-maturity checks, bounded resource/data-integrity guards, and production
+or release authorization remain necessary. Formal validation/holdout claims
+need their actual configuration and evidence; exploratory runs need not claim
+that status. The remaining integration work is the source/label/view adapter and
+any demonstrated generic comparison gap, not another parameter-plan/task/evidence
+system. This clarification is a proposal audit; no new gate or fund code was added.
