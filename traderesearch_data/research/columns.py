@@ -7,7 +7,7 @@ are inferred here.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import date, datetime
 import hashlib
 import json
 from typing import Any, Protocol
@@ -42,14 +42,21 @@ class ResearchColumn:
     products: tuple[str, ...]
     mode: str
     as_of: str | None = None
+    start: str | None = None
+    end: str | None = None
 
     def __post_init__(self):
         if not all(isinstance(value, str) and value for value in
                    (self.member_id, self.column_key, self.snapshot_id, self.content_revision)):
             raise ValueError('nonempty frozen source column identity required')
-        if not self.products or len(set(self.products)) != len(self.products) or any(
+        if not isinstance(self.products, tuple) or not self.products or len(set(self.products)) != len(self.products) or any(
                 not isinstance(value, str) or not value for value in self.products):
             raise ValueError('unique explicit product scope required')
+        for day in (self.start, self.end):
+            if day is not None and (not isinstance(day, str) or date.fromisoformat(day).isoformat() != day):
+                raise ValueError('research interval requires civil dates')
+        if self.start and self.end and self.start > self.end:
+            raise ValueError('research interval must be ordered')
         if self.mode not in {'observed_retrospective', 'point_in_time', 'observed_after_capture'}:
             raise ValueError('explicit research availability mode required')
         if self.mode != 'observed_retrospective':
@@ -85,7 +92,8 @@ def read_column(bundle: BundleManifest, reader: SnapshotReader,
     bound = {p.product_ref for p in bundle.product_bindings if p.member_id == member.id}
     if not set(selection.products) <= bound:
         raise ValueError('product is not bound to the selected member')
-    response = reader.read(member.id, mode=selection.mode, as_of=selection.as_of)
+    window = {key: value for key in ('start', 'end') if (value := getattr(selection, key)) is not None}
+    response = reader.read(member.id, mode=selection.mode, as_of=selection.as_of, **window)
     rows, receipt = response['rows'], response['read_receipt']
     if not isinstance(rows, list) or len(rows) > max_rows:
         raise ValueError('research input row budget exceeded')
@@ -105,9 +113,10 @@ def read_column(bundle: BundleManifest, reader: SnapshotReader,
         # Dates are source economic labels, not inferred publication timestamps.
         if not isinstance(day, str) or len(day) != 10:
             raise ValueError('explicit economic date required')
-        from datetime import date
         if date.fromisoformat(day).isoformat() != day:
             raise ValueError('invalid economic date')
+        if (selection.start and day < selection.start) or (selection.end and day > selection.end):
+            raise ValueError('source returned a row outside the frozen interval')
         if (product, day) in seen:
             raise ValueError('ambiguous product/date revision in frozen input')
         seen.add((product, day))

@@ -156,3 +156,15 @@ def test_tampered_reader_checksum_is_not_accepted():
 
     with pytest.raises(ValueError, match='checksum'):
         read_column(bundle, ChangedReader(), selection)
+
+
+def test_frozen_economic_window_and_immutable_product_scope():
+    bundle, selection, _, reader = fixture()
+    with pytest.raises(ValueError, match='unique explicit'):
+        replace(selection, products=['A', 'C'])
+    with pytest.raises(ValueError, match='ordered'):
+        replace(selection, start='2026-01-03', end='2026-01-01')
+    with pytest.raises(ValueError, match='civil dates'):
+        replace(selection, start='20260101')
+    with pytest.raises(ValueError, match='interval'):
+        read_column(bundle, reader, replace(selection, start='2026-01-02'))
