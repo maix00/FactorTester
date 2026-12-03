@@ -101,3 +101,11 @@ preflight. Preserve the new raw result and safe stage diagnostics on any
 failure. Require the actual final `independent_owner_read_after_couch_restart_without_local_outputs`
 stage before reporting whole-chain success. Revert by not applying this sibling
 overlay; the original packets, source and seven-stage proof remain intact.
+
+## Subsequent actual outcome
+
+The new isolated synthetic run passed all8 stages, including independent owned
+central read after CouchDB restart and removal of local output fallback. See
+[verified evidence](../audits/443-leomax-full-chain-pass-2026-12-03.json) and
+[execution-only next plan](leomax-execution-only-next.md). Earlier failures and
+this packet's original preparation boundary remain historical records.
