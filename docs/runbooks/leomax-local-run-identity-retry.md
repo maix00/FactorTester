@@ -54,3 +54,42 @@ hash readback, or preserve the next exact failed phase and cleanup evidence.
 This Mac cannot execute LeoMax Docker; no live Linux pass is claimed by this
 package verification. No new credential approval request or production access
 is introduced. See [local integrity evidence](../audits/443-local-run-token-propagation-2026-12-03.json).
+
+
+## Online resume verification (2026-12-03)
+
+The newly relayed `tr443-managed-job-35cbb0319f` failure is byte-identical to the
+previous receipt above, not a new failure of the identity repair. It used
+`5fb6b09022ae`, whereas the existing repair is `84812d86f`. The safe original
+trace records the intentional verified-owner guard before SQLite is opened;
+no chmod, owner-guard edit or new authentication implementation is appropriate.
+
+On checkout `49f011516`, all9 manifest payload hashes, all10 archive member
+hashes, the independently pinned archive/manifest/runner hashes, exact prior
+failure receipt and all3 source overlays were reverified; overlay files still
+match the current checkout. Focused positive identity/managed-chain tests:
+21 passed in0.57s. No new archive, source patch or native build was made. See
+[resume evidence](../audits/443-leomax-identity-resume-2026-12-03.json).
+
+Coordinator: first look for this exact existing archive/extraction on LeoMax.
+Reuse if already present and independently hash-matching; otherwise transfer
+only the51,504-byte archive, keeping it and extraction separate. Use the existing
+`RUN.md` commands above, with `python -B`, input preflight first, then one actual
+attempt. Do not substitute the current unrelated source-task tree into sealed
+v2. The protected target remains a real synthetic non-Bar Alpha/Rust Job through
+normal `/api/runs`, not the later offline source-task acceptance fixture.
+
+Because all previous owned containers were removed, normal service readiness,
+fresh authentication and owner admission must occur again before submission;
+these are required prerequisites, not repeat image downloads/builds or separate
+qualification experiments. No independent phase1/factor/AMQP/Keycloak acceptance
+suite needs rerunning. Keep the existing strict checks in the runner.
+
+Use the inherited peak3,897,714,181B, original4GiB cap/256MiB reserve/5808MiB
+memory. If the packet is not already included, archive+extraction add at most
+270,143B; before new runtime state that leaves128,547,516B after reserve at that
+historical peak. Do not double-charge an already counted packet or reset the
+baseline. Actual full-root and free-space admission plus the original64MiB
+prospective guard remain decisive; stop if insufficient. No additional images,
+market data, wheels or sources are needed. Preserve the next raw result and
+safe stage/trace diagnostics whether the actual attempt passes or fails.
