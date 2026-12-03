@@ -198,3 +198,11 @@ revoking a token instantly terminates already-running computation.
 No step beyond draft/source/contract inspection was performed. Existing Max
 intent selects the public topology; it does not by itself authorize production
 configuration reload, new credential issuance, enrollment or network changes.
+
+## Implementation follow-through
+
+The default composition now omits market entirely; real offline config rendering,
+recorded-public RPC/native-plan tests, source-root mapping and source-owned
+metadata preparation are implemented. See the [fixed release and results](leomax-execution-implementation.md).
+The earlier market-interpolation limitation is resolved. External authority,
+credential/network and persistent-deployment operations remain unperformed.

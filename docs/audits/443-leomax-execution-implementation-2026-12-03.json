@@ -1,0 +1,76 @@
+{
+  "status": "implemented-offline-positive-contracts-passed-no-external-activation",
+  "implementation_commits": [
+    "0ef2372b8",
+    "db6be80fa",
+    "d7f2ad015",
+    "3d0bc694b"
+  ],
+  "normal_hook_counts": [
+    155,
+    126,
+    127,
+    7
+  ],
+  "recorded_manager_revision": "a69d6bbaa7bfc4893da8199578ce0772b06da23d",
+  "rpc_variants": [
+    "recorded-public-code",
+    "current-code"
+  ],
+  "rpc_positive": [
+    "register",
+    "plan JSON roundtrip",
+    "claim",
+    "heartbeat",
+    "progress",
+    "cancel query",
+    "two-block hash upload",
+    "owner-preserving publication handoff",
+    "terminal with verified report ref"
+  ],
+  "native_positive": [
+    "same serialized rolling2 plan through both Manager versions",
+    "real Rust FactorPlanState incremental",
+    "real Rust batch result matches, initial NaN"
+  ],
+  "advanced_capabilities": {
+    "recorded_public": "single-adapter base flow; no adjustment_inputs extension",
+    "current": "explicit multi-member bindings and frozen adjustment RPC positive"
+  },
+  "compose_render": {
+    "driver": "Docker Compose v5.5.1 CLI config JSON",
+    "daemon": "deliberately nonexistent socket",
+    "variants": [
+      "worker/data-io only without market credentials",
+      "explicit optional market",
+      "explicit readonly source view"
+    ],
+    "services_started": false
+  },
+  "inventory": {
+    "source_owned": true,
+    "footer_only": true,
+    "price_copy": false,
+    "actual_D_drive_run": false,
+    "legacy_schema_positive": true,
+    "row_identity_rechecked_at_read": true,
+    "source_root": "/data/LocalCNFutures/data_mink_product"
+  },
+  "release": {
+    "archive": "/Users/maxdeux/Documents/GTHT/Codes/.workspace/issues/443-nautilus-bridge/.artifacts/releases/443-leomax-execution-only-d7f2ad015.tar.gz",
+    "archive_sha256": "faa697574702420bc1a299847177df2c954d6e379c83cba1222fcc4f06ffc575",
+    "archive_bytes": 11068,
+    "expanded_bytes": 30348,
+    "manifest_sha256": "67c5109780988c3ce5e0e9ecc6f165d921dda30872078c233fee8f6652d70021",
+    "source_revision": "d7f2ad0158e688ceca3071335a382c815d5479f4",
+    "effective_deployment_ref": "source-4aa309e356dcde771bdbf9839cac2890824908fce1549b36b1323f78eeb77d01",
+    "source_patch_apply_check_passed": true
+  },
+  "existing_source_copy_bytes": 12626702,
+  "sealed_marker_patch_apply_check": true,
+  "production_changed": false,
+  "credentials_read_or_created": false,
+  "network_probes": 0,
+  "node_registered": false,
+  "orders": 0
+}
