@@ -1,14 +1,18 @@
 # Execution-only node
 
-This Linux Compose starts one Celery worker, one bounded market API, and one
-host-local data-I/O/cache service, **no Manager, SQLite replica, CouchDB
+The base Linux Compose starts one Celery worker and one host-local data-I/O/cache
+service, **no Manager, SQLite replica, CouchDB
 credentials or second broker**. Use a tested versioned
 execution image; configure the owner-only node descriptor and scoped Keycloak
 clients before `docker compose --env-file <node.env> config` / `up -d`.
+No market client, market secret or host port is required by this base file.
+The optional market service now requires an explicit second file:
+`docker compose --env-file <node.env> -f compose.yaml -f compose.market.yaml config`.
+Only enable it after its identity and private reverse route are authorized.
 The worker's database is private metadata, not an alternate Job authority.
 Set `TR_NODE_RUNTIME_SETTINGS` to a node-owned JSON settings file containing
 `{"data_dir":"/data","sqlite_db_path":"/node-state/metadata.sqlite"}`.
-Worker and market mount it read-only at the runtime's existing settings path;
+Worker (and optional market) mount it read-only at the runtime's existing settings path;
 do not mount the Manager's database or settings into an execution-only node.
 
 Manager owns its Job repository, dispatcher and RabbitMQ. The node connects to
@@ -128,3 +132,42 @@ elapsed time and disk peak. Start with 2 CPUs, one prefork child and prefetch on
 budget worker, Data I/O, market service and OS headroom separately. The existing
 2 GiB worker and 1 GiB Data I/O defaults require workload-specific verification.
 This procedure does not authorize production registration, new grants or trades.
+
+
+## Local source preparation (no registration or price copy)
+
+Use the actual reviewed source package/runtime and its source-owned Bundle
+manifest. Supply small target/installation/explicit-bindings JSON files; source
+owner, node and Manager must match. Run in the Linux node's current source tree:
+
+```sh
+python -m scripts.server.prepare_execution_node \
+  --target /config/target.json --bundle sources/Local/bundle.json \
+  --installation /config/installation.json --bindings /config/tl-t-bindings.json \
+  --member LocalCNFuturesContractMIN1 --data-root /data/LocalCNFutures \
+  --output /node-state/prepared-new
+```
+
+The command reads at most64 explicit source bindings and the existing bounded
+footer budget, never walks/copies price data, logs in or registers. It reuses
+`execution_node_inventory` and the source's canonical/legacy identity schema
+resolver; row identity is still checked at actual read. It writes inventory and
+per-object repair reasons into a new owned directory; a ready `node.json` is
+written only when every selected binding has a candidate. Preparation creates
+no permissions. Partial/missing inputs remain visible rather than silently
+being dropped or interpreted as deletion. Paths are node-local; do not use the
+Manager's settings or SQLite. No lifecycle/fee/margin/settlement rules are invented.
+
+Both base services have readonly roots, bounded /tmp, no extra swap, and a
+2CPU aggregate default (worker1.5 + Data I/O0.5). Point `TR_NODE_CA_ROOT` at an
+existing reviewed directory mounted readonly as `/run/trust`; if custom trust
+is needed, set `TR_CA_FILE_IN_CONTAINER=/run/trust/<approved-public-CA.pem>`.
+Only public CA material belongs there; no verifier/administrator keys.
+Normal node client secret remains a separate readonly file. No TLS bypass.
+
+Real `docker compose ... config --format json` is exercised with a deliberately
+nonexistent daemon socket; base rendering requires no optional market variables.
+The recorded-public compatibility fixture runs actual old Manager service code
+against current node JSON RPC and Rust plan execution, not a live enrollment or
+permission grant. Advanced mixed-adapter/adjustment RPC still needs the matching
+server capability; do not silently route a Job to another data source.

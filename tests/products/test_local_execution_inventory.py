@@ -21,7 +21,7 @@ def installed():
 def write_contract(root, uid='CFFEX|F|T|2403', *, stats=True, timestamps=None, rows_per_group=1):
     times = timestamps or [1704153600000, 1704153660000, 1704153720000]
     data = {key: [1.0] * len(times) for key, _ in inventory.CONTRACT_MIN1.required_data_columns}
-    data.update(trade_timestamp=pa.array(times, type=pa.int64()), trade_time=['wall-clock'] * len(times),
+    data.update(instrument_id=[uid.split('|')[2]+uid.split('|')[3]]*len(times),unique_instrument_id=[uid]*len(times),trade_timestamp=pa.array(times, type=pa.int64()), trade_time=['wall-clock'] * len(times),
                 trading_day=['2024-01-02'] * len(times))
     path = inventory.resolve_contract_parquet_path(root, uid)
     pq.write_table(pa.table(data), path, row_group_size=rows_per_group, write_statistics=stats)
@@ -128,3 +128,24 @@ def test_binding_or_bundle_mismatch_is_not_silently_repaired(installed, tmp_path
         probe((installed[0], replace(installed[1], bundle_version='foreign')), tmp_path)
     with pytest.raises(ValueError, match='unsupported'):
         probe(installed, tmp_path, replace(binding, member_id='LocalCNFuturesContractDAY1'))
+
+
+def test_owned_preparation_emits_real_legacy_metadata_without_copying_data(installed,tmp_path):
+    from dataclasses import asdict
+    from scripts.server.prepare_execution_node import prepare
+    from traderesearch_data.execution import ServiceDeployment
+    bundle,installation=installed
+    data=tmp_path/'readonly-data';data.mkdir();path=write_contract(data)
+    before=path.read_bytes()
+    inputs=tmp_path/'inputs';inputs.mkdir()
+    target=inputs/'target.json';target.write_text(json.dumps(asdict(ServiceDeployment(installation.authority,installation.node_id,'tests','reviewed-build',('backtest',)))))
+    bundle_path=inputs/'bundle.json';bundle_path.write_bytes((Path(__file__).parents[2]/'sources/Local/bundle.json').read_bytes())
+    installation_path=inputs/'installation.json';installation_path.write_text(json.dumps(asdict(installation)))
+    bindings=inputs/'bindings.json';bindings.write_text(json.dumps([{'product_ref':'T2403.CFE','member_id':inventory.CONTRACT_MIN1.member_key,'source_product_ref':'CFFEX|F|T|2403'}]))
+    result=prepare(target_path=target,bundle_path=bundle_path,installation_path=installation_path,bindings_path=bindings,member_id=inventory.CONTRACT_MIN1.member_key,data_root=data,output=tmp_path/'prepared')
+    assert result['descriptor_written']and not result['registered']and not result['data_copied']
+    report=json.loads((tmp_path/'prepared/inventory.json').read_bytes())
+    assert report['records'][0]['identity_profile']=='legacy_unique_instrument_id'
+    assert report['records'][0]['row_identity_validation']=='required_at_read'
+    assert json.loads((tmp_path/'prepared/node.json').read_bytes())['market_endpoint']==''
+    assert path.read_bytes()==before and list(data.iterdir())==[path]

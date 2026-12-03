@@ -57,10 +57,10 @@ def test_worker_app_changes_select_celery_dispatch_contract():
         "SCOPED", ["tests/server/test_job_dispatch_celery.py", "tests/server/test_source_tasks.py"],
     )
     assert selector.select({"deploy/docker/execution-node/compose.yaml"}) == (
-        "SCOPED", ["tests/scripts/test_public_container_deployment.py"],
+        "SCOPED", ["tests/scripts/test_execution_only_compose_render.py", "tests/scripts/test_public_container_deployment.py"],
     )
     assert selector.select({"deploy/docker/execution-node/README.md"}) == (
-        "SCOPED", ["tests/scripts/test_public_container_deployment.py"],
+        "SCOPED", ["tests/scripts/test_execution_only_compose_render.py", "tests/scripts/test_public_container_deployment.py"],
     )
 
 

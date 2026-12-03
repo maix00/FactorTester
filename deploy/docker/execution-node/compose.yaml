@@ -5,7 +5,13 @@ x-node: &node
   # Reusing the application image must not start its Manager entrypoint.
   entrypoint: []
   restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp:rw,size=64m,mode=1777]
   environment: &environment
+    PYTHONDONTWRITEBYTECODE: "1"
+    HOME: /node-state
+    XDG_CACHE_HOME: /node-state/cache
+    MPLCONFIGDIR: /node-state/mpl
     TR_MANAGER_ENDPOINT: ${TR_MANAGER_ENDPOINT:?set owning Manager control endpoint}
     TR_MANAGER_ID: ${TR_MANAGER_ID:?set owning Manager identity}
     # The shared Arrow cache is scoped to its Manager authority plus storage
@@ -35,7 +41,8 @@ x-node: &node
     - ${TR_DATA_ROOT:?set node-owned data directory}:/data:ro
     - ${TR_SHARED_CACHE_ROOT:?set host shared cache directory}:/shared-cache
     - ${TR_OIDC_SECRET_FILE:?set owner-only secret path}:/run/secrets/oidc:ro
-  cpus: ${TR_NODE_CPUS:-2}
+    - ${TR_NODE_CA_ROOT:-./trust}:/run/trust:ro
+  cpus: ${TR_NODE_CPUS:-1.5}
 
 services:
   worker:
@@ -58,13 +65,17 @@ services:
       - ${TR_SHARED_CACHE_ROOT:?set host shared cache directory}:/shared-cache
       - ${TR_DATA_IO_SOCKET_ROOT:?set host data-I/O socket directory}:/data-io
       - ${TR_OIDC_SECRET_FILE:?set owner-only secret path}:/run/secrets/oidc:ro
+      - ${TR_NODE_CA_ROOT:-./trust}:/run/trust:ro
     command: [python, -m, server.jobs.dispatch.node_cli, worker, --pool=prefork, --concurrency=1, --prefetch-multiplier=1, --loglevel=INFO]
   data-io:
     image: ${TR_EXECUTION_IMAGE:?set a versioned tested execution image}
     entrypoint: []
     restart: unless-stopped
     mem_limit: ${TR_DATA_IO_MEMORY:-1g}
-    cpus: ${TR_DATA_IO_CPUS:-2}
+    memswap_limit: ${TR_DATA_IO_MEMORY:-1g}
+    read_only: true
+    tmpfs: [/tmp:rw,size=64m,mode=1777]
+    cpus: ${TR_DATA_IO_CPUS:-0.5}
     environment:
       FACTORTESTER_SERVER_ID: ${TR_MANAGER_ID:?set owning Manager identity}
       TR_DATA_HOST_ROLE: server
@@ -86,22 +97,3 @@ services:
       timeout: 2s
       retries: 12
     command: [python, -m, server.data_io.service]
-  market:
-    <<: *node
-    mem_limit: ${TR_MARKET_MEMORY:-512m}
-    environment:
-      <<: *environment
-      TR_OIDC_CLIENT_ID: ${TR_MARKET_OIDC_CLIENT_ID:?set market introspection client}
-      TR_OIDC_CLIENT_SECRET_FILE: /run/secrets/market-oidc
-      TR_OIDC_AUDIENCE: ${TR_MARKET_OIDC_AUDIENCE:?set market API audience}
-      TR_NODE_MARKET_PROVIDER: server.services.product_market_data.node_adapter:read_installed_market
-    volumes:
-      - ${TR_NODE_RUNTIME_SETTINGS:?set node-local runtime settings file}:/opt/factortester/.settings:ro
-      - ${TR_NODE_DESCRIPTOR:?set descriptor path}:/config/node.json:ro
-      - ${TR_NODE_STATE_ROOT:?set node-private state directory}:/node-state
-      - ${TR_DATA_ROOT:?set node-owned data directory}:/data:ro
-      - ${TR_SHARED_CACHE_ROOT:?set host shared cache directory}:/shared-cache
-      - ${TR_MARKET_OIDC_SECRET_FILE:?set market introspection secret}:/run/secrets/market-oidc:ro
-    ports:
-      - ${TR_NODE_BIND:-127.0.0.1}:${TR_NODE_MARKET_PORT:-18000}:18000
-    command: [python, -m, server.jobs.dispatch.node_cli, serve-data, --bind, 0.0.0.0, --port, '18000']

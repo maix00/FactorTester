@@ -13,14 +13,13 @@ BASE = {'trade_time','trade_timestamp','trading_day','instrument_id','open_price
         'highest_price','lowest_price','close_price','volume','open_interest'}
 
 
-def layout(path: Path, *, contract_uid: str) -> dict:
-    import pyarrow.parquet as pq
+def schema_layout(path: Path, *, contract_uid: str, columns) -> dict:
     path=Path(path)
     product_code_from_contract_uid(contract_uid)  # Source-owned UID validation.
     exchange,kind,symbol,month=contract_uid.split('|')
     if path.name!=portable_contract_filename(contract_uid) or kind!='F':
         raise ValueError('physical source filename differs from frozen Local contract')
-    columns=set(pq.ParquetFile(path).schema_arrow.names)
+    columns=set(columns)
     if BASE-columns:raise ValueError('physical source missing fields: '+str(sorted(BASE-columns)))
     if 'contract_uid' in columns:profile='canonical_contract_uid'
     elif 'unique_instrument_id' in columns:profile='legacy_unique_instrument_id'
@@ -30,6 +29,10 @@ def layout(path: Path, *, contract_uid: str) -> dict:
             'expected_exchange_id':exchange,'columns':sorted(columns),
             'identity_policy':'row identity + frozen UID + exact portable filename; no filename-only inference'}
 
+
+def layout(path: Path, *, contract_uid: str) -> dict:
+    import pyarrow.parquet as pq
+    return schema_layout(path,contract_uid=contract_uid,columns=pq.ParquetFile(path).schema_arrow.names)
 
 def _normalize(batch, info):
     import pyarrow as pa
