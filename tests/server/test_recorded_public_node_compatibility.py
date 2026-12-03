@@ -48,7 +48,8 @@ def pair(request,tmp_path,monkeypatch):
             payload=json.loads(json.dumps(payload))
             method={'/api/federation/execution/register':'register','/api/federation/execution/job':'operation','/api/federation/execution/result-file':'report_file','/api/federation/execution/report':'publish_report'}[path]
             return json.loads(json.dumps(getattr(service,method)(target.node_id,payload)))
-    remote=RemoteJobRepository(Client(),descriptor);route=remote.register()
+    client=Client();client.service=service
+    remote=RemoteJobRepository(client,descriptor);route=remote.register()
     binding=service.bind(target=descriptor['target'],requirements=[asdict(_requirement())],selections={_requirement().requirement_ref:offer.source_ref},test_type='backtest')
     job=repo.create(JobRecord(job_id='public-compat',run_id='public-compat',owner='fixture-owner',owner_issuer='https://fixture.invalid/realms/local',owner_subject='fixture-subject',workspace_id='compat',kind='backtest',status=JobStatus.SUBMITTED,deployment_id=route['route_id'],service_port=8000,job_spec={'run_spec':{'data_requirements':[asdict(_requirement())]},'execution_binding':binding},run_spec_hash=canonical_hash({'compat':True})))
     repo.claim_planning(job.job_id,1);remote.attempts[job.job_id]=1
@@ -100,3 +101,39 @@ def test_plan_claim_heartbeat_progress_hash_upload_publish_and_terminal(pair,mon
     assert record.status==JobStatus.SUCCEEDED and record.owner_subject=='fixture-subject'
     artifact=repo.list_artifacts(job_id=job.job_id,owner=job.owner)[0]
     assert artifact['content_hash']==digest and artifact['size_bytes']==path.stat().st_size
+
+
+
+def test_recorded_advanced_rpc_gap_is_explicit_not_silently_downgraded():
+    old=subprocess.check_output(['git','show',PUBLIC+':server/jobs/dispatch/node_service.py'],cwd=ROOT,text=True)
+    current=(ROOT/'server/jobs/dispatch/node_service.py').read_text()
+    assert 'action == "adjustment_inputs"'not in old
+    assert 'action == "adjustment_inputs"'in current
+    assert 'common Bar adapter' in old
+    assert 'common Bar semantics and frequency' in current
+
+
+@pytest.mark.parametrize('pair',['current'],indirect=True)
+def test_current_extension_preserves_frozen_adjustment_request(pair,monkeypatch):
+    repo,remote,job,_,_=pair;seen=[]
+    def read(state,*,record,request):
+        assert state.server_id=='remote-main'
+        assert record.owner_subject=='fixture-subject' and record.job_id==job.job_id
+        seen.append(request);return {'rows':[],'source_ref':'fixture-approved-input','clock_policy':'previous-session'}
+    monkeypatch.setattr('server.manager.services.execution_adjustments.read_bound_adjustment_inputs',read)
+    result=remote.read_adjustment_inputs(job,column_ref={'ref':'fixture-frozen-column'},contract_uids=['CFFEX|F|T|2403'],start_date='2024-01-01',end_date='2024-01-02',max_rows=8)
+    assert result['source_ref']=='fixture-approved-input'and seen[0]['max_rows']==8
+
+
+@pytest.mark.parametrize('pair',['current'],indirect=True)
+def test_current_binding_preserves_multiple_explicit_source_members(pair):
+    _,remote,_,_,_=pair
+    from traderesearch_data.execution import offer_from_dict
+    first=offer_from_dict(remote.descriptor['offers'][0]);second=replace(first,member_id='minute-alt',product_ref='TL.CFE')
+    remote.descriptor['offers'].append(asdict(second))
+    remote.descriptor['runtime_adapters'][second.source_ref]={**remote.descriptor['runtime_adapters'][first.source_ref],'member_key':'minute-alt','adapter_id':'native-alternate'}
+    remote.register()
+    requirements=(_requirement(),replace(_requirement(),product_ref='TL.CFE'))
+    binding=remote.client.service.bind(target=remote.descriptor['target'],requirements=[asdict(r)for r in requirements],selections={r.requirement_ref:o.source_ref for r,o in zip(requirements,(first,second),strict=True)},test_type='backtest')
+    assert [item['source_ref']for item in binding['inputs']]==[first.source_ref,second.source_ref]
+    assert [item['runtime_adapter']['member_key']for item in binding['inputs']]==['minute','minute-alt']
