@@ -167,3 +167,11 @@ placeholder. Neither stage permits real broker orders.
 
 No external action above was performed. This #443 phase ends with preserved
 actual isolated proof and this bounded plan; it does not declare production ready.
+
+## Public authority selected; concrete preparation
+
+Max confirmed LeoMax belongs to the existing public TradeResearch Manager.
+The [public-node preparation](leomax-public-node-preparation.md) records its
+available `remote-main`/version evidence, cross-version differences, unproven
+broker/private-route prerequisites and non-activating local drafts. No new
+Manager is proposed. Normal enrollment/deployment still remains unperformed.
