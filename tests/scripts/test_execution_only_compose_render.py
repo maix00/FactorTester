@@ -37,3 +37,14 @@ def test_compose_renders_without_market_credentials_and_without_daemon(tmp_path,
     if market:
         mounts={v['target']for v in services['market']['volumes']}
         assert '/run/secrets/market-oidc'in mounts and '/run/secrets/oidc'not in mounts
+
+
+
+def test_node_settings_resolve_existing_nested_source_without_moving_data(monkeypatch):
+    from tools.data.artifacts import storage
+    value=json.loads((DEPLOY/'runtime.settings.example.json').read_bytes())
+    monkeypatch.delenv('GTHT_SOURCE_DATA_DIR_LOCALCNFUTURES',raising=False)
+    monkeypatch.setattr(storage,'load_runtime_settings',lambda:value)
+    assert storage.source_data_root('LocalCNFutures').as_posix()=='/data/LocalCNFutures'
+    from sources.LocalCNFutures.contract_files import resolve_contract_parquet_path
+    assert resolve_contract_parquet_path(storage.source_data_root('LocalCNFutures')/'data_mink_product','CFFEX|F|T|2403').as_posix()=='/data/LocalCNFutures/data_mink_product/CFFEX_F_T_2403.parquet'

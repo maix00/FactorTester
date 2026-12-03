@@ -11,7 +11,9 @@ The optional market service now requires an explicit second file:
 Only enable it after its identity and private reverse route are authorized.
 The worker's database is private metadata, not an alternate Job authority.
 Set `TR_NODE_RUNTIME_SETTINGS` to a node-owned JSON settings file containing
-`{"data_dir":"/data","sqlite_db_path":"/node-state/metadata.sqlite"}`.
+the values from `runtime.settings.example.json`. In particular, the existing
+D-drive layout needs `source_data_dirs.LocalCNFutures=/data/LocalCNFutures`;
+`data_dir=/data` alone would point the legacy provider one directory too high.
 Worker (and optional market) mount it read-only at the runtime's existing settings path;
 do not mount the Manager's database or settings into an execution-only node.
 
@@ -144,7 +146,7 @@ owner, node and Manager must match. Run in the Linux node's current source tree:
 python -m scripts.server.prepare_execution_node \
   --target /config/target.json --bundle sources/Local/bundle.json \
   --installation /config/installation.json --bindings /config/tl-t-bindings.json \
-  --member LocalCNFuturesContractMIN1 --data-root /data/LocalCNFutures \
+  --member LocalCNFuturesContractMIN1 --data-root /data/LocalCNFutures/data_mink_product \
   --output /node-state/prepared-new
 ```
 

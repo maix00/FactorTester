@@ -1934,7 +1934,7 @@ for _receipt_path in ("tests/benchmarks/verify_leomax_factor_receipt.py", "tests
 for _queue_images_path in ("tests/benchmarks/admit_leomax_queue_images.py", "tests/benchmarks/test_leomax_queue_images.py"):
     EXACT_PATH_TESTS[_queue_images_path] = ("tests/benchmarks/test_leomax_queue_images.py", "tests/benchmarks/test_leomax_couchdb.py")
 
-for _execution_compose in ('deploy/docker/execution-node/compose.yaml','deploy/docker/execution-node/compose.market.yaml','deploy/docker/execution-node/README.md'):
+for _execution_compose in ('deploy/docker/execution-node/compose.yaml','deploy/docker/execution-node/compose.market.yaml','deploy/docker/execution-node/runtime.settings.example.json','deploy/docker/execution-node/README.md'):
     EXACT_PATH_TESTS[_execution_compose] = ('tests/scripts/test_public_container_deployment.py','tests/scripts/test_execution_only_compose_render.py')
 for _source_inventory in ('scripts/server/prepare_execution_node.py','sources/LocalCNFutures/execution_inventory.py','sources/LocalCNFutures/minute_compat.py'):
     EXACT_PATH_TESTS[_source_inventory] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get(_source_inventory,()),'tests/products/test_local_execution_inventory.py','tests/products/test_local_minute_compat.py','tests/scripts/test_execution_node_inventory.py')))
