@@ -1364,6 +1364,7 @@ for _path in (
     EXACT_PATH_TESTS[_path] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get(_path, ('tests/server/test_job_dispatch_celery.py',)), 'tests/server/test_source_tasks.py')))
 
 PREFIX_PATH_TESTS = {
+    'docs/deployment-drafts/leomax-public/': ('tests/scripts/test_leomax_execution_draft.py',),
     'server/jobs/source_tasks/': ('tests/server/test_source_tasks.py',),
     'server/modules/research/source_task_routes.py': ('tests/server/test_source_tasks.py',),
     "tools/analytics/factor_analysis/": (

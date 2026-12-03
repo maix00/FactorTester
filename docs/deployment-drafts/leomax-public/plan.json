@@ -1,0 +1,82 @@
+{
+  "status": "draft-not-a-node-registration",
+  "activation_authorized": false,
+  "owning_manager": {
+    "endpoint": "https://101.133.144.27:7998",
+    "manager_id": "remote-main",
+    "issuer": "https://101.133.144.27:7998/identity/realms/traderesearch",
+    "last_observed_revision": "a69d6bbaa7bfc4893da8199578ce0772b06da23d",
+    "observed_date": "2026-12-02",
+    "live_version_and_identity_reconfirmation_required": true
+  },
+  "proposed_descriptor": {
+    "target": {
+      "manager_id": "remote-main",
+      "node_id": "leomax-exec-01",
+      "service_id": "research-execution",
+      "deployment_ref": "REVIEW_REQUIRED_EFFECTIVE_RUNTIME_REVISION",
+      "test_types": ["backtest"]
+    },
+    "service_port": 8000,
+    "offers": [],
+    "runtime_adapters": {},
+    "market_endpoint": ""
+  },
+  "known_candidate_runtime": {
+    "image_id": "sha256:310e1081311478563faf80ee7ff5e2bc2f53c3d40bc057f3b786dc26fe65b757",
+    "platform": "linux/amd64",
+    "image_revision": "d91314c497b3499a5149d741079815fe19147b99",
+    "isolated_effective_source_base": "5fb6b09022ae72a881cf675488e070c8ac8266dc",
+    "isolated_overlay_manifest_sha256": "05799b741c9a36c813880d38f7e9c6b1a14992af6f7cd126fd1866069fb79796",
+    "node_compatibility_with_public_manager_verified": false
+  },
+  "execution_only": {
+    "services": ["worker", "data-io"],
+    "control_plane_services": [],
+    "host_ports": [],
+    "market_service_initially_enabled": false,
+    "node_id_is_proposed_not_registered": true,
+    "node_private_state": "separate-owned-linux-volume",
+    "storage_domain_id": "leomax-linux-docker-01"
+  },
+  "data_mount": {
+    "host_root": "D:\\Documents\\GTHT-Data\\sources\\LocalCNFutures",
+    "container_root": "/data/LocalCNFutures",
+    "read_only": true,
+    "bulk_copy": false,
+    "bundle_manifest": "sources/Local/bundle.json",
+    "installation_id": "leomax-local-cnfutures-01",
+    "owner": "REVIEW_REQUIRED_AUTHORIZED_SOURCE_OWNER",
+    "offers_policy": "populate only from explicit bounded source-owned inventory; no synthetic coverage or trading rules"
+  },
+  "proposed_limits": {
+    "worker_memory_bytes": 2147483648,
+    "data_io_memory_bytes": 1073741824,
+    "worker_cpus": 1.5,
+    "data_io_cpus": 0.5,
+    "worker_concurrency": 1,
+    "prefetch": 1,
+    "swap_bytes": 0,
+    "smoke_cache_bytes": 16777216,
+    "smoke_total_new_owned_state_bytes": 33554432,
+    "persistent_state_budget_approved": false
+  },
+  "network_requirements": {
+    "outbound_manager_https": "existing public Manager endpoint only",
+    "outbound_keycloak_https": "same trusted configured issuer",
+    "outbound_broker": "REVIEW_REQUIRED_EXISTING_PRIVATE_BROKER_ENDPOINT_AND_QUEUE_ACL",
+    "existing_leomax_private_peer_route_proven": false,
+    "new_inbound_ports_required_for_initial_compute_only_role": false,
+    "network_changes_authorized": false
+  },
+  "unresolved_before_enrollment": [
+    "current authoritative Manager ID/build and trusted CA confirmation",
+    "cross-version node RPC, result publication and native plan compatibility",
+    "existing broker endpoint/TLS/vhost/target queue reachability and scoped ACL",
+    "existing-or-new normal scoped node service client and real secret file",
+    "normal user use grants for node and source installation",
+    "actual node-local bundle/member/fingerprint/coverage/owner bindings",
+    "effective deployment identity must match installed receipt; no invented revision",
+    "explicit persistent deployment and writable-state budget"
+  ]
+}
