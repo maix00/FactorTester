@@ -87,6 +87,7 @@ RETIRED_LEGACY_FRONTEND_TEST_PATHS = (
 # Precise ownership mappings for modules that previously expanded to most of
 # the repository. Add the directly affected tests here when a domain changes.
 EXACT_PATH_TESTS = {
+    "tests/benchmarks/fixtures/managed-image-admissions/report-read-failure.json": ("tests/benchmarks/test_managed_job_chain.py",),
     "web/app/src/components/nautilus-job-results.tsx": (
         "tests/scripts/test_nautilus_job_results_browser.py",
     ),
@@ -1349,6 +1350,8 @@ for _path in ('web/app/src/pages/jobs.tsx','web/app/src/components/source-tasks.
     EXACT_PATH_TESTS[_path] = ('tests/scripts/test_source_tasks_browser.py',)
 EXACT_PATH_TESTS['web/app/src/i18n.ts'] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get('web/app/src/i18n.ts', ('tests/release/test_configuration_editor_frontend.py',)), 'tests/scripts/test_source_tasks_browser.py')))
 EXACT_PATH_TESTS['tests/benchmarks/verify_installed_closeout.py'] = ('tests/server/test_source_tasks.py',)
+
+EXACT_PATH_TESTS['server/manager/http/job_proxy_routes.py'] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get('server/manager/http/job_proxy_routes.py', ('tests/scripts/test_worktree_manager_client_app.py',)), 'tests/server/test_manager_local_report_identity.py')))
 
 # Installed source tasks use the ordinary planner/executor and owner API.
 for _path in (

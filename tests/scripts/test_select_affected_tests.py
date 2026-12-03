@@ -515,6 +515,7 @@ def test_nautilus_run_spec_and_bundle_source_select_focused_tests():
         "tests/products/test_product_source_projection.py",
         "tests/server/test_nautilus_preview_routes.py",
         "tests/server/test_alpha_formula_preview.py",
+        "tests/server/test_manager_local_report_identity.py",
     }
     assert all((selector.ROOT / path).is_file() for path in targets)
 

@@ -346,6 +346,9 @@ class JobProxyRoutesMixin:
                 method=method,
                 body=body,
                 content_type=content_type,
+                **({"delegated_user_token": self._bearer_token()}
+                   if method == "GET" and not route.remote
+                   and parsed.path.startswith(("/api/reports/", "/api/job-test-reports/")) else {}),
             )
         except (ConnectionError, OSError, RuntimeError, ValueError):
             json_response(self, {
