@@ -1,0 +1,18 @@
+# Optional: reuse a verified source view plus already qualified native image.
+# Source must retain its truthful sealed/source manifest and .git marker; never
+# overwrite the image-owned revision receipt or alter an original sealed packet.
+services:
+  worker:
+    working_dir: /data-io/source
+    environment:
+      PYTHONPATH: /data-io/source:/opt/factortester/app
+    volumes:
+      - ${TR_EXECUTION_SOURCE_ROOT:?set reviewed source view}:/data-io/source:ro
+      - ${TR_NODE_RUNTIME_SETTINGS:?set node-local settings}:/data-io/.settings:ro
+  data-io:
+    working_dir: /data-io/source
+    environment:
+      PYTHONPATH: /data-io/source:/opt/factortester/app
+    volumes:
+      - ${TR_EXECUTION_SOURCE_ROOT:?set reviewed source view}:/data-io/source:ro
+      - ${TR_NODE_RUNTIME_SETTINGS:?set node-local settings}:/data-io/.settings:ro

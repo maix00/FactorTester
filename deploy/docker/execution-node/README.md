@@ -173,3 +173,18 @@ The recorded-public compatibility fixture runs actual old Manager service code
 against current node JSON RPC and Rust plan execution, not a live enrollment or
 permission grant. Advanced mixed-adapter/adjustment RPC still needs the matching
 server capability; do not silently route a Job to another data source.
+
+
+## Existing qualified image with an explicit source view
+
+To reuse qualified native binaries without rebuilding, the optional
+`-f compose.source.yaml` mounts a separately reviewed source view at
+`/data-io/source` and its node settings at `/data-io/.settings`. It preserves the
+image's application/vendor files and revision receipt. Do not mount over
+`/opt/factortester/app` and hide installed dependencies. A source view created
+from the existing sealed5fb6 snapshot must keep its source marker and exact
+base+patch manifest; never modify the original packet. Its truthful composite
+source deployment identity belongs in the descriptor. The image and native ABI
+remain separately pinned. No receipt is overwritten to claim an unrelated SHA.
+This optional mode must be reviewed together with normal source/adapter version
+admission, and does not register a node or provide credentials.
