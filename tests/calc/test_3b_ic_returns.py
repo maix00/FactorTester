@@ -40,7 +40,7 @@ from tools.factors.FactorFamily import FactorFamily
 from tools.factors.authoring import ColumnRef
 from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 from tools.analytics.factor_analysis.expressions import NextReturns
-from tools.analytics.factor_analysis.ic import run_ic_for_factor
+from tests.calc.ic_audit import capture_ic_audit_tables
 
 from tests.calc import (
     HEADER_FILL,
@@ -163,7 +163,6 @@ def _backend_re(product: CNFutures, rf_minutes: int) -> pd.Series:
     end_dt = DataTime(ts=pd.Timestamp("2025-05-31 15:00:00", tz="Asia/Shanghai"))
     tester = FactorEvaluationSession(products=[product], start_dt=start_dt, end_dt=end_dt)
     factor = _OpenAdjustedFactor().get_factor(**{'$F': '1min', '$Rev': '0'})
-    factor.evaluate([product], start_dt=start_dt, end_dt=end_dt)
     next_returns = NextReturns().get_factor(
         SC=DataColumn.OPEN_ADJUSTED,
         RF=f'{rf_minutes}min',
@@ -176,7 +175,7 @@ def _backend_re(product: CNFutures, rf_minutes: int) -> pd.Series:
         'Lag': 0,
         '$F': '1min',
     }
-    _factors, _ic_series, _stats, re_table, _fe_table, _mask = run_ic_for_factor(tester, params, [factor])
+    _factors, _ic_series, _stats, re_table, _fe_table, _mask = capture_ic_audit_tables(tester, params, [factor])
     if product not in re_table.columns:
         raise RuntimeError(f'{product.name}: backend RE missing product column')
     return pd.Series(pd.to_numeric(re_table[product], errors='coerce'))

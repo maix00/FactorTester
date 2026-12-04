@@ -1242,3 +1242,13 @@ def test_managed_run_failure_receipt_selects_its_reader_contract():
     assert selector.select({"tests/benchmarks/fixtures/managed-image-admissions/run-source-failure.json"}) == (
         "SCOPED", ["tests/benchmarks/test_managed_job_chain.py"],
     )
+
+
+def test_excel_ic_audit_helper_selects_native_batch_and_lifecycle_contracts():
+    assert selector.select({"tests/calc/ic_audit.py"}) == (
+        "SCOPED", [
+            "tests/factors/test_ic_audit_batch.py",
+            "tests/factors/test_ic_batch_evaluation.py",
+            "tests/factors/test_test_result_lifecycle.py",
+        ],
+    )

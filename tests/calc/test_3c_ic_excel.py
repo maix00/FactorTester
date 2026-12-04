@@ -37,7 +37,7 @@ from tools.factors.authoring import ColumnRef
 from tools.factors.FactorFamily import FactorFamily
 from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
 from tools.analytics.factor_analysis.expressions import NextReturns
-from tools.analytics.factor_analysis.ic import run_ic_for_factor
+from tests.calc.ic_audit import capture_ic_audit_tables
 
 from tests.calc import (
     HEADER_FILL,
@@ -176,7 +176,6 @@ def _build_backend_tables(products: list[CNFutures], start: pd.Timestamp, end: p
         end_dt=DataTime(ts=end.tz_localize("Asia/Shanghai") if end.tzinfo is None else end),
     )
     factor = _OpenAdjustedFactor().get_factor(**{'$F': '1min', '$Rev': '0'})
-    factor.evaluate(products, start_dt=tester.start_dt, end_dt=tester.end_dt)
     next_returns = NextReturns().get_factor(
         SC=DataColumn.OPEN_ADJUSTED,
         RF=f'{rf_minutes}min',
@@ -189,7 +188,7 @@ def _build_backend_tables(products: list[CNFutures], start: pd.Timestamp, end: p
         'Lag': 0,
         '$F': '1min',
     }
-    _factors, ic_series, stats, re_table, fe_table, mask = run_ic_for_factor(tester, params, [factor])
+    _factors, ic_series, stats, re_table, fe_table, mask = capture_ic_audit_tables(tester, params, [factor])
 
     ic_series = pd.Series(pd.to_numeric(ic_series, errors='coerce'))
     signal_times = pd.DatetimeIndex([_signal_time(idx) for idx in ic_series.index])
