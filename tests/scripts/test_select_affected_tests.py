@@ -1252,3 +1252,12 @@ def test_excel_ic_audit_helper_selects_native_batch_and_lifecycle_contracts():
             "tests/factors/test_test_result_lifecycle.py",
         ],
     )
+
+
+def test_current_keycloak_directory_fixture_selects_catalog_and_detail_boundaries():
+    assert selector.select({"tests/directory_projection_fixture.py"}) == (
+        "SCOPED", [
+            "tests/scripts/test_worktree_manager_catalog_offline.py",
+            "tests/server/test_factor_detail_http.py",
+        ],
+    )

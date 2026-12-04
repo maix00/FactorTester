@@ -1829,6 +1829,10 @@ EXACT_PATH_TESTS["server/jobs/factor_inputs/coverage.py"] = (
     "tests/factors/test_factor_type_analysis.py",
     "tests/server/test_ic_multi_family_execution.py",
 )
+EXACT_PATH_TESTS["tests/directory_projection_fixture.py"] = (
+    "tests/scripts/test_worktree_manager_catalog_offline.py",
+    "tests/server/test_factor_detail_http.py",
+)
 EXACT_PATH_TESTS["tests/calc/ic_audit.py"] = (
     "tests/factors/test_ic_audit_batch.py",
     "tests/factors/test_ic_batch_evaluation.py",

@@ -3,7 +3,7 @@ from __future__ import annotations
 import threading
 
 from server.manager.services.account_domain_projection import factor_rows_from_sync
-from server.manager.services.client_state import ClientStateService
+from tests.directory_projection_fixture import directory_client_state
 from tools.cli.identities.factor import freeze_factor_identity
 
 
@@ -46,7 +46,7 @@ class LocalAccounts:
         }]
 
 
-def test_catalog_read_returns_local_mirror_before_background_refresh(tmp_path):
+def test_catalog_read_returns_local_mirror_before_background_refresh(monkeypatch, tmp_path):
     started = threading.Event()
     release = threading.Event()
     finished = threading.Event()
@@ -65,10 +65,11 @@ def test_catalog_read_returns_local_mirror_before_background_refresh(tmp_path):
             finished.set()
 
     sync = SlowSync()
-    service = ClientStateService(
+    service = directory_client_state(
+        monkeypatch,
         tmp_path / "client",
         account_domain_sync=sync,
-        local_account_store=LocalAccounts(),
+        directory_rows=(LocalAccounts()).load_accounts(),
     )
 
     initial = service.product_categories("alice")
@@ -153,10 +154,11 @@ def test_factor_library_prefers_resolved_sqlite_mirror_without_legacy_rebuild(
             AssertionError("legacy factor rebuild must not run")
         ),
     )
-    service = ClientStateService(
+    service = directory_client_state(
+        monkeypatch,
         tmp_path / "client",
         account_domain_sync=sync,
-        local_account_store=LocalAccounts(),
+        directory_rows=(LocalAccounts()).load_accounts(),
     )
 
     value = service.factor_library("GTHT@MaxJJW@392452984564")
@@ -210,10 +212,11 @@ def test_factor_library_subordinates_are_direct_children_from_sync_mirror(
             AssertionError("subordinate rows must use the sync mirror")
         ),
     )
-    service = ClientStateService(
+    service = directory_client_state(
+        monkeypatch,
         tmp_path / "client",
         account_domain_sync=sync,
-        local_account_store=accounts,
+        directory_rows=(accounts).load_accounts(),
     )
 
     value = service.factor_library_scopes(parent)["subordinates"]
@@ -222,18 +225,19 @@ def test_factor_library_subordinates_are_direct_children_from_sync_mirror(
     assert value["factors"][0]["owner_username"] == child
 
 
-def test_profile_read_does_not_wait_for_control_database(tmp_path):
+def test_profile_read_does_not_wait_for_control_database(monkeypatch, tmp_path):
     class FailingControlStore:
         def list_profiles(self, _principal):
             raise ConnectionError("postgresql is offline")
 
     sync = LocalOnlySync()
-    service = ClientStateService(
+    service = directory_client_state(
+        monkeypatch,
         tmp_path / "client",
         control_store=FailingControlStore(),
         profile_cache_root=tmp_path / "profile-cache",
         account_domain_sync=sync,
-        local_account_store=LocalAccounts(),
+        directory_rows=(LocalAccounts()).load_accounts(),
     )
 
     assert service.profiles("GTHT@MaxJJW@392452984564") == []
@@ -263,9 +267,10 @@ def test_factor_set_scopes_include_only_direct_children(tmp_path, monkeypatch):
         "server.modules.custom_factors.factor_set_registry.factor_set_catalog",
         lambda *_args, **_kwargs: [],
     )
-    service = ClientStateService(
+    service = directory_client_state(
+        monkeypatch,
         tmp_path / "client", account_domain_sync=sync,
-        local_account_store=accounts,
+        directory_rows=(accounts).load_accounts(),
     )
 
     scopes = service.factor_set_scopes(parent)
@@ -281,7 +286,7 @@ def test_mirrored_v2_set_detail_and_runspec_descriptor_preserve_members(tmp_path
               "owner_username": "alice"}
     sync = LocalOnlySync([{"principal": "alice", "entity_type": "factor_set", "entity_id": frozen["ref"], "payload": frozen}])
     monkeypatch.setattr("server.modules.custom_factors.factor_set_registry.get_factor_set", lambda *args: None)
-    service = ClientStateService(tmp_path / "client", account_domain_sync=sync, local_account_store=LocalAccounts())
+    service = directory_client_state(monkeypatch, tmp_path / "client", account_domain_sync=sync, directory_rows=(LocalAccounts()).load_accounts())
     detail = service.factor_set_detail("alice", frozen["ref"], offset=0, limit=1)
     assert detail["member_count"] == 2 and detail["has_more"]
     assert detail["related_references"][0]["data"] in members
