@@ -1269,25 +1269,25 @@ def test_synthetic_research_transport_selects_real_creator_grant_and_read_contra
             "tests/scripts/test_worktree_manager_artifact_transfer_access.py",
             "tests/server/test_current_research_identity_fixture.py",
             "tests/server/test_dispatch_overview.py",
+            "tests/server/test_job_report_publication.py",
             "tests/server/test_keycloak_research_authorization.py",
             "tests/server/test_research_export.py",
             "tests/server/test_server_research_collaboration.py",
         ],
     )
 
-
 def test_manager_session_fixture_selects_live_admission_and_capability_boundaries():
     assert selector.select({"tests/manager_keycloak_fixture.py"}) == (
         "SCOPED", [
             "tests/scripts/test_worktree_manager_artifact_transfer_access.py",
             "tests/server/test_client_release_upload.py",
+            "tests/server/test_job_report_publication.py",
             "tests/server/test_local_run_transfer.py",
             "tests/server/test_manager_server_access.py",
             "tests/server/test_protocol_manifest.py",
             "tests/server/test_server_admission.py",
         ],
     )
-
 
 def test_retired_publication_checks_keep_current_report_and_grant_replacement_tests():
     assert selector.select({"tests/server/test_research_publication_sync_owner.py"}) == (
