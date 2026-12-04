@@ -303,3 +303,46 @@ def test_result_upload_handles_empty_optional_ledger(transport, tmp_path):
 
     artifact, = repo.list_artifacts(job_id="node-test", owner="alice")
     assert artifact["size_bytes"] == 0
+
+
+def test_screening_snapshot_control_and_data_planes_share_authority(transport, monkeypatch, tmp_path):
+    """Real HTTP with fixture introspection, not a real Keycloak/queue claim."""
+    import hashlib
+    import json
+    import orjson
+    from pathlib import Path
+    from server.jobs.snapshot_inputs import requirement
+    repo, remote, service, _, _ = transport
+    descriptor = {**remote.descriptor, "target": {**remote.descriptor["target"],
+        "test_types": ["screening"]}, "offers": [], "runtime_adapters": {}}
+    remote.descriptor = descriptor
+    remote.register()
+    source = dict(contract="screening-source-input.v1", source_snapshot_ref="fund-product:unit",
+                  provider_bundle={"snapshot_id": "unit"}, rows=[{"value": "x" * 1000000}])
+    run_spec = {"screening_input": source, "screening_input_sha256": hashlib.sha256(
+        json.dumps(source, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()}
+    binding = service.bind_snapshot(target=descriptor["target"], test_type="screening",
+                                    identity=requirement(run_spec, "alice"))
+    job = repo.create(JobRecord(job_id="snapshot-http", run_id="run", owner="alice", workspace_id="ws",
+        owner_issuer="urn:fixture", owner_subject="subject-alice", kind="screening",
+        status=JobStatus.SUBMITTED, deployment_id=binding["route_id"], service_port=8000,
+        job_spec={"run_spec": run_spec, "execution_binding": binding}))
+    repo.claim_planning(job.job_id, 1)
+    remote.attempts[job.job_id] = 1
+    projected = remote.load(job.job_id)
+    assert "screening_input" not in projected.job_spec["run_spec"]
+    with pytest.raises(PermissionError):
+        service.operation("node-c", {"job_id": job.job_id, "attempt": 1, "action": "load"})
+    # This single-process fixture shares a root; actual node isolation needs
+    # the separate-container acceptance and is not claimed by this test.
+    with remote.source_context(projected):
+        assert projected.job_spec == job.job_spec
+        assert hashlib.sha256(orjson.dumps(projected.job_spec, option=orjson.OPT_SORT_KEYS)).hexdigest() == job.job_spec_hash
+    assert "screening_input_ref" in projected.job_spec["run_spec"]
+    remote.set_execution_plan(job.job_id, plan={"kind": "screening"}, notices=[], requires_confirmation=False)
+    assert remote.claim_attempt(job.job_id, 1).status is JobStatus.RUNNING
+    terminal = remote.transition(job.job_id, JobStatus.SUCCEEDED, result_summary={"orders": []})
+    assert terminal.status is JobStatus.SUCCEEDED
+    assert "run_spec" not in terminal.execution_plan
+    assert len(orjson.dumps(asdict(terminal))) < 16000
+    assert repo.require(job.job_id).job_spec == job.job_spec

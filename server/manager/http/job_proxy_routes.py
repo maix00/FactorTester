@@ -658,11 +658,18 @@ class JobProxyRoutesMixin:
                 method=method,
                 body=(self._run_body_for_route(body, route, principal) if run_request else body),
                 content_type=content_type,
-                **({"delegated_user_token": self._bearer_token()} if run_request and not route.remote else {}),
                 origin_server_id=(
                     self.state.server_id
                     if method == "POST" and parsed.path == "/api/runs"
                     else ""
+                ),
+                # Sibling services must independently verify the real user
+                # for identity-owned writes such as Job retry. The loopback
+                # capability projects a principal, never an OIDC identity.
+                # Do not forward this bearer to a federated Manager.
+                delegated_user_token=(
+                    self._bearer_token()
+                    if session is not None and not route.remote else ""
                 ),
             )
         except (ConnectionError, RuntimeError, ValueError):

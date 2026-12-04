@@ -458,6 +458,21 @@ def bind_prepared_execution(prepared, selection):
     owner = prepared.get("owner") or require_user()
     authorized_rows = visible_targets(owner)
     rows = authorized_rows
+    if prepared["analyses"] == ["screening"]:
+        from server.jobs.snapshot_inputs import requirement
+        requested = selection.get("target")
+        candidates = [r for r in rows if r["online"] and "screening" in r["target"]["test_types"]]
+        if requested is not None:
+            candidates = [r for r in candidates if canonical_hash(r["target"]) == canonical_hash(requested)]
+        elif selection.get("mode") != "auto" or selection.get("manager_id") != node_service().manager_id:
+            raise ValueError("explicit snapshot execution target is required")
+        if not candidates:
+            raise PermissionError("no authorized online snapshot target")
+        if selection.get("sources") or selection.get("bundles"):
+            raise ValueError("retained snapshots do not accept Bar source selections")
+        chosen = min(candidates, key=lambda r: r["route_id"])
+        return node_service().bind_snapshot(target=chosen["target"], test_type="screening",
+                                           identity=requirement(prepared["run_spec"], owner))
     bundles = selection.get("bundles")
     if bundles is not None:
         keys = {(item["bundle_id"],item["owner"]) for item in bundles}

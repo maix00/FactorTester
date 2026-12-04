@@ -850,7 +850,10 @@ CNFuturesSectorCategory.objs = CNFUTURES
 CNFuturesDayNightTimeCategory = Category(
     alias = '日夜盘',
     type = CNFutures,
-    categories = list(set(CNFUTURES_CATEGORY_DAYNIGHT.values())),
+    # A fresh node can have no futures installed (for example, a fund-only
+    # research node). Keep the optional category valid without inventing a
+    # Product or an observed trading session; its object set remains empty.
+    categories = sorted(set(CNFUTURES_CATEGORY_DAYNIGHT.values())) or ["未知"],
 )
 CNFuturesDayNightTimeCategory._whether_is_in_category = lambda catname, obj: catname == CNFUTURES_CATEGORY_DAYNIGHT.get(obj)
 CNFuturesDayNightTimeCategory.objs = CNFUTURES

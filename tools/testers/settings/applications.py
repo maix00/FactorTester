@@ -15,6 +15,13 @@ from .contracts import (
 from .registry import ApplicationSettings, ApplicationSettingsRegistry
 from tools.testers.field_spec import ValueDescriptor
 
+def _authoring(app, kind, *, editor="factors", requires_products=True, **metadata):
+    app.register_manifest_extension("authoring", {
+        "kind": kind, "input_editor": editor, "requires_products": requires_products, **metadata,
+    })
+    return app
+
+
 RUN_WINDOW_KEYS = (
     "start_date",
     "end_date",
@@ -371,7 +378,7 @@ def register_market_data_base(app: ApplicationSettings, *, include_price_type: b
 
 
 def nautilus_configuration_settings() -> ApplicationSettings:
-    app = ApplicationSettings("group_test")
+    app = _authoring(ApplicationSettings("group_test"), "backtest", editor="strategies")
     for module in (
         SettingModule("run_window", "回测时间", "time", 10),
         SettingModule("factor_execution", "因子计算", "factor", 20),
@@ -419,7 +426,7 @@ def nautilus_configuration_settings() -> ApplicationSettings:
 
 
 def ic_test_settings() -> ApplicationSettings:
-    app = ApplicationSettings("ic_test")
+    app = _authoring(ApplicationSettings("ic_test"), "ic")
     from tools.testers.ic_test.settings import register_ic_test_settings
     register_ic_test_settings(app)
     from tools.testers.settings.strategy_editor import register_strategy_editor_contract
@@ -437,7 +444,7 @@ def ic_test_settings() -> ApplicationSettings:
 
 
 def factor_evaluation_settings() -> ApplicationSettings:
-    app = ApplicationSettings("factor_evaluation")
+    app = _authoring(ApplicationSettings("factor_evaluation"), "factor_evaluation")
     from tools.testers.factor_evaluation.settings import register_factor_evaluation_settings
     register_factor_evaluation_settings(app)
     register_run_fields(app)
@@ -451,7 +458,7 @@ def factor_evaluation_settings() -> ApplicationSettings:
 
 def factor_type_analysis_settings() -> ApplicationSettings:
     """因子类型分析的 settings 注册（用于产品序列下方的平行模块）。"""
-    app = ApplicationSettings("factor_type_analysis")
+    app = _authoring(ApplicationSettings("factor_type_analysis"), "factor_type_analysis")
     from tools.testers.factor_type_analysis.settings import register_factor_type_analysis_settings
     register_factor_type_analysis_settings(app)
     register_run_fields(app, output_picker=False)
@@ -467,6 +474,13 @@ analysis_settings_registry = ApplicationSettingsRegistry()
 analysis_settings_registry.register(ic_test_settings())
 analysis_settings_registry.register(factor_evaluation_settings())
 analysis_settings_registry.register(factor_type_analysis_settings())
+analysis_settings_registry.register(_authoring(
+    ApplicationSettings("screening"), "screening", editor="strategies", requires_products=False,
+    labels={"zh": "研究池筛选", "en": "Research screening"}, root_inputs=True,
+    input_schema={"type": "object", "properties": {"previous_job_id": {
+        "type": "string", "title": "上期筛选任务", "x-title-en": "Previous screening Job",
+    }}},
+))
 
 nautilus_configuration_registry = ApplicationSettingsRegistry()
 nautilus_configuration_registry.register(nautilus_configuration_settings())

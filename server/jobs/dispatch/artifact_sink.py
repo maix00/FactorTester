@@ -362,6 +362,11 @@ class _WorkerSink:
         self._flush_live_events()
         self._emit("result", _bounded_summary(data))
 
+    def emit_result_summary(self, data: dict[str, Any]) -> None:
+        """Publish terminal facts whose core artifacts were already emitted."""
+        self._flush_live_events()
+        self._emit("result", _bounded_summary(data))
+
     def emit_error(self, error: str, traceback: str = "", **extra) -> None:
         self._flush_live_events()
         code = str(extra.pop("code", "") or extra.pop("error_code", "") or "job_execution_failed")

@@ -1349,3 +1349,65 @@ def test_sqlite_factory_and_migrated_callers_keep_real_lifecycle_and_scope_consu
         mode, targets = selector.select({path})
         assert mode == "SCOPED"
         assert required <= set(targets)
+
+
+def test_strategy_web_edits_select_individual_contract_tests():
+    assert not (selector.ROOT / "server/manager/web/catalog/strategy-library-list.js").exists()
+    mode, targets = selector.select({"web/app/src/configuration/strategy-editor.tsx", "server/manager/http/strategy_library_routes.py"})
+    assert mode == "SCOPED"
+    assert {"tests/server/test_strategy_library.py", "tests/release/test_configuration_editor_frontend.py",
+            "tests/scripts/test_worktree_manager_client_app.py::test_strategy_library_patch_uses_manager_application_route"} <= set(targets)
+
+
+def test_nautilus_run_spec_and_source_ui_select_focused_tests():
+    assert not (selector.ROOT / "server/manager/web/catalog/source-list.js").exists()
+    mode, targets = selector.select({"server/services/nautilus_bridge/native_configuration.py",
+        "server/services/nautilus_bridge/source_registry.py", "server/services/nautilus_bridge/capabilities.py",
+        "web/app/src/pages/source-detail.tsx"})
+    assert mode == "SCOPED"
+    assert {"tests/server/test_nautilus_native_configuration_contract.py",
+            "tests/server/test_nautilus_source_capabilities.py", "tests/server/test_nautilus_source_declarations.py",
+            "tests/release/test_configuration_editor_frontend.py"} <= set(targets)
+    assert all((selector.ROOT / path.split("::")[0]).exists() for path in targets)
+
+
+def test_nautilus_strategy_review_report_and_trading_ui_select_focused_tests():
+    assert not (selector.ROOT / "server/manager/web/trading/workbench.js").exists()
+    mode, targets = selector.select({"web/app/src/pages/trading.tsx", "web/app/src/pages/test-configuration.tsx",
+                                    "web/app/src/components/report-branch-reader.tsx"})
+    assert mode == "SCOPED"
+    assert {"tests/release/test_configuration_editor_frontend.py", "tests/scripts/test_mobile_chart_expand_browser.py",
+            "tests/scripts/test_workspace_assistance_behavior.py"} <= set(targets)
+    assert all((selector.ROOT / path.split("::")[0]).exists() for path in targets)
+
+
+def test_factor_expr_streaming_changes_select_bounded_contract_tests():
+    assert not (selector.ROOT / "tools/factors/expr.py").exists()
+    mode, targets = selector.select({"tools/factors/expr.py"})
+    assert mode == "SCOPED" and "tests" not in targets
+    # A retired shared core path must still cover the current native replacement,
+    # whether selected as individual modules or their containing test directory.
+    for path in selector.INCREMENTAL_FACTOR_TESTS:
+        if not path.startswith("vendor/"):
+            assert any(path == target or path.startswith(target + "/") for target in targets)
+    assert not any(path.startswith("tests/backtest/native/") for path in targets)
+    # Operator source now belongs to Alpha; its own changes retain vendor gates.
+    vendor_mode, vendor_targets = selector.select({"vendor/py-alpha-lib/"})
+    assert vendor_mode == "SCOPED"
+    for path in selector.INCREMENTAL_FACTOR_TESTS:
+        assert any(path == target or path.startswith(target + "/") for target in vendor_targets)
+
+
+def test_screening_adapter_has_focused_existing_job_and_configuration_tests():
+    mode, targets = selector.select({
+        'server/services/screening_strategy_runs.py',
+        'server/jobs/dispatch/executor_app.py',
+        'server/jobs/planning/runners.py',
+        'server/services/research_configurations.py',
+    })
+    assert mode == 'SCOPED'
+    assert 'tests/server/test_screening_strategy.py' in targets
+    assert 'tests/server/test_job_dispatch_executors.py' in targets
+    assert 'tests/server/test_job_dispatch_planning.py' in targets
+    assert 'tests/server/test_research_configuration_factor_identity.py' in targets
+    assert 'tests/server' not in targets

@@ -12,7 +12,7 @@ import { parseDraft, readPath, writePath, type JSONObject } from "./draft.ts";
 import { attachFrozenFactors } from "./strategies.ts";
 import { productScopeFor, setProductGroupReference, setProductPaths, type ProductScopeMode } from "./product-scope.ts";
 
-export function TestInputs({ analysis, text, onChange, schema, defaults, scopeKey = "" }: { schema?: JSONObject; defaults?: JSONObject; analysis: string; text: string; onChange: (text: string) => void; scopeKey?: string }): React.ReactElement {
+export function TestInputs({ analysis, text, onChange, schema, defaults, scopeKey = "", rootLevel = false }: { schema?: JSONObject; defaults?: JSONObject; analysis: string; text: string; onChange: (text: string) => void; scopeKey?: string; rootLevel?:boolean }): React.ReactElement {
   const { t } = useTranslation();
   const id = useId();
   const [mode, setMode] = useState<ProductScopeMode | undefined>();
@@ -26,12 +26,14 @@ export function TestInputs({ analysis, text, onChange, schema, defaults, scopeKe
   const scope = productScopeFor(value || {}, analysis);
   const productRef = scope.ref;
   const scopeMode = mode || scope.mode;
+  const inputValues=rootLevel ? readPath(value,["analyses",analysis]) as JSONObject|undefined : group;
   const update = (patch: JSONObject, next = latest.current): string => {
+    if(rootLevel){for(const [key,item] of Object.entries(patch))next=writePath(next,["analyses",analysis,key],item);return next;}
     if (analysis === "ic") return writePath(next, ["analyses", "ic", "configuration_groups"], [{ config_group_id: "ic-1", ...defaults, ...group, ...patch }]);
     for (const [key, item] of Object.entries(patch)) next = writePath(next, [...settings, key], item);
     return next;
   };
-  return <div className="tr-config-field-editor"><div className="tr-config-setting-row"><label>{t("catalog.factors")}</label><div className="tr-config-setting-control"><FactorPicker value={typeof factorRef === "string" ? factorRef : undefined} onSelect={(factor) => {
+  return <div className="tr-config-field-editor">{!rootLevel ? <><div className="tr-config-setting-row"><label>{t("catalog.factors")}</label><div className="tr-config-setting-control"><FactorPicker value={typeof factorRef === "string" ? factorRef : undefined} onSelect={(factor) => {
     const next = attachFrozenFactors(latest.current, [factor]);
     onChange(update(analysis === "ic" ? { factor_ref: factor.ref } : { factor_ref: factor.ref, factor_alias: factor.alias, factor_family_alias: readPath(factor, ["identity", "family_alias"]) || factor.factor_family_alias }, next));
   }} /></div></div>
@@ -47,8 +49,9 @@ export function TestInputs({ analysis, text, onChange, schema, defaults, scopeKe
         treeOpen={treeOpen} onTreeOpenChange={setTreeOpen}
         onChange={paths => onChange(setProductPaths(latest.current, analysis, paths.split(/\r?\n/), defaults))} />}
   </div></div>
-  {analysis === "ic" && schema ? Object.entries(schema.properties as Record<string, JSONObject> || {}).map(([key, field]) => {
-    const current = (group || defaults || {})[key];
+  </> : null}
+  {(analysis === "ic" || rootLevel) && schema ? Object.entries(schema.properties as Record<string, JSONObject> || {}).map(([key, field]) => {
+    const current = (inputValues || defaults || {})[key];
     return <div className="tr-config-setting-row" key={key}><label htmlFor={`tr-input-${id}-${key}${key === "horizon" ? "_sampling" : ""}`}>{String(field.title || key)}</label><div className="tr-config-setting-control"><Form idPrefix={`tr-input-${id}-${key}`} schema={field as RJSFSchema} formData={current}
       validator={validator} experimental_defaultFormStateBehavior={NO_DEFAULTS} uiSchema={{ "ui:label": false, "ui:title": "", "ui:description": "", "ui:options": { expandable: false }, "ui:submitButtonOptions": { norender: true } }}
       onChange={(event) => { let value = event.formData; if (key === "horizon" && value?.sampling === "scale_aware") value = { sampling: "scale_aware" }; if (JSON.stringify(value) !== JSON.stringify(current)) onChange(update({ [key]: value })); }}><span /></Form></div></div>;

@@ -1055,7 +1055,7 @@ EXACT_PATH_TESTS["tools/factors/factor_param_resolution.py"] = (
     "tests/server/test_factor_param_resolution_caching.py",
 )
 # Alpha is now a gitlink. Legacy paths remain mapped only for removal diffs.
-ALPHA_RUNTIME_TESTS = (*FACTOR_PLAN_TESTS,
+ALPHA_RUNTIME_TESTS = (*FACTOR_PLAN_TESTS, *INCREMENTAL_FACTOR_TESTS,
     "tests/scripts/test_nautilus_extension_build.py",
     "tests/server/test_nautilus_strategy_family_replay.py")
 LATEX_QUERY_TESTS = (*FACTOR_PLAN_TESTS,
@@ -1483,6 +1483,33 @@ def pushed_paths(ref_lines: str) -> set[str] | None:
             return None
         paths.update(paths_from_name_status(diff))
     return paths
+
+
+# Screening-only reuses the generic Job/configuration boundary; no native replay.
+for _screening_path in (
+    "tests/benchmarks/verify_screening_editor.py",
+    "tests/fixtures/screening_editor.tsx",
+    "tests/server/screening_identity_fixture.py",
+    "server/services/screening_strategy_templates.py",
+    "server/services/screening_strategy_source.py",
+    "server/services/screening_strategy_runs.py",
+    "server/services/screening_strategy_runner.py",
+):
+    EXACT_PATH_TESTS[_screening_path] = ("tests/server/test_screening_strategy.py",)
+EXACT_PATH_TESTS["server/jobs/dispatch/artifact_events.py"] = ("tests/server/test_dispatch_artifact_bridge.py", "tests/server/test_screening_strategy.py")
+EXACT_PATH_TESTS["server/jobs/dispatch/artifact_sink.py"] = ("tests/server/test_dispatch_artifact_bridge.py", "tests/server/test_screening_strategy.py", "tests/server/test_job_dispatch_executors.py")
+EXACT_PATH_TESTS["server/jobs/dispatch/contract.py"] = ("tests/server/test_job_dispatch_outbox.py::test_dispatch_message_rejects_unsafe_or_unversioned_payload", "tests/server/test_job_dispatch_outbox.py::test_dispatch_message_roundtrip_is_stable", "tests/server/test_dispatch_artifact_bridge.py", "tests/server/test_job_dispatch_executors.py", "tests/server/test_screening_strategy.py")
+EXACT_PATH_TESTS["server/jobs/dispatch/executors.py"] = ("tests/server/test_job_dispatch_executors.py", "tests/server/test_screening_strategy.py")
+EXACT_PATH_TESTS["server/jobs/dispatch/executor_app.py"] = (
+    "tests/server/test_job_dispatch_executors.py", "tests/server/test_screening_strategy.py",
+)
+EXACT_PATH_TESTS["server/jobs/planning/runners.py"] = (
+    "tests/server/test_job_dispatch_planning.py", "tests/server/test_screening_strategy.py",
+)
+EXACT_PATH_TESTS["server/services/research_configurations.py"] = (
+    "tests/server/test_research_configuration_factor_identity.py",
+    "tests/server/test_research_job_lifecycle.py", "tests/server/test_screening_strategy.py",
+)
 
 
 def select(paths: set[str] | None) -> tuple[str, list[str]]:

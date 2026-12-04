@@ -73,8 +73,18 @@ def test_celery_default_routes_backtests_to_the_nautilus_adapter(monkeypatch):
 
     from server.jobs.dispatch.celery_app import resolve_executor
 
+    calls = []
+    expected = object()
+    def execute_native(self, record, message, context):
+        calls.append((self, record, message, context))
+        return expected
+    monkeypatch.setattr(NautilusJobExecutor, "execute", execute_native)
     executor = resolve_executor()
-    assert isinstance(executor.backtest, NautilusJobExecutor)
+    record, message = _job()
+    context = _Context()
+    assert executor.execute(record, message, context) is expected
+    assert len(calls) == 1 and isinstance(calls[0][0], NautilusJobExecutor)
+    assert calls[0][1:] == (record, message, context)
 
 
 def test_executor_projects_frozen_job_to_runner_and_persists_progress(monkeypatch):

@@ -55,6 +55,30 @@ def _append_subject_clause(
     args.extend((kind, ref))
 
 
+def _projected_columns(conn, spec_expression, *, alias="jobs"):
+    """Exclude bulk JSON at the SQL boundary; never materialize then trim it.
+
+    Column names come only from this repository's fixed schema. Keeping the
+    other columns avoids inventing a second JobRecord/permission authority.
+    """
+    names = [str(row["name"]) for row in conn.execute("PRAGMA table_info(research_jobs)")]
+    return ", ".join(
+        f"{spec_expression} AS job_spec_json" if name == "job_spec_json"
+        else f'{alias}."{name}"' for name in names
+    )
+
+
+def _list_spec_sql():
+    return """CASE WHEN jobs.kind='screening' AND json_valid(jobs.job_spec_json)
+        THEN CASE WHEN json_type(jobs.job_spec_json,'$.run_spec.screening_input') IS NOT NULL
+            THEN json_set(json_remove(jobs.job_spec_json,'$.run_spec.screening_input'),
+                '$.run_spec.input_projection','reference',
+                '$.run_spec.screening_input_ref',json_object(
+                    'run_spec_hash',jobs.run_spec_hash,'href','/api/run-specs/' || jobs.run_spec_hash))
+            ELSE jobs.job_spec_json END
+        ELSE jobs.job_spec_json END"""
+
+
 class JobQueryImplementation:
     """Keep JobRecord reconstruction and bounded queue queries in one owner."""
 
@@ -93,6 +117,26 @@ class JobQueryImplementation:
 
     def require(self, job_id: str, *, owner: str | None = None) -> JobRecord:
         record = self.load(job_id, owner=owner)
+        if record is None:
+            raise KeyError("research job not found")
+        return record
+
+    def require_node_metadata(self, job_id: str) -> JobRecord:
+        """Node authorization/routing only; not executable or retry authority.
+
+        The service still verifies the authenticated node, Manager, route,
+        attempt, owner and active status using this same authoritative row.
+        Full load/plan/claim/retry paths must keep using require().
+        """
+        spec = """CASE WHEN json_valid(jobs.job_spec_json) THEN json_object(
+            'execution_binding',json_extract(jobs.job_spec_json,'$.execution_binding'),
+            'input_projection','node-metadata')
+            ELSE json_object('input_projection','node-metadata') END"""
+        with self._connection() as conn:
+            columns = _projected_columns(conn, spec)
+            row = conn.execute(f"SELECT {columns} FROM research_jobs AS jobs WHERE jobs.job_id=?",
+                               (str(job_id),)).fetchone()
+        record = self._record(row)
         if record is None:
             raise KeyError("research job not found")
         return record
@@ -326,9 +370,10 @@ class JobQueryImplementation:
         args.append(min(200, max(1, int(limit))))
         args.append(max(0, int(offset)))
         with self._connection() as conn:
+            columns = _projected_columns(conn, _list_spec_sql())
             rows = conn.execute(
                 f"""
-                SELECT jobs.*,
+                SELECT {columns},
                        CASE WHEN pins.job_id IS NULL
                             THEN 0 ELSE 1 END AS list_pinned,
                        COALESCE(artifacts.artifact_count, 0)
@@ -415,8 +460,27 @@ class JobQueryImplementation:
                 "effective_updated_at": float(row["effective_updated_at"]),
             }
             for row in rows
-            if (record := self._record(row)) is not None
+            if (record := self._summary_record(row)) is not None
         ]
+
+    def _summary_record(self, row):
+        """List-only projection; execution/retry always reload authority.
+
+        Do not retain every source row object across a multi-Job listing.
+        This changes no stored byte, hash, public Job summary or owner scope.
+        The marker prevents this partial object being mistaken for a RunSpec.
+        """
+        record = self._record(row)
+        if record is not None and record.kind == "screening":
+            spec = record.job_spec.get("run_spec")
+            if isinstance(spec, dict) and "screening_input" in spec:
+                del spec["screening_input"]
+                spec["input_projection"] = "reference"
+                spec["screening_input_ref"] = {
+                    "run_spec_hash": record.run_spec_hash,
+                    "href": f"/api/run-specs/{record.run_spec_hash}",
+                }
+        return record
 
     def count_with_metadata(
         self,
@@ -710,6 +774,10 @@ class JobQueryImplementation:
         """Map one repository-owned query row to its public JobRecord."""
         if row is None:
             return None
+        spec = _loads(row["job_spec_json"], {})
+        notices = _loads(row["plan_notices_json"], [])
+        result = _loads(row["result_summary_json"])
+        error = _loads(row["error_json"])
         return JobRecord(
             job_id=str(row["job_id"]),
             run_id=str(row["run_id"]),
@@ -732,11 +800,7 @@ class JobQueryImplementation:
             service_port=int(row["service_port"] or 0),
             source_revision=str(row["source_revision"] or ""),
             runner_path=str(row["runner_path"] or ""),
-            job_spec=(
-                _loads(row["job_spec_json"], {})
-                if isinstance(_loads(row["job_spec_json"], {}), dict)
-                else {}
-            ),
+            job_spec=spec if isinstance(spec, dict) else {},
             job_spec_hash=str(row["job_spec_hash"]),
             run_spec_hash=str(row["run_spec_hash"] or ""),
             worker_pid=row["worker_pid"],
@@ -748,22 +812,10 @@ class JobQueryImplementation:
             ),
             execution_plan=_loads(row["execution_plan_json"]),
             execution_plan_hash=str(row["execution_plan_hash"] or ""),
-            plan_notices=(
-                _loads(row["plan_notices_json"], [])
-                if isinstance(_loads(row["plan_notices_json"], []), list)
-                else []
-            ),
-            result_summary=(
-                _loads(row["result_summary_json"])
-                if isinstance(_loads(row["result_summary_json"]), dict)
-                else None
-            ),
+            plan_notices=notices if isinstance(notices, list) else [],
+            result_summary=result if isinstance(result, dict) else None,
             report_ref=str(row["report_ref"] or ""),
-            error=(
-                _loads(row["error_json"])
-                if isinstance(_loads(row["error_json"]), dict)
-                else None
-            ),
+            error=error if isinstance(error, dict) else None,
             terminal_assurance=TerminalAssuranceSummary.from_dict(
                 _loads(row["terminal_assurance_json"])
             ),

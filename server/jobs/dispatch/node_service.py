@@ -28,7 +28,14 @@ def target_route(target: dict) -> str:
     return "node-" + canonical_hash(asdict(parsed))
 
 
-def record_to_wire(record: JobRecord | None) -> dict | None:
+def record_to_wire(record: JobRecord | None, repository=None) -> dict | None:
+    if record is not None and record.job_spec.get("input_projection") == "node-metadata":
+        raise ValueError("node metadata is not frozen Job authority")
+    if record is not None and record.kind == "screening":
+        if repository is None:
+            raise ValueError("snapshot projection requires authorized Job storage")
+        from server.jobs.snapshot_inputs import project_record
+        return project_record(record, repository)
     return asdict(record) if record else None
 
 
@@ -36,6 +43,23 @@ class ExecutionNodeService:
     def __init__(self, repository, *, manager_id: str):
         self.repository = repository
         self.manager_id = manager_id
+
+    def _wire(self, record):
+        return record_to_wire(record, self.repository)
+
+    def bind_snapshot(self, *, target, test_type, identity):
+        from server.jobs.snapshot_inputs import MODE
+        parsed = deployment_from_dict(target)
+        if parsed.manager_id != self.manager_id or test_type != "screening" or test_type not in parsed.test_types:
+            raise ValueError("unsupported snapshot execution target")
+        rows = [r for r in self.directory() if r["online"] and
+                r["deployment_id"] == target_route(target) and
+                canonical_hash(r["capabilities"]["execution_target"]) == canonical_hash(asdict(parsed))]
+        if len(rows) != 1:
+            raise ValueError("snapshot target is offline or changed")
+        return dict(target=asdict(parsed), route_id=rows[0]["deployment_id"],
+                    service_port=rows[0]["service_port"], test_type=test_type,
+                    input_mode=MODE, snapshot_identity=identity, inputs=[])
 
     def register(self, node_id: str, payload: dict) -> dict:
         target = deployment_from_dict(payload["target"])
@@ -121,8 +145,9 @@ class ExecutionNodeService:
                 "service_port": rows[0]["service_port"], "test_type": test_type,
                 "inputs": bindings}
 
-    def _record(self, node_id: str, payload: dict) -> JobRecord:
-        record = self.repository.require(str(payload["job_id"]))
+    def _record(self, node_id: str, payload: dict, *, metadata=False) -> JobRecord:
+        reader = self.repository.require_node_metadata if metadata else self.repository.require
+        record = reader(str(payload["job_id"]))
         if record.attempt != payload.get("attempt"):
             raise PermissionError("stale JobAttempt")
         binding = record.job_spec.get("execution_binding") or {}
@@ -135,11 +160,13 @@ class ExecutionNodeService:
         return record
 
     def operation(self, node_id: str, payload: dict) -> dict:
-        record = self._record(node_id, payload)
         action = payload.get("action")
+        record = self._record(node_id, payload, metadata=action in {
+            "input_manifest", "input_block", "cancel", "heartbeat", "progress",
+        })
         args = payload.get("args") or {}
         if action == "load":
-            return {"record": record_to_wire(record)}
+            return {"record": self._wire(record)}
         if action in {"input_manifest", "input_block"}:
             if record.status not in {JobStatus.PLANNING, JobStatus.RUNNING}:
                 raise ValueError("inputs require an active JobAttempt")
@@ -175,6 +202,15 @@ class ExecutionNodeService:
         if action == "claim":
             # Revalidate live deployment/source before claiming or loading data.
             binding = record.job_spec["execution_binding"]
+            from server.jobs.snapshot_inputs import MODE, requirement
+            if binding.get("input_mode") == MODE:
+                identity = requirement(record.job_spec["run_spec"], record.owner)
+                if identity != binding.get("snapshot_identity"):
+                    raise ValueError("snapshot binding changed")
+                self.bind_snapshot(target=binding["target"], test_type=record.kind, identity=identity)
+                claimed = self.repository.claim_attempt(record.job_id, record.attempt,
+                    worker_id=node_id, worker_pid=args.get("worker_pid"))
+                return {"record": self._wire(claimed)}
             rebound = self.bind(target=binding["target"],
                                 requirements=[item["requirement"] for item in binding["inputs"]],
                                 selections={requirement_from_dict(item["requirement"]).requirement_ref:
@@ -186,7 +222,7 @@ class ExecutionNodeService:
                     raise ValueError("source installation changed; replan required")
             claimed = self.repository.claim_attempt(record.job_id, record.attempt,
                 worker_id=node_id, worker_pid=args.get("worker_pid"))
-            return {"record": record_to_wire(claimed)}
+            return {"record": self._wire(claimed)}
         if action == "plan":
             plan = args["plan"]
             if not isinstance(plan, dict):
@@ -198,11 +234,15 @@ class ExecutionNodeService:
             ):
                 raise ValueError("remote backtests stage catalogs from frozen Bundle inputs")
             plan["execution_binding"] = record.job_spec["execution_binding"]
-            plan["run_spec"] = record.job_spec["run_spec"]
+            from server.jobs.snapshot_inputs import MODE
+            if record.job_spec["execution_binding"].get("input_mode") != MODE:
+                plan["run_spec"] = record.job_spec["run_spec"]
+            elif "run_spec" in plan:
+                raise ValueError("snapshot plan must not carry raw inputs")
             plan["execution"] = record.job_spec.get("execution_selection") or {"mode":"manual","target":record.job_spec["execution_binding"]["target"]}
             updated = self.repository.set_execution_plan(record.job_id, plan=plan,
                 notices=args.get("notices", []), requires_confirmation=bool(args.get("requires_confirmation")))
-            return {"record": record_to_wire(updated)}
+            return {"record": self._wire(updated)}
         if action == "cancel":
             return {"value": self.repository.cancel_requested(record.job_id, record.attempt)}
         if action == "heartbeat":
@@ -219,7 +259,7 @@ class ExecutionNodeService:
             if record.status in TERMINAL_STATUSES:
                 if record.status != status or record.result_summary != args.get("result_summary"):
                     raise ValueError("conflicting terminal report")
-                return {"record": record_to_wire(record)}
+                return {"record": self._wire(record)}
             if record.status is not JobStatus.RUNNING and not (record.status is JobStatus.PLANNING and status is JobStatus.FAILED):
                 raise ValueError("Job is not running or planning")
             if self.repository.cancel_requested(record.job_id, record.attempt):
@@ -232,7 +272,7 @@ class ExecutionNodeService:
             report_ref = (updated.result_summary or {}).get("report_ref")
             if report_ref and report_ref != record.report_ref:
                 raise ValueError("terminal report ref was not published for this Job")
-            return {"record": record_to_wire(updated)}
+            return {"record": self._wire(updated)}
         raise ValueError("unsupported node Job operation")
 
     def _register_result_file(self, record, path, size, digest, *, discard_invalid=False):
@@ -262,7 +302,7 @@ class ExecutionNodeService:
         import fcntl
         from pathlib import Path
         from server.jobs.artifacts import artifact_root, default_user_quota_bytes
-        record = self._record(node_id, payload)
+        record = self._record(node_id, payload, metadata=True)
         if record.status is not JobStatus.RUNNING:
             raise ValueError("results require an active JobAttempt")
         if not _SAFE.fullmatch(record.job_id):

@@ -137,6 +137,7 @@ class RemoteJobRepository:
                 raise ValueError("retained Job inputs exceed node transfer budget")
             folder = artifact_root() / record.job_id / f"inputs-{record.attempt}"
             folder.mkdir(parents=True, exist_ok=True)
+            snapshot_ref = None
             try:
                 local = []
                 for item in metadata:
@@ -156,6 +157,8 @@ class RemoteJobRepository:
                         path.unlink(); raise ValueError("retained input hash mismatch")
                     local.append({**item, "relative_path": path.relative_to(artifact_root()).as_posix()})
                 self.input_manifests[record.job_id] = local
+                from server.jobs.snapshot_inputs import hydrate
+                snapshot_ref = hydrate(record, local) if record.kind == "screening" else None
                 policy = record.job_spec.get("run_spec", {}).get("factor_source_policy", {})
                 entries = load_retained_factor_sources(self, job_id=record.job_id, owner=record.owner,
                                                        manifest=policy.get("files", []))
@@ -164,6 +167,10 @@ class RemoteJobRepository:
                 with transient_factor_source_scope(owner=record.owner, overrides=overrides, portable_overrides=portable):
                     yield
             finally:
+                if snapshot_ref is not None:
+                    spec = record.job_spec["run_spec"]
+                    spec.pop("screening_input", None)
+                    spec["screening_input_ref"] = snapshot_ref
                 # Retained bytes remain authoritative on Manager; node copies
                 # are per-attempt staging, not another synchronized library.
                 import shutil
@@ -180,6 +187,11 @@ class RemoteJobRepository:
         target = current["target"]
         if target != binding.get("target"):
             raise ValueError("worker deployment differs from frozen target")
+        from server.jobs.snapshot_inputs import MODE
+        if binding.get("input_mode") == MODE:
+            if record.kind != "screening" or "screening" not in target["test_types"]:
+                raise ValueError("unsupported retained snapshot worker")
+            return
         from traderesearch_data.execution import bind_bar_input, deployment_from_dict, offer_from_dict, requirement_from_dict
         offers = tuple(offer_from_dict(x) for x in current["offers"])
         from sources.registry import installed_bundles

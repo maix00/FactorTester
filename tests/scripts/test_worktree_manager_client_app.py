@@ -332,6 +332,7 @@ def test_manager_session_can_resume_authorized_maintenance_on_selected_port(
         "method": "POST",
         "body": body,
         "content_type": "application/json",
+        "delegated_user_token": "user-token",
     }]
 
 
@@ -987,6 +988,7 @@ def test_job_lifecycle_writes_use_selected_service_port(
         "method": "POST",
         "body": body,
         "content_type": "application/json",
+        "delegated_user_token": "user-token",
     }]
 
 

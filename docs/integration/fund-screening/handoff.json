@@ -1,0 +1,36 @@
+{
+  "source_base": "68a9b142085ac96c65203084b1dcd5583fc27c62",
+  "source_head": "325ab3f6c5eef8d67dd7b09ab4b2d3ea0c5d7a2c",
+  "target_readonly_head": "7a1e9f58aa48b988ef425825a7eac500588653f5",
+  "source_branch": "fix/issue-454-fund-screening",
+  "target_branch": "fix/issue-443-nautilus-bridge",
+  "directly_applicable_additions": [
+    "server/services/screening_strategy_templates.py",
+    "server/services/screening_strategy_source.py",
+    "server/services/screening_strategy_runs.py",
+    "server/services/screening_strategy_runner.py",
+    "server/jobs/snapshot_inputs.py"
+  ],
+  "01_apply_check_returncode": 0,
+  "01_apply_check_stderr": "",
+  "02_and_03": "reference only; adapt migrated paths/shared semantics, do not blindly apply",
+  "patches": {
+    "01-additive-provider-family.patch": {
+      "bytes": 33209,
+      "sha256": "16bec5acc3ec36e541d6e09fff4c29585af43f722548aa457c58a8f0917a562f"
+    },
+    "02-shared-hooks-reference.patch": {
+      "bytes": 53422,
+      "sha256": "0d7be15b5ec5c640a7690af1273a32db82938140bbac5513ccc51a0e67b8027b"
+    },
+    "03-tests-reference.patch": {
+      "bytes": 50206,
+      "sha256": "73fb1b37966a227dc192553bb227515c50d1e1cef17e2ad5e064cd972f643fba"
+    }
+  },
+  "financial_raw_rows_in_patch": false,
+  "production_published": false,
+  "cleanup_ready": false,
+  "artifact_package": "/Users/maxdeux/.hermes/workspace/fund_scraper/out/research/traderesearch_acceptance/issue454/20261204_integration_325ab3f6c",
+  "patches_are_generated_artifacts_not_tracked_source": true
+}

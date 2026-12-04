@@ -37,7 +37,11 @@ class StrategyLibraryRoutesMixin:
                 return True
             from server.services.factor_strategy_templates import factor_strategy_catalog, factor_strategy_template
             if len(parts) == 3:
-                json_response(self, factor_strategy_catalog())
+                from server.services.screening_strategy_templates import screening_catalog
+                catalog, screening = factor_strategy_catalog(), screening_catalog()
+                catalog["items"] = [*catalog["items"], *screening["items"]]
+                catalog["families"] = [*catalog.get("families", []), *screening["families"]]
+                json_response(self, catalog)
                 return True
             revision_refs = parse_qs(parsed.query, keep_blank_values=True).get("revision_ref", [])
             if len(revision_refs) > 1 or revision_refs == [""]:
@@ -47,6 +51,9 @@ class StrategyLibraryRoutesMixin:
                 factor_strategy_template(parts[3], revision_refs[0] if revision_refs else None)
                 if len(parts) == 4 else None
             )
+            if item is None and len(parts) == 4:
+                from server.services.screening_strategy_templates import screening_template
+                item = screening_template(parts[3], revision_refs[0] if revision_refs else None)
             if item is None:
                 json_response(self, {"success": False, "error": "factor strategy template not found"}, 404)
                 return True

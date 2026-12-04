@@ -14,7 +14,9 @@ def resolve(state, *, owner, request, delegated_user_token=""):
     if stored is None:raise PermissionError('workspace is unavailable')
     plan=request['execution_plan'];payload=encode(plan)
     selection=plan['execution'];manager=selection.get('manager_id') or state.server_id
-    if not selection.get('bundles'):raise ValueError('select at least one Bundle')
+    snapshot_only = plan['run_spec']['analyses'] == ['screening']
+    if not snapshot_only and not selection.get('bundles'):
+        raise ValueError('select at least one Bundle')
     configuration={**stored,'payload':payload}
     if manager==state.server_id:
         directory=visible_targets(owner);route=None
@@ -22,13 +24,17 @@ def resolve(state, *, owner, request, delegated_user_token=""):
         route=peer_execution_route(state,manager)
         directory=state.federation_gateway.public_data(route,kind='execution',operation='targets',principal=owner,
             delegated_user_token=delegated_user_token)['targets']
-    bundle_keys={(item['bundle_id'],item['owner']) for item in selection['bundles']}
-    known=frozenset(offer['product_ref'] for row in directory for offer in row['offers']
-        if (offer['installation']['bundle_id'],offer['installation']['owner']) in bundle_keys)
-    frozen=freeze_product_scope(configuration,owner=owner,analyses=plan['run_spec']['analyses'],known_product_refs=known)
-    requirements=requirements_for_configuration(frozen,selection,directory)
-    prepared={'owner':owner,'analyses':plan['run_spec']['analyses'],
-        'run_spec':{'configuration':frozen['payload'],'data_requirements':requirements}}
+    if snapshot_only:
+        from server.services.screening_strategy_runs import prepare
+        prepared = {**prepare(configuration, owner, workspace), 'owner': owner}
+    else:
+        bundle_keys={(item['bundle_id'],item['owner']) for item in selection['bundles']}
+        known=frozenset(offer['product_ref'] for row in directory for offer in row['offers']
+            if (offer['installation']['bundle_id'],offer['installation']['owner']) in bundle_keys)
+        frozen=freeze_product_scope(configuration,owner=owner,analyses=plan['run_spec']['analyses'],known_product_refs=known)
+        requirements=requirements_for_configuration(frozen,selection,directory)
+        prepared={'owner':owner,'analyses':plan['run_spec']['analyses'],
+            'run_spec':{'configuration':frozen['payload'],'data_requirements':requirements}}
     if route is None:
         binding=bind_prepared_execution(prepared,selection)
     else:

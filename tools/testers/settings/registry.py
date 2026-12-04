@@ -330,6 +330,10 @@ class ApplicationSettingsRegistry:
         except KeyError as exc:
             raise KeyError(f"unknown tester application: {application}") from exc
 
+    def applications(self) -> tuple[ApplicationSettings, ...]:
+        """Read registered applications without exporting a mutable registry map."""
+        return tuple(self._applications.values())
+
     def shared_global_default_keys(self, applications: tuple[str, ...]) -> list[str]:
         counts: dict[str, int] = {}
         ordered: list[str] = []

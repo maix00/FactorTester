@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appendStrategy, patchStrategy, configurationStrategies, strategyDefaults, strategySchema, templateInputs, visibleStrategyFields, TEMPLATE_PATH, LIBRARY_PATH, type StrategyChoice } from "./strategies.ts";
+import { strategyMatchesAnalysis, appendStrategy, patchStrategy, configurationStrategies, strategyDefaults, strategySchema, templateInputs, visibleStrategyFields, TEMPLATE_PATH, LIBRARY_PATH, type StrategyChoice } from "./strategies.ts";
 import { parseDraft, readPath } from "./draft.ts";
 
 const choice: StrategyChoice = { strategy_ref: "public:group", template_ref: "public:group", revision_ref: "public:group:1", name: "Group",
@@ -147,4 +147,31 @@ test("strategy edits preserve binding identity, ordering, and unrelated fields",
   assert.deepEqual(records[0].binding.parameters, { group_index: 2 });
   assert.equal(patchStrategy(edited, "missing", {}), edited);
   assert.deepEqual(parseDraft(edited).value!.extension, { preserve: [0, false, null] });
+});
+
+test("screening-only uses ordinary schema editor without dummy factor or product group", () => {
+  const screening: StrategyChoice = { name: "Screening", strategy_ref: "research-screening:source-pools", template_ref: "research-screening:source-pools", revision_ref: "screening:revision:1", execution: "screening_only", binding_path: ["analyses", "screening", "strategy_bindings"], configuration_schema: {fields:[
+    {key:"source_snapshot_ref",label:"Snapshot",type:"string",required:true},
+    {key:"capacity__fraction",label:"Capacity",type:"number",minimum:0.000001,maximum:1,default:0.5},
+    {key:"rank__revision",label:"Rank",type:"enum",values:["relative.v1","drawdown.v1"],default:"relative.v1"},
+  ]}};
+  const added=appendStrategy(text,screening,{source_snapshot_ref:"fund-product:frozen",capacity__fraction:0.5,rank__revision:"relative.v1"},"screening",[]);
+  const row=configurationStrategies(added).find(row=>row.binding.strategy_id==="screening")!;
+  assert.deepEqual(row.path,["analyses","screening","strategy_bindings"]);
+  assert.equal(row.binding.factor_bindings,undefined);
+  assert.equal(row.binding.product_group_ref,undefined);
+  assert.equal(readPath(parseDraft(added).value, LIBRARY_PATH),undefined);
+  const edited=patchStrategy(added,String(row.binding.binding_id),{parameters:{...row.binding.parameters as Record<string, unknown>,capacity__fraction:0.25}});
+  assert.equal((configurationStrategies(edited)[0].binding.parameters as any).capacity__fraction,0.25);
+  assert.deepEqual(readPath(parseDraft(edited).value,["shared","factors"]),[]);
+});
+
+
+test("strategy catalogs stay in the registered analysis scope",()=>{
+  assert.equal(strategyMatchesAnalysis(choice,"backtest"),true);
+  assert.equal(strategyMatchesAnalysis(choice,"screening"),false);
+  const snapshot={...choice,binding_path:["analyses","screening","strategy_bindings"]};
+  assert.equal(strategyMatchesAnalysis(snapshot,"screening"),true);
+  assert.equal(strategyMatchesAnalysis(snapshot,"backtest"),false);
+  assert.equal(strategyMatchesAnalysis(snapshot),true);
 });

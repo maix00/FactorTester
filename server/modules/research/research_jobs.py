@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import orjson
 import re
 import uuid
 from copy import deepcopy
@@ -89,7 +90,7 @@ from server.services.transient_strategy_sources import (
 )
 from tools.cli.identities.factor import require_frozen_factor
 
-SUPPORTED_ANALYSES = {"backtest", "ic", "factor_evaluation", "factor_type_analysis"}
+SUPPORTED_ANALYSES = {"backtest", "ic", "factor_evaluation", "factor_type_analysis", "screening"}
 _TASK_NAME_LIMIT = 160
 _PROFILE_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _VISITOR_MAX_JOBS = 20
@@ -290,6 +291,23 @@ def _prepare_local_research_run_request(
             raise _RunRequestError("test type differs from the saved ExecutionPlan", status_code=409)
         retention_mode = document_metadata["retention_mode"]
         data = {**data, "execution_selection": document_metadata["execution"]}
+    if 'screening' in analyses:
+        if analyses != ['screening']:
+            raise _RunRequestError('screening-only requires an independent ordinary Run')
+        from server.services.screening_strategy_runs import prepare
+        from server.identity.keycloak_authorization import AuthorizationUnavailable
+        try:
+            prepared = prepare(configuration, owner, workspace_id, task_name, acting_profile_ref, acting_profile_name)
+            prepared['execution_selection'] = deepcopy(data.get('execution_selection'))
+            return prepared
+        except _RunRequestError:
+            raise
+        except AuthorizationUnavailable as exc:
+            raise _RunRequestError(str(exc), status_code=503) from exc
+        except PermissionError as exc:
+            raise _RunRequestError(str(exc), status_code=403) from exc
+        except (KeyError, ValueError, OSError) as exc:
+            raise _RunRequestError(str(exc)) from exc
     try:
         output_requests = validate_test_output_requests(
             data.get("output_requests", document_metadata.get("output_requests")), analyses,
@@ -833,7 +851,11 @@ def _capability_plans(prepared: dict, *, owner: str) -> list[dict[str, object]]:
                     prepared.get("custom_strategy_scope") or {}
                 ),
             }
-            plan = build_execution_plan(kind, payload)
+            if kind == "screening":
+                from server.services.screening_strategy_runs import build_execution_plan as screening_plan
+                plan = screening_plan(payload)
+            else:
+                plan = build_execution_plan(kind, payload)
             plans.append(plan)
     return plans
 
@@ -1101,6 +1123,8 @@ def submit_research_run():
     )
     strategy_specs = list(prepared.get("strategy_specs") or [])
     retained_input_bytes = factor_input_bytes * len(analyses)
+    if analyses == ["screening"]:
+        retained_input_bytes += len(orjson.dumps(run_spec["screening_input"]))
     retained_input_bytes += len(product_scope_content(
         frozen_configuration["payload"]["shared"],
     )) * len(analyses)
@@ -1222,16 +1246,14 @@ def submit_research_run():
         presentation_sample_identity = derive_sample_identity(run_spec)
     except ValueError:
         presentation_sample_identity = None
-    presentation = run_spec_presentation(
-        run_spec,
-        run_spec_hash=str(run["run_spec_hash"]),
-        run_id=str(run["run_id"]),
-        sample_identity=presentation_sample_identity,
+    from server.services.research_report_presentations import submission_run_projection
+    submitted_run, presentation = submission_run_projection(
+        run, sample_identity=presentation_sample_identity,
     )
     return jsonify({
         "success": True,
         "run_id": run["run_id"],
-        "run": {**run, "report_presentation": presentation},
+        "run": submitted_run,
         "jobs": jobs,
         "report_projection": {
             "schema_version": 1,

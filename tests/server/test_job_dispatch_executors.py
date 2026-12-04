@@ -184,3 +184,26 @@ def test_saved_grouped_factor_output_uses_explicit_generators(tmp_path, monkeypa
     assert output_declarations(spec["output_requests"])[0]["canonical_artifact"] == "factor_series_data"
     names = {row["name"] for row in repository.list_artifacts(job_id=job.job_id, owner=job.owner)}
     assert {"factor_series_data", "factor_series_overview_full", "factor_series_summary_data"} <= names
+
+
+def test_router_uses_normal_process_runner_for_screening():
+    def screening(payload, sink, cancel):
+        sink.emit_result_summary({"kind": "screening", "orders": []})
+
+    router = JobExecutorRouter(
+        backtest=None, process=ProcessRunnerExecutor({"screening": screening})
+    )
+    assert router.execute(_job("screening"), _message(), _Context()).result_summary == {
+        "kind": "screening",
+        "orders": [],
+    }
+
+
+def test_process_runner_rejects_wrong_dispatch_before_invocation():
+    from dataclasses import replace
+
+    called = []
+    outcome = ProcessRunnerExecutor({"ic": lambda *args: called.append(True)}).execute(
+        replace(_job("ic"), run_spec_hash="c" * 64), _message(), _Context()
+    )
+    assert outcome.error["code"] == "dispatch_identity_mismatch" and not called

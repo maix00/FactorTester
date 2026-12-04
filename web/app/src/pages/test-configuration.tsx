@@ -34,7 +34,7 @@ import "../configuration/editor.css";
 
 interface Workspace { workspace_id: string; title: string }
 interface Field { group_title?: string; scope_policy?: string; path: Path; key: string; analysis: string; group: string; title: string; description: string; value: unknown }
-interface Contract { venue_editor?: VenueEditorContract; outputs?: OutputChoice[]; input_schemas?: Record<string, JSONObject>; input_defaults?: Record<string, JSONObject>; schema: JSONObject; catalog: Field[] }
+interface Contract { analysis_options?:Record<string,{input_editor?:string;requires_products?:boolean;root_inputs?:boolean}>; venue_editor?: VenueEditorContract; outputs?: OutputChoice[]; input_schemas?: Record<string, JSONObject>; input_defaults?: Record<string, JSONObject>; schema: JSONObject; catalog: Field[] }
 interface Configuration { payload: JSONObject; execution_plan?: JSONObject; revision: number }
 
 
@@ -45,7 +45,6 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const draft=useMemo(()=>configurationDraft(planDraft),[planDraft]);
   const planValue=useMemo(()=>parseDraft(planDraft?.text||"{}"),[planDraft?.text]);
   const executionChoice=executionChoiceFromDocument(planValue.value);
-  const executionSelection=executionChoice.bundles.length>0;
   const [resolutionEpoch,setResolutionEpoch]=useState(0);
   const [resolving,setResolving]=useState(false),[resolutionError,setResolutionError]=useState("");
   const setDraft=useCallback((update:React.SetStateAction<Draft|null>)=>setPlanDraft(current=>{
@@ -60,7 +59,9 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const setAnalysis = (value: string): void => setPlanDraft(current => {
     if (!current) return current;
     const text = writePath(current.text, ["run_spec", "analyses"], [value]);
-    return {...current, text: writePath(text, ["run_spec", "output_requests"], []), source: "form"};
+    let next=writePath(text, ["run_spec", "output_requests"], []);
+    if(contract?.analysis_options?.[value]?.requires_products===false)next=writePath(next,["execution","bundles"],[]);
+    return {...current, text:next, source:"form"};
   });
   const [tab, setTab] = useState("execution");
   const [submission, setSubmission] = useState<{ workspace: string; manager: string; jobs: JobReference[] } | null>(null);
@@ -70,6 +71,10 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const [loadedWorkspaceId,setLoadedWorkspaceId]=useState("");
   const [workspace, setWorkspace] = useState(() => instance.args.workspaceId || (instance.mobile && instance.active !== false ? history.state?.trWorkspaceID || "" : "") || (instance.id === "standalone" ? new URLSearchParams(appEntrySearch()).get("workspace_id") || "" : ""));
   const [contract, setContract] = useState<Contract | null>(null);
+  const analysisOptions=contract?.analysis_options?.[analysis];
+  const usesStrategyInputs=analysisOptions?.input_editor === "strategies" || analysis === "backtest";
+  const requiresProducts=analysisOptions?.requires_products !== false;
+  const executionSelection=!!executionChoice.manager_id && (!requiresProducts || executionChoice.bundles.length>0);
   const outputChoices = (contract?.outputs ?? []).filter(item => item.before_run && item.analyses.includes(analysis));
   const documentSchema = useMemo(() => contract ? planSchema(contract.schema, contract.outputs ?? []) : null, [contract]);
   useAssistedPlan(instance.id,instance.active !== false,workspace,planDraft,documentSchema,setPlanDraft);
@@ -101,7 +106,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   }, [workspace, instance.mobile, instance.active]);
   const resolutionKey=useMemo(()=>resolutionInputKey(planValue.value),[planValue]);
   useEffect(()=>{
-    if(!workspace||!executionChoice.manager_id||!executionChoice.bundles.length||!resolutionKey){setResolutionError("");setResolving(false);return;}
+    if(!workspace||!executionChoice.manager_id||(requiresProducts && !executionChoice.bundles.length)||!resolutionKey){setResolutionError("");setResolving(false);return;}
     const controller=new AbortController();setResolutionError("");setResolving(true);
     setPlanDraft(current=>applyResolution(current,resolutionKey));
     const timer=setTimeout(()=>{
@@ -111,7 +116,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
       }).catch(reason=>{if(!controller.signal.aborted)setResolutionError(reason.message);}).finally(()=>{if(!controller.signal.aborted)setResolving(false);});
     },400);
     return()=>{clearTimeout(timer);controller.abort();};
-  },[workspace,resolutionKey,resolutionEpoch]);
+  },[workspace,resolutionKey,resolutionEpoch,requiresProducts]);
   const parsed = useMemo(() => parseDraft(draft?.text ?? "{}"), [draft?.text]);
   const deferredText = useDeferredValue(planDraft?.text);
   const validationErrors = useMemo(() => {
@@ -251,7 +256,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
     finally{runningOperation.current=false;setRunning(false);}
   };
 
-  const strategy = useStrategyEditor({ scope: `${workspace}:${reload}`, text: draft?.text || "{}", view, navigate: (next) => {
+  const strategy = useStrategyEditor({ analysis, scope: `${workspace}:${reload}:${analysis}`, text: draft?.text || "{}", view, navigate: (next) => {
       if (view.page === "json" && next.page === "strategy") {
         const found = configurationStrategies(draft?.text || "{}").find(({ binding }) => binding.binding_id === next.id);
         if (found) { navigate({ page: "json", path: [...found.path, String(found.index)] }); return; }
@@ -272,11 +277,11 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const registeredTypes = (readPath(contract?.schema, ["properties", "analyses", "properties"]) as JSONObject) || {};
   const supportedTypes = availableTypes.filter(key => key in registeredTypes);
   const supportedAnalysis = supportedTypes.includes(analysis);
-  const testTypeOptions = supportedTypes.map(key => ({ value: key, label: t(`configuration.analysisNames.${key}`, { defaultValue: key }) }));
+  const testTypeOptions = supportedTypes.map(key => ({ value: key, label: t(`configuration.analysisNames.${key}`, { defaultValue: String((registeredTypes[key] as JSONObject)?.title || key) }) }));
   if (planDraft && !supportedAnalysis) testTypeOptions.unshift({ value: analysis, label: t(`configuration.analysisNames.${analysis}`, { defaultValue: analysis }) });
   const detail = view.page !== "overview";
   const panelTitle = view.page === "venues" ? t("venueEditor.title") : view.page === "json" ? t("configuration.json") : view.page === "outputs" ? t("configuration.outputs") : ["strategy", "strategies", "catalog", "overview"].includes(view.page)
-    ? (analysis === "backtest" ? strategy.title : t("configuration.inputs")) : (groupName ? groupLabel(groupName) : t("configuration.runSettings"));
+    ? (usesStrategyInputs ? strategy.title : t("configuration.inputs")) : (groupName ? groupLabel(groupName) : t("configuration.runSettings"));
   const openField = (field: Field): void => {
     if (parsed.value && readPath(parsed.value, field.path) === undefined) edit(field.path, field.value);
     navigate({ page: view.page === "json" ? "json" : "field", path: field.path });
@@ -366,7 +371,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
       {key:"results",label:t("jobs.results"),disabled:!workspace},
     ]} />
     <div className="tr-config-execution" hidden={tab !== "execution"}>
-      {planDraft ? <ExecutionTargetPicker initialize={planDraft.source === "load" || (planDraft.source === "form" && createdWorkspace.current === workspace)} disabled={!!planValue.error || loading || saving} value={executionChoice} onChange={changeExecution} onCapabilities={changeCapabilities} onRefresh={()=>setResolutionEpoch(value=>value+1)} resolving={resolving} error={resolutionError} /> : null}
+      {planDraft ? <ExecutionTargetPicker requiresProducts={requiresProducts} initialize={planDraft.source === "load" || (planDraft.source === "form" && createdWorkspace.current === workspace)} disabled={!!planValue.error || loading || saving} value={executionChoice} onChange={changeExecution} onCapabilities={changeCapabilities} onRefresh={()=>setResolutionEpoch(value=>value+1)} resolving={resolving} error={resolutionError} /> : null}
     </div>
     {tab === "execution" ? null : tab === "results" ? <WorkspaceJobHistory key={workspace} workspace={workspace}
       defaultManager={submission && submission.workspace === workspace ? submission.manager : executionChoice.manager_id}
@@ -374,10 +379,10 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
       onCleared={server => setSubmission(current => current && current.workspace === workspace && current.manager === server ? null : current)} /> :
      !draft ? !loading ? <Empty description={false} /> : null : !contract ? <p role="status">{t("configuration.loading")}</p> : <div className="tr-config-layout">
       <aside className="tr-config-sidebar" hidden={mobile && detail}>
-        {analysis === "backtest" ? <><div className="tr-config-nav-heading"><button type="button" onClick={() => navigate({ page: "strategies" })}>{t("configuration.strategies")}</button>
+        {usesStrategyInputs ? <><div className="tr-config-nav-heading"><button type="button" onClick={() => navigate({ page: "strategies" })}>{t("configuration.strategies")}</button>
           <Button type="text" size="small" icon={<PlusOutlined />} aria-label={t("configuration.addStrategy")} onClick={() => navigate({ page: "catalog" })} /></div>
         {strategy.navigation}</> : <button className="tr-config-input-nav" onClick={() => navigate({ page: "overview" })}>{t("configuration.inputs")}</button>}
-        <div className="tr-config-nav-heading tr-config-settings-heading"><button type="button" onClick={() => navigate({ page: "settings" })}>{t("configuration.runSettings")}</button></div>
+        {groups.length || outputChoices.length || (analysis === "backtest" && contract.venue_editor) ? <div className="tr-config-nav-heading tr-config-settings-heading"><button type="button" onClick={() => navigate({ page: "settings" })}>{t("configuration.runSettings")}</button></div> : null}
         <Input.Search aria-label={t("configuration.search")} placeholder={t("configuration.search")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} allowClear />
         <div className="tr-config-nav-list">
           {analysis === "backtest" && contract.venue_editor ? <button type="button" className={view.page === "venues" ? "is-selected" : ""}
@@ -397,7 +402,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
         {(view.page !== "outputs" || parsed.error) && (!mobile || detail) ? <div className="tr-config-panel-heading"><h2>{panelTitle}</h2></div> : null}
         {view.page === "json" ? <CodeView text={planDraft!.text} schema={documentSchema!} path={view.path?["run_spec","configuration",...view.path]:undefined} onChange={text=>setPlanDraft(current=>current?{...current,text,source:"json"}:current)} applyExternal={planDraft!.source !== "json"} /> :
           parsed.error ? <Alert type="error" showIcon message={t("configuration.invalidJSON")} action={<Button onClick={() => navigate({ page: "json" })}>{t("configuration.json")}</Button>} /> :
-          ["overview", "strategy", "strategies", "catalog"].includes(view.page) ? analysis === "backtest" ? strategy.content : <TestInputs schema={contract.input_schemas?.[analysis]} defaults={contract.input_defaults?.[analysis]} analysis={analysis} scopeKey={workspace} text={draft.text} onChange={change} /> :
+          ["overview", "strategy", "strategies", "catalog"].includes(view.page) ? usesStrategyInputs ? <>{strategy.content}{analysisOptions?.root_inputs ? <TestInputs rootLevel schema={contract.input_schemas?.[analysis]} analysis={analysis} scopeKey={workspace} text={draft.text} onChange={change} /> : null}</> : <TestInputs schema={contract.input_schemas?.[analysis]} defaults={contract.input_defaults?.[analysis]} analysis={analysis} scopeKey={workspace} text={draft.text} onChange={change} /> :
           view.page === "venues" && contract.venue_editor ? <VenueEditor
             analysis={(readPath(parsed.value, ["analyses", "backtest"]) as JSONObject) || {}}
             schema={fieldSchema(contract.schema, ["analyses", "backtest", "execution", "settings", "venues"])}

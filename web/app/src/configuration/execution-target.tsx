@@ -8,8 +8,8 @@ import { executionManagerIDs, type ExecutionTarget } from "./execution-target-mo
 import "./execution-target.css";
 import { sourceInstallationKey, sourceInstallationLabel } from "../product-selection.ts";
 
-export function ExecutionTargetPicker({ value, onChange, onCapabilities, onRefresh, resolving, error, disabled, initialize }: {
-  value:ExecutionChoice;onChange:(value:ExecutionChoice)=>void;onCapabilities:(types:string[])=>void;onRefresh:()=>void;resolving:boolean;error:string;disabled:boolean;initialize:boolean;
+export function ExecutionTargetPicker({ value, onChange, onCapabilities, onRefresh, resolving, error, disabled, initialize, requiresProducts = true }: {
+  value:ExecutionChoice;onChange:(value:ExecutionChoice)=>void;onCapabilities:(types:string[])=>void;onRefresh:()=>void;resolving:boolean;error:string;disabled:boolean;initialize:boolean;requiresProducts?:boolean;
 }):React.ReactElement {
   const {t}=useTranslation();
   const [managers,setManagers]=useState<string[]>([]),[targets,setTargets]=useState<ExecutionTarget[]>([]);
@@ -52,7 +52,7 @@ export function ExecutionTargetPicker({ value, onChange, onCapabilities, onRefre
     <label className="tr-execution-row"><span>{t("executionTopology.mode")}</span><Select disabled={disabled} value={value.mode} options={[{value:"auto",label:t("executionTopology.auto")},{value:"manual",label:t("executionTopology.manual")}]} onChange={mode=>update({mode,target:undefined})}/></label>
     <label className="tr-execution-row"><span>Manager</span><Select disabled={disabled} value={manager||undefined} options={managers.map(id=>({value:id,label:id}))} onChange={manager_id=>update({manager_id,target:undefined,bundles:[]})}/></label>
     {value.mode==="manual"?<label className="tr-execution-row"><span>{t("executionTopology.service")}</span><Select disabled={disabled} value={target?.route_id} loading={loading} options={targets.map(row=>({value:row.route_id,label:`${row.target.node_id} · ${row.target.service_id}`,disabled:!row.online}))} onChange={id=>update({target:targets.find(row=>row.route_id===id)?.target,bundles:[]})}/></label>:null}
-    <label className="tr-execution-row"><span>{t("bundleName")} <Tooltip title={t("productSelection.autoBundleHint")}><InfoCircleOutlined/></Tooltip></span><Select disabled={disabled} mode="multiple" maxTagCount="responsive" showSearch optionFilterProp="label" value={value.bundles.map(bundle=>JSON.stringify([bundle.bundle_id,bundle.owner]))} options={bundles.map(bundle=>({value:JSON.stringify([bundle.bundle_id,bundle.owner]),disabled:!bundle.owner,label:`${bundle.bundle_id} · ${bundle.owner||t("sources.unknown")} · ${t("productSelection.matchingNodes")}: ${[...bundle.nodes].join(", ")}`}))} onChange={keys=>update({bundles:keys.map(key=>{const [bundle_id,owner]=JSON.parse(key);return {bundle_id,owner};})})}/></label>
+    {requiresProducts ? <label className="tr-execution-row"><span>{t("bundleName")} <Tooltip title={t("productSelection.autoBundleHint")}><InfoCircleOutlined/></Tooltip></span><Select disabled={disabled} mode="multiple" maxTagCount="responsive" showSearch optionFilterProp="label" value={value.bundles.map(bundle=>JSON.stringify([bundle.bundle_id,bundle.owner]))} options={bundles.map(bundle=>({value:JSON.stringify([bundle.bundle_id,bundle.owner]),disabled:!bundle.owner,label:`${bundle.bundle_id} · ${bundle.owner||t("sources.unknown")} · ${t("productSelection.matchingNodes")}: ${[...bundle.nodes].join(", ")}`}))} onChange={keys=>update({bundles:keys.map(key=>{const [bundle_id,owner]=JSON.parse(key);return {bundle_id,owner};})})}/></label> : value.bundles.length ? <Button size="small" onClick={()=>update({bundles:[]})}>{t("executionTopology.clearBundles")}</Button> : null}
     {value.mode === "auto" ? <div className="tr-execution-resolved" aria-busy={resolving}>
       <dl>
         <div className="tr-execution-row">

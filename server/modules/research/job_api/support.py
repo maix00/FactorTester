@@ -117,6 +117,16 @@ def require_job_detail(job_id: str):
             500,
         )
     if detail is not None:
+        # Screening freezes source-owned fund rows and implementation bytes
+        # inside the JobSpec. They are not a public task-list projection.
+        # Manager may delegate an owner only after its existing scope checks;
+        # the historical broad gateway lookup must not expose these inputs.
+        if detail["job"].kind == "screening":
+            delegated_owner = job_owner_for_gateway()
+            if not delegated_owner or delegated_owner != detail["job"].owner:
+                return None, (jsonify({
+                    "success": False, "error": "research job not found",
+                }), 404)
         error = _port_error(detail["job"])
         if error:
             return None, error
