@@ -50,9 +50,11 @@ python3 scripts/test/verify_screening_real_receipts.py \
 
 运行来源为0f2577652源码导出，加本次六个生产文件修复；实际执行文件hash逐一与最终工作树比对一致。没有伪造Git HEAD：实际Job的backend_revision_unattested状态仍保留。
 
-范围测试命令及原始日志在本工作树.artifacts/screening-real-*.log。最终主回归另含Manager transport；空产品冷导入、真实端口选择、outbox幂等、只向本机传bearer、owner/public详情隔离均有回归。
+最终主回归71项、相邻模块41项通过，共112项；命令及原始日志在本工作树.artifacts/screening-real-*.log。主回归含Manager transport；空产品冷导入、真实端口选择、outbox幂等、只向本机传bearer、owner/public详情隔离均有回归。源码已提交为3063b77d6，六个实际执行生产文件与该提交逐字节一致。
 
 完整提交钩子选择了全量测试，但在“缺少vendored NautilusTrader子模块”处失败，尚未运行全量套件。遵守本轮不下载/不重建重型依赖预算，仅以已实际完成的聚焦测试和真实队列证据创建本地提交，未声称完整钩子通过。合并验收仍需完整依赖环境。
+
+安全检查点清理了本轮三个容器、专用网络、临时身份/secret和源码/纯依赖导出；六个原有容器未变。冷备份做无损gzip并校验解压后的原SHA，重复结果按相同hash共享字节，保留逻辑证据路径。文件占用实测减少408.11MiB，证据包约493.12MiB；Docker空间不估算。活动#454工作树、固定依赖缓存、原始基金数据、其他会话文件均保留。本机原基金工作台仍为HTTP200。
 
 ## 和#443的合并边界及停止点
 
