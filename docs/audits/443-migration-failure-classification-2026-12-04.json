@@ -1484,8 +1484,22 @@
     "pytest-final.log": "7943a0edaebaa5a65b685feeffda7dae3ea7cf3e04baf3ca493429e416ef3781"
   },
   "invalid_attempt": "wrong-runtime-pytest.log preserved separately; base Python collection is not treated as project regression evidence",
-  "limits": "All original 141 IDs pass at db964a9cd in a normal complete gate; post-full defensive changes have focused normal commit gates. Final task push/full gate pending. No permission relaxation, effective test deletion, new skips, native rebuild, production action, #454 edits or hook bypass. This is not complete product migration or production/T/TL/rc10 acceptance.",
+  "limits": "All original141 IDs and the added defensive regressions pass in normal full pre-push at7a1e9f58a. No permission relaxation, valid test deletion, new skips, native rebuild or hook bypass. Both own-fork native pins and the443 task branch are remotely published. Shared integration, combined454 validation and production deployment are separate and not yet claimed.",
   "latest_full_suite": {
+    "sha": "7a1e9f58a",
+    "passed": 6509,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 11,
+    "seconds": 695.87,
+    "original_failure_ids_still_failing": 0,
+    "new_failure_ids": [],
+    "log_sha256": "7f04cb51fecfe284388b31233036730932f4997aa81d922d2b4c3596c51f0d1b",
+    "raw_receipts": ".artifacts/acceptance/443-couch-react-slice-20261204",
+    "gate": "normal pre-push Python full + JavaScript gate passed; task branch push succeeded"
+  },
+  "latest_full_suite_pending_modules": {},
+  "previous_full_suite": {
     "sha": "db964a9cd",
     "source_tree": "1a416ba7caa3cc75cf76dfa62ca9069deddb154b",
     "passed": 6506,
@@ -1498,19 +1512,6 @@
     "log_sha256": "29c713e8a4160d5206eecee6889d9cfc5dd04e778451569bd49dd81477524325",
     "raw_receipts": ".artifacts/acceptance/443-couch-react-slice-20261204",
     "gate": "normal pre-commit Python full + JavaScript gate passed"
-  },
-  "latest_full_suite_pending_modules": {},
-  "previous_full_suite": {
-    "sha": "12ec78c5b",
-    "passed": 6473,
-    "failed": 28,
-    "errors": 0,
-    "skipped": 11,
-    "seconds": 676.17,
-    "original_failure_ids_still_failing": 28,
-    "new_failure_ids": [],
-    "log_sha256": "08bdd1b0ed726a40a9f291fd797465538f9c4743e7890b9a9adec9ec413e146b",
-    "raw_receipts": ".artifacts/acceptance/443-transfer-report-slice-20261204"
   },
   "post_full_suite_current_migration_fixed_original_ids": [],
   "remaining_original_after_focused_migrations_by_set_difference": 0,
@@ -1550,6 +1551,20 @@
       "new_failure_ids": [],
       "log_sha256": "08bdd1b0ed726a40a9f291fd797465538f9c4743e7890b9a9adec9ec413e146b",
       "raw_receipts": ".artifacts/acceptance/443-transfer-report-slice-20261204"
+    },
+    {
+      "sha": "db964a9cd",
+      "source_tree": "1a416ba7caa3cc75cf76dfa62ca9069deddb154b",
+      "passed": 6506,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 11,
+      "seconds": 875.7,
+      "original_failure_ids_still_failing": 0,
+      "new_failure_ids": [],
+      "log_sha256": "29c713e8a4160d5206eecee6889d9cfc5dd04e778451569bd49dd81477524325",
+      "raw_receipts": ".artifacts/acceptance/443-couch-react-slice-20261204",
+      "gate": "normal pre-commit Python full + JavaScript gate passed"
     }
   ],
   "post_full_suite_new_regression_corrections": {},
@@ -1649,6 +1664,6 @@
       "after": "5 Node cases passed; 5 frontend Python cases passed",
       "normal_commit_gate": "13 passed"
     },
-    "final_push_gate": "pending; do not attribute full green to untested post-full tree"
+    "final_push_gate": "6509 passed, 11 skipped, zero failures/errors; normal JavaScript gate and task push passed"
   }
 }

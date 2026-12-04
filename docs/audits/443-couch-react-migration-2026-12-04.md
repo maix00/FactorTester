@@ -14,9 +14,11 @@ bypassed. All 78 original Manager HTTP test functions remain (88 parametrized
 cases). The two retired frontend wrapper IDs remain and exercise actual React
 replacements, rather than deleted IIFE files or unrelated smoke tests.
 
-Subsequent defensive fixes have focused normal gates (118 and 13 cases); the
-final outgoing tree still requires the normal pre-push full gate. Do not treat
-the db964a9cd result as a full result for later source trees.
+The final normal pre-push gate at **7a1e9f58a**, including both subsequent defensive
+fixes, passed **6509 cases / 11 existing skips / zero failures/errors**, in695.87s;
+JavaScript passed and `origin/fix/issue-443-nautilus-bridge` was published normally.
+This is the repository's local full gate, not a GitHub Actions run (no workflow is
+configured). It is not yet a combined #454 or production acceptance.
 
 ## Functionality migrated
 
@@ -101,8 +103,10 @@ GitHub forks: Alpha `1e88eda062556fbb415c253bf5ecc0d863088569` and Nautilus
 `850675772f632ceeb7f81dd7a42f645bff72e270`. FETCH_HEAD independently matches each
 pin. Remote task branch tips do not currently name these commits, but that alone
 was not proof that the objects were missing. No dependency branch was pushed,
-rewritten or moved. This checks current exact-pin retrieval, not a future permanent
-retention guarantee for unnamed refs.
+rewritten or moved by that verification. Under the later explicit dependency
+publication authorization, Alpha was fast-forwarded from78008d8 to1e88eda on
+`codex/issue-443-factor-api`; Nautilus8506757 is now anchored by the new own-fork
+`codex/issue-443-trading-rules-latest` branch. No upstream or stable ref changed.
 
 ## Still open
 
@@ -133,3 +137,14 @@ compiled desktop/mobile bundles. No database schema or production state changed.
 Typed outbox records are preserved; old clients must not replay the new operation
 kind through a retired write route. Hashes, exact test IDs and raw log references
 are in the companion JSON and the retained original failure classification.
+
+## Authorized integration/deployment preparation
+
+#454 is Done-by and clean at325ab3f6c. A read-only virtual merge found14 conflicts,
+including its changes to an execution-node module retired by#443. Resolution drafts
+are outside the worktree; no combined result is claimed yet. Authorized public
+host preflight found application image a69d6bbaa7bfc4893da8199578ce0772b06da23d,
+PostgreSQL and CouchDB running, root free9542860800B and data free22709305344B.
+Root space is below the existing10GiB release admission. The apparent `current`
+symlink field was not verified and is not a rollback target. No production source,
+container, permission, network, volume or cache was modified by these checks.

@@ -12,18 +12,17 @@
     "cbc047060"
   ],
   "full": {
-    "sha": "db964a9cd",
-    "source_tree": "1a416ba7caa3cc75cf76dfa62ca9069deddb154b",
-    "passed": 6506,
+    "sha": "7a1e9f58a",
+    "passed": 6509,
     "failed": 0,
     "errors": 0,
     "skipped": 11,
-    "seconds": 875.7,
+    "seconds": 695.87,
     "original_failure_ids_still_failing": 0,
     "new_failure_ids": [],
-    "log_sha256": "29c713e8a4160d5206eecee6889d9cfc5dd04e778451569bd49dd81477524325",
+    "log_sha256": "7f04cb51fecfe284388b31233036730932f4997aa81d922d2b4c3596c51f0d1b",
     "raw_receipts": ".artifacts/acceptance/443-couch-react-slice-20261204",
-    "gate": "normal pre-commit Python full + JavaScript gate passed"
+    "gate": "normal pre-push Python full + JavaScript gate passed; task branch push succeeded"
   },
   "fixed_original_ids": [
     "tests/scripts/test_workspace_assistance_behavior.py::test_workspace_behavior[test_page_assistance_workspace.js]",
@@ -67,7 +66,7 @@
       "after": "5 Node cases passed; 5 frontend Python cases passed",
       "normal_commit_gate": "13 passed"
     },
-    "final_push_gate": "pending; do not attribute full green to untested post-full tree"
+    "final_push_gate": "6509 passed, 11 skipped, zero failures/errors; normal JavaScript gate and task push passed"
   },
   "raw_logs": {
     "couch-frozen-before.log": {
@@ -249,6 +248,22 @@
     "assisted-restore-commit.log": {
       "bytes": 636,
       "sha256": "4af515cd988d5c7127c9c8cdb5721821580c00fa041a59aee8257bcc98cd00c2"
+    },
+    "final-task-push.log": {
+      "bytes": 26187,
+      "sha256": "7f04cb51fecfe284388b31233036730932f4997aa81d922d2b4c3596c51f0d1b"
+    },
+    "alpha-pin-push.log": {
+      "bytes": 138,
+      "sha256": "06b772531a4b7526ef8803f78efe15ce09e26bf0fc75d56ca2465124f4edac84"
+    },
+    "nautilus-pin-push.log": {
+      "bytes": 388,
+      "sha256": "e34c7f088945b30caa74d4b0723d7fb80fe181472cc2d4a237a197adf31920c1"
+    },
+    "public-release-preflight.json": {
+      "bytes": 1409,
+      "sha256": "5c6c268ac3378844221f596080cada2a0bf1ac8e51fa21036707437763469c3a"
     }
   },
   "cleanup": {
@@ -294,8 +309,12 @@
     ],
     "bytes": 12080294
   },
-  "push": "pending normal task-branch push",
-  "production": "unchanged; no deployment, shared merge, node registration or trade",
+  "push": {
+    "branch": "origin/fix/issue-443-nautilus-bridge",
+    "sha": "7a1e9f58a",
+    "status": "normal pre-push gate and push passed"
+  },
+  "production": "Read-only authorized preflight only; no deployment/shared merge/node registration or trade yet.",
   "known_remaining_features": [
     "Generic publication publish CLI still has a retired legacy write call; current registered-branch upload now uses authorized Research CouchDB.",
     "Current Couch authoring admission is 8 MiB; older 64 MiB authoring requires the existing chunk/object transport, not truncation or a legacy writer.",
@@ -319,5 +338,43 @@
       "remote_branch_modified": false,
       "scope": "read-only remote Git object fetch; branch heads alone were insufficient evidence"
     }
-  ]
+  ],
+  "previous_full": {
+    "sha": "db964a9cd",
+    "source_tree": "1a416ba7caa3cc75cf76dfa62ca9069deddb154b",
+    "passed": 6506,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 11,
+    "seconds": 875.7,
+    "original_failure_ids_still_failing": 0,
+    "new_failure_ids": [],
+    "log_sha256": "29c713e8a4160d5206eecee6889d9cfc5dd04e778451569bd49dd81477524325",
+    "raw_receipts": ".artifacts/acceptance/443-couch-react-slice-20261204",
+    "gate": "normal pre-commit Python full + JavaScript gate passed"
+  },
+  "dependency_published_refs": [
+    {
+      "repository": "maix00/py-alpha-lib",
+      "ref": "refs/heads/codex/issue-443-factor-api",
+      "sha": "1e88eda062556fbb415c253bf5ecc0d863088569",
+      "method": "fast-forward from78008d8"
+    },
+    {
+      "repository": "maix00/nautilus_trader",
+      "ref": "refs/heads/codex/issue-443-trading-rules-latest",
+      "sha": "850675772f632ceeb7f81dd7a42f645bff72e270",
+      "method": "new own-fork task branch"
+    }
+  ],
+  "publication_preflight": {
+    "public_application_image_revision": "a69d6bbaa7bfc4893da8199578ce0772b06da23d",
+    "root_free_bytes": 9542860800,
+    "data_free_bytes": 22709305344,
+    "memory_available_bytes": 4707250176,
+    "root_admission_passed": false,
+    "services_observed": "application/PostgreSQL/CouchDB running; application/PostgreSQL healthchecks healthy; not business read/write proof",
+    "release_symlink_verified": false,
+    "source": "public-release-preflight.json"
+  }
 }
