@@ -96,7 +96,12 @@ def test_initial_publication_registers_only_report_and_reuses_it_for_branches(tm
     assert publish(service)['idempotent'] is True
     other = publish(service, branch='review')
     assert first['publication_id'] != other['publication_id'] and manager.ensure_calls == 1
-    assert {doc['kind'] for doc in store.docs.values()} == {'research_report', 'research_report_registration'}
+    assert {doc['kind'] for doc in store.docs.values()} == {
+        'research_report', 'research_report_registration',
+        'research_report_version', 'research_report_bytes'}
+    assert store.head_writes == 2  # One mutable HEAD per branch, not per retry/chunk.
+    assert sum(doc['kind'] == 'research_report_version' for doc in store.docs.values()) == 2
+    assert sum(doc['kind'] == 'research_report_registration' for doc in store.docs.values()) == 1
     receipt = next(doc for doc in store.docs.values() if doc['kind'] == 'research_report_registration')
     assert receipt['state'] == 'registered' and 'projection' not in receipt
     assert service.read(session=SESSION, research_id=RESEARCH, report_id=REPORT,
