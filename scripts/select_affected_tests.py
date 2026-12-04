@@ -2133,5 +2133,18 @@ EXACT_PATH_TESTS["server/manager/data_plane/lifecycle.py"] = (
     "tests/server/test_research_transfer_keycloak.py",
 )
 
+
+# Integration boundaries discovered by the combined #443/#454 full gate.
+for _path, _checks in {
+    "tools/testers/settings/json_schema.py": ("tests/server/test_screening_authoring_contract.py",),
+    "web/app/src/pages/test-configuration.tsx": ("tests/scripts/test_screening_workbench_browser.py",),
+    "server/jobs/dispatch/executor_app.py": ("tests/server/test_nautilus_job_executor.py",),
+    "server/manager/http/job_proxy_routes.py": ("tests/scripts/test_worktree_manager_client_app.py", "tests/server/test_screening_manager_target.py"),
+}.items():
+    EXACT_PATH_TESTS[_path] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get(_path, ()), *_checks)))
+EXACT_PATH_TESTS["scripts/test/verify_screening_legacy_client.js"] = (
+    "tests/scripts/test_legacy_frontend_retirement.py", "tests/scripts/test_screening_workbench_browser.py",
+)
+
 if __name__ == "__main__":
     raise SystemExit(main())

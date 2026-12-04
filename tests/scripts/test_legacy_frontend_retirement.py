@@ -31,3 +31,8 @@ def test_replacement_react_and_artifact_contracts_remain() -> None:
 def test_legacy_template_presentation_package_is_retired() -> None:
     assert not list((ROOT / "server" / "modules" / "templates").glob("*.py"))
     assert (ROOT / "web" / "app" / "src" / "configuration" / "templates.tsx").is_file()
+
+
+def test_retired_screening_client_helper_has_current_whole_page_replacement():
+    assert not (ROOT / "scripts/test/verify_screening_legacy_client.js").exists()
+    assert (ROOT / "tests/scripts/test_screening_workbench_browser.py").is_file()

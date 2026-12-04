@@ -6,10 +6,10 @@ from scripts import select_affected_tests as selector
 
 def test_configuration_editor_selects_schema_and_real_frontend_checks():
     assert selector.select({"tools/testers/settings/json_schema.py"}) == (
-        "SCOPED", ["tests/server/test_configuration_editor_schema.py"],
+        "SCOPED", ["tests/server/test_configuration_editor_schema.py", "tests/server/test_screening_authoring_contract.py"],
     )
     assert selector.select({"web/app/src/pages/test-configuration.tsx"}) == (
-        "SCOPED", ["tests/release/test_configuration_editor_frontend.py"],
+        "SCOPED", ["tests/release/test_configuration_editor_frontend.py", "tests/scripts/test_screening_workbench_browser.py"],
     )
     assert selector.select({"static/vendor/web-app/configuration-code.js"}) == (
         "SCOPED", [
@@ -516,6 +516,8 @@ def test_nautilus_run_spec_and_bundle_source_select_focused_tests():
         "tests/server/test_nautilus_preview_routes.py",
         "tests/server/test_alpha_formula_preview.py",
         "tests/server/test_manager_local_report_identity.py",
+        "tests/scripts/test_worktree_manager_client_app.py",
+        "tests/server/test_screening_manager_target.py",
     }
     assert all((selector.ROOT / path).is_file() for path in targets)
 
@@ -1411,3 +1413,13 @@ def test_screening_adapter_has_focused_existing_job_and_configuration_tests():
     assert 'tests/server/test_job_dispatch_planning.py' in targets
     assert 'tests/server/test_research_configuration_factor_identity.py' in targets
     assert 'tests/server' not in targets
+
+
+def test_screening_integration_keeps_actual_dispatch_identity_and_ui_coverage():
+    for path, required in {
+        "server/jobs/dispatch/executor_app.py": {"tests/server/test_nautilus_job_executor.py", "tests/server/test_screening_strategy.py"},
+        "server/manager/http/job_proxy_routes.py": {"tests/scripts/test_worktree_manager_client_app.py", "tests/server/test_screening_manager_target.py"},
+        "scripts/test/verify_screening_legacy_client.js": {"tests/scripts/test_legacy_frontend_retirement.py", "tests/scripts/test_screening_workbench_browser.py"},
+    }.items():
+        mode, targets = selector.select({path})
+        assert mode == "SCOPED" and required <= set(targets)
