@@ -1311,3 +1311,13 @@ def test_current_principal_picker_keeps_real_explicit_sharing_contract():
             "tests/server/test_research_catalog_keycloak_session.py",
         ],
     )
+
+
+def test_react_sharing_retirement_keeps_private_creation_and_claim_contracts():
+    assert selector.select({"tests/scripts/test_research_sharing_browser.py"}) == (
+        "SCOPED", [
+            "tests/scripts/test_research_sharing_browser.py",
+            "tests/server/test_current_research_identity_fixture.py",
+            "tests/server/test_research_keycloak_share_links.py",
+        ],
+    )

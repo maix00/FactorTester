@@ -1982,5 +1982,12 @@ EXACT_PATH_TESTS["tests/server/test_research_catalog_keycloak_session.py"] = (
     "tests/server/test_keycloak_research_authorization.py",
 )
 
+# Private creation and explicit claim confirmation require backend scope coverage.
+EXACT_PATH_TESTS["tests/scripts/test_research_sharing_browser.py"] = (
+    "tests/scripts/test_research_sharing_browser.py",
+    "tests/server/test_current_research_identity_fixture.py",
+    "tests/server/test_research_keycloak_share_links.py",
+)
+
 if __name__ == "__main__":
     raise SystemExit(main())
