@@ -31,7 +31,10 @@ import pandas as pd
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment
 
-from sources.LocalCNFutures.CNFutures import CNFutures
+from typing import TYPE_CHECKING
+from tests.calc.products import load_local_product
+if TYPE_CHECKING:
+    from sources.LocalCNFutures.CNFutures import CNFutures
 from tools.data.types import DataColumn, DataTime
 from tools.factors.authoring import ColumnRef
 from tools.factors.FactorFamily import FactorFamily
@@ -462,7 +465,7 @@ def build_workbook(
 ) -> Path:
     start = pd.Timestamp(start_date)
     end = start + pd.Timedelta(days=days)
-    product_objs = [CNFutures(_product_name(product)) for product in products]
+    product_objs = [load_local_product(_product_name(product)) for product in products]
 
     backend_ic, product_data, backend_stats = _build_backend_tables(product_objs, start, end, rf_minutes)
     if backend_ic.empty:
@@ -518,7 +521,7 @@ def main(argv: list[str] | None = None) -> None:
 def test_test3c_workbook_smoke(tmp_path, monkeypatch, synthetic_main_workbook):
     module = sys.modules[__name__]
     monkeypatch.setattr(module, "OUT_DIR", tmp_path / "ic-workbook")
-    monkeypatch.setattr(module, "CNFutures", synthetic_main_workbook.make_product)
+    monkeypatch.setattr(module, "load_local_product", synthetic_main_workbook.make_product)
     monkeypatch.setattr(module, "_product_name", lambda code: f"{code}.DCE")
     monkeypatch.setattr(module, "DEFAULT_START_DATE", "2025-01-06")
     out_path = OUT_DIR / '_smoke_ic_excel_check.xlsx'

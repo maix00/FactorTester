@@ -33,7 +33,10 @@ from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment
 from openpyxl.utils.datetime import from_excel
 
-from sources.LocalCNFutures.CNFutures import CNFutures
+from typing import TYPE_CHECKING
+from tests.calc.products import load_local_product
+if TYPE_CHECKING:
+    from sources.LocalCNFutures.CNFutures import CNFutures
 from tools.data.types import DataFreq
 from tests.calc.window_audit import window_audit_series
 from tools.factors.adapters.alpha.rolling.windows import _resolve_windows
@@ -431,7 +434,7 @@ def process_product(prod_code: str) -> Path:
     trading_days, times, opens, adjs = data
     nrows = len(times)
 
-    product = CNFutures(_product_name(prod_code))
+    product = load_local_product(_product_name(prod_code))
     shift_bars = _shift_bars(product)
 
     TEST_4A_DIR.mkdir(parents=True, exist_ok=True)
@@ -629,7 +632,7 @@ def test_shift_workbook_for_a_product(tmp_path, monkeypatch, synthetic_main_work
     module = sys.modules[__name__]
     monkeypatch.setattr(module, "TEST_2A_DIR", synthetic_main_workbook.path.parent)
     monkeypatch.setattr(module, "TEST_4A_DIR", tmp_path / "shift")
-    monkeypatch.setattr(module, "CNFutures", lambda name: synthetic_main_workbook.product)
+    monkeypatch.setattr(module, "load_local_product", lambda name: synthetic_main_workbook.product)
     monkeypatch.setattr(module, "_product_name", lambda code: "A.DCE")
     out_path = process_product('A')
     wb = load_workbook(out_path, read_only=False, data_only=False)

@@ -33,3 +33,14 @@ def test_window_workbook_does_not_swallow_native_compute_failure(monkeypatch, sy
             target._write_backend_sheet(wb.active, synthetic_main_workbook.product, list(synthetic_main_workbook.times))
     finally:
         wb.close()
+
+
+def test_manual_audit_imports_do_not_require_a_local_price_installation(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    code = "import tests.calc.test_3b_ic_returns, tests.calc.test_3c_ic_excel, tests.calc.test_4a_shift, tests.calc.test_4b_rolling_mean"
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                            env=dict(os.environ, GTHT_SOURCE_DATA_DIR_LOCALCNFUTURES=str(tmp_path / "no-source")))
+    assert result.returncode == 0, result.stderr

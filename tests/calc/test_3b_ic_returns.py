@@ -34,7 +34,10 @@ from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, numbers
 from openpyxl.utils.datetime import from_excel
 
-from sources.LocalCNFutures.CNFutures import CNFutures
+from typing import TYPE_CHECKING
+from tests.calc.products import load_local_product
+if TYPE_CHECKING:
+    from sources.LocalCNFutures.CNFutures import CNFutures
 from tools.data.types import DataColumn, DataTime
 from tools.factors.FactorFamily import FactorFamily
 from tools.factors.authoring import ColumnRef
@@ -354,7 +357,7 @@ def _style_workbook(path: Path) -> None:
 
 def process_product(product_id: str, rf_minutes: int | None = None) -> Path:
     product_name = _product_name(product_id)
-    product = CNFutures(product_name)
+    product = load_local_product(product_name)
 
     test3a_path = TEST_3A_DIR / f'{product.code}.xlsx'
 
@@ -443,7 +446,7 @@ def test_backend_ic_re_workbook_for_a_product(tmp_path, monkeypatch, synthetic_m
     module = sys.modules[__name__]
     monkeypatch.setattr(module, "TEST_3A_DIR", tmp_path / "no-prior-workbooks")
     monkeypatch.setattr(module, "TEST_3B_DIR", tmp_path / "ic-returns")
-    monkeypatch.setattr(module, "CNFutures", synthetic_main_workbook.make_product)
+    monkeypatch.setattr(module, "load_local_product", synthetic_main_workbook.make_product)
     monkeypatch.setattr(module, "_product_name", lambda code: f"{code}.DCE")
     out_path = process_product('A', rf_minutes=DEFAULT_RF_MINUTES)
     expected_rf = _read_test3a_rf(TEST_3A_DIR / 'A.xlsx') or DEFAULT_RF_MINUTES
