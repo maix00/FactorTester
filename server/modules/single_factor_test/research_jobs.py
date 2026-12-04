@@ -1450,16 +1450,14 @@ def submit_research_run():
         presentation_sample_identity = derive_sample_identity(run_spec)
     except ValueError:
         presentation_sample_identity = None
-    presentation = run_spec_presentation(
-        run_spec,
-        run_spec_hash=str(run["run_spec_hash"]),
-        run_id=str(run["run_id"]),
-        sample_identity=presentation_sample_identity,
+    from server.services.research_report_presentations import submission_run_projection
+    submitted_run, presentation = submission_run_projection(
+        run, sample_identity=presentation_sample_identity,
     )
     return jsonify({
         "success": True,
         "run_id": run["run_id"],
-        "run": {**run, "report_presentation": presentation},
+        "run": submitted_run,
         "jobs": jobs,
         "report_projection": {
             "schema_version": 1,

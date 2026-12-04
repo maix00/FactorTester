@@ -21,6 +21,7 @@ def run_spec_presentation(
     run_spec_hash: str,
     run_id: str = "",
     sample_identity: dict[str, Any] | None = None,
+    include_parameters: bool = True,
 ) -> dict[str, Any]:
     """Project a readable chip plus the complete immutable RunSpec detail."""
     analyses = [
@@ -42,7 +43,7 @@ def run_spec_presentation(
     ]
     alias = " · ".join(item for item in parts if item)
     target_ref = f"run:{run_id}" if run_id else f"runspec:{run_spec_hash}"
-    return {
+    value = {
         "schema_version": 1,
         "object_kind": "run_spec",
         "target_ref": target_ref,
@@ -61,16 +62,42 @@ def run_spec_presentation(
         "sample_start": start,
         "sample_end": end,
         "factor_families": factors,
-        "complete_parameters": run_spec,
-        "complete_parameters_json": orjson.dumps(
-            run_spec,
-            option=orjson.OPT_INDENT_2,
-        ).decode(),
         "strict_process_batch_candidate_key": strict_process_batch_candidate_key(
             run_spec,
             sample_identity=sample_identity,
         ),
     }
+    if include_parameters:
+        value["complete_parameters"] = run_spec
+        value["complete_parameters_json"] = orjson.dumps(
+            run_spec, option=orjson.OPT_INDENT_2,
+        ).decode()
+    else:
+        value.update(parameters_included=False, parameters_ref={
+            "run_spec_hash": run_spec_hash,
+            "href": f"/api/run-specs/{run_spec_hash}",
+        })
+    return value
+
+
+def submission_run_projection(run, *, sample_identity=None):
+    """Bound opaque screening inputs at the HTTP submission boundary only.
+
+    The authoritative RunSpec and its owner-scoped detail/retry stay intact.
+    Existing factor clients retain their established inline submission shape.
+    No alternate editable configuration or input authority is introduced.
+    """
+    spec = run["run_spec"]
+    inline = spec.get("analyses") != ["screening"]
+    presentation = run_spec_presentation(
+        spec, run_spec_hash=str(run["run_spec_hash"]), run_id=str(run["run_id"]),
+        sample_identity=sample_identity, include_parameters=inline,
+    )
+    value = dict(run) if inline else {k: v for k, v in run.items() if k != "run_spec"}
+    if not inline:
+        value.update(run_spec_projection="reference", run_spec_ref=presentation["parameters_ref"])
+    value["report_presentation"] = presentation
+    return value, presentation
 
 
 def trial_plan_presentation(plan: dict[str, Any]) -> dict[str, Any]:
