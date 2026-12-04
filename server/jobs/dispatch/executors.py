@@ -108,11 +108,14 @@ class ProcessRunnerExecutor:
 class JobExecutorRouter:
     """Route each Job kind to its executor; backtest remains explicit."""
 
-    def __init__(self, *, backtest: JobExecutor, process: ProcessRunnerExecutor) -> None:
+    def __init__(self, *, backtest: JobExecutor, process: ProcessRunnerExecutor, routes: Mapping[str, JobExecutor] | None = None) -> None:
         self.backtest = backtest
         self.process = process
+        self.routes = dict(routes or {})
 
     def execute(self, record: JobRecord, message: DispatchMessage, context: ExecutionContext) -> ExecutionOutcome:
+        if record.kind in self.routes:
+            return self.routes[record.kind].execute(record, message, context)
         if record.kind == "backtest":
             return self.backtest.execute(record, message, context)
         return self.process.execute(record, message, context)

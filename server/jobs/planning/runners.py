@@ -16,6 +16,10 @@ def plan_job(payload: dict[str, Any], sink: Any, cancel_event: Any) -> None:
     runner_path = str(payload.get("runner_path") or "").strip()
     if not runner_path:
         raise ValueError("runner_path is required")
+    if payload.get("kind") == "screening":
+        from server.services.screening_strategy_runs import build_execution_plan
+        sink.emit_plan({"success": True, "plan": build_execution_plan(spec), "notices": [], "requires_confirmation": False})
+        return
     from server.modules.shared.factor_param_resolver import (
         register_factor_param_resolver_for_user,
     )

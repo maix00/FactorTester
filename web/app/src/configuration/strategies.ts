@@ -1,13 +1,15 @@
 import type { JSONObject } from "./draft.ts";
 import { parseDraft, readPath, writePath } from "./draft.ts";
 
-export interface StrategyField { key: string; label: string; type: string; required?: boolean; default?: unknown; minimum?: number; maximum?: number; maximum_from?: string; values?: string[] }
+export interface StrategyField { key: string; label: string; type: string; section?: string; required?: boolean; default?: unknown; minimum?: number; maximum?: number; maximum_from?: string; values?: string[] }
 export interface StrategyChoice {
   strategy_ref: string; name: string; library_scope?: string; template_ref?: string; revision_ref?: string;
   current_revision_ref?: string; current_revision?: { revision_ref: string; source_sha256?: string; requirements?: JSONObject };
+  binding_path?: string[]; execution?: string;
   configuration_schema?: { fields: StrategyField[] };
 }
 export const TEMPLATE_PATH = ["analyses", "backtest", "factor_strategy_bindings"];
+export const SCREENING_PATH = ["analyses", "screening", "strategy_bindings"];
 export const LIBRARY_PATH = ["analyses", "backtest", "strategy_bindings"];
 
 export function strategyDefaults(choice: StrategyChoice): JSONObject {
@@ -34,10 +36,10 @@ export function appendStrategy(text: string, choice: StrategyChoice, values: JSO
   const parsed = parseDraft(text);
   if (!parsed.value) throw new Error("Invalid JSON");
   const isTemplate = !!choice.template_ref;
-  const path = isTemplate ? TEMPLATE_PATH : LIBRARY_PATH;
+  const path = choice.binding_path ?? (isTemplate ? TEMPLATE_PATH : LIBRARY_PATH);
   const current = readPath(parsed.value, path) ?? [];
   if (!Array.isArray(current)) throw new Error("Invalid strategy bindings");
-  const other = readPath(parsed.value, isTemplate ? LIBRARY_PATH : TEMPLATE_PATH) ?? [];
+  const other = configurationStrategies(text).filter(row => JSON.stringify(row.path) !== JSON.stringify(path)).map(row => row.binding);
   if (!Array.isArray(other)) throw new Error("Invalid strategy bindings");
   if ([...current, ...other].some((item) => item.strategy_id === id || item.target_strategy_id === id)) throw new Error("Duplicate strategy ID");
   const revision = choice.current_revision;
@@ -55,14 +57,14 @@ export function appendStrategy(text: string, choice: StrategyChoice, values: JSO
   let next = writePath(text, path, [...current, binding]);
   if (factors.length) next = attachFrozenFactors(next, factors);
   // Run preparation compiles templates through the canonical strategy binding path.
-  if (isTemplate && readPath(parsed.value, LIBRARY_PATH) === undefined) next = writePath(next, LIBRARY_PATH, []);
+  if (isTemplate && choice.execution !== "screening_only" && readPath(parsed.value, LIBRARY_PATH) === undefined) next = writePath(next, LIBRARY_PATH, []);
   return next;
 }
 
 export interface StrategyBinding { binding: JSONObject; path: string[]; index: number }
 export function configurationStrategies(text: string): StrategyBinding[] {
   const parsed = parseDraft(text).value;
-  return [TEMPLATE_PATH, LIBRARY_PATH].flatMap((path) => {
+  return [TEMPLATE_PATH, LIBRARY_PATH, SCREENING_PATH].flatMap((path) => {
     const values = readPath(parsed, path);
     return Array.isArray(values) ? values.flatMap((binding, index) => binding && typeof binding === "object" ? [{ binding, path, index }] : []) : [];
   });
@@ -86,6 +88,7 @@ export function attachFrozenFactors(text: string, factors: JSONObject[]): string
 
 export function templateInputs(choice: StrategyChoice, values: JSONObject): JSONObject {
   const fields = choice.configuration_schema?.fields ?? [];
+  if (choice.execution === "screening_only") return { parameters: Object.fromEntries(fields.map(field => [field.key, values[field.key]])) };
   return {
     factor_bindings: Object.fromEntries(fields.filter((field) => field.type === "factor_ref").map((field) => [field.key, values[field.key]])),
     product_group_ref: values.product_group_ref,

@@ -14,10 +14,13 @@ from server.modules.single_factor_test.process_runners import (
 )
 from server.services.nautilus_bridge.job_executor import NautilusJobExecutor
 
+from server.services.screening_strategy_runner import ScreeningJobExecutor
+
 from .executors import JobExecutorRouter, ProcessRunnerExecutor
 
 executor = JobExecutorRouter(
     backtest=NautilusJobExecutor(),
+    routes={"screening": ScreeningJobExecutor()},
     process=ProcessRunnerExecutor({
         "ic": run_ic,
         "factor_evaluation": run_factor_evaluation,

@@ -76,3 +76,11 @@ def test_executor_app_router_is_resolvable(monkeypatch):
         "server.jobs.dispatch.executor_app:executor",
     )
     assert isinstance(resolve_executor(), JobExecutorRouter)
+
+
+def test_router_accepts_explicit_nontrading_execution_adapter():
+    class Screening:
+        def execute(self,record,message,context):
+            return ExecutionOutcome({'kind':'screening','orders':[]})
+    router=JobExecutorRouter(backtest=Screening(),process=ProcessRunnerExecutor({}),routes={'screening':Screening()})
+    assert router.execute(_job('screening'),_message(),_Context()).result_summary=={'kind':'screening','orders':[]}

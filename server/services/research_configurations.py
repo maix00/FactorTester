@@ -109,6 +109,13 @@ def validate_payload(payload: Any) -> dict[str, Any]:
     from server.services.configuration_strategies import validate as validate_strategies
 
     validate_strategies(payload)
+    screening = analyses.get("screening", {})
+    if "strategy_bindings" in screening:
+        from server.services.screening_strategy_templates import normalize_binding
+        if not isinstance(screening["strategy_bindings"], list):
+            raise ValueError("screening strategy_bindings must be an array")
+        for binding in screening["strategy_bindings"]:
+            normalize_binding(binding)
     return deepcopy(payload)
 
 

@@ -502,3 +502,18 @@ def test_manager_token_migration_avoids_unrelated_test_directories():
                  "apple/Tests/ManagerDeviceKeyMigrationTests.swift"):
         mode, targets = selector.select({path})
         assert mode == "SCOPED" and targets == ["tests/scripts/test_native_session_restore.py"]
+
+
+def test_screening_adapter_has_focused_existing_job_and_configuration_tests():
+    mode, targets = selector.select({
+        'server/services/screening_strategy_runs.py',
+        'server/jobs/dispatch/executor_app.py',
+        'server/jobs/planning/runners.py',
+        'server/services/research_configurations.py',
+    })
+    assert mode == 'SCOPED'
+    assert 'tests/server/test_screening_strategy.py' in targets
+    assert 'tests/server/test_job_dispatch_executors.py' in targets
+    assert 'tests/server/test_job_dispatch_planning.py' in targets
+    assert 'tests/server/test_research_configuration_factor_identity.py' in targets
+    assert 'tests/server' not in targets

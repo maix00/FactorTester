@@ -38,6 +38,10 @@ class StrategyLibraryRoutesMixin:
             from server.services.factor_strategy_templates import factor_strategy_catalog
 
             catalog = factor_strategy_catalog()
+            from server.services.screening_strategy_templates import screening_catalog
+            screening = screening_catalog()
+            catalog['items'] = [*catalog['items'], *screening['items']]
+            catalog['families'] = [*catalog.get('families', []), *screening['families']]
             if len(parts) == 3:
                 json_response(self, catalog)
                 return True

@@ -2,7 +2,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button, Input, Pagination, Select, Spin } from "antd";
 import Form from "@rjsf/antd";
 import validator from "./validator.ts";
-import type { RJSFSchema, WidgetProps } from "@rjsf/utils";
+import type { RJSFSchema, WidgetProps, ObjectFieldTemplateProps } from "@rjsf/utils";
 import { useTranslation } from "react-i18next";
 import { request } from "./api.ts";
 import { parseDraft, readPath, writePath, type JSONObject } from "./draft.ts";
@@ -13,6 +13,16 @@ import { LibraryCreate } from "../components/library-create.tsx";
 import { NO_DEFAULTS } from "./form-options.ts";
 import type { ConfigurationView } from "./navigation.ts";
 import { appendStrategy, attachFrozenFactors, configurationStrategies, patchStrategy, templateInputs, strategyDefaults, strategySchema, type StrategyChoice } from "./strategies.ts";
+
+function ComponentFields(props: ObjectFieldTemplateProps): React.ReactElement {
+  const sections = props.registry.formContext?.strategySections as Record<string,string> | undefined;
+  const groups = new Map<string, typeof props.properties>();
+  for (const property of props.properties) {
+    const section = sections?.[property.name] || "策略输入";
+    groups.set(section, [...(groups.get(section) || []), property]);
+  }
+  return <div>{[...groups].map(([section,fields]) => <fieldset key={section}><legend>{section}</legend>{fields.map(field => <React.Fragment key={field.name}>{field.content}</React.Fragment>)}</fieldset>)}</div>;
+}
 
 function ReferenceWidget(props: WidgetProps): React.ReactElement {
   if (props.options.referenceType === "factor_ref") return <FactorPicker label={props.label} value={props.value} disabled={props.disabled || props.readonly} onSelect={record => {
@@ -68,7 +78,7 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
   const name = (choice: StrategyChoice): string => t(`configuration.templates.${choice.template_ref?.split(":").pop()}`, { defaultValue: choice.name });
   const localized = (choice: StrategyChoice): StrategyChoice => ({ ...choice, configuration_schema: { fields: (choice.configuration_schema?.fields ?? []).map((field) => ({ ...field,
     label: t(`configuration.strategyFields.${field.key}`, { defaultValue: i18n.language.startsWith("en") ? field.key : field.label }) })) } });
-  const bindingValues = (binding: JSONObject): JSONObject => ({ ...(binding.parameters as JSONObject), ...(binding.factor_bindings as JSONObject), product_group_ref: binding.product_group_ref });
+  const bindingValues = (binding: JSONObject): JSONObject => ({ ...(binding.parameters as JSONObject), ...(binding.factor_bindings as JSONObject), ...(binding.product_group_ref !== undefined ? { product_group_ref: binding.product_group_ref } : {}) });
   const values = selected ? bindingValues(selected.binding) : {};
   const schema = template ? strategySchema(localized(template), values) : {};
   const uiSchema: JSONObject = { "ui:description": "", "ui:submitButtonOptions": { norender: true } };
@@ -151,19 +161,19 @@ export function useStrategyEditor({ scope, text, onChange, view, navigate }: Str
     <div className="tr-config-inline-row"><label htmlFor="tr-strategy-name">{t("configuration.strategyId")}</label><Input id="tr-strategy-name" value={String(selected.binding.strategy_id || selected.binding.target_strategy_id)} onChange={(event) =>
       onChange(patchStrategy(text, String(selected.binding.binding_id), selected.binding.template_ref ? { strategy_id: event.target.value } : { target_strategy_id: event.target.value }))} /></div>
     <div className="tr-config-inline-row"><label>{t("configuration.strategy")}</label>{template ? <div className="tr-reference-select"><Select aria-label={t("configuration.strategy")} value={template.template_ref}
-      options={templates.map((item) => ({ value: item.template_ref, label: name(item) }))} onChange={(ref: string) => {
+      options={templates.filter(item => item.execution === template.execution).map((item) => ({ value: item.template_ref, label: name(item) }))} onChange={(ref: string) => {
         const next = templates.find((item) => item.template_ref === ref)!;
         const defaults = { ...strategyDefaults(next), ...((selected.binding.factor_bindings as JSONObject) || {}), product_group_ref: selected.binding.product_group_ref };
         onChange(patchStrategy(latest.current.text, String(selected.binding.binding_id), { template_ref: next.template_ref, revision_ref: next.revision_ref, ...templateInputs(next, defaults) }));
       }} /><ObjectReference icon value={{kind:"strategyFamily",ref:String(template.template_ref),label:name(template)}} /></div> : <ObjectReference value={{kind:"strategy",ref:String((selected.binding.source as JSONObject)?.strategy_ref || "")}} />}</div>
     {template ? <Form idPrefix={`tr-strategy-${formId}`} key={String(selected.binding.binding_id)} schema={schema as RJSFSchema} formData={values} validator={validator} uiSchema={uiSchema} widgets={{ reference: ReferenceWidget }}
-      experimental_defaultFormStateBehavior={NO_DEFAULTS} formContext={{ productScopeKey: scope + text, rememberFactor: (ref: string, row: JSONObject) => factorRows.current.set(ref, row) }}
+      experimental_defaultFormStateBehavior={NO_DEFAULTS} templates={template.execution === "screening_only" ? { ObjectFieldTemplate: ComponentFields } : undefined} formContext={{ strategySections: Object.fromEntries((template.configuration_schema?.fields || []).map(field => [field.key, field.section || "策略输入"])), productScopeKey: scope + text, rememberFactor: (ref: string, row: JSONObject) => factorRows.current.set(ref, row) }}
       onChange={(event) => {
         const next = event.formData || {};
         if (JSON.stringify(next) === JSON.stringify(values)) return;
         const patch = templateInputs(template, next);
         onChange(patchStrategy(latest.current.text, String(selected.binding.binding_id), patch));
-        void hydrate(String(selected.binding.binding_id), Object.values(patch.factor_bindings as JSONObject).filter((ref) => typeof ref === "string" && ref && !frozenRefs.has(ref)).map(String));
+        void hydrate(String(selected.binding.binding_id), Object.values((patch.factor_bindings as JSONObject) || {}).filter((ref) => typeof ref === "string" && ref && !frozenRefs.has(ref)).map(String));
       }}><span /></Form> : null}
     {errors}<Button danger type="text" onClick={() => { onChange(writePath(text, selected.path, (readPath(parseDraft(text).value, selected.path) as JSONObject[]).filter((item) => item.binding_id !== selected.binding.binding_id))); navigate({ page: "strategies" }); }}>{t("configuration.removeStrategy")}</Button>
   </div>;

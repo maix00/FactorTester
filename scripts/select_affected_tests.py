@@ -789,6 +789,30 @@ def pushed_paths(ref_lines: str) -> set[str] | None:
     return paths
 
 
+# Screening-only reuses the generic Job/configuration boundary; no native replay.
+for _screening_path in (
+    "tests/benchmarks/verify_screening_editor.py",
+    "tests/fixtures/screening_editor.tsx",
+    "tests/server/screening_identity_fixture.py",
+    "server/services/screening_strategy_templates.py",
+    "server/services/screening_strategy_source.py",
+    "server/services/screening_strategy_runs.py",
+    "server/services/screening_strategy_runner.py",
+):
+    EXACT_PATH_TESTS[_screening_path] = ("tests/server/test_screening_strategy.py",)
+EXACT_PATH_TESTS["server/jobs/dispatch/executors.py"] = ("tests/server/test_job_dispatch_executors.py", "tests/server/test_screening_strategy.py")
+EXACT_PATH_TESTS["server/jobs/dispatch/executor_app.py"] = (
+    "tests/server/test_job_dispatch_executors.py", "tests/server/test_screening_strategy.py",
+)
+EXACT_PATH_TESTS["server/jobs/planning/runners.py"] = (
+    "tests/server/test_job_dispatch_planning.py", "tests/server/test_screening_strategy.py",
+)
+EXACT_PATH_TESTS["server/services/research_configurations.py"] = (
+    "tests/server/test_research_configuration_factor_identity.py",
+    "tests/server/test_research_job_lifecycle.py", "tests/server/test_screening_strategy.py",
+)
+
+
 def select(paths: set[str] | None) -> tuple[str, list[str]]:
     if paths is None:
         return "FULL", []
