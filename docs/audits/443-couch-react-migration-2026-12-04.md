@@ -94,6 +94,16 @@ Retained screenshots: ignored acceptance directory
 The plan screenshot is an adapter harness, not a whole settings-page visual audit.
 No authenticated production UI or real-network latency/p95 claim is made.
 
+## Fixed dependency source retrieval
+
+Normal `git fetch --no-tags origin <pinned SHA>` succeeded from both configured
+GitHub forks: Alpha `1e88eda062556fbb415c253bf5ecc0d863088569` and Nautilus
+`850675772f632ceeb7f81dd7a42f645bff72e270`. FETCH_HEAD independently matches each
+pin. Remote task branch tips do not currently name these commits, but that alone
+was not proof that the objects were missing. No dependency branch was pushed,
+rewritten or moved. This checks current exact-pin retrieval, not a future permanent
+retention guarantee for unnamed refs.
+
 ## Still open
 
 The generic `publication publish` CLI retains a retired legacy write call; this

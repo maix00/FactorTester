@@ -301,5 +301,23 @@
     "Current Couch authoring admission is 8 MiB; older 64 MiB authoring requires the existing chunk/object transport, not truncation or a legacy writer.",
     "React always-mounted plan drafts are in memory; no cross-refresh unsaved-draft persistence or whole-app visual acceptance claimed.",
     "rc10 execution remains blocked by its prior disk budget; no new build attempted."
+  ],
+  "dependency_source_retrievability": [
+    {
+      "repository": "vendor/py-alpha-lib",
+      "pinned_sha": "1e88eda062556fbb415c253bf5ecc0d863088569",
+      "normal_exact_sha_fetch_from_configured_own_fork": "succeeded",
+      "fetch_head": "1e88eda062556fbb415c253bf5ecc0d863088569",
+      "remote_branch_modified": false,
+      "scope": "read-only remote Git object fetch; branch heads alone were insufficient evidence"
+    },
+    {
+      "repository": "vendor/nautilus_trader",
+      "pinned_sha": "850675772f632ceeb7f81dd7a42f645bff72e270",
+      "normal_exact_sha_fetch_from_configured_own_fork": "succeeded",
+      "fetch_head": "850675772f632ceeb7f81dd7a42f645bff72e270",
+      "remote_branch_modified": false,
+      "scope": "read-only remote Git object fetch; branch heads alone were insufficient evidence"
+    }
   ]
 }
