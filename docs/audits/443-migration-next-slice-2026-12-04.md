@@ -105,3 +105,63 @@ so no remote push, merge or deployment is claimed or attempted. Publishing only
 this turn's few changes would misrepresent its dependencies; retain the exact
 worktree and fix the recorded prerequisites. Rollback uses normal reverts of
 this slice's owned commits; no source data or schema rollback is required.
+
+## Verified creator/artifact/export slice and complete rerun
+
+Four normal-hook commits following scope base `828d8454a`:
+
+- `9920db02a`: current Research creator, resource creation, real scoped grant
+  manager and revocation transport fixture; owner/editor/reader collaboration
+  keeps all original functional checks. Catalog route handler uses the actual
+  Manager mixins instead of a partial handler missing current dispatch methods.
+- `8f4d26c6f`: artifact Job creation uses verified creators and live Manager
+  admission metadata. Explicit public artifact access and protected/no-session
+  refusal remain separate. No cached local session table restores authority.
+- `22d1420b6`: retired publish/settings writes return 410 without reading a body;
+  sync keeps role/profile checks. Current scoped report routes and positive
+  creator/grant/download coverage are selected with the retirement assertions.
+- `89035f5b1`: export uses `ResearchCatalog.can_read_publication`, matching runtime
+  configuration. Original Markdown/provenance and PDF 501 checks remain; a new
+  reader case proves read without use cannot download, read/use can download,
+  and revoking use immediately refuses. Module 11 passed; normal hook 93 passed.
+  The first commit attempt correctly stopped on an outdated selector expectation;
+  that expectation was updated to include the new export dependency, then the
+  unmodified hook passed. No hook was bypassed.
+
+At `22d1420b6`, the complete `scripts/test.sh` rerun with existing native extension
+and one BLAS/OpenMP/Rayon thread completed in 626.71s: **6425 passed, 62 failed,
+11 skipped, zero collection errors**. All 62 failures belong to the original
+141-case baseline; there are no additional failing node IDs. Thus 79 original
+cases now pass in the complete suite. The two export failures subsequently pass
+in their complete module/hook; subtraction leaves 60 original cases pending,
+but **there is no second post-export full-suite result**.
+
+The complete JS suite also passes all 14 script groups; `web/app` typecheck and
+all 251 Web unit tests pass. These are not browser visual acceptance. Raw logs
+and their hashes are retained under
+`.artifacts/acceptance/443-owner-fixture-full-20261204/`; the updated 141-case JSON
+records exact failing IDs, pending modules and the full-suite log SHA-256.
+
+Remaining work, in order:
+
+1. Migrate current Manager identity/admission fixtures and report/history readers
+   to legitimate creator/resources and current routes. Most remaining failures
+   are in Manager route fixtures, but each requires semantic review, not a blanket
+   expectation rewrite. Preserve denial and owner scope checks.
+2. Resolve the real SQLite connection-lifecycle guard: direct connections remain
+   in current identity migration readers, product tree cache, dispatch audit and
+   local research catalog. Review read-only URI/closing behavior individually.
+3. Reproduce real mobile account layout and remaining research/account page
+   browser failures; use shared UI and current API behavior. Do not treat the
+   green Web unit suite as rendered-layout proof.
+4. Fix/reproduce the optional-workspace warning case: it passes isolated but
+   fails in full execution. Preserve source-save durability and determine the
+   ordering/logging cause before counting it as fixed.
+5. Continue the isolated upstream qualification above while keeping the tested
+   fork until matching, accounting, archive and bounded replay are equivalent.
+
+Normal push remains blocked by the non-green complete accumulated branch. No
+push, shared-branch integration, production deployment, identity policy change,
+node registration, real order or #454 edit occurred in this slice. Rollback of
+these task commits is independent of vendor/runtime artifacts; candidate local
+commit can be dropped independently without changing the app gitlink.
