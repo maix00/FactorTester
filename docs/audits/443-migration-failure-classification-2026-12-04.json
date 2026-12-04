@@ -21,7 +21,7 @@
     "passed": 10,
     "original_failures_covered": 3
   },
-  "remaining_original_failures_by_set_difference": 28,
+  "remaining_original_failures_by_set_difference": 0,
   "not_reproduced_without_a_fix": [],
   "categories": {
     "historical_excel_prerequisite": 3,
@@ -34,11 +34,7 @@
     "obsolete_test_call_signature": 16,
     "optional_execution_service_test_layout": 3
   },
-  "pending_modules": {
-    "tests/scripts/test_workspace_assistance_behavior.py": 2,
-    "tests/scripts/test_worktree_flask_manager.py": 25,
-    "tests/server/test_report_collaboration_http.py": 1
-  },
+  "pending_modules": {},
   "records": [
     {
       "nodeid": "tests/calc/test_3a_next_return.py::test_return_formula_workbook_for_a_product",
@@ -239,8 +235,9 @@
       "category": "retired_frontend_test_harness",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_workspace_assistance_behavior.py::test_workspace_behavior[test_report_live_updates.js]",
@@ -249,8 +246,9 @@
       "category": "retired_frontend_test_harness",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_configured_docker_gateway_forwards_one_canonical_client_address",
@@ -259,8 +257,9 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_manager_login_issues_ui_session_for_api_access",
@@ -269,8 +268,9 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_manager_login_returns_json_when_authentication_crashes",
@@ -279,8 +279,9 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_manager_account_jobs_use_one_shared_service_projection",
@@ -289,8 +290,9 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_research_attachment_route_accepts_hash_and_encoded_ref",
@@ -299,8 +301,9 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_research_visibility_marks_only_the_owner_for_local_mapping",
@@ -309,8 +312,9 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_research_local_resource_route_requires_no_login_for_public_report",
@@ -319,8 +323,9 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_local_research_resource_route_is_owner_scoped_and_preserves_filename",
@@ -329,8 +334,9 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_local_research_asset_route_is_owner_scoped_and_inline",
@@ -339,8 +345,9 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_research_index_and_chapter_routes_are_bounded",
@@ -349,8 +356,9 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_research_publish_and_revoke_routes_are_loopback_only",
@@ -359,8 +367,9 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_manager_session_survives_restart_in_sqlite_without_storing_raw_token",
@@ -369,8 +378,9 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_active_manager_session_renews_its_idle_expiry",
@@ -379,8 +389,9 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_remote_ui_login_requires_https",
@@ -389,8 +400,9 @@
       "category": "retired_route_or_publication_contract",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_manager_redirects_to_minimal_login_page_without_registration",
@@ -399,8 +411,9 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_manager_login_returns_the_authenticated_shell",
@@ -409,8 +422,9 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_unregistered_device_goes_directly_to_compliance_page",
@@ -419,8 +433,9 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_ngrok_root_redirects_to_ip_compliance_with_visitor_grant",
@@ -429,8 +444,9 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_session_without_current_origin_device_key_redirects_via_ingress",
@@ -439,8 +455,9 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_visitor_entry_redirects_to_ip_and_limits_anonymous_capabilities",
@@ -449,8 +466,9 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_compliance_page_bootstraps_device_login_with_visible_status",
@@ -459,8 +477,9 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_device_auth_auto_logs_bound_user_and_blocks_account_switch",
@@ -469,8 +488,9 @@
       "category": "retired_route_or_publication_contract",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_device_session_is_bound_to_its_issuing_origin",
@@ -479,8 +499,9 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_private_lan_ui_can_login_over_direct_http",
@@ -489,8 +510,9 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_federation_settings_offer_only_online_service_ports",
@@ -499,8 +521,9 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/scripts/test_worktree_manager_agent_gateway.py::test_profile_agent_research_catalog_precedes_service_fallback",
@@ -1199,8 +1222,9 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
+      "resolved_in_slice": "443-couch-react-20261204"
     },
     {
       "nodeid": "tests/server/test_research_catalog_keycloak_session.py::test_research_principal_picker_uses_native_verified_keycloak_session",
@@ -1460,8 +1484,23 @@
     "pytest-final.log": "7943a0edaebaa5a65b685feeffda7dae3ea7cf3e04baf3ca493429e416ef3781"
   },
   "invalid_attempt": "wrong-runtime-pytest.log preserved separately; base Python collection is not treated as project regression evidence",
-  "limits": "No new full-suite green claim. This record classifies observed failures, not authorization vulnerabilities; status fixes are supported by normal focused tests. No permission relaxation, case deletion, production changes or hook bypass.",
+  "limits": "All original 141 IDs pass at db964a9cd in a normal complete gate; post-full defensive changes have focused normal commit gates. Final task push/full gate pending. No permission relaxation, effective test deletion, new skips, native rebuild, production action, #454 edits or hook bypass. This is not complete product migration or production/T/TL/rc10 acceptance.",
   "latest_full_suite": {
+    "sha": "db964a9cd",
+    "source_tree": "1a416ba7caa3cc75cf76dfa62ca9069deddb154b",
+    "passed": 6506,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 11,
+    "seconds": 875.7,
+    "original_failure_ids_still_failing": 0,
+    "new_failure_ids": [],
+    "log_sha256": "29c713e8a4160d5206eecee6889d9cfc5dd04e778451569bd49dd81477524325",
+    "raw_receipts": ".artifacts/acceptance/443-couch-react-slice-20261204",
+    "gate": "normal pre-commit Python full + JavaScript gate passed"
+  },
+  "latest_full_suite_pending_modules": {},
+  "previous_full_suite": {
     "sha": "12ec78c5b",
     "passed": 6473,
     "failed": 28,
@@ -1473,28 +1512,8 @@
     "log_sha256": "08bdd1b0ed726a40a9f291fd797465538f9c4743e7890b9a9adec9ec413e146b",
     "raw_receipts": ".artifacts/acceptance/443-transfer-report-slice-20261204"
   },
-  "latest_full_suite_pending_modules": {
-    "tests/scripts/test_workspace_assistance_behavior.py": 2,
-    "tests/scripts/test_worktree_flask_manager.py": 25,
-    "tests/server/test_report_collaboration_http.py": 1
-  },
-  "previous_full_suite": {
-    "sha": "67403b263",
-    "passed": 6465,
-    "failed": 36,
-    "errors": 0,
-    "skipped": 11,
-    "seconds": 604.86,
-    "original_failure_ids_still_failing": 34,
-    "new_failure_ids": [
-      "tests/release/test_client_wheel.py::test_built_client_runs_from_outside_repository",
-      "tests/release/test_client_wheel.py::test_client_wheel_contains_only_remote_client"
-    ],
-    "log_sha256": "569978a0282a2a0e0c93e3cf8bbfa94303149d6547b9b5fbf6bf554726b62200",
-    "raw_receipts": ".artifacts/acceptance/443-manager-sqlite-slice-20261204"
-  },
   "post_full_suite_current_migration_fixed_original_ids": [],
-  "remaining_original_after_focused_migrations_by_set_difference": 28,
+  "remaining_original_after_focused_migrations_by_set_difference": 0,
   "full_suite_history": [
     {
       "sha": "f028a5252",
@@ -1519,6 +1538,18 @@
       "new_failure_ids": [],
       "log_sha256": "f09bca0d2e759a7db821f55a6037fcbac9649a06312120e221c80b501ce6785b",
       "raw_receipts": ".artifacts/acceptance/443-next-slice-20261204"
+    },
+    {
+      "sha": "12ec78c5b",
+      "passed": 6473,
+      "failed": 28,
+      "errors": 0,
+      "skipped": 11,
+      "seconds": 676.17,
+      "original_failure_ids_still_failing": 28,
+      "new_failure_ids": [],
+      "log_sha256": "08bdd1b0ed726a40a9f291fd797465538f9c4743e7890b9a9adec9ec413e146b",
+      "raw_receipts": ".artifacts/acceptance/443-transfer-report-slice-20261204"
     }
   ],
   "post_full_suite_new_regression_corrections": {},
@@ -1575,5 +1606,49 @@
         "normal_hook_passed": 238
       }
     }
-  ]
+  ],
+  "last_28_fixed_original_ids": [
+    "tests/scripts/test_workspace_assistance_behavior.py::test_workspace_behavior[test_page_assistance_workspace.js]",
+    "tests/scripts/test_workspace_assistance_behavior.py::test_workspace_behavior[test_report_live_updates.js]",
+    "tests/scripts/test_worktree_flask_manager.py::test_configured_docker_gateway_forwards_one_canonical_client_address",
+    "tests/scripts/test_worktree_flask_manager.py::test_manager_login_issues_ui_session_for_api_access",
+    "tests/scripts/test_worktree_flask_manager.py::test_manager_login_returns_json_when_authentication_crashes",
+    "tests/scripts/test_worktree_flask_manager.py::test_manager_account_jobs_use_one_shared_service_projection",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_research_attachment_route_accepts_hash_and_encoded_ref",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_research_visibility_marks_only_the_owner_for_local_mapping",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_research_local_resource_route_requires_no_login_for_public_report",
+    "tests/scripts/test_worktree_flask_manager.py::test_local_research_resource_route_is_owner_scoped_and_preserves_filename",
+    "tests/scripts/test_worktree_flask_manager.py::test_local_research_asset_route_is_owner_scoped_and_inline",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_research_index_and_chapter_routes_are_bounded",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_research_publish_and_revoke_routes_are_loopback_only",
+    "tests/scripts/test_worktree_flask_manager.py::test_manager_session_survives_restart_in_sqlite_without_storing_raw_token",
+    "tests/scripts/test_worktree_flask_manager.py::test_active_manager_session_renews_its_idle_expiry",
+    "tests/scripts/test_worktree_flask_manager.py::test_remote_ui_login_requires_https",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_manager_redirects_to_minimal_login_page_without_registration",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_manager_login_returns_the_authenticated_shell",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_unregistered_device_goes_directly_to_compliance_page",
+    "tests/scripts/test_worktree_flask_manager.py::test_ngrok_root_redirects_to_ip_compliance_with_visitor_grant",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_session_without_current_origin_device_key_redirects_via_ingress",
+    "tests/scripts/test_worktree_flask_manager.py::test_visitor_entry_redirects_to_ip_and_limits_anonymous_capabilities",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_compliance_page_bootstraps_device_login_with_visible_status",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_device_auth_auto_logs_bound_user_and_blocks_account_switch",
+    "tests/scripts/test_worktree_flask_manager.py::test_device_session_is_bound_to_its_issuing_origin",
+    "tests/scripts/test_worktree_flask_manager.py::test_private_lan_ui_can_login_over_direct_http",
+    "tests/scripts/test_worktree_flask_manager.py::test_federation_settings_offer_only_online_service_ports",
+    "tests/server/test_report_collaboration_http.py::test_client_profile_fork_upload_over_real_control_and_object_http"
+  ],
+  "post_full_defensive_regressions": {
+    "source_sha": "cbc047060",
+    "transfer_terminal_races": {
+      "before": "2 failed, 1 passed",
+      "after": "32 passed",
+      "normal_commit_gate": "118 passed"
+    },
+    "staged_plan_schema_change": {
+      "before": "new regression failed",
+      "after": "5 Node cases passed; 5 frontend Python cases passed",
+      "normal_commit_gate": "13 passed"
+    },
+    "final_push_gate": "pending; do not attribute full green to untested post-full tree"
+  }
 }

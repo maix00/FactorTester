@@ -1,0 +1,305 @@
+{
+  "base": "01793d513",
+  "branch": "fix/issue-443-nautilus-bridge",
+  "integration_base": "68a9b142085ac96c65203084b1dcd5583fc27c62",
+  "commits": [
+    "be7360ccf",
+    "450c7b78d",
+    "025c73240",
+    "d85f0bf33",
+    "db964a9cd",
+    "5c3a307a4",
+    "cbc047060"
+  ],
+  "full": {
+    "sha": "db964a9cd",
+    "source_tree": "1a416ba7caa3cc75cf76dfa62ca9069deddb154b",
+    "passed": 6506,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 11,
+    "seconds": 875.7,
+    "original_failure_ids_still_failing": 0,
+    "new_failure_ids": [],
+    "log_sha256": "29c713e8a4160d5206eecee6889d9cfc5dd04e778451569bd49dd81477524325",
+    "raw_receipts": ".artifacts/acceptance/443-couch-react-slice-20261204",
+    "gate": "normal pre-commit Python full + JavaScript gate passed"
+  },
+  "fixed_original_ids": [
+    "tests/scripts/test_workspace_assistance_behavior.py::test_workspace_behavior[test_page_assistance_workspace.js]",
+    "tests/scripts/test_workspace_assistance_behavior.py::test_workspace_behavior[test_report_live_updates.js]",
+    "tests/scripts/test_worktree_flask_manager.py::test_configured_docker_gateway_forwards_one_canonical_client_address",
+    "tests/scripts/test_worktree_flask_manager.py::test_manager_login_issues_ui_session_for_api_access",
+    "tests/scripts/test_worktree_flask_manager.py::test_manager_login_returns_json_when_authentication_crashes",
+    "tests/scripts/test_worktree_flask_manager.py::test_manager_account_jobs_use_one_shared_service_projection",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_research_attachment_route_accepts_hash_and_encoded_ref",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_research_visibility_marks_only_the_owner_for_local_mapping",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_research_local_resource_route_requires_no_login_for_public_report",
+    "tests/scripts/test_worktree_flask_manager.py::test_local_research_resource_route_is_owner_scoped_and_preserves_filename",
+    "tests/scripts/test_worktree_flask_manager.py::test_local_research_asset_route_is_owner_scoped_and_inline",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_research_index_and_chapter_routes_are_bounded",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_research_publish_and_revoke_routes_are_loopback_only",
+    "tests/scripts/test_worktree_flask_manager.py::test_manager_session_survives_restart_in_sqlite_without_storing_raw_token",
+    "tests/scripts/test_worktree_flask_manager.py::test_active_manager_session_renews_its_idle_expiry",
+    "tests/scripts/test_worktree_flask_manager.py::test_remote_ui_login_requires_https",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_manager_redirects_to_minimal_login_page_without_registration",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_manager_login_returns_the_authenticated_shell",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_unregistered_device_goes_directly_to_compliance_page",
+    "tests/scripts/test_worktree_flask_manager.py::test_ngrok_root_redirects_to_ip_compliance_with_visitor_grant",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_session_without_current_origin_device_key_redirects_via_ingress",
+    "tests/scripts/test_worktree_flask_manager.py::test_visitor_entry_redirects_to_ip_and_limits_anonymous_capabilities",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_compliance_page_bootstraps_device_login_with_visible_status",
+    "tests/scripts/test_worktree_flask_manager.py::test_public_device_auth_auto_logs_bound_user_and_blocks_account_switch",
+    "tests/scripts/test_worktree_flask_manager.py::test_device_session_is_bound_to_its_issuing_origin",
+    "tests/scripts/test_worktree_flask_manager.py::test_private_lan_ui_can_login_over_direct_http",
+    "tests/scripts/test_worktree_flask_manager.py::test_federation_settings_offer_only_online_service_ports",
+    "tests/server/test_report_collaboration_http.py::test_client_profile_fork_upload_over_real_control_and_object_http"
+  ],
+  "focused": {
+    "source_sha": "cbc047060",
+    "transfer_terminal_races": {
+      "before": "2 failed, 1 passed",
+      "after": "32 passed",
+      "normal_commit_gate": "118 passed"
+    },
+    "staged_plan_schema_change": {
+      "before": "new regression failed",
+      "after": "5 Node cases passed; 5 frontend Python cases passed",
+      "normal_commit_gate": "13 passed"
+    },
+    "final_push_gate": "pending; do not attribute full green to untested post-full tree"
+  },
+  "raw_logs": {
+    "couch-frozen-before.log": {
+      "bytes": 1951,
+      "sha256": "92b0370d853dbdaba758d28c986c87f5b7210d89295ed0bd07a7589e52912d3a"
+    },
+    "couch-frozen-commit.log": {
+      "bytes": 1291,
+      "sha256": "d02ca67e138173876f54392c654189e58c6107dc3efff7a849ca9bccecf33ae9"
+    },
+    "frozen-http-contracts.log": {
+      "bytes": 290,
+      "sha256": "3ccbe96817fa2c6cbac37648dab98a71cc59669b2d2097c1ceb4578f18ca0be7"
+    },
+    "frozen-http-commit.log": {
+      "bytes": 1502,
+      "sha256": "39aea34a2802ca76fa1eb1ccc2d504023047c06d9b73223c27a5ef04205346db"
+    },
+    "couch-collaboration-http.log": {
+      "bytes": 4814,
+      "sha256": "153dfd81b67eb145b1285dfa7b5b06fed0a9f9617149d927ee203e9586135804"
+    },
+    "couch-collaboration-http-normal.log": {
+      "bytes": 192,
+      "sha256": "85e7d65624216dcae70b91a1b110e5e98cc7c49d9505814e65b124ebea2fe8b8"
+    },
+    "couch-collaboration-http-replay.log": {
+      "bytes": 192,
+      "sha256": "994e7329c6e01efbf6962572788ccc0f83284e8cec73abf4b1e6edad39de17bd"
+    },
+    "collaboration-current-workflows.log": {
+      "bytes": 244,
+      "sha256": "42784aeb601f7441776b03f9e2c3003a7b0dfd7dc05697ebffd4aaae7c6caf17"
+    },
+    "collaboration-current-contracts.log": {
+      "bytes": 9055,
+      "sha256": "9ccb0e66f6b1ef7dbfced5cf167527e08a9fbdd04ea422ba756c069039f4bd31"
+    },
+    "collaboration-current-contracts-fixed.log": {
+      "bytes": 682,
+      "sha256": "72ce01c84cf6e15ee85c0f89b3020f9199ade76677835eebb9fdd585400757e5"
+    },
+    "collaboration-migration-commit.log": {
+      "bytes": 2928,
+      "sha256": "af62af1ff155ebc0a979504981617baedc4a60aecae2d22093d0f3325f1c89f4"
+    },
+    "manager-oidc-current.log": {
+      "bytes": 418,
+      "sha256": "f4df76bd1dbdf6b3e87f758fe4998e1639783d50dc2ca54a1c8ae72c609c9c5c"
+    },
+    "manager-device-oidc.log": {
+      "bytes": 14263,
+      "sha256": "706ee546c591b1e3ac40f2cdd4cf3b9edf9f15c4fe758e92afa9a0a8bf705d98"
+    },
+    "manager-device-oidc-fixed.log": {
+      "bytes": 350,
+      "sha256": "583cd65d2cb1937f86ef23241a6097aa5ad3cafb65b46376cdc5114a68d8555f"
+    },
+    "manager-current-resources.log": {
+      "bytes": 2468,
+      "sha256": "70415ce164261dc783a66b3ba7bdd068496b7ed45934cb04f61a20b03ca87708"
+    },
+    "manager-report-read-current.log": {
+      "bytes": 361,
+      "sha256": "03cf9772b13e372284affd2a7292966a8fa0642f310b3f73a4fc0750bd4eaf7d"
+    },
+    "manager-current-module.log": {
+      "bytes": 272,
+      "sha256": "b903b5fb50e1474724b886dc0fd4ba3bf715c6dd42efffcfb9a547e5ab38857f"
+    },
+    "manager-current-commit.log": {
+      "bytes": 11286,
+      "sha256": "c82ee5149984a0d88dad7dfe6fe6614317f8d4d23cf80d2e69302c7e2649f870"
+    },
+    "transfer-revocation-diagnostic.log": {
+      "bytes": 272,
+      "sha256": "ccf94059c290a0f9f9b0f961a2c3fde1e52e12d1d800886708981b853d94f946"
+    },
+    "manager-current-hook-reproduce.log": {
+      "bytes": 593,
+      "sha256": "60cb7069ab82f5f5c7901d23e2d3c4df175dcb8432b72b7554ab7123480f06ff"
+    },
+    "manager-current-commit-retry.log": {
+      "bytes": 1167,
+      "sha256": "a133e901e4758ea231b7332ad3d5cab981440d6a6243d5006c7f51b29a1bbd37"
+    },
+    "history-transfer-before.log": {
+      "bytes": 2905,
+      "sha256": "09808761493138a9e15f90b80123f7f9207951ccdd51810f0f9412ae43de2a06"
+    },
+    "history-transfer-fixed.log": {
+      "bytes": 195,
+      "sha256": "a8b5d36494ad9fd67dd57f6bf4546885fd90014f7218522128122d6967215635"
+    },
+    "report-live-node.log": {
+      "bytes": 1683,
+      "sha256": "bb72a57118dde5eafc0b6f0f4df39d5c4bb6629de25a211f02c2b038c6be0c08"
+    },
+    "report-live-node-fixed.log": {
+      "bytes": 391,
+      "sha256": "fbadc03ea827d3a5461c27f89c9f05c62bcc8df16c0b53d2aae2c7a4f4b35ae4"
+    },
+    "report-live-browser.log": {
+      "bytes": 195,
+      "sha256": "9204367cdd7a74a31daefee1bafb0bd261875bb69975f1e3681e93f4d6e84257"
+    },
+    "react-typecheck.log": {
+      "bytes": 400,
+      "sha256": "4ca5bd38dba3766ae53a0898f3b7d634d1ac664212bff98a4672f458889c66cf"
+    },
+    "react-assisted-typecheck.log": {
+      "bytes": 58,
+      "sha256": "15e020498ca72791640f007750869220fee36a09e284c938c6a4bb5b1ad0d059"
+    },
+    "react-current-node.log": {
+      "bytes": 1092,
+      "sha256": "f19a4bc4e75e83518784ea4c23bbfecd5da46d947a47fc0cc0e19b1b5f8631f9"
+    },
+    "assisted-page-node.log": {
+      "bytes": 437,
+      "sha256": "300423a5dcc66723940cbc24be42ff9be2690be554dde33fc40228240a6cf172"
+    },
+    "react-workspace-migration.log": {
+      "bytes": 197,
+      "sha256": "63d1baeeb59c8d87399cfa53e5998f44903f619a0271276dad1f5ad7539a156f"
+    },
+    "react-replacements-contracts.log": {
+      "bytes": 4071,
+      "sha256": "344b2d991ea531195652d38347d92e683da0a5f7f74de869e0225722579ef324"
+    },
+    "react-replacements-verified.log": {
+      "bytes": 595,
+      "sha256": "1310341b0f132ed92abad135b9cd9177dfc72e046409a9f336f834e89059be18"
+    },
+    "react-final-check.log": {
+      "bytes": 24208,
+      "sha256": "48c1ab096963e0bef05a7a103f7a61d199034256a511f6094e101ee432e61ab7"
+    },
+    "react-final-focused.log": {
+      "bytes": 504,
+      "sha256": "6c37bdcfbd7075646e24eb30d9714729dd96a08e94cea5f776481110e36da77b"
+    },
+    "react-browser-console.log": {
+      "bytes": 197,
+      "sha256": "3fda89397817a46f023d24ff71fdd51066d70e73559ed4de1d709f0a41a15d61"
+    },
+    "react-migration-commit.log": {
+      "bytes": 26542,
+      "sha256": "29c713e8a4160d5206eecee6889d9cfc5dd04e778451569bd49dd81477524325"
+    },
+    "lifecycle-denial-repro.log": {
+      "bytes": 176,
+      "sha256": "c648e2308539be93b4994e9caf2621880885fce554a7736782f6cfecce864162"
+    },
+    "transfer-terminal-red.log": {
+      "bytes": 7559,
+      "sha256": "6fba63398090117e10de942ece47a78b4db769843a17ff43879e7ab329dabb98"
+    },
+    "transfer-terminal-green.log": {
+      "bytes": 485,
+      "sha256": "b3e4908baa1e90a6c7d0a21e3f175bd785d4b72f2407dd9b6b3a71c6727663fa"
+    },
+    "transfer-terminal-commit.log": {
+      "bytes": 1285,
+      "sha256": "00749e37b550f9d6e5ee83976322791f225428914283538d280cc6992d4a57f0"
+    },
+    "assisted-restore-red.log": {
+      "bytes": 1608,
+      "sha256": "e585ff2a7f38803d82d436f9280e3b6c17adf2cf52c865da988211505e4b041a"
+    },
+    "assisted-restore-green.log": {
+      "bytes": 634,
+      "sha256": "07b12ff2fa4f774d74d76e77192558a5a69eabd8e5972e345e27d20ffe14573b"
+    },
+    "assisted-restore-focused.log": {
+      "bytes": 250,
+      "sha256": "41c396f4f1625156f2a4e24dc55cc5eab76df636b74902a85ccf57c464013bc3"
+    },
+    "assisted-restore-commit.log": {
+      "bytes": 636,
+      "sha256": "4af515cd988d5c7127c9c8cdb5721821580c00fa041a59aee8257bcc98cd00c2"
+    }
+  },
+  "cleanup": {
+    "scope": "only completed own pytest 2908-2909; generated TSX, screenshots, data/logs retained",
+    "prior_inventory": "earlier 19 files/38699824 bytes no longer exist after normal pytest retention; not counted as manual reclamation",
+    "files": [
+      {
+        "path": "pytest-2908/test_workspace_behavior_test_r0/live-reader.js",
+        "retained_source": "pytest-2908/test_workspace_behavior_test_r0/live-reader.tsx",
+        "bytes": 4435315,
+        "sha256": "83705f069a05b004809f2de84f6403bf822fa43cba5e54037273189576e75163"
+      },
+      {
+        "path": "pytest-2908/test_workspace_behavior_test_r0/live-reader.css",
+        "retained_source": "pytest-2908/test_workspace_behavior_test_r0/live-reader.tsx",
+        "bytes": 215059,
+        "sha256": "b537e7722a9e2262ca5285281857d8b4f4203ddff77b95f1efcad4905b2db158"
+      },
+      {
+        "path": "pytest-2908/test_workspace_behavior_test_p0/assisted-plan.js",
+        "retained_source": "pytest-2908/test_workspace_behavior_test_p0/assisted-plan.tsx",
+        "bytes": 1389773,
+        "sha256": "e0009ffc3feb4fd92ce797354463143b9aec13b997c80578ca0667b843935330"
+      },
+      {
+        "path": "pytest-2909/test_workspace_behavior_test_r0/live-reader.js",
+        "retained_source": "pytest-2909/test_workspace_behavior_test_r0/live-reader.tsx",
+        "bytes": 4435315,
+        "sha256": "4a25907e1dccfe64176e3b2c68806865e9cd528faad8e1f69d358d9d7cece7e7"
+      },
+      {
+        "path": "pytest-2909/test_workspace_behavior_test_r0/live-reader.css",
+        "retained_source": "pytest-2909/test_workspace_behavior_test_r0/live-reader.tsx",
+        "bytes": 215059,
+        "sha256": "b537e7722a9e2262ca5285281857d8b4f4203ddff77b95f1efcad4905b2db158"
+      },
+      {
+        "path": "pytest-2909/test_workspace_behavior_test_p0/assisted-plan.js",
+        "retained_source": "pytest-2909/test_workspace_behavior_test_p0/assisted-plan.tsx",
+        "bytes": 1389773,
+        "sha256": "d12520ed61f7dab292cdcd3ba340788b9b01f8c507575fef9f73a1afcade3bdc"
+      }
+    ],
+    "bytes": 12080294
+  },
+  "push": "pending normal task-branch push",
+  "production": "unchanged; no deployment, shared merge, node registration or trade",
+  "known_remaining_features": [
+    "Generic publication publish CLI still has a retired legacy write call; current registered-branch upload now uses authorized Research CouchDB.",
+    "Current Couch authoring admission is 8 MiB; older 64 MiB authoring requires the existing chunk/object transport, not truncation or a legacy writer.",
+    "React always-mounted plan drafts are in memory; no cross-refresh unsaved-draft persistence or whole-app visual acceptance claimed.",
+    "rc10 execution remains blocked by its prior disk budget; no new build attempted."
+  ]
+}
