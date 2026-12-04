@@ -1835,6 +1835,7 @@ EXACT_PATH_TESTS["tests/server/test_research_publication_sync_owner.py"] = (
     "tests/server/test_research_publication_sync_owner.py",
 )
 EXACT_PATH_TESTS["tests/manager_keycloak_fixture.py"] = (
+    "tests/server/test_agent_flow_authorization.py",
     "tests/server/test_job_report_publication.py",
     "tests/server/test_client_release_upload.py",
     "tests/server/test_local_run_transfer.py",
@@ -1844,6 +1845,7 @@ EXACT_PATH_TESTS["tests/manager_keycloak_fixture.py"] = (
     "tests/server/test_server_admission.py",
 )
 EXACT_PATH_TESTS["tests/keycloak_research_fixture.py"] = (
+    "tests/server/test_agent_flow_authorization.py",
     "tests/server/test_job_report_publication.py",
     "tests/server/test_dispatch_overview.py",
     "tests/server/test_research_export.py",
