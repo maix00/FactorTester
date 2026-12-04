@@ -1301,3 +1301,13 @@ def test_retired_publication_checks_keep_current_report_and_grant_replacement_te
             "tests/server/test_research_publication_sync_owner.py",
         ],
     )
+
+
+def test_current_principal_picker_keeps_real_explicit_sharing_contract():
+    assert selector.select({"tests/server/test_research_catalog_keycloak_session.py"}) == (
+        "SCOPED", [
+            "tests/server/test_current_research_identity_fixture.py",
+            "tests/server/test_keycloak_research_authorization.py",
+            "tests/server/test_research_catalog_keycloak_session.py",
+        ],
+    )
