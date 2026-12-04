@@ -220,6 +220,22 @@ def test_real_default_worker_job_and_persisted_readback(frozen, tmp_path, monkey
     assert (
         len(full["members"]) == 3897 and len(json.dumps(stored.result_summary)) < 4096
     )
+    import settings
+
+    monkeypatch.setattr(settings, "CACHE_DB_PATH", tmp_path / "jobs.db")
+    next_configuration = configuration(decision_at="2026-12-04T13:30:00+08:00")
+    next_configuration["payload"]["analyses"]["screening"]["previous_job_id"] = (
+        job.job_id
+    )
+    next_spec = freeze_configuration(next_configuration, "local-research")
+    assert (
+        next_spec["screening_input"]["previous_job_ref"]["decision_sha256"]
+        == full["decision_sha256"]
+    )
+    restored = execute(next_spec)
+    assert all(m["previous_pool"] is not None for m in restored["members"])
+    assert not any(m["held_before"] for m in restored["members"])
+    assert restored["state_counts"] == full["state_counts"]
     assert DispatchWorker(repo).execute(message, executor)["status"] == "duplicate"
     (tmp_path / "readable-result.json").write_text(json.dumps(full, ensure_ascii=False))
 
