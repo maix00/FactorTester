@@ -21,10 +21,8 @@
     "passed": 10,
     "original_failures_covered": 3
   },
-  "remaining_original_failures_by_set_difference": 84,
-  "not_reproduced_without_a_fix": [
-    "tests/data/test_factor_workspace.py::test_source_save_survives_unavailable_optional_workspace"
-  ],
+  "remaining_original_failures_by_set_difference": 33,
+  "not_reproduced_without_a_fix": [],
   "categories": {
     "historical_excel_prerequisite": 3,
     "redundant_adjusted_single_root_execution": 2,
@@ -37,36 +35,12 @@
     "optional_execution_service_test_layout": 3
   },
   "pending_modules": {
-    "tests/data/test_sqlite_connection_lifecycle.py": 1,
-    "tests/scripts/test_client_broker_accounts_browser.py": 1,
-    "tests/scripts/test_react_account_entry_browser.py": 1,
-    "tests/scripts/test_research_sharing_browser.py": 2,
     "tests/scripts/test_workspace_assistance_behavior.py": 2,
     "tests/scripts/test_worktree_flask_manager.py": 25,
-    "tests/scripts/test_worktree_manager_agent_gateway.py": 1,
-    "tests/scripts/test_worktree_manager_artifact_transfer_access.py": 8,
-    "tests/scripts/test_worktree_manager_federation_sync.py": 1,
     "tests/scripts/test_worktree_manager_object_transfer.py": 3,
-    "tests/scripts/test_worktree_manager_public_catalog.py": 5,
-    "tests/server/test_agent_flow_authorization.py": 1,
-    "tests/server/test_catalog_refresh_barrier.py": 2,
-    "tests/server/test_catalog_report_client_sync.py": 1,
-    "tests/server/test_cli_aliases.py": 1,
-    "tests/server/test_client_release_upload.py": 1,
-    "tests/server/test_dispatch_overview.py": 1,
-    "tests/server/test_fixed_service_checkout.py": 1,
     "tests/server/test_job_dispatch_smoke.py": 1,
     "tests/server/test_local_report_publication.py": 1,
-    "tests/server/test_local_run_transfer.py": 1,
-    "tests/server/test_manager_server_access.py": 3,
-    "tests/server/test_protocol_manifest.py": 1,
-    "tests/server/test_report_collaboration_http.py": 1,
-    "tests/server/test_research_catalog_keycloak_session.py": 1,
-    "tests/server/test_research_export.py": 2,
-    "tests/server/test_research_publication_sync_owner.py": 5,
-    "tests/server/test_server_research.py": 1,
-    "tests/server/test_server_research_collaboration.py": 8,
-    "tests/skills/test_traderesearch_server_maintenance_skill.py": 1
+    "tests/server/test_report_collaboration_http.py": 1
   },
   "records": [
     {
@@ -76,7 +50,7 @@
       "category": "historical_excel_prerequisite",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -86,7 +60,7 @@
       "category": "redundant_adjusted_single_root_execution",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -96,7 +70,7 @@
       "category": "redundant_adjusted_single_root_execution",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -106,7 +80,7 @@
       "category": "historical_excel_prerequisite",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -116,7 +90,7 @@
       "category": "historical_excel_prerequisite",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -126,7 +100,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_703_case_exact_prefix_after_tiger_fixture_logging_restore",
       "latest_full_suite": "failed"
     },
     {
@@ -136,8 +110,8 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/scripts/test_client_broker_accounts_browser.py::test_trading_selects_and_checks_accounts_on_the_current_device[390]",
@@ -146,7 +120,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -156,7 +130,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -166,7 +140,7 @@
       "category": "retired_frontend_test_harness",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -176,7 +150,7 @@
       "category": "retired_frontend_test_harness",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -186,7 +160,7 @@
       "category": "retired_frontend_test_harness",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -196,7 +170,7 @@
       "category": "retired_frontend_test_harness",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -206,7 +180,7 @@
       "category": "retired_frontend_test_harness",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -216,7 +190,7 @@
       "category": "retired_frontend_test_harness",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -226,7 +200,7 @@
       "category": "retired_frontend_test_harness",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -236,7 +210,7 @@
       "category": "retired_frontend_test_harness",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -246,8 +220,8 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed",
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
       "post_full_suite_focused": "passed in current complete modules and normal hooks; not another complete full-suite result"
     },
     {
@@ -257,8 +231,8 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed",
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
       "post_full_suite_focused": "passed in current complete modules and normal hooks; not another complete full-suite result"
     },
     {
@@ -538,8 +512,8 @@
       "category": "retired_route_or_publication_contract",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/scripts/test_worktree_manager_artifact_transfer_access.py::test_manager_issues_public_7997_capability_for_local_artifact[]",
@@ -548,7 +522,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -558,7 +532,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -568,7 +542,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -578,7 +552,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -588,7 +562,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -598,7 +572,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -608,7 +582,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -618,7 +592,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -628,7 +602,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -638,7 +612,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -648,7 +622,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -658,7 +632,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -668,7 +642,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -678,7 +652,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -688,8 +662,8 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/scripts/test_worktree_manager_object_transfer.py::test_public_research_object_store_resolves_attachment_without_base64",
@@ -728,8 +702,8 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/scripts/test_worktree_manager_public_catalog.py::test_compliance_request_from_configured_alias_points_to_public_ip",
@@ -738,8 +712,8 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/scripts/test_worktree_manager_public_catalog.py::test_visitor_catalog_shows_internal_sources_but_rejects_their_data",
@@ -748,8 +722,8 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/scripts/test_worktree_manager_public_catalog.py::test_visitor_can_read_public_price_series_but_not_internal_product_prices",
@@ -758,8 +732,8 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/scripts/test_worktree_manager_public_catalog.py::test_visitor_can_load_test_workbench_without_account_session",
@@ -768,8 +742,8 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_agent_app_server.py::test_profile_agent_http_routes_start_and_proxy_authenticated_session",
@@ -778,7 +752,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -788,7 +762,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -798,7 +772,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -808,7 +782,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -818,7 +792,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -828,7 +802,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -838,7 +812,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -848,7 +822,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -858,7 +832,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -868,7 +842,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P2",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -878,7 +852,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -888,7 +862,7 @@
       "category": "optional_execution_service_test_layout",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_subsequent_whole_module_regression",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -898,7 +872,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -908,7 +882,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -918,7 +892,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -928,7 +902,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -938,7 +912,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -948,7 +922,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -958,7 +932,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -968,7 +942,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -978,7 +952,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -988,7 +962,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -998,7 +972,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1008,7 +982,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1018,7 +992,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1028,7 +1002,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1038,7 +1012,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1048,7 +1022,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1058,7 +1032,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1068,7 +1042,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P2",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1098,7 +1072,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1108,7 +1082,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1118,7 +1092,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1128,7 +1102,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1138,7 +1112,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1148,7 +1122,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1158,7 +1132,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1168,7 +1142,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1178,7 +1152,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1188,7 +1162,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1198,7 +1172,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1208,7 +1182,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1218,7 +1192,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1238,8 +1212,8 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed",
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
       "post_full_suite_focused": "passed in current complete modules and normal hooks; not another complete full-suite result"
     },
     {
@@ -1249,7 +1223,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1259,7 +1233,7 @@
       "category": "retired_route_or_publication_contract",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1269,7 +1243,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1279,7 +1253,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1289,7 +1263,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1299,7 +1273,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1309,7 +1283,7 @@
       "category": "retired_route_or_publication_contract",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1319,8 +1293,8 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed",
+      "latest_evidence": "passes_latest_full_suite",
+      "latest_full_suite": "passed",
       "post_full_suite_focused": "passed in current complete modules and normal hooks; not another complete full-suite result"
     },
     {
@@ -1330,7 +1304,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1340,7 +1314,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1350,7 +1324,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1360,7 +1334,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1370,7 +1344,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1380,7 +1354,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1390,7 +1364,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1400,7 +1374,7 @@
       "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1410,7 +1384,7 @@
       "category": "optional_execution_service_test_layout",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_subsequent_whole_module_regression",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1420,7 +1394,7 @@
       "category": "optional_execution_service_test_layout",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_subsequent_whole_module_regression",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1430,7 +1404,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1440,7 +1414,7 @@
       "category": "obsolete_test_call_signature",
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1450,7 +1424,7 @@
       "category": "other_baseline_requires_semantic_review",
       "priority_if_unresolved": "P2",
       "first_replay": "failed",
-      "latest_evidence": "still_failing_in_last_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1460,7 +1434,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1470,7 +1444,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     },
     {
@@ -1480,7 +1454,7 @@
       "category": "retired_api_or_reexport_test",
       "priority_if_unresolved": "P1",
       "first_replay": "passed",
-      "latest_evidence": "passes_failure_set_replay",
+      "latest_evidence": "passes_latest_full_suite",
       "latest_full_suite": "passed"
     }
   ],
@@ -1491,6 +1465,30 @@
   "invalid_attempt": "wrong-runtime-pytest.log preserved separately; base Python collection is not treated as project regression evidence",
   "limits": "No new full-suite green claim. This record classifies observed failures, not authorization vulnerabilities; status fixes are supported by normal focused tests. No permission relaxation, case deletion, production changes or hook bypass.",
   "latest_full_suite": {
+    "sha": "67403b263",
+    "passed": 6465,
+    "failed": 36,
+    "errors": 0,
+    "skipped": 11,
+    "seconds": 604.86,
+    "original_failure_ids_still_failing": 34,
+    "new_failure_ids": [
+      "tests/release/test_client_wheel.py::test_built_client_runs_from_outside_repository",
+      "tests/release/test_client_wheel.py::test_client_wheel_contains_only_remote_client"
+    ],
+    "log_sha256": "569978a0282a2a0e0c93e3cf8bbfa94303149d6547b9b5fbf6bf554726b62200",
+    "raw_receipts": ".artifacts/acceptance/443-manager-sqlite-slice-20261204"
+  },
+  "latest_full_suite_pending_modules": {
+    "tests/data/test_factor_workspace.py": 1,
+    "tests/scripts/test_workspace_assistance_behavior.py": 2,
+    "tests/scripts/test_worktree_flask_manager.py": 25,
+    "tests/scripts/test_worktree_manager_object_transfer.py": 3,
+    "tests/server/test_job_dispatch_smoke.py": 1,
+    "tests/server/test_local_report_publication.py": 1,
+    "tests/server/test_report_collaboration_http.py": 1
+  },
+  "previous_full_suite": {
     "sha": "d9a66bad9",
     "passed": 6447,
     "failed": 46,
@@ -1502,39 +1500,68 @@
     "log_sha256": "f09bca0d2e759a7db821f55a6037fcbac9649a06312120e221c80b501ce6785b",
     "raw_receipts": ".artifacts/acceptance/443-next-slice-20261204"
   },
-  "latest_full_suite_pending_modules": {
-    "tests/data/test_factor_workspace.py": 1,
+  "post_full_suite_current_migration_fixed_original_ids": [
+    "tests/data/test_factor_workspace.py::test_source_save_survives_unavailable_optional_workspace"
+  ],
+  "remaining_original_after_focused_migrations_by_set_difference": 33,
+  "full_suite_history": [
+    {
+      "sha": "f028a5252",
+      "passed": 6439,
+      "failed": 53,
+      "errors": 0,
+      "skipped": 11,
+      "seconds": 679.42,
+      "original_failure_ids_still_failing": 53,
+      "new_failure_ids": [],
+      "log_sha256": "72006688e7b9d5b5c26738f2e16c1164be21b45745eb1035f7495132713bf53b",
+      "raw_receipts": ".artifacts/acceptance/443-current-route-slice-20261204"
+    }
+  ],
+  "post_full_suite_new_regression_corrections": {
+    "fixed_ids": [
+      "tests/release/test_client_wheel.py::test_built_client_runs_from_outside_repository",
+      "tests/release/test_client_wheel.py::test_client_wheel_contains_only_remote_client"
+    ],
+    "cause": "client catalog imported server-only tools.data.sqlite.db, absent from standalone wheel",
+    "correction_commit": "60ddf9786",
+    "focused_passed": 92,
+    "normal_hook_passed": 238
+  },
+  "latest_new_failure_ids_after_focused_corrections": [],
+  "earlier_pending_modules_after_second_replay": {
     "tests/data/test_sqlite_connection_lifecycle.py": 1,
+    "tests/scripts/test_client_broker_accounts_browser.py": 1,
+    "tests/scripts/test_react_account_entry_browser.py": 1,
     "tests/scripts/test_research_sharing_browser.py": 2,
     "tests/scripts/test_workspace_assistance_behavior.py": 2,
     "tests/scripts/test_worktree_flask_manager.py": 25,
     "tests/scripts/test_worktree_manager_agent_gateway.py": 1,
+    "tests/scripts/test_worktree_manager_artifact_transfer_access.py": 8,
     "tests/scripts/test_worktree_manager_federation_sync.py": 1,
     "tests/scripts/test_worktree_manager_object_transfer.py": 3,
     "tests/scripts/test_worktree_manager_public_catalog.py": 5,
+    "tests/server/test_agent_flow_authorization.py": 1,
+    "tests/server/test_catalog_refresh_barrier.py": 2,
+    "tests/server/test_catalog_report_client_sync.py": 1,
+    "tests/server/test_cli_aliases.py": 1,
+    "tests/server/test_client_release_upload.py": 1,
+    "tests/server/test_dispatch_overview.py": 1,
+    "tests/server/test_fixed_service_checkout.py": 1,
     "tests/server/test_job_dispatch_smoke.py": 1,
     "tests/server/test_local_report_publication.py": 1,
+    "tests/server/test_local_run_transfer.py": 1,
+    "tests/server/test_manager_server_access.py": 3,
+    "tests/server/test_protocol_manifest.py": 1,
     "tests/server/test_report_collaboration_http.py": 1,
     "tests/server/test_research_catalog_keycloak_session.py": 1,
-    "tests/server/test_server_research.py": 1
+    "tests/server/test_research_export.py": 2,
+    "tests/server/test_research_publication_sync_owner.py": 5,
+    "tests/server/test_server_research.py": 1,
+    "tests/server/test_server_research_collaboration.py": 8,
+    "tests/skills/test_traderesearch_server_maintenance_skill.py": 1
   },
-  "previous_full_suite": {
-    "sha": "f028a5252",
-    "passed": 6439,
-    "failed": 53,
-    "errors": 0,
-    "skipped": 11,
-    "seconds": 679.42,
-    "original_failure_ids_still_failing": 53,
-    "new_failure_ids": [],
-    "log_sha256": "72006688e7b9d5b5c26738f2e16c1164be21b45745eb1035f7495132713bf53b",
-    "raw_receipts": ".artifacts/acceptance/443-current-route-slice-20261204"
-  },
-  "post_full_suite_current_migration_fixed_original_ids": [
-    "tests/scripts/test_research_sharing_browser.py::test_research_creation_uses_the_authoritative_mode",
-    "tests/scripts/test_research_sharing_browser.py::test_research_sharing_uses_keycloak_only_routes_and_confirms_claim",
-    "tests/server/test_research_catalog_keycloak_session.py::test_research_principal_picker_uses_native_verified_keycloak_session",
-    "tests/server/test_server_research.py::test_server_agent_report_can_be_explicitly_shared_with_provenance"
-  ],
-  "remaining_original_after_focused_migrations_by_set_difference": 42
+  "previously_not_reproduced_without_a_fix": [
+    "tests/data/test_factor_workspace.py::test_source_save_survives_unavailable_optional_workspace"
+  ]
 }
