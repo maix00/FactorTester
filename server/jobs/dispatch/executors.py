@@ -12,57 +12,13 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
 from server.jobs.models import JobRecord
+from server.jobs.artifacts import artifact_root
+from server.jobs.report_outputs import output_requests_for_analysis
+from .artifact_events import CancellationFlag, DispatchEventSink
+from .artifact_sink import _WorkerSink
 
 from .contract import DispatchMessage
 from .worker import ExecutionContext, ExecutionOutcome, JobExecutor
-
-
-class _CancelEvent:
-    def __init__(self, context: ExecutionContext) -> None:
-        self._context = context
-
-    def is_set(self) -> bool:
-        return self._context.cancel_requested()
-
-
-class _ContextSink:
-    """Minimal runner sink; artifacts remain the runner's responsibility."""
-
-    def __init__(self, context: ExecutionContext) -> None:
-        self.context = context
-        self._sequence = 0
-        self.result: Any = None
-        self.error: dict[str, Any] | None = None
-        self.cancelled = False
-
-    def _progress(self, completed: int, total: int, phase: str, percent: float | None, message: str = "") -> None:
-        self._sequence += 1
-        if total <= 0:
-            value = 0.0
-        elif percent is None:
-            value = completed / total * 100.0
-        else:
-            value = float(percent)
-        self.context.report_progress(
-            sequence=self._sequence, phase=str(phase), completed=int(completed),
-            total=int(total), percent=max(0.0, min(100.0, value)), message=str(message),
-        )
-
-    def emit_start(self, *, total: int = 1, groups: int = 1, phase: str = "compute", **_kwargs: Any) -> None:
-        self._progress(0, total, phase, None, "")
-
-    def emit_progress(self, completed: int, total: int, phase: str, *, percent: float | None = None, message: str = "", **_kwargs: Any) -> None:
-        self._progress(completed, total, phase, percent, message)
-
-    def emit_result(self, value: Any, **_kwargs: Any) -> None:
-        self._progress(1, 1, "done", 100.0, "")
-        self.result = value
-
-    def emit_error(self, message: str, *, error_code: str = "execution_failed", cancelled: bool = False, **_kwargs: Any) -> None:
-        if cancelled:
-            self.cancelled = True
-            return
-        self.error = {"code": str(error_code), "message": str(message)}
 
 
 @dataclass
@@ -80,6 +36,8 @@ class ProcessRunnerExecutor:
             })
         if context.cancel_requested():
             return ExecutionOutcome({}, cancelled=True)
+        if not message.matches(record):
+            return ExecutionOutcome({}, error={"code": "dispatch_identity_mismatch", "message": "dispatch does not match frozen JobAttempt"})
         payload = dict(record.job_spec)
         payload.update({
             "kind": record.kind,
@@ -90,32 +48,31 @@ class ProcessRunnerExecutor:
             "runner_path": record.runner_path,
             "_owner": record.owner,
         })
-        payload.setdefault("run_spec", record.job_spec.get("run_spec"))
-        sink = _ContextSink(context)
-        runner(payload, sink, _CancelEvent(context))
-        if sink.cancelled or context.cancel_requested():
-            return ExecutionOutcome(sink.result or {}, cancelled=True)
-        if sink.error is not None:
-            return ExecutionOutcome(sink.result or {}, error=sink.error)
-        if sink.result is None:
+        payload["run_spec"] = record.job_spec.get("run_spec") or {}
+        requested = output_requests_for_analysis(payload['run_spec'].get('output_requests',payload.get('output_requests')) or (), record.kind)
+        receiver = DispatchEventSink(context)
+        sink = _WorkerSink(record.job_id, receiver, artifact_root=str(artifact_root()), retention_mode=record.retention_mode, output_requests=requested, cancel_event=CancellationFlag(context))
+        runner(payload, sink, sink.cancel_event)
+        if receiver.cancelled or context.cancel_requested():
+            return ExecutionOutcome(receiver.result or {}, cancelled=True)
+        if receiver.error is not None:
+            return ExecutionOutcome(receiver.result or {}, error=receiver.error)
+        if receiver.result is None:
             return ExecutionOutcome({}, error={
                 "code": "runner_no_result",
                 "message": "process runner returned without a result or error",
             })
-        return ExecutionOutcome(sink.result)
+        return ExecutionOutcome(receiver.result)
 
 
 class JobExecutorRouter:
     """Route each Job kind to its executor; backtest remains explicit."""
 
-    def __init__(self, *, backtest: JobExecutor, process: ProcessRunnerExecutor, routes: Mapping[str, JobExecutor] | None = None) -> None:
+    def __init__(self, *, backtest: JobExecutor, process: ProcessRunnerExecutor) -> None:
         self.backtest = backtest
         self.process = process
-        self.routes = dict(routes or {})
 
     def execute(self, record: JobRecord, message: DispatchMessage, context: ExecutionContext) -> ExecutionOutcome:
-        if record.kind in self.routes:
-            return self.routes[record.kind].execute(record, message, context)
         if record.kind == "backtest":
             return self.backtest.execute(record, message, context)
         return self.process.execute(record, message, context)

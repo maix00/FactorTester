@@ -157,7 +157,10 @@ def test_parameter_change_and_immutable_retry(frozen, monkeypatch):
         execute(bad)
 
 
-def test_real_default_worker_job_and_persisted_readback(frozen, tmp_path, monkeypatch):
+@pytest.mark.parametrize("retention", ["summary", "full"])
+def test_real_default_worker_job_and_persisted_readback(
+    frozen, tmp_path, monkeypatch, retention
+):
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
     from server.jobs.dispatch.executor_app import executor
     from server.jobs.dispatch.worker import DispatchWorker
@@ -169,6 +172,14 @@ def test_real_default_worker_job_and_persisted_readback(frozen, tmp_path, monkey
     from server.services.research_run_identity import hash_run_spec
 
     repo = JobRepository(tmp_path / "jobs.db")
+    artifact_registrations = []
+    original_record_artifact = repo.record_artifact
+
+    def record_artifact(**kwargs):
+        artifact_registrations.append(kwargs["name"])
+        return original_record_artifact(**kwargs)
+
+    monkeypatch.setattr(repo, "record_artifact", record_artifact)
     h = hash_run_spec(frozen)
     payload = {"run_spec": frozen, "_owner": "local-research"}
     plan = build_execution_plan(payload)
@@ -176,6 +187,7 @@ def test_real_default_worker_job_and_persisted_readback(frozen, tmp_path, monkey
     job = repo.create(
         JobRecord(
             job_id="screening-real",
+            retention_mode=retention,
             run_id="screening-frozen",
             workspace_id="screening",
             owner="local-research",
@@ -201,6 +213,9 @@ def test_real_default_worker_job_and_persisted_readback(frozen, tmp_path, monkey
     )
     outcome = DispatchWorker(repo).execute(message, executor)
     assert outcome["status"] == "succeeded"
+    assert repo.progress(job.job_id, 1)["percent"] == 100.0
+    assert artifact_registrations == ["result"]
+    assert len(list((tmp_path / "artifacts").rglob("*.json"))) == 1
     stored = JobRepository(tmp_path / "jobs.db").require(
         job.job_id, owner="local-research"
     )

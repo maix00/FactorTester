@@ -800,6 +800,9 @@ for _screening_path in (
     "server/services/screening_strategy_runner.py",
 ):
     EXACT_PATH_TESTS[_screening_path] = ("tests/server/test_screening_strategy.py",)
+EXACT_PATH_TESTS["server/jobs/dispatch/artifact_events.py"] = ("tests/server/test_dispatch_artifact_bridge.py", "tests/server/test_screening_strategy.py")
+EXACT_PATH_TESTS["server/jobs/dispatch/artifact_sink.py"] = ("tests/server/test_dispatch_artifact_bridge.py", "tests/server/test_screening_strategy.py", "tests/server/test_job_dispatch_executors.py")
+EXACT_PATH_TESTS["server/jobs/dispatch/contract.py"] = ("tests/server/test_job_dispatch_outbox.py::test_dispatch_message_rejects_unsafe_or_unversioned_payload", "tests/server/test_job_dispatch_outbox.py::test_dispatch_message_roundtrip_is_stable", "tests/server/test_dispatch_artifact_bridge.py", "tests/server/test_job_dispatch_executors.py", "tests/server/test_screening_strategy.py")
 EXACT_PATH_TESTS["server/jobs/dispatch/executors.py"] = ("tests/server/test_job_dispatch_executors.py", "tests/server/test_screening_strategy.py")
 EXACT_PATH_TESTS["server/jobs/dispatch/executor_app.py"] = (
     "tests/server/test_job_dispatch_executors.py", "tests/server/test_screening_strategy.py",

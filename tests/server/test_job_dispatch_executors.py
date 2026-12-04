@@ -10,6 +10,7 @@ from server.jobs.states import JobStatus
 class _Context:
     def __init__(self):
         self.values = []
+        self.job_id = "job-executor"
         self.cancelled = False
 
     def cancel_requested(self):
@@ -22,9 +23,18 @@ class _Context:
 
 def _job(kind: str) -> JobRecord:
     return JobRecord(
-        job_id="job-executor", run_id="run", owner="owner", workspace_id="ws",
-        kind=kind, status=JobStatus.RUNNING, attempt=1,
-        deployment_id="local", service_port=8001, job_spec={"run_spec": {}},
+        job_id="job-executor",
+        run_id="run",
+        owner="owner",
+        workspace_id="ws",
+        kind=kind,
+        status=JobStatus.RUNNING,
+        attempt=1,
+        deployment_id="local",
+        service_port=8001,
+        run_spec_hash="a" * 64,
+        job_spec_hash="b" * 64,
+        job_spec={"run_spec": {}},
     )
 
 
@@ -35,12 +45,14 @@ def _message() -> DispatchMessage:
 def test_process_executor_routes_ic_and_persists_progress():
     def runner(payload, sink, cancel):
         assert payload["kind"] == "ic"
-        sink.emit_start(total=2, phase="compute")
+        sink.emit_start(total=2, groups=1, phase="compute")
         sink.emit_progress(1, 2, "compute", percent=50)
         sink.emit_result({"ic": 0.1})
 
     context = _Context()
-    outcome = ProcessRunnerExecutor({"ic": runner}).execute(_job("ic"), _message(), context)
+    outcome = ProcessRunnerExecutor({"ic": runner}).execute(
+        _job("ic"), _message(), context
+    )
     assert outcome.succeeded
     assert outcome.result_summary == {"ic": 0.1}
     assert context.values[-1]["percent"] == 100.0
@@ -53,7 +65,9 @@ def test_process_executor_cancel_and_unknown_kind():
     assert outcome.error["code"] == "unsupported_job_kind"
     context.cancelled = True
     outcome = ProcessRunnerExecutor({"ic": lambda *_: None}).execute(
-        _job("ic"), _message(), context,
+        _job("ic"),
+        _message(),
+        context,
     )
     assert outcome.cancelled
 
@@ -78,9 +92,24 @@ def test_executor_app_router_is_resolvable(monkeypatch):
     assert isinstance(resolve_executor(), JobExecutorRouter)
 
 
-def test_router_accepts_explicit_nontrading_execution_adapter():
-    class Screening:
-        def execute(self,record,message,context):
-            return ExecutionOutcome({'kind':'screening','orders':[]})
-    router=JobExecutorRouter(backtest=Screening(),process=ProcessRunnerExecutor({}),routes={'screening':Screening()})
-    assert router.execute(_job('screening'),_message(),_Context()).result_summary=={'kind':'screening','orders':[]}
+def test_router_uses_normal_process_runner_for_screening():
+    def screening(payload, sink, cancel):
+        sink.emit_result_summary({"kind": "screening", "orders": []})
+
+    router = JobExecutorRouter(
+        backtest=None, process=ProcessRunnerExecutor({"screening": screening})
+    )
+    assert router.execute(_job("screening"), _message(), _Context()).result_summary == {
+        "kind": "screening",
+        "orders": [],
+    }
+
+
+def test_process_runner_rejects_wrong_dispatch_before_invocation():
+    from dataclasses import replace
+
+    called = []
+    outcome = ProcessRunnerExecutor({"ic": lambda *args: called.append(True)}).execute(
+        replace(_job("ic"), run_spec_hash="c" * 64), _message(), _Context()
+    )
+    assert outcome.error["code"] == "dispatch_identity_mismatch" and not called

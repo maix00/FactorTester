@@ -72,6 +72,13 @@ class DispatchMessage:
     def identity(self) -> tuple[str, int]:
         return self.job_id, self.attempt
 
+    def matches(self, record) -> bool:
+        return (self.identity == (record.job_id, record.attempt)
+                and self.deployment_id == record.deployment_id
+                and self.service_port == record.service_port
+                and self.run_spec_hash == record.run_spec_hash
+                and self.job_spec_hash == record.job_spec_hash)
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "schema_version": self.schema_version,

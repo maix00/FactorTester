@@ -62,3 +62,5 @@ python -m tests.benchmarks.verify_screening_editor \
 优先合入新 `screening_strategy_*` 模块与匹配测试；共同编辑点是默认 executor/router/planner、research_jobs、research_configurations、策略目录路由、strategies.ts/strategy-editor.tsx 和测试选择器。Issue443 仍在活动修改，不自动吸收其未发布改动，也不覆盖其工作区；整合者按最新基线逐个审查这些小型挂接。
 
 后续仍需授权集成、正式节点来源/所有者安装配置、实际身份/队列/中央附件与 JobDetail 全页验收，才能发布。分类/筛选机制可插拔不等于任意用户代码可执行；目前只安装已列版本。经理/风格事件、历史身份/费用完整性及真正前瞻标签仍是数据/研究限制，不能用这次软件接入证明预测有效。无需为普通本地策略创建 TrialPlan。
+
+后续：见[通用附件链最小移植](fund-screening-generic-artifact-port.md)。旧版本验收证据保留；本分支已移除筛选专用二次writer，真实队列仍暂停。

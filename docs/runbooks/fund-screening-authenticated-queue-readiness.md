@@ -74,3 +74,5 @@
 ## 本轮证据
 
 `.artifacts/screening-real-e2e-readiness/preflight.json` 保存非秘密检查事实与原测试/浏览器证据哈希；不含凭据或私有基金明细。此次未重跑旧历史或以mock补齐端到端，未进行生产变更。下一触发是合法隔离入口与角色/来源/queue/附件配置到位；没有这些输入就停止，不反复探测公网或消耗数据额度。
+
+后续：见[通用附件链最小移植](fund-screening-generic-artifact-port.md)。旧版本验收证据保留；本分支已移除筛选专用二次writer，真实队列仍暂停。

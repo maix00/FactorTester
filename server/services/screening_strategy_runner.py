@@ -141,75 +141,37 @@ def run_screening(payload, sink, cancel_event):
     if cancel_event.is_set():
         sink.emit_error("screening cancelled", cancelled=True)
         return
-    sink.emit_start(total=1, phase="screening")
+    sink.emit_start(total=1, groups=1, phase="screening")
     # A persisted planning hash is rechecked by the generic worker; independently
     # validate the complete frozen source/plan before any source code executes.
     result = execute(payload["run_spec"])
     if cancel_event.is_set():
         sink.emit_error("screening cancelled", cancelled=True)
         return
-    sink.emit_result(result)
-
-
-class ScreeningJobExecutor:
-    """Thin existing process/JSON-artifact adapter; large results stay out of listings."""
-
-    def execute(self, record, message, context):
-        from server.jobs.dispatch.executors import ProcessRunnerExecutor
-        from server.jobs.dispatch.worker import ExecutionOutcome
-        from server.jobs.artifacts import artifact_root
-        from server.jobs.json_artifact_writer import write_json_artifact
-
-        outcome = ProcessRunnerExecutor({"screening": run_screening}).execute(
-            record, message, context
-        )
-        if not outcome.succeeded or outcome.cancelled:
-            return outcome
-        full = outcome.result_summary
-        relative = (
-            "screening/"
-            + digest(record.job_id)
-            + "/attempt-"
-            + str(record.attempt)
-            + "/result.json"
-        )
-        receipt = write_json_artifact(artifact_root() / relative, full)
-        context.repository.record_artifact(
-            job_id=record.job_id,
-            name="result",
-            relative_path=relative,
-            content_type="application/json",
-            content_hash=receipt.content_hash,
-            size_bytes=receipt.size_bytes,
-            retention_mode="retained",
-            artifact_role="output",
-            artifact_kind="core",
-            file_name="screening-result.json",
-            title_zh="研究池成员与决策证据",
-        )
-        keys = [
-            "success",
-            "kind",
-            "strategy_id",
-            "strategy_revision",
-            "source_snapshot_ref",
-            "source_candidate_version",
-            "source_input_sha256",
-            "source_observed_at",
-            "decision_at",
-            "research_grain",
-            "state_counts",
-            "orders_emitted",
-            "qualification_certified",
-            "predictive_acceptance",
-            "execution_status",
-            "decision_sha256",
-        ]
-        summary = {k: full[k] for k in keys}
-        summary.update(
-            member_count=len(full["members"]),
-            orders=[],
-            result_artifact="result",
-            result_sha256=receipt.content_hash,
-        )
-        return ExecutionOutcome(summary)
+    # The generic worker sink owns writing and registration; never wrap its
+    # returned summary and write the same result a second time.
+    sink.emit_core_artifact("result", result)
+    keys = [
+        "success",
+        "kind",
+        "strategy_id",
+        "strategy_revision",
+        "source_snapshot_ref",
+        "source_candidate_version",
+        "source_input_sha256",
+        "source_observed_at",
+        "decision_at",
+        "research_grain",
+        "state_counts",
+        "orders_emitted",
+        "qualification_certified",
+        "predictive_acceptance",
+        "execution_status",
+        "decision_sha256",
+    ]
+    summary = {key: result[key] for key in keys}
+    summary.update(
+        member_count=len(result["members"]), orders=[], result_artifact="result"
+    )
+    sink.emit_progress(1, 1, "done", percent=100.0)
+    sink.emit_result_summary(summary)
