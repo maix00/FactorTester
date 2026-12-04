@@ -2039,5 +2039,40 @@ for _sqlite_caller in (
 _client_catalog = "tools/cli/release/research_reporting/local_catalog.py"
 EXACT_PATH_TESTS[_client_catalog] += ("tests/release/test_client_wheel.py",)
 
+# The registered-branch adapter composes current authorization, immutable
+# history, packaged CLI and the existing durable client queue.
+_COLLABORATION_TARGETS = (
+    "tests/server/test_report_collaboration_http.py",
+    "tests/release/test_report_collaboration_workflow.py",
+    "tests/release/test_public_research_outbox.py",
+    "tests/cli/test_research_catalog_commands.py",
+    "tests/release/test_client_wheel.py",
+    "tests/server/test_research_branches.py",
+    "tests/server/test_research_profile_keycloak_branch.py",
+    "tests/server/test_research_couchdb_publication.py",
+    "tests/server/test_research_couchdb_publication_routes.py",
+    "tests/server/test_federated_local_report.py",
+    "tests/server/test_federated_public_data.py",
+    "tests/server/test_local_report_publication.py",
+    "tests/server/test_client_local_report_publication.py",
+)
+for _branch_caller in (
+    "tools/cli/release/research_reporting/couchdb_branch_publication.py",
+    "tools/cli/release/research_reporting/collaboration.py",
+    "tools/cli/release/research_reporting/public_research/client.py",
+    "tools/cli/release/research_reporting/public_research/outbox.py",
+    "tools/cli/client_research.py",
+    "tools/cli/commands/research_report_branch.py",
+    "server/manager/services/research_branches.py",
+    "server/manager/services/research_couchdb_publication.py",
+    "server/manager/http/research_branch_routes.py",
+    "server/manager/http/research_catalog_routes.py",
+    "server/manager/http/federation/public_data.py",
+):
+    EXACT_PATH_TESTS[_branch_caller] = tuple(dict.fromkeys(
+        (*EXACT_PATH_TESTS.get(_branch_caller, ()), *_COLLABORATION_TARGETS)))
+EXACT_PATH_TESTS["tests/report_collaboration_fixture.py"] = (
+    "tests/server/test_report_collaboration_http.py", "tests/release/test_report_collaboration_workflow.py")
+
 if __name__ == "__main__":
     raise SystemExit(main())

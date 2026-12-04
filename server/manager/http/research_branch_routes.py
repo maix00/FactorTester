@@ -67,7 +67,7 @@ class ResearchBranchRoutesMixin:
             report = catalog._report_row(report_id)
             result = self._research_couch_service().read(session=session,
                 research_id=report['research_id'], report_id=report_id, publication_ref=publication_id,
-                branch_ref=branch_id, metadata_only=True, requires_publish=True)
+                branch_ref=branch_id, metadata_only=True, requires_publish=True, profile_ref=profile_ref)
             publication = result.get('publication')
             if (result.get('publish_authorized') is not True or not isinstance(publication, dict)
                     or publication.get('publication_id') != publication_id

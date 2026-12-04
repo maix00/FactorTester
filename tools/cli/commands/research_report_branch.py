@@ -48,10 +48,17 @@ def branch_list(research_id: str) -> None:
 @click.option("--branch-id", default="", help="branch id")
 @click.option("--publication-id", default="", help="branch-list 返回的跨服务器或客户端 publication_id")
 @click.option("--chapter-id", default="", help="读取具体章节；省略时只读取目录")
+@click.option('--research-id', default='', help='CouchDB 发布所属 Research')
+@click.option('--report-id', default='', help='CouchDB 发布所属 Report')
+@click.option('--generation', type=click.IntRange(min=0), default=None)
+@click.option('--projection-hash', default='', help='冻结版本的 projection hash')
+@click.option('--server-id', default='', help='已登记的来源服务器')
 @friendly_errors
 def branch_read(
     target_ref: str | None, profile_id: str, report_workspace_id: str, branch_id: str,
     publication_id: str = "", chapter_id: str = "",
+    research_id: str = '', report_id: str = '', generation: int | None = None,
+    projection_hash: str = '', server_id: str = '',
 ) -> None:
     """读取某个创建者(branch 归属 principal)工作区里的 branch 内容。"""
     if publication_id:
@@ -59,10 +66,13 @@ def branch_read(
             raise click.UsageError("--publication-id 不可与本地服务器分支定位参数混用")
         _json(client_from_config().read_publication_branch(
             publication_id, chapter_id=chapter_id,
+            **({key: value for key, value in {'research_id': research_id, 'report_id': report_id,
+                'generation': generation, 'projection_hash': projection_hash, 'server_id': server_id}.items()
+                if value is not None and value != ''}),
         ))
         return
-    if chapter_id:
-        raise click.UsageError("--chapter-id 需要 --publication-id")
+    if chapter_id or research_id or report_id or generation is not None or projection_hash or server_id:
+        raise click.UsageError("章节和发布版本定位参数需要 --publication-id")
     if not all((target_ref, profile_id, report_workspace_id, branch_id)):
         raise click.UsageError(
             "提供 --publication-id，或完整的 target_ref/--profile-id/"

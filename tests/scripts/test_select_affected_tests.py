@@ -600,7 +600,7 @@ def test_nautilus_adjustment_and_node_routes_select_contract_tests():
         "tests/server/test_bundle_data_column_declarations.py",
         "tests/server/test_nautilus_source_registry.py",
         "tests/server/test_nautilus_source_declarations.py",
-    }
+    } | set(selector._COLLABORATION_TARGETS)
     assert all((selector.ROOT / path).is_file() for path in targets)
 
 

@@ -49,6 +49,21 @@ def _identifier(value, field):
 
 
 class ResearchBranchesMixin:
+    def require_registered_branch_writer(self, report_id, branch_id, *, actor, profile_ref):
+        """Reuse the existing live Profile write contract for one reserved branch."""
+        if self._profile_authorizer is None:
+            raise RuntimeError('registered branch publication requires Keycloak Profile policy')
+        report = self._report_row(report_id)
+        with connect_sqlite(self.db_path, readonly=True) as conn:
+            row = conn.execute('SELECT * FROM research_catalog_branches WHERE report_id=? AND branch_id=?',
+                               (report_id, branch_id)).fetchone()
+        if row is None or (row['principal_ref'], row['profile_ref']) != (actor, profile_ref):
+            raise PermissionError('publication does not belong to this registered branch writer')
+        decision = self._branch_profile_decision(report, actor, profile_ref)
+        with connect_sqlite(self.db_path, readonly=True) as conn:
+            self._branch_member(conn, report, actor, profile_ref, decision)
+        return dict(row)
+
     def _branch_profile_decision(self, report, actor: str, profile_ref: str):
         """Ask Keycloak before acquiring SQLite's writer lock, when enabled."""
         authorizer = self._profile_authorizer

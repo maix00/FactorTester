@@ -160,6 +160,11 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                 if query.get('requires_publish', ['0']) not in (['0'], ['1']):
                     raise ValueError('invalid report authorization option')
                 requires_publish = query.get('requires_publish') == ['1']
+                if len(query.get('profile_ref', [])) > 1:
+                    raise ValueError('only one branch Profile may be selected')
+                profile_ref = query.get('profile_ref', [''])[0]
+                if profile_ref and (not requires_publish or local_publication):
+                    raise ValueError('Profile binding requires registered branch publication preflight')
                 if query.get('requires_edit', ['0']) not in (['0'], ['1']):
                     raise ValueError('invalid report authorization option')
                 requires_edit = query.get('requires_edit') == ['1']
@@ -193,6 +198,7 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                             'publication_ref': publication_ref or '', 'branch_ref': branch_ref, 'attachment': attachment,
                             'metadata_only': metadata_only, 'requires_publish': requires_publish, 'requires_edit': requires_edit,
                             **frozen,
+                            **({'profile_ref': profile_ref} if profile_ref else {}),
                             **({'source_kind': 'catalog'} if publication else {})})
                     if not server_admission(session, state=self.state, use_cache=False)[0]:
                         raise PermissionError('current Manager access is not authorized')
@@ -228,6 +234,7 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                         research_id=research_id, report_id=report_id,
                         publication_ref=publication_ref or '', branch_ref=branch_ref, attachment=attachment,
                         **frozen,
+                        **({'profile_ref': profile_ref} if profile_ref else {}),
                         **({'metadata_only': True} if metadata_only else {}),
                         **({'requires_publish': True} if requires_publish else {}),
                         **({'requires_edit': True} if requires_edit else {}))
@@ -571,12 +578,13 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                 json_response(self, {'success': True, 'publication': value}, 201)
                 return True
             if publication:
-                if set(data) - {"branch_ref", "projection", "expected_revision", "authoring"}:
+                if set(data) - {"branch_ref", "projection", "expected_revision", "authoring", "profile_ref"}:
                     raise ValueError("unsupported report publication fields")
                 value = self._research_couch_service().publish(
                     session=session, research_id=unquote(publication.group(1)), report_id=unquote(publication.group(2)),
                     branch_ref=str(data.get("branch_ref") or ""), projection=data.get("projection"),
                     expected_revision=data.get("expected_revision"),
+                    **({'profile_ref': data['profile_ref']} if 'profile_ref' in data else {}),
                     **({'authoring': data['authoring']} if 'authoring' in data else {}))
                 json_response(self, {"success": True, "publication": value}, 201)
                 return True

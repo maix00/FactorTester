@@ -106,7 +106,7 @@ class FederationPublicDataRoutesMixin:
                     or type(payload.get('requires_publish', False)) is not bool
                     or type(payload.get('requires_edit', False)) is not bool
                     or payload.get('source_kind', 'local') not in ('local', 'catalog')
-                    or set(payload) - {'research_id', 'report_id', 'publication_ref', 'branch_ref', 'attachment', 'metadata_only', 'requires_publish', 'requires_edit', 'source_kind', 'expected_generation', 'expected_projection_hash'}):
+                    or set(payload) - {'research_id', 'report_id', 'publication_ref', 'branch_ref', 'attachment', 'metadata_only', 'requires_publish', 'requires_edit', 'source_kind', 'expected_generation', 'expected_projection_hash', 'profile_ref'}):
                 raise PermissionError('verified report reader is required')
             store = report_store_from_environment()
             if payload.get('source_kind') == 'catalog':
@@ -121,6 +121,7 @@ class FederationPublicDataRoutesMixin:
                    if 'expected_generation' in payload or 'expected_projection_hash' in payload else {}),
                 **({'metadata_only': True} if payload.get('metadata_only') else {}),
                 **({'requires_publish': True} if payload.get('requires_publish') else {}),
+                **({'profile_ref': payload['profile_ref']} if payload.get('profile_ref') else {}),
                 **({'requires_edit': True} if payload.get('requires_edit') else {}))
             if payload.get('attachment'):
                 return {'content_base64': base64.b64encode(result['content']).decode('ascii'),

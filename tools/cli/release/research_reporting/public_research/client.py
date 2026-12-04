@@ -331,6 +331,9 @@ class PublicResearchClient:
         try:
             operation = self.outbox.load(operation_id)
             manifest = operation["manifest"]
+            if manifest['kind'] == 'couchdb_publish':
+                from ..couchdb_branch_publication import sync_branch_operation
+                return sync_branch_operation(self, operation_id, operation)
             if manifest["kind"] == "revoke":
                 raise ManagerRequestError(409,
                     "Legacy publication revocation requires migration to Keycloak Research grants")
