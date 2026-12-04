@@ -2025,5 +2025,9 @@ for _sqlite_caller in (
 ):
     EXACT_PATH_TESTS[_sqlite_caller] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get(_sqlite_caller, ()), *_SQLITE_LIFECYCLE_TARGETS)))
 
+# Client-owned storage must also remain importable from the standalone wheel.
+_client_catalog = "tools/cli/release/research_reporting/local_catalog.py"
+EXACT_PATH_TESTS[_client_catalog] += ("tests/release/test_client_wheel.py",)
+
 if __name__ == "__main__":
     raise SystemExit(main())

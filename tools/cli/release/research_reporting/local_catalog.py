@@ -14,7 +14,7 @@ from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from tools.data.sqlite.db import connect_sqlite
+from tools.cli.core.sqlite import connect_sqlite
 from tools.cli.release.local_profile_contracts import validate_local_identifier
 from tools.cli.release.locations import validate_client_root
 

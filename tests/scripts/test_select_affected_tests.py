@@ -1192,6 +1192,7 @@ def test_report_sync_helpers_select_only_relevant_contracts():
                     "tests/release/test_local_research_catalog.py"}
         if path.endswith("/local_catalog.py"):
             expected.update(selector._SQLITE_LIFECYCLE_TARGETS)
+            expected.add("tests/release/test_client_wheel.py")
         assert set(targets) == expected
 
 
