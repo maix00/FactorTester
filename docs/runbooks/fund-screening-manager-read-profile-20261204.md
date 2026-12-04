@@ -4,7 +4,7 @@
 
 ## 可重现输入与方法
 
-复制已验收本地四例的phase2/cold-state.tar.gz（SHA256 908dedc73d3c882186446b231d815bad235da0723f270ec169348f53061b69aa），原件不改。四个真实JobSpec大小约8.86/8.86/8.86/12.50MB。只在临时数据库副本中将D状态切换为planning/queued以测量原plan/claim方法；四条原始JobSpec字节hash、JobSpec hash及RunSpec hash均不改。没有新建金融样本或通过合成身份声称鉴权已验收。
+复制已验收本地四例的phase2/cold-state.tar.gz（SHA256 908dedc73d3c882186446b231d815bad235da0723f270ec169348f53061b69aa），原件不改。四个真实JobSpec UTF8字节数为9,559,517 / 9,559,521 / 9,559,517 / 13,717,013B（早期prepare里的spec_bytes其实为SQLite字符数，见authority_and_files.json的字节核对）。只在临时数据库副本中将D状态切换为planning/queued以测量原plan/claim方法；四条原始JobSpec字节hash、JobSpec hash及RunSpec hash均不改。没有新建金融样本或通过合成身份声称鉴权已验收。
 
 `scripts/test/profile_screening_job_reads.py`使用GTHT Python3.14、原固定alpha覆盖依赖；每阶段独立子进程，3次tracemalloc分配样本。输入/模块预热和文件准备在计时外；块体为真实序列化输入的256KiB前缀。另各12次关闭tracemalloc测RSS，避免把追踪器自身的内存保留误当作应用缓存。
 
@@ -39,3 +39,5 @@
 上述分配差异和回归通过支持**一次**完整远程复验；仍保持3GiB/2CPU/1GiB总预算、已有镜像、原真实来源/策略，增加仅记录数值的Manager阶段RSS/cgroup探针，不改鉴权或结果。若D仍失败，保留准确阻塞，不以本地分配改善宣称连续运行通过。
 
 #443只需移植queries读取边界和ExecutionNodeService元数据挂钩；不覆盖其新版报告/附件链。路线图差异另存fund-screening-roadmap-correspondence-20261204.md：已有真实精选池，未证的是未来顶部优选及费后增量，不照搬0–100权重或静默改250/252协议口径。
+
+后续一次真实远程复验已完成：四例连续通过、无OOM，Manager仍有47次memory.events.max，详见[完整远程验收](fund-screening-remote-four-case-acceptance-20261204.md)。这是固定规模的局部修复验证，不是全局容量或预测证据。
