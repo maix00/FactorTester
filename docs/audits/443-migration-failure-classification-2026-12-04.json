@@ -147,7 +147,8 @@
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "failed",
+      "post_full_suite_focused": "passed at070ed7bcb/0886ba062; current rendered hooks, not another full suite"
     },
     {
       "nodeid": "tests/scripts/test_react_account_entry_browser.py::test_account_entry_uses_shared_settings_and_has_a_return_path",
@@ -157,7 +158,8 @@
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "failed",
+      "post_full_suite_focused": "passed at070ed7bcb/0886ba062; current rendered hooks, not another full suite"
     },
     {
       "nodeid": "tests/scripts/test_report_lazy_rendering.py::test_report_leaf_rendering_waits_for_intersection",
@@ -877,7 +879,7 @@
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_data_node_compose.py::test_execution_consumers_mount_node_local_settings",
@@ -897,7 +899,7 @@
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_factor_detail_http.py::test_factor_detail_reads_one_owner_scoped_factor_without_loading_library",
@@ -1097,7 +1099,7 @@
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_manager_server_access.py::test_manager_identity_route_returns_server_owned_access_projection",
@@ -1107,7 +1109,7 @@
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_manager_server_access.py::test_manager_health_route_returns_redacted_runtime_checks",
@@ -1117,7 +1119,7 @@
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_manager_server_access.py::test_manager_access_script_route_verifies_and_downloads_declared_asset",
@@ -1127,7 +1129,7 @@
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_profile_directory.py::test_directory_uses_composite_identity_and_direct_subordinates",
@@ -1217,7 +1219,7 @@
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_report_collaboration_http.py::test_client_profile_fork_upload_over_real_control_and_object_http",
@@ -1247,8 +1249,7 @@
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed",
-      "post_full_suite_focused": "passed: report export module 11 passed; commit hook93 passed at89035f5b1"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_research_export.py::test_publication_export_route_maps_pdf_to_501",
@@ -1258,8 +1259,7 @@
       "priority_if_unresolved": "P0",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed",
-      "post_full_suite_focused": "passed: report export module 11 passed; commit hook93 passed at89035f5b1"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_research_publication_sync_owner.py::test_public_research_write_fails_closed_without_current_role[None-publish]",
@@ -1489,16 +1489,16 @@
   "invalid_attempt": "wrong-runtime-pytest.log preserved separately; base Python collection is not treated as project regression evidence",
   "limits": "No new full-suite green claim. This record classifies observed failures, not authorization vulnerabilities; status fixes are supported by normal focused tests. No permission relaxation, case deletion, production changes or hook bypass.",
   "latest_full_suite": {
-    "sha": "22d1420b6",
-    "passed": 6425,
-    "failed": 62,
+    "sha": "f028a5252",
+    "passed": 6439,
+    "failed": 53,
     "errors": 0,
     "skipped": 11,
-    "seconds": 626.71,
-    "original_failure_ids_still_failing": 62,
+    "seconds": 679.42,
+    "original_failure_ids_still_failing": 53,
     "new_failure_ids": [],
-    "log_sha256": "5f457dc1415b8b44a9c25db609608414172d450d5a03107ced1ff71b882c7604",
-    "raw_receipts": ".artifacts/acceptance/443-owner-fixture-full-20261204"
+    "log_sha256": "72006688e7b9d5b5c26738f2e16c1164be21b45745eb1035f7495132713bf53b",
+    "raw_receipts": ".artifacts/acceptance/443-current-route-slice-20261204"
   },
   "latest_full_suite_pending_modules": {
     "tests/data/test_factor_workspace.py": 1,
@@ -1515,23 +1515,29 @@
     "tests/server/test_agent_flow_authorization.py": 1,
     "tests/server/test_catalog_report_client_sync.py": 1,
     "tests/server/test_cli_aliases.py": 1,
-    "tests/server/test_client_release_upload.py": 1,
-    "tests/server/test_dispatch_overview.py": 1,
     "tests/server/test_fixed_service_checkout.py": 1,
     "tests/server/test_job_dispatch_smoke.py": 1,
     "tests/server/test_local_report_publication.py": 1,
-    "tests/server/test_local_run_transfer.py": 1,
-    "tests/server/test_manager_server_access.py": 3,
-    "tests/server/test_protocol_manifest.py": 1,
     "tests/server/test_report_collaboration_http.py": 1,
     "tests/server/test_research_catalog_keycloak_session.py": 1,
-    "tests/server/test_research_export.py": 2,
     "tests/server/test_server_research.py": 1,
     "tests/skills/test_traderesearch_server_maintenance_skill.py": 1
   },
-  "post_full_suite_export_fixed_original_ids": [
-    "tests/server/test_research_export.py::test_publication_export_route_maps_pdf_to_501",
-    "tests/server/test_research_export.py::test_publication_export_route_streams_markdown"
+  "previous_full_suite": {
+    "sha": "22d1420b6",
+    "passed": 6425,
+    "failed": 62,
+    "errors": 0,
+    "skipped": 11,
+    "seconds": 626.71,
+    "original_failure_ids_still_failing": 62,
+    "new_failure_ids": [],
+    "log_sha256": "5f457dc1415b8b44a9c25db609608414172d450d5a03107ced1ff71b882c7604",
+    "raw_receipts": ".artifacts/acceptance/443-owner-fixture-full-20261204"
+  },
+  "post_full_suite_frontend_fixed_original_ids": [
+    "tests/scripts/test_client_broker_accounts_browser.py::test_trading_selects_and_checks_accounts_on_the_current_device[390]",
+    "tests/scripts/test_react_account_entry_browser.py::test_account_entry_uses_shared_settings_and_has_a_return_path"
   ],
-  "remaining_original_after_focused_export_by_set_difference": 60
+  "remaining_original_after_focused_frontend_by_set_difference": 51
 }
