@@ -1273,6 +1273,7 @@ def test_synthetic_research_transport_selects_real_creator_grant_and_read_contra
             "tests/server/test_job_report_publication.py",
             "tests/server/test_keycloak_research_authorization.py",
             "tests/server/test_research_export.py",
+            "tests/server/test_server_research.py",
             "tests/server/test_server_research_collaboration.py",
         ],
     )
@@ -1288,6 +1289,7 @@ def test_manager_session_fixture_selects_live_admission_and_capability_boundarie
             "tests/server/test_manager_server_access.py",
             "tests/server/test_protocol_manifest.py",
             "tests/server/test_server_admission.py",
+            "tests/server/test_server_research.py",
         ],
     )
 
