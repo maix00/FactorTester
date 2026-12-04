@@ -69,3 +69,23 @@ def test_native_batch_audit_panels_match_explicit_forward_returns_and_rank_ic(la
     expected_ic = expected_fe.corrwith(expected_re.shift(-lag), axis=1, method="spearman")
     np.testing.assert_allclose(series.to_numpy(), expected_ic.to_numpy(), equal_nan=True)
     assert mask.to_numpy().all()
+
+    # Exercise the actual Job scheduler too, including bounded prepared panels
+    # and collection/disposal, rather than only testing the Excel adapter.
+    from server.jobs.ic_analysis.execution import _compute_ic_groups
+    key = ("signal", "MIN1", 1, "CLOSE", "MIN1", lag, "rank", signal.alias)
+    computed = _compute_ic_groups(
+        session, [(key, [signal])],
+        {key: {"FE": signal, "RE": returns, "Lag": lag, "$F": "1min"}},
+        lag, {signal.alias: "MIN1"},
+    )
+    np.testing.assert_allclose(
+        computed.series_by_column_lag[signal.alias][lag].to_numpy(),
+        expected_ic.to_numpy(), equal_nan=True,
+    )
+
+
+def test_retired_single_root_ic_executor_is_not_a_production_entrypoint():
+    from tools.analytics.factor_analysis import ic
+
+    assert not hasattr(ic, "run_ic_for_factor")
