@@ -11,6 +11,8 @@ from urllib.request import Request, urlopen
 from scripts.release.update_manifest import create_update_manifest, write_update_manifest
 from server.manager.objects.adapters.client_release import ClientReleaseDestinationAdapter
 from server.manager import runtime as manager
+from tests.keycloak_research_fixture import ResearchIdentityFixture
+from tests.manager_keycloak_fixture import install_manager_identity
 from tools.cli.release.client_release_bundle import build_client_release_bundle
 
 from tests.release.test_update_channel_manifest import _keys
@@ -77,7 +79,10 @@ def test_uploaded_beta_bundle_is_verified_and_activated(tmp_path: Path) -> None:
     assert (release_root / "assets/beta" / f"{digest}.dmg").read_bytes() == dmg.read_bytes()
 
 
-def test_release_upload_access_requires_manager_session(tmp_path: Path) -> None:
+def test_release_upload_access_requires_manager_session(tmp_path: Path, monkeypatch) -> None:
+    authority = ResearchIdentityFixture(["GTHT@MaxJJW@1234"])
+    install_manager_identity(monkeypatch, authority, server_id="local", username="GTHT@MaxJJW@1234",
+                             token_alias="release-token", roles=("public_server:login", "admin_console:manage"))
     state = manager.ManagerState(tmp_path, "python", server_id="local")
     state.prepare_object_upload = lambda **kwargs: {
         "url": "http://127.0.0.1:7997/v1/transfers/a/upload",
@@ -106,7 +111,7 @@ def test_release_upload_access_requires_manager_session(tmp_path: Path) -> None:
         except Exception as exc:
             assert getattr(exc, "code", None) == 403
 
-        token, _, _ = state._issue_session("GTHT@MaxJJW@1234", "super_admin")
+        token = "release-token"
         allowed = Request(
             denied.full_url,
             data=body,

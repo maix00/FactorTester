@@ -1835,6 +1835,8 @@ EXACT_PATH_TESTS["tests/server/test_research_publication_sync_owner.py"] = (
     "tests/server/test_research_publication_sync_owner.py",
 )
 EXACT_PATH_TESTS["tests/manager_keycloak_fixture.py"] = (
+    "tests/server/test_client_release_upload.py",
+    "tests/server/test_local_run_transfer.py",
     "tests/server/test_manager_server_access.py",
     "tests/server/test_protocol_manifest.py",
     "tests/scripts/test_worktree_manager_artifact_transfer_access.py",

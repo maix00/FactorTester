@@ -1280,6 +1280,8 @@ def test_manager_session_fixture_selects_live_admission_and_capability_boundarie
     assert selector.select({"tests/manager_keycloak_fixture.py"}) == (
         "SCOPED", [
             "tests/scripts/test_worktree_manager_artifact_transfer_access.py",
+            "tests/server/test_client_release_upload.py",
+            "tests/server/test_local_run_transfer.py",
             "tests/server/test_manager_server_access.py",
             "tests/server/test_protocol_manifest.py",
             "tests/server/test_server_admission.py",
