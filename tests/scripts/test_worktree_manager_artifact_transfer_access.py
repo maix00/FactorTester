@@ -27,6 +27,20 @@ def _isolated_manager_sqlite(tmp_path, monkeypatch):
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "manager.sqlite")
 
 
+@pytest.fixture(autouse=True)
+def _verified_keycloak_creator_and_reader(monkeypatch, request):
+    from tests.keycloak_research_fixture import ResearchIdentityFixture
+    from tests.manager_keycloak_fixture import install_manager_identity
+    from server.identity import server_admission
+    authority = ResearchIdentityFixture(["alice", "bob"])
+    install_manager_identity(monkeypatch, authority, server_id=(
+        "requesting-manager" if request.node.originalname == "test_job_detail_response_preserves_federated_origin_for_later_artifact_reads"
+        else "local-feat"))
+    with authority.as_user("alice"):
+        yield authority
+    server_admission.clear_server_admission_cache()
+
+
 @contextmanager
 def _running(server):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -64,9 +78,6 @@ def test_manager_issues_public_7997_capability_for_local_artifact(
         "python",
         server_id="local-feat",
         state_root=tmp_path / "manager-state",
-    )
-    state._sessions[state._token_hash("user-token")] = (
-        "alice", "user", float("inf"),
     )
     data_runtime = DataPlaneRuntime(
         server_id=state.server_id,
@@ -156,9 +167,6 @@ def test_authorized_account_artifact_read_uses_indexed_job_owner(
         server_id="local-feat",
         state_root=tmp_path / "manager-state",
     )
-    state._sessions[state._token_hash("user-token")] = (
-        "alice", "user", float("inf"),
-    )
     route = ServiceRoute(
         server_id=state.server_id,
         role="feat",
@@ -242,9 +250,6 @@ def test_unrelated_account_cannot_use_public_job_projection(
         server_id="local-feat",
         state_root=tmp_path / "manager-state",
     )
-    state._sessions[state._token_hash("user-token")] = (
-        "alice", "user", float("inf"),
-    )
     route = ServiceRoute(
         server_id=state.server_id,
         role="feat",
@@ -298,9 +303,6 @@ def test_job_detail_response_preserves_federated_origin_for_later_artifact_reads
         "python",
         server_id="requesting-manager",
         state_root=tmp_path / "detail-state",
-    )
-    state._sessions[state._token_hash("user-token")] = (
-        "alice", "user", float("inf"),
     )
     route = ServiceRoute(
         server_id="remote-main",
@@ -582,9 +584,6 @@ def test_manager_queries_only_one_page_from_local_json_artifact(
         tmp_path / "repo", "python", server_id="local-feat",
         state_root=tmp_path / "manager-state",
     )
-    state._sessions[state._token_hash("user-token")] = (
-        "alice", "user", float("inf"),
-    )
     state.job_index.upsert("alice", [{
         "job_id": "job-query", "owner": "alice",
         "storage_server_id": "local-feat",
@@ -732,8 +731,16 @@ def test_local_unprotected_manager_uses_anonymous_transfer_principal(
         )) as response:
             value = json.loads(response.read())
 
-    assert value["success"] is True
-    assert captured["principal"] == "__public_jobs__"
+        assert value["success"] is True
+        assert captured["principal"] == "__public_jobs__"
+        # A verified session uses its own principal; it must not inherit the
+        # explicit unprotected/public projection's anonymous namespace.
+        with urlopen(Request(
+            endpoint + "/api/jobs/job-1/artifacts/result.bin/access?port=8141",
+            data=b"", method="POST", headers={"Authorization": "Bearer user-token"},
+        )) as response:
+            assert json.loads(response.read())["success"] is True
+        assert captured["principal"] == "alice"
 
 
 def test_local_unprotected_manager_does_not_expose_input_artifact(
@@ -790,9 +797,6 @@ def test_manager_issues_public_7997_capability_and_reports_verified_upload(
         "python",
         server_id="local-feat",
         state_root=tmp_path / "manager-state",
-    )
-    state._sessions[state._token_hash("user-token")] = (
-        "alice", "user", float("inf"),
     )
     data_runtime = DataPlaneRuntime(
         server_id=state.server_id,

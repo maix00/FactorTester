@@ -1829,7 +1829,12 @@ EXACT_PATH_TESTS["server/jobs/factor_inputs/coverage.py"] = (
     "tests/factors/test_factor_type_analysis.py",
     "tests/server/test_ic_multi_family_execution.py",
 )
+EXACT_PATH_TESTS["tests/manager_keycloak_fixture.py"] = (
+    "tests/scripts/test_worktree_manager_artifact_transfer_access.py",
+    "tests/server/test_server_admission.py",
+)
 EXACT_PATH_TESTS["tests/keycloak_research_fixture.py"] = (
+    "tests/scripts/test_worktree_manager_artifact_transfer_access.py",
     "tests/server/test_current_research_identity_fixture.py",
     "tests/server/test_keycloak_research_authorization.py",
     "tests/server/test_server_research_collaboration.py",
