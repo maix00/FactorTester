@@ -55,6 +55,17 @@ class ResearchObjectTransfer:
         expected_size = int(metadata.get("size_bytes") or 0)
         expected_sha256 = str(metadata.get("content_hash") or "").strip().lower()
         object_id = research_object_id(publication_id, item_id)
+        from server.identity.request_context import current_verified_identity
+        identity = current_verified_identity()
+        verified = {}
+        if identity is not None:
+            session = identity[1]
+            stable = str(session.get('tr_identity_id') or '').strip()
+            if not stable or session.get('username') != viewer_ref:
+                raise PermissionError('research object reader does not match the verified identity')
+            # The data source checks this signed stable identity against its
+            # own live policy. Never forward the browser's access token.
+            verified['principal_identity_id'] = stable
         access = self.access_provider(
             principal=str(viewer_ref or "__public_jobs__"),
             storage_server_id=source_server_id,
@@ -65,6 +76,7 @@ class ResearchObjectTransfer:
             idempotency_key=(
                 f"research-object:{object_kind}:{object_id}:{expected_sha256}"
             ),
+            **verified,
         )
         local_url, tls_context = loopback_client_access(access.get("url"))
         request = Request(

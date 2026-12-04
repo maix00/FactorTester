@@ -445,7 +445,7 @@ def test_manager_object_ticket_and_7997_upload_promote_research_attachment(
         # A previously issued capability must still consult the source's live policy.
         with pytest.raises(HTTPError) as revoked:
             urlopen(read_bytes)
-        assert revoked.value.code == 403
+        assert revoked.value.code == 403, revoked.value.read().decode()
 
     with authority.as_user("alice"):
         assert state.public_research.attachment(receipt["publication_id"], f"attachment:sha256:{digest}", "alice")[0] == raw

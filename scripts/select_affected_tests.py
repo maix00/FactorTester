@@ -2073,6 +2073,14 @@ for _branch_caller in (
         (*EXACT_PATH_TESTS.get(_branch_caller, ()), *_COLLABORATION_TARGETS)))
 EXACT_PATH_TESTS["tests/report_collaboration_fixture.py"] = (
     "tests/server/test_report_collaboration_http.py", "tests/release/test_report_collaboration_workflow.py")
+EXACT_PATH_TESTS["tests/manager_browser_fixture.py"] = ("tests/scripts/test_worktree_flask_manager.py",)
+EXACT_PATH_TESTS["server/manager/services/research_object_transfer.py"] = (
+    "tests/server/test_research_object_transfer_tls.py",
+    "tests/scripts/test_worktree_flask_manager.py",
+    "tests/scripts/test_worktree_manager_object_transfer.py",
+    "tests/server/test_research_transfer_keycloak.py",
+    "tests/server/test_federated_public_data.py",
+)
 
 if __name__ == "__main__":
     raise SystemExit(main())
