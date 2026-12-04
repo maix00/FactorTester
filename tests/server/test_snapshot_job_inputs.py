@@ -76,3 +76,17 @@ def test_foreign_owner_cannot_hydrate_snapshot(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='owner identity'):
         hydrate(projected, repo.list_artifacts(job_id=job.job_id, owner=job.owner))
     assert 'screening_input' not in projected.job_spec['run_spec']
+
+
+def test_default_executor_import_does_not_load_unrelated_futures_catalog():
+    import subprocess
+    import sys
+    code = '''
+import sys
+from server.jobs.dispatch.executor_app import executor
+assert 'server.modules.single_factor_test.process_runners' not in sys.modules
+assert 'sources.LocalCNFutures.CNFutures' not in sys.modules
+assert 'server.services.nautilus_bridge.job_executor' not in sys.modules
+assert set(executor.process.runners) == {'screening','ic','factor_evaluation','factor_type_analysis'}
+'''
+    subprocess.run([sys.executable, '-c', code], check=True, capture_output=True)
