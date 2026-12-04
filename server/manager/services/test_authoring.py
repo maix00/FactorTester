@@ -49,6 +49,7 @@ class TestAuthoringService:
     """Serve authoring state directly from the shared local data store."""
 
     strategy_library = None
+    local_service_port = None
 
     _WORKSPACE_RE = re.compile(r"/api/test-authoring/workspaces/([^/]{1,128})")
     _CONFIG_RE = re.compile(
@@ -351,7 +352,18 @@ class TestAuthoringService:
             app = Flask("traderesearch-run-control")
             import secrets
             app.secret_key = secrets.token_bytes(32)
-            with app.test_request_context(path, method="POST", json=payload):
+            environ = {}
+            if payload.get("analyses") == ["screening"]:
+                # Flask's synthetic control context otherwise defaults to port
+                # 80, which is not the Manager's actual local Worker target.
+                # Resolve only an operator-published service; never accept a
+                # client-supplied port or masquerade as a Bar execution node.
+                port = self.local_service_port() if callable(self.local_service_port) else None
+                if not port or not 1 <= int(port) <= 65535:
+                    raise TestAuthoringError("local screening service is unavailable", 503)
+                environ["SERVER_PORT"] = str(int(port))
+            with app.test_request_context(path, method="POST", json=payload,
+                                         environ_overrides=environ):
                 _bind_flask_identity(verified)
                 if verified_source_owner is not None:
                     g.tr_federated_source_username = str(verified_source_owner).strip()

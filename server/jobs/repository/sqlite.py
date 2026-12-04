@@ -242,7 +242,7 @@ class JobRepository(
         if kind == "dispatch_probe":
             if branding.env("ALLOW_DISPATCH_PROBE") != "1":
                 return
-        elif kind != "backtest":
+        elif kind not in {"backtest", "screening"}:
             return
         run_spec_hash = str(row["run_spec_hash"] or "")
         deployment_id = str(row["deployment_id"] or "")
