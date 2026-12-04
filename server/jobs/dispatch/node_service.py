@@ -28,6 +28,8 @@ def target_route(target: dict) -> str:
 
 
 def record_to_wire(record: JobRecord | None, repository=None) -> dict | None:
+    if record is not None and record.job_spec.get("input_projection") == "node-metadata":
+        raise ValueError("node metadata is not frozen Job authority")
     if record is not None and record.kind == "screening":
         if repository is None:
             raise ValueError("snapshot projection requires authorized Job storage")
@@ -137,8 +139,9 @@ class ExecutionNodeService:
                 "service_port": rows[0]["service_port"], "test_type": test_type,
                 "inputs": bindings}
 
-    def _record(self, node_id: str, payload: dict) -> JobRecord:
-        record = self.repository.require(str(payload["job_id"]))
+    def _record(self, node_id: str, payload: dict, *, metadata=False) -> JobRecord:
+        reader = self.repository.require_node_metadata if metadata else self.repository.require
+        record = reader(str(payload["job_id"]))
         if record.attempt != payload.get("attempt"):
             raise PermissionError("stale JobAttempt")
         binding = record.job_spec.get("execution_binding") or {}
@@ -151,8 +154,10 @@ class ExecutionNodeService:
         return record
 
     def operation(self, node_id: str, payload: dict) -> dict:
-        record = self._record(node_id, payload)
         action = payload.get("action")
+        record = self._record(node_id, payload, metadata=action in {
+            "input_manifest", "input_block", "cancel", "heartbeat", "progress",
+        })
         args = payload.get("args") or {}
         if action == "load":
             return {"record": self._wire(record)}
@@ -251,7 +256,7 @@ class ExecutionNodeService:
         import fcntl
         from pathlib import Path
         from server.jobs.artifacts import artifact_root, default_user_quota_bytes
-        record = self._record(node_id, payload)
+        record = self._record(node_id, payload, metadata=True)
         if record.status is not JobStatus.RUNNING:
             raise ValueError("results require an active JobAttempt")
         if not _SAFE.fullmatch(record.job_id):

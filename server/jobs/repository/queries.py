@@ -55,6 +55,30 @@ def _append_subject_clause(
     args.extend((kind, ref))
 
 
+def _projected_columns(conn, spec_expression, *, alias="jobs"):
+    """Exclude bulk JSON at the SQL boundary; never materialize then trim it.
+
+    Column names come only from this repository's fixed schema. Keeping the
+    other columns avoids inventing a second JobRecord/permission authority.
+    """
+    names = [str(row["name"]) for row in conn.execute("PRAGMA table_info(research_jobs)")]
+    return ", ".join(
+        f"{spec_expression} AS job_spec_json" if name == "job_spec_json"
+        else f'{alias}."{name}"' for name in names
+    )
+
+
+def _list_spec_sql():
+    return """CASE WHEN jobs.kind='screening' AND json_valid(jobs.job_spec_json)
+        THEN CASE WHEN json_type(jobs.job_spec_json,'$.run_spec.screening_input') IS NOT NULL
+            THEN json_set(json_remove(jobs.job_spec_json,'$.run_spec.screening_input'),
+                '$.run_spec.input_projection','reference',
+                '$.run_spec.screening_input_ref',json_object(
+                    'run_spec_hash',jobs.run_spec_hash,'href','/api/run-specs/' || jobs.run_spec_hash))
+            ELSE jobs.job_spec_json END
+        ELSE jobs.job_spec_json END"""
+
+
 class JobQueryImplementation:
     """Keep JobRecord reconstruction and bounded queue queries in one owner."""
 
@@ -93,6 +117,26 @@ class JobQueryImplementation:
 
     def require(self, job_id: str, *, owner: str | None = None) -> JobRecord:
         record = self.load(job_id, owner=owner)
+        if record is None:
+            raise KeyError("research job not found")
+        return record
+
+    def require_node_metadata(self, job_id: str) -> JobRecord:
+        """Node authorization/routing only; not executable or retry authority.
+
+        The service still verifies the authenticated node, Manager, route,
+        attempt, owner and active status using this same authoritative row.
+        Full load/plan/claim/retry paths must keep using require().
+        """
+        spec = """CASE WHEN json_valid(jobs.job_spec_json) THEN json_object(
+            'execution_binding',json_extract(jobs.job_spec_json,'$.execution_binding'),
+            'input_projection','node-metadata')
+            ELSE json_object('input_projection','node-metadata') END"""
+        with self._connection() as conn:
+            columns = _projected_columns(conn, spec)
+            row = conn.execute(f"SELECT {columns} FROM research_jobs AS jobs WHERE jobs.job_id=?",
+                               (str(job_id),)).fetchone()
+        record = self._record(row)
         if record is None:
             raise KeyError("research job not found")
         return record
@@ -326,9 +370,10 @@ class JobQueryImplementation:
         args.append(min(200, max(1, int(limit))))
         args.append(max(0, int(offset)))
         with self._connection() as conn:
+            columns = _projected_columns(conn, _list_spec_sql())
             rows = conn.execute(
                 f"""
-                SELECT jobs.*,
+                SELECT {columns},
                        CASE WHEN pins.job_id IS NULL
                             THEN 0 ELSE 1 END AS list_pinned,
                        COALESCE(artifacts.artifact_count, 0)
