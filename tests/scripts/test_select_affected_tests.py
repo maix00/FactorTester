@@ -1269,6 +1269,7 @@ def test_synthetic_research_transport_selects_real_creator_grant_and_read_contra
             "tests/scripts/test_worktree_manager_artifact_transfer_access.py",
             "tests/server/test_current_research_identity_fixture.py",
             "tests/server/test_keycloak_research_authorization.py",
+            "tests/server/test_research_export.py",
             "tests/server/test_server_research_collaboration.py",
         ],
     )
