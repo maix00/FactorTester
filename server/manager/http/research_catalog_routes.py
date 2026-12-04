@@ -147,6 +147,13 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                     research_id, report_id = query['research_id'][0], query['report_id'][0]
                     publication_ref, kind, object_id = local_publication.group(1), local_publication.group(2), local_publication.group(3)
                 attachment = (kind + '/' + unquote(object_id)) if kind else ''
+                frozen = {}
+                if 'generation' in query or 'projection_hash' in query:
+                    generations, hashes = query.get('generation', []), query.get('projection_hash', [])
+                    if (len(generations) != 1 or not re.fullmatch(r'0|[1-9][0-9]{0,18}', generations[0])
+                            or len(hashes) != 1 or not re.fullmatch(r'[0-9a-f]{64}', hashes[0])):
+                        raise ValueError('frozen report generation and projection hash are required')
+                    frozen = {'expected_generation': int(generations[0]), 'expected_projection_hash': hashes[0]}
                 if query.get('metadata_only', ['0']) not in (['0'], ['1']):
                     raise ValueError('invalid report metadata option')
                 metadata_only = query.get('metadata_only') == ['1']
@@ -185,6 +192,7 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                             'research_id': research_id, 'report_id': report_id,
                             'publication_ref': publication_ref or '', 'branch_ref': branch_ref, 'attachment': attachment,
                             'metadata_only': metadata_only, 'requires_publish': requires_publish, 'requires_edit': requires_edit,
+                            **frozen,
                             **({'source_kind': 'catalog'} if publication else {})})
                     if not server_admission(session, state=self.state, use_cache=False)[0]:
                         raise PermissionError('current Manager access is not authorized')
@@ -208,6 +216,9 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                                 or (publication_ref and record.get('publication_id') != publication_ref)
                                 or (branch_ref and record.get('branch_ref') != branch_ref)):
                             raise PermissionError('peer report identity does not match')
+                        if frozen and (record.get('generation'), record.get('projection_hash')) != (
+                                frozen['expected_generation'], frozen['expected_projection_hash']):
+                            raise PermissionError('peer frozen report version does not match')
                         value = {'publication': record, **({'projection': projected} if not metadata_only else {}),
                                  **({'authoring': value['authoring']} if 'authoring' in value else {}),
                                  **({'edit_authorized': True} if requires_edit else {}),
@@ -216,6 +227,7 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                     value = self._research_couch_service(local=bool(local_publication)).read(session=session,
                         research_id=research_id, report_id=report_id,
                         publication_ref=publication_ref or '', branch_ref=branch_ref, attachment=attachment,
+                        **frozen,
                         **({'metadata_only': True} if metadata_only else {}),
                         **({'requires_publish': True} if requires_publish else {}),
                         **({'requires_edit': True} if requires_edit else {}))

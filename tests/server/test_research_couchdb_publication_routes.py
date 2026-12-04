@@ -41,6 +41,41 @@ def test_http_route_publishes_selected_report(monkeypatch):
     assert store.head_writes == 1
 
 
+def test_http_frozen_index_and_attachment_keep_the_requested_version(monkeypatch):
+    from urllib.parse import urlencode
+    service, catalog, _store, auth = harness()
+    first = service.publish(session=SESSION, research_id='research-1', report_id='report-1',
+        branch_ref='main', projection=report(), expected_revision=None)
+    service.publish(session=SESSION, research_id='research-1', report_id='report-1',
+        branch_ref='main', projection=report(generation=2, title='later', body=b'new'),
+        expected_revision=first['revision'])
+    responses = []
+    monkeypatch.setattr(routes, 'json_response', lambda _h, value, status=200: responses.append((status, value)))
+    class Handler(routes.ResearchCatalogRoutesMixin):
+        state = service.state
+        def __init__(self): self.wfile, self.status = BytesIO(), None
+        def _session(self): return SESSION
+        def _research_catalog_service(self): return catalog
+        def _research_couch_service(self, *, local=False): return service
+        def send_response(self, status): self.status = status
+        def send_header(self, *_args): pass
+        def end_headers(self): pass
+    path = '/api/research/research-1/reports/report-1/couchdb-publication/' + first['publication_id']
+    query = {'generation': first['generation'], 'projection_hash': first['projection_hash']}
+    assert Handler()._get_research_catalog_routes(SimpleNamespace(path=path, query=urlencode({**query, 'view': 'index'})))
+    assert responses[-1][0] == 200 and responses[-1][1]['title'] == 'selected'
+    handler = Handler()
+    assert handler._get_research_catalog_routes(SimpleNamespace(
+        path=path+'/attachments/research_asset/image-1', query=urlencode(query)))
+    assert handler.status == 200 and handler.wfile.getvalue() == b'picture'
+    for invalid in ('generation=1', 'projection_hash='+'a'*64, 'generation=1&generation=2&projection_hash='+'a'*64):
+        assert Handler()._get_research_catalog_routes(SimpleNamespace(path=path, query=invalid))
+        assert responses[-1][0] == 400
+    auth['read'] = False
+    assert Handler()._get_research_catalog_routes(SimpleNamespace(path=path, query=urlencode(query)))
+    assert responses[-1][0] == 403
+
+
 def test_catalog_report_publication_keeps_verified_editable_source(tmp_path, monkeypatch):
     import base64
     import hashlib
