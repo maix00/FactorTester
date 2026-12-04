@@ -146,7 +146,26 @@ def test_catalog_report_uses_catalog_authority_for_sync_and_live_permissions(tmp
         assert second.request(auto)['reports'][0]['status'] == 'updated'
         imported_index = second.request({'action': 'get_report', 'profile_id': 'self', 'research_id': ids['research'], 'report_id': ids['report']})
         assert imported_index['index']['chapters'][0]['title'] == 'Changed'
-        assert len(store.docs) == 1
+        # One mutable publication HEAD, plus content-addressed immutable
+        # history/chunks. Total document count is not publication count.
+        heads = [doc for doc in store.docs.values() if doc.get('kind') == 'research_report']
+        assert len(heads) == 1
+        head = heads[0]
+        assert head['report_id'] == ids['report'] and head['research_id'] == ids['research']
+        assert head['owner_identity_id'] == SESSION['tr_identity_id']
+        assert head['keycloak_resource_id'] == 'resource-1'
+        from server.jobs.storage.couchdb_research_versions import read_report_version
+        versions = {ref: doc for ref, doc in store.docs.items() if doc.get('kind') == 'research_report_version'}
+        assert len(versions) == 2 and head['version_ref'] in versions
+        latest = read_report_version(store, head['version_ref'], identity=head, include_bytes=True)
+        parent = latest['parent_version_ref']
+        assert parent in versions and parent != head['version_ref']
+        original = read_report_version(store, parent, identity=head, include_bytes=True)
+        assert original['generation'] == snapshot['head']['generation']
+        assert original['projection_hash'] == receipt['projection_hash']
+        assert latest['generation'] > original['generation']
+        assert latest['projection_hash'] != original['projection_hash']
+        assert any(base64.b64decode(item['data']) == bundle for item in original['_attachments'].values())
         with rpc.store._connect() as db:
             assert db.execute('SELECT source_kind FROM report_publications').fetchone()['source_kind'] == 'catalog'
     finally:
