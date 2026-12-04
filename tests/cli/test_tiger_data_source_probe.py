@@ -2,6 +2,7 @@
 import importlib.util
 import io
 import json
+import logging
 from pathlib import Path
 import sqlite3
 import sys
@@ -17,7 +18,13 @@ def probe(monkeypatch):
     monkeypatch.setattr(sys, 'dont_write_bytecode', True)
     spec = importlib.util.spec_from_file_location('tr_tiger_probe', ROOT / 'connectors/tiger/adapter.py')
     module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
-    return module
+    # main() suppresses SDK logging for its dedicated JSON subprocess. These
+    # in-process tests must restore the host pytest process after each call.
+    previous_disable = logging.root.manager.disable
+    try:
+        yield module
+    finally:
+        logging.disable(previous_disable)
 
 
 def request(tmp_path, **kwargs):
