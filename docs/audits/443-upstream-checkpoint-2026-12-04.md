@@ -5,7 +5,7 @@ Read-only review; no dependency update, image pull or native rebuild.
 | Component | Actual #443 pin | Available upstream / implications |
 | --- | --- | --- |
 | NautilusTrader | `850675772f632ceeb7f81dd7a42f645bff72e270` | Official release API reports `v2.0.0rc10`, Nov 30 2026, `09d9233f940a52eeba235063367dc3338cd15313`. Prerelease, not qualified for this application yet. |
-| Alpha | `1e88eda062556fbb415c253bf5ecc0d863088569` | Fork `maix00/py-alpha-lib`, upstream remote `msd-rs/py-alpha-lib`. No claim of latest upstream or complete feature parity from this checkpoint. |
+| Alpha | `1e88eda062556fbb415c253bf5ecc0d863088569` | Fork `maix00/py-alpha-lib`, upstream remote `msd-rs/py-alpha-lib`. Official upstream main API reports `f102e5ee93477a1349618aed4481b1983cda6248`, Dec 2 2026, version bump 0.5.5. Local cached upstream ref has no merge base with this fork pin; no claim of compatible replacement or complete feature parity. |
 | Lightweight Charts | vendored JS license header `5.2.1` | Official latest redirect is `v5.3.0`. Validate strict BusinessDay date formatting, timezone display, event markers and line appearance before replacement. |
 
 `fd9b4e1ea467e3e344ff06416bc1ca12505424f7` is an ancestor of the actual
@@ -38,3 +38,5 @@ Sources checked directly:
 - https://github.com/nautechsystems/nautilus_trader/releases/tag/v2.0.0rc9
 - https://github.com/tradingview/lightweight-charts/releases/tag/v5.3.0
 - GitHub release API `repos/nautechsystems/nautilus_trader/releases?per_page=3`
+
+- GitHub upstream API `repos/msd-rs/py-alpha-lib/commits/main` (commit metadata only)

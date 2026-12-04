@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from server.services.factor_inputs import resolver
+from server.modules.custom_factors import factor_library_service
 
 
 class _FakeFactor:
@@ -27,7 +28,7 @@ def test_lookup_during_overview_build_resolves_via_registry(monkeypatch):
         calls["overview"] += 1
         raise AssertionError("构建总览期间不得再次构建总览")
 
-    monkeypatch.setattr(resolver, "build_factor_library_overview", fake_overview)
+    monkeypatch.setattr(factor_library_service, "build_factor_library_overview", fake_overview)
     monkeypatch.setattr(resolver, "get_factor_family_instance",
                         lambda module_name, username=None: _FakeInstance())
     resolver._overview_build.active = True
@@ -43,7 +44,7 @@ def test_lookup_during_overview_build_resolves_via_registry(monkeypatch):
 
 def test_lookup_during_overview_build_reports_missing_family(monkeypatch):
     """家族不存在时给与主路径一致的「找不到且无法唯一解析」错误，而不是挂死。"""
-    monkeypatch.setattr(resolver, "build_factor_library_overview",
+    monkeypatch.setattr(factor_library_service, "build_factor_library_overview",
                         lambda *a, **k: {"factors": [], "families": []})
     monkeypatch.setattr(resolver, "get_factor_family_instance",
                         lambda module_name, username=None: (_ for _ in ()).throw(ImportError("missing")))
@@ -65,7 +66,7 @@ def test_non_http_lookup_builds_once_even_with_a_nested_factor(monkeypatch):
         nested = resolver._find_visible_factor("SomeFamily|N:1d", username=username)
         return {"factors": [nested], "families": []}
 
-    monkeypatch.setattr(resolver, "build_factor_library_overview", fake_overview)
+    monkeypatch.setattr(factor_library_service, "build_factor_library_overview", fake_overview)
     monkeypatch.setattr(resolver, "get_factor_family_instance", lambda *_args, **_kwargs: _FakeInstance())
 
     item = resolver._find_visible_factor("SomeFamily|N:1d", username="probe")

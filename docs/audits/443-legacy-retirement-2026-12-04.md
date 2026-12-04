@@ -54,3 +54,32 @@ Historical Job attachments that were already missing remain missing. These
 checks do not invent original order/fill files or declare old/new trading
 results equivalent without them. Reverting this slice's commits restores the
 old test-only entry; no data rollback is required.
+
+## Final checkpoint
+
+Full baseline completed: **6332 passed, 138 failed, 11 skipped, 3 errors** in
+684.60s. Safe per-module counts and raw log checksum are in
+`443-migration-validation-2026-12-04.json`; original raw log is retained locally
+under `.artifacts/acceptance/443-migration-baseline-20261204/pytest.log`.
+This is the pre-edit collected suite, not a post-change full-green claim.
+
+Post-change explicit IC Excel/native/lifecycle/retirement suite: **42 passed**,
+including both real-data Excel tests that failed in the original baseline on
+the redundant adjusted signal pre-evaluation. Historical configuration,
+artifact reads, current IC graph tracer, Nautilus rules/fees/catalog: **94
+passed**. All **14 frontend script groups** completed with exit 0.
+
+One additional test migration fixes nine cache/recursion checks: patch the
+actual `factor_library_service` owner of the locally imported overview builder,
+rather than its retired resolver-module re-export. The three collection-time
+fixture errors and six related failures are covered by **9 passed**. Runtime
+ownership, access rules and resolver behavior remain unchanged.
+
+Remaining full-suite failures include Manager/catalog/artifact-transfer,
+profile/collaboration, publication/report rendering and manual Excel input
+prerequisites. They have not been repaired by this slice. Do not infer the
+absence of regressions across the entire 1270-commit unintegrated branch.
+The new remote #443 branch does not exist; normal push preflight selects FULL.
+Because that gate is non-green, no push or shared integration was attempted;
+no hooks were bypassed. Resume with the recorded failing modules rather than
+re-running or deleting already-retired engines.

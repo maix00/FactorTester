@@ -6,6 +6,7 @@ import pytest
 from flask import Flask
 
 from server.services.factor_inputs import resolver
+from server.modules.custom_factors import factor_library_service
 
 
 class _CountingOverview:
@@ -20,8 +21,7 @@ class _CountingOverview:
 @pytest.fixture()
 def counting(monkeypatch):
     counter = _CountingOverview()
-    monkeypatch.setattr(resolver, "build_factor_library_overview", counter)
-    from server.modules.custom_factors import factor_library_service
+    monkeypatch.setattr(factor_library_service, "build_factor_library_overview", counter)
     monkeypatch.setattr(
         factor_library_service,
         "authorized_factor_library_owners",
