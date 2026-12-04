@@ -802,3 +802,67 @@ def test_immutable_public_service_cannot_follow_retired_host_source():
     assert '--fixed-source /opt/factortester/app' in entrypoint
     assert '$FACTORTESTER_FIXED_SOURCE' not in entrypoint
     assert 'FACTORTESTER_FIXED_SOURCE' not in _compose()['services']['factortester-public']['environment']
+
+
+def test_public_python_cache_override_is_validated_before_git_or_transport(tmp_path):
+    """Exercise entry admission without any real Git/SSH or production effects."""
+    commands = tmp_path / 'bin'
+    commands.mkdir()
+    sentinel = tmp_path / 'transport-called'
+    for name, body in {
+        'git': '#!/bin/sh\nprintf "%s\\n" isolated-task\n',
+        'ssh': '#!/bin/sh\ntouch ' + shlex.quote(str(sentinel)) + '\nexit 99\n',
+    }.items():
+        path = commands / name
+        path.write_text(body)
+        path.chmod(0o700)
+    env = {**os.environ, 'PATH': str(commands) + os.pathsep + os.environ['PATH'],
+           'FACTORTESTER_PUBLISH_AUTHORIZED': '1'}
+    publisher = ROOT / 'scripts/server/publish_public_main.sh'
+    activation = ROOT / 'scripts/server/activate_public_revision.sh'
+    for bad in ['/', 'relative', '/tmp/cache space', '/data/../etc', '/tmp/cache;noop']:
+        checked = subprocess.run(['bash', str(publisher)], env={**env, 'TR_PUBLIC_PYTHON_CACHE_ROOT': bad},
+                                 text=True, capture_output=True, timeout=10)
+        assert checked.returncode == 2 and 'safe absolute directory' in checked.stderr
+        checked = subprocess.run(['bash', str(activation), 'a'*40, '/unavailable/git', '/unavailable/container',
+                                  '/unavailable/env', '3', 'b'*64, '1', '0', bad],
+                                 env=env, text=True, capture_output=True, timeout=10)
+        assert checked.returncode == 2 and 'safe absolute directory' in checked.stderr
+    for allowed in ['', '/data/traderesearch-public-build/python-deps-cache']:
+        checked = subprocess.run(['bash', str(publisher)], env={**env, 'TR_PUBLIC_PYTHON_CACHE_ROOT': allowed},
+                                 text=True, capture_output=True, timeout=10)
+        assert checked.returncode == 2 and 'main worktree' in checked.stderr
+    assert not sentinel.exists()
+
+
+def test_public_cache_override_reaches_existing_capacity_and_snapshot_operations():
+    publisher = (ROOT / 'scripts/server/publish_public_main.sh').read_text()
+    activation = (ROOT / 'scripts/server/activate_public_revision.sh').read_text()
+    assert '"$prepare_only" "$cleanup_releases" "$python_cache_root"' in publisher
+    assert '${9:-${TR_PUBLIC_PYTHON_CACHE_ROOT:-$container_root/python-deps-cache}}' in activation
+    assert activation.count('TR_PUBLIC_PYTHON_CACHE_ROOT="$python_cache_root"') == 3
+    assert '--cache-root "$python_cache_root"' in activation
+    assert 'DEFAULT_RESERVE_MIB = 10 * 1024' in (ROOT / 'scripts/server/public_build_capacity.py').read_text()
+
+
+def test_explicit_python_cache_root_survives_the_public_env_file(tmp_path):
+    """The release-selected staging location wins; default file behavior stays."""
+    commands = tmp_path / 'bin'
+    commands.mkdir()
+    python = commands / 'python3'
+    python.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+    python.chmod(0o700)
+    config = tmp_path / 'public.env'
+    config.write_text('TR_PUBLIC_PYTHON_CACHE_ROOT=/data/configured-cache\n')
+    env = {**os.environ, 'PATH': str(commands) + os.pathsep + os.environ['PATH'],
+           'FACTORTESTER_PUBLIC_DOCKER_ENV_FILE': str(config),
+           'TR_PUBLIC_PYTHON_SOURCE_ROOT': '/fixture/source', 'TR_PUBLIC_PYTHON_SOURCE_IMAGE': 'fixture:image'}
+    for selected, expected in [(None, '/data/configured-cache'), ('/data/release-cache', '/data/release-cache')]:
+        current = dict(env)
+        current.pop('TR_PUBLIC_PYTHON_CACHE_ROOT', None)
+        if selected is not None:
+            current['TR_PUBLIC_PYTHON_CACHE_ROOT'] = selected
+        checked = subprocess.run(['bash', str(ROOT / 'scripts/server/factortester_public_container.sh'),
+                                  'python-cache-plan'], env=current, text=True, capture_output=True, timeout=10)
+        assert checked.returncode == 0, checked.stderr
+        assert checked.stdout.splitlines()[-2:] == ['--root', expected]
