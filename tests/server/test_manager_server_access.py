@@ -14,6 +14,19 @@ from server.manager.services.server_access import (
     management_access_script_path,
 )
 from server.manager import runtime as manager
+from tests.keycloak_research_fixture import ResearchIdentityFixture
+from tests.manager_keycloak_fixture import install_manager_identity
+
+
+@pytest.fixture(autouse=True)
+def manager_identity(monkeypatch):
+    authority = ResearchIdentityFixture(["GTHT@MaxJJW@1"])
+    sessions = install_manager_identity(monkeypatch, authority, server_id="server-1",
+                             token_alias="manager-token", username="GTHT@MaxJJW@1",
+                             roles=("public_server:login", "admin_console:manage"))
+    yield sessions
+    from server.identity.server_admission import clear_server_admission_cache
+    clear_server_admission_cache()
 
 
 def test_management_access_is_loaded_from_server_settings(tmp_path) -> None:
@@ -136,9 +149,6 @@ def test_manager_identity_route_returns_server_owned_access_projection(tmp_path)
     )
     state.manager_public_endpoint = "http://127.0.0.1:7998"
     state.service_ports = lambda: {7999}
-    state._sessions[state._token_hash("manager-token")] = (
-        "GTHT@MaxJJW@1", "super_admin", float("inf"),
-    )
     manager.Handler.state = state
     server = ThreadingHTTPServer(("127.0.0.1", 0), manager.Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -162,9 +172,6 @@ def test_manager_identity_route_returns_server_owned_access_projection(tmp_path)
 
 def test_manager_health_route_returns_redacted_runtime_checks(tmp_path) -> None:
     state = manager.ManagerState(tmp_path, "python", server_id="server-1")
-    state._sessions[state._token_hash("manager-token")] = (
-        "GTHT@MaxJJW@1", "super_admin", float("inf"),
-    )
     manager.Handler.state = state
     server = ThreadingHTTPServer(("127.0.0.1", 0), manager.Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -208,9 +215,6 @@ def test_manager_access_script_route_verifies_and_downloads_declared_asset(tmp_p
 
     state = manager.ManagerState(tmp_path, "python", server_id="server-1")
     state.management_access = configured_management_access(tmp_path)
-    state._sessions[state._token_hash("manager-token")] = (
-        "GTHT@MaxJJW@1", "super_admin", float("inf"),
-    )
     manager.Handler.state = state
     server = ThreadingHTTPServer(("127.0.0.1", 0), manager.Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -230,3 +234,22 @@ def test_manager_access_script_route_verifies_and_downloads_declared_asset(tmp_p
         thread.join(timeout=2)
 
     assert downloaded == body
+
+
+@pytest.mark.parametrize("path", ["/api/manager/identity", "/api/manager/health",
+                                  "/api/manager/access/operator-route/script"])
+def test_manager_administrative_metadata_requires_live_admin_role(tmp_path, manager_identity, path):
+    from urllib.error import HTTPError
+    manager_identity["manager-token"]["keycloak_roles"] = ("public_server:login",)
+    state = manager.ManagerState(tmp_path, "python", server_id="server-1")
+    manager.Handler.state = state
+    server = ThreadingHTTPServer(("127.0.0.1", 0), manager.Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with pytest.raises(HTTPError) as denied:
+            urlopen(Request(f"http://127.0.0.1:{server.server_port}{path}",
+                            headers={"Authorization": "Bearer manager-token"}))
+        assert denied.value.code == 401
+    finally:
+        server.shutdown(); server.server_close(); thread.join(timeout=2)

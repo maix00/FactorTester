@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tests.keycloak_research_fixture import ResearchIdentityFixture
+
 from types import SimpleNamespace
 
 from server.jobs.models import JobRecord
@@ -30,11 +32,14 @@ def _state():
 def test_dispatch_overview_includes_servers_ports_and_local_outbox(tmp_path):
     repository = JobRepository(tmp_path / "jobs.db")
     repository.heartbeat_worker_target("local", 8001, "worker-a", ttl_seconds=60)
-    repository.create(JobRecord(
-        job_id="overview-job", run_id="run", owner="alice", workspace_id="ws",
-        kind="backtest", status=JobStatus.SUBMITTED, deployment_id="local",
-        service_port=8001, run_spec_hash="a" * 64, job_spec={},
-    ))
+    authority = ResearchIdentityFixture(["alice"])
+    with authority.as_user("alice"):
+        repository.create(JobRecord(
+            job_id="overview-job", run_id="run", owner="alice", workspace_id="ws",
+            kind="backtest", status=JobStatus.SUBMITTED, deployment_id="local",
+            service_port=8001, run_spec_hash="a" * 64, job_spec={},
+        ))
+    assert repository.require("overview-job").owner_subject == "subject-0"
     repository.transition("overview-job", JobStatus.PLANNING)
     repository.transition("overview-job", JobStatus.QUEUED)
 

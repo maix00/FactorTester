@@ -5,19 +5,20 @@ from server.identity import server_admission as admission
 from server.identity.realm_groups import organization_group_path
 
 
-def install_manager_identity(monkeypatch, authority, *, server_id, organization="fixture-org", token_alias="user-token", username="alice"):
+def install_manager_identity(monkeypatch, authority, *, server_id, organization="fixture-org", token_alias="user-token", username="alice", roles=("public_server:login",)):
     from server.identity import user_session, federation_identity_sync
     for prefix in ("FACTORTESTER_", "TRADERESEARCH_"):
         for suffix in ("SERVER_ID", "PUBLIC_SERVER", "REQUIRE_DEVICE_AUTH"):
             monkeypatch.delenv(prefix + suffix, raising=False)
         monkeypatch.setenv(prefix + "MANAGED_ORGANIZATIONS", organization)
+        monkeypatch.setenv(prefix + "SERVER_ID", server_id)
     monkeypatch.setenv("TRADERESEARCH_AUTH_MODE", "keycloak")
     group = organization_group_path(organization)
     sessions = {}
     for token, value in authority.sessions.items():
-        sessions[token] = {**value, "role": "user", "alias": value["username"],
+        sessions[token] = {**value, "role": "super_admin" if "admin_console:manage" in roles else "user", "alias": value["username"],
                            "organization_id": organization, "keycloak_groups": [group + "/levels/a"],
-                           "keycloak_roles": ("public_server:login",)}
+                           "keycloak_roles": tuple(roles)}
     sessions[token_alias] = next(value for value in sessions.values() if value["username"] == username)
     settings = {"issuer": authority.issuer, "roles_client_id": "tr-manager", "client_id": "tr-manager"}
 
@@ -35,7 +36,7 @@ def install_manager_identity(monkeypatch, authority, *, server_id, organization=
             if path.startswith("clients?"):
                 return [{"id": "client-uuid", "clientId": "tr-manager", "enabled": True}]
             if path.endswith("/composite"):
-                return [{"name": "public_server:login"}]
+                return [{"name": role} for role in roles]
             if path.startswith("users/"):
                 subject = unquote(path.split("/", 1)[1])
                 user = next(user for user in authority.users.values() if user["id"] == subject)
