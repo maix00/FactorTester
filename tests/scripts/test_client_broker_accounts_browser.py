@@ -117,8 +117,8 @@ createRoot(document.getElementById('root')).render(
                 if width == 390:
                     assert account.evaluate("node => node.getBoundingClientRect().right <= innerWidth")
                     assert page.locator(".tr-broker-account-list li").count() == 1
-                    assert page.locator(".tr-broker-accounts .ant-card-head-title").evaluate(
-                        "node => node.scrollWidth <= node.clientWidth",
+                    assert page.locator(".tr-broker-accounts .ant-card-head-title").evaluate_all(
+                        "nodes => nodes.length >= 2 && nodes.every(node => node.scrollWidth <= node.clientWidth)",
                     )
                 page.screenshot(path=str(tmp_path / f"trading-{width}.png"), animations="disabled")
                 page.get_by_role("button", name="Actions", exact=True).click()
