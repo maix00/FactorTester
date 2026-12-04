@@ -61,7 +61,7 @@ def verify(root: Path) -> dict:
         limitations=[
             "Retrospective observed source, not OOS, qualification or investment acceptance.",
             "Operator-bound local provider; generic Bundle use-grant integration remains untested.",
-            "Continuous four-case run exceeded 1536MiB; D used a clean process and cold-restored state within the same 3GiB total budget.",
+            "This verifier checks saved records; read the packet continuity/cgroup receipts for process restarts and OOM status.",
             "Backend revision attestation remains explicitly unattested in these exported-source Jobs.",
             "Real broker receipt and consumption verified; publisher-confirm configuration is not certified by this packet.",
         ],
