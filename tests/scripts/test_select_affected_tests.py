@@ -1261,3 +1261,13 @@ def test_current_keycloak_directory_fixture_selects_catalog_and_detail_boundarie
             "tests/server/test_factor_detail_http.py",
         ],
     )
+
+
+def test_synthetic_research_transport_selects_real_creator_grant_and_read_contracts():
+    assert selector.select({"tests/keycloak_research_fixture.py"}) == (
+        "SCOPED", [
+            "tests/server/test_current_research_identity_fixture.py",
+            "tests/server/test_keycloak_research_authorization.py",
+            "tests/server/test_server_research_collaboration.py",
+        ],
+    )
