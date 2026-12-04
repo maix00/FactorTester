@@ -58,3 +58,14 @@ test('background application remains queued until the active adapter imports it'
   pages.activate('b',true);await applications.poll();assert.equal(writes,1);assert.equal(acks.length,1);assert.equal(acks[0].success,true);
   applications.close();
 });
+test('background restore revalidates current schema and keeps the original draft on rejection',()=>{
+  const pages=new AssistedPageDocuments();let allowed=true,writes=0;
+  const adapter={read:()=>({value:1}),validate:()=>{if(!allowed)throw Error('schema changed');},write:()=>{writes++;}};
+  pages.register(page('a'),adapter,false);
+  const revision=pages.apply({sequence:1,tab_id:'a',expected_revision:0,document:{value:2}});
+  allowed=false;
+  assert.doesNotThrow(()=>pages.activate('a',true));
+  assert.equal(writes,0);
+  assert.throws(()=>pages.applicationState('a',revision),/schema changed/);
+  assert.deepEqual(pages.snapshot().tabs[0].assistance.document,{value:1});
+});

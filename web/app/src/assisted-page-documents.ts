@@ -3,7 +3,7 @@ export type AssistedPage = {tab_id:string;kind:string;research_id?:string;assist
   navigation:Record<string,unknown>;document_schema:Record<string,unknown>;document:Record<string,unknown>;revision:number}};
 export type PageAdapter = {read:()=>Record<string,unknown>;validate:(value:Record<string,unknown>)=>void;write:(value:Record<string,unknown>)=>void};
 export type PageApplication = {sequence:number;tab_id:string;expected_revision:number;document:Record<string,unknown>};
-type Entry = {page:AssistedPage;adapter:PageAdapter|null;validate:PageAdapter["validate"];active:boolean;staged:boolean;appliedRevision:number|null};
+type Entry = {page:AssistedPage;adapter:PageAdapter|null;validate:PageAdapter["validate"];active:boolean;staged:boolean;appliedRevision:number|null;failedRevision:number|null;applicationError:string};
 export class AssistedPageDocuments {
   private entries=new Map<string,Entry>();
   private retiredRevision=0;
@@ -14,10 +14,15 @@ export class AssistedPageDocuments {
     const old=this.entries.get(page.tab_id);
     if(old){old.adapter=adapter;old.validate=adapter.validate;this.activate(page.tab_id,active);return;}
     const registered=structuredClone(page);registered.assistance.revision=Math.max(registered.assistance.revision,this.retiredRevision);
-    this.entries.set(page.tab_id,{page:registered,adapter,validate:adapter.validate,active,staged:false,appliedRevision:null});this.changed();
+    this.entries.set(page.tab_id,{page:registered,adapter,validate:adapter.validate,active,staged:false,appliedRevision:null,failedRevision:null,applicationError:""});this.changed();
   }
   update(id:string,document:Record<string,unknown>,schema:Record<string,unknown>,view:Record<string,unknown>):void {
-    const entry=this.entries.get(id);if(!entry || entry.staged)return;
+    const entry=this.entries.get(id);if(!entry)return;
+    if(entry.staged){
+      if(entry.page.assistance.document_schema===schema && JSON.stringify(entry.page.assistance.view)===JSON.stringify(view))return;
+      entry.page={...entry.page,assistance:{...entry.page.assistance,document_schema:schema,view}};
+      this.changed();return;
+    }
     const previous=entry.page.assistance;
     const sameDocument=JSON.stringify(previous.document)===JSON.stringify(document);
     if(sameDocument && previous.document_schema===schema && JSON.stringify(previous.view)===JSON.stringify(view))return;
@@ -28,7 +33,16 @@ export class AssistedPageDocuments {
     const entry=this.entries.get(id);if(!entry)return;
     const changed=entry.active!==active;entry.active=active;
     if(active && entry.staged && entry.adapter){
-      entry.adapter.write(structuredClone(entry.page.assistance.document));entry.staged=false;entry.appliedRevision=entry.page.assistance.revision;
+      try {
+        const document=structuredClone(entry.page.assistance.document);
+        entry.adapter.validate(document);entry.adapter.write(document);
+        entry.appliedRevision=entry.page.assistance.revision;
+      } catch(error) {
+        entry.failedRevision=entry.page.assistance.revision;
+        entry.applicationError=error instanceof Error?error.message:String(error);
+        entry.page={...entry.page,assistance:{...entry.page.assistance,document:entry.adapter.read(),revision:entry.page.assistance.revision+1}};
+      }
+      entry.staged=false;
     }
     if(changed)this.changed();
   }
@@ -42,6 +56,7 @@ export class AssistedPageDocuments {
   }
   applicationState(id:string,revision:number):"queued"|"applied"|"closed" {
     const entry=this.entries.get(id);if(!entry)return "closed";
+    if(entry.failedRevision===revision)throw Error(entry.applicationError);
     if(entry.appliedRevision===revision)return "applied";
     if(entry.staged && entry.page.assistance.revision===revision)return "queued";
     throw Error("Page revision conflict");
