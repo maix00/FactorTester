@@ -1,6 +1,7 @@
 import pytest
 
 from server.services.factor_inputs import resolver as factor_param_resolver
+from server.modules.custom_factors import factor_library_service
 from server.services import factor_registry
 from server.services.factor_source_catalog import FactorSourceCatalog
 from server.services import transient_factor_sources
@@ -50,7 +51,7 @@ def _frozen_probe(source: str, parameters: dict | None = None) -> dict:
 def test_find_visible_factor_uses_factor_library_overview(monkeypatch) -> None:
     monkeypatch.setattr(factor_param_resolver, "current_user", lambda: "alice")
     monkeypatch.setattr(
-        factor_param_resolver,
+        factor_library_service,
         "build_factor_library_overview",
         lambda username, include_subordinates, authorized_owners: {
             "factors": [{"factor_alias": "PxVWAP|$F:1m"}]
@@ -70,7 +71,7 @@ def test_find_visible_factor_accepts_explicit_worker_owner(monkeypatch) -> None:
     )
     seen = []
     monkeypatch.setattr(
-        factor_param_resolver,
+        factor_library_service,
         "build_factor_library_overview",
         lambda username, include_subordinates, authorized_owners: (
             seen.append((username, include_subordinates, authorized_owners))

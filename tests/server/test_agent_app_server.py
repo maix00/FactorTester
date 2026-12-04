@@ -46,7 +46,7 @@ def _bypass_process_namespace_in_app_server_unit_tests(monkeypatch):
     # The focused authorization tests cover the allow/deny boundary.
     from server.manager.http import agent_app_routes
     monkeypatch.setattr(
-        agent_app_routes, "can_use_agent_assistant", lambda *_args: True,
+        agent_app_routes, "can_use_agent_assistant", lambda *_args, public_server=False: True,
     )
 
 
@@ -1674,7 +1674,7 @@ def test_profile_agent_routes_deny_without_explicit_assistant_permission(
     from server.manager.http import agent_app_routes
 
     monkeypatch.setattr(
-        agent_app_routes, "can_use_agent_assistant", lambda *_args: False,
+        agent_app_routes, "can_use_agent_assistant", lambda *_args, public_server=False: False,
     )
     service = AgentProfileService(
         db_path=tmp_path / "manager.sqlite",
@@ -1792,7 +1792,7 @@ def test_profile_agent_runtime_events_update_conversation_metadata(tmp_path):
 
 
 def test_provider_test_route_returns_safe_health_result(tmp_path, monkeypatch):
-    monkeypatch.setattr("server.manager.http.agent_routes.can_use_agent_assistant", lambda *_args: True)
+    monkeypatch.setattr("server.manager.http.agent_routes.can_use_agent_assistant", lambda *_args, public_server=False: True)
     monkeypatch.setattr(AgentProviderHealth, "test", _provider_health_ok)
     service = AgentProfileService(
         db_path=tmp_path / "manager.sqlite",
@@ -1822,7 +1822,7 @@ def test_provider_test_route_returns_safe_health_result(tmp_path, monkeypatch):
 
 
 def test_provider_test_route_returns_stable_error_classification(tmp_path, monkeypatch):
-    monkeypatch.setattr("server.manager.http.agent_routes.can_use_agent_assistant", lambda *_args: True)
+    monkeypatch.setattr("server.manager.http.agent_routes.can_use_agent_assistant", lambda *_args, public_server=False: True)
     def reject(_provider):
         raise AgentProviderHealthError(
             "provider rejected the API key (HTTP 401)",

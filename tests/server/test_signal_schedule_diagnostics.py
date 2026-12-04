@@ -14,7 +14,7 @@ from server.jobs.factor_analysis.evaluation import FactorEvaluation
 def test_factor_evaluation_run_spec_keeps_flattened_execution_window(monkeypatch) -> None:
     monkeypatch.setattr(
         "server.jobs.factor_analysis.evaluation.selection_from_request",
-        lambda data, page_uuid: sentinel.selection,
+        lambda data: sentinel.selection,
     )
 
     evaluation = FactorEvaluation.from_run_spec({
@@ -44,7 +44,7 @@ def test_factor_evaluation_run_spec_keeps_flattened_execution_window(monkeypatch
 def test_factor_evaluation_rejects_missing_or_reversed_run_window(monkeypatch) -> None:
     monkeypatch.setattr(
         "server.jobs.factor_analysis.evaluation.selection_from_request",
-        lambda data, page_uuid: sentinel.selection,
+        lambda data: sentinel.selection,
     )
     base = {
         "_owner": "owner",
