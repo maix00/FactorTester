@@ -1267,6 +1267,7 @@ def test_synthetic_research_transport_selects_real_creator_grant_and_read_contra
     assert selector.select({"tests/keycloak_research_fixture.py"}) == (
         "SCOPED", [
             "tests/scripts/test_worktree_manager_artifact_transfer_access.py",
+            "tests/scripts/test_worktree_manager_federation_sync.py",
             "tests/server/test_agent_flow_authorization.py",
             "tests/server/test_current_research_identity_fixture.py",
             "tests/server/test_dispatch_overview.py",
@@ -1282,6 +1283,7 @@ def test_manager_session_fixture_selects_live_admission_and_capability_boundarie
     assert selector.select({"tests/manager_keycloak_fixture.py"}) == (
         "SCOPED", [
             "tests/scripts/test_worktree_manager_artifact_transfer_access.py",
+            "tests/scripts/test_worktree_manager_federation_sync.py",
             "tests/server/test_agent_flow_authorization.py",
             "tests/server/test_client_release_upload.py",
             "tests/server/test_job_report_publication.py",
@@ -1320,4 +1322,10 @@ def test_react_sharing_retirement_keeps_private_creation_and_claim_contracts():
             "tests/server/test_current_research_identity_fixture.py",
             "tests/server/test_research_keycloak_share_links.py",
         ],
+    )
+
+
+def test_visitor_provider_fixture_keeps_http_policy_boundary():
+    assert selector.select({"tests/server/test_keycloak_visitor.py"}) == (
+        "SCOPED", ["tests/scripts/test_worktree_manager_public_catalog.py", "tests/server/test_keycloak_visitor.py"],
     )

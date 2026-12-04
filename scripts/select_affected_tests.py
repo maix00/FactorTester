@@ -1835,6 +1835,7 @@ EXACT_PATH_TESTS["tests/server/test_research_publication_sync_owner.py"] = (
     "tests/server/test_research_publication_sync_owner.py",
 )
 EXACT_PATH_TESTS["tests/manager_keycloak_fixture.py"] = (
+    "tests/scripts/test_worktree_manager_federation_sync.py",
     "tests/server/test_server_research.py",
     "tests/server/test_agent_flow_authorization.py",
     "tests/server/test_job_report_publication.py",
@@ -1846,6 +1847,7 @@ EXACT_PATH_TESTS["tests/manager_keycloak_fixture.py"] = (
     "tests/server/test_server_admission.py",
 )
 EXACT_PATH_TESTS["tests/keycloak_research_fixture.py"] = (
+    "tests/scripts/test_worktree_manager_federation_sync.py",
     "tests/server/test_server_research.py",
     "tests/server/test_agent_flow_authorization.py",
     "tests/server/test_job_report_publication.py",
@@ -1987,6 +1989,11 @@ EXACT_PATH_TESTS["tests/scripts/test_research_sharing_browser.py"] = (
     "tests/scripts/test_research_sharing_browser.py",
     "tests/server/test_current_research_identity_fixture.py",
     "tests/server/test_research_keycloak_share_links.py",
+)
+
+EXACT_PATH_TESTS["tests/server/test_keycloak_visitor.py"] = (
+    "tests/server/test_keycloak_visitor.py",
+    "tests/scripts/test_worktree_manager_public_catalog.py",
 )
 
 if __name__ == "__main__":
