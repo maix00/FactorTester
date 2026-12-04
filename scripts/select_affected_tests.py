@@ -1173,6 +1173,16 @@ EXACT_PATH_TESTS["server/manager/services/research_couchdb_publication.py"] = (
     "tests/server/test_local_report_publication.py",
     "tests/server/test_client_local_report_publication.py",
     "tests/server/test_federated_local_report.py",
+    "tests/server/test_couchdb_research_versions.py",
+)
+EXACT_PATH_TESTS["server/jobs/storage/couchdb_research_versions.py"] = (
+    "tests/server/test_couchdb_research_versions.py",
+    "tests/server/test_couchdb_research_publication.py",
+    "tests/server/test_research_couchdb_publication.py",
+    "tests/server/test_local_report_publication.py",
+    "tests/server/test_client_local_report_publication.py",
+    "tests/server/test_catalog_report_client_sync.py",
+    "tests/server/test_federated_local_report.py",
 )
 EXACT_PATH_TESTS["server/manager/http/research_catalog_routes.py"] = (
     "tests/server/test_research_catalog.py",

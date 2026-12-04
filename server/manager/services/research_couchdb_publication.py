@@ -130,7 +130,8 @@ class ResearchCouchPublicationService:
 
     def read(self, *, session: dict, research_id: str, report_id: str, publication_ref: str = '',
              branch_ref: str = '', attachment: str = '', metadata_only: bool = False, requires_publish: bool = False,
-             requires_edit: bool = False) -> dict:
+             requires_edit: bool = False, expected_generation: int | None = None,
+             expected_projection_hash: str = '') -> dict:
         if (type(metadata_only) is not bool or type(requires_publish) is not bool or type(requires_edit) is not bool
                 or (metadata_only and attachment) or ((requires_publish or requires_edit) and not metadata_only)):
             raise ValueError('invalid report metadata request')
@@ -152,6 +153,11 @@ class ResearchCouchPublicationService:
                 or document.get('keycloak_resource_id') != resource_id
                 or publication_id(self.state.server_id, owner_id, report_id, branch) != publication_ref):
             raise PermissionError('report publication identity does not match')
+        selected_version = None
+        if expected_generation is not None or expected_projection_hash:
+            from server.jobs.storage.couchdb_research_versions import select_committed_report_version
+            document, selected_version = select_committed_report_version(self.store, document,
+                generation=expected_generation, projection_hash=expected_projection_hash)
         attachments = document.get('attachments')
         if not isinstance(attachments, dict):
             raise ValueError('report attachment index is invalid')
@@ -200,7 +206,12 @@ class ResearchCouchPublicationService:
         expected_suffix = 'bin' if attachment else 'json'
         if not re.fullmatch(r'[0-9a-f]{64}\.' + expected_suffix, name) or metadata.get('sha256') != name[:64]:
             raise ValueError('report attachment identity is invalid')
-        data = self.store.get_attachment(document['_id'], name)
+        if selected_version is not None:
+            from server.jobs.storage.couchdb_research_versions import report_version_attachment
+            data = report_version_attachment(self.store, selected_version, identity=document, name=name,
+                                             maximum_bytes=8 * 1024 * 1024)
+        else:
+            data = self.store.get_attachment(document['_id'], name)
         if (not isinstance(data, bytes) or len(data) > 8 * 1024 * 1024
                 or metadata.get('size_bytes') != len(data)
                 or metadata.get('sha256') != hashlib.sha256(data).hexdigest()):
