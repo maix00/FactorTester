@@ -22,8 +22,14 @@ def test_public_research_write_fails_closed_without_current_role(monkeypatch, en
     monkeypatch.setattr('server.identity.server_admission.current_manager_role', lambda *_: False)
     monkeypatch.setattr(write_routes, 'json_response', lambda _h, payload, code=200: responses.append((code, payload)))
     Handler().do_POST()
-    assert responses[0][0] == 403
-    assert responses[0][1]['code'] == 'public_server_login_required'
+    if endpoint == 'sync':
+        assert responses[0][0] == 403
+        assert responses[0][1]['code'] == 'public_server_login_required'
+    else:
+        # Legacy publish/settings never dispatch or read a body. Replacement
+        # report sharing is exercised through current Research resources.
+        assert responses[0][0] == 410
+        assert responses[0][1]['code'] == 'legacy_research_publication_retired'
     assert not body_reads
 
 
@@ -94,5 +100,5 @@ def test_agent_publication_cannot_supply_another_profile(monkeypatch, endpoint):
             raise AttributeError(name)
     monkeypatch.setattr(write_routes, 'json_response', lambda handler, payload, code=200: responses.append(code))
     Handler().do_POST()
-    assert responses == [403]
+    assert responses == [410 if endpoint == "publish" else 403]
     assert writes == []

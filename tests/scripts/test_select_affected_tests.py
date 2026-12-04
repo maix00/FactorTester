@@ -1281,3 +1281,13 @@ def test_manager_session_fixture_selects_live_admission_and_capability_boundarie
             "tests/server/test_server_admission.py",
         ],
     )
+
+
+def test_retired_publication_checks_keep_current_report_and_grant_replacement_tests():
+    assert selector.select({"tests/server/test_research_publication_sync_owner.py"}) == (
+        "SCOPED", [
+            "tests/server/test_current_research_identity_fixture.py",
+            "tests/server/test_report_document_api.py",
+            "tests/server/test_research_publication_sync_owner.py",
+        ],
+    )
