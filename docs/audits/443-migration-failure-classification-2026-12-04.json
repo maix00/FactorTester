@@ -1,0 +1,1348 @@
+{
+  "date": "2026-12-04",
+  "scope_base": "7f2ce1baa",
+  "initial_full_baseline": {
+    "failed": 138,
+    "errors": 3,
+    "passed": 6332,
+    "skipped": 11
+  },
+  "first_failure_set_replay": {
+    "passed": 37,
+    "failed": 104,
+    "seconds": 74.56
+  },
+  "second_failure_set_replay": {
+    "passed": 54,
+    "failed": 87,
+    "seconds": 77.5
+  },
+  "subsequent_compose_module_regression": {
+    "passed": 10,
+    "original_failures_covered": 3
+  },
+  "remaining_original_failures_by_set_difference": 84,
+  "not_reproduced_without_a_fix": [
+    "tests/data/test_factor_workspace.py::test_source_save_survives_unavailable_optional_workspace"
+  ],
+  "categories": {
+    "historical_excel_prerequisite": 3,
+    "redundant_adjusted_single_root_execution": 2,
+    "other_baseline_requires_semantic_review": 43,
+    "retired_frontend_test_harness": 10,
+    "retired_api_or_reexport_test": 31,
+    "normal_identity_resource_fixture_required_or_policy_mismatch": 28,
+    "retired_route_or_publication_contract": 5,
+    "obsolete_test_call_signature": 16,
+    "optional_execution_service_test_layout": 3
+  },
+  "pending_modules": {
+    "tests/data/test_sqlite_connection_lifecycle.py": 1,
+    "tests/scripts/test_client_broker_accounts_browser.py": 1,
+    "tests/scripts/test_react_account_entry_browser.py": 1,
+    "tests/scripts/test_research_sharing_browser.py": 2,
+    "tests/scripts/test_workspace_assistance_behavior.py": 2,
+    "tests/scripts/test_worktree_flask_manager.py": 25,
+    "tests/scripts/test_worktree_manager_agent_gateway.py": 1,
+    "tests/scripts/test_worktree_manager_artifact_transfer_access.py": 8,
+    "tests/scripts/test_worktree_manager_federation_sync.py": 1,
+    "tests/scripts/test_worktree_manager_object_transfer.py": 3,
+    "tests/scripts/test_worktree_manager_public_catalog.py": 5,
+    "tests/server/test_agent_flow_authorization.py": 1,
+    "tests/server/test_catalog_refresh_barrier.py": 2,
+    "tests/server/test_catalog_report_client_sync.py": 1,
+    "tests/server/test_cli_aliases.py": 1,
+    "tests/server/test_client_release_upload.py": 1,
+    "tests/server/test_dispatch_overview.py": 1,
+    "tests/server/test_fixed_service_checkout.py": 1,
+    "tests/server/test_job_dispatch_smoke.py": 1,
+    "tests/server/test_local_report_publication.py": 1,
+    "tests/server/test_local_run_transfer.py": 1,
+    "tests/server/test_manager_server_access.py": 3,
+    "tests/server/test_protocol_manifest.py": 1,
+    "tests/server/test_report_collaboration_http.py": 1,
+    "tests/server/test_research_catalog_keycloak_session.py": 1,
+    "tests/server/test_research_export.py": 2,
+    "tests/server/test_research_publication_sync_owner.py": 5,
+    "tests/server/test_server_research.py": 1,
+    "tests/server/test_server_research_collaboration.py": 8,
+    "tests/skills/test_traderesearch_server_maintenance_skill.py": 1
+  },
+  "records": [
+    {
+      "nodeid": "tests/calc/test_3a_next_return.py::test_return_formula_workbook_for_a_product",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "FileNotFoundError",
+      "category": "historical_excel_prerequisite",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/calc/test_3b_ic_returns.py::test_backend_ic_re_workbook_for_a_product",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "RuntimeError",
+      "category": "redundant_adjusted_single_root_execution",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/calc/test_3c_ic_excel.py::test_test3c_workbook_smoke",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "RuntimeError",
+      "category": "redundant_adjusted_single_root_execution",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/calc/test_4a_shift.py::test_shift_workbook_for_a_product",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "RuntimeError",
+      "category": "historical_excel_prerequisite",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/calc/test_4b_rolling_mean.py::test_rolling_mean_workbook_for_a_product",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "RuntimeError",
+      "category": "historical_excel_prerequisite",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/data/test_factor_workspace.py::test_source_save_survives_unavailable_optional_workspace",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/data/test_sqlite_connection_lifecycle.py::test_production_code_uses_shared_sqlite_connection_factory",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_client_broker_accounts_browser.py::test_trading_selects_and_checks_accounts_on_the_current_device[390]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_react_account_entry_browser.py::test_account_entry_uses_shared_settings_and_has_a_return_path",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TimeoutError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_report_lazy_rendering.py::test_report_leaf_rendering_waits_for_intersection",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_frontend_test_harness",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_report_lazy_rendering.py::test_large_report_tables_render_in_idle_chunks",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_frontend_test_harness",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_report_lazy_rendering.py::test_report_chapter_cache_is_bounded_lru",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_frontend_test_harness",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_report_lazy_rendering.py::test_report_tree_index_is_data_only",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_frontend_test_harness",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_report_lazy_rendering.py::test_report_chapter_cache_is_bounded_data_only",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_frontend_test_harness",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_report_lazy_rendering.py::test_report_source_keeps_local_and_shared_loading_in_one_seam",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_frontend_test_harness",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_report_lazy_rendering.py::test_web_rich_text_preserves_nested_factor_label_brackets",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_frontend_test_harness",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_report_lazy_rendering.py::test_report_job_links_keep_the_federated_server_route",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_frontend_test_harness",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_research_sharing_browser.py::test_research_sharing_uses_keycloak_only_routes_and_confirms_claim",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TimeoutError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_research_sharing_browser.py::test_research_creation_uses_the_authoritative_mode",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TimeoutError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_workspace_assistance_behavior.py::test_workspace_behavior[test_page_assistance_workspace.js]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_frontend_test_harness",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_workspace_assistance_behavior.py::test_workspace_behavior[test_report_live_updates.js]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_frontend_test_harness",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_configured_docker_gateway_forwards_one_canonical_client_address",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_manager_login_issues_ui_session_for_api_access",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_manager_login_returns_json_when_authentication_crashes",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_manager_account_jobs_use_one_shared_service_projection",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_research_attachment_route_accepts_hash_and_encoded_ref",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_research_visibility_marks_only_the_owner_for_local_mapping",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_research_local_resource_route_requires_no_login_for_public_report",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_local_research_resource_route_is_owner_scoped_and_preserves_filename",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_local_research_asset_route_is_owner_scoped_and_inline",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_research_index_and_chapter_routes_are_bounded",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_research_publish_and_revoke_routes_are_loopback_only",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_manager_session_survives_restart_in_sqlite_without_storing_raw_token",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_active_manager_session_renews_its_idle_expiry",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_remote_ui_login_requires_https",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_route_or_publication_contract",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_manager_redirects_to_minimal_login_page_without_registration",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_manager_login_returns_the_authenticated_shell",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_unregistered_device_goes_directly_to_compliance_page",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_ngrok_root_redirects_to_ip_compliance_with_visitor_grant",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_session_without_current_origin_device_key_redirects_via_ingress",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_visitor_entry_redirects_to_ip_and_limits_anonymous_capabilities",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_compliance_page_bootstraps_device_login_with_visible_status",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_public_device_auth_auto_logs_bound_user_and_blocks_account_switch",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_route_or_publication_contract",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_device_session_is_bound_to_its_issuing_origin",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_private_lan_ui_can_login_over_direct_http",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_flask_manager.py::test_federation_settings_offer_only_online_service_ports",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_agent_gateway.py::test_profile_agent_research_catalog_precedes_service_fallback",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "retired_route_or_publication_contract",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_artifact_transfer_access.py::test_manager_issues_public_7997_capability_for_local_artifact[]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "PermissionError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_artifact_transfer_access.py::test_manager_issues_public_7997_capability_for_local_artifact[{}]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_artifact_transfer_access.py::test_authorized_account_artifact_read_uses_indexed_job_owner[True-children0]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_artifact_transfer_access.py::test_authorized_account_artifact_read_uses_indexed_job_owner[False-children1]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_artifact_transfer_access.py::test_unrelated_account_cannot_use_public_job_projection",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "IndexError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_artifact_transfer_access.py::test_job_detail_response_preserves_federated_origin_for_later_artifact_reads",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_artifact_transfer_access.py::test_local_manager_reads_artifact_metadata_without_business_service",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "PermissionError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_artifact_transfer_access.py::test_manager_queries_only_one_page_from_local_json_artifact",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "PermissionError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_catalog_offline.py::test_catalog_read_returns_local_mirror_before_background_refresh",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_catalog_offline.py::test_factor_library_prefers_resolved_sqlite_mirror_without_legacy_rebuild",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_catalog_offline.py::test_factor_library_subordinates_are_direct_children_from_sync_mirror",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_catalog_offline.py::test_profile_read_does_not_wait_for_control_database",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_catalog_offline.py::test_factor_set_scopes_include_only_direct_children",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_catalog_offline.py::test_mirrored_v2_set_detail_and_runspec_descriptor_preserve_members",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_federation_sync.py::test_manual_manager_sync_requires_admin_and_returns_worker_report",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_object_transfer.py::test_public_research_object_store_resolves_attachment_without_base64",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "PermissionError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_object_transfer.py::test_public_research_destination_promotes_verified_upload",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "PermissionError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_object_transfer.py::test_manager_object_ticket_and_7997_upload_promote_research_attachment",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_public_catalog.py::test_compliance_page_uses_public_allowlist_visitor_enrollment",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_public_catalog.py::test_compliance_request_from_configured_alias_points_to_public_ip",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_public_catalog.py::test_visitor_catalog_shows_internal_sources_but_rejects_their_data",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_public_catalog.py::test_visitor_can_read_public_price_series_but_not_internal_product_prices",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/scripts/test_worktree_manager_public_catalog.py::test_visitor_can_load_test_workbench_without_account_session",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_agent_app_server.py::test_profile_agent_http_routes_start_and_proxy_authenticated_session",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_agent_app_server.py::test_profile_agent_routes_reject_client_managed_profile",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_agent_app_server.py::test_profile_agent_routes_deny_without_explicit_assistant_permission",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_agent_app_server.py::test_provider_test_route_returns_safe_health_result",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_agent_app_server.py::test_provider_test_route_returns_stable_error_classification",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_agent_flow_authorization.py::test_backend_authority_accepts_keycloak_developer_role",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "PermissionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_catalog_refresh_barrier.py::test_refresh_consumes_request_before_sending_response[]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_catalog_refresh_barrier.py::test_refresh_consumes_request_before_sending_response[{}]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_catalog_report_client_sync.py::test_catalog_report_uses_catalog_authority_for_sync_and_live_permissions",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_cli_aliases.py::test_traderesearch_cli_aliases_share_legacy_entrypoints",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "KeyError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P2",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_client_release_upload.py::test_release_upload_access_requires_manager_session",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_data_node_compose.py::test_execution_consumers_mount_node_local_settings",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "KeyError",
+      "category": "optional_execution_service_test_layout",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_subsequent_whole_module_regression"
+    },
+    {
+      "nodeid": "tests/server/test_dispatch_overview.py::test_dispatch_overview_includes_servers_ports_and_local_outbox",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "PermissionError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_detail_http.py::test_factor_detail_reads_one_owner_scoped_factor_without_loading_library",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_detail_http.py::test_factor_detail_requires_owner_when_ref_is_registered_by_two_visible_users",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_detail_http.py::test_factor_detail_owner_hint_resolves_direct_subordinate",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_detail_http.py::test_factor_detail_reads_public_family_from_its_exact_local_version",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_detail_http.py::test_factor_detail_reports_missing_and_malformed_references",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_detail_http.py::test_factor_detail_never_queries_an_unrelated_requested_owner",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_detail_http.py::test_factor_detail_index_failure_is_reported_as_unavailable",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_detail_http.py::test_factor_detail_enriches_only_the_exact_family_version",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_param_no_nested_overview.py::test_lookup_during_overview_build_resolves_via_registry",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_param_no_nested_overview.py::test_lookup_during_overview_build_reports_missing_family",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_param_no_nested_overview.py::test_non_http_lookup_builds_once_even_with_a_nested_factor",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_param_resolution_recursion.py::test_lookup_inside_an_overview_build_never_rebuilds_the_overview",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_param_resolution_recursion.py::test_normal_lookup_builds_the_overview_once",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_param_resolution_recursion.py::test_flag_is_cleared_even_when_the_build_raises",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_param_resolver.py::test_find_visible_factor_uses_factor_library_overview",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_param_resolver.py::test_find_visible_factor_accepts_explicit_worker_owner",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_fixed_service_checkout.py::test_fixed_service_uses_manager_release_even_when_feat_has_a_worktree",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P2",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_job_dispatch_smoke.py::test_create_probe_enqueues_only_target_port",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_local_report_publication.py::test_initial_publication_registers_only_report_and_reuses_it_for_branches",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_local_run_transfer.py::test_local_artifact_requires_explicit_7997_upload_before_download",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_manager_server_access.py::test_manager_identity_route_returns_server_owned_access_projection",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_manager_server_access.py::test_manager_health_route_returns_redacted_runtime_checks",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_manager_server_access.py::test_manager_access_script_route_verifies_and_downloads_declared_asset",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "HTTPError",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_profile_directory.py::test_directory_uses_composite_identity_and_direct_subordinates",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_profile_directory.py::test_reserved_self_profile_keeps_its_name_and_projects_self_marker",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_profile_directory.py::test_local_profile_detail_does_not_query_federated_directory",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_profile_directory.py::test_mine_directory_lazily_ensures_reserved_self_profile",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_profile_directory.py::test_servers_scope_hides_private_profiles_for_regular_users",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_profile_directory.py::test_subordinate_directory_merges_mirrored_profile_projections",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_profile_directory.py::test_conversation_visibility_is_automatic_for_direct_parent",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_profile_directory.py::test_mirrored_profile_reads_from_executing_server_even_for_stale_local_key",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_protocol_manifest.py::test_protocol_manifest_is_compact_deterministic_and_authenticated",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_report_collaboration_http.py::test_client_profile_fork_upload_over_real_control_and_object_http",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "PermissionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_research_catalog_keycloak_session.py::test_research_principal_picker_uses_native_verified_keycloak_session",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "KeyError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_research_export.py::test_publication_export_route_streams_markdown",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_research_export.py::test_publication_export_route_maps_pdf_to_501",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_route_or_publication_contract",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_research_publication_sync_owner.py::test_public_research_write_fails_closed_without_current_role[None-publish]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_research_publication_sync_owner.py::test_public_research_write_fails_closed_without_current_role[None-settings]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_research_publication_sync_owner.py::test_public_research_write_fails_closed_without_current_role[session1-publish]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_research_publication_sync_owner.py::test_public_research_write_fails_closed_without_current_role[session1-settings]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_research_publication_sync_owner.py::test_agent_publication_cannot_supply_another_profile[publish]",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "retired_route_or_publication_contract",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_server_research.py::test_server_agent_report_can_be_explicitly_shared_with_provenance",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_server_research_collaboration.py::test_branch_read_resolves_against_creator_workspace",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "KeycloakResearchCreationUnavailable",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_server_research_collaboration.py::test_read_branch_denied_for_invalid_reference",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "KeycloakResearchCreationUnavailable",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_server_research_collaboration.py::test_read_branch_reports_non_local_source_honestly",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "KeycloakResearchCreationUnavailable",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_server_research_collaboration.py::test_reader_reads_foreign_branch_asset",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "KeycloakResearchCreationUnavailable",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_server_research_collaboration.py::test_foreign_unregistered_or_unauthorized_source_is_denied",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "KeycloakResearchCreationUnavailable",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_server_research_collaboration.py::test_shared_publication_uses_current_catalog_permissions",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "KeycloakResearchCreationUnavailable",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_server_research_collaboration.py::test_export_report_renders_markdown_and_refuses_pdf",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "KeycloakResearchCreationUnavailable",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_server_research_collaboration.py::test_export_report_authorizes_cross_profile_reader",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "KeycloakResearchCreationUnavailable",
+      "category": "normal_identity_resource_fixture_required_or_policy_mismatch",
+      "priority_if_unresolved": "P0",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_shared_cache_compose.py::test_standalone_execution_node_uses_owning_manager_cache_authority",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "KeyError",
+      "category": "optional_execution_service_test_layout",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_subsequent_whole_module_regression"
+    },
+    {
+      "nodeid": "tests/server/test_shared_cache_compose.py::test_execution_commands_do_not_inherit_the_application_manager_entrypoint",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "not_extracted",
+      "category": "optional_execution_service_test_layout",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_subsequent_whole_module_regression"
+    },
+    {
+      "nodeid": "tests/server/test_signal_schedule_diagnostics.py::test_factor_evaluation_run_spec_keeps_flattened_execution_window",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_signal_schedule_diagnostics.py::test_factor_evaluation_rejects_missing_or_reversed_run_window",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "TypeError",
+      "category": "obsolete_test_call_signature",
+      "priority_if_unresolved": "P1",
+      "first_replay": "failed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/skills/test_traderesearch_server_maintenance_skill.py::test_infrastructure_reference_is_progressively_disclosed_and_cli_first",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AssertionError",
+      "category": "other_baseline_requires_semantic_review",
+      "priority_if_unresolved": "P2",
+      "first_replay": "failed",
+      "latest_evidence": "still_failing_in_last_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_param_resolution_caching.py::test_overview_is_built_once_per_request",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_param_resolution_caching.py::test_overview_is_not_shared_between_requests",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    },
+    {
+      "nodeid": "tests/server/test_factor_param_resolution_caching.py::test_overview_is_built_without_a_request_context",
+      "preexisted_this_slice": true,
+      "baseline_exception_class": "AttributeError",
+      "category": "retired_api_or_reexport_test",
+      "priority_if_unresolved": "P1",
+      "first_replay": "passed",
+      "latest_evidence": "passes_failure_set_replay"
+    }
+  ],
+  "evidence_sha256": {
+    "pytest.log": "f4210e31e8d48791a8b111fb357c606b948b7ffeb942247d6f5e8cbb66e1f7a8",
+    "pytest-final.log": "7943a0edaebaa5a65b685feeffda7dae3ea7cf3e04baf3ca493429e416ef3781"
+  },
+  "invalid_attempt": "wrong-runtime-pytest.log preserved separately; base Python collection is not treated as project regression evidence",
+  "limits": "No new full-suite green claim. This record classifies observed failures, not authorization vulnerabilities; status fixes are supported by normal focused tests. No permission relaxation, case deletion, production changes or hook bypass."
+}
