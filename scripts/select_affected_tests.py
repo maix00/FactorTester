@@ -1996,5 +1996,34 @@ EXACT_PATH_TESTS["tests/server/test_keycloak_visitor.py"] = (
     "tests/scripts/test_worktree_manager_public_catalog.py",
 )
 
+# SQLite lifecycle migration: actual affected callers plus shared compatibility.
+_SQLITE_LIFECYCLE_TARGETS = (
+    "tests/data/test_sqlite_connection_lifecycle.py",
+    "tests/data/test_data_source_sqlite.py",
+    "tests/data/test_factor_source_sqlite.py",
+    "tests/data/test_factor_metadata_sqlite.py",
+    "tests/data/test_unified_sqlite.py",
+    "tests/server/test_job_repository.py",
+    "tests/server/test_product_tree_page_index.py",
+    "tests/server/test_dispatch_audit.py",
+    "tests/server/test_keycloak_research_authorization.py",
+    "tests/server/test_keycloak_research_cutover.py",
+    "tests/server/test_permission_migration_inventory.py",
+    "tests/release/test_local_research_catalog.py",
+    "tests/server/test_catalog_report_client_sync.py",
+    "tests/release/test_local_server_reports.py",
+    "tests/release/test_local_shared_discovery.py",
+)
+for _sqlite_caller in (
+    "tools/data/sqlite/db.py",
+    "server/identity/keycloak_research.py",
+    "server/identity/keycloak_research_cutover.py",
+    "server/jobs/dispatch/audit.py",
+    "server/permissions/migration_inventory.py",
+    "server/services/product_tree_pages.py",
+    "tools/cli/release/research_reporting/local_catalog.py",
+):
+    EXACT_PATH_TESTS[_sqlite_caller] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get(_sqlite_caller, ()), *_SQLITE_LIFECYCLE_TARGETS)))
+
 if __name__ == "__main__":
     raise SystemExit(main())

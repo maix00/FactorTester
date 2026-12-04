@@ -15,6 +15,8 @@ import sqlite3
 from threading import RLock
 from typing import Any, Callable, Iterable
 
+from tools.data.sqlite.db import connect_sqlite
+
 
 @dataclass
 class _Directory:
@@ -54,9 +56,8 @@ class ProductTreePages:
         if self._db is None:
             # SQLite owns this private temporary file and deletes it at close.
             # It may spill beyond the 2 MiB page cache; this is not :memory:.
-            self._db = sqlite3.connect(
-                "", check_same_thread=False,
-            )
+            self._db = connect_sqlite(None, timeout=5, check_same_thread=False)
+            self._db.row_factory = None
             self._db.execute("PRAGMA page_size=4096")
             self._db.execute(f"PRAGMA max_page_count={self.disk_mib * 256}")
             self._db.execute("PRAGMA cache_size=-2048")

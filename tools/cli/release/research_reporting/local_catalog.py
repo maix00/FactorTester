@@ -14,6 +14,7 @@ from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from tools.data.sqlite.db import connect_sqlite
 from tools.cli.release.local_profile_contracts import validate_local_identifier
 from tools.cli.release.locations import validate_client_root
 
@@ -96,7 +97,7 @@ class LocalResearchCatalog:
 
     @contextmanager
     def _connect(self):
-        db = sqlite3.connect(self.path, timeout=5)
+        db = connect_sqlite(self.path, timeout=5)
         try:
             self.path.chmod(0o600)
             db.row_factory = sqlite3.Row

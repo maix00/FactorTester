@@ -1183,13 +1183,16 @@ def test_report_sync_helpers_select_only_relevant_contracts():
                  "tools/cli/release/research_reporting/local_sync_baseline.py"):
         mode, targets = selector.select({path})
         assert mode == "SCOPED"
-        assert set(targets) == {"tests/release/test_local_sync_baseline.py",
-                                "tests/release/test_local_report_attach_manager.py",
-                                "tests/release/test_local_research_rpc.py",
-                                "tests/server/test_catalog_report_client_sync.py",
-                                "tests/server/test_client_local_report_publication.py",
-                                "tests/release/test_local_server_reports.py",
-                                "tests/release/test_local_research_catalog.py"}
+        expected = {"tests/release/test_local_sync_baseline.py",
+                    "tests/release/test_local_report_attach_manager.py",
+                    "tests/release/test_local_research_rpc.py",
+                    "tests/server/test_catalog_report_client_sync.py",
+                    "tests/server/test_client_local_report_publication.py",
+                    "tests/release/test_local_server_reports.py",
+                    "tests/release/test_local_research_catalog.py"}
+        if path.endswith("/local_catalog.py"):
+            expected.update(selector._SQLITE_LIFECYCLE_TARGETS)
+        assert set(targets) == expected
 
 
 def test_manager_token_migration_avoids_unrelated_test_directories():
@@ -1329,3 +1332,19 @@ def test_visitor_provider_fixture_keeps_http_policy_boundary():
     assert selector.select({"tests/server/test_keycloak_visitor.py"}) == (
         "SCOPED", ["tests/scripts/test_worktree_manager_public_catalog.py", "tests/server/test_keycloak_visitor.py"],
     )
+
+
+def test_sqlite_factory_and_migrated_callers_keep_real_lifecycle_and_scope_consumers():
+    required = {
+        "tests/data/test_sqlite_connection_lifecycle.py", "tests/server/test_product_tree_page_index.py",
+        "tests/server/test_dispatch_audit.py", "tests/server/test_keycloak_research_cutover.py",
+        "tests/server/test_permission_migration_inventory.py", "tests/server/test_catalog_report_client_sync.py",
+        "tests/release/test_local_research_catalog.py", "tests/server/test_job_repository.py",
+    }
+    for path in ("tools/data/sqlite/db.py", "server/identity/keycloak_research.py",
+                 "server/identity/keycloak_research_cutover.py", "server/jobs/dispatch/audit.py",
+                 "server/permissions/migration_inventory.py", "server/services/product_tree_pages.py",
+                 "tools/cli/release/research_reporting/local_catalog.py"):
+        mode, targets = selector.select({path})
+        assert mode == "SCOPED"
+        assert required <= set(targets)
