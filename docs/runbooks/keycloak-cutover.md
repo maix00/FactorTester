@@ -177,12 +177,15 @@ service.
 
 ```bash
 python scripts/test/keycloak_oidc_smoke.py ...
-python scripts/test/factortester_oidc_e2e.py \
-  --base-url http://127.0.0.1:8000 --username alice --password ...
+MANAGER_URL=https://manager.example \
+  KEYCLOAK_USERNAME=alice KEYCLOAK_PASSWORD='from-secure-environment' \
+  python scripts/test/keycloak_browser_oidc.py
 ```
 
-For a migrated legacy user, `/whoami` must return the original case-sensitive
-username, not the lowercased Keycloak username.
+The browser acceptance must return to the Manager `/app` route and verify the
+matching Keycloak subject, issuer, principal, and signed Manager session. Do
+not use the retired Flask `/api/auth/oidc/*` endpoints or its standalone test
+script.
 
 For object authorization, verify the disposable-resource matrix before using
 real reports or library objects. The Manager code can register opaque resource

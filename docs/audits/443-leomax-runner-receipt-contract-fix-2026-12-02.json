@@ -1,0 +1,45 @@
+{
+  "scope": "local readonly input and host-runner patch verification; Windows whole chain still pending",
+  "base_sha": "8f04b2fb0",
+  "code_commits": [
+    "7e0d2bcbf",
+    "d85fa111a"
+  ],
+  "runner_source_revision": "d85fa111af3ac842b3dcac604412098fbd01e2da",
+  "archive": ".artifacts/acceptance/443-leomax-managed-runner-fix-20261202.tar.gz",
+  "archive_bytes": 7737,
+  "archive_sha256": "6296ddbfa3591ab234ad28967d048ba38ccb759ec57539729aef086d4e9974c2",
+  "manifest_sha256": "eba7e9d7d5d7595f7d0faee508c7ec51b07647536a5ed6cd4863a4228777308c",
+  "runner_sha256": "e47b8255346ac01872745083ae49eb6303a4621edc8363a9609510a36e446ad6",
+  "expanded_bytes": 21394,
+  "old_packet_manifest_sha256": "189e428bedaf136843f90ee08e2d233bf9c4dabd0dd6c89aecf9d3207801a6ae",
+  "old_packet_archive_sha256_unchanged": "4e620e8869869e07b27730275671c50b360bc7b04b83cdce95d0cb93c8b31bea",
+  "old_application_source_revision_unchanged": "5fb6b09022ae72a881cf675488e070c8ac8266dc",
+  "raw_receipts_sha256_unchanged": [
+    "addfa899cf5d4efd9371bee25aa41076cffcfa9ebeed6cfd7d182fa1a4c5129d",
+    "6f2a7ab64495fb601f866789f5366f578f039a270b361512b0e0929e5b583794"
+  ],
+  "actual_producer_states": [
+    "images-verified",
+    "image-verified"
+  ],
+  "actual_operations": [
+    "queue-image-admission-only",
+    "couchdb-image-admission-only"
+  ],
+  "historical_peak_bytes_unchanged": 3877536386,
+  "local_readonly_preflight": "passed",
+  "entry_without_B_creates_no_extra_files": true,
+  "normal_commit_hook_tests": [
+    90,
+    91
+  ],
+  "focused_tests": 15,
+  "linux_docker_executed": false,
+  "production_registered": false,
+  "reported_windows_failures": [
+    "extra archive/bytecode in sealed directory before file-set verification",
+    "queue images-verified incorrectly required as passed before any container startup"
+  ],
+  "remaining": "Run the new sibling runner on LeoMax with --preflight-only, then the full unchanged-budget chain; no end-to-end pass claimed"
+}

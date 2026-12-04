@@ -107,3 +107,23 @@ the existing authority and queue, never mount a Manager SQLite file. Bundle
 installations differ by node even when their package/version is equal. RunSpec
 Bar requirements are portable; exact installation selection belongs to the
 ExecutionPlan. See ADR-188 for compatibility and remaining routing work.
+
+
+### Supplemental Jobs queued before outbox dispatch
+
+Run inspection against the owning Manager's SQLite database. Supply the
+verified owner, the job's recorded deployment and the worker's current service
+port. The default command opens the database read-only and returns one page of
+Job IDs, attempts, previous coordinates and eligibility decisions.
+
+```bash
+python -m server.jobs.dispatch.cli reconcile-supplementals \
+  --owner '<principal>' --deployment '<deployment>' --port '<port>'
+```
+
+Use `next_after` as `--after` to inspect the next page. After reviewing the
+mapping and backing up the database under the deployment's data repair process,
+use `--apply-job '<job_id>'` to reconcile one reviewed attempt. The repair
+rechecks the frozen inputs and the worker's current heartbeat before inserting
+the pending outbox entry. It preserves the frozen Job payload and attempt.
+After reconciliation, monitor the existing outbox and Job status.

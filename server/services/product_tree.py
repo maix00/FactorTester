@@ -1,8 +1,9 @@
-"""Product tree construction and Fancytree conversion helpers."""
+"""Build product trees and serialize their catalog nodes."""
 
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any, List, cast
 from tools.products.Futures import FuturesContract
 import settings as Settings
@@ -42,7 +43,7 @@ def build_classifier_tree(objects):
     return CategoryTree(tree)
 
 
-def convert_to_fancytree(tree_dict, checkbox_default=True):
+def serialize_product_tree(tree_dict, checkbox_default=True):
     def iter_child_entries(value):
         entries = []
         processed_keys = set()
@@ -256,4 +257,7 @@ def build_submission_tree():
         return Settings.get_cat_tree().tree
 
 
-tree = build_submission_tree()
+@lru_cache(maxsize=1)
+def get_submission_tree():
+    """Resolve the submission catalog only for an actual product-path request."""
+    return build_submission_tree()

@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-02",
+  "checkout": "64cf7379e466b592d1c478970b01eea1214a40da",
+  "reference_url": "https://tradevant.tech/chart",
+  "reference_surface": "Codex in-app browser; public page, no sign-in or transaction",
+  "viewport_pixels": [
+    1280,
+    720
+  ],
+  "own_surface": "Isolated source components, deterministic synthetic 180 bars, 2 marker instants, one factor; no actual Job or brokerage connection",
+  "narrow_limit": "390px CSS container within desktop viewport, not a mobile-device test",
+  "backend": "Loopback-only temporary server; only synthetic capabilities GET; other API GET rejected, all POST rejected; stopped after capture",
+  "tests": {
+    "command": "node --test src/charts/market-data.test.ts src/charts/market-model.test.ts src/job-results/replay-market.test.ts src/job-results/replay-resting-prices.test.ts src/job-results/replay-signals.test.ts src/job-results/historical-equity.test.ts src/job-results/nautilus-report.test.ts",
+    "passed": 13,
+    "performance_claim": "None. Unit timing and fixture bundle size are not browser or production p95."
+  },
+  "screenshots": {
+    "01-reference-chart.png": {
+      "sha256": "02859f23326309ef78d452123a0aa20f0ae9f94d596b2215f021c1458ec575eb",
+      "bytes": 74738
+    },
+    "02-reference-symbol-search.png": {
+      "sha256": "3609d07009fcfbe6b971dd0bb8331fe5015c47e2c8235724ec7e40c8162672a4",
+      "bytes": 66564
+    },
+    "03-reference-indicators.png": {
+      "sha256": "704df1ac699ac45d28f39a6ce4c498294d5687aa7e3fcd829cecbd24dfa0139f",
+      "bytes": 61701
+    },
+    "04-reference-ma-chart.png": {
+      "sha256": "68605102dae08b0be9d16feccb9eaa9efe12f86af2cbe6661406ef9ef726c531",
+      "bytes": 86141
+    },
+    "05-reference-panned.png": {
+      "sha256": "0220293de802960cd25b8fb285f790e165f4b7e564ee177c5ddf20146b99f185",
+      "bytes": 94417
+    },
+    "06-own-price-fixture-light.png": {
+      "sha256": "c882d37f036a87a94d2b44c98780e33c964e5f5f64d49a100320e9a4a81c3bc7",
+      "bytes": 72369
+    },
+    "07-own-price-fixture-dark.png": {
+      "sha256": "91d93ea7ed41df730e218df2fcedf971a7e31f915a69288eed9b8ba5d493e435",
+      "bytes": 75745
+    },
+    "08-own-price-390-container.png": {
+      "sha256": "226006483eb298ee92b5653a3834f1e03c78c13d63808821cb884d19fe37873b",
+      "bytes": 40118
+    },
+    "09-own-series-dark.png": {
+      "sha256": "d0628a408d44f0fd9e07079d9f02ebdaac1aefc765104cbcdeb9d4a899c794fe",
+      "bytes": 27762
+    },
+    "10-own-trading-web-fixture.png": {
+      "sha256": "5fa3cf41f876c31d7c2d8268f0ae103561505afcd812297ca89658c1801a38cc",
+      "bytes": 36146
+    }
+  },
+  "source_sha256": {
+    "web/app/src/pages/trading.tsx": "8eaac9ce1943e3da6a1fa8706829e7d3d2806cfeb2fc5dd0e1fa7fcef2136926",
+    "web/app/src/components/market-chart.tsx": "d74fe87e987bc21741f213fb89007da5081a5bbedf27597c2d2bd8d597a3d4a2",
+    "web/app/src/charts/workbench/price-chart.tsx": "f6b987e8bb719da0e4f37c483fb048340dc50c794a6c3dd6739b9ab81e34c1cd",
+    "web/app/src/charts/workbench/time-series-plot.tsx": "e488cb2938fd178c0c02c4bd7e3f5edc25d423afb6fa6aa7d7c51434d8b8c61b",
+    "web/app/src/job-results/replay-market-view.tsx": "291ec27523b1ecb427fb4d1a125affc09f000e77f0d25ee5a99fe90789e67ac1",
+    "web/app/src/job-results/equity-curve-view.tsx": "9e5fcb2ddbd9c26780bad9b27ce604f9d7550eb7d3ddc4f87c9fcd993231f9c3",
+    "web/app/src/job-results/execution-ledger-view.tsx": "961a4008f61440a1429cf50d849cedbfa8dc98c0745e9a10c9101948dfc2a277",
+    "web/app/src/charts/workbench/asset-chart.tsx": "96d1096e8f1e73ce49769c566c52a655988a70381006c9c4891cd24fd37f30a9",
+    "web/app/src/charts/workbench/chart-interaction.ts": "a9691a62d5b97423b897ed351ccb93ddf6973ce89c9fabaf6254afb8f8bdb4af"
+  },
+  "production_changed": false,
+  "chart_implementation_changed": false,
+  "reference_not_verified": [
+    "replay execution",
+    "alerts",
+    "multi-chart crosshair linkage",
+    "actual orders or fills",
+    "equity/benchmark/drawdown backtest",
+    "mobile viewport",
+    "zoom latency"
+  ],
+  "actual_job_ui_not_verified": true
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-02T13:41:41.278945+00:00",
+  "snapshot_id": "0995627cd95f53f80dc5",
+  "handoff_version": 7,
+  "handoff_sha256": "9bb17924d716a75364d5bba4e6b86ec9a6cf54428d20dd5494b445909db49131",
+  "content_revision": "451b754fc79dda0a3626a3b92cb6ccf81f54671fc68a26688ee9fde0ec97e778",
+  "source_receipt_sha256": "98bc65490b2fe9a6fbbf813dce9db88859fc46facbf5f2e9cc422bf57e1e9ff9",
+  "source_receipt_hash_matches": true,
+  "conclusion_file_hash_matches": {
+    "candidates.csv": true,
+    "latest_fip_members.csv": true,
+    "latest_cross_border_fof_members.csv": true
+  },
+  "scopes": [
+    {
+      "id": "fip_peer5",
+      "denominator": 5,
+      "entry_denominator": 702,
+      "intake_denominator": 11,
+      "reference": "peer_equal_NAV_wealth_not_contract_or_same_risk",
+      "window_start": "2026-08-26",
+      "window_end": "2026-12-01",
+      "product_count": 5,
+      "product_refs_sha256": "8e5fe6fd3bcd6b5b44fc564fe261475a6cd72450764a217266443a2e6825e963"
+    },
+    {
+      "id": "qdii_absolute2",
+      "reference": null,
+      "calendar": "own64_observed_NAV_endpoints_not_verified_foreign_calendar",
+      "product_count": 2,
+      "product_refs_sha256": "58ec18a8026ba6278e4ed65c254881e1d8e8144eccf6aeb52b173561e2d466c2"
+    },
+    {
+      "id": "fof_target2030_3yr6",
+      "reference": null,
+      "lookthrough_verified": false,
+      "product_count": 6,
+      "product_refs_sha256": "08cd55343061c859d8f46a87399618dfbaf12666c9a4258580353a6307c8d72f"
+    },
+    {
+      "id": "fof_generic1",
+      "reference": null,
+      "lookthrough_verified": false,
+      "product_count": 1,
+      "product_refs_sha256": "df83586fb2f1696d9b2eef4968c303ca21e9b676de26c2c7c3b07137fa1c3285"
+    }
+  ],
+  "mode": "observed_after_capture",
+  "historical_PIT_rows": 0,
+  "index_excess_return_available": false,
+  "tracking_error_available": false,
+  "factor_input_rows_source_claim": 9817,
+  "factor_input_sha256_source_claim": "0aedaee231170e0eb48b8faa0ead44b1e6ee64d800c4bbbc002117bde45c290c",
+  "six_field_loader_pass": "reported by source-owner handoff, not rerun here",
+  "scope_policy": "keep scopes separate; fip descriptive peer NAV wealth is not contract excess or certified same-risk; QDII/FOF absolute risk only; do not infer foreign calendars or look-through",
+  "job_executed_this_round": false,
+  "factor_row_coverage_reverified_this_round": false,
+  "production_registered": false,
+  "existing_keycloak_packet_unchanged": true
+}

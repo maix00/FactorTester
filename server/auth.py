@@ -6,12 +6,10 @@ import re
 
 from flask import Blueprint, g, jsonify, request, session
 
-from server.services.page_runtime import cleanup_user_pages
 from server.services.session_runtime import (
     check_session_idle,
     cleanup_session_resource,
     current_user,
-    current_user_obj,
     touch_session_activity,
 )
 
@@ -61,9 +59,6 @@ def _check_login():
 
     if current_user():
         if check_session_idle():
-            user = current_user_obj()
-            if user is not None:
-                cleanup_user_pages(user)
             cleanup_session_resource(session.get("_sid", ""))
             session.clear()
             return jsonify({

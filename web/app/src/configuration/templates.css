@@ -1,0 +1,22 @@
+.tr-template-library { display: grid; gap: 12px; min-width: 0; }
+.tr-template-create { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.tr-template-hint { margin: -5px 0 0; color: var(--muted); font-size: 12px; }
+.tr-template-list { display: grid; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; }
+.tr-template-list > .ant-radio-wrapper { align-items: center; margin: 0; padding: 8px 12px; min-height: 40px; gap: 4px; }
+.tr-template-list > .ant-radio-wrapper + .ant-radio-wrapper { border-top: 1px solid var(--line); }
+.tr-template-list > .ant-radio-wrapper-checked { background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+.tr-template-list > .ant-radio-wrapper > span:last-child { flex: 1; min-width: 0; }
+.tr-template-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; }
+.tr-template-row strong { font-weight: 600; overflow-wrap: anywhere; }
+.tr-template-row > span { color: var(--muted); font-size: 12px; }
+.tr-template-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.tr-template-actions > :first-child { margin-inline-end: auto; }
+.tr-template-save { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.tr-template-save .tr-template-hint { margin: 0; }
+.tr-template-list > .ant-radio-wrapper:is(:hover, :focus-within) { background: color-mix(in srgb, var(--accent) 5%, var(--panel)); }
+.tr-template-list > .ant-radio-wrapper-checked:is(:hover, :focus-within) { background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
+@media (max-width: 450px) {
+  .tr-template-row { display: grid; }
+  .tr-template-actions { gap: 4px; }
+  .tr-template-actions > .ant-btn { padding-inline: 8px; }
+}

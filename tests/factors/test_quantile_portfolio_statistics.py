@@ -3,10 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from tools.factors.tester_calc.single_factor_test.group.research_run.projection import (
-    serialize_event_execution,
-)
-from tools.factors.tester_calc.single_factor_test.quantile_portfolio import (
+from tools.analytics.factor_analysis.quantile_portfolio import (
     compare_quantile_portfolio_statistics,
     compute_quantile_portfolio_statistics,
     formal_group_statistics,
@@ -78,60 +75,18 @@ def test_comparison_accepts_formal_projection_metric_map() -> None:
     assert comparison["status"] == "within_tolerance"
 
 
-def test_comparison_accepts_actual_serialized_event_execution() -> None:
-    index = pd.date_range("2024-01-01", periods=6, freq="D")
-    columns = ["D", "C", "B", "A"]
-    factor = pd.DataFrame(np.tile([1.0, 2.0, 3.0, 4.0], (6, 1)), index=index, columns=columns)
-    forward = pd.DataFrame([
-        [0.0, 0.0, 0.0, 0.0],
-        [-0.02, -0.01, 0.02, 0.04],
-        [-0.01, -0.02, 0.01, 0.03],
-        [-0.03, -0.01, 0.03, 0.02],
-        [-0.02, -0.03, 0.015, 0.05],
-        [0.0, 0.01, 0.02, 0.01],
-    ], index=index, columns=columns)
-    quick = compute_quantile_portfolio_statistics(
-        factor, forward, group_count=2, modes=("no_fee",), include_return_series=True,
-    )
-    portfolios = {}
-    owners = []
-    for group in quick["modes"]["no_fee"]["groups"]:
-        returns = np.asarray(group["period_returns"], dtype=float)
-        wealth = np.cumprod(1.0 + returns)
-        group_id = f"g{group['group_index']}"
-        owners.append({
-            "group_id": group_id, "group_name": group_id,
-            "group_index": group["group_index"], "is_ls": False,
-        })
-        portfolios[group_id] = {
-            "equity_curve": {
-                timestamp.isoformat(): float(value)
-                for timestamp, value in zip(index, wealth)
-            },
-        }
-    serialized = serialize_event_execution(
-        {
-            "group_owner": owners,
-            "engine_result": {
-                "engine": "native", "portfolios": portfolios,
-                "target_trace": {}, "strategy_diagnostics": {},
-            },
+def test_historical_embedded_group_results_keep_duplicate_display_names_distinct() -> None:
+    historical = {"serialized_execution": {
+        "groups": [
+            {"group_index": 0, "display_name": "A1", "metrics_key": "factor-a-a1"},
+            {"group_index": 1, "display_name": "A1", "metrics_key": "factor-b-a1"},
+        ],
+        "metrics": {
+            "factor-a-a1": {"Total Return": 0.12, "Max Drawdown": -0.04},
+            "factor-b-a1": {"Total Return": -0.03, "Max Drawdown": -0.08},
         },
-        settings_by_group={
-            owner["group_id"]: {
-                "allocation_policy": "equal_notional",
-                "rebalance_trigger": "on_factor_signal",
-                "position_policy": "rebalance_to_target",
-            }
-            for owner in owners
-        },
-        evaluation_split=None,
-    )
-    assert len(formal_group_statistics({"serialized_execution": serialized})["groups"]) == 2
-    comparison = compare_quantile_portfolio_statistics(
-        quick, {"serialized_execution": serialized},
-        metrics=("Total Return", "Max Drawdown", "Sharpe Ratio"),
-        tolerance=1e-10,
-    )
-    assert comparison["status"] == "within_tolerance"
-    assert comparison["max_absolute_error"] <= 1e-10
+    }}
+    assert formal_group_statistics(historical) == {"groups": [
+        {"group_index": 0, "metrics": {"Total Return": 0.12, "Max Drawdown": -0.04}},
+        {"group_index": 1, "metrics": {"Total Return": -0.03, "Max Drawdown": -0.08}},
+    ], "metrics": {}}

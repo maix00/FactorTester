@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from tools.factors.formula_identity import (
+from tools.cli.identities.factor import (
     freeze_factor_identity,
     require_frozen_factor,
 )

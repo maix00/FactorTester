@@ -18,7 +18,7 @@ function NetworkTopology(): React.ReactElement {
   return <section className="tr-topology" aria-label={t("technicalDocs.topologyLabel")}>
     <p className="tr-topology-hint"><span aria-hidden="true">↔ </span>{t("technicalDocs.scrollHint", { defaultValue: language === "zh" ? "左右滑动查看完整拓扑" : "Swipe horizontally to view the full diagram" })}</p>
     <div className="tr-topology-canvas" tabIndex={0}>
-      <img className="tr-topology-image" src={`/research-static/vendor/web-app/network-topology.${language}.svg`}
+      <img className="tr-topology-image" src={`/app-static/vendor/web-app/network-topology.${language}.svg`}
         alt={`${t("technicalDocs.topologyTitle")} · ${t("technicalDocs.crossHostArrowFlightPlanned")} · ${t("technicalDocs.managerOnlyPath")}`} />
     </div>
   </section>;
@@ -94,9 +94,9 @@ export function TechnicalDocsPage(): React.ReactElement {
       <Input.Search allowClear aria-label={t("technicalDocs.search")} placeholder={t("technicalDocs.search")} value={query} onChange={event => setQuery(event.target.value)} />
     </div>
     {loading && !index ? <Spin /> : error && !index ? <Alert type="error" showIcon message={error} action={<Button onClick={() => setRevision(value => value + 1)}>{t("retry")}</Button>} /> : <>
-      {featured.length > 0 && <Tabs activeKey={slug} onChange={openDoc} items={featured.map(page => ({ key: page.slug, label: page.title }))} />}
+      {featured.length > 0 && <Tabs className="tr-workbench-tabs" activeKey={slug} onChange={openDoc} items={featured.map(page => ({ key: page.slug, label: page.title }))} />}
       {query && !filtered.some(page => page.slug === slug) && <div className="tr-technical-docs-search-results">{filtered.map(page => <Button key={page.slug} type="link" onClick={() => openDoc(page.slug)}>{page.title}</Button>)}</div>}
-      {error ? <Alert type="error" showIcon message={error} /> : loading ? <Spin /> : !html ? <Empty description={t("empty")} /> : <>
+      {error ? <Alert type="error" showIcon message={error} /> : loading ? <Spin /> : !html ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("empty")} /> : <>
         {slug === "network-topology" ? <NetworkTopology /> : null}
         <article ref={article} className="tr-technical-document" onClick={event => {
           const link = (event.target as HTMLElement).closest("a"); if (!link) return;

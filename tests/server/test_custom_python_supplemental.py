@@ -73,3 +73,14 @@ def test_custom_python_never_falls_back_without_an_os_sandbox(
 
     with pytest.raises(SandboxUnavailable):
         run_custom_python("result = 1", [artifact])
+
+
+
+def test_custom_analysis_rejects_oversized_input_before_hashing(monkeypatch, tmp_path):
+    from server.jobs.supplemental import custom_python
+
+    artifact = _artifact(tmp_path / "metrics.json", {"value": 1})
+    monkeypatch.setattr(custom_python, "MAX_ARTIFACT_BYTES", 1)
+    monkeypatch.setattr(hashlib, "file_digest", lambda *_args: pytest.fail("oversized file was hashed"))
+    with pytest.raises(ValueError, match="生成物过大"):
+        run_custom_python("result = 1", [artifact])

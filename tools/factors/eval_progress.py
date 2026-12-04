@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 from typing import Any, Callable, Iterable, Sequence
 
-from tools.factors.FactorExpr import FactorExpr
+from alpha.factor import FactorExpr, expression_children
 
 _lock = threading.Lock()
 _completed: int = 0
@@ -66,15 +66,14 @@ def count_nodes_many(exprs: Iterable[FactorExpr]) -> int:
             continue
         seen.add(sk)
         count += 1
-        operands = getattr(node, "_operands", getattr(node, "operands", ()))
-        for opnd in reversed(list(operands)):
+        for opnd in reversed(expression_children(node)):
             stack.append(opnd)
     return count
 
 
 def count_evaluation_nodes(factors: Sequence[Any]) -> int:
     """Count cache misses using the same policy as batch factor evaluation."""
-    from tools.factors.evaluation import shared_cache_keys_for_factors
+    from tools.factors.adapters.alpha.execution.batch import shared_cache_keys_for_factors
 
     shared_keys = shared_cache_keys_for_factors(factors)
     cached: set = set()
@@ -84,7 +83,7 @@ def count_evaluation_nodes(factors: Sequence[Any]) -> int:
         cacheable = bool(getattr(node, "_is_intermediate", False)) or key in shared_keys
         if cacheable and key in cached:
             return 0
-        count = sum(visit(child) for child in getattr(node, "_operands", ())) + 1
+        count = sum(visit(child) for child in expression_children(node)) + 1
         if cacheable:
             cached.add(key)
         return count

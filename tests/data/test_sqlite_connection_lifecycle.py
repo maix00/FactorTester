@@ -3,12 +3,28 @@
 from __future__ import annotations
 
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from tools.data.hub import DataHub, SQLiteStore
 from tools.data.sqlite.db import connect_sqlite
+
+
+def test_opening_sqlite_does_not_load_the_market_data_runtime(tmp_path) -> None:
+    subprocess.run([
+        sys.executable, "-c", """
+import sys
+from tools.data.sqlite.db import connect_sqlite
+
+with connect_sqlite(sys.argv[1]) as connection:
+    assert connection.execute("SELECT 1").fetchone()[0] == 1
+assert "pandas" not in sys.modules
+assert "tools.data.views" not in sys.modules
+""", str(tmp_path / "lightweight.sqlite"),
+    ], check=True, timeout=15)
 
 
 def test_connect_sqlite_context_commits_then_closes(tmp_path) -> None:
@@ -97,3 +113,81 @@ def test_production_code_uses_shared_sqlite_connection_factory() -> None:
                 violations.append(str(path.relative_to(repo_root)))
 
     assert violations == []
+
+
+def test_dispatch_audit_operations_close_their_connections(tmp_path, monkeypatch):
+    from server.jobs.dispatch.audit import append_audit, list_audit
+    import tools.data.sqlite.db as factory
+    original, opened = factory.sqlite3.connect, []
+    def capture(*args, **kwargs):
+        connection = original(*args, **kwargs)
+        opened.append(connection)
+        return connection
+    monkeypatch.setattr(factory.sqlite3, 'connect', capture)
+    path = tmp_path / 'audit.sqlite'
+    append_audit(path, action='submit', actor='synthetic', job_id='job')
+    assert list_audit(path)[0]['job_id'] == 'job'
+    assert len(opened) == 2
+    for connection in opened:
+        with pytest.raises(sqlite3.ProgrammingError, match='closed'):
+            connection.execute('SELECT 1')
+
+
+def test_legacy_snapshot_closes_readonly_uri_connection(tmp_path, monkeypatch):
+    from server.identity.keycloak_research import _AUTHORIZATION_TABLES, legacy_authorization_snapshot_sha256
+    import tools.data.sqlite.db as factory
+    # URI punctuation must refer to this exact existing snapshot, not another DB.
+    path = tmp_path / 'legacy #snapshot?.sqlite'
+    writer = sqlite3.connect(path)
+    try:
+        for table, columns, _order in _AUTHORIZATION_TABLES:
+            writer.execute(f'CREATE TABLE {table} ({",".join(columns)})')
+        writer.commit()
+    finally:
+        writer.close()
+    original, opened = factory.sqlite3.connect, []
+    def capture(*args, **kwargs):
+        connection = original(*args, **kwargs)
+        opened.append(connection)
+        return connection
+    monkeypatch.setattr(factory.sqlite3, 'connect', capture)
+    assert len(legacy_authorization_snapshot_sha256(path)) == 64
+    assert len(opened) == 1
+    with pytest.raises(sqlite3.ProgrammingError, match='closed'):
+        opened[0].execute('SELECT 1')
+
+
+def test_shared_factory_preserves_unnamed_temporary_database_and_explicit_thread_owner(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import tools.data.sqlite.db as factory
+    original, targets = factory.sqlite3.connect, []
+    def capture(target, **kwargs):
+        targets.append(target)
+        return original(target, **kwargs)
+    monkeypatch.setattr(factory.sqlite3, 'connect', capture)
+    connection = connect_sqlite(None, timeout=5, check_same_thread=False)
+    try:
+        connection.execute('CREATE TABLE sample (value INTEGER)')
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            executor.submit(connection.execute, 'INSERT INTO sample VALUES (7)').result()
+        assert connection.execute('SELECT value FROM sample').fetchone()[0] == 7
+        assert targets == ['']  # SQLite temporary-file mode, never :memory: or '.'.
+    finally:
+        connection.close()
+    with pytest.raises(sqlite3.ProgrammingError, match='closed'):
+        connection.execute('SELECT 1')
+    with pytest.raises(ValueError, match='temporary database'):
+        connect_sqlite(None, readonly=True)
+
+
+def test_readonly_uri_preserves_literal_punctuation_and_refuses_mutation(tmp_path):
+    path = tmp_path / '研究 #exact?.sqlite'
+    with connect_sqlite(path) as writer:
+        writer.execute('CREATE TABLE sample (value INTEGER)')
+        writer.execute('INSERT INTO sample VALUES (9)')
+    with connect_sqlite(path, readonly=True) as reader:
+        assert reader.execute('SELECT value FROM sample').fetchone()[0] == 9
+        with pytest.raises(sqlite3.OperationalError, match='readonly'):
+            reader.execute('DELETE FROM sample')
+    with connect_sqlite(path, readonly=True) as verifier:
+        assert verifier.execute('SELECT value FROM sample').fetchone()[0] == 9

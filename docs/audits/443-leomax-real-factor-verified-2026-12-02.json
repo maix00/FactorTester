@@ -1,0 +1,49 @@
+{
+  "schema": "tr443-leomax-real-factor-receipt-verification-v1",
+  "status": "passed",
+  "raw_receipt_sha256": {
+    "result.json": "1ade2ce8bff528b44e24ae4541bfc7c260151e8bae68898a07b9fd54b2ad470c",
+    "phase1.json": "20e389cf82f41129ad5b9727ce5b87ad4278bace7e6edbc3a2b2d1d2ac44b138"
+  },
+  "runtime_image_id": "sha256:310e1081311478563faf80ee7ff5e2bc2f53c3d40bc057f3b786dc26fe65b757",
+  "window_utc": [
+    "2024-01-02T01:31:00Z",
+    "2024-01-02T02:00:00Z"
+  ],
+  "window_display_asia_taipei": [
+    "2024-01-02T09:31:00+08:00",
+    "2024-01-02T10:00:00+08:00"
+  ],
+  "trace_sha256": "f064fc136b2e42fb83617019dc78313be9905cb9f5be4d46584fe7b778dca70a",
+  "modes": {
+    "incremental": {
+      "bars": 60,
+      "factor_slices": 30,
+      "precompute_passes": 0,
+      "orders": 0
+    },
+    "precomputed": {
+      "bars": 60,
+      "factor_slices": 30,
+      "precompute_passes": 1,
+      "orders": 0
+    }
+  },
+  "memory_peak_bytes": 539222016,
+  "cumulative_storage_peak_bytes": 2266129355,
+  "remaining_disk_after_256mib_reserve_bytes": 1760402485,
+  "source_file_hashes": {
+    "derived_artifacts/LocalCNFutures/roller_info.parquet": "447317b74609bca3f1b6dac0279cc23fd8d064a54f02cee521523b664fd93fda",
+    "sources/LocalCNFutures/main_mink/T.CFE.parquet": "f8d329491fd62b1aa07a0147d63ae6c0d805065b5be7b5458d9e8bde675d178f",
+    "sources/LocalCNFutures/main_mink/TL.CFE.parquet": "ae5ced4a9e48f3a088c80dc430cf37c8933a131e49269c3d67ab1ff369f43dd1",
+    "sources/LocalCNFutures/data_mink_product/CFFEX_F_T_2403.parquet": "562143e7b9e11550b7df8982568013e73d3b07b02f8a4cffa1c150089a4b2b60",
+    "sources/LocalCNFutures/data_mink_product/CFFEX_F_TL_2403.parquet": "078a63fed302433407c801e6ea34245b4484bb3a1440a7fc186fd240a3d29bb5"
+  },
+  "not_qualified": [
+    "trading",
+    "realtime_adjustment_operator",
+    "broker",
+    "couchdb",
+    "production"
+  ]
+}

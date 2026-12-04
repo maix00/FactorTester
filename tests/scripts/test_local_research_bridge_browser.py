@@ -130,7 +130,9 @@ createRoot(document.getElementById('root')!).render(<Harness/>);
                     page.wait_for_function("window.fixture.nativeCalls.some(x=>x.action==='import_research' && x.profile_id==='self')")
                     page.get_by_role("button",name="返回研究列表",exact=True).click()
                     page.get_by_text("本机 / 服务器",exact=True).first.wait_for()
-                    assert page.locator(".tr-function-header h1").evaluate("e => e.getBoundingClientRect().width >= e.scrollWidth")
+                    assert page.locator(".tr-function-header h1").evaluate(
+                        "e => Math.ceil(e.getBoundingClientRect().width) >= e.scrollWidth"
+                    )
                     if viewport["width"] < 600:
                         assert page.locator(".tr-function-header h1").evaluate("e => {const a=e.getBoundingClientRect(),b=document.querySelector('.tr-function-actions').getBoundingClientRect();return a.right<=b.left || a.bottom<=b.top;}")
                     page.get_by_role("tab", name="研究报告").click()

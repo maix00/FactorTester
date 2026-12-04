@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Select, Spin, Tooltip } from "antd";
 import { useTranslation } from "react-i18next";
-import { InfoCircleOutlined, ReloadOutlined } from "@ant-design/icons";
+import { DeploymentUnitOutlined, InfoCircleOutlined, ReloadOutlined } from "@ant-design/icons";
 import { request } from "./api.ts";
 import { initializeManagerChoice, type ExecutionChoice } from "./plan-document.ts";
 import { executionManagerIDs, type ExecutionTarget } from "./execution-target-model.ts";
 import "./execution-target.css";
 import { sourceInstallationKey, sourceInstallationLabel } from "../product-selection.ts";
 
-export function ExecutionTargetPicker({ value, onChange, onCapabilities, onRefresh, resolving, error, disabled, initialize }: {
-  value:ExecutionChoice;onChange:(value:ExecutionChoice)=>void;onCapabilities:(types:string[])=>void;onRefresh:()=>void;resolving:boolean;error:string;disabled:boolean;initialize:boolean;
+export function ExecutionTargetPicker({ value, onChange, onCapabilities, onRefresh, resolving, error, disabled, initialize, requiresProducts = true }: {
+  value:ExecutionChoice;onChange:(value:ExecutionChoice)=>void;onCapabilities:(types:string[])=>void;onRefresh:()=>void;resolving:boolean;error:string;disabled:boolean;initialize:boolean;requiresProducts?:boolean;
 }):React.ReactElement {
   const {t}=useTranslation();
   const [managers,setManagers]=useState<string[]>([]),[targets,setTargets]=useState<ExecutionTarget[]>([]);
@@ -48,16 +48,25 @@ export function ExecutionTargetPicker({ value, onChange, onCapabilities, onRefre
     return [key,{value:key,label:`${sourceInstallationLabel(authority,install)} · ${member}`}];
   })).values()] as {value:string;label:string}[];
   return <section className="tr-execution-target" aria-label={t("executionTopology.title")}>
-    <div className="tr-execution-heading"><h2>{t("executionTopology.title")}</h2><Button type="text" icon={<ReloadOutlined/>} loading={loading} aria-label={t("executionTopology.refresh")} onClick={()=>{setReload(n=>n+1);onRefresh();}}/></div>
+    <div className="tr-execution-heading"><DeploymentUnitOutlined aria-hidden="true" /><h2>{t("executionTopology.title")}</h2><Button type="text" icon={<ReloadOutlined/>} loading={loading} aria-label={t("executionTopology.refresh")} onClick={()=>{setReload(n=>n+1);onRefresh();}}/></div>
     <label className="tr-execution-row"><span>{t("executionTopology.mode")}</span><Select disabled={disabled} value={value.mode} options={[{value:"auto",label:t("executionTopology.auto")},{value:"manual",label:t("executionTopology.manual")}]} onChange={mode=>update({mode,target:undefined})}/></label>
     <label className="tr-execution-row"><span>Manager</span><Select disabled={disabled} value={manager||undefined} options={managers.map(id=>({value:id,label:id}))} onChange={manager_id=>update({manager_id,target:undefined,bundles:[]})}/></label>
     {value.mode==="manual"?<label className="tr-execution-row"><span>{t("executionTopology.service")}</span><Select disabled={disabled} value={target?.route_id} loading={loading} options={targets.map(row=>({value:row.route_id,label:`${row.target.node_id} · ${row.target.service_id}`,disabled:!row.online}))} onChange={id=>update({target:targets.find(row=>row.route_id===id)?.target,bundles:[]})}/></label>:null}
-    <label className="tr-execution-row"><span>Bundle <Tooltip title={t("productSelection.autoBundleHint")}><InfoCircleOutlined/></Tooltip></span><Select disabled={disabled} mode="multiple" maxTagCount="responsive" showSearch optionFilterProp="label" value={value.bundles.map(bundle=>JSON.stringify([bundle.bundle_id,bundle.owner]))} options={bundles.map(bundle=>({value:JSON.stringify([bundle.bundle_id,bundle.owner]),disabled:!bundle.owner,label:`${bundle.bundle_id} · ${bundle.owner||t("sources.unknown")} · ${t("productSelection.matchingNodes")}: ${[...bundle.nodes].join(", ")}`}))} onChange={keys=>update({bundles:keys.map(key=>{const [bundle_id,owner]=JSON.parse(key);return {bundle_id,owner};})})}/></label>
-    {value.mode==="auto"?<div className="tr-execution-resolved" aria-busy={resolving}>
-      <label className="tr-execution-row"><span>{t("executionTopology.service")}</span><Select disabled value={resolved?`${resolved.manager_id} → ${resolved.node_id} · ${resolved.service_id}`:undefined} placeholder={t("executionTopology.pending")}/></label>
-      <label className="tr-execution-row"><span>{t("executionTopology.installations")}</span><Select mode="multiple" maxTagCount="responsive" disabled value={resolvedBundles.map(row=>row.value)} options={resolvedBundles}/></label>
-      {resolving?<div className="tr-execution-resolving" role="status"><Spin size="small"/>{t("executionTopology.resolving")}</div>:null}
-    </div>:null}
+    {requiresProducts ? <label className="tr-execution-row"><span>{t("bundleName")} <Tooltip title={t("productSelection.autoBundleHint")}><InfoCircleOutlined/></Tooltip></span><Select disabled={disabled} mode="multiple" maxTagCount="responsive" showSearch optionFilterProp="label" value={value.bundles.map(bundle=>JSON.stringify([bundle.bundle_id,bundle.owner]))} options={bundles.map(bundle=>({value:JSON.stringify([bundle.bundle_id,bundle.owner]),disabled:!bundle.owner,label:`${bundle.bundle_id} · ${bundle.owner||t("sources.unknown")} · ${t("productSelection.matchingNodes")}: ${[...bundle.nodes].join(", ")}`}))} onChange={keys=>update({bundles:keys.map(key=>{const [bundle_id,owner]=JSON.parse(key);return {bundle_id,owner};})})}/></label> : value.bundles.length ? <Button size="small" onClick={()=>update({bundles:[]})}>{t("executionTopology.clearBundles")}</Button> : null}
+    {value.mode === "auto" ? <div className="tr-execution-resolved" aria-busy={resolving}>
+      <dl>
+        <div className="tr-execution-row">
+          <dt>{t("executionTopology.service")}</dt>
+          <dd>{resolved ? `${resolved.manager_id} → ${resolved.node_id} · ${resolved.service_id}` :
+            resolving ? <span role="status"><Spin size="small" />{t("executionTopology.resolving")}</span> :
+            t("executionTopology.pending")}</dd>
+        </div>
+        {resolvedBundles.length ? <div className="tr-execution-row">
+          <dt>{t("executionTopology.installations")}</dt>
+          <dd><ul>{resolvedBundles.map(row => <li key={row.value}>{row.label}</li>)}</ul></dd>
+        </div> : null}
+      </dl>
+    </div> : null}
     {!disabled && manager && !loading && !managerError && !loadError && !targets.length ? <Alert type="info" showIcon message={t("executionTopology.none")}/> : null}
     {error||managerError||loadError?<Alert type="error" showIcon message={error||managerError||loadError}/>:null}
   </section>;

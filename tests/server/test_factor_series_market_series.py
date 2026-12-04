@@ -8,10 +8,12 @@ require a *recorded reason* whenever the bars cannot be produced.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pandas as pd
 import pytest
 
-from server.modules.single_factor_test.evaluation import FactorEvaluation
+from server.jobs.factor_analysis.evaluation import FactorEvaluation
 
 
 class _Frequency:
@@ -81,8 +83,8 @@ def _frame(with_interest: bool = True) -> pd.DataFrame:
 
 def _evaluation(monkeypatch) -> FactorEvaluation:
     evaluation = FactorEvaluation(
-        selection=None, factor_family_alias="family", factor_alias="alias",
-        page_uuid="page", settings={"price_type": "adjusted"},
+        selection=None, factor_alias="alias", owner="alice",
+        run_id="run-1", settings={"price_type": "adjusted"},
     )
     monkeypatch.setattr(
         FactorEvaluation, "_run_window_datetimes", lambda self: (None, None),
@@ -147,31 +149,43 @@ def test_market_bars_accept_a_multiindex_frame(monkeypatch):
     assert "reason" not in entry
 
 
-def test_ic_backtest_serializer_carries_the_same_market(monkeypatch):
-    """IC/backtest serialize tester tables, so they must load the bars too.
+def test_ic_serializer_keeps_computed_values_and_market_bars(monkeypatch):
+    from server.jobs.factor_analysis.evaluation import factor_series_from_session
 
-    This path is why an auto-mounted section once showed factor layers with no
-    K线/成交量/持仓量 at all: only the dedicated 查看因子序列 evaluation attached
-    the market payload.
-    """
-    from server.modules.single_factor_test.evaluation import (
-        factor_series_from_tester,
-    )
-
-    view = _View(_frame())
+    frame = _frame()
+    view = _View(frame)
     product = _Product("T.CFE", view, _Frequency("MIN30"))
 
-    class _Tester:
+    class _Factor:
+        alias = "threshold"
+        freq = _Frequency("MIN30")
+
+    factor = _Factor()
+    result = SimpleNamespace(
+        func_table=pd.DataFrame({"T.CFE": [1.0, 2.0, 3.0]}, index=frame.index),
+        returns=pd.DataFrame(),
+    )
+
+    class _Session:
         products = [product]
-        results: dict = {}
+        results = {factor: result}
+        start_date = end_date = None
 
-    payload = factor_series_from_tester(_Tester(), [], start_dt=None, end_dt=None)
+    def unexpected_evaluation(*args, **kwargs):
+        pytest.fail("serializing a completed IC calculation must reuse its values")
 
-    assert payload["series"] == []
+    monkeypatch.setattr(FactorEvaluation, "from_run_spec", unexpected_evaluation)
+    payload = factor_series_from_session(
+        _Session(), [factor, factor], factor_refs={"threshold": "factor:v2:test"},
+    )
+
+    assert len(payload["series"]) == 1
+    assert payload["series"][0]["factor_ref"] == "factor:v2:test"
+    assert payload["series"][0]["values"] == [1.0, 2.0, 3.0]
     assert len(payload["market"]) == 1
     entry = payload["market"][0]
     assert entry["product"] == "T.CFE"
-    assert len(entry["bars"]) == 3
+    assert [bar["close"] for bar in entry["bars"]] == [104.5, 105.5, 106.5]
 
 
 def test_market_series_skips_other_products(monkeypatch):

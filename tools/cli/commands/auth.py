@@ -40,7 +40,6 @@ def configure(host: str, port: int | None, base_url: str, server_id: str) -> Non
         # Workspace references belong to their issuing Manager. Credentials
         # are stored per origin and are never copied to the selected target.
         state = load_state()
-        state.reset()
         state.workspace_id = ''
         state.configuration_revision = 0
         save_state(state)
@@ -73,7 +72,6 @@ def login(no_browser: bool = False) -> None:
         f"已验证 TradeResearch Keycloak 会话: {observed}"
     )
     state = load_state()
-    state.reset()
     state.workspace_id = ""
     state.configuration_revision = 0
     save_state(state)
@@ -85,7 +83,4 @@ def login(no_browser: bool = False) -> None:
 def logout() -> None:
     """Logout remotely and remove the persisted local session cookie."""
     client_from_config().logout()
-    state = load_state()
-    state.reset()
-    save_state(state)
     click.echo("已登出，并清除本地登录状态。")

@@ -8,11 +8,16 @@ that still needs an adapter instead of passing legacy keys through.
 
 from __future__ import annotations
 
+import math
 from datetime import date, datetime, time, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from server.services.configuration_authoring.signal_schedule import (
+    SAVED_SIGNAL_SCHEDULE_KEYS,
+    freeze_signal_schedule,
+)
 from server.services.nautilus_bridge.config import (
     UnsupportedExecutionConfig,
 )
@@ -22,13 +27,18 @@ from server.services.nautilus_bridge.source_registry import (
     UnsupportedNautilusSource,
     from_server_sources,
 )
-from server.services.nautilus_bridge.version import NAUTILUS_VERSION
+from server.services.nautilus_bridge.version import (
+    NAUTILUS_BRIDGE_CONTRACT_VERSION,
+    NAUTILUS_VERSION,
+)
+from server.services.configuration_authoring.saved_venue_options import saved_capacity_disposition
 
 
 def freeze_execution_contract(
     settings: dict[str, Any], *, product_scope_refs: list[str],
     native_venue_plan: dict[str, Any], instrument_execution_policy: dict[str, Any],
     data_requirements: list[dict[str, Any]] | None = None,
+    report_requested: bool = False,
 ) -> dict[str, Any]:
     """Freeze the exact subset currently expressible by the Nautilus adapter.
 
@@ -37,7 +47,7 @@ def freeze_execution_contract(
     executable contract by the runner.
     """
     contract: dict[str, Any] = {
-        "contract_version": 2,
+        "contract_version": NAUTILUS_BRIDGE_CONTRACT_VERSION,
         "native_configuration_version": NAUTILUS_VERSION,
         "settings": {
             "product_scope_refs": list(product_scope_refs),
@@ -46,8 +56,8 @@ def freeze_execution_contract(
             "account_model": native_venue_plan["account_model"],
             "execution_model": native_venue_plan["execution_model"],
             "shared_market_data": native_venue_plan["shared_market_data"],
-            "initial_capital_major": str(_positive_decimal(settings.get("initial_capital_major")) or ""),
-            "base_currency": str(settings.get("base_currency") or "").strip().upper(),
+            "initial_capital_major": native_venue_plan["initial_capital_major"],
+            "base_currency": native_venue_plan["base_currency"],
             "instrument_execution_policy": instrument_execution_policy,
         },
         "fields": [],
@@ -64,6 +74,51 @@ def freeze_execution_contract(
         fields.append({"path": path, "status": "unsupported", "reason": reason})
         blockers.append({"path": path, "reason": reason})
 
+    from .factor_execution import freeze_factor_execution_mode
+    try:
+        target["factor_mode"] = freeze_factor_execution_mode(
+            settings.get("factor_mode"),
+        )
+        mapped(
+            "factor_mode",
+            "预计算或事件增量计算由回测 RunSpec 冻结；复权策略随因子算子冻结",
+        )
+    except ValueError as error:
+        target["factor_mode"] = "precomputed"
+        blocked("factor_mode", str(error))
+
+    try:
+        signal_schedule = freeze_signal_schedule(settings)
+    except ValueError as error:
+        blocked("signal_schedule", str(error))
+    else:
+        if signal_schedule is not None:
+            target["signal_schedule"] = signal_schedule
+            if "signal_schedule" in settings:
+                mapped("signal_schedule", "策略决策事件使用 Alpha 的交易日历信号计划")
+            daily_schedule = (
+                signal_schedule["daily_basepoint"] is not None
+                or _is_daily_signal_frequency(signal_schedule["frequency"])
+            )
+            for key in SAVED_SIGNAL_SCHEDULE_KEYS:
+                if key in settings:
+                    not_applicable = (
+                        key == "end_session_gap"
+                        and not signal_schedule["end_session_skip"]
+                    ) or (
+                        key in {"end_session_skip", "end_session_gap"}
+                        and daily_schedule
+                    )
+                    fields.append({
+                        "path": key,
+                        "status": "not_applicable" if not_applicable else "mapped",
+                        "note": (
+                            "日频信号每个冻结交易日独立取样，尾盘 gap 重置不适用"
+                            if not_applicable and daily_schedule
+                            else "信号事件与预计算/增量 FactorExpr 共用冻结交易日历"
+                        ),
+                    })
+
     from .warmup import freeze_warmup_settings,warmup_configuration_schema
     try:
         target['factor_warmup']=freeze_warmup_settings(settings.get('factor_warmup')).manifest()
@@ -72,10 +127,45 @@ def freeze_execution_contract(
                 'status':'mapped','review_section':'data'})
     except ValueError as error:blocked('factor_warmup',str(error))
 
-    target["venues"] = _resolve_venue_fee_models(
-        target["venues"], settings, mapped=mapped, blocked=blocked,
-    )
-    settings["venues"] = target["venues"]
+    unresolved_fees = [
+        venue["name"] for venue in target["venues"]
+        if (venue.get("native_config") or {}).get("fee_model", {}).get("type")
+        in {None, "unconfigured", "inherit"}
+    ]
+    if unresolved_fees:
+        blocked(
+            "venues.native_config.fee_model",
+            "Nautilus 要求每个 Venue 明确指定 FeeModel；未配置：" + ", ".join(unresolved_fees),
+        )
+    else:
+        mapped("venues.native_config.fee_model", "每个 Venue 均冻结为明确的 Nautilus FeeModel")
+    from .historical_fees import fee_schedules_for_venues, native_fee_schedule_payload
+
+    try:
+        fee_schedules = fee_schedules_for_venues(
+            target["venues"], settings.get("historical_fee_schedules"),
+            allow_bound_source=bool(data_requirements),
+        )
+    except ValueError as error:
+        blocked("historical_fee_schedules", str(error))
+    else:
+        if fee_schedules:
+            contract["historical_fee_schedules"] = {
+                venue: native_fee_schedule_payload(schedule)
+                for venue, schedule in fee_schedules.items()
+            }
+            mapped("historical_fee_schedules")
+    from .replay.margin_schedule import margin_schedule_payload, parse_margin_schedules
+
+    try:
+        margins = parse_margin_schedules(settings.get("historical_margin_schedules"), target["venues"])
+    except ValueError as error:
+        blocked("historical_margin_schedules", str(error))
+    else:
+        if margins:
+            contract["historical_margin_schedules"] = margin_schedule_payload(margins)
+            mapped("historical_margin_schedules")
+    settings = {**settings, "venues": target["venues"], "base_currency": target["base_currency"]}
 
     source_adapter = None
     if data_requirements:
@@ -112,6 +202,7 @@ def freeze_execution_contract(
                 "feed_kind": "bar",
                 "bar_time_semantics": source_adapter.bar_time_semantics,
                 "clock_policy": source_adapter.clock_policy,
+                "timezone": source_adapter.timezone,
                 "supported_book_types": list(source_adapter.supported_book_types),
             }
             supported_book_types = set(source_adapter.supported_book_types)
@@ -125,12 +216,33 @@ def freeze_execution_contract(
                         f"可用类型：{', '.join(sorted(supported_book_types)) or '无'}",
                     )
 
+    report_analysis: dict[str, Any] = {"selection": "explicit"}
+    contract["report_analysis"] = report_analysis
+
     window, window_reason = _utc_window(settings)
     if window is None:
         blocked("start_date/end_date", window_reason)
     else:
         target.update(window)
         mapped("start_date/end_date/timezone", "固定为带 UTC 偏移的回测边界")
+        raw_split = settings.get("evaluation_split")
+        if raw_split not in (None, "") and not report_requested:
+            fields.append({"path": "evaluation_split", "status": "not_applicable"})
+        elif raw_split not in (None, ""):
+            try:
+                split = date.fromisoformat(str(raw_split))
+                if split.isoformat() != str(raw_split):
+                    raise ValueError
+            except ValueError:
+                blocked("evaluation_split", "样本切分必须是 YYYY-MM-DD 格式的 UTC 报表日期")
+            else:
+                start_day = datetime.fromisoformat(window["start_utc"]).date()
+                end_day = datetime.fromisoformat(window["end_utc"]).date()
+                if not start_day <= split < end_day:
+                    blocked("evaluation_split", "样本切分日必须在回测窗口内，并早于结束 UTC 日")
+                else:
+                    report_analysis["evaluation_split_date"] = split.isoformat()
+                    mapped("evaluation_split", "按 Nautilus 的 UTC 日收益切分；切分日计入样本内")
 
     basis = str(settings.get("execution_price_basis") or "open").strip().lower()
     if basis != "open":
@@ -146,20 +258,15 @@ def freeze_execution_contract(
     else:
         mapped("order_type")
 
-    # Matching and liquidity are now selected per Nautilus Venue. Only reject
-    # legacy modes whose semantics cannot be expressed by those native fields.
-    liquidity = str(settings.get("liquidity_mode") or "infinite").strip().lower()
-    matching = str(settings.get("matching_model") or "auto").strip().lower()
-    if liquidity == "volume_participation" or matching == "bar_volume_limited":
-        blocked(
-            "matching_model/liquidity_mode",
-            "旧整 Bar 成交量参与率与 Nautilus 按 OHLC 撮合腿/盘口消耗的语义不同；请在 Venue 原生配置中选择",
-        )
-    else:
-        fields.append({
-            "path": "matching_model/liquidity_mode", "status": "not_applicable",
-            "note": "撮合簿类型、FillModel 与流动性消耗已按 Nautilus Venue 配置",
-        })
+    if "matching_model" in settings or "liquidity_mode" in settings:
+        capacity_status, capacity_note = saved_capacity_disposition(settings)
+        if capacity_status == "unsupported":
+            blocked("matching_model/liquidity_mode", capacity_note)
+        else:
+            fields.append({
+                "path": "matching_model/liquidity_mode", "status": capacity_status,
+                "note": capacity_note,
+            })
 
     # FeeModel is a Venue property in Nautilus. The RunSpec above freezes one
     # concrete model per Venue; the old global fee selector no longer chooses
@@ -189,7 +296,7 @@ def freeze_execution_contract(
         {"path": "strategy_venue_bindings", "status": "mapped",
          "note": "策略实例可绑定多个 Venue；同 Venue 策略共用账户和撮合状态"},
         {"path": "initial_capital_major/base_currency", "status": "mapped",
-         "note": "所有 Venue 初始余额之和校验为 RunSpec 总资金"},
+         "note": "从各 Venue 初始余额推导 RunSpec 总资金与基础币种"},
     ))
     _append_native_venue_fields(target["venues"], fields, blockers)
     _append_execution_policy_fields(target, fields, blockers)
@@ -208,55 +315,6 @@ def freeze_execution_contract(
     )
 
     return contract
-
-
-def _resolve_venue_fee_models(
-    venues: list[dict[str, Any]], settings: dict[str, Any], *, mapped, blocked,
-) -> list[dict[str, Any]]:
-    """Freeze one explicit Nautilus FeeModel per Venue.
-
-    A legacy global fee choice is used only to fill venues whose editor model
-    remains unset. Explicit Venue FeeModels always take precedence.
-    """
-    mode = str(settings.get("fee_mode") or "").strip().lower()
-    normalized: list[dict[str, Any]] = []
-    unresolved: list[str] = []
-    for original in venues:
-        venue = dict(original)
-        native = dict(venue.get("native_config") or {})
-        fee = dict(native.get("fee_model") or {"type": "unconfigured"})
-        if fee.get("type") in {"unconfigured", "inherit"}:
-            if mode == "zero":
-                fee = {"type": "zero"}
-            elif mode == "per_contract":
-                try:
-                    amount = Decimal(str(settings.get("fee_per_contract")))
-                except (InvalidOperation, ValueError):
-                    amount = Decimal("NaN")
-                currency = str(settings.get("fee_currency") or venue.get("base_currency") or "").upper()
-                if amount.is_finite() and amount >= 0 and currency:
-                    fee = {"type": "per_contract", "commission": f"{amount} {currency}"}
-            elif mode == "historical_schedule" and settings.get("fee_schedule_ref"):
-                fee = {
-                    "type": "historical_schedule",
-                    "schedule_ref": str(settings["fee_schedule_ref"]),
-                }
-        if fee.get("type") in {"unconfigured", "inherit"}:
-            unresolved.append(str(venue.get("name") or "(unknown)"))
-        native["fee_model"] = fee
-        venue["native_config"] = native
-        normalized.append(venue)
-    if unresolved:
-        blocked(
-            "venues.native_config.fee_model",
-            "Nautilus 要求每个 Venue 明确指定 FeeModel；未配置：" + ", ".join(unresolved),
-        )
-    else:
-        mapped(
-            "venues.native_config.fee_model",
-            "每个 Venue 均冻结为明确的 Nautilus FeeModel",
-        )
-    return normalized
 
 
 def _append_native_venue_fields(
@@ -332,8 +390,8 @@ def _append_execution_policy_fields(
     """Project native timing, cost-basis and settlement policy branches.
 
     The capability descriptors are shared with the frontend.  DMTM remains
-    frozen in RunSpec for review, but cannot be submitted until the official
-    settlement event adapter and account posting path are connected.
+    frozen in RunSpec for review. The target Manager resolves and pins official
+    settlement inputs from the bound source installation after authoring.
     """
     from server.services.nautilus_bridge.native_configuration import native_configuration_schema
 
@@ -399,14 +457,6 @@ def _append_execution_policy_fields(
         })
 
 
-def _positive_decimal(value: object) -> Decimal | None:
-    try:
-        amount = Decimal(str(value))
-    except (InvalidOperation, ValueError):
-        return None
-    return amount if amount.is_finite() and amount > 0 else None
-
-
 def _complete_authoring_field_coverage(
     settings: dict[str, Any], fields: list[dict[str, Any]],
     blockers: list[dict[str, str]],
@@ -450,6 +500,18 @@ def _complete_authoring_field_coverage(
             })
 
 
+def _integer_at_least(value: Any, minimum: int) -> bool:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return False
+    return (
+        number.is_finite()
+        and number == number.to_integral_value()
+        and number >= minimum
+    )
+
+
 def _authoring_setting_disposition(
     key: str, value: Any, settings: dict[str, Any], *,
     source_adapter_available: bool | None = None,
@@ -458,6 +520,10 @@ def _authoring_setting_disposition(
         return "not_applicable", "未配置自定义产品字段"
     if key == "factor_role_bindings" and not value:
         return "not_applicable", "没有配置角色化因子绑定"
+    if key == "factor_role_bindings":
+        return "unsupported", (
+            "顶层 factor_role_bindings 已退役；请在策略模板的 strategy binding.factor_roles 中配置"
+        )
     if key == "data_source_mode":
         if value == "list" and len(settings.get("data_source") or []) == 1:
             return "mapped", "数据源已唯一解析为服务端登记的 Nautilus Bar 适配器"
@@ -514,7 +580,9 @@ def _authoring_setting_disposition(
     if key == "product_path_selection":
         return "mapped", "已折叠为冻结的 product_scope_refs"
     if key == "evaluation_split":
-        return "not_applicable", "样本切分保留在 TradeResearch RunSpec 分析合同，不是 Nautilus 撮合参数"
+        if value in (None, ""):
+            return "not_applicable", "未设置样本切分"
+        return "unsupported", "样本切分需要有效的 UTC 回测窗口"
     if key == "strategy_book_mode":
         if value in {"per_strategy_one_ledger", "per_account"}:
             return "unsupported", "TradeResearch 账户分账选项不对应 Nautilus 原生 Venue 账户；同 Venue 策略共用该场所账户"
@@ -527,8 +595,8 @@ def _authoring_setting_disposition(
         return "unsupported", "账户币种必须与冻结的 base_currency 一致；跨币种资金尚未接通"
     if key == "counterparty_profile":
         if value in (None, ""):
-            return "not_applicable", "没有使用经纪商预设"
-        return "unsupported", "经纪商预设尚未冻结为历史费用、保证金和执行规则"
+            return "not_applicable", "没有使用已退役的经纪商预设"
+        return "unsupported", "经纪商预设入口已退役；费用与保证金规则必须显式冻结到 Venue 配置"
     if key == "bar_open_visibility_delay":
         if str(value or "").strip().lower() == "1us":
             return "mapped", "由 Nautilus 的下一 Bar 开盘撮合事件取代旧时间戳偏移"
@@ -570,11 +638,19 @@ def _authoring_setting_disposition(
             return "not_applicable", "滑点由每个 Venue 的 Nautilus FillModel 决定"
         return "unsupported", "旧滑点模式没有一一对应的 Nautilus FillModel 参数"
     if key == "matching_model":
-        if str(value or "auto").strip().lower() in {"auto", "next_bar_full_fill"}:
+        selected = str(value or "auto").strip().lower()
+        if selected == "bar_volume_limited":
+            return saved_capacity_disposition(settings)
+        if selected in {"auto", "next_bar_full_fill"}:
             return "not_applicable", "撮合由 Venue 的 Nautilus BookType、FillModel 和 Bar 撮合参数决定"
         return "unsupported", "旧撮合模式没有与 Nautilus Venue 参数等价的映射"
     if key == "liquidity_mode":
-        if str(value or "infinite").strip().lower() == "infinite":
+        selected = str(value or "infinite").strip().lower()
+        if selected == "volume_participation":
+            return saved_capacity_disposition(settings)
+        if selected == "infinite":
+            if str(settings.get("matching_model") or "auto").strip().lower() == "bar_volume_limited":
+                return saved_capacity_disposition(settings)
             return "not_applicable", "流动性限制由各 Venue 的 liquidity_consumption 与数据簿类型决定"
         return "unsupported", "旧流动性模式与 Nautilus 按 Bar 撮合腿或真实盘口消耗的语义不同"
     if key == "nt_capacity_policy":
@@ -604,7 +680,10 @@ def _authoring_setting_disposition(
     if key == "participation_rate":
         if settings.get("liquidity_mode", "infinite") == "infinite":
             return "not_applicable", "不限制成交量时参与率不生效"
-        return "unsupported", "旧整 Bar 参与率尚未映射为共享、确定性的 Nautilus FillModel 容量"
+        status, note = saved_capacity_disposition(settings)
+        if status == "mapped":
+            return status, "参与率已冻结为每个 Nautilus Venue 的 VolumeParticipationFillModel"
+        return "unsupported", note
     if key == "volume_execution_price_basis":
         if settings.get("liquidity_mode", "infinite") == "infinite":
             return "not_applicable", "没有启用旧成交量容量模型"
@@ -626,20 +705,57 @@ def _authoring_setting_disposition(
     if key=='warmup_window':
         if str(settings.get('warmup_mode') or 'auto')!='fixed':return 'not_applicable','自动模式使用alpha需求；旧固定窗口未启用'
         return 'unsupported','固定窗口改为factor_warmup的显式源数据起点'
-    if key in {"factor_mode", "signal_freq", "basepoint", "daily_basepoint",
-               "calendar_frequency",
-               "end_session_skip", "end_session_gap"}:
-        return "unsupported", "因子计算/交易日历字段尚未全部接入 Nautilus 事件驱动 FactorExpr 发布器"
-    if key in {"strategy_intent_mode", "split_count", "group_index",
-               "position_policy", "rebalance_trigger", "allocation_policy",
-               "sizing_transform", "volatility_lookback", "volatility_warmup",
-               "screen_rule", "screen_lower", "screen_upper", "threshold_mode",
-               "entry_threshold", "exit_threshold", "quantile_entry",
-               "quantile_exit", "side_mode", "term_carry_near_rank",
+    if key in SAVED_SIGNAL_SCHEDULE_KEYS:
+        try:
+            schedule = freeze_signal_schedule(settings)
+        except ValueError as error:
+            return "unsupported", str(error)
+        if schedule is None:
+            return "not_applicable", "没有冻结独立的策略信号事件节奏"
+        daily_schedule = (
+            schedule["daily_basepoint"] is not None
+            or _is_daily_signal_frequency(schedule["frequency"])
+        )
+        if key in {"end_session_skip", "end_session_gap"} and daily_schedule:
+            return "not_applicable", "日频信号每个冻结交易日独立取样，不使用尾盘 gap 重置"
+        if key == "end_session_gap" and not schedule["end_session_skip"]:
+            return "not_applicable", "仅在启用尾盘跳过时使用"
+        return "mapped", "信号事件由 Alpha Rust FactorPlan 和冻结交易日历生成"
+    strategy_parameter_defaults = {
+        "split_count": 5,
+        "group_index": 1,
+        "screen_rule": "disabled",
+        "screen_lower": 0,
+        "screen_upper": 0,
+        "allocation_policy": "equal_notional",
+        "position_policy": "rebalance_to_target",
+        "rebalance_trigger": "on_factor_signal",
+        "sizing_transform": "proportional",
+        "volatility_lookback": 20,
+        "volatility_warmup": "equal_notional",
+        "threshold_mode": "absolute",
+        "entry_threshold": 1,
+        "exit_threshold": 0,
+        "quantile_entry": 0.8,
+        "quantile_exit": 0.6,
+        "side_mode": "long_short",
+        "quantity_rounding_policy": "floor_to_lot",
+    }
+    if key in strategy_parameter_defaults:
+        default = strategy_parameter_defaults[key]
+        if value is None or (not isinstance(value, bool) and value == default):
+            return "not_applicable", (
+                "策略参数由对应策略模板的 strategy binding.parameters 冻结；"
+                "RunSpec 顶层默认值不参与执行"
+            )
+        return "unsupported", (
+            "顶层策略参数入口已退役；请在对应策略模板的 strategy binding.parameters 中配置"
+        )
+    if key in {"strategy_intent_mode", "term_carry_near_rank",
                "term_carry_far_rank", "term_carry_entry_threshold",
                "term_carry_exit_threshold", "term_carry_gross_weight",
-               "factor_role_bindings", "category"}:
-        return "unsupported", "策略模板参数尚未冻结为本次 Nautilus Strategy 的可执行参数"
+               "category"}:
+        return "unsupported", "该旧策略字段没有活动的 strategy-template 参数映射"
     if key in {"margin_mode", "fixed_margin_ratio", "collateral_fraction",
                "margin_call_mode", "liquidation_target_buffer",
                "margin_custom_product_fields", "target_margin_utilization",
@@ -650,7 +766,7 @@ def _authoring_setting_disposition(
         return "unsupported", "换月需要数据源提供的冻结主力切换表和可交易合约映射"
     if key in {"historical_field_policy", "trading_rule_custom_product_fields"}:
         return "unsupported", "必须冻结有版本的交易所历史规则时间轴，不能按最新快照或旧配置推断"
-    if key in {"use_minor_units", "use_int_position", "quantity_rounding_policy"}:
+    if key in {"use_minor_units", "use_int_position"}:
         return "unsupported", "下单数量尚未按 Nautilus Instrument 的 size_increment 和 lot 规则冻结"
     if key in {"cash_reserve_ratio", "cash_reserve_major", "currency_conversion_fee_rate",
                "ledger_session_policy"}:
@@ -660,6 +776,22 @@ def _authoring_setting_disposition(
     if value in (None, "", [], {}):
         return "not_applicable", "此字段未设置"
     return "unsupported", "该 RunSpec 设置没有已验证的 Nautilus 原生映射或 TradeResearch 适配器"
+
+
+def _is_daily_signal_frequency(frequency: object) -> bool:
+    import pandas as pd
+
+    try:
+        value = str(frequency or "").strip()
+        value = value[:-1] + "D" if value.lower().endswith("d") else value
+        interval = pd.Timedelta(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return (
+        not pd.isna(interval)
+        and interval > pd.Timedelta(0)
+        and interval % pd.Timedelta(days=1) == pd.Timedelta(0)
+    )
 
 
 def _zero(value: object) -> bool:

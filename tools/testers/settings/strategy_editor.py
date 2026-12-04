@@ -96,6 +96,9 @@ def _contract(*, application: str, app: Any | None = None) -> dict[str, Any]:
     inner_factor_candidates = scoped_fields["factor_candidates"]["inner"]
     inner_combination = scoped_fields["factor_combination_mode"]["inner"]
     inner_default_tabs = _inner_default_tabs(application)
+    shared_overrides = [
+        "factor_role_bindings", "factor_mode", "warmup_mode", "warmup_window",
+    ]
     return {
         "schema_version": 2,
         "editor": "nested_strategy",
@@ -237,12 +240,7 @@ def _contract(*, application: str, app: Any | None = None) -> dict[str, Any]:
             # These are registered FactorSignal fields, but the strategy
             # editor contract makes their inner/outer availability explicit
             # for clients that do not render the full manifest themselves.
-            "shared_overridable_fields": [
-                "factor_role_bindings",
-                "factor_mode",
-                "warmup_mode",
-                "warmup_window",
-            ],
+            "shared_overridable_fields": shared_overrides,
         },
         "product_scope": {
             "selection_kind": "product_group",

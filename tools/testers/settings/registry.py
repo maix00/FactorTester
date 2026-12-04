@@ -10,16 +10,12 @@ from tools.testers.configuration_schema import RESEARCH_CONFIGURATION_SCHEMA_VER
 from .audit import audit_application_mounts
 from .contracts import (
     ChipDefinition,
-    ResultProjectionDefinition,
-    ResultTabDefinition,
     RunFieldDefinition,
     ScopePolicy,
     SettingDefinition,
     SettingModule,
     SettingsSection,
-    SettingsSurface,
     SettingTab,
-    SurfaceFlow,
     TabMountPoint,
 )
 
@@ -31,11 +27,7 @@ class ApplicationSettings:
     tabs: dict[str, SettingTab] = field(default_factory=dict)
     settings: dict[str, SettingDefinition] = field(default_factory=dict)
     chip_fields: dict[str, ChipDefinition] = field(default_factory=dict)
-    result_tabs: dict[str, ResultTabDefinition] = field(default_factory=dict)
-    result_projections: dict[str, ResultProjectionDefinition] = field(default_factory=dict)
     run_fields: dict[str, RunFieldDefinition] = field(default_factory=dict)
-    surfaces: dict[str, SettingsSurface] = field(default_factory=dict)
-    flows: list[SurfaceFlow] = field(default_factory=list)
     manifest_extensions: dict[str, dict[str, Any]] = field(default_factory=dict)
     accepted_global_default_keys: tuple[str, ...] = ()
     settings_sections: dict[str, SettingsSection] = field(default_factory=dict)
@@ -161,41 +153,10 @@ class ApplicationSettings:
             )
         self.chip_fields[chip.key] = chip
 
-    def register_result_tab(self, tab: ResultTabDefinition) -> None:
-        if tab.key in self.result_tabs:
-            raise ValueError(f"duplicate result tab: {tab.key}")
-        if tab.module not in self.modules:
-            raise ValueError(
-                f"result tab {tab.key} references unknown module {tab.module}"
-            )
-        self.result_tabs[tab.key] = tab
-
-    def register_result_projection(self, projection: ResultProjectionDefinition) -> None:
-        if projection.key in self.result_projections:
-            raise ValueError(f"duplicate result projection: {projection.key}")
-        if projection.module not in self.modules:
-            raise ValueError(
-                f"result projection {projection.key} references unknown module "
-                f"{projection.module}"
-            )
-        self.result_projections[projection.key] = projection
-
     def register_run_field(self, run_field: RunFieldDefinition) -> None:
         if run_field.key in self.run_fields:
             raise ValueError(f"duplicate run field: {run_field.key}")
         self.run_fields[run_field.key] = run_field
-
-    def register_surface(self, surface: SettingsSurface) -> None:
-        if surface.key in self.surfaces:
-            raise ValueError(f"duplicate settings surface: {surface.key}")
-        self.surfaces[surface.key] = surface
-
-    def register_flow(self, flow: SurfaceFlow) -> None:
-        if flow.surface not in self.surfaces:
-            raise ValueError(f"flow {flow.key} references unknown surface {flow.surface}")
-        if any(f.surface == flow.surface and f.key == flow.key for f in self.flows):
-            raise ValueError(f"duplicate flow {flow.key} on surface {flow.surface}")
-        self.flows.append(flow)
 
     def register_accepted_global_default_keys(self, *keys: str) -> None:
         ordered = list(self.accepted_global_default_keys)
@@ -277,31 +238,11 @@ class ApplicationSettings:
                 chip.to_dict()
                 for chip in sorted(self.chip_fields.values(), key=lambda item: item.order)
             ],
-            "result_tabs": [
-                tab.to_dict()
-                for tab in sorted(self.result_tabs.values(), key=lambda item: item.order)
-            ],
-            "result_projections": [
-                projection.to_dict()
-                for projection in sorted(
-                    self.result_projections.values(),
-                    key=lambda item: (item.order, item.key),
-                )
-            ],
             "run_fields": [
                 run_field.to_dict()
                 for run_field in sorted(run_fields, key=lambda item: item.order)
             ],
-            "surfaces": [
-                surface.to_dict()
-                for surface in sorted(self.surfaces.values(), key=lambda item: item.order)
-            ],
-            "flows": [
-                flow.to_dict()
-                for flow in sorted(self.flows, key=lambda item: (item.surface, item.order, item.key))
-            ],
             "accepted_global_default_keys": list(self.accepted_global_default_keys),
-            "tab_url_template": f"/api/test-authoring/modules/{self.application}/tabs/{{tab_key}}",
         }
         collisions = set(manifest) & set(self.manifest_extensions)
         if collisions:
@@ -374,20 +315,24 @@ class ApplicationSettings:
         return audit_application_mounts(self, client=client)
 
 
-class BacktestSettingRegistry:
+class ApplicationSettingsRegistry:
     def __init__(self) -> None:
         self._applications: dict[str, ApplicationSettings] = {}
 
     def register(self, application: ApplicationSettings) -> None:
         if application.application in self._applications:
-            raise ValueError(f"duplicate backtest application: {application.application}")
+            raise ValueError(f"duplicate tester application: {application.application}")
         self._applications[application.application] = application
 
     def get(self, application: str) -> ApplicationSettings:
         try:
             return self._applications[application]
         except KeyError as exc:
-            raise KeyError(f"unknown backtest application: {application}") from exc
+            raise KeyError(f"unknown tester application: {application}") from exc
+
+    def applications(self) -> tuple[ApplicationSettings, ...]:
+        """Read registered applications without exporting a mutable registry map."""
+        return tuple(self._applications.values())
 
     def shared_global_default_keys(self, applications: tuple[str, ...]) -> list[str]:
         counts: dict[str, int] = {}
@@ -400,7 +345,10 @@ class BacktestSettingRegistry:
                 counts[key] = counts.get(key, 0) + 1
         return [key for key in ordered if counts.get(key, 0) >= 2]
 
-    def field_catalog(self, *, client: str = "web") -> list[dict[str, Any]]:
+    def field_catalog(
+        self, *, client: str = "web",
+        applications: tuple[str, ...] | None = None,
+    ) -> list[dict[str, Any]]:
         """Return the generated, lifecycle-neutral field reference catalog.
 
         The catalog is intentionally derived from the same application
@@ -411,10 +359,15 @@ class BacktestSettingRegistry:
         if client not in {"web", "swift", "cli"}:
             raise ValueError(f"unknown tester manifest client: {client}")
 
+        if applications is None:
+            selected = list(self._applications.values())
+        else:
+            if len(set(applications)) != len(applications):
+                raise ValueError("field catalog applications must be unique")
+            selected = [self.get(name) for name in applications]
+
         rows: list[dict[str, Any]] = []
-        for application in sorted(
-            self._applications.values(), key=lambda item: item.application,
-        ):
+        for application in sorted(selected, key=lambda item: item.application):
             manifest = application.manifest(client=client)
             default_tab_keys = {
                 tab_key

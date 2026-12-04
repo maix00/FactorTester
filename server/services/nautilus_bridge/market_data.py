@@ -340,6 +340,7 @@ class DailySettlementRule:
     authority: str
     source_key: str
     rule_set_ref: str
+    publication_delay_ns: int = 0
 
     def __post_init__(self) -> None:
         if not self.eligible:
@@ -350,6 +351,9 @@ class DailySettlementRule:
             raise ValueError("settlement rule needs exchange authority")
         if not self.source_key or not self.rule_set_ref:
             raise ValueError("settlement rule provenance and frozen rule-set ref are required")
+        if (type(self.publication_delay_ns) is not int
+                or not 0 <= self.publication_delay_ns <= 86_400 * NANOSECONDS):
+            raise ValueError("settlement availability must be within one day after the session close")
         ZoneInfo(self.timezone)
 
 
@@ -363,15 +367,17 @@ class DailySettlementRecord:
     rule_set_ref: str
     source_path: str
     row_number: int
+    session_close_ns: int
 
 
 def iter_daily_settlement_records(
     path: str | Path, *, instrument_ids_by_contract_uid: Mapping[str, str],
-    product_codes: set[str],
+    product_codes: set[str] | frozenset[str],
     rule_for_day: Callable[[str, date], DailySettlementRule],
     session_for_day: Callable[[str, date], tuple[datetime, datetime]],
     start_ns: int | None = None, end_ns: int | None = None,
     batch_size: int = 2048,
+    trading_days_by_contract: Mapping[str, frozenset[date]] | None = None,
 ) -> Iterator[DailySettlementRecord]:
     """Read official settlement prices and timestamp them with frozen rules.
 
@@ -410,6 +416,8 @@ def iter_daily_settlement_records(
             instrument_id = instrument_ids_by_contract_uid.get(uid)
             if instrument_id is None:
                 raise ValueError(f"settlement row contains an unfrozen contract {uid!r}")
+            if trading_days_by_contract is not None and day not in trading_days_by_contract[uid]:
+                continue
             price = _decimal(row["SETTLEMENT_PRICE"], "SETTLEMENT_PRICE", optional=True)
             if price is None or price <= 0:
                 raise ValueError(f"{uid}/{day}: official settlement price is missing or invalid")
@@ -428,7 +436,7 @@ def iter_daily_settlement_records(
                 day, session_open=session_open, session_close=close,
                 timezone=ZoneInfo(rule.timezone),
             )
-            event_ns = clock.interval_end_ns
+            event_ns = clock.interval_end_ns + rule.publication_delay_ns
             if start_ns is not None and event_ns < start_ns:
                 continue
             if end_ns is not None and event_ns > end_ns:
@@ -439,7 +447,7 @@ def iter_daily_settlement_records(
             previous_by_uid[uid] = event_ns
             yield DailySettlementRecord(
                 uid, instrument_id, day, price, event_ns,
-                rule.rule_set_ref, str(source), row_number,
+                rule.rule_set_ref, str(source), row_number, clock.interval_end_ns,
             )
 
 
@@ -452,6 +460,8 @@ def to_nautilus_daily_settlement(record: DailySettlementRecord, *, instrument: o
         raise ValueError("settlement InstrumentId differs from the frozen instrument")
     if record.instrument_id != f"{instrument_spec.instrument_code}.{instrument_spec.venue}":
         raise ValueError("settlement record differs from the frozen instrument specification")
+    if not instrument_spec.activation_ns <= record.timestamp_ns <= instrument_spec.expiration_ns:
+        raise ValueError("settlement is outside the frozen instrument lifecycle")
     formatted = f"{record.settlement_price:.{instrument_spec.price_precision}f}"
     if Decimal(formatted) != record.settlement_price:
         raise ValueError("settlement price exceeds frozen instrument precision")

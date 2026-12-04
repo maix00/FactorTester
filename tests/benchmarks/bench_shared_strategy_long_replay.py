@@ -14,7 +14,7 @@ import resource
 import sys
 import time
 import numpy as np
-from server.services.nautilus_bridge.backtest_runner import ReplayInput,_load_input
+from server.services.nautilus_bridge.replay.catalog_replay import ReplayInput,_load_input
 
 
 def stage(base_manifest,root,rows):
@@ -50,12 +50,12 @@ def stage(base_manifest,root,rows):
 
 def stage_real(root, rows, contract_month=None):
     """Unaltered local T/TL minute prices and clocks; isolated metadata probe."""
-    from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
+    from tests.nautilus_catalog_fixture import stage_real_contract_catalog
     root.mkdir(exist_ok=False, parents=True)
     products=[]
     for code, month in (("T", "2403"), ("TL", "2406")):
         folder=root/code; folder.mkdir()
-        replay_input=_real_catalog(folder, code=code, month=contract_month or month, count=rows, batch_bars=2048)
+        replay_input=stage_real_contract_catalog(folder, code=code, month=contract_month or month, count=rows, batch_bars=2048)
         _,catalog,receipt,_=_load_input(replay_input)
         # Only the small real acceptance fixture is retained by this benchmark's
         # independent oracle; production replay and long stress retain no history.
@@ -67,9 +67,10 @@ def stage_real(root, rows, contract_month=None):
 
 
 def replay(root,out,complex_match=False):
-    from tools.factors.expr import CLOSE
-    from server.services.nautilus_bridge.strategy_backtest import run_strategy_families_replay
+    from tools.factors.adapters.alpha.columns import CLOSE
+    from server.services.nautilus_bridge.replay.strategy import run_strategy_families_replay
     from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
+    from tests.server.strategy_replay_support import sizing_execution_plan
     manifest=json.loads((root/'manifest.json').read_text());rows=manifest['expected_slices'];inputs={}
     for item in manifest['products']:
         folder=Path(item['catalog_path']);receipt=json.loads((folder/'factor_tester_catalog_receipt.json').read_text())
@@ -77,15 +78,23 @@ def replay(root,out,complex_match=False):
     mean=CLOSE.rolling(20).semantics(min_periods=1).mean()
     median=CLOSE.rolling(4096).semantics(min_periods=1).median()
     if complex_match:
-        from tools.factors.expr import CURRENT,CANDIDATE,scope_bars,SignalAlign
-        from tools.factors.expr.conditional import where
+        from alpha.factor import (
+            CURRENT,
+            CANDIDATE,
+        )
+        from tools.factors.authoring import (
+            scope_bars,
+            SignalAlign,
+        )
+        from alpha.factor import where
         formed=SignalAlign(CLOSE.rolling(2).mean(),'3m')
         median=CLOSE.bar_distance(where(CURRENT>CANDIDATE,(CURRENT-CANDIDATE)>formed/100000,False),scope=scope_bars(120),lookback=60,default=60)
     refs={'signal':'factor:v2:'+'a'*43,'confirm':'factor:v2:'+'b'*43}
     strategies=[dict(strategy_id=f'Group-{i}',factor_bindings={'signal':mean,'confirm':median},factor_refs=refs,family=CrossSectionalGroup(2,i)) for i in (1,2)]
     out.mkdir(exist_ok=False,parents=True);started=time.perf_counter()
     result=run_strategy_families_replay(inputs=inputs,strategies=strategies,output_dir=out/'reports',max_bars=rows,
-        batch_minutes=1024,inspect_outputs=True)
+        execution_plan=sizing_execution_plan(1_000_000, ("Group-1", "Group-2")),
+        batch_minutes=1024,inspect_outputs=True, report_outputs=frozenset({"backtest_positions"}))
     elapsed=time.perf_counter()-started
     assert result['factor_actors']==1
     assert result['factor_plan_nodes']==(5 if complex_match else 3)

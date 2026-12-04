@@ -212,8 +212,9 @@ class Product(UniqueNameObject):
             if any(col not in data.columns for col in adj_cols):
                 dataMeta = getattr(self, self.get_current_freq().name)
                 data = dataMeta.get_and_adjust_cols(adj_cols)
-            # 若复权列仍不可用（如非 Futures），则回退到原始 OHLCV
-            selected = adj_cols if all(col in data.columns for col in adj_cols) else base_cols
+            if any(col not in data.columns for col in adj_cols):
+                return pd.DataFrame(columns=adj_cols)
+            selected = adj_cols
         else:
             selected = list(base_cols)
         # 附加 OPEN_INTEREST 列（如有）

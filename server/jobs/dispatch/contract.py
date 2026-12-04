@@ -9,9 +9,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import re
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
+
+if TYPE_CHECKING:
+    from server.jobs.models import JobRecord
 
 SCHEMA_VERSION = 2
+SUPPLEMENTAL_RUNNER_PATH = "server.jobs.supplemental.runners:run_supplemental"
+RESEARCH_PROCESS_RUNNER_PATHS = {
+    "screening": "server.services.screening_strategy_runner:run_screening",
+    "source_task": "server.jobs.source_tasks.runner:run",
+    "ic": "server.jobs.dispatch.research_runners:run_ic",
+    "factor_evaluation": "server.jobs.dispatch.research_runners:run_factor_evaluation",
+    "factor_type_analysis": "server.jobs.dispatch.research_runners:run_factor_type_analysis",
+}
 _JOB_ID = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -71,6 +82,15 @@ class DispatchMessage:
     @property
     def identity(self) -> tuple[str, int]:
         return self.job_id, self.attempt
+
+    def matches(self, record: JobRecord) -> bool:
+        return (
+            self.identity == (record.job_id, record.attempt)
+            and self.deployment_id == record.deployment_id
+            and self.service_port == record.service_port
+            and self.run_spec_hash == record.run_spec_hash
+            and self.job_spec_hash == record.job_spec_hash
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {

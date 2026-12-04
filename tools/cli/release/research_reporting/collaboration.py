@@ -30,16 +30,8 @@ def publish_local_branch(client, store: LocalProfileStore, *, profile_id: str,
     principal = (scope.profile.get('session_binding') or {}).get('principal_ref')
     if (existing['principal_ref'], existing['profile_ref']) != (principal, profile_id):
         raise PermissionError('shared branch belongs to another Profile')
-    published = PublicResearchClient(store.root.parent, session=client.session).publish(
-        profile_id=profile_id, report_workspace_id=report_workspace_id, branch_id=branch_id,
-        visibility='private', include_authoring=True)
-    if published['status'] != 'synced':
-        return published
-    result = client.publish_report_branch(report_id, branch_id, {
-        'profile_ref': profile_id, 'publication_id': published['publication_id'],
-        'expected_generation': existing['generation'], 'expected_revision': existing['revision'],
-    })
-    return {**published, 'branch': result['branch']}
+    from .couchdb_branch_publication import publish_registered_branch
+    return publish_registered_branch(PublicResearchClient(store.root.parent, session=client.session), scope, existing)
 
 
 def download_bundle(client, publication_id: str, descriptor: dict) -> bytes:
@@ -47,14 +39,18 @@ def download_bundle(client, publication_id: str, descriptor: dict) -> bytes:
     size = descriptor['size_bytes']
     if not isinstance(size, int) or not 0 < size <= MAX_BUNDLE_BYTES + 1024 * 1024:
         raise ValueError('report bundle declared size is invalid')
-    issued = client._expect_success(client.session.post('/api/transfers/objects/download-access', {
-        'publication_id': publication_id, 'object_kind': 'research_local_resource',
-        'object_id': descriptor['resource_id'],
-    }))
-    access = issued['access']
-    request = Request(access['url'], headers={'Authorization': 'Bearer ' + access['bearer']}, method='GET')
-    with urlopen(request, timeout=120) as response:
-        payload = response.read(size + 1)
+    if descriptor.get('transport') == 'couchdb':
+        from .couchdb_branch_publication import download_authoring
+        payload = download_authoring(client, publication_id, descriptor)
+    else:
+        issued = client._expect_success(client.session.post('/api/transfers/objects/download-access', {
+            'publication_id': publication_id, 'object_kind': 'research_local_resource',
+            'object_id': descriptor['resource_id'],
+        }))
+        access = issued['access']
+        request = Request(access['url'], headers={'Authorization': 'Bearer ' + access['bearer']}, method='GET')
+        with urlopen(request, timeout=120) as response:
+            payload = response.read(size + 1)
     if len(payload) != size or hashlib.sha256(payload).hexdigest() != descriptor['content_hash']:
         raise ValueError('downloaded report bundle checksum or size mismatch')
     return payload
@@ -93,10 +89,23 @@ def fork_remote_branch(client, store: LocalProfileStore, *, profile_id: str,
         if not existing.get('source_publication_id'):
             raise ValueError('reserved fork has no pinned source publication')
         source = {'research_id': existing['research_id'], 'publication_id': existing['source_publication_id'],
-                  'generation': existing['source_generation'], 'revision': existing['source_revision']}
+                  'generation': existing['source_generation'], 'revision': existing['source_revision'],
+                  'storage_server_id': source.get('storage_server_id', '') if source and
+                      source['publication_id'] == existing['source_publication_id'] else ''}
     if source is None:
         raise ValueError('source collaboration branch is unavailable')
-    index = client.read_publication_branch(source['publication_id'])
+    client.create_research_workspace(source['research_id'], {
+        'principal_ref': principal, 'profile_ref': profile_id, 'title': profile_id,
+    })
+    branch = client.reserve_report_branch(report_id, {
+        'profile_ref': profile_id, 'branch_id': branch_id, 'title': source.get('title') or report_id,
+        'source_branch_id': source_branch_id, 'source_generation': source['generation'], 'source_revision': source['revision'],
+    })['branch']
+    if (branch['principal_ref'], branch['profile_ref']) != (principal, profile_id):
+        raise PermissionError('reserved branch belongs to another Profile')
+    # Reserve the source revision before fetching bytes: subsequent source HEAD
+    # advances cannot change this fork's published ancestry selection.
+    index = _read_frozen_branch(client, source, report_id)
     if 'index' in index:
         index = index['index']
     if (index.get('report_id'), index.get('generation'), index.get('projection_hash')) != (report_id, source['generation'], source['revision']):
@@ -104,15 +113,6 @@ def fork_remote_branch(client, store: LocalProfileStore, *, profile_id: str,
     bundle = index.get('authoring_bundle')
     if not bundle:
         raise ValueError('source branch must upload an editable snapshot before it can be forked')
-    client.create_research_workspace(source['research_id'], {
-        'principal_ref': principal, 'profile_ref': profile_id, 'title': profile_id,
-    })
-    branch = client.reserve_report_branch(report_id, {
-        'profile_ref': profile_id, 'branch_id': branch_id, 'title': index['title'],
-        'source_branch_id': source_branch_id, 'source_generation': source['generation'], 'source_revision': source['revision'],
-    })['branch']
-    if (branch['principal_ref'], branch['profile_ref']) != (principal, profile_id):
-        raise PermissionError('reserved branch belongs to another Profile')
     payload = download_bundle(client, source['publication_id'], bundle)
     report_workspace_id = report_workspace_id_for(report_id)
     package_root = Path(profile['workspace_root']).expanduser() / 'research' / report_workspace_id
@@ -136,7 +136,7 @@ def diff_remote_branches(client, *, report_id: str, base_branch_id: str,
         branch = next((item for item in branches if item['branch_id'] == branch_id and item['status'] == 'active'), None)
         if branch is None:
             raise ValueError('comparison branch is unavailable')
-        index = client.read_publication_branch(branch['publication_id'])
+        index = _read_frozen_branch(client, branch, report_id)
         index = index.get('index', index)
         if (index.get('report_id'), index.get('generation'), index.get('projection_hash')) != (report_id, branch['generation'], branch['revision']):
             raise ValueError('comparison branch version changed')
@@ -149,3 +149,11 @@ def diff_remote_branches(client, *, report_id: str, base_branch_id: str,
         manifests.append(manifest)
     return {**diff_report_manifests(*manifests, include_content=include_content),
             'base_branch_id': base_branch_id, 'other_branch_id': other_branch_id}
+
+
+def _read_frozen_branch(client, branch, report_id):
+    if branch['publication_id'].startswith('p-') and len(branch['publication_id']) == 66:
+        return client.read_publication_branch(branch['publication_id'], research_id=branch['research_id'],
+            report_id=report_id, generation=branch['generation'], projection_hash=branch['revision'],
+            server_id=branch.get('storage_server_id', ''))
+    return client.read_publication_branch(branch['publication_id'])

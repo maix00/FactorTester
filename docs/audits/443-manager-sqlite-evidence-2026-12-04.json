@@ -1,0 +1,57 @@
+{
+  "base": "c3f550005",
+  "full_suite_snapshot": "67403b263",
+  "runtime": {
+    "python": "3.14.0",
+    "sqlite": "3.53.2"
+  },
+  "logs_sha256": {
+    "full-suite.log": "569978a0282a2a0e0c93e3cf8bbfa94303149d6547b9b5fbf6bf554726b62200",
+    "visitor-focused.log": "5ea708f4960f8f6b92ce124e7a189763531cac777af14630998a0b068f6afcd6",
+    "visitor-hook.log": "aec91208ba3ddd62bce0a51f970e0e708123727a88cfc614825d26084b979ecb",
+    "sqlite-before.log": "78e8b93229a6f7d44b11f3207005e290c69667fe02b26a5d4f56d49df77c263f",
+    "sqlite-after.log": "96dce62157ef79d9c187e044a33483bcf6a14bc14268bd59046055438cc3702c",
+    "sqlite-hook.log": "a579ab18e392e58c265c4859def8c4b5d100e04de89eb7220d2db8881e856e1c",
+    "agent-hook.log": "b5243191a6a4a4faebc8185d461d2f817f40e6dcd9f56f47d527138f29668420",
+    "client-boundary-invalid-path.log": "69fe1bb66c2b465832fe89b849698bd14ce3c8050c69a1cafdb6b5625e4b127a",
+    "client-boundary-fixed.log": "c7af403c1181b2e7ebed75a08cbb3b56abe3d97dedbb486d3a1d376bf36861af",
+    "client-boundary-hook.log": "57b5376c9eb9ab9cd9c22ed074fc760feb643f97393bb47417b89c530b45bcf9",
+    "optional-collection-only.log": "5a7c758f45c65f96363742ed3bf8f3674c48736f46fe8656dc4666565c47e3aa",
+    "optional-data-module.log": "e8f7798c20891c0d70afe9b6f9a21eade98a3ac79b876e2717e27fa79693df08",
+    "optional-prefix-before.log": "1ee0620895ee06aefd6a40426497c3f3b1927c71e35f35e6e2eb9501ce37d10c",
+    "optional-logger-diagnostic.log": "9721d4db4addad30c727683e0da839928bf5b913fb0edd5e10713af6413d4010",
+    "optional-prefix-fixed.log": "b08efe9a0118613eb98309d79494a8d6634e26d7368b049ed05b131029fa3058",
+    "optional-prefix.args": "bfd3e2666e11c9b9d0b2c227c8fc54206800d38f160f85a27f1415629be45454",
+    "optional-logger-diagnostic.py": "f59f8abcad3411ea8b1d87b4cb27471fa936d06a1aa3e42e7484c8a2d0c45594",
+    "tiger-logging-hook.log": "2161cdab5c299962d8aa8094de7bc2f9843b7570b2829465e105657610fc49c7"
+  },
+  "full": {
+    "sha": "67403b263",
+    "passed": 6465,
+    "failed": 36,
+    "errors": 0,
+    "skipped": 11,
+    "seconds": 604.86,
+    "original_failure_ids_still_failing": 34,
+    "new_failure_ids": [
+      "tests/release/test_client_wheel.py::test_built_client_runs_from_outside_repository",
+      "tests/release/test_client_wheel.py::test_client_wheel_contains_only_remote_client"
+    ],
+    "log_sha256": "569978a0282a2a0e0c93e3cf8bbfa94303149d6547b9b5fbf6bf554726b62200",
+    "raw_receipts": ".artifacts/acceptance/443-manager-sqlite-slice-20261204"
+  },
+  "remaining_original_after_focused": 33,
+  "production_changes": false,
+  "native_recompiled": false,
+  "push_attempted": false,
+  "limits": "Post-full focused corrections are not a second full run or complete-green claim. No tests skipped or valid cases removed. No policy weakening.",
+  "follow_up_commits": [
+    "60ddf9786",
+    "d414c89bb"
+  ],
+  "cleanup": {
+    "owned_failed_wheel_test_directories": [],
+    "logical_bytes_removed": 0,
+    "scope": "Only completed full-run disposable wheel build/install copies; no native cache, source data, original receipts or active test files."
+  }
+}

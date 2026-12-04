@@ -4,19 +4,23 @@ from __future__ import annotations
 
 from .contracts import (
     ChipDefinition,
-    ResultTabDefinition,
     RunFieldDefinition,
     ScopePolicy,
     SettingDefinition,
     SettingModule,
     SettingOption,
-    SettingsSurface,
     SettingTab,
-    SurfaceFlow,
     TabMountPoint,
 )
-from .registry import ApplicationSettings, BacktestSettingRegistry
+from .registry import ApplicationSettings, ApplicationSettingsRegistry
 from tools.testers.field_spec import ValueDescriptor
+
+def _authoring(app, kind, *, editor="factors", requires_products=True, **metadata):
+    app.register_manifest_extension("authoring", {
+        "kind": kind, "input_editor": editor, "requires_products": requires_products, **metadata,
+    })
+    return app
+
 
 RUN_WINDOW_KEYS = (
     "start_date",
@@ -38,7 +42,7 @@ MARKET_DATA_SELECTION_KEYS = ("data_source", "frequency")
 
 
 def register_run_fields(
-    app: ApplicationSettings, *, backtest: bool, output_picker: bool = True,
+    app: ApplicationSettings, *, output_picker: bool = True,
 ) -> None:
     """Register per-run controls separately from reusable configuration fields."""
     app.register_manifest_extension(
@@ -106,7 +110,7 @@ def register_run_fields(
             "source_file", editor="runtime_bundle_picker",
             ref_kind="factor_test_runtime", option_source="server.7997",
         ),
-        help_text="选择按需下载的 FactorTester 运行代码包；不会随 Swift 应用预置。",
+        help_text="选择按需下载的 TradeResearch 运行代码包；不会随 Swift 应用预置。",
     ))
     app.register_run_field(RunFieldDefinition(
         "retention_mode", "结果保留范围", "select", "summary", "body",
@@ -117,35 +121,18 @@ def register_run_fields(
         ),
         help_text="摘要模式按已选生成物保留必要结果；完整模式保留可供后续诊断的运行明细",
     ))
-    if backtest:
-        app.register_run_field(RunFieldDefinition(
-            "step_mode", "逐步运行", "boolean", False, "body",
-            "run_spec.step_mode", "run_options", order=30,
-            help_text="逐个 flow 暂停并输出审计字段；仅支持单个回测分析",
-        ))
     if output_picker:
         app.register_run_field(RunFieldDefinition(
             "output_requests", "结果与生成物", "artifact_output_picker", [], "body",
             "run_spec.output_requests", "outputs", template_policy="include", order=40,
             help_text="提交前选择的输出会冻结进 RunSpec，也可在任务完成后继续生成",
         ))
-    if not backtest:
-        return
-    app.register_run_field(RunFieldDefinition(
-        "performance_profile", "累计性能剖析", "boolean", False, "body",
-        "job.job_spec.performance_profile", "advanced_run_options", order=50,
-        help_text="按 flow 累计耗时并在运行结束时输出热点；默认关闭",
-        enabled_payload={"kind": "cumulative_flow", "min_total_ms": 1000.0},
-    ))
-    app.register_run_field(RunFieldDefinition(
-        "margin_execution_profile", "保证金执行剖析", "boolean", False, "body",
-        "job.job_spec.margin_execution_profile", "advanced_run_options", order=60,
-        help_text="累计保证金预算检查、订单与组合投影耗时；默认关闭",
-        enabled_payload={"kind": "cumulative", "min_total_ms": 0.0},
-    ))
 
 
-def register_factor_execution_base(app: ApplicationSettings, *, tab: str = "factor") -> None:
+def register_factor_execution_base(
+    app: ApplicationSettings, *, tab: str = "factor",
+    default_mode: str = "precomputed",
+) -> None:
     warmup_default_if = (
         {
             "engine_mode": {
@@ -163,12 +150,11 @@ def register_factor_execution_base(app: ApplicationSettings, *, tab: str = "fact
         "因子计算模式",
         tab,
         "select",
-        "auto",
+        default_mode,
         ScopePolicy.LOCAL_ONLY,
         module="factor_execution",
         options=(
-            SettingOption("auto", "自动选择"),
-            SettingOption("precomputed", "预计算后按事件回放"),
+            SettingOption("precomputed", "事先计算"),
             SettingOption("incremental", "随事件增量计算"),
         ),
         chip_template="因子计算: {value}",
@@ -270,7 +256,8 @@ def register_run_window_base(
     app.register_setting(SettingDefinition(
         "evaluation_split", "样本切分", tab, "date", None, scope_policy,
         module="run_window", chip_template="样本切分: {value}",
-        serialization={"display_order": 70},
+        help_text="生成报告时按 UTC 日收益切分，所选日期计入样本内。",
+        serialization={"display_order": 80},
         **tab_kwargs,
     ))
 
@@ -390,58 +377,61 @@ def register_market_data_base(app: ApplicationSettings, *, include_price_type: b
         ))
 
 
-def group_test_settings() -> ApplicationSettings:
-    app = ApplicationSettings("group_test")
-
-    # Infrastructure settings (SettingModules, SettingTabs, ChipDefinitions,
-    # and non-module SettingDefinitions) — moved to tools/testers/backtest/settings.py.
-    from tools.testers.backtest.settings import register_group_test_settings
-    register_group_test_settings(app)
-    from tools.testers.settings.strategy_editor import register_strategy_editor_contract
-    register_strategy_editor_contract(app)
-
-    # Module-owned settings (fee, slippage, liquidity, margin) — from
-    # each ExecutableModule's setting_definitions classvar.
-    from tools.testers.backtest.modules.registry import register_all_module_settings
-    register_all_module_settings(app)
-    register_run_fields(app, backtest=True)
-    # 任务提交由独立 run tab 固定显示；回测外层设置只预挂载其余三个
-    # 核心 tab，因子、产品路径和运行输入均由用户按需挂载。
+def nautilus_configuration_settings() -> ApplicationSettings:
+    app = _authoring(ApplicationSettings("group_test"), "backtest", editor="strategies")
+    for module in (
+        SettingModule("run_window", "回测时间", "time", 10),
+        SettingModule("factor_execution", "因子计算", "factor", 20),
+        SettingModule("market_data_source", "数据源", "data_source", 30),
+        SettingModule("market_data_frequency", "数据频率", "frequency", 40),
+        SettingModule("nautilus_execution", "Nautilus 执行配置", "execution", 50),
+    ):
+        app.register_module(module)
+    register_run_window_base(app)
+    register_factor_execution_base(app, default_mode="precomputed")
+    register_market_data_base(app, include_price_type=False)
+    for key, label, editor, default, options in (
+        ("initial_capital_major", "初始资金", "number", 1_000_000, ()),
+        ("base_currency", "基础币种", "select", "CNY", (SettingOption("CNY", "CNY"),)),
+        ("execution_price_basis", "执行价格", "select", "open", (SettingOption("open", "下一 Bar 开盘价"),)),
+        ("order_type", "订单类型", "select", "market", (SettingOption("market", "市价单"),)),
+    ):
+        app.register_setting(SettingDefinition(
+            key, label, "execution", editor, default, ScopePolicy.LOCAL_ONLY,
+            module="nautilus_execution", options=options,
+            minimum=0 if key == "initial_capital_major" else None,
+            chip_template=f"{label}: {{value}}",
+        ))
+    app.register_setting(SettingDefinition(
+        "venues", "Nautilus Venue", "execution", "custom", [],
+        ScopePolicy.LOCAL_ONLY, module="nautilus_execution",
+        serialization={"kind": "nautilus_venue_configs", "display_order": 50},
+        chip_template="Nautilus Venue: {value}",
+        help_text="每个 Venue 的账户、撮合、费用、成交与延迟选项由 Nautilus 能力清单驱动。",
+        value_descriptor=ValueDescriptor("array", editor="nautilus_venues", item_type="object"),
+    ))
+    app.register_setting(SettingDefinition(
+        "instrument_execution_policy", "合约执行规则", "execution", "custom", {},
+        ScopePolicy.LOCAL_ONLY, module="nautilus_execution",
+        serialization={"kind": "nautilus_instrument_execution_policy", "display_order": 60},
+        chip_template="合约规则: {value}",
+        value_descriptor=ValueDescriptor("object", editor="nautilus_instrument_policy"),
+    ))
+    register_run_fields(app)
     app.set_default_mounted_tabs(
         TabMountPoint.LOCAL_SETTINGS,
-        ("test_template", "engine", "time"),
+        ("time", "factor", "data_source", "frequency", "execution"),
     )
-
-    # Backtest strategies are configured from one strategy-group surface. The
-    # selected strategy family supplies the parameter schema for each row.
-    app.register_surface(SettingsSurface(
-        "local", "本地设置", TabMountPoint.LOCAL_SETTINGS, kind="panel", order=10,
-    ))
-    app.register_surface(SettingsSurface(
-        "groups", "策略组", TabMountPoint.GROUP_SETTINGS, kind="list", order=20,
-        selection="multi", run_mode="run_all", editable=True, item_label="策略",
-        content_adapter="backtest_groups",
-    ))
-    # One add action opens the family selector; family-owned schemas generate
-    # the fields instead of separate group/custom strategy authoring buttons.
-    for flow in (
-        SurfaceFlow("groups", "add_strategy", "添加策略", "create", order=0, form_tab="add-strategy"),
-        SurfaceFlow("groups", "edit_strategy", "编辑", "edit", order=10, min_selected=1, max_selected=1),
-        SurfaceFlow("groups", "rename_strategy", "重命名", "rename", order=15, min_selected=1, max_selected=1),
-        SurfaceFlow("groups", "delete_strategy", "删除", "delete", order=20, min_selected=1,
-                    button_class="btn-outline-danger"),
-    ):
-        app.register_flow(flow)
     return app
 
 
 def ic_test_settings() -> ApplicationSettings:
-    app = ApplicationSettings("ic_test")
+    app = _authoring(ApplicationSettings("ic_test"), "ic")
     from tools.testers.ic_test.settings import register_ic_test_settings
     register_ic_test_settings(app)
     from tools.testers.settings.strategy_editor import register_strategy_editor_contract
     register_strategy_editor_contract(app)
-    register_run_fields(app, backtest=False)
+    register_run_fields(app)
     # Match the backtest configuration page: scope tabs are mounted only
     # after the user explicitly enables them from the left-side settings
     # manager.  The IC group editor owns its own factor/product pickers.
@@ -454,10 +444,10 @@ def ic_test_settings() -> ApplicationSettings:
 
 
 def factor_evaluation_settings() -> ApplicationSettings:
-    app = ApplicationSettings("factor_evaluation")
+    app = _authoring(ApplicationSettings("factor_evaluation"), "factor_evaluation")
     from tools.testers.factor_evaluation.settings import register_factor_evaluation_settings
     register_factor_evaluation_settings(app)
-    register_run_fields(app, backtest=False)
+    register_run_fields(app)
     app.set_default_mounted_tabs(
         TabMountPoint.LOCAL_SETTINGS,
         ("product_path_selection", "time", "factor"),
@@ -468,10 +458,10 @@ def factor_evaluation_settings() -> ApplicationSettings:
 
 def factor_type_analysis_settings() -> ApplicationSettings:
     """因子类型分析的 settings 注册（用于产品序列下方的平行模块）。"""
-    app = ApplicationSettings("factor_type_analysis")
+    app = _authoring(ApplicationSettings("factor_type_analysis"), "factor_type_analysis")
     from tools.testers.factor_type_analysis.settings import register_factor_type_analysis_settings
     register_factor_type_analysis_settings(app)
-    register_run_fields(app, backtest=False, output_picker=False)
+    register_run_fields(app, output_picker=False)
     app.set_default_mounted_tabs(
         TabMountPoint.LOCAL_SETTINGS,
         ("product_path_selection", "time", "factor", "method"),
@@ -480,8 +470,17 @@ def factor_type_analysis_settings() -> ApplicationSettings:
     return app
 
 
-backtest_setting_registry = BacktestSettingRegistry()
-backtest_setting_registry.register(group_test_settings())
-backtest_setting_registry.register(ic_test_settings())
-backtest_setting_registry.register(factor_evaluation_settings())
-backtest_setting_registry.register(factor_type_analysis_settings())
+analysis_settings_registry = ApplicationSettingsRegistry()
+analysis_settings_registry.register(ic_test_settings())
+analysis_settings_registry.register(factor_evaluation_settings())
+analysis_settings_registry.register(factor_type_analysis_settings())
+analysis_settings_registry.register(_authoring(
+    ApplicationSettings("screening"), "screening", editor="strategies", requires_products=False,
+    labels={"zh": "研究池筛选", "en": "Research screening"}, root_inputs=True,
+    input_schema={"type": "object", "properties": {"previous_job_id": {
+        "type": "string", "title": "上期筛选任务", "x-title-en": "Previous screening Job",
+    }}},
+))
+
+nautilus_configuration_registry = ApplicationSettingsRegistry()
+nautilus_configuration_registry.register(nautilus_configuration_settings())

@@ -124,8 +124,14 @@ class ProcessStateMixin:
             start_new_session=True,
         )
 
-    def start(self, path: Path, port: int) -> str:
+    def _require_service_target(self, path: Path, port: int) -> Path:
         path = path.resolve()
+        if self.fixed_port and (port != self.fixed_port or path != self.fixed_source):
+            raise RuntimeError("this Manager only starts its configured fixed service")
+        return path
+
+    def start(self, path: Path, port: int) -> str:
+        path = self._require_service_target(path, port)
         if self.is_running(path):
             self.service_intents.mark_running(path, port)
             return "already running"
@@ -198,7 +204,7 @@ class ProcessStateMixin:
         return restored
 
     def restart_api(self, path: Path, port: int) -> str:
-        path = path.resolve()
+        path = self._require_service_target(path, port)
         bundle = self._bundle_for_path(path)
         if bundle is None:
             raise RuntimeError("service is not running")
@@ -230,7 +236,7 @@ class ProcessStateMixin:
         return Path(tempfile.gettempdir()) / "factortester-jobs" / f"{digest}.sock"
 
     def restart_bundle(self, path: Path, port: int, *, timeout: float = 120.0) -> str:
-        path = path.resolve()
+        path = self._require_service_target(path, port)
         bundle = self._bundle_for_path(path)
         if bundle is None:
             return self.start(path, port)

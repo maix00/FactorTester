@@ -52,7 +52,7 @@ window.fetch=async(url,options={})=>{const u=new URL(url,location.origin),method
  return new Response(JSON.stringify(body),{headers:{'Content-Type':'application/json'}});
 };
 function Demo(){const [text,setText]=useState(JSON.stringify({shared:{factors:[]},analyses:{ic:{configuration_groups:[{config_group_id:'ic-1',product_scope_ref:'product-group:seed',factor_ref:'factor:old'}]}}}));
- const [choice,setChoice]=useState({mode:'auto',manager_id:'manager-a',bundles:[],resolved:{target:{manager_id:'manager-a',node_id:'node-a'},inputs:[{offer:{source_ref:'node-a-minute',installation:install('node-a','A')}},{offer:{source_ref:'node-a-day',installation:install('node-a','C')}}]}});
+ const [choice,setChoice]=useState({mode:'auto',manager_id:'manager-a',bundles:[],resolved:{target:{manager_id:'manager-a',node_id:'node-a',service_id:'service'},inputs:[{offer:{source_ref:'node-a-minute',installation:install('node-a','A')}},{offer:{source_ref:'node-a-day',installation:install('node-a','C')}}]}});
  window.draft=text;
  return <ConfigProvider theme={{algorithm:dark?theme.darkAlgorithm:theme.defaultAlgorithm}}><PageInstanceProvider value={{id:'demo',pageId:'products',mobile:false,args:{},open:()=>{}}}>
  <main style={{maxWidth:900,margin:'20px auto',padding:16}}>{mode==='category'?<CategoryEditor category={{id:'cat',name:'Category',items:Array.from({length:7},(_,i)=>({label:'Entry '+(i+1),label_id:'cat_'+(i+1),paths:['Historical/Entry'+i]}))}} onSaved={()=>{}} onDeleted={()=>{}} onCancel={()=>{}}/>:
@@ -193,7 +193,10 @@ def test_execution_installations_keep_nodes_and_install_ids_distinct(selection_b
     browser, url, _ = selection_browser
     page = browser.new_page(); page.set_default_timeout(10000); page.goto(url + '?mode=execution')
     page.get_by_text('Matched Bundle installations', exact=True).wait_for()
-    texts = page.locator('.tr-execution-resolved .ant-select-selection-item').all_text_contents()
+    assert page.get_by_text('manager-a → node-a · service', exact=True).is_visible()
+    installations = page.get_by_role('list').filter(has_text='node-a-minute')
+    texts = installations.get_by_role('listitem').all_text_contents()
+    assert len(texts) == 2
     assert any('node-a' in text and ' · A · ' in text for text in texts)
     assert any('node-a' in text and ' · C · ' in text for text in texts)
     page.get_by_text('Bundle', exact=True).locator('xpath=..').locator('.ant-select').click()

@@ -1,0 +1,209 @@
+{
+  "status": "passed_with_source_clock_limitation",
+  "handoff_sha256": "02ce711c50f183c37a5d161c299b324b7f7ed68e74c7e3b55614fa9ea3170823",
+  "source_code_revision": "0a74a33c20cd53e6d0de6b6d93048967a99554ac",
+  "source_reader_sha256": {
+    "src/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/scrape/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/scrape/fund_data/__init__.py": "7727b537ad6c06fa6ee4e24a10953d84b882aec28323add1ac487c177b9ecaca",
+    "src/scrape/fund_data/bundle/__init__.py": "e0d11cf8c7e27f777ede47cee0dc59cbcf0fc434a8f6f07d69b11b84cfee845e",
+    "src/scrape/fund_data/bundle/adapter.py": "13ceec2afdb21d3a41dea905c0e520ec6b424a1e87e58f2c47f896e5680e5df2",
+    "src/scrape/fund_data/bundle/columns.py": "b96858619aa7987705385741eae672b97abc3434fe25b057601096c5e8e497e3"
+  },
+  "snapshot_id": "6c3fb21b57ecb0b77b20",
+  "content_revision": "852a876a18934d2274e416b6ceeecafddeeacc631ae4af63d835b9afc9ef773f",
+  "source_receipt_sha256": "5988ce8b8eb91fa655c9a6e643d149e7b600ff5948911d41f040150cd2f4b60b",
+  "as_of": "2026-12-02T18:01:53.027133+00:00",
+  "shares": 354,
+  "numeric_columns": [
+    {
+      "member": "nav",
+      "column": "unit_nav",
+      "rows": 41468,
+      "selected_rows_sha256": "957b5a4ae8ad2ce0733f8593563244dc0e738a8f145530c4cea99902be5f5615",
+      "unit": "CNY_per_share"
+    },
+    {
+      "member": "nav",
+      "column": "accumulated_nav",
+      "rows": 41468,
+      "selected_rows_sha256": "957b5a4ae8ad2ce0733f8593563244dc0e738a8f145530c4cea99902be5f5615",
+      "unit": "CNY_per_share_provider_accumulated"
+    },
+    {
+      "member": "nav",
+      "column": "provider_daily_return_pct",
+      "rows": 41468,
+      "selected_rows_sha256": "957b5a4ae8ad2ce0733f8593563244dc0e738a8f145530c4cea99902be5f5615",
+      "unit": "percent_points_per_provider_day"
+    },
+    {
+      "member": "cash",
+      "column": "cash_per_share",
+      "rows": 1507,
+      "selected_rows_sha256": "87f1f68b083a51fd03a038befe7b8d2219d8b339be842803d936856abed90df8",
+      "unit": "CNY_per_share"
+    },
+    {
+      "member": "income",
+      "column": "realized_income",
+      "rows": 3867,
+      "selected_rows_sha256": "af7111610bcba679680df8aca4bfdd315fbcc5ad35312ba0a42ee9e860e37912",
+      "unit": "CNY_per_10000_shares"
+    },
+    {
+      "member": "benchmark",
+      "column": "index_level",
+      "rows": 126,
+      "selected_rows_sha256": "5314251ba908a26bff36e72a9e935ea7e851ac0b1156bb1ec0ce2b06ddc6b742",
+      "unit": "index_points_CSI_H00300_gross_total_return"
+    },
+    {
+      "member": "fee_quote",
+      "column": "management_fee_annual_fraction",
+      "rows": 351,
+      "selected_rows_sha256": "e002f3957e4709042ee0dc285a85dfe573f0c7c7c65f908fbc73e38e2696dd52",
+      "unit": "annual_fraction"
+    },
+    {
+      "member": "fee_quote",
+      "column": "custody_fee_annual_fraction",
+      "rows": 351,
+      "selected_rows_sha256": "e002f3957e4709042ee0dc285a85dfe573f0c7c7c65f908fbc73e38e2696dd52",
+      "unit": "annual_fraction"
+    },
+    {
+      "member": "fee_quote",
+      "column": "management_custody_annual_fraction",
+      "rows": 351,
+      "selected_rows_sha256": "e002f3957e4709042ee0dc285a85dfe573f0c7c7c65f908fbc73e38e2696dd52",
+      "unit": "annual_fraction"
+    }
+  ],
+  "group_results": [
+    {
+      "group_version": "fixed-income-plus-observed.v1",
+      "scope": [
+        "cn_public_fund_share:006416",
+        "cn_public_fund_share:007752",
+        "cn_public_fund_share:013097",
+        "cn_public_fund_share:016124",
+        "cn_public_fund_share:022637"
+      ],
+      "window": [
+        "2026-08-26",
+        "2026-12-01"
+      ],
+      "dates": 64,
+      "selected_rows_sha256": "20516d7f85394422665f2f38779d2a15d90a672a388ddba3f66ea95989dccfb7",
+      "column_ref": "research-column:sha256:e3f4aa1954b89f32a5f640763ed4b413f7a2444686e5213903d28714fffad235",
+      "job_id": "fund-v14-fip-daily-rank",
+      "job_spec_hash": "ae26e318497ead8f87e676a81e4925e9df7df8d030737affbd39c3c7b8117021",
+      "rank_sha256": "a9285679a3e2e9c40e54160359596f13b9753373cdf7f0613aeba2b112faddaf",
+      "finite_values": 320,
+      "reported_stock_range": [
+        5,
+        15
+      ],
+      "reported_risk_denominator_verified": false,
+      "artifacts": [
+        {
+          "name": "factor_series_data",
+          "sha256": "2ee72da509ee3e1feead42b7a059d17b970fde2ab79d378bafcdc7c5d994526f",
+          "bytes": 8764
+        },
+        {
+          "name": "factor_series_receipt",
+          "sha256": "7120ffa045305d4d9b48cc870d2a00a51f03963d01b1b1968b12fc870b8d0c32",
+          "bytes": 87
+        }
+      ]
+    },
+    {
+      "group_version": "fixed-income-plus-reported-stock15-25.v1",
+      "scope": [
+        "cn_public_fund_share:002361",
+        "cn_public_fund_share:003221",
+        "cn_public_fund_share:004647",
+        "cn_public_fund_share:011416",
+        "cn_public_fund_share:022399"
+      ],
+      "window": [
+        "2026-08-27",
+        "2026-12-02"
+      ],
+      "dates": 64,
+      "selected_rows_sha256": "167b643d1ccbac68f654d7e68c727812a136750ed549153e53fd787dee23298e",
+      "column_ref": "research-column:sha256:0b1f8fe2668900c762901b1bbc77f63a7fc8097d48f40ec59c79930b86509722",
+      "job_id": "fund-v14-fip_expansion-daily-rank",
+      "job_spec_hash": "65aa47aebdb9e7ab75ecfd160b3dbe721c649d46c758e0682beaee163bd76efb",
+      "rank_sha256": "8e613306dfb329904acea686d4afdf97d27761dbf3a13e64ced916d83a25019a",
+      "finite_values": 320,
+      "reported_stock_range": [
+        15,
+        25
+      ],
+      "reported_risk_denominator_verified": false,
+      "artifacts": [
+        {
+          "name": "factor_series_data",
+          "sha256": "8f5701d7994654bbc3509cb36c051f132af0490b63d85f6fa7aa8ed62203165d",
+          "bytes": 8746
+        },
+        {
+          "name": "factor_series_receipt",
+          "sha256": "7120ffa045305d4d9b48cc870d2a00a51f03963d01b1b1968b12fc870b8d0c32",
+          "bytes": 87
+        }
+      ]
+    }
+  ],
+  "groups_not_mixed": true,
+  "bond_reference_quarantined": true,
+  "reported_allocation_not_numeric": true,
+  "source_files_unchanged": true,
+  "cash_clock": {
+    "same_instant": true,
+    "same_rows": false,
+    "utc_asof": "2026-12-02T18:01:53.027133+00:00",
+    "offset_asof": "2026-12-03T02:01:53.027133+08:00",
+    "utc_rows": 1507,
+    "offset_rows": 1508,
+    "utc_sha256": "87f1f68b083a51fd03a038befe7b8d2219d8b339be842803d936856abed90df8",
+    "offset_sha256": "6d6c61db28de0d0d7027ad0dc59e1b4496682e112069fc7f381397c6d8224bf7",
+    "historical_publication_inferred": false
+  },
+  "frontend_model": {
+    "status": "passed",
+    "model": "existing-factor-result",
+    "blocks": 2,
+    "series": 10,
+    "civil_dates": true,
+    "non_bar": true,
+    "rendered_browser": false
+  },
+  "screener_total_return_decisions_reproduced": false,
+  "historical_pit_claimed": false,
+  "predictive_effectiveness_claimed": false,
+  "orders": 0,
+  "production_registered": false,
+  "local_identity_fixture": true,
+  "direct_local_dispatch": true,
+  "keycloak_tested": false,
+  "amqp_tested": false,
+  "couchdb_tested": false,
+  "browser_render_tested": false,
+  "elapsed_seconds": 11.654778541997075,
+  "peak_rss_bytes": 454377472,
+  "acceptance_code_revision": "678dcc327",
+  "original_receipt_sha256": "22cadc0f4eb02beae7a7e208298814dd915488eabd3fc6faf236e84208bf7804",
+  "repeat_r1_r2_job_rank_artifact_hashes_equal": true,
+  "validation": {
+    "normal_hooks_passed": 89,
+    "focused_passed": 12
+  },
+  "scope_limit": "Daily source-return ordinal ranks check generic input/Alpha/Job/UI-model consumption. Not reproduction of source screener total-return/retention decisions, browser render, managed auth/AMQP/CouchDB or predictive validity.",
+  "source_owner_followup": "cash UTC/+08 membership defect is source-owned and remains unmodified; exact one-row evidence and expected invariant in 443-fund-cash-clock-source-handoff-2026-12-03.json",
+  "leo_max_identity_retry_paused": true,
+  "provider_worktree_modified": false
+}

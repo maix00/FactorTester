@@ -1,5 +1,9 @@
 # ADR-143：查看因子序列作为平行测试类型
 
+实现更新：结果展示已迁移到 React；Job 结果组合位于
+`web/app/src/components/job-detail.tsx`，因子序列展示位于
+`web/app/src/components/factor-results.tsx`。IIFE 页面实现已退役，边界见 ADR-175。
+
 ## 状态
 
 已接受。
@@ -14,8 +18,8 @@
 
 `factor_evaluation` 是与 `ic_test`、`group_test` 平行的测试类型，用户名称为
 “查看因子序列”。它直接拥有测试台入口、独立 tab、公共设置 tab、版本化页面辅助
-文档、RunSpec、Job 与结果生成物。结果实现位于
-`test-modules/factor-evaluation/results/`。
+文档、RunSpec、Job 与结果生成物。Job 结果由 React `job-detail.tsx` 组合，因子序列
+图表由 `factor-results.tsx` 展示。
 
 产品组、产品分类、数据源、时间、频率、价格类型和因子设置全部复用其他测试配置页
 已有的注册、内容 adapter 与 CSS。因子详情入口预填冻结 `factor_ref`；调用方提供产品组

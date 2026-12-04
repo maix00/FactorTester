@@ -6,18 +6,20 @@ import pytest
 
 from server.manager.services.test_authoring import TestAuthoringService as AuthoringService
 from server.manager.services.test_authoring import TestAuthoringError as AuthoringError
-from tools.testers.settings import backtest_setting_registry
+from tools.testers.settings.applications import nautilus_configuration_registry
 from tools.testers.settings.json_schema import configuration_editor_contract
 
 
 def test_registry_projection_preserves_each_registered_execution_field():
     contract = configuration_editor_contract()
     fields = contract["schema"]["properties"]["analyses"]["properties"]["backtest"]["properties"]["execution"]["properties"]["settings"]["properties"]
-    app = backtest_setting_registry.get("group_test")
+    app = nautilus_configuration_registry.get("group_test")
     expected = {key for key, setting in app.settings.items()
                 if setting.execution_policy == "include" and not setting.adapter_managed}
     assert set(fields) == expected
-    assert fields["split_count"]["default"] == app.settings["split_count"].default
+    assert fields["factor_mode"]["default"] == "precomputed"
+    assert "generate_backtest_report" not in fields
+    assert "allow_bundle_adjusted_data" not in fields
     for row in contract["catalog"]:
         if row["analysis"] == "backtest":
             assert row["scope_policy"] == app.settings[row["key"]].scope_policy.value
@@ -42,11 +44,31 @@ def test_authenticated_authoring_dispatch_exposes_schema_without_workspace_reads
     value = AuthoringService().get(path, owner="alice", query={"locale": ["en"]}).payload
     assert value["success"] is True
     assert value["schema"]["properties"]["schema_version"]["const"] == 3
+    backtest = value["schema"]["properties"]["analyses"]["properties"]["backtest"]["properties"]
+    settings = backtest["execution"]["properties"]["settings"]["properties"]
+    venue = settings["venues"]["items"]["properties"]
+    assert backtest["venues"]["items"]["properties"] == venue
+    assert venue["base_currency"]["readOnly"] is True
+    native = venue["native_config"]["properties"]
+    assert [item["const"] for item in native["book_type"]["oneOf"]] == ["L1_MBP", "L2_MBP", "L3_MBO"]
+    assert native["fee_model"]["properties"]["commission"]["anyOf"][0]["type"] == "string"
+    assert any(item["visible_if"] == {"fill_model.type": ["volume_participation"]}
+               for item in value["venue_editor"]["fields"])
+    assert settings["strategy_venue_bindings"]["items"]["properties"]["venue_ids"]["uniqueItems"] is True
+    assert {"initial_capital_major", "base_currency"} <= set(settings)
+    assert {"initial_capital_major", "base_currency"}.isdisjoint(
+        row["key"] for row in value["catalog"] if row["analysis"] == "backtest"
+    )
+    assert {item["name"] for item in value["outputs"] if "backtest" in item["analyses"]} == {
+        "backtest_report", "backtest_orders", "backtest_fills", "backtest_order_events", "backtest_positions",
+        "backtest_market_bars", "backtest_resting_prices",
+        "backtest_account", "backtest_turnover", "backtest_factor_series", "backtest_portfolio_equity",
+    }
 
 
 def test_suggested_defaults_are_copies_of_the_registered_values():
     contract = configuration_editor_contract()
-    app = backtest_setting_registry.get("group_test")
+    app = nautilus_configuration_registry.get("group_test")
     for item in contract["catalog"]:
         if item["analysis"] == "backtest":
             assert item["value"] == app.settings[item["key"]].default
@@ -91,3 +113,30 @@ def test_ic_input_defaults_match_the_typed_group_authoring_contract():
     schema = contract["input_schemas"]["ic"]
     assert schema["properties"]["entry_delay_bars"]["minimum"] == 0
     assert schema["properties"]["horizon"]["required"] == ["sampling"]
+
+
+def test_editable_plan_round_trips_explicit_outputs_for_its_test_type():
+    from server.services.execution_plans import document, encode
+
+    configuration = {"schema_version": 3, "shared": {}, "analyses": {"backtest": {}}, "ui": {}}
+    plan = document(configuration)
+    assert plan["run_spec"]["output_requests"] == []
+    plan["run_spec"]["output_requests"] = ["backtest_orders", "backtest_factor_series"]
+    assert document(encode(plan))["run_spec"]["output_requests"] == [
+        "backtest_orders", "backtest_factor_series",
+    ]
+    plan["run_spec"]["output_requests"] = ["ic_series"]
+    with pytest.raises(ValueError, match="requires one of analyses"):
+        encode(plan)
+
+
+def test_saved_factor_series_group_expands_to_explicit_outputs():
+    from server.services.execution_plans import document, selection
+
+    payload = {"ui": {"_execution_plan": {
+        "analyses": ["ic"], "output_requests": ["ic_series", "factor_series"],
+    }}}
+    expected = ["ic_series", "factor_series_values", "factor_series_overview", "factor_series_summary"]
+    assert document(payload)["run_spec"]["output_requests"] == expected
+    assert selection(payload)["output_requests"] == expected
+    assert payload["ui"]["_execution_plan"]["output_requests"] == ["ic_series", "factor_series"]

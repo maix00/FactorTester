@@ -14,10 +14,63 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 DEPLOYMENT = ROOT / "deploy" / "docker" / "factortester-public"
+EXECUTION_NODE_DEPLOYMENT = ROOT / "deploy" / "docker" / "execution-node"
 
 
 def _compose() -> dict:
     return yaml.safe_load((DEPLOYMENT / "compose.yaml").read_text(encoding="utf-8"))
+
+
+def _execution_node_compose() -> dict:
+    return yaml.safe_load(
+        (EXECUTION_NODE_DEPLOYMENT / "compose.yaml").read_text(encoding="utf-8")
+    )
+
+
+def test_public_dynamic_pools_cannot_allocate_security_bound_static_addresses() -> None:
+    import ipaddress
+
+    document = yaml.safe_load((DEPLOYMENT / 'compose.couchdb.yaml').read_text())
+    couch = document['services']['couchdb']
+    assert couch['networks'] == ['private']  # DNS, no new fixed CouchDB address.
+    for name, network in _compose()['networks'].items():
+        config = network['ipam']['config'][0]
+        subnet = ipaddress.ip_network(config['subnet'])
+        dynamic = ipaddress.ip_network(config['ip_range'])
+        assert dynamic.subnet_of(subnet)
+        usable = set(subnet.hosts()) & set(dynamic)
+        assert len(usable) >= 3
+        for service in _compose()['services'].values():
+            if isinstance(service.get('networks'), dict) and name in service['networks']:
+                address = ipaddress.ip_address(service['networks'][name]['ipv4_address'])
+                assert address in subnet and address not in dynamic
+    assert document['networks']['private'] == {
+        'external': True, 'name': 'factortester-public_private'}
+    assert couch['container_name'] == 'factortester-couchdb'
+    assert not couch.get('ports')
+    assert couch['pull_policy'] == 'never'
+    assert all(volume['bind']['create_host_path'] is False for volume in couch['volumes'])
+
+
+def test_execution_node_worker_uses_single_recyclable_child_with_hard_limit() -> None:
+    worker = _execution_node_compose()["services"]["worker"]
+    operator_docs = (EXECUTION_NODE_DEPLOYMENT / "README.md").read_text(
+        encoding="utf-8"
+    )
+
+    assert worker["command"] == [
+        "python", "-m", "server.jobs.dispatch.node_cli", "worker",
+        "--pool=prefork", "--concurrency=1", "--prefetch-multiplier=1",
+        "--loglevel=INFO",
+    ]
+    assert worker["mem_limit"] == worker["memswap_limit"] == "${TR_WORKER_MEMORY:-2g}"
+    assert worker["environment"]["GTHT_JOB_WORKER_RECYCLE_PEAK_RSS_BYTES"] == (
+        "${TR_WORKER_RECYCLE_PEAK_RSS_BYTES:-1073741824}"
+    )
+    assert "default 1 GiB RSS threshold is not a hard limit" in operator_docs
+    assert "3.84 GB RSS" in operator_docs
+    assert "Linux 2 GiB cgroup acceptance still requires a full Job" in operator_docs
+    assert worker["environment"]["TR_MAX_INPUT_BARS"] == "${TR_MAX_INPUT_BARS:-1000000}"
 
 
 def _published_container_ports(service: dict) -> set[int]:
@@ -50,6 +103,19 @@ def test_public_compose_never_publishes_internal_service_or_postgres() -> None:
     assert 5432 not in _published_container_ports(services["postgresql-control"])
     assert "FACTORTESTER_FEDERATION_UDP_HOST_PORT:-51820" in source
     assert "FACTORTESTER_DB_WIREGUARD_UDP_HOST_PORT:-51821" in source
+
+
+def test_public_entrypoint_starts_only_the_fixed_main_business_service() -> None:
+    environment = _compose()["services"]["factortester-public"]["environment"]
+    entrypoint = (DEPLOYMENT / "factortester-entrypoint.sh").read_text(encoding="utf-8")
+
+    assert not any(name.startswith("FACTORTESTER_EXTRA_SERVICE_") for name in environment)
+    assert "--fixed-port 8000" in entrypoint
+    assert "--fixed-branch main" in entrypoint
+    assert entrypoint.count("/usr/local/bin/start-fixed-service") == 1
+    assert re.search(r"start-fixed-service[^;]*?--port 8000", entrypoint, re.DOTALL)
+    assert "--service-port" not in entrypoint
+    assert "--service-source" not in entrypoint
 
 
 def test_public_compose_enforces_immutable_main_runtime() -> None:
@@ -736,28 +802,3 @@ def test_immutable_public_service_cannot_follow_retired_host_source():
     assert '--fixed-source /opt/factortester/app' in entrypoint
     assert '$FACTORTESTER_FIXED_SOURCE' not in entrypoint
     assert 'FACTORTESTER_FIXED_SOURCE' not in _compose()['services']['factortester-public']['environment']
-
-
-def test_public_dynamic_pools_cannot_allocate_security_bound_static_addresses() -> None:
-    import ipaddress
-
-    document = yaml.safe_load((DEPLOYMENT / 'compose.couchdb.yaml').read_text())
-    couch = document['services']['couchdb']
-    assert couch['networks'] == ['private']  # DNS, no new fixed CouchDB address.
-    for name, network in _compose()['networks'].items():
-        config = network['ipam']['config'][0]
-        subnet = ipaddress.ip_network(config['subnet'])
-        dynamic = ipaddress.ip_network(config['ip_range'])
-        assert dynamic.subnet_of(subnet)
-        usable = set(subnet.hosts()) & set(dynamic)
-        assert len(usable) >= 3
-        for service in _compose()['services'].values():
-            if isinstance(service.get('networks'), dict) and name in service['networks']:
-                address = ipaddress.ip_address(service['networks'][name]['ipv4_address'])
-                assert address in subnet and address not in dynamic
-    assert document['networks']['private'] == {
-        'external': True, 'name': 'factortester-public_private'}
-    assert couch['container_name'] == 'factortester-couchdb'
-    assert not couch.get('ports')
-    assert couch['pull_policy'] == 'never'
-    assert all(volume['bind']['create_host_path'] is False for volume in couch['volumes'])

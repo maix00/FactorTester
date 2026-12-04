@@ -99,7 +99,7 @@ def register_local_cn_futures_artifacts() -> tuple[DerivedArtifactSpec, DerivedA
         source_paths=(root / "wind_mapping.parquet", root / "data_dayk.parquet"),
         build=_build_continuous,
         coverage=_continuous_coverage,
-        schema_version="1",
+        schema_version="2-front-adjustment-continuity",
         accept_unmanaged_existing=True,
         on_published=_invalidate_continuous,
     ))

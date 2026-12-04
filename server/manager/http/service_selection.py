@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 import re
 import sys
 from urllib.parse import parse_qs, parse_qsl, unquote, urlencode
@@ -396,6 +397,7 @@ class ServiceSelectionRoutesMixin:
         principal: str,
     ) -> bytes | None:
         """Replace any client-reserved value with origin-owned frozen state."""
+        self._local_transient_run_context = None
         try:
             value = json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, ValueError, json.JSONDecodeError):
@@ -427,7 +429,18 @@ class ServiceSelectionRoutesMixin:
                 exc.status,
             )
             return None
-        value[MANAGER_RUN_CONTEXT_KEY] = context
+        from server.services.factor_source_objects import source_free_context
+        source_free = source_free_context(context, owner=principal, storage_server_id=self.state.server_id)
+        transient = context.get("prepared", {}).get("transient_sources") or []
+        if transient:
+            local = deepcopy(source_free)
+            local["prepared"]["transient_sources"] = deepcopy(transient)
+            refs = {f"{principal}:{entry['factor_id']}" for entry in transient}
+            local["prepared"]["portable_factor_sources"] = [entry for entry in local["prepared"]["portable_factor_sources"]
+                if entry.get("canonical_family_ref") not in refs]
+            self._local_transient_run_context = local
+        value.pop("transient_factor_sources", None)
+        value[MANAGER_RUN_CONTEXT_KEY] = source_free
         encoded = json.dumps(
             value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
         ).encode("utf-8")
@@ -457,7 +470,7 @@ class ServiceSelectionRoutesMixin:
                 return self.state.test_authoring.prepare_run_context(
                     dict(value),
                     owner=principal,
-                    source_free=True,
+                    source_free=False,
                     storage_server_id=self.state.server_id,
                     source_collector=source_entries.extend,
                     authorized_factor_owners=authorized_owners,
@@ -496,6 +509,21 @@ class ServiceSelectionRoutesMixin:
         username = str(principal or "").strip()
         return [username, f"principal:{username}"] if username else []
 
+    def _run_body_for_route(self, body: bytes, route: ServiceRoute, principal: str) -> bytes:
+        """Keep only validated ephemeral bytes on the same-Manager loopback hop."""
+        local = getattr(self, "_local_transient_run_context", None)
+        if not local or route.remote or route.server_id != self.state.server_id:
+            return body
+        value = json.loads(body)
+        base = value.get(MANAGER_RUN_CONTEXT_KEY) or {}
+        if local.get("owner") != principal or base.get("run_spec_hash") != local.get("run_spec_hash"):
+            raise ValueError("local transient context no longer matches the request")
+        value[MANAGER_RUN_CONTEXT_KEY] = local
+        encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+        if len(encoded) > _MAX_PREPARED_RUN_BODY_BYTES:
+            raise ValueError("local prepared run context is too large")
+        return encoded
+
     def _capable_service_route(
         self,
         parsed,
@@ -522,8 +550,9 @@ class ServiceSelectionRoutesMixin:
                     path="/api/runs/capability-preview",
                     principal=principal,
                     method="POST",
-                    body=body,
+                    body=self._run_body_for_route(body, route, principal),
                     content_type=content_type,
+                    **({"delegated_user_token": self._bearer_token()} if not route.remote else {}),
                 )
             except (ConnectionError, OSError, RuntimeError, ValueError) as exc:
                 unavailable.append({

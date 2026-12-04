@@ -3,7 +3,7 @@ import pandas as pd
 
 from alpha.factor.timeline import Timeline, build_timeline, compact_observed
 from tools.data.types import DataFreq
-from tools.factors.expr.timeline import build_panel_timeline
+from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 
 
 def test_public_timeline_unions_sparse_sources_without_confusing_nan_with_absence():
@@ -18,7 +18,7 @@ def test_public_timeline_unions_sparse_sources_without_confusing_nan_with_absenc
     np.testing.assert_array_equal(public.observed, adapted.observed)
     np.testing.assert_array_equal(public.times_ns, adapted.times_ns)
     assert public.observed_mask is public.observed_mask
-    from tools.factors.expr.timeline import compact_observed as adapted_compact
+    from tools.factors.adapters.alpha.inputs.timeline import compact_observed as adapted_compact
     assert adapted_compact is compact_observed
 
 
@@ -44,7 +44,7 @@ def test_timeline_filters_frozen_frequency_and_product_set():
 
 def test_different_frozen_session_calendars_do_not_share_one_scope_node():
     from alpha.factor import ColumnRef, EvalContext, TradingSession, scope_session
-    from alpha.factor.plan import compile_plan
+    from alpha.factor.compiler import compile_plan
     index = pd.to_datetime([1, 2, 3, 4], unit="ns")
     frame = pd.DataFrame({"CLOSE": [1, 3, 9, 13]}, index=index)
     close = ColumnRef("CLOSE")

@@ -40,10 +40,8 @@ class FakeClient:
         *,
         analyses,
         retention_mode,
-        step_mode,
         sample_use=None,
         report_binding=None,
-        performance_profile=None,
         configuration_snapshot_id="",
         configuration_snapshot_revision=None,
         service_port=None,
@@ -56,14 +54,12 @@ class FakeClient:
         self.submission = {
             "analyses": analyses,
             "retention_mode": retention_mode,
-            "step_mode": step_mode,
             "sample_use": sample_use,
             "report_binding": report_binding,
             "service_port": service_port,
         }
         self.sample_use = sample_use
         self.report_binding = report_binding
-        self.performance_profile = performance_profile
         self.snapshot_selection = (
             configuration_snapshot_id,
             configuration_snapshot_revision,
@@ -152,6 +148,8 @@ class FakeClient:
         )
 
     def list_job_artifacts(self, job_id):
+        if job_id == "job-orders":
+            return [{"name": "order_audit", "state": "active"}]
         assert job_id == "job-curve"
         return [{
             "name": "equity_curve_report",
@@ -254,14 +252,6 @@ class FakeClient:
     def delete_terminal_job_history(self, *, workspace_id):
         self.cleared_history_workspace_id = workspace_id
         return {"deleted_jobs": 4, "workspace_id": workspace_id}
-
-    def continue_job(self, job_id, *, action="continue", until=""):
-        self.continue_args = {
-            "job_id": job_id,
-            "action": action,
-            "until": until,
-        }
-        return {"job_id": job_id, "status": "running"}
 
     def stream_job_id(self, job_id, *, after=0):
         self.stream_args = {"job_id": job_id, "after": after}
@@ -380,27 +370,18 @@ def test_multi_factor_configuration_and_run_use_one_contract(tmp_path, monkeypat
     assert load_state().configuration_revision == 2
 
 
-def test_run_submit_can_enable_cumulative_flow_profile(tmp_path, monkeypatch) -> None:
-    fake = FakeClient()
-    monkeypatch.setenv("FACTORTESTER_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr(
-        "tools.cli.commands.research.client_from_config", lambda: fake,
-    )
-    state = load_state()
-    state.workspace_id = "workspace-1"
-    state.configuration_revision = 2
-    save_state(state)
+def test_run_commands_do_not_expose_retired_backtest_debug_controls() -> None:
+    for action in ("preview", "submit"):
+        result = CliRunner().invoke(cli, ["run", action, "--help"])
 
-    result = CliRunner().invoke(cli, [
-        "run", "submit", "--analysis", "backtest",
-        "--flow-profile", "--flow-profile-min-ms", "25",
-    ])
+        assert result.exit_code == 0, result.output
+        for option in ("--step", "--flow-profile", "--margin-execution-profile"):
+            assert option not in result.output
 
-    assert result.exit_code == 0, result.output
-    assert fake.performance_profile == {
-        "kind": "cumulative_flow",
-        "min_total_ms": 25.0,
-    }
+    retry = CliRunner().invoke(cli, ["job", "retry", "--help"])
+    assert retry.exit_code == 0, retry.output
+    assert "--flow-profile" not in retry.output
+    assert "--margin-execution-profile" not in retry.output
 
 
 def test_workspace_ic_horizons_writes_physical_horizons_and_entry_delay(tmp_path, monkeypatch) -> None:
@@ -513,24 +494,11 @@ def test_job_ic_summary_renders_forward_half_life(tmp_path, monkeypatch) -> None
     assert row["forward_ic_half_life"]["duration"] == "MIN4"
 
 
-def test_job_continue_until_uses_continue_action(tmp_path, monkeypatch) -> None:
-    fake = FakeClient()
-    monkeypatch.setenv("FACTORTESTER_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr("tools.cli.commands.research.client_from_config", lambda: fake)
+def test_retired_job_continue_subcommand_is_not_registered() -> None:
+    result = CliRunner().invoke(cli, ["job", "continue", "job-step"])
 
-    result = CliRunner().invoke(cli, [
-        "job", "continue", "job-step", "--until", "2026-01-05T15:00:00",
-    ])
-
-    assert result.exit_code == 0, result.output
-    assert fake.continue_args == {
-        "job_id": "job-step",
-        "action": "continue",
-        "until": "2026-01-05T15:00:00",
-    }
-    assert result.output.strip() == (
-        "job_id=job-step status=running action=continue until=2026-01-05T15:00:00"
-    )
+    assert result.exit_code != 0
+    assert "No such command" in result.output
 
 
 def test_job_watch_renders_step_as_human_readable_tables(tmp_path, monkeypatch) -> None:

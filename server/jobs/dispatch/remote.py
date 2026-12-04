@@ -63,13 +63,6 @@ class RemoteJobRepository:
         return record_from_wire(self._rpc("terminal", job_id, target=JobStatus(target).value, **kwargs)["record"])
 
     def set_execution_plan(self, job_id, **kwargs):
-        catalogs = self.descriptor.get("catalog_inputs")
-        if catalogs:
-            record = self.load(job_id)
-            required = {item["product_ref"] for item in record.job_spec["run_spec"]["data_requirements"]}
-            if not required.issubset(catalogs):
-                raise ValueError("node-local catalog installation lacks requested products")
-            kwargs["plan"]["catalog_inputs"] = {key: catalogs[key] for key in sorted(required)}
         return record_from_wire(self._rpc("plan", job_id, **kwargs)["record"])
 
     def set_report_ref(self, job_id, report_ref):
@@ -84,25 +77,31 @@ class RemoteJobRepository:
         self._upload(metadata["job_id"], path, metadata["name"])
 
     def _upload(self, job_id, path, name):
-        size = path.stat().st_size
-        if size > 64*1024**2:
-            raise ValueError("result file exceeds remote transfer budget")
-        digest = hashlib.sha256()
         with path.open("rb") as handle:
-            while block := handle.read(1024*1024):
-                digest.update(block)
-        with path.open("rb") as handle:
+            size = os.fstat(handle.fileno()).st_size
+            if size > 64 * 1024**2:
+                raise ValueError("result file exceeds remote transfer budget")
+            digest = hashlib.file_digest(handle, "sha256").hexdigest()
+            handle.seek(0)
             offset = 0
             while True:
-                block = handle.read(256*1024)
+                length = min(256 * 1024, size - offset)
+                block = handle.read(length)
+                if len(block) != length:
+                    raise ValueError("result file changed during transfer")
                 result = self.client.post_json("/api/federation/execution/result-file", {
                     "job_id": job_id, "attempt": self.attempts[job_id], "name": name,
-                    "size": size, "offset": offset, "sha256": digest.hexdigest(),
-                    "data": base64.b64encode(block).decode("ascii")})
-                offset = result["offset"]
-                if offset >= size:
-                    break
-                handle.seek(offset)
+                    "size": size, "offset": offset, "sha256": digest,
+                    "data": base64.b64encode(block).decode("ascii"),
+                })
+                confirmed = result.get("offset")
+                if type(confirmed) is not int or not offset + length <= confirmed <= size:
+                    raise ValueError("Manager returned an invalid result upload offset")
+                if confirmed == size:
+                    return
+                if confirmed != offset + length:
+                    handle.seek(confirmed)
+                offset = confirmed
 
     def publish_report(self, *, job_id, reports_dir, **_):
         files = []
@@ -117,6 +116,15 @@ class RemoteJobRepository:
     def list_artifacts(self, *, job_id, owner):
         return self.input_manifests.get(job_id, [])
 
+    def read_adjustment_inputs(self, record, *, column_ref, contract_uids,
+                               start_date, end_date, max_rows):
+        """Request one frozen roll-input panel through the owning Manager."""
+        return self._rpc(
+            "adjustment_inputs", record.job_id,
+            column_ref=column_ref, contract_uids=contract_uids,
+            start_date=start_date, end_date=end_date, max_rows=max_rows,
+        )["value"]
+
     def source_context(self, record):
         from contextlib import contextmanager
         @contextmanager
@@ -129,6 +137,7 @@ class RemoteJobRepository:
                 raise ValueError("retained Job inputs exceed node transfer budget")
             folder = artifact_root() / record.job_id / f"inputs-{record.attempt}"
             folder.mkdir(parents=True, exist_ok=True)
+            snapshot_ref = None
             try:
                 local = []
                 for item in metadata:
@@ -148,6 +157,8 @@ class RemoteJobRepository:
                         path.unlink(); raise ValueError("retained input hash mismatch")
                     local.append({**item, "relative_path": path.relative_to(artifact_root()).as_posix()})
                 self.input_manifests[record.job_id] = local
+                from server.jobs.snapshot_inputs import hydrate
+                snapshot_ref = hydrate(record, local) if record.kind == "screening" else None
                 policy = record.job_spec.get("run_spec", {}).get("factor_source_policy", {})
                 entries = load_retained_factor_sources(self, job_id=record.job_id, owner=record.owner,
                                                        manifest=policy.get("files", []))
@@ -156,6 +167,10 @@ class RemoteJobRepository:
                 with transient_factor_source_scope(owner=record.owner, overrides=overrides, portable_overrides=portable):
                     yield
             finally:
+                if snapshot_ref is not None:
+                    spec = record.job_spec["run_spec"]
+                    spec.pop("screening_input", None)
+                    spec["screening_input_ref"] = snapshot_ref
                 # Retained bytes remain authoritative on Manager; node copies
                 # are per-attempt staging, not another synchronized library.
                 import shutil
@@ -172,6 +187,11 @@ class RemoteJobRepository:
         target = current["target"]
         if target != binding.get("target"):
             raise ValueError("worker deployment differs from frozen target")
+        from server.jobs.snapshot_inputs import MODE
+        if binding.get("input_mode") == MODE:
+            if record.kind != "screening" or "screening" not in target["test_types"]:
+                raise ValueError("unsupported retained snapshot worker")
+            return
         from traderesearch_data.execution import bind_bar_input, deployment_from_dict, offer_from_dict, requirement_from_dict
         offers = tuple(offer_from_dict(x) for x in current["offers"])
         from sources.registry import installed_bundles

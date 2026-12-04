@@ -1,0 +1,263 @@
+{
+  "status": "passed_with_source_clock_limitation",
+  "source_clock_limitations": [
+    {
+      "member": "cash",
+      "column": "cash_per_share",
+      "utc_rows": 1492,
+      "offset_rows": 1493,
+      "utc_sha256": "696ae493c8cda36686d3e993a11960759f04f2a4d674be909b0fa8f13f95491a",
+      "offset_sha256": "f66f1ede09c9f15f5d7bc47aa442837ca0a5db2d099b95bd740226be34b29310",
+      "reason": "source adapter applies decision.date without source-timezone normalization for non-fee members"
+    }
+  ],
+  "handoff_sha256": "92f9e432fd4778e318c977c4776ce43003e8fe729f386b5971aa5acab626fbfa",
+  "source_code_revision": "1004ca830fa255b03453d153c54ecb5a3dd17a61",
+  "source_code_sha256": {
+    "src/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/scrape/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/scrape/fund_data/__init__.py": "7727b537ad6c06fa6ee4e24a10953d84b882aec28323add1ac487c177b9ecaca",
+    "src/scrape/fund_data/bundle/adapter.py": "13ceec2afdb21d3a41dea905c0e520ec6b424a1e87e58f2c47f896e5680e5df2",
+    "src/scrape/fund_data/bundle/__init__.py": "b0e66a4202e15c5fe1681c075f96110b694ad8f7227fe82cd02099af1684be95",
+    "src/scrape/fund_data/bundle/columns.py": "b96858619aa7987705385741eae672b97abc3434fe25b057601096c5e8e497e3"
+  },
+  "snapshot_id": "72956c49d9a20e66e1ad",
+  "content_revision": "3c8e08288298017a103aa323a7299c75937979efea2a4c904fe4e918767dde44",
+  "source_receipt_sha256": "cf2e416e23f24fa417cfb1eb2a3cd2e8b5e404149c3378c93f216d9e8c028270",
+  "as_of": "2026-12-02T17:17:29.267667+00:00",
+  "event_count": 5,
+  "event_sha256": "8c2df6be4cb4e57e0489176fd953aa76c72b2015d88f536c7178943b3e9da62b",
+  "event_refs": [
+    "b80633768537a96450f2e4cffb387a1b4cab5e6f1dfc9655f100760307b0f606",
+    "d9e29228fa28334d78670659b65a4d5795bf73b2a5e1b60b8ed8c6c4455fa8cb",
+    "3e836305b19d050f38e7b5943591bf47de06941967f43f16021cb499ef7b7502",
+    "ef12bef5bc50d6d82f82cd4b289c907ae80423ea77a05c0aa9252b8356ae78db",
+    "ba2f70886e2b394b12fba20a91d3986cde7a598737cbd52b6433b22647ff677c"
+  ],
+  "event_pit_rows": 0,
+  "event_capture_boundary_excluded": true,
+  "provider_worktree_read_only": true,
+  "pinned_reader_export_bytes": 8217,
+  "qualitative_events_preserved_in_catalog": true,
+  "events_not_numeric": true,
+  "editor_numeric_columns": 9,
+  "columns": [
+    {
+      "member": "nav",
+      "column": "unit_nav",
+      "rows": 40473,
+      "selected_rows_sha256": "9c7293877e39c5b0b8e597ca56a1719cab7c8b09bf6dbdfe489339a9ec5e5619",
+      "unit": "CNY_per_share"
+    },
+    {
+      "member": "nav",
+      "column": "accumulated_nav",
+      "rows": 40473,
+      "selected_rows_sha256": "9c7293877e39c5b0b8e597ca56a1719cab7c8b09bf6dbdfe489339a9ec5e5619",
+      "unit": "CNY_per_share_provider_accumulated"
+    },
+    {
+      "member": "nav",
+      "column": "provider_daily_return_pct",
+      "rows": 40473,
+      "selected_rows_sha256": "9c7293877e39c5b0b8e597ca56a1719cab7c8b09bf6dbdfe489339a9ec5e5619",
+      "unit": "percent_points_per_provider_day"
+    },
+    {
+      "member": "cash",
+      "column": "cash_per_share",
+      "rows": 1492,
+      "selected_rows_sha256": "696ae493c8cda36686d3e993a11960759f04f2a4d674be909b0fa8f13f95491a",
+      "unit": "CNY_per_share"
+    },
+    {
+      "member": "income",
+      "column": "realized_income",
+      "rows": 3867,
+      "selected_rows_sha256": "53ac8706c79f45e82451c22fbbc665731920225dbad010fb4f7d97c8e3f1a482",
+      "unit": "CNY_per_10000_shares"
+    },
+    {
+      "member": "benchmark",
+      "column": "index_level",
+      "rows": 126,
+      "selected_rows_sha256": "5314251ba908a26bff36e72a9e935ea7e851ac0b1156bb1ec0ce2b06ddc6b742",
+      "unit": "index_points_CSI_H00300_gross_total_return"
+    },
+    {
+      "member": "fee_quote",
+      "column": "management_fee_annual_fraction",
+      "rows": 341,
+      "selected_rows_sha256": "39ce9cb9095a5ff8869938def527fd6d4b4e9502ba0c519b688b8f0d5720fd77",
+      "unit": "annual_fraction"
+    },
+    {
+      "member": "fee_quote",
+      "column": "custody_fee_annual_fraction",
+      "rows": 341,
+      "selected_rows_sha256": "39ce9cb9095a5ff8869938def527fd6d4b4e9502ba0c519b688b8f0d5720fd77",
+      "unit": "annual_fraction"
+    },
+    {
+      "member": "fee_quote",
+      "column": "management_custody_annual_fraction",
+      "rows": 341,
+      "selected_rows_sha256": "39ce9cb9095a5ff8869938def527fd6d4b4e9502ba0c519b688b8f0d5720fd77",
+      "unit": "annual_fraction"
+    }
+  ],
+  "previous_snapshot": "fc271429741eebc83ff4",
+  "same_clock_numeric_rows_equal": true,
+  "numeric_files_unchanged": true,
+  "source_files_unchanged": true,
+  "pilot_snapshot": "fc271429741eebc83ff4",
+  "pilot_as_of": "2026-12-03T01:13:55.673965+08:00",
+  "conditional_members": 27,
+  "risk_blocks": [
+    9,
+    9,
+    9
+  ],
+  "within_block_warnings": 6,
+  "predictive_effectiveness_claimed": false,
+  "contract_excess_computable": false,
+  "jobs": [
+    {
+      "risk_block": "1",
+      "scope": [
+        "cn_public_fund_share:000311",
+        "cn_public_fund_share:004881",
+        "cn_public_fund_share:005530",
+        "cn_public_fund_share:007143",
+        "cn_public_fund_share:008238",
+        "cn_public_fund_share:008592",
+        "cn_public_fund_share:012206",
+        "cn_public_fund_share:024855",
+        "cn_public_fund_share:026608"
+      ],
+      "job_id": "fund-v13-conditional-block-1",
+      "job_spec_hash": "dc890b78c4a8905f0b7cd2acc20e77042afa0513f578b818cb86bbecc2eac5cf",
+      "rank_sha256": "54a54fe239f11eb8a7ec1d5741fdff4d8d2a99627e793466f7b3218108a93a6d",
+      "artifacts": [
+        {
+          "name": "factor_series_data",
+          "sha256": "fcbdd67b966636bd7e538dcc102ff6e5554049bd6da7db6dc8971ebd3d41544e",
+          "bytes": 4468
+        },
+        {
+          "name": "factor_series_receipt",
+          "sha256": "fe184ad3f052389d76cac877373c659b5838bd194a10fa865f6b1652262479c2",
+          "bytes": 87
+        }
+      ]
+    },
+    {
+      "risk_block": "3",
+      "scope": [
+        "cn_public_fund_share:001015",
+        "cn_public_fund_share:004513",
+        "cn_public_fund_share:007044",
+        "cn_public_fund_share:011545",
+        "cn_public_fund_share:016204",
+        "cn_public_fund_share:022866",
+        "cn_public_fund_share:022962",
+        "cn_public_fund_share:023290",
+        "cn_public_fund_share:320014"
+      ],
+      "job_id": "fund-v13-conditional-block-3",
+      "job_spec_hash": "0cefd0b3488cc0df858023c9e578f3cb2d98ca96edec371773a3c722d627dd0a",
+      "rank_sha256": "323671a368672852bf167a0eb6c4f1a17919f3c8c84e22df9c328cced031e380",
+      "artifacts": [
+        {
+          "name": "factor_series_data",
+          "sha256": "6a26a18e39663e92e52758b596a038dcdc64355c48436974ba62be8b8c2eb580",
+          "bytes": 4452
+        },
+        {
+          "name": "factor_series_receipt",
+          "sha256": "fe184ad3f052389d76cac877373c659b5838bd194a10fa865f6b1652262479c2",
+          "bytes": 87
+        }
+      ]
+    },
+    {
+      "risk_block": "2",
+      "scope": [
+        "cn_public_fund_share:005137",
+        "cn_public_fund_share:005248",
+        "cn_public_fund_share:005870",
+        "cn_public_fund_share:018257",
+        "cn_public_fund_share:020220",
+        "cn_public_fund_share:022309",
+        "cn_public_fund_share:023607",
+        "cn_public_fund_share:100038",
+        "cn_public_fund_share:310318"
+      ],
+      "job_id": "fund-v13-conditional-block-2",
+      "job_spec_hash": "a0abd3d3893882eed00ac3503f2bb7aabdaf779098e75c8094052c7b756b380f",
+      "rank_sha256": "0ec2b5828248d3f7f525cfe142099dbb4db6f1d6dd229fbe1436702b74b0aadd",
+      "artifacts": [
+        {
+          "name": "factor_series_data",
+          "sha256": "401b0d6052878aa830fc25f09a39f787779a5d6446c9f5bcceede85c5dca41ca",
+          "bytes": 4456
+        },
+        {
+          "name": "factor_series_receipt",
+          "sha256": "fe184ad3f052389d76cac877373c659b5838bd194a10fa865f6b1652262479c2",
+          "bytes": 87
+        }
+      ]
+    }
+  ],
+  "frontend_model": {
+    "status": "passed",
+    "model": "existing-factor-result",
+    "blocks": 3,
+    "series": 27,
+    "civil_dates": true,
+    "non_bar": true,
+    "rendered_browser": false
+  },
+  "browser_render_tested": false,
+  "direct_local_fixture": true,
+  "keycloak_tested": false,
+  "amqp_tested": false,
+  "couchdb_tested": false,
+  "orders": 0,
+  "production_registered": false,
+  "elapsed_seconds": 14.746040250174701,
+  "peak_rss_bytes": 642678784,
+  "acceptance_code_revision": "a9a634891",
+  "original_receipt_sha256": "de4e9dffc6c7b95d79c8b1a22e5c9a711900ff99a488cb42f2af57c3b6ecb9ad",
+  "previous_local_receipt_sha256": "70db719fe3e5a61efd442d487d387fbdc642798fe7ebb70866579abad5d7d354",
+  "repeat_job_artifacts_identical": true,
+  "validation": {
+    "normal_hook_passed": 86,
+    "focused_passed": 11,
+    "existing_frontend_tests_passed": 6
+  },
+  "boundaries": {
+    "actual_event_catalog_read": true,
+    "actual_numeric_offers_read": true,
+    "actual_three_local_planned_dispatched_jobs": true,
+    "existing_frontend_model_consumed_real_retained_artifacts": true,
+    "http_manager_authentication_tested": false,
+    "dedicated_web_event_detail_view_implemented": false,
+    "source_adapter_edited": false,
+    "leomax_identity_work_changed": false
+  },
+  "prototype_attempts": {
+    "r1": "Source working tree differs from declared pin; stopped before configure. Replaced live import with six-module git-pinned local export.",
+    "r2_r3": "Same-clock v12/v13 equality passed, but source handoff UTC count differs from +08 count for cash. Retained failures; final scope explicitly records same-instant source offset defect.",
+    "r4_r5": "Successful scoped consumption with explicit source clock limitation, deterministic Job/artifact hashes."
+  },
+  "source_clock_followup": {
+    "repository": "fund_scraper",
+    "source_commit": "1004ca830fa255b03453d153c54ecb5a3dd17a61",
+    "module": "src/scrape/fund_data/bundle/adapter.py",
+    "finding": "Non-fee observed_after_capture filtering uses decision.date() directly; UTC/+08 representations of one instant select different civil-day rows.",
+    "recommended": "Source owner defines civil-date cutoff semantics and normalizes decision to that declared timezone; add same-instant/DST/strict-capture tests, issue a new immutable reader/snapshot revision without changing v12/v13 files.",
+    "effect": "One cash row differs. Nine columns otherwise consumable under explicit frozen UTC cutoff; three fee Jobs use original frozen v12 pilot as_of and do not depend on this cash column."
+  }
+}

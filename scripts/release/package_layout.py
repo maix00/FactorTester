@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from pathlib import Path
-import tomllib
 
+import tomllib
 
 _IGNORED_PARTS = {
     "__pycache__",
@@ -32,10 +32,12 @@ def validate_client_package_layout(repo: Path) -> None:
             f"missing_paths={missing_paths}, extra_paths={extra_paths}"
         )
 
+    repository = repo.resolve()
     invalid = sorted(
         name
         for name, relative in package_dirs.items()
         if not (root / relative / "__init__.py").is_file()
+        or not (root / relative).resolve().is_relative_to(repository)
     )
     if invalid:
         raise ValueError(
@@ -50,6 +52,16 @@ def validate_client_package_layout(repo: Path) -> None:
         for path in root.rglob("__init__.py")
         if not _ignored(path.relative_to(root))
     }
+    for name, relative in package_dirs.items():
+        package_root = (root / relative).resolve()
+        if package_root.is_relative_to(root.resolve()):
+            continue
+        for path in package_root.rglob("__init__.py"):
+            nested = path.parent.relative_to(package_root)
+            if _ignored(nested):
+                continue
+            suffix = ".".join(nested.parts)
+            discovered.add(name + (f".{suffix}" if suffix else ""))
     undeclared = sorted(discovered - packages)
     stale = sorted(packages - discovered)
     if undeclared or stale:

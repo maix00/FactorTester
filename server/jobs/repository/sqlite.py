@@ -31,6 +31,7 @@ from ..states import (
 from .artifacts import JobArtifactImplementation
 from .custom_analyses import JobCustomAnalysisImplementation
 from .detail import JobDetailQueryImplementation
+from .history import JobHistoryImplementation
 from .queries import JobQueryImplementation
 from .schema import ensure_job_schema, index_job_subjects
 from .terminal import evaluate_terminal_assurance
@@ -51,6 +52,7 @@ class JobRepository(
     JobQueryImplementation,
     JobDetailQueryImplementation,
     JobArtifactImplementation,
+    JobHistoryImplementation,
     JobCustomAnalysisImplementation,
 ):
     """Own the durable queue and terminal metadata, never live progress."""
@@ -129,21 +131,6 @@ class JobRepository(
                 raise PermissionError("Job creation requires a verified Keycloak owner")
         job_spec_raw = orjson.dumps(record.job_spec, option=orjson.OPT_SORT_KEYS)
         with self._connection() as conn:
-            if record.step_mode:
-                existing = conn.execute(
-                    """
-                    SELECT job_id FROM research_jobs
-                    WHERE owner=? AND step_mode=1
-                      AND status IN ('submitted', 'planning', 'awaiting_confirmation',
-                                     'queued', 'running', 'paused')
-                    LIMIT 1
-                    """,
-                    (record.owner,),
-                ).fetchone()
-                if existing is not None:
-                    raise ValueError(
-                        f"step job already active: {existing['job_id']}"
-                    )
             try:
                 conn.execute(
                     """
@@ -201,8 +188,6 @@ class JobRepository(
                     if queued_row is not None:
                         self._enqueue_dispatch(conn, queued_row)
             except sqlite3.IntegrityError as exc:
-                if record.step_mode and "research_jobs.owner" in str(exc):
-                    raise ValueError("step job already active") from exc
                 raise
         return self.require(record.job_id, owner=record.owner)
 
@@ -235,15 +220,22 @@ class JobRepository(
     @staticmethod
     def _enqueue_dispatch(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
         """Write the dispatch row in the same transaction as the Job state."""
-        from server.jobs.dispatch.contract import DispatchMessage
+        from server.jobs.dispatch.contract import (
+            DispatchMessage, RESEARCH_PROCESS_RUNNER_PATHS, SUPPLEMENTAL_RUNNER_PATH,
+        )
         from server.jobs.dispatch.outbox import enqueue
 
         kind = str(row["kind"] or "")
-        if kind == "dispatch_probe":
+        if row["job_role"] == "supplemental":
+            if row["runner_path"] != SUPPLEMENTAL_RUNNER_PATH:
+                return
+        elif kind == "dispatch_probe":
             if branding.env("ALLOW_DISPATCH_PROBE") != "1":
                 return
         elif kind != "backtest":
-            return
+            expected_runner = RESEARCH_PROCESS_RUNNER_PATHS.get(kind)
+            if expected_runner is None or row["runner_path"] != expected_runner or row["job_role"] != "primary":
+                return
         run_spec_hash = str(row["run_spec_hash"] or "")
         deployment_id = str(row["deployment_id"] or "")
         if not run_spec_hash or not deployment_id:

@@ -33,7 +33,7 @@ createRoot(document.getElementById('root')!).render(<AuthGate><MobileShell /></A
     subprocess.run([str(APP / 'node_modules/.bin/esbuild'), str(source), '--bundle', '--format=iife',
                     '--target=es2020', f'--outfile={bundle}'], cwd=APP, check=True, capture_output=True, text=True)
     (tmp_path / 'index.html').write_text('<html class="tr-mobile-runtime"><link rel="stylesheet" href="/harness.css"><div id="root"></div></html>', encoding='utf-8')
-    images = tmp_path / 'research-static/vendor/web-app'
+    images = tmp_path / 'app-static/vendor/web-app'
     images.mkdir(parents=True)
     shutil.copyfile(ROOT / 'static/vendor/web-app/network-topology.zh.svg', images / 'network-topology.zh.svg')
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=str(tmp_path)))

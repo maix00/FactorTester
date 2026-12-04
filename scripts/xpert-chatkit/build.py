@@ -3,7 +3,6 @@ import argparse
 from pathlib import Path
 import shutil
 import subprocess
-import json
 import hashlib
 import os
 
@@ -47,11 +46,6 @@ def main():
     (target / theme_name).write_bytes(theme)
     index = target / 'index.html'
     index.write_text(index.read_text().replace('<head>', f'<head>\n<script src="./{bootstrap_name}"></script>\n<link rel="stylesheet" href="./{theme_name}">'))
-    manifest_path = ROOT / 'server/manager/web/module-manifest.json'
-    manifest = json.loads(manifest_path.read_text())
-    manifest['vendor_assets'] = ['vendor/xpert-chatkit/' + str(p.relative_to(target))
-        for p in sorted(target.rglob('*')) if p.is_file()] + ['vendor/xpert-chatkit/UPSTREAM']
-    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + '\n')
     (target / 'UPSTREAM').write_text(f'https://github.com/xpert-ai/chatkit-js\n{REVISION}\n')
 
 if __name__ == '__main__':

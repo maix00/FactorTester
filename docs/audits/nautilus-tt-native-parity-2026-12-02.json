@@ -1,0 +1,517 @@
+{
+  "acceptance_scope": "requested LocalCNFutures T/TL causal MIN1 window; real listed contracts; diagnostic account/fees/factor; native Rust strategy and Nautilus matching",
+  "batch_minutes": 2048,
+  "cache_state": "OS page cache uncontrolled",
+  "case_offset": 60,
+  "cases_executed": 1,
+  "continuous_products": [
+    {
+      "bars": 147390,
+      "series_ref": "Product/Futures/ContinuousSeries/_products/T.CFE::primary_causal_back_adjusted"
+    },
+    {
+      "bars": 147390,
+      "series_ref": "Product/Futures/ContinuousSeries/_products/TL.CFE::primary_causal_back_adjusted"
+    }
+  ],
+  "data_io_process_peak_rss_bytes": 129122304,
+  "execution_ids_are_physical": true,
+  "factor_mode_selection": "both",
+  "factor_modes": {
+    "incremental": {
+      "bars": 1151700,
+      "elapsed_seconds": 92.624,
+      "factor_precompute_passes": 0,
+      "fills": 148170,
+      "orders": 148278,
+      "precomputed_factor_bytes_max": 0,
+      "precomputed_factor_rows_max": 0,
+      "runs": 1
+    },
+    "precomputed": {
+      "bars": 1151700,
+      "elapsed_seconds": 87.572,
+      "factor_precompute_passes": 1,
+      "fills": 148170,
+      "orders": 148278,
+      "precomputed_factor_bytes_max": 10317300,
+      "precomputed_factor_rows_max": 147390,
+      "runs": 1
+    }
+  },
+  "factor_trace_order_fill_parity": true,
+  "input_transport": "data-io",
+  "isolated_staging": true,
+  "physical_contracts": 22,
+  "process_peak_rss_after_staging_bytes": 192167936,
+  "process_peak_rss_bytes": 1950121984,
+  "query_memory_mib": 256,
+  "replay_case_latency_seconds": {
+    "incremental": {
+      "max_seconds": 92.624,
+      "p50_seconds": 92.624,
+      "p95_seconds": 92.624,
+      "samples": 1
+    },
+    "precomputed": {
+      "max_seconds": 87.572,
+      "p50_seconds": 87.572,
+      "p95_seconds": 87.572,
+      "samples": 1
+    }
+  },
+  "replay_seconds_total": 180.196,
+  "report_format": "full",
+  "routed_contract_uids": [
+    "CFFEX|F|TL|2403",
+    "CFFEX|F|TL|2406",
+    "CFFEX|F|TL|2409",
+    "CFFEX|F|TL|2412",
+    "CFFEX|F|TL|2503",
+    "CFFEX|F|TL|2506",
+    "CFFEX|F|TL|2509",
+    "CFFEX|F|TL|2512",
+    "CFFEX|F|TL|2603",
+    "CFFEX|F|TL|2606",
+    "CFFEX|F|TL|2609",
+    "CFFEX|F|T|2403",
+    "CFFEX|F|T|2406",
+    "CFFEX|F|T|2409",
+    "CFFEX|F|T|2412",
+    "CFFEX|F|T|2503",
+    "CFFEX|F|T|2506",
+    "CFFEX|F|T|2509",
+    "CFFEX|F|T|2512",
+    "CFFEX|F|T|2603",
+    "CFFEX|F|T|2606",
+    "CFFEX|F|T|2609"
+  ],
+  "runtime": {
+    "cpu_count": 10,
+    "machine": "arm64",
+    "native_extension_sha256": "d8e061a1e902b16019b875c6f67f8e9e31e51ed74aa3a2f47cbb41cf5b9a6c47",
+    "nautilus_trader": "2.0.0rc8",
+    "platform": "macOS-26.5-arm64-arm-64bit-Mach-O",
+    "py_alpha_lib": "0.3.1",
+    "python": "3.14.0",
+    "repository_dirty": false,
+    "repository_revision": "8892732cb3d1b152ffd09dc15b8cbc60c1133325"
+  },
+  "screen_reference_prices": {
+    "Local/Local@1/LocalCNFuturesMIN1/Product/Futures/ContinuousSeries/_products/T.CFE::primary_causal_back_adjusted": 118.58348106,
+    "Local/Local@1/LocalCNFuturesMIN1/Product/Futures/ContinuousSeries/_products/TL.CFE::primary_causal_back_adjusted": 102.494852039
+  },
+  "screening_policy_cases_with_orders": 0,
+  "source_coverage": [
+    {
+      "contract_uid": "CFFEX|F|T|2403",
+      "first_available_ns": 1704159060000000000,
+      "instrument_id": "T2403.CFFEX",
+      "last_available_ns": 1709868600000000000,
+      "selected_clock_sha256": "d7e0083f92a816c063622fb43f0c16ae825fea7a323c3d53364ce27edd352ec4",
+      "selected_count": 10830,
+      "source_sha256": "02d74fe55e817027c7a3bdb7e2fa49a934a2b40b5e6a42aa726e18af4e36e0d4",
+      "trading_end_ns": 1709868600000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|T|2406",
+      "first_available_ns": 1704159060000000000,
+      "instrument_id": "T2406.CFFEX",
+      "last_available_ns": 1718335800000000000,
+      "selected_clock_sha256": "a832402842344969147b7ab0281b0a9a6578bb95a04f1971a18bbaa86bb297fd",
+      "selected_count": 27150,
+      "source_sha256": "a02736e591d8b43c77fccc16d217f5375b37ee3b20208c266f708e9142e14de8",
+      "trading_end_ns": 1718335800000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|T|2409",
+      "first_available_ns": 1704159060000000000,
+      "instrument_id": "T2409.CFFEX",
+      "last_available_ns": 1726198200000000000,
+      "selected_clock_sha256": "b3b863daa00fc4c4e887eba47cb74c86a5c6b5a36817f573f771b64318f05254",
+      "selected_count": 43725,
+      "source_sha256": "5a26f17ee64dbc230aa98da73552e21faf0fca6d99faa2218de141c6e30db448",
+      "trading_end_ns": 1726198200000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|T|2412",
+      "first_available_ns": 1710120660000000000,
+      "instrument_id": "T2412.CFFEX",
+      "last_available_ns": 1734060600000000000,
+      "selected_clock_sha256": "8c6c374fdbdcc947f14ca04466ae5dd30effe660fc4f59600c2226b2b62f7d51",
+      "selected_count": 47550,
+      "source_sha256": "02de043c3bf7d7d71b92ff00aa670b21b3aeba2a94070e301f4b5cdc787cfa9e",
+      "trading_end_ns": 1734060600000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|T|2503",
+      "first_available_ns": 1718587860000000000,
+      "instrument_id": "T2503.CFFEX",
+      "last_available_ns": 1741923000000000000,
+      "selected_clock_sha256": "801febe5339d1fcb1b732446e2fa10ad5fa8117bbb716ab8443e0e622a132611",
+      "selected_count": 46020,
+      "source_sha256": "6b55f8fa2fad39f2a79e11cf1750ac5f77e1a954fc1d539ae0c21af93d511931",
+      "trading_end_ns": 1741923000000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|T|2506",
+      "first_available_ns": 1726623060000000000,
+      "instrument_id": "T2506.CFFEX",
+      "last_available_ns": 1749785400000000000,
+      "selected_clock_sha256": "20c4532f48f08d47bbab08648a23a2614d17c37d2efb042800bdbb146ddbe439",
+      "selected_count": 44745,
+      "source_sha256": "d68648b35bb311a8809ed09b6c35752c33e85808d8648f8ea2578e53ba8bfafa",
+      "trading_end_ns": 1749785400000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|T|2509",
+      "first_available_ns": 1734312660000000000,
+      "instrument_id": "T2509.CFFEX",
+      "last_available_ns": 1757647800000000000,
+      "selected_clock_sha256": "bb546eacc6a6c399c95c69cb8a79dea687b37caba033f707c21658d0c7e98407",
+      "selected_count": 46530,
+      "source_sha256": "cefbe68635e60fc57a0b63ab618c2e095f114b825ed97bec238049b1756b3c52",
+      "trading_end_ns": 1757647800000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|T|2512",
+      "first_available_ns": 1742175060000000000,
+      "instrument_id": "T2512.CFFEX",
+      "last_available_ns": 1765510200000000000,
+      "selected_clock_sha256": "aad063aee27bd01db83308651ba64bc3919db29d419ad740290efb5b74919918",
+      "selected_count": 46785,
+      "source_sha256": "6e0c80adf51a8301f07f31ad2e1273086831dc8459251796efcc5f0f7676c75f",
+      "trading_end_ns": 1765510200000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|T|2603",
+      "first_available_ns": 1750037460000000000,
+      "instrument_id": "T2603.CFFEX",
+      "last_available_ns": 1773372600000000000,
+      "selected_clock_sha256": "750007a70ec6106564da59d98868ccccfe9dee6473e4ef3947a70b2e5a5524ad",
+      "selected_count": 46020,
+      "source_sha256": "dacb4bd2a0fcc523ddb9ddb3896d651134d8232d7c93c6759699bf3649107c79",
+      "trading_end_ns": 1773372600000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|T|2606",
+      "first_available_ns": 1757899860000000000,
+      "instrument_id": "T2606.CFFEX",
+      "last_available_ns": 1779866100000000000,
+      "selected_clock_sha256": "9cfdb5f8e9e8fac807ca05ad0f9e30f043a13851b24ec8bcea2e8d5e66bba3d5",
+      "selected_count": 42075,
+      "source_sha256": "6224368cb11c5614d5d302263f8d9871224f54b1d2429fd6c67ba7f16b235061"
+    },
+    {
+      "contract_uid": "CFFEX|F|T|2609",
+      "first_available_ns": 1765762260000000000,
+      "instrument_id": "T2609.CFFEX",
+      "last_available_ns": 1779866100000000000,
+      "selected_clock_sha256": "bdc64a7566fdc54925ce12fdccb93deaa347d4eef62bc176c1528a5f41a8668c",
+      "selected_count": 27030,
+      "source_sha256": "9596b2619ddc20811b379ab4564f316cd4c189ccd612518d16dbdd86da8388e8"
+    },
+    {
+      "contract_uid": "CFFEX|F|TL|2403",
+      "first_available_ns": 1704159060000000000,
+      "instrument_id": "TL2403.CFFEX",
+      "last_available_ns": 1709868600000000000,
+      "selected_clock_sha256": "d7e0083f92a816c063622fb43f0c16ae825fea7a323c3d53364ce27edd352ec4",
+      "selected_count": 10830,
+      "source_sha256": "7a828929569a866720df05672afa7ae60f8a513ae24dc6f99be881b2c6588ad8",
+      "trading_end_ns": 1709868600000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|TL|2406",
+      "first_available_ns": 1704159060000000000,
+      "instrument_id": "TL2406.CFFEX",
+      "last_available_ns": 1718335800000000000,
+      "selected_clock_sha256": "a832402842344969147b7ab0281b0a9a6578bb95a04f1971a18bbaa86bb297fd",
+      "selected_count": 27150,
+      "source_sha256": "7826d6ca51c946a3f943a23e9e527a32d21f1a0e47f82c141dacac407b4696b7",
+      "trading_end_ns": 1718335800000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|TL|2409",
+      "first_available_ns": 1704159060000000000,
+      "instrument_id": "TL2409.CFFEX",
+      "last_available_ns": 1726198200000000000,
+      "selected_clock_sha256": "b3b863daa00fc4c4e887eba47cb74c86a5c6b5a36817f573f771b64318f05254",
+      "selected_count": 43725,
+      "source_sha256": "2556abf852313f2e0fd22bf9e2e603c397e40b39b92bb06e9afaaf483997567a",
+      "trading_end_ns": 1726198200000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|TL|2412",
+      "first_available_ns": 1710120660000000000,
+      "instrument_id": "TL2412.CFFEX",
+      "last_available_ns": 1734060600000000000,
+      "selected_clock_sha256": "8c6c374fdbdcc947f14ca04466ae5dd30effe660fc4f59600c2226b2b62f7d51",
+      "selected_count": 47550,
+      "source_sha256": "04ca872aea5d86617a5ff88da2a212a7aaf365b9335cb936cfae2095e8643317",
+      "trading_end_ns": 1734060600000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|TL|2503",
+      "first_available_ns": 1718587860000000000,
+      "instrument_id": "TL2503.CFFEX",
+      "last_available_ns": 1741923000000000000,
+      "selected_clock_sha256": "801febe5339d1fcb1b732446e2fa10ad5fa8117bbb716ab8443e0e622a132611",
+      "selected_count": 46020,
+      "source_sha256": "7d00743b6170888f084e2b4c54ab35e60acc0f5d03e2744acabab992fe378f1d",
+      "trading_end_ns": 1741923000000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|TL|2506",
+      "first_available_ns": 1726623060000000000,
+      "instrument_id": "TL2506.CFFEX",
+      "last_available_ns": 1749785400000000000,
+      "selected_clock_sha256": "20c4532f48f08d47bbab08648a23a2614d17c37d2efb042800bdbb146ddbe439",
+      "selected_count": 44745,
+      "source_sha256": "3394f32e3142975bcafa295e65d69df26a12601adefd23f00add3709edead819",
+      "trading_end_ns": 1749785400000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|TL|2509",
+      "first_available_ns": 1734312660000000000,
+      "instrument_id": "TL2509.CFFEX",
+      "last_available_ns": 1757647800000000000,
+      "selected_clock_sha256": "bb546eacc6a6c399c95c69cb8a79dea687b37caba033f707c21658d0c7e98407",
+      "selected_count": 46530,
+      "source_sha256": "de652ee6ea44e5368dde8be45a48164e84fc88734af0df66c51043d0355b0172",
+      "trading_end_ns": 1757647800000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|TL|2512",
+      "first_available_ns": 1742175060000000000,
+      "instrument_id": "TL2512.CFFEX",
+      "last_available_ns": 1765510200000000000,
+      "selected_clock_sha256": "aad063aee27bd01db83308651ba64bc3919db29d419ad740290efb5b74919918",
+      "selected_count": 46785,
+      "source_sha256": "8c5b7fd225ac15253221c885c0ed108ae21252dbc6601c84129e1c44c5d87e92",
+      "trading_end_ns": 1765510200000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|TL|2603",
+      "first_available_ns": 1750037460000000000,
+      "instrument_id": "TL2603.CFFEX",
+      "last_available_ns": 1773372600000000000,
+      "selected_clock_sha256": "750007a70ec6106564da59d98868ccccfe9dee6473e4ef3947a70b2e5a5524ad",
+      "selected_count": 46020,
+      "source_sha256": "38b968d9bdc2c28ba73bf2f251e486b50aade1166874b92d2546fd669e53f597",
+      "trading_end_ns": 1773372600000000000
+    },
+    {
+      "contract_uid": "CFFEX|F|TL|2606",
+      "first_available_ns": 1757899860000000000,
+      "instrument_id": "TL2606.CFFEX",
+      "last_available_ns": 1779866100000000000,
+      "selected_clock_sha256": "9cfdb5f8e9e8fac807ca05ad0f9e30f043a13851b24ec8bcea2e8d5e66bba3d5",
+      "selected_count": 42075,
+      "source_sha256": "c7011dceba99a05b10c9c42de1a6cca59056cc05c0f8298fbc8f4731b93c3a6b"
+    },
+    {
+      "contract_uid": "CFFEX|F|TL|2609",
+      "first_available_ns": 1765762260000000000,
+      "instrument_id": "TL2609.CFFEX",
+      "last_available_ns": 1779866100000000000,
+      "selected_clock_sha256": "bdc64a7566fdc54925ce12fdccb93deaa347d4eef62bc176c1528a5f41a8668c",
+      "selected_count": 27030,
+      "source_sha256": "964d91c9729cc6000f57612325852df3de7c2558e1e186b30de47a41149f63bd"
+    },
+    {
+      "first_available_ns": 1704159060000000001,
+      "instrument_id": "SIGDD225C1500E4685BCE.CFFEX",
+      "last_available_ns": 1779866100000000001,
+      "selected_clock_sha256": "f43f9cfa661dea8f36516a26699a1a47f464f17f78acee0e09723d08d353e26f",
+      "selected_count": 147390,
+      "series_ref": "Product/Futures/ContinuousSeries/_products/T.CFE::primary_causal_back_adjusted",
+      "signal_product_ref": "Local/Local@1/LocalCNFuturesMIN1/Product/Futures/ContinuousSeries/_products/T.CFE::primary_causal_back_adjusted",
+      "source_sha256": "9dc18db2f6fb8f36e9124fee9ffd61be83da6233ccfcf865512db18e1912469b"
+    },
+    {
+      "first_available_ns": 1704159060000000001,
+      "instrument_id": "SIG723F1612CCA28D4233.CFFEX",
+      "last_available_ns": 1779866100000000001,
+      "selected_clock_sha256": "f43f9cfa661dea8f36516a26699a1a47f464f17f78acee0e09723d08d353e26f",
+      "selected_count": 147390,
+      "series_ref": "Product/Futures/ContinuousSeries/_products/TL.CFE::primary_causal_back_adjusted",
+      "signal_product_ref": "Local/Local@1/LocalCNFuturesMIN1/Product/Futures/ContinuousSeries/_products/TL.CFE::primary_causal_back_adjusted",
+      "source_sha256": "076a90caf014628f8d9fabc777644f2a735c044c0ef2d02aec3bb17abe6ac2e6"
+    }
+  ],
+  "staged_catalog_bytes": 11679312,
+  "staging_process_peak_rss_bytes": 1071661056,
+  "staging_seconds": 30.596,
+  "strategy_policy_cases": [
+    {
+      "execution_modes": {
+        "incremental": {
+          "bars": 1151700,
+          "batch_count": 24,
+          "elapsed_seconds": 92.624,
+          "execution_instrument_ids": [
+            "T2403.CFFEX",
+            "T2406.CFFEX",
+            "T2409.CFFEX",
+            "T2412.CFFEX",
+            "T2503.CFFEX",
+            "T2506.CFFEX",
+            "T2509.CFFEX",
+            "T2512.CFFEX",
+            "T2603.CFFEX",
+            "T2606.CFFEX",
+            "T2609.CFFEX",
+            "TL2403.CFFEX",
+            "TL2406.CFFEX",
+            "TL2409.CFFEX",
+            "TL2412.CFFEX",
+            "TL2503.CFFEX",
+            "TL2506.CFFEX",
+            "TL2509.CFFEX",
+            "TL2512.CFFEX",
+            "TL2603.CFFEX",
+            "TL2606.CFFEX",
+            "TL2609.CFFEX"
+          ],
+          "factor_plan_nodes": 10,
+          "factor_precompute_passes": 0,
+          "factor_trace_sha256": "05726ec0972cf09613a342237c7e18e21344ec3a564dbb5a123a5d21f4cb3ba9",
+          "fills": 148170,
+          "fills_semantics": "71d0f515756d9dcd5f384ffa02b129b37b233f7585b2e6e79c5cc53252f4a172",
+          "full_report_rows": {
+            "account.csv": 313531,
+            "positions.csv": 80580,
+            "turnover.csv": 578
+          },
+          "max_batch_bars": 49156,
+          "orders": 148278,
+          "orders_semantics": "c595637aba9ceddc1f357ab9175269b14ca13ec632d495d2302e60e849eee0ed",
+          "portfolio_equity": {
+            "accounts": {
+              "CFFEX-001": {
+                "currency": "CNY",
+                "first": "2024-01-02T01:30:59.999999999+00:00",
+                "last": "2026-05-27T07:15:00.000000001+00:00",
+                "observations": 878,
+                "priced": 878
+              }
+            },
+            "sha256": "549e97e8a11f7faf954e80e77ee30520e9fc9ea6551545b0e4aef440ce5b9769"
+          },
+          "precomputed_factor_bytes": 0,
+          "precomputed_factor_rows": 0,
+          "process_peak_rss_after_ledger_checks_bytes": 1950121984,
+          "process_peak_rss_after_precompute_bytes": null,
+          "process_peak_rss_after_reports_bytes": 1950121984,
+          "process_peak_rss_after_trading_bytes": 1561591808,
+          "report_bytes": 50608133,
+          "route_count": 22,
+          "strategy_publications": 147390,
+          "threshold_order_oracle_matches": null,
+          "turnover": {
+            "accounts": [
+              {
+                "account_id": "CFFEX-001",
+                "average": 120.48828663736106,
+                "fill_days": 578,
+                "observations": 578
+              }
+            ],
+            "basis": "utc_daily_fill_notional_over_opening_equity"
+          }
+        },
+        "precomputed": {
+          "bars": 1151700,
+          "batch_count": 24,
+          "elapsed_seconds": 87.572,
+          "execution_instrument_ids": [
+            "T2403.CFFEX",
+            "T2406.CFFEX",
+            "T2409.CFFEX",
+            "T2412.CFFEX",
+            "T2503.CFFEX",
+            "T2506.CFFEX",
+            "T2509.CFFEX",
+            "T2512.CFFEX",
+            "T2603.CFFEX",
+            "T2606.CFFEX",
+            "T2609.CFFEX",
+            "TL2403.CFFEX",
+            "TL2406.CFFEX",
+            "TL2409.CFFEX",
+            "TL2412.CFFEX",
+            "TL2503.CFFEX",
+            "TL2506.CFFEX",
+            "TL2509.CFFEX",
+            "TL2512.CFFEX",
+            "TL2603.CFFEX",
+            "TL2606.CFFEX",
+            "TL2609.CFFEX"
+          ],
+          "factor_plan_nodes": 10,
+          "factor_precompute_passes": 1,
+          "factor_trace_sha256": "05726ec0972cf09613a342237c7e18e21344ec3a564dbb5a123a5d21f4cb3ba9",
+          "fills": 148170,
+          "fills_semantics": "71d0f515756d9dcd5f384ffa02b129b37b233f7585b2e6e79c5cc53252f4a172",
+          "full_report_rows": {
+            "account.csv": 313531,
+            "positions.csv": 80580,
+            "turnover.csv": 578
+          },
+          "max_batch_bars": 49156,
+          "orders": 148278,
+          "orders_semantics": "c595637aba9ceddc1f357ab9175269b14ca13ec632d495d2302e60e849eee0ed",
+          "portfolio_equity": {
+            "accounts": {
+              "CFFEX-001": {
+                "currency": "CNY",
+                "first": "2024-01-02T01:30:59.999999999+00:00",
+                "last": "2026-05-27T07:15:00.000000001+00:00",
+                "observations": 878,
+                "priced": 878
+              }
+            },
+            "sha256": "549e97e8a11f7faf954e80e77ee30520e9fc9ea6551545b0e4aef440ce5b9769"
+          },
+          "precomputed_factor_bytes": 10317300,
+          "precomputed_factor_rows": 147390,
+          "process_peak_rss_after_ledger_checks_bytes": 1950121984,
+          "process_peak_rss_after_precompute_bytes": 1950121984,
+          "process_peak_rss_after_reports_bytes": 1950121984,
+          "process_peak_rss_after_trading_bytes": 1950121984,
+          "report_bytes": 50607176,
+          "route_count": 22,
+          "strategy_publications": 147390,
+          "threshold_order_oracle_matches": null,
+          "turnover": {
+            "accounts": [
+              {
+                "account_id": "CFFEX-001",
+                "average": 120.48828663736106,
+                "fill_days": 578,
+                "observations": 578
+              }
+            ],
+            "basis": "utc_daily_fill_notional_over_opening_equity"
+          }
+        }
+      },
+      "factor_trace_order_fill_parity": true,
+      "family_kind": "threshold",
+      "portfolio_equity_parity": true,
+      "quantile_entry": 0.8,
+      "quantile_exit": 0.6,
+      "screen_rule": "disabled",
+      "side_mode": "long_short",
+      "strategy_id": "threshold-cross-section-quantile-long-short",
+      "threshold_mode": "cross_section_quantile"
+    }
+  ],
+  "temporary_artifact_bytes_peak": 188392305,
+  "temporary_artifacts_removed": true,
+  "window_utc": [
+    "2024-01-01T00:00:00Z",
+    "2026-05-28T00:00:00Z"
+  ]
+}

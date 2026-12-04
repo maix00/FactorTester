@@ -1,15 +1,10 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from flask import Flask, g
 import pytest
 
+from server.manager.domain.navigation_registry import navigation_modules
 from server.server_operations import server_operations_bp
-
-
-ROOT = Path(__file__).resolve().parents[2]
 
 
 def _client(monkeypatch, *, role: str):
@@ -47,28 +42,14 @@ def _client(monkeypatch, *, role: str):
     return client
 
 
-def test_shared_module_manifest_limits_server_operations_to_super_admin() -> None:
-    manifest = json.loads(
-        (ROOT / "static/config/modules.json").read_text(encoding="utf-8")
-    )
-
-    module = next(
-        item for item in manifest["modules"]
-        if item["id"] == "server_operations"
-    )
-    assert module["path"] == "/manager?section=server"
-    assert module["roles"] == ["super_admin"]
-
-
-def test_shared_module_manifest_restores_home_and_excludes_test_launchers() -> None:
-    manifest = json.loads(
-        (ROOT / "static/config/modules.json").read_text(encoding="utf-8")
-    )
-    module_ids = [item["id"] for item in manifest["modules"]]
-
-    assert module_ids[0] == "home"
-    assert "ic-test" not in module_ids
-    assert "backtest" not in module_ids
+def test_navigation_limits_server_operations_to_super_admin() -> None:
+    for session in (None, {"role": "user"}, {"role": "org_admin"}):
+        assert "manager" not in {module["id"] for module in navigation_modules(session)}
+    admin_modules = {
+        module["id"]: module for module in navigation_modules({"role": "super_admin"})
+    }
+    assert admin_modules["manager"]["path"] == "/manager"
+    assert admin_modules["manager"]["roles"] == ["super_admin"]
 
 
 @pytest.mark.parametrize(

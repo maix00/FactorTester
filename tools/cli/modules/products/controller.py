@@ -6,7 +6,7 @@ from typing import Any
 
 import click
 
-from tools.cli.core.context import client_from_config, ensure_child_available
+from tools.cli.core.context import client_from_config, ensure_home_module_available
 from tools.cli.core.errors import friendly_errors
 from tools.cli.core.json_output import echo_json, json_text
 from tools.cli.table import render_table
@@ -20,9 +20,9 @@ from .liquidity import product_liquidity
 def product_library(ctx: click.Context) -> None:
     """Enter products module."""
     if ctx.invoked_subcommand is None:
-        ensure_child_available(None, "products")
+        ensure_home_module_available("products")
         click.echo("产品库")
-        click.echo("下一层: traderesearch product-library list")
+        click.echo("命令帮助: traderesearch product-library --help")
         click.echo(
             "可用功能: traderesearch product-library info <产品>；"
             "traderesearch product-library groups list|add|subjects"

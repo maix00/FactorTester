@@ -11,7 +11,7 @@ from server.jobs.subjects import (
     job_subjects,
 )
 from tools.factors.factor_set_identity import build_factor_set_reference
-from tools.factors.formula_identity import (
+from tools.cli.identities.factor import (
     build_factor_family_reference,
     build_factor_reference,
 )
@@ -177,3 +177,21 @@ def test_historical_subject_reindex_does_not_add_formula_fingerprints(
     assert factor_formula_subject_ref(SELF_FINGERPRINT) not in {
         item.object_ref for item in subjects
     }
+
+
+def test_job_repository_import_does_not_load_factor_evaluation():
+    import subprocess
+    import sys
+
+    subprocess.run([
+        sys.executable, "-c", """
+import sys
+from server.jobs.repository.sqlite import JobRepository
+from server.jobs.subjects import job_subjects
+assert JobRepository is not None
+assert job_subjects({}) == ()
+assert "tools.factors" not in sys.modules
+assert "alpha" not in sys.modules
+assert "pandas" not in sys.modules
+""",
+    ], check=True, timeout=15)

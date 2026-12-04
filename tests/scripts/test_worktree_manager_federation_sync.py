@@ -163,16 +163,18 @@ def test_manager_sync_endpoints_use_authenticated_peer_control_plane(tmp_path) -
         thread.join(timeout=2)
 
 
-def test_manual_manager_sync_requires_admin_and_returns_worker_report(tmp_path) -> None:
+def test_manual_manager_sync_requires_admin_and_returns_worker_report(tmp_path, monkeypatch) -> None:
+    from tests.keycloak_research_fixture import ResearchIdentityFixture
+    from tests.manager_keycloak_fixture import install_manager_identity
+    authority = ResearchIdentityFixture(["admin@1"])
+    install_manager_identity(monkeypatch, authority, server_id="manual", username="admin@1",
+                             token_alias="admin-token", roles=("public_server:login", "admin_console:manage"))
     state = manager.ManagerState(
         tmp_path / "manual-repo",
         "python",
         server_role="feat",
         server_id="manual",
         state_root=tmp_path / "manual-state",
-    )
-    state._sessions[state._token_hash("admin-token")] = (
-        "admin@1", "super_admin", float("inf"),
     )
     state.sync_federation_once = lambda: [{
         "server_id": "peer",

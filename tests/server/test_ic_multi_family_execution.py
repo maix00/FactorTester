@@ -4,9 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from server.modules.single_factor_test import ic
-from server.modules.single_factor_test.research_jobs import _execution_payload
-from tools.factors.formula_identity import freeze_factor_identity
+from server.jobs.ic_analysis import execution as ic
+from server.jobs.ic_analysis.params import parse_ic_params
+from server.modules.research.research_jobs import _execution_payload
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 def _factor(alias: str, *, owner_ref: str = "public") -> dict:
@@ -66,12 +67,12 @@ def test_ic_run_spec_resolves_factors_across_families(monkeypatch) -> None:
     monkeypatch.setattr(ic, "selection_from_request", lambda *_args, **_kwargs: object())
     monkeypatch.setattr(
         ic,
-        "create_isolated_factor_tester_for_run",
+        "create_isolated_evaluation_session_for_run",
         lambda *_args, **_kwargs: SimpleNamespace(products=[]),
     )
     monkeypatch.setattr(ic, "user_obj_for_name", lambda _owner: object())
     monkeypatch.setattr(
-        "server.modules.shared.factor_param_resolver.resolve_factor_param_value",
+        "server.services.factor_inputs.resolver.resolve_factor_param_value",
         lambda record, **kwargs: (
             resolved_owners.append(kwargs["username"])
             or factors[record["alias"]]
@@ -104,7 +105,7 @@ def test_ic_run_spec_resolves_factors_across_families(monkeypatch) -> None:
         "end_date": "2024-01-31",
     }
 
-    parsed = ic._parse_ic_params(payload)
+    parsed = parse_ic_params(payload)
     assert parsed[1] == ""
     assert [item["alias"] for item in parsed[2]] == aliases
 
@@ -130,7 +131,7 @@ def test_ic_run_spec_resolves_nested_factor_from_frozen_dependency(
     resolved = SimpleNamespace(alias=outer["alias"])
     monkeypatch.setattr(ic, "selection_from_request", lambda *_args, **_kwargs: object())
     monkeypatch.setattr(
-        ic, "create_isolated_factor_tester_for_run",
+        ic, "create_isolated_evaluation_session_for_run",
         lambda *_args, **_kwargs: SimpleNamespace(products=[]),
     )
     monkeypatch.setattr(ic, "user_obj_for_name", lambda _owner: object())
@@ -145,7 +146,7 @@ def test_ic_run_spec_resolves_nested_factor_from_frozen_dependency(
         return resolved
 
     monkeypatch.setattr(
-        "server.modules.shared.factor_param_resolver.resolve_factor_param_value",
+        "server.services.factor_inputs.resolver.resolve_factor_param_value",
         resolve,
     )
     monkeypatch.setattr(ic, "require_factor_data_coverage", lambda *_args, **_kwargs: None)
@@ -174,7 +175,7 @@ def test_ic_run_spec_uses_frozen_top_level_window(monkeypatch) -> None:
         captured["end_dt"] = kwargs["end_dt"]
         return object()
 
-    monkeypatch.setattr(ic, "create_isolated_factor_tester_for_run", capture_tester)
+    monkeypatch.setattr(ic, "create_isolated_evaluation_session_for_run", capture_tester)
     monkeypatch.setattr(ic, "user_obj_for_name", lambda _owner: object())
     monkeypatch.setattr(
         "server.services.external_factor_artifacts.load_frozen_artifacts",

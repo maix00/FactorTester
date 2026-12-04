@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import Any
 
 
@@ -16,25 +17,35 @@ def plan_job(payload: dict[str, Any], sink: Any, cancel_event: Any) -> None:
     runner_path = str(payload.get("runner_path") or "").strip()
     if not runner_path:
         raise ValueError("runner_path is required")
-    from server.modules.shared.factor_param_resolver import (
-        register_factor_param_resolver_for_user,
+    if payload.get("kind") == "screening":
+        from server.services.screening_strategy_runs import build_execution_plan
+        sink.emit_plan({"success": True, "plan": build_execution_plan(spec), "notices": [], "requires_confirmation": False})
+        return
+    from server.services.factor_inputs.resolver import (
+        frozen_factor_param_scope,
     )
     from server.services.factor_registry import transient_factor_source_scope
 
     owner = str(spec.get("_owner") or payload.get("_owner") or "").strip()
+    resolver = nullcontext()
     if owner:
         run_spec = spec.get("run_spec") or spec
         frozen_factors = (run_spec.get("configuration") or {}).get(
             "shared", {},
         ).get("factors") or spec.get("factors") or []
-        register_factor_param_resolver_for_user(owner, frozen_factors)
-    from server.modules.single_factor_test.planning import build_execution_plan
+        resolver = frozen_factor_param_scope(owner, frozen_factors)
+    from server.jobs.planning.research_execution import build_execution_plan
 
-    with transient_factor_source_scope(
+    with resolver, transient_factor_source_scope(
         str(payload.get("transient_factor_source_scope_id") or ""),
         owner=owner,
     ):
-        plan = build_execution_plan(str(payload.get("kind") or ""), spec)
+        kind = str(payload.get("kind") or "")
+        plan = build_execution_plan(kind, spec)
+        if kind == "ic":
+            from server.jobs.planning.ic_roll_sources import freeze_ic_roll_sources
+
+            plan["ic_roll_sources"] = freeze_ic_roll_sources(spec)
     sink.emit_plan({
         "success": True,
         "plan": plan,

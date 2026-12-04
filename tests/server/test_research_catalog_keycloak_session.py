@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
+
 from server.manager.http import research_catalog_routes
 
 
@@ -68,8 +69,15 @@ def test_research_principal_picker_uses_native_verified_keycloak_session(monkeyp
     assert handler._get_research_catalog_routes(SimpleNamespace(path="/api/research/principals", query=""))
     assert responses[-1][0]["principals"] == [{"principal_ref": "bob", "label": "bob"}]
     assert handler._get_research_catalog_routes(SimpleNamespace(path="/api/research/principals", query="relation=superiors"))
-    assert responses[-1][0]["principals"] == [{"principal_ref": "parent", "label": "parent"}]
-    assert handler._research_catalog_superior_refs("mallory") == []
+    assert responses[-1][1] == 400
+    assert "legacy Research relation filters" in responses[-1][0]["error"]
+    # The live managed directory, not stale parent_username, is searchable.
+    assert handler._get_research_catalog_routes(SimpleNamespace(path="/api/research/principals", query="q=BO"))
+    assert responses[-1][0]["principals"] == [{"principal_ref": "bob", "label": "bob"}]
+    assert handler._get_research_catalog_routes(SimpleNamespace(path="/api/research/principals", query="q=parent"))
+    assert responses[-1][0]["principals"] == []
+    with pytest.raises(PermissionError):
+        handler._research_catalog_subordinate_refs("mallory")
 
 
 def test_normal_user_principal_picker_does_not_gain_admin_directory(monkeypatch):
@@ -194,6 +202,7 @@ def test_research_lists_use_verified_session_for_directory(monkeypatch, path, sc
 def test_owned_report_cursor_is_bound_to_user_and_research(monkeypatch):
     from urllib.parse import urlencode
     from types import SimpleNamespace
+
     from server.manager.http import research_catalog_routes
     replies, calls = [], []
     session = {'username': 'alice', 'keycloak_subject': 'subject', 'tr_identity_id': 'stable'}

@@ -271,75 +271,60 @@ class SharedColumnarCache:
             # Scope + device/inode/revision identify that backing file; retain
             # the full path-based revision only for this reader's change checks.
             group_key = sha256(json.dumps([before[1:], revision, group, columns, CACHE_FORMAT_VERSION]).encode()).hexdigest()
-            producer = None
             scanner, scanned = None, -1
-            try:
-                for chunk in range((metadata.num_rows + 4095) // 4096):
-                    key = sha256(f'{group_key}:{chunk}'.encode()).hexdigest()
-                    stripe = int(key[:8], 16) % 64
-                    target = self.root / f'{key}.arrow'
-                    # A producer holds only a source-group lock. Cached chunks
-                    # remain immediately readable while the producer advances.
-                    while True:
-                        with _lock(self.root / f'key-{stripe}.lock', self.timeout):
-                            if target.exists():
-                                if handles:
-                                    mapped = target.open('rb')
-                                else:
-                                    mapped = pa.memory_map(str(target), 'r')
-                                    ipc = pa.ipc.open_file(mapped)
-                                os.utime(target, None)
-                                break
-                        if producer is None:
-                            producer = _lock(self.root / f'group-{int(group_key[:8],16)%64}.lock', self.timeout)
-                            producer.__enter__()
-                        with _lock(self.root / f'key-{stripe}.lock', self.timeout):
-                            if target.exists():
-                                continue
-                            reservation = self._reserve(stripe)
-                            fd, temporary = tempfile.mkstemp(prefix=f'{stripe}.{key}.', suffix='.partial', dir=self.root)
+            for chunk in range((metadata.num_rows + 4095) // 4096):
+                key = sha256(f'{group_key}:{chunk}'.encode()).hexdigest()
+                stripe = int(key[:8], 16) % 64
+                target = self.root / f'{key}.arrow'
+                # Serialize publication by chunk. A merge can suspend this
+                # reader while advancing another reader of the same group.
+                with _lock(self.root / f'key-{stripe}.lock', self.timeout):
+                    if not target.exists():
+                        reservation = self._reserve(stripe)
+                        temporary = None
+                        try:
+                            fd, temporary = tempfile.mkstemp(
+                                prefix=f'{stripe}.{key}.', suffix='.partial', dir=self.root,
+                            )
                             os.close(fd)
-                            try:
-                                if scanner is None:
-                                    scanner = reader.iter_batches(row_groups=[group], columns=list(columns),
-                                                                  batch_size=4096, use_threads=False)
-                                while scanned < chunk:
-                                    data = next(scanner)
-                                    # Parquet projection can drop schema metadata (including
-                                    # native event identities/precision). This changes only
-                                    # the schema header, never copies the value buffers.
-                                    data = data.replace_schema_metadata(reader.schema_arrow.metadata)
-                                    scanned += 1
-                                if data.nbytes > self.max_entry_bytes:
-                                    raise CacheLimit('decoded batch exceeds cache entry budget')
-                                with pa.OSFile(temporary, 'wb') as sink:
-                                    with pa.ipc.new_file(sink, data.schema) as writer:
-                                        writer.write_batch(data)
-                                if Path(temporary).stat().st_size > self.max_entry_bytes:
-                                    raise CacheLimit('IPC entry exceeds cache entry budget')
-                                if self._revision(path) != before:
-                                    raise RuntimeError('source changed during cache publication')
-                                with _lock(self.base / 'quota.lock', self.timeout):
-                                    os.replace(temporary, target)
-                                    reservation.unlink(missing_ok=True)
-                            finally:
+                            if scanner is None:
+                                scanner = reader.iter_batches(row_groups=[group], columns=list(columns),
+                                                              batch_size=4096, use_threads=False)
+                            while scanned < chunk:
+                                data = next(scanner)
+                                scanned += 1
+                            # Projection can drop native event identity and precision.
+                            data = data.replace_schema_metadata(reader.schema_arrow.metadata)
+                            if data.nbytes > self.max_entry_bytes:
+                                raise CacheLimit('decoded batch exceeds cache entry budget')
+                            with pa.OSFile(temporary, 'wb') as sink:
+                                with pa.ipc.new_file(sink, data.schema) as writer:
+                                    writer.write_batch(data)
+                            if Path(temporary).stat().st_size > self.max_entry_bytes:
+                                raise CacheLimit('IPC entry exceeds cache entry budget')
+                            if self._revision(path) != before:
+                                raise RuntimeError('source changed during cache publication')
+                            with _lock(self.base / 'quota.lock', self.timeout):
+                                os.replace(temporary, target)
+                                reservation.unlink(missing_ok=True)
+                        finally:
+                            if temporary is not None:
                                 Path(temporary).unlink(missing_ok=True)
-                                with _lock(self.base / 'quota.lock', self.timeout):
-                                    reservation.unlink(missing_ok=True)
-                    try:
-                        if handles:
-                            yield mapped
-                        else:
-                            batch = ipc.get_batch(0)
-                            for offset in range(0, batch.num_rows, batch_size):
-                                yield selected(batch.slice(offset, batch_size))
-                    finally:
-                        mapped.close()
-                    if self._revision(path) != before:
-                        raise RuntimeError('source changed during data read')
-            finally:
-                if producer is not None:
-                    producer.__exit__(None, None, None)
+                            with _lock(self.base / 'quota.lock', self.timeout):
+                                reservation.unlink(missing_ok=True)
+                    os.utime(target, None)
+                    mapped = target.open('rb') if handles else pa.memory_map(str(target), 'r')
+                try:
+                    if handles:
+                        yield mapped
+                    else:
+                        batch = pa.ipc.open_file(mapped).get_batch(0)
+                        for offset in range(0, batch.num_rows, batch_size):
+                            yield selected(batch.slice(offset, batch_size))
+                finally:
+                    mapped.close()
+                if self._revision(path) != before:
+                    raise RuntimeError('source changed during data read')
 
 
 def host_input_cache(*, expected_role: str | None = None):

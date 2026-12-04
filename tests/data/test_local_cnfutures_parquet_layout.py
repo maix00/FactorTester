@@ -29,3 +29,26 @@ def test_minute_parquet_writer_creates_prunable_row_groups(tmp_path):
     )
     pd.testing.assert_frame_equal(pd.read_parquet(path), expected)
     assert not (tmp_path / ".minute.parquet.tmp").exists()
+
+
+def test_failed_roll_publish_keeps_the_previous_parquet(tmp_path, monkeypatch):
+    import pytest
+
+    from sources.LocalCNFutures.parquet_layout import write_source_parquet
+
+    path = tmp_path / "roller_info.parquet"
+    previous = pd.DataFrame({"CLOSE": [100.0]})
+    write_source_parquet(previous, path)
+    before = path.read_bytes()
+
+    def interrupted(_frame, output, **_kwargs):
+        output.write(b"partial parquet")
+        assert path.read_bytes() == before
+        raise OSError("interrupted publication")
+
+    monkeypatch.setattr(pd.DataFrame, "to_parquet", interrupted)
+    with pytest.raises(OSError, match="interrupted publication"):
+        write_source_parquet(pd.DataFrame({"CLOSE": [99.0]}), path)
+
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]

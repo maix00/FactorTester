@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 from types import SimpleNamespace
 
-from server.modules.shared.price_data_helpers import open_interest_column
+from server.services.product_market_data.rows import open_interest_column
 from server.services.product_market_data.errors import ProductMarketDataError
 from server.services.product_market_data.products import _price_rows
 from server.services.product_market_data import products as product_projection
@@ -273,6 +273,19 @@ def test_daily_full_history_fits_explicit_chart_budget() -> None:
     assert count == 3980 and result.index[0] == dates[0]
 
 
+def test_chart_never_substitutes_front_adjusted_data_for_causal_back_adjustment():
+    product = SimpleNamespace(get_series_variants=lambda: [SimpleNamespace(
+        variant="primary_causal_back_adjusted",
+        adjusted=True,
+        backing_product_name="TEST.LOCAL",
+    )])
+
+    with pytest.raises(ProductMarketDataError, match="不会回退为前复权"):
+        product_projection._series_product(
+            product, "TEST.LOCAL", {"series_variant": "primary_causal_back_adjusted"},
+        )
+
+
 def test_product_recent_range_uses_source_coverage(monkeypatch, tmp_path) -> None:
     dates = pd.bdate_range("2020-01-01", "2025-05-23")
     frame = pd.DataFrame({"OPEN": 1.0, "HIGH": 2.0, "LOW": 1.0,
@@ -446,7 +459,7 @@ def test_manager_product_fields_resolves_contracts_for_independent_detail_tabs(
     monkeypatch,
 ) -> None:
     from server.manager.services.client_state import ClientStateService
-    from server.modules.shared import price_services
+    from server.services import product_catalog
     from server.services import product_catalog_projection
 
     class Parent:
@@ -456,15 +469,15 @@ def test_manager_product_fields_resolves_contracts_for_independent_detail_tabs(
         name = "DCE|A|2501"
         parent_product = Parent()
 
-    monkeypatch.setattr(price_services, "cached_products", lambda: ())
+    monkeypatch.setattr(product_catalog, "cached_products", lambda: ())
     monkeypatch.setattr(
-        price_services, "find_contract_product", lambda value: Contract(),
+        product_catalog, "find_contract_product", lambda value: Contract(),
     )
     monkeypatch.setattr(
-        price_services, "find_product", lambda products, value: None,
+        product_catalog, "find_product", lambda products, value: None,
     )
     monkeypatch.setattr(
-        price_services, "product_public_fields",
+        product_catalog, "product_public_fields",
         lambda value: {"contract_uid": {"value": value.name}},
     )
     monkeypatch.setattr(

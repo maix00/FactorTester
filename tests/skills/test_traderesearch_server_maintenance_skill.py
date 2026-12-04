@@ -34,7 +34,10 @@ def test_infrastructure_reference_is_progressively_disclosed_and_cli_first() -> 
         "PostgreSQL",
         "docker system prune",
         "--json",
-        "cli-anything-traderesearch-manager",
+        "Manager CLI",
+        "server inspect --json",
+        "server access --json",
+        "不承担主机、容器或仓库传输",
         "node_unreachable",
     ):
         assert required in reference

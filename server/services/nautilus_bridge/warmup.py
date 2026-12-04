@@ -95,12 +95,65 @@ def resolve_run_warmup(spec,receipts, *, policy, trading_start_utc,end_utc):
         if selected>bound:raise ValueError(f'{product}: custom warmup starts after required history')
         coverage=sessions[0][0] if sessions else receipt['first_available_ns']
         if coverage>selected:raise ValueError(f'{product}: insufficient warmup coverage; need input at {pd.Timestamp(selected,unit="ns",tz="UTC")}')
-        if int(receipt['last_available_ns'])>end:raise ValueError(f'{product}: source must freeze data no later than the performance end')
-        if int(receipt['last_available_ns'])<start:raise ValueError(f'{product}: source has no observations in the formal interval')
+        # The native signal event sorts after the same-time physical Bar.
+        # Source availability, before applying that ordering offset, defines coverage.
+        last = int(receipt['last_available_ns'])
+        source_last = receipt.get('last_source_available_ns')
+        if source_last is None:
+            source_last = last
+        else:
+            from .catalog import SIGNAL_PUBLICATION_DELAY_NS
+
+            if type(source_last) is not int or last - source_last != SIGNAL_PUBLICATION_DELAY_NS:
+                raise ValueError(f'{product}: source availability differs from its native signal clock')
+        if source_last > end:raise ValueError(f'{product}: source must freeze data no later than the performance end')
+        if source_last < start:raise ValueError(f'{product}: source has no observations in the formal interval')
         result['sources'][product]=dict(required_start_ns=bound,requested_data_start_ns=selected,actual_data_start_ns=coverage,
-            last_available_ns=receipt['last_available_ns'],
+            last_available_ns=last, last_source_available_ns=source_last,
             actual_first_available_ns=receipt['first_available_ns'])
     return result
+
+
+def derive_catalog_history_requirement(expressions, *, source_freq, products, factor_mode=None):
+    """Ask Alpha for the full-window input bound before any source staging."""
+    from alpha.factor import warmup_requirements
+    from alpha.factor import FactorExpr as AlphaFactorExpr
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
+
+    maxima = {name: 0 for name in (
+        'source_bars', 'trading_days', 'elapsed_ns', 'full_partitions',
+    )}
+    blockers = set()
+    seen = set()
+    for expression in expressions:
+        fingerprint = expression.semantic_fingerprint()
+        if fingerprint in seen:
+            continue
+        seen.add(fingerprint)
+        if not isinstance(expression, AlphaFactorExpr):
+            raise TypeError(
+                'Nautilus bridge accepts only Alpha factor expressions; '
+                f'got {type(expression).__name__}'
+            )
+        plan = alpha_plan_spec(
+            expression, products=products, source_freq=source_freq, factor_mode=factor_mode,
+            warmup_only=True,
+        )
+        if plan is None:
+            raise ValueError(
+                'Alpha could not resolve factor history before source staging; '
+                'choose an explicit custom data start or make the factor plan resolvable'
+            )
+        combined = warmup_requirements(plan)['combined']
+        blockers.update(combined.get('blockers') or ())
+        for name in maxima:
+            maxima[name] = max(maxima[name], int(combined.get(name, 0)))
+    if blockers:
+        raise ValueError(
+            'Alpha factor history needs explicit source coverage before staging: '
+            + ', '.join(sorted(blockers))
+        )
+    return {'version': 1, 'combined': {**maxima, 'blockers': []}}
 
 
 def warmup_configuration_schema():

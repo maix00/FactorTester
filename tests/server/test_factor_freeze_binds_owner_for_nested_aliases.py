@@ -9,7 +9,7 @@ submit 报 400「factor formula cannot be frozen」，交易日对齐一族全�
 
 import pytest
 
-from server.modules.shared import factor_param_resolver as fpr
+from server.services.factor_inputs import resolver as fpr
 from server.services import factor_revisions
 
 

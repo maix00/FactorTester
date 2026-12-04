@@ -1,0 +1,35 @@
+.tr-replay-market { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.tr-replay-market-identity, .tr-replay-market-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.tr-replay-market-identity > .ant-select { min-width: 10rem; max-width: 100%; }
+.tr-replay-market-identity > span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.tr-replay-market-controls > .ant-space { margin-inline-start: auto; }
+.tr-replay-market-legend { min-height: 20px; display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.tr-replay-buy { color: #00866a; }
+.tr-replay-sell { color: #d54255; }
+.tr-replay-signal-select { width: min(100%, 23rem); max-width: 100%; }
+.tr-replay-signal-pages { justify-self: end; }
+.tr-replay-price-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.tr-replay-price-filter .ant-input-search { width: min(100%, 23rem); }
+.tr-replay-price-filter [role="status"] { color: var(--muted); font-size: 13px; }
+.tr-replay-price-legend { display: inline-flex; gap: 14px; font-size: 13px; }
+.tr-replay-price-legend > span::before { content: ""; display: inline-block; width: 14px; border-top: 1px dashed; margin-inline-end: 5px; vertical-align: middle; }
+
+.tr-replay-market {
+  container-type: inline-size;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.tr-replay-market-identity { padding: 12px 14px; }
+.tr-replay-market-identity > label { font-weight: 600; }
+.tr-replay-market-identity > .ant-select { flex: 0 1 auto; }
+.tr-replay-market-controls, .tr-replay-price-filter { padding: 8px 14px; border-top: 1px solid var(--line); }
+.tr-replay-market-controls { background: var(--sidebar); }
+.tr-replay-price-filter .ant-alert { max-width: 100%; overflow-wrap: anywhere; }
+.tr-replay-chart { min-width: 0; border-top: 1px solid var(--line); }
+.tr-replay-market-legend { padding: 8px 14px; border-top: 1px solid var(--line); }
+@container (max-width: 32rem) {
+  .tr-replay-market-identity > span { flex-basis: 100%; }
+  .tr-replay-market-controls > .ant-space { margin-inline-start: 0; }
+}

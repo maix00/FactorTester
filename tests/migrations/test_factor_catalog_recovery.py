@@ -3,7 +3,7 @@ import json
 import sqlite3
 
 import pytest
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 from tools.migrations.repair_factor_catalog_sync import build_plan, build_acceptance_plan, apply_local
 from server.manager.storage.account_domain.local import LocalAccountDomainStore
 

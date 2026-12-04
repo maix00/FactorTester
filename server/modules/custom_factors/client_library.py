@@ -12,7 +12,7 @@ from tools.cli.release.research_reporting.references.factor_formula import (
     build_factor_family_reference,
     verify_factor_reference,
 )
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 _LOCAL_PATH = re.compile(
     r"(^~[/\\])|(^[/\\])|(^[A-Za-z]:[/\\])|(file://)"

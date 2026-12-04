@@ -30,8 +30,33 @@ def main(argv: list[str] | None = None) -> int:
     retry = sub.add_parser("retry")
     retry.add_argument("job_id")
     retry.add_argument("attempt", type=int)
+    supplemental = sub.add_parser("reconcile-supplementals")
+    supplemental.add_argument("--owner", required=True)
+    supplemental.add_argument("--deployment", required=True)
+    supplemental.add_argument("--port", required=True, type=int)
+    supplemental.add_argument("--after", default="")
+    supplemental.add_argument("--limit", type=int, default=50)
+    supplemental.add_argument("--apply-job", metavar="JOB_ID")
     args = parser.parse_args(argv)
     outbox = _outbox()
+    if args.command == "reconcile-supplementals":
+        from .supplemental_recovery import inspect_missing_outbox, repair_missing_outbox
+
+        if not args.owner.strip() or not args.deployment.strip() or not 1 <= args.port <= 65535:
+            supplemental.error("owner, deployment and a valid worker port are required")
+        if not 1 <= args.limit <= 100:
+            supplemental.error("--limit must be between 1 and 100")
+        scope = {"owner": args.owner, "deployment": args.deployment, "port": args.port}
+        if args.apply_job:
+            if args.after:
+                supplemental.error("--after applies to inspection only")
+            result = repair_missing_outbox(outbox.db_path, job_id=args.apply_job, **scope)
+            exit_code = 0 if result["outcome"] == "reconciled" else 1
+        else:
+            result = inspect_missing_outbox(outbox.db_path, after=args.after, limit=args.limit, **scope)
+            exit_code = 0
+        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        return exit_code
     if args.command == "status":
         print(json.dumps(outbox.counts(), ensure_ascii=False, sort_keys=True))
         return 0

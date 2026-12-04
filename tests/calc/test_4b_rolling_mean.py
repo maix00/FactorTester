@@ -28,16 +28,13 @@ from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment
 from openpyxl.utils.datetime import from_excel
 
-from sources.LocalCNFutures.CNFutures import CNFutures
-from tools.data.types import DataTime
-from tools.data.types import finest_index
-from tools.data.types import DataColumn
+from typing import TYPE_CHECKING
+from tests.calc.products import load_local_product
+if TYPE_CHECKING:
+    from sources.LocalCNFutures.CNFutures import CNFutures
 from tools.data.types import DataFreq
-from tools.factors.FactorExpr import ColumnRef, EvaluateContext
-from tools.factors.FactorFamily import FactorFamily
-from tools.factors.FactorTester import FactorTester
-from tools.factors.expr.leaf import ConstExpr
-from tools.factors.expr.rolling import RollingOp, _resolve_windows
+from tests.calc.window_audit import window_audit_series
+from tools.factors.adapters.alpha.rolling.windows import _resolve_windows
 
 from tests.calc import (
     HEADER_FILL,
@@ -80,12 +77,6 @@ NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 ET.register_namespace('', NS_SHEET)
 ET.register_namespace('r', NS_R)
 
-
-class _OpenAdjustedFactor(FactorFamily):
-
-    @staticmethod
-    def factor_expr():
-        return ColumnRef(DataColumn.OPEN_ADJUSTED)
 
 
 def _styled_cell(ws, value, *, fill=None, font=None, alignment=None, number_format=None):
@@ -137,15 +128,6 @@ def _normalise_excel_datetime(value):
         return from_excel(value)
     return value
 
-
-def _normalise_series_index(series: pd.Series) -> pd.Series:
-    index = finest_index(series.index) if isinstance(series.index, pd.MultiIndex) else series.index
-    ts_index = pd.DatetimeIndex(index)
-    if ts_index.tz is not None:
-        ts_index = ts_index.tz_convert('Asia/Shanghai').tz_localize(None)
-    series = series.copy()
-    series.index = ts_index
-    return series
 
 
 def _window_bars(product: CNFutures) -> dict[str, int]:
@@ -265,31 +247,9 @@ def _write_price_sheet(ws, trading_days: list, times: list, opens: list, adjs: l
         ws.append(row_cells)
 
 
-def _factor_window(times: list) -> tuple[DataTime, DataTime]:
-    if not times:
-        raise ValueError("cannot build factor window without price times")
-    start = pd.Timestamp(times[0])
-    end = pd.Timestamp(times[-1])
-    if start.tzinfo is None:
-        start = start.tz_localize("Asia/Shanghai")
-    if end.tzinfo is None:
-        end = end.tz_localize("Asia/Shanghai")
-    return DataTime(ts=start), DataTime(ts=end)
-
 
 def _backend_rolling_mean(product: CNFutures, window_val, times: list) -> pd.Series:
-    start_dt, end_dt = _factor_window(times)
-    tester = FactorTester(products=[product], start_dt=start_dt, end_dt=end_dt)
-    factor = _OpenAdjustedFactor().get_factor(**{'$F': '1min', '$Rev': '0'})
-    factor.evaluate([product], start_dt=start_dt, end_dt=end_dt)
-
-    col_ref = ColumnRef(DataColumn.OPEN_ADJUSTED)
-    rolling_expr = RollingOp('rolling_mean', ConstExpr(window_val), col_ref)
-
-    freq = DataFreq('1min')
-    ctx = EvaluateContext(products=[product], freq=freq)
-    df = rolling_expr.evaluate(ctx=ctx)
-    return _normalise_series_index(pd.Series(pd.to_numeric(df[product], errors='coerce')))
+    return window_audit_series(product, [("result", window_val)], times, operation="rolling_mean")["result"]
 
 
 def _write_backend_sheet(ws, product: CNFutures, times: list) -> None:
@@ -298,13 +258,7 @@ def _write_backend_sheet(ws, product: CNFutures, times: list) -> None:
     headers = ['trade_time'] + [name for name, _ in WINDOWS]
     _write_header(ws, headers)
 
-    rolling_series: dict[str, pd.Series] = {}
-    for name, window_val in WINDOWS:
-        try:
-            rolling_series[name] = _backend_rolling_mean(product, window_val, times)
-        except Exception as e:
-            print(f'  WARNING: backend rolling_mean {name} failed: {e}')
-            rolling_series[name] = pd.Series(dtype=float)
+    rolling_series = window_audit_series(product, WINDOWS, times, operation="rolling_mean")
 
     for t in times:
         ts = pd.Timestamp(t)
@@ -402,7 +356,7 @@ def process_product(prod_code: str) -> Path:
     trading_days, times, opens, adjs = data
     nrows = len(times)
 
-    product = CNFutures(_product_name(prod_code))
+    product = load_local_product(_product_name(prod_code))
     window_bars = _window_bars(product)
 
     TEST_4B_DIR.mkdir(parents=True, exist_ok=True)
@@ -590,7 +544,12 @@ def main() -> None:
             sys.exit(1)
 
 
-def test_rolling_mean_workbook_for_a_product():
+def test_rolling_mean_workbook_for_a_product(tmp_path, monkeypatch, synthetic_main_workbook):
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "TEST_2A_DIR", synthetic_main_workbook.path.parent)
+    monkeypatch.setattr(module, "TEST_4B_DIR", tmp_path / "rolling_mean")
+    monkeypatch.setattr(module, "load_local_product", lambda name: synthetic_main_workbook.product)
+    monkeypatch.setattr(module, "_product_name", lambda code: "A.DCE")
     out_path = process_product('A')
     wb = load_workbook(out_path, read_only=False, data_only=False)
     try:

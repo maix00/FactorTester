@@ -86,6 +86,46 @@ def test_profile_capability_does_not_persist_manager_cookies(tmp_path: Path) -> 
     assert not hasattr(session.cookie_jar, "filename")
 
 
+def test_ephemeral_session_uses_endpoint_trust_without_persisting_cookies(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    from urllib.request import HTTPSHandler
+
+    class _TLSContext:
+        def __init__(self) -> None:
+            self.certificates: list[str] = []
+
+        def load_verify_locations(self, *, cadata: str) -> None:
+            self.certificates.append(cadata)
+
+    context = _TLSContext()
+    endpoints: list[str] = []
+    handlers = []
+    monkeypatch.setattr("ssl.create_default_context", lambda: context)
+    monkeypatch.setattr(
+        "tools.cli.native_session.certificate_for",
+        lambda endpoint: endpoints.append(endpoint) or "trusted-manager-certificate",
+    )
+    monkeypatch.setattr(
+        "tools.cli.http.build_opener",
+        lambda *values: handlers.extend(values) or object(),
+    )
+
+    session = HttpSession(
+        "https://manager.example:7998",
+        cookies=tmp_path / "unused-cookies.lwp",
+        bearer_token="one-time-access-token",
+        persist_cookies=False,
+    )
+
+    assert session.persist_cookies is False
+    assert not hasattr(session.cookie_jar, "filename")
+    assert endpoints == ["https://manager.example:7998"]
+    assert context.certificates == ["trusted-manager-certificate"]
+    assert any(isinstance(handler, HTTPSHandler) and handler._context is context for handler in handlers)
+
+
 def test_publication_uses_profile_session_and_preserves_idempotency(tmp_path, monkeypatch):
     import pytest
     from tools.cli.http import HttpClientError

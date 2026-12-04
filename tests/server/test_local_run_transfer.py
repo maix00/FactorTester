@@ -8,6 +8,8 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 from server.manager import runtime as manager
+from tests.keycloak_research_fixture import ResearchIdentityFixture
+from tests.manager_keycloak_fixture import install_manager_identity
 from server.manager.data_plane.context import DataPlaneRuntime
 from server.manager.data_plane.local_runs import LocalRunArtifactOriginAdapter
 from server.manager.data_plane.server import ClientDataPlaneHTTPServer
@@ -49,15 +51,14 @@ def _local_run_payload() -> dict:
     }
 
 
-def test_local_artifact_requires_explicit_7997_upload_before_download(tmp_path: Path) -> None:
+def test_local_artifact_requires_explicit_7997_upload_before_download(tmp_path: Path, monkeypatch) -> None:
+    authority = ResearchIdentityFixture(["alice"])
+    install_manager_identity(monkeypatch, authority, server_id="public-1")
     state = manager.ManagerState(
         tmp_path / "repo",
         "python",
         server_id="public-1",
         state_root=tmp_path / "manager-state",
-    )
-    state._sessions[state._token_hash("user-token")] = (
-        "alice", "user", float("inf"),
     )
     state.local_run_projection.upsert("alice", _local_run_payload())
     runtime = DataPlaneRuntime(

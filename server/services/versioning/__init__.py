@@ -6,6 +6,8 @@ from .revisions import (
     build_revision_manifest,
     canonical_sha256,
     enqueue_revision,
+    get_owned_revision,
+    list_owned_revision_page,
     list_revision_manifests,
     publish_revision,
 )
@@ -16,6 +18,8 @@ __all__ = [
     "build_revision_manifest",
     "canonical_sha256",
     "enqueue_revision",
+    "get_owned_revision",
+    "list_owned_revision_page",
     "list_revision_manifests",
     "publish_revision",
 ]

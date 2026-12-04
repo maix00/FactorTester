@@ -6,8 +6,9 @@ from copy import deepcopy
 from typing import Any
 
 from server.services.configuration_strategies import view
+from server.services.factor_strategy_templates import compile_factor_strategy_bindings
 from server.services.strategy_library import StrategyLibraryService
-from server.services.strategy_source_inspection import inspect_source
+from tools.strategy_contract.source_inspection import inspect_source
 
 
 def compile_configuration_strategies(
@@ -146,11 +147,3 @@ def _assert_factor_bindings_frozen(
             "strategy revision references factors not frozen in this configuration: "
             + ", ".join(sorted(missing))
         )
-
-
-def compile_factor_strategy_bindings(configuration: dict[str, Any]) -> list[dict[str, Any]]:
-    from server.services.factor_strategy_templates import (
-        compile_factor_strategy_bindings as compile_templates,
-    )
-
-    return compile_templates(configuration)

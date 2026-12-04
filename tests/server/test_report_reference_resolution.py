@@ -1,6 +1,6 @@
 import pytest
 
-from server.modules.shared.price_services import cached_contracts, cached_products
+from server.services.product_catalog import cached_contracts, cached_products
 from server.services.report_reference_resolution import (
     validate_report_reference,
 )

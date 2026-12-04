@@ -13,9 +13,9 @@ from server.manager.storage.account_domain.remote import (
     _can_repair_factor_source_provider,
 )
 from server.manager.storage.account_domain.factor_sync import materialized_factor_configs
-from server.modules.shared.factor_preview_latex import RESOLVED_MATH_EXPR_VERSION
+from alpha.factor.presentation.serialized_formula import RESOLVED_MATH_EXPR_VERSION
 from tools.cli.release.research_reporting.public_research.library import PublicResearchLibrary
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 def _source_summary(source):

@@ -3,7 +3,7 @@ from __future__ import annotations
 from flask import Flask
 import pytest
 
-from server.modules.single_factor_test import sft_bp
+from server.modules.research import research_bp
 
 
 @pytest.fixture(autouse=True)
@@ -66,7 +66,7 @@ def test_research_report_write_capability_and_mutation_use_current_keycloak_scop
     monkeypatch.setattr("server.jobs.storage.couchdb_research_reports.get_research_report",
                         lambda _store, _publication: {"keycloak_resource_id": "report-resource"})
     monkeypatch.setattr("server.identity.keycloak_authorization.keycloak_authorized", decision)
-    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(research_bp)
     client = app.test_client(); _manager_token(client)
     assert client.get("/api/research-reports/p1").get_json()["access"]["can_write"] is True
     state["write"] = False
@@ -87,7 +87,7 @@ def test_report_owner_without_keycloak_resource_mapping_is_denied(monkeypatch):
 
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
-    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     response = client.get("/api/reports/report:job:1")
@@ -103,7 +103,7 @@ def test_report_attachment_api_checks_owner(monkeypatch):
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
     _allow_keycloak_resource(monkeypatch)
-    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     response = client.get("/api/reports/report:job:1/attachments/tearsheet.html")
@@ -119,7 +119,7 @@ def test_report_document_api_uses_keycloak_not_local_permission_database(monkeyp
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
     _allow_keycloak_resource(monkeypatch)
-    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     response = client.get("/api/reports/report:job:1")
@@ -136,7 +136,7 @@ def test_report_conflicts_are_owner_resolvable(monkeypatch):
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
     _allow_keycloak_resource(monkeypatch)
-    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     assert client.get("/api/reports/report:job:1/conflicts").get_json()["conflicts"] == ["2-a", "2-b"]
@@ -155,7 +155,7 @@ def test_versioned_object_api_reads_factor_document(monkeypatch):
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
     _allow_keycloak_resource(monkeypatch)
-    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     response = client.get("/api/objects/factor:v2:abc")
@@ -177,7 +177,7 @@ def test_versioned_object_write_sets_owner(monkeypatch):
         "server.identity.keycloak_authorization.ensure_keycloak_resource",
         lambda **_kwargs: "created-resource",
     )
-    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     response = client.post("/api/objects", json={
@@ -199,7 +199,7 @@ def test_report_attachment_list_is_scoped(monkeypatch):
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
     _allow_keycloak_resource(monkeypatch)
-    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     response = client.get("/api/reports/report:job:1/attachments")
@@ -215,7 +215,7 @@ def test_job_test_report_alias_route(monkeypatch):
 
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
-    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     assert client.get("/api/job-test-reports/report:job:1/attachments").status_code == 200
@@ -231,7 +231,7 @@ def test_research_report_api_uses_publication_namespace(monkeypatch):
 
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
-    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     assert client.get("/api/research-reports/p1").get_json()["document"]["kind"] == "research_report"
@@ -251,7 +251,7 @@ def test_research_report_attachments_are_listed_and_streamed(monkeypatch):
 
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
-    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "test"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     listing = client.get("/api/research-reports/p1/attachments").get_json()
@@ -279,7 +279,7 @@ def test_research_report_agent_endpoints(monkeypatch):
 
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
-    app = Flask(__name__); app.secret_key = "t"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "t"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     assert client.get("/api/research-reports/p1/agent").get_json()["success"] is True
@@ -303,7 +303,7 @@ def test_research_report_move_chapter_uses_base_rev(monkeypatch):
 
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
-    app = Flask(__name__); app.secret_key = "t"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "t"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     response = client.post("/api/research-reports/p1/operations", json={
@@ -327,7 +327,7 @@ def test_research_report_chapter_api(monkeypatch):
 
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
-    app = Flask(__name__); app.secret_key = "t"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "t"; app.register_blueprint(research_bp)
     client = app.test_client()
     _manager_token(client)
     response = client.get(f"/api/research-reports/p1/chapters/{'x'}")

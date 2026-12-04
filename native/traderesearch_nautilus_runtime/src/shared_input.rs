@@ -8,12 +8,18 @@ use nautilus_backtest::{
 use nautilus_core::UnixNanos;
 use nautilus_data::replay::ReplayBatch;
 use nautilus_model::data::{
-    Bar, DataBatch, HasTsInit, InstrumentClose, InstrumentStatus, IntoDataBatch, NautilusDataType,
-    QuoteTick, TradeTick,
+    Bar, CustomData, Data, DataBatch, HasTsInit, InstrumentClose, InstrumentStatus,
+    IntoDataBatch, NautilusDataType, QuoteTick, TradeTick,
 };
+use nautilus_model::instruments::{FuturesContract, Instrument, InstrumentAny};
 use nautilus_model::python::data::PyNautilusDataType;
 use nautilus_persistence::common::datafusion::cast_record_batch_to_schema;
-use nautilus_serialization::arrow::{DecodeFromRecordBatch, schema_without_identifier_column};
+use nautilus_serialization::arrow::{
+    schema_without_identifier_column, ArrowSchemaProvider, DecodeDataFromRecordBatch,
+    DecodeFromRecordBatch,
+};
+use nautilus_serialization::arrow::custom::CustomDataDecoder;
+use nautilus_serialization::arrow::instrument::futures_contract::decode_futures_contract_batch;
 use pyo3::{
     exceptions::{PyRuntimeError, PyStopIteration},
     prelude::*,
@@ -31,6 +37,7 @@ struct SharedStream {
     max_events: usize,
     max_batch: usize,
     max_bytes: usize,
+    custom_type_name: Option<String>,
     failed: bool,
 }
 
@@ -62,9 +69,16 @@ impl SharedStream {
             .map(|field| batch.schema().index_of(field.name()))
             .collect::<Result<Vec<_>, _>>()?;
         let batch = batch.project(&order)?;
-        let mut rows = T::decode_batch(&metadata, batch)?;
+        self.finish_rows(T::decode_batch(&metadata, batch)?, |row| row.ts_init().as_u64())
+    }
+
+    fn finish_rows<T: IntoDataBatch>(
+        &mut self,
+        mut rows: Vec<T>,
+        timestamp: impl Fn(&T) -> u64,
+    ) -> anyhow::Result<DataBatch> {
         for row in &rows {
-            let timestamp = row.ts_init().as_u64();
+            let timestamp = timestamp(row);
             anyhow::ensure!(
                 self.previous.is_none_or(|previous| previous <= timestamp),
                 "shared input must be ordered by ts_init"
@@ -73,8 +87,8 @@ impl SharedStream {
         }
         rows.retain(|row| {
             self.start
-                .is_none_or(|start| row.ts_init().as_u64() >= start)
-                && self.end.is_none_or(|end| row.ts_init().as_u64() <= end)
+                .is_none_or(|start| timestamp(row) >= start)
+                && self.end.is_none_or(|end| timestamp(row) <= end)
         });
         let count = self
             .count
@@ -93,6 +107,59 @@ impl SharedStream {
         self.total.set(total);
         self.count.set(count);
         Ok(T::into_batch(rows))
+    }
+
+    fn decode_instruments(&mut self, input: &MappedIpc) -> anyhow::Result<DataBatch> {
+        anyhow::ensure!(input.len() == 1, "cache publication must contain exactly one batch");
+        let batch = input.batch(0)?;
+        anyhow::ensure!(batch.num_rows() <= self.max_batch, "shared input batch exceeds hard bound");
+        let metadata = batch.schema().metadata().clone();
+        anyhow::ensure!(
+            metadata.get("type_name").is_some_and(|name| name == "FuturesContract"),
+            "shared instrument updates require a FuturesContract schema",
+        );
+        let schema = FuturesContract::get_schema(Some(metadata.clone()));
+        let batch = cast_record_batch_to_schema(&batch, &schema)?;
+        let order = schema.fields().iter()
+            .map(|field| batch.schema().index_of(field.name()))
+            .collect::<Result<Vec<_>, _>>()?;
+        let batch = batch.project(&order)?;
+        let rows = decode_futures_contract_batch(&metadata, &batch)?
+            .into_iter()
+            .map(InstrumentAny::FuturesContract)
+            .collect();
+        self.finish_rows(rows, |row| Instrument::ts_init(row).as_u64())
+    }
+
+    fn decode_custom(&mut self, input: &MappedIpc) -> anyhow::Result<DataBatch> {
+        anyhow::ensure!(input.len() == 1, "cache publication must contain exactly one batch");
+        let batch = input.batch(0)?;
+        anyhow::ensure!(batch.num_rows() <= self.max_batch, "shared input batch exceeds hard bound");
+        let mut metadata = batch.schema().metadata().clone();
+        let type_name = self
+            .custom_type_name
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("custom input type name is missing"))?;
+        metadata.insert("type_name".to_owned(), type_name.clone());
+        let schema = schema_without_identifier_column(&CustomDataDecoder::get_schema(Some(
+            metadata.clone(),
+        )));
+        let batch = cast_record_batch_to_schema(&batch, &schema)?;
+        let order = schema
+            .fields()
+            .iter()
+            .map(|field| batch.schema().index_of(field.name()))
+            .collect::<Result<Vec<_>, _>>()?;
+        let batch = batch.project(&order)?;
+        let decoded = CustomDataDecoder::decode_data_batch(&metadata, batch)?;
+        let rows = decoded
+            .into_iter()
+            .map(|item| match item {
+                Data::Custom(custom) if custom.data.type_name() == type_name => Ok(custom),
+                _ => anyhow::bail!("custom input decoder returned a different data type"),
+            })
+            .collect::<anyhow::Result<Vec<CustomData>>>()?;
+        self.finish_rows(rows, |row| row.ts_init().as_u64())
     }
 
     fn next_input(&mut self) -> anyhow::Result<Option<ReplayBatch>> {
@@ -195,13 +262,17 @@ pub fn replay_shared_inputs(
         );
         let decoders = sources
             .iter()
-            .map(|(kind, _)| -> anyhow::Result<Decoder> {
+            .map(|(kind, _)| -> anyhow::Result<(Decoder, Option<String>)> {
                 Ok(match kind {
-                    NautilusDataType::Bar => SharedStream::decode::<Bar>,
-                    NautilusDataType::QuoteTick => SharedStream::decode::<QuoteTick>,
-                    NautilusDataType::TradeTick => SharedStream::decode::<TradeTick>,
-                    NautilusDataType::InstrumentClose => SharedStream::decode::<InstrumentClose>,
-                    NautilusDataType::InstrumentStatus => SharedStream::decode::<InstrumentStatus>,
+                    NautilusDataType::Bar => (SharedStream::decode::<Bar>, None),
+                    NautilusDataType::QuoteTick => (SharedStream::decode::<QuoteTick>, None),
+                    NautilusDataType::TradeTick => (SharedStream::decode::<TradeTick>, None),
+                    NautilusDataType::Instrument => (SharedStream::decode_instruments, None),
+                    NautilusDataType::InstrumentClose => (SharedStream::decode::<InstrumentClose>, None),
+                    NautilusDataType::InstrumentStatus => (SharedStream::decode::<InstrumentStatus>, None),
+                    NautilusDataType::Custom { type_name } => {
+                        (SharedStream::decode_custom, Some(type_name.clone()))
+                    }
                     other => anyhow::bail!("unsupported shared input event type {other:?}"),
                 })
             })
@@ -212,10 +283,11 @@ pub fn replay_shared_inputs(
             .into_iter()
             .enumerate()
             .map(|(index, (kind, source))| {
+                let (decoder, custom_type_name) = decoders[index].clone();
                 (
                     format!("shared {index} ({kind})"),
                     SharedStream {
-                        decoder: decoders[index],
+                        decoder,
                         source,
                         start,
                         end,
@@ -225,6 +297,7 @@ pub fn replay_shared_inputs(
                         max_events: max_input_events,
                         max_batch: max_chunk_events,
                         max_bytes: max_input_batch_bytes,
+                        custom_type_name,
                         failed: false,
                     },
                 )

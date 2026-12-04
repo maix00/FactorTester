@@ -5,7 +5,7 @@ ProductDataView — 围绕 Product + DataFreq 的 DataFrame 视图层。
   - 懒加载 DataFrame（委托 DataHub → IdleResourceManager 按 (namespace, key) 缓存）
   - 列名映射（原始 Parquet 列名 → DataColumn 标准枚举）
   - 时间索引构建（将日期列 + 时间列组合为 MultiIndex）
-  - 复权价格计算（OPEN_ADJUSTED / CLOSE_ADJUSTED 等）
+  - 投影数据源发布的复权价格（需要时由 Alpha 应用同源系数）
   - 按 DataSource 过滤可用频率
 
 使用方式：
@@ -529,7 +529,7 @@ class ProductDataView(UniqueNameObject):
         return expanded
 
     def _warmup_window_to_bars(self, warmup_window: Any, data: pd.DataFrame) -> int:
-        from tools.factors.expr.rolling import _resolve_windows
+        from tools.factors.adapters.alpha.rolling.windows import _resolve_windows
 
         if self._day_periods is None:
             self._day_periods = self._infer_day_periods_from_index(data.index)
@@ -549,10 +549,6 @@ class ProductDataView(UniqueNameObject):
         if counts.empty:
             return int(len(dt_index))
         return int(counts.mode().iloc[0])
-    
-    @staticmethod
-    def _get_adjusted_col_name(col: str) -> str:
-        return f"{col}_ADJUSTED"
     
     @staticmethod
     def _get_nonadjusted_col_name(col: str) -> str:
@@ -578,11 +574,13 @@ class ProductDataView(UniqueNameObject):
         from tools.products.Futures import Futures
 
         src = self.set_current_source(source) if source is not None else self.get_current_source()
-        required_columns = [
-            self._get_nonadjusted_col_name(col) if self._check_is_adjusted(col) else col
-            for col in cols
-        ]
-        if isinstance(self.object, Futures) and any(self._check_is_adjusted(col) for col in cols):
+        adjusted = {
+            col: self._get_nonadjusted_col_name(col)
+            for col in cols if self._check_is_adjusted(col)
+        }
+        required_columns = list(cols)
+        if adjusted and isinstance(self.object, Futures):
+            required_columns.extend(adjusted.values())
             required_columns.extend([
                 DataColumn.ADJUSTMENT_MUL.name,
                 DataColumn.ADJUSTMENT_ADD.name,
@@ -601,31 +599,24 @@ class ProductDataView(UniqueNameObject):
         if df.empty:
             return df.iloc[:, 0:0].copy() if copy else df.iloc[:, 0:0]
 
-        has_adjustment = (
-            isinstance(self.object, Futures)
-            and DataColumn.ADJUSTMENT_MUL.name in df.columns
-            and DataColumn.ADJUSTMENT_ADD.name in df.columns
-        )
-        selected: dict[str, pd.Series] = {}
-        for col in cols:
-            if col in df.columns:
-                selected[col] = df[col]
-                continue
-            if not self._check_is_adjusted(col):
-                continue
-            raw_col = self._get_nonadjusted_col_name(col)
-            if raw_col not in df.columns:
-                continue
-            if has_adjustment:
-                selected[col] = (
-                    df[raw_col] * df[DataColumn.ADJUSTMENT_MUL.name]
-                    + df[DataColumn.ADJUSTMENT_ADD.name]
+        selected = {col: df[col] for col in cols if col in df.columns}
+        if adjusted and {
+            DataColumn.ADJUSTMENT_MUL.name, DataColumn.ADJUSTMENT_ADD.name,
+        }.issubset(df.columns) and isinstance(self.object, Futures):
+            missing = {
+                col: raw for col, raw in adjusted.items()
+                if col not in selected and raw in df.columns
+            }
+            if missing:
+                from tools.factors.adapters.alpha.inputs.published_adjustment import (
+                    apply_published_adjustment,
                 )
-            else:
-                # 未提供复权参数时，保持既有的原始列回退语义。
-                selected[col] = df[raw_col]
 
-        result = pd.DataFrame(selected, index=df.index, copy=False)
+                selected.update(apply_published_adjustment(df, missing))
+        result = pd.DataFrame(
+            {col: selected[col] for col in cols if col in selected},
+            index=df.index, copy=False,
+        )
         if start_dt is not None or end_dt is not None:
             result = self._filter_data_by_calc_window(
                 result,

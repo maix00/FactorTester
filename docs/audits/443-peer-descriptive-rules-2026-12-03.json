@@ -1,0 +1,815 @@
+{
+  "status": "passed",
+  "source_code_revision": "4920300c54a5846a1f9552f410cf32d9bf14c091",
+  "snapshot_id": "367a067eab46e55fee31",
+  "source_receipt_sha256": "806eecc739a430501b0e7721c28246a83dba4ba133477f7638882f4d32e6af19",
+  "handoff_sha256": "0975aa49192da3e6ad4ee4f2e51a96a7d6558646caeaad18c736596d116c562f",
+  "as_of": "2026-12-02T18:13:04.599930+00:00",
+  "groups": [
+    {
+      "source_group": "cross-border-economic-peer.v1",
+      "configuration": {
+        "schema_version": 1,
+        "window": {
+          "start": "2026-08-25",
+          "end": "2026-11-30",
+          "endpoints": 64,
+          "anchor": "frozen_interval_start"
+        },
+        "products": [
+          "cn_public_fund_share:006297",
+          "cn_public_fund_share:006880",
+          "cn_public_fund_share:011557",
+          "cn_public_fund_share:012386"
+        ],
+        "quantile": {
+          "q": 0.2,
+          "method": "linear",
+          "complete_count": 4
+        },
+        "retain": {
+          "return_above_peer_mean": true,
+          "drawdown_at_least_group_median": true
+        },
+        "exclude": {
+          "return_below_q20": true,
+          "return_below_peer_mean": true
+        },
+        "otherwise": "watch",
+        "decision_codes": {
+          "1": "retain",
+          "0": "watch",
+          "-1": "exclude"
+        },
+        "availability_mode": "observed_after_capture"
+      },
+      "configuration_sha256": "941dbb692ef674bc8aa97665af7a570c1f477ca5c088aa703d96e3c44a8d773b",
+      "column_ref": "research-column:sha256:55e6954e9b7c005097566fca8b57bfb52124b157115e164109b6b79fa8ee8231",
+      "selected_rows_sha256": "1ff678780048bfcfce884193a379709a20fe65893df408c385c518bebaa2e777",
+      "source_action_receipts": [
+        {
+          "schema_version": 1,
+          "member_id": "cash",
+          "mode": "observed_retrospective",
+          "snapshot_id": "367a067eab46e55fee31",
+          "content_revision": "2525b5d4cb4c225ef692599c66801b7f288ca9ba4102cd92bf5a55fb3a204a02",
+          "normalized_rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "rows": 0,
+          "unknown_availability_excluded": 0,
+          "coverage_role": "actual_observed_rows_not_qualification",
+          "as_of": null,
+          "snapshot_observation_proof_at": "2026-12-03T02:13:03.599930+08:00",
+          "availability_basis": "observed_retrospective",
+          "provider_semantics_version": "fund-columns.v3-contract-events",
+          "platform_installation_binding": null
+        },
+        {
+          "schema_version": 1,
+          "member_id": "cash",
+          "mode": "observed_retrospective",
+          "snapshot_id": "367a067eab46e55fee31",
+          "content_revision": "2525b5d4cb4c225ef692599c66801b7f288ca9ba4102cd92bf5a55fb3a204a02",
+          "normalized_rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "rows": 0,
+          "unknown_availability_excluded": 0,
+          "coverage_role": "actual_observed_rows_not_qualification",
+          "as_of": null,
+          "snapshot_observation_proof_at": "2026-12-03T02:13:03.599930+08:00",
+          "availability_basis": "observed_retrospective",
+          "provider_semantics_version": "fund-columns.v3-contract-events",
+          "platform_installation_binding": null
+        },
+        {
+          "schema_version": 1,
+          "member_id": "cash",
+          "mode": "observed_retrospective",
+          "snapshot_id": "367a067eab46e55fee31",
+          "content_revision": "2525b5d4cb4c225ef692599c66801b7f288ca9ba4102cd92bf5a55fb3a204a02",
+          "normalized_rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "rows": 0,
+          "unknown_availability_excluded": 0,
+          "coverage_role": "actual_observed_rows_not_qualification",
+          "as_of": null,
+          "snapshot_observation_proof_at": "2026-12-03T02:13:03.599930+08:00",
+          "availability_basis": "observed_retrospective",
+          "provider_semantics_version": "fund-columns.v3-contract-events",
+          "platform_installation_binding": null
+        },
+        {
+          "schema_version": 1,
+          "member_id": "cash",
+          "mode": "observed_retrospective",
+          "snapshot_id": "367a067eab46e55fee31",
+          "content_revision": "2525b5d4cb4c225ef692599c66801b7f288ca9ba4102cd92bf5a55fb3a204a02",
+          "normalized_rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "rows": 0,
+          "unknown_availability_excluded": 0,
+          "coverage_role": "actual_observed_rows_not_qualification",
+          "as_of": null,
+          "snapshot_observation_proof_at": "2026-12-03T02:13:03.599930+08:00",
+          "availability_basis": "observed_retrospective",
+          "provider_semantics_version": "fund-columns.v3-contract-events",
+          "platform_installation_binding": null
+        }
+      ],
+      "source_q20": -0.05842942885421385,
+      "source_median_drawdown": -0.05238423002033521,
+      "comparisons": [
+        {
+          "product_ref": "cn_public_fund_share:006297",
+          "expected_metrics": {
+            "return_value": -0.020582156389940875,
+            "drawdown": -0.032975525976813524,
+            "peer_return": -0.041751969092007846,
+            "peer_relative_return_difference": 0.02116981270206697
+          },
+          "actual": {
+            "wealth": 0.9794178436100586,
+            "return_value": -0.02058215638994143,
+            "drawdown": -0.03297552597681397,
+            "peer_return": -0.04175196909200804,
+            "q20": -0.05842942885421458,
+            "median_drawdown": -0.05238423002033599,
+            "peer_relative_return_difference": 0.02116981270206661,
+            "decision": 1.0
+          },
+          "expected_status": "retain",
+          "actual_status": "retain"
+        },
+        {
+          "product_ref": "cn_public_fund_share:006880",
+          "expected_metrics": {
+            "return_value": -0.026246105919003893,
+            "drawdown": -0.032566454220426366,
+            "peer_return": -0.041751969092007846,
+            "peer_relative_return_difference": 0.015505863173003953
+          },
+          "actual": {
+            "wealth": 0.9737538940809969,
+            "return_value": -0.026246105919003115,
+            "drawdown": -0.03256645422042581,
+            "peer_return": -0.04175196909200804,
+            "q20": -0.05842942885421458,
+            "median_drawdown": -0.05238423002033599,
+            "peer_relative_return_difference": 0.015505863173004925,
+            "decision": 1.0
+          },
+          "expected_status": "retain",
+          "actual_status": "retain"
+        },
+        {
+          "product_ref": "cn_public_fund_share:011557",
+          "expected_metrics": {
+            "return_value": -0.06839169790618993,
+            "drawdown": -0.07877023831180652,
+            "peer_return": -0.041751969092007846,
+            "peer_relative_return_difference": -0.026639728814182084
+          },
+          "actual": {
+            "wealth": 0.9316083020938101,
+            "return_value": -0.06839169790618993,
+            "drawdown": -0.07877023831180652,
+            "peer_return": -0.04175196909200804,
+            "q20": -0.05842942885421458,
+            "median_drawdown": -0.05238423002033599,
+            "peer_relative_return_difference": -0.02663972881418189,
+            "decision": -1.0
+          },
+          "expected_status": "exclude",
+          "actual_status": "exclude"
+        },
+        {
+          "product_ref": "cn_public_fund_share:012386",
+          "expected_metrics": {
+            "return_value": -0.05178791615289646,
+            "drawdown": -0.0717929340638569,
+            "peer_return": -0.041751969092007846,
+            "peer_relative_return_difference": -0.010035947060888617
+          },
+          "actual": {
+            "wealth": 0.9482120838471023,
+            "return_value": -0.051787916152897684,
+            "drawdown": -0.071792934063858,
+            "peer_return": -0.04175196909200804,
+            "q20": -0.05842942885421458,
+            "median_drawdown": -0.05238423002033599,
+            "peer_relative_return_difference": -0.010035947060889644,
+            "decision": 0.0
+          },
+          "expected_status": "watch",
+          "actual_status": "watch"
+        }
+      ],
+      "jobs": [
+        {
+          "metric": "wealth",
+          "job_id": "peer-original-wealth",
+          "job_spec_hash": "1851210101f06eb7f2d2dd959a4dc75e4154a5e369b426add88459da1207fe7a",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "bad5daea3ee6a6b21c83d9ee26ee1167af8ebeb2ac42837977eefe0b2e0b6787",
+              "bytes": 11178
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "return_value",
+          "job_id": "peer-original-return_value",
+          "job_spec_hash": "0cce684bee0e75e1d34789817b7e174ccb64566b13cd94fb8421879684399507",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "1d2008c3a2c99b6c6ec688b12cf59e5656671f3a2108df212aa57f6bbfb8b96d",
+              "bytes": 11926
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "drawdown",
+          "job_id": "peer-original-drawdown",
+          "job_spec_hash": "b942430a8a002e0432255aa310392d4cf7ba05ce1a68003b8b4d97f7c9bc4d11",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "f73b031b7959f6f58dc5cc47029c3caff78add7c54ea696da09b9a5b5e003d43",
+              "bytes": 11751
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "peer_return",
+          "job_id": "peer-original-peer_return",
+          "job_spec_hash": "039acb1a7088e5dae9fa9c63ae472284754d42e8b8355d3406a049a6340314e5",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "d55a9d3e97f6a9fe122677b43a7081b2115d8b5decf42a88a209077d73327309",
+              "bytes": 11953
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "q20",
+          "job_id": "peer-original-q20",
+          "job_spec_hash": "5976a8768ac0740019ba557072b0427f46fdac77cb7fc58b007d010956b05e42",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "8ef4fcd14a23b71a7a2cf63cd10189fc9241c96ec274a945e7e16d0050e0605c",
+              "bytes": 11881
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "median_drawdown",
+          "job_id": "peer-original-median_drawdown",
+          "job_spec_hash": "9993b86e06f78ad86627218e87d866fbb024591816d02a500c826fa703d3de1e",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "abb1a8627ea0a493000667b4d2a94639d5283a9f8143910f96161b8fdb0a8c55",
+              "bytes": 11781
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "peer_relative_return_difference",
+          "job_id": "peer-original-peer_relative_return_difference",
+          "job_spec_hash": "b922718bc68592744e1b0610fec109e239d140686989e7b125a20fd42e552b5e",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "0206b37b623be8e2c86bab2d1a844bfd7979f725ab2240fea6381f3008a4c9a6",
+              "bytes": 11965
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "decision",
+          "job_id": "peer-original-decision",
+          "job_spec_hash": "eeb0e784cd6cf66371df1b24a660156ac72478e41893fd7bdbc5197b0eb6a178",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "5079962d17282aec6a3394e60274d947e0d8093270f2e78240a46f230cea9671",
+              "bytes": 7520
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source_group": "fof-c800-totalwealth20-80.v1",
+      "configuration": {
+        "schema_version": 1,
+        "window": {
+          "start": "2026-08-25",
+          "end": "2026-11-30",
+          "endpoints": 64,
+          "anchor": "frozen_interval_start"
+        },
+        "products": [
+          "cn_public_fund_share:010277",
+          "cn_public_fund_share:010866",
+          "cn_public_fund_share:012508",
+          "cn_public_fund_share:013539"
+        ],
+        "quantile": {
+          "q": 0.2,
+          "method": "linear",
+          "complete_count": 4
+        },
+        "retain": {
+          "return_above_peer_mean": true,
+          "drawdown_at_least_group_median": true
+        },
+        "exclude": {
+          "return_below_q20": true,
+          "return_below_peer_mean": true
+        },
+        "otherwise": "watch",
+        "decision_codes": {
+          "1": "retain",
+          "0": "watch",
+          "-1": "exclude"
+        },
+        "availability_mode": "observed_after_capture"
+      },
+      "configuration_sha256": "bc61a64c8f4bf6a4eb06d62dff899cbe033601375330ee3aea4f25377486b80a",
+      "column_ref": "research-column:sha256:701ef1a5d2647429d1cb6cdaff782daaaf0bc10d450223d64c5186db9b519008",
+      "selected_rows_sha256": "58b1506efdf0a77075413e3a4d9f75eab6d223bdb66308bb45b48571ac4a7831",
+      "source_action_receipts": [
+        {
+          "schema_version": 1,
+          "member_id": "cash",
+          "mode": "observed_retrospective",
+          "snapshot_id": "367a067eab46e55fee31",
+          "content_revision": "2525b5d4cb4c225ef692599c66801b7f288ca9ba4102cd92bf5a55fb3a204a02",
+          "normalized_rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "rows": 0,
+          "unknown_availability_excluded": 0,
+          "coverage_role": "actual_observed_rows_not_qualification",
+          "as_of": null,
+          "snapshot_observation_proof_at": "2026-12-03T02:13:03.599930+08:00",
+          "availability_basis": "observed_retrospective",
+          "provider_semantics_version": "fund-columns.v3-contract-events",
+          "platform_installation_binding": null
+        },
+        {
+          "schema_version": 1,
+          "member_id": "cash",
+          "mode": "observed_retrospective",
+          "snapshot_id": "367a067eab46e55fee31",
+          "content_revision": "2525b5d4cb4c225ef692599c66801b7f288ca9ba4102cd92bf5a55fb3a204a02",
+          "normalized_rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "rows": 0,
+          "unknown_availability_excluded": 0,
+          "coverage_role": "actual_observed_rows_not_qualification",
+          "as_of": null,
+          "snapshot_observation_proof_at": "2026-12-03T02:13:03.599930+08:00",
+          "availability_basis": "observed_retrospective",
+          "provider_semantics_version": "fund-columns.v3-contract-events",
+          "platform_installation_binding": null
+        },
+        {
+          "schema_version": 1,
+          "member_id": "cash",
+          "mode": "observed_retrospective",
+          "snapshot_id": "367a067eab46e55fee31",
+          "content_revision": "2525b5d4cb4c225ef692599c66801b7f288ca9ba4102cd92bf5a55fb3a204a02",
+          "normalized_rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "rows": 0,
+          "unknown_availability_excluded": 0,
+          "coverage_role": "actual_observed_rows_not_qualification",
+          "as_of": null,
+          "snapshot_observation_proof_at": "2026-12-03T02:13:03.599930+08:00",
+          "availability_basis": "observed_retrospective",
+          "provider_semantics_version": "fund-columns.v3-contract-events",
+          "platform_installation_binding": null
+        },
+        {
+          "schema_version": 1,
+          "member_id": "cash",
+          "mode": "observed_retrospective",
+          "snapshot_id": "367a067eab46e55fee31",
+          "content_revision": "2525b5d4cb4c225ef692599c66801b7f288ca9ba4102cd92bf5a55fb3a204a02",
+          "normalized_rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "rows": 0,
+          "unknown_availability_excluded": 0,
+          "coverage_role": "actual_observed_rows_not_qualification",
+          "as_of": null,
+          "snapshot_observation_proof_at": "2026-12-03T02:13:03.599930+08:00",
+          "availability_basis": "observed_retrospective",
+          "provider_semantics_version": "fund-columns.v3-contract-events",
+          "platform_installation_binding": null
+        }
+      ],
+      "source_q20": -0.04163362941960593,
+      "source_median_drawdown": -0.0532316720089267,
+      "comparisons": [
+        {
+          "product_ref": "cn_public_fund_share:010277",
+          "expected_metrics": {
+            "return_value": -0.042430086788814325,
+            "drawdown": -0.058410990489000336,
+            "peer_return": -0.03749264304605049,
+            "peer_relative_return_difference": -0.004937443742763836
+          },
+          "actual": {
+            "wealth": 0.9575699132111862,
+            "return_value": -0.04243008678881377,
+            "drawdown": -0.05841099048899989,
+            "peer_return": -0.037492643046050905,
+            "q20": -0.04163362941960611,
+            "median_drawdown": -0.05323167200892742,
+            "peer_relative_return_difference": -0.004937443742762865,
+            "decision": -1.0
+          },
+          "expected_status": "exclude",
+          "actual_status": "exclude"
+        },
+        {
+          "product_ref": "cn_public_fund_share:010866",
+          "expected_metrics": {
+            "return_value": -0.030058145264609815,
+            "drawdown": -0.038344312260347735,
+            "peer_return": -0.03749264304605049,
+            "peer_relative_return_difference": 0.007434497781440674
+          },
+          "actual": {
+            "wealth": 0.9699418547353897,
+            "return_value": -0.03005814526461026,
+            "drawdown": -0.038344312260347846,
+            "peer_return": -0.037492643046050905,
+            "q20": -0.04163362941960611,
+            "median_drawdown": -0.05323167200892742,
+            "peer_relative_return_difference": 0.0074344977814406465,
+            "decision": 1.0
+          },
+          "expected_status": "retain",
+          "actual_status": "retain"
+        },
+        {
+          "product_ref": "cn_public_fund_share:012508",
+          "expected_metrics": {
+            "return_value": -0.04110265784013367,
+            "drawdown": -0.056086742237555165,
+            "peer_return": -0.03749264304605049,
+            "peer_relative_return_difference": -0.003610014794083183
+          },
+          "actual": {
+            "wealth": 0.9588973421598657,
+            "return_value": -0.04110265784013434,
+            "drawdown": -0.05608674223755539,
+            "peer_return": -0.037492643046050905,
+            "q20": -0.04163362941960611,
+            "median_drawdown": -0.05323167200892742,
+            "peer_relative_return_difference": -0.0036100147940834326,
+            "decision": 0.0
+          },
+          "expected_status": "watch",
+          "actual_status": "watch"
+        },
+        {
+          "product_ref": "cn_public_fund_share:013539",
+          "expected_metrics": {
+            "return_value": -0.03637968229064403,
+            "drawdown": -0.050376601780298236,
+            "peer_return": -0.03749264304605049,
+            "peer_relative_return_difference": 0.0011129607554064558
+          },
+          "actual": {
+            "wealth": 0.9636203177093547,
+            "return_value": -0.036379682290645254,
+            "drawdown": -0.05037660178029946,
+            "peer_return": -0.037492643046050905,
+            "q20": -0.04163362941960611,
+            "median_drawdown": -0.05323167200892742,
+            "peer_relative_return_difference": 0.0011129607554056509,
+            "decision": 1.0
+          },
+          "expected_status": "retain",
+          "actual_status": "retain"
+        }
+      ],
+      "jobs": [
+        {
+          "metric": "wealth",
+          "job_id": "peer-c800-wealth",
+          "job_spec_hash": "46a681b2281d677355fc961382c5912b16806e7a4b0fab27b058e1fdccb8a682",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "16549b308ef8f3687e0bbe8183bfd2fe65c51ccfceeca87cd68f4faf61c634ef",
+              "bytes": 11196
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "return_value",
+          "job_id": "peer-c800-return_value",
+          "job_spec_hash": "3bf4e490c30dad625bd8627d7626126e45921016eefe93923e75418d28453612",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "c6965a076bd6706ab7cf0342f002b0e556dd56bfccc1bbb1b6fd7188a7928475",
+              "bytes": 11954
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "drawdown",
+          "job_id": "peer-c800-drawdown",
+          "job_spec_hash": "ab18ba6c02f8a69bfcaae18589c87dff8e517b9e59de4564a872a5c0aae3215f",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "2e38e1147376d1d7718a3e08af464502bd11c2092cb67473f41d7e50fe478795",
+              "bytes": 11798
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "peer_return",
+          "job_id": "peer-c800-peer_return",
+          "job_spec_hash": "d87837d7bf55702bc953cd6c979f722a1680f5367894aed1a93bbf9310015f2f",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "c8b4a611e778af33c43d9ba8514c027c75d65456c0e86ab264c461e959bb5449",
+              "bytes": 11950
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "q20",
+          "job_id": "peer-c800-q20",
+          "job_spec_hash": "c56c27e9bbc8320597a01ffaecc87b3f523ef965c74090204e7ee03206cda02c",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "27713774908a83b88f547924919a8b95eedf9364a999dcbb54eaa67f88ee73d4",
+              "bytes": 11934
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "median_drawdown",
+          "job_id": "peer-c800-median_drawdown",
+          "job_spec_hash": "5621ad5f230d14b41e91fdf0dcfda8b640d89f6ea910138dc7466d370bff569a",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "c999674aab71259d179ce37676e5a4de8208f2ae3aa3cc43dbcb7fb5dae16aca",
+              "bytes": 11842
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "peer_relative_return_difference",
+          "job_id": "peer-c800-peer_relative_return_difference",
+          "job_spec_hash": "610cc30589459025547e8e56d084034be27da3b8509827ac8c7ab60f4111a741",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "a26c79732dbea7183a26faae613392935f292a8a6e42a2cbf5ae0ddbc8947e5c",
+              "bytes": 12150
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        },
+        {
+          "metric": "decision",
+          "job_id": "peer-c800-decision",
+          "job_spec_hash": "60332b488d26501c048194d07a679f3ce5e9e5bc9e37127a1a2726d695115fb9",
+          "artifacts": [
+            {
+              "name": "factor_series_data",
+              "sha256": "ed37179794af10eded0aa6fef47c8c1ac019cffceaf41e9ea44b9df138a56a35",
+              "bytes": 7529
+            },
+            {
+              "name": "factor_series_receipt",
+              "sha256": "29da4ad757652e2342b4a4b695d38debb09797300ce81429994a9c12f73eb548",
+              "bytes": 87
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "frontend_model": {
+    "status": "passed",
+    "model": "existing-factor-result",
+    "blocks": 16,
+    "series": 64,
+    "civil_dates": true,
+    "non_bar": true,
+    "rendered_browser": false
+  },
+  "actual_common_window_wealth_metrics_and_statuses_reproduced": true,
+  "native_rust_only": true,
+  "new_operator_or_engine": false,
+  "recorded_action_free_window_only": true,
+  "cash_splits_generalized": false,
+  "cash_clock_source_limitation_unchanged": true,
+  "historical_eligibility_verified": false,
+  "lookthrough_verified": false,
+  "paid_costs_verified": false,
+  "predictive_validity_claimed": false,
+  "local_identity_fixture": true,
+  "keycloak_tested": false,
+  "amqp_tested": false,
+  "couchdb_tested": false,
+  "rendered_browser": false,
+  "orders": 0,
+  "production_registered": false,
+  "source_unchanged": true,
+  "elapsed_seconds": 18.527885499875993,
+  "peak_rss_bytes": 385728512,
+  "acceptance_code_revision": "965ef6e10",
+  "original_receipt_sha256": "a274175966542b6c4b54a1feb1d3d2b36f2a429e183370882a47b3c9b351922e",
+  "normal_hook_passed": 112,
+  "focused_passed": 11,
+  "repeat_r2_r3_config_input_job_artifact_hashes_identical": true,
+  "max_final_metric_absolute_error": 1.2212453270876722e-15,
+  "source_snapshot_content_revision": "2525b5d4cb4c225ef692599c66801b7f288ca9ba4102cd92bf5a55fb3a204a02",
+  "source_candidate_version": "f808920ad88d3473",
+  "authored_factor_exports": [
+    {
+      "group": "original",
+      "metric": "wealth",
+      "relative_path": "authored/original/DescriptivePeerWealth.py",
+      "sha256": "bd39015934c3c21ce21b4f2d7d89e753e9c73210520c841ef761553e4ae548ac"
+    },
+    {
+      "group": "original",
+      "metric": "return_value",
+      "relative_path": "authored/original/DescriptivePeerReturnValue.py",
+      "sha256": "358ca24f81a1331868f771bb02a935c047dc1cf586262658c53f2e39904f3cc6"
+    },
+    {
+      "group": "original",
+      "metric": "drawdown",
+      "relative_path": "authored/original/DescriptivePeerDrawdown.py",
+      "sha256": "c4280372a9699df352c469e0f16d8cb85d6550fc11f37a324307dcbd480f7899"
+    },
+    {
+      "group": "original",
+      "metric": "peer_return",
+      "relative_path": "authored/original/DescriptivePeerPeerReturn.py",
+      "sha256": "64b9e25fe349eb823dbf80f89954021170185bcebc25f2e72d56999508b50567"
+    },
+    {
+      "group": "original",
+      "metric": "q20",
+      "relative_path": "authored/original/DescriptivePeerQ20.py",
+      "sha256": "5b48b3f408db98687ce28195e8b2d43fa5066a4e1fb169b3b9d60a1de3c60994"
+    },
+    {
+      "group": "original",
+      "metric": "median_drawdown",
+      "relative_path": "authored/original/DescriptivePeerMedianDrawdown.py",
+      "sha256": "abc4345c4a0a66fa13082ee1865997adef8e02909096190d69e3bad1a4110248"
+    },
+    {
+      "group": "original",
+      "metric": "peer_relative_return_difference",
+      "relative_path": "authored/original/DescriptivePeerPeerRelativeReturnDifference.py",
+      "sha256": "94588153c12e50610670ea7b6977167257350ef72d0057dd0beb3c201ad4c226"
+    },
+    {
+      "group": "original",
+      "metric": "decision",
+      "relative_path": "authored/original/DescriptivePeerDecision.py",
+      "sha256": "bb2fc1789481a87fc7b84304f8c286ba8477eacf91fa24b1a2a427aa48207012"
+    },
+    {
+      "group": "c800",
+      "metric": "wealth",
+      "relative_path": "authored/c800/DescriptivePeerWealth.py",
+      "sha256": "8e0e01493b44f4c97edd6307939ed8eff354d8b5502cd06e38c2ddb3508fc5fc"
+    },
+    {
+      "group": "c800",
+      "metric": "return_value",
+      "relative_path": "authored/c800/DescriptivePeerReturnValue.py",
+      "sha256": "412a52d96fcc3b8e4f7dbe8d68469cf01948658167da8f438a67aee64cf91b22"
+    },
+    {
+      "group": "c800",
+      "metric": "drawdown",
+      "relative_path": "authored/c800/DescriptivePeerDrawdown.py",
+      "sha256": "61ce7c99ca55bacc3c1884218710a3de6871d430da20b81603bbdd1cb5079274"
+    },
+    {
+      "group": "c800",
+      "metric": "peer_return",
+      "relative_path": "authored/c800/DescriptivePeerPeerReturn.py",
+      "sha256": "cb768748678bdf45f794ff8d588f5e2dd4a3e7e68aa1e75235c041ecadd09ee3"
+    },
+    {
+      "group": "c800",
+      "metric": "q20",
+      "relative_path": "authored/c800/DescriptivePeerQ20.py",
+      "sha256": "4fd3507f7406c769efcba1f12406c41ea1815db52f9a08e1f9a55b10890742a1"
+    },
+    {
+      "group": "c800",
+      "metric": "median_drawdown",
+      "relative_path": "authored/c800/DescriptivePeerMedianDrawdown.py",
+      "sha256": "693c232df90b6b2685ee4da392fdbf5607101e090a8e1688da9940fa84ddbfa3"
+    },
+    {
+      "group": "c800",
+      "metric": "peer_relative_return_difference",
+      "relative_path": "authored/c800/DescriptivePeerPeerRelativeReturnDifference.py",
+      "sha256": "1e96814961648f4f3cb33279e15074675cf531d81a5ddddbcb6a108fe8d74564"
+    },
+    {
+      "group": "c800",
+      "metric": "decision",
+      "relative_path": "authored/c800/DescriptivePeerDecision.py",
+      "sha256": "d57d167aac087ac0cd693e7dbd20f1a098a220f63375d1a240fc1f5c99addb03"
+    }
+  ],
+  "ownership_note": "Complete sources and method configs exported from the own local fixture Jobs. Installation owner remains acceptance-fixture; not an authorized production submission or substitute for real user binding.",
+  "missing_gap_regression": "Initial test found that current completeness allowed resumed output after a hole. Eligibility now takes prefix minimum complete-cohort fraction; all subsequent window outputs remain NaN. Native prefix/flat-threshold/missing tests pass.",
+  "scope_note": "Actual selected action-free recorded interval only. Source wealth proxy and descriptive rule reproduced; historical eligibility, actual lookthrough, paid fees, managed Run authentication, queued/central production persistence, rendered UI and future predictive validity remain unproved.",
+  "rollback": "Local commits only, no source-data/runtime/production migration. Revert acceptance commits to remove recipe/verifier; keep raw evidence."
+}

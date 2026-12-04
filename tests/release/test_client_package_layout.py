@@ -6,7 +6,6 @@ import pytest
 
 from scripts.release.package_layout import validate_client_package_layout
 
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -69,6 +68,30 @@ packages = ["tools.cli", "traderesearch_cli_bootstrap"]
 [tool.setuptools.package-dir]
 "tools.cli" = "."
 "traderesearch_cli_bootstrap" = "bootstrap"
+""",
+        encoding="utf-8",
+    )
+
+    validate_client_package_layout(tmp_path)
+
+
+def test_accepts_an_explicit_package_mapping_outside_client_root(
+    tmp_path: Path,
+) -> None:
+    client = tmp_path / "tools/cli"
+    contract = tmp_path / "tools/strategy_contract"
+    client.mkdir(parents=True)
+    contract.mkdir(parents=True)
+    (client / "__init__.py").write_text("", encoding="utf-8")
+    (contract / "__init__.py").write_text("", encoding="utf-8")
+    (client / "pyproject.toml").write_text(
+        """
+[tool.setuptools]
+packages = ["tools.cli", "tools.strategy_contract"]
+
+[tool.setuptools.package-dir]
+"tools.cli" = "."
+"tools.strategy_contract" = "../strategy_contract"
 """,
         encoding="utf-8",
     )

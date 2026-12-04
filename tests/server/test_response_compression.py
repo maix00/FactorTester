@@ -1,9 +1,8 @@
 """Manager responses are compressed so a slow uplink carries what it must.
 
 The factor library list alone is close to a megabyte of JSON and a cold visit
-pulls dozens of module files; both are read over a public uplink, so the
-compression decision is shared by the JSON routes, the proxy pass-through and
-static modules.
+pulls several app assets over a public uplink, so the compression decision is
+shared by JSON routes, proxy pass-through and static app assets.
 """
 
 from __future__ import annotations
@@ -54,10 +53,13 @@ class _StaticHandler(CoreGetRoutesMixin, _Handler):
     def _public_login_gate(self, parsed, *, method="GET"):
         return True
 
+    def _get_manager_identity_route(self, _parsed):
+        return False
+
     def __getattr__(self, name):
         # The entry route chains through sibling mixins; only the static branch
         # is under test, so an unhandled sibling route simply continues.
-        if name.startswith("_get_") or name.endswith("_get"):
+        if name.startswith(("_get_", "_serve_")) or name.endswith("_get"):
             return lambda *args, **kwargs: False
         raise AttributeError(name)
 
@@ -110,19 +112,26 @@ def test_json_response_stays_plain_without_accept_encoding():
     assert json.loads(handler.wfile.getvalue().decode("utf-8")) == {"ok": True}
 
 
-def test_static_module_is_gzipped_and_keeps_its_cache_policy():
+def test_agent_chat_mount_asset_is_gzipped_and_keeps_its_cache_policy():
+    from server.manager.web_assets import web_app_asset_versions
+
+    relative = "vendor/web-app/agent/chatkit/mount.js"
+    version = web_app_asset_versions()[relative]
     handler = _StaticHandler("gzip")
-    assert handler._get_entry_routes(urlparse("/research-static/app/runtime.js"))
+    assert handler._get_entry_routes(urlparse(
+        f"/app-static/{relative}?v={version}"
+    ))
     assert handler.status == 200
     assert handler.header("Content-Encoding") == "gzip"
     assert handler.header("Cache-Control") == "public, max-age=31536000, immutable"
     body = gzip.decompress(handler.wfile.getvalue())
-    assert b"runtime" in body or b"() =>" in body or b"function" in body
+    assert b"FTAgentChat" in body
 
 
-def test_static_module_shell_is_not_cached_but_is_compressed():
+def test_react_shell_is_not_cached_and_has_the_app_entry():
     handler = _StaticHandler("gzip")
-    assert handler._get_entry_routes(urlparse("/research-static/research.html"))
+    assert handler._get_session_and_shell_routes(urlparse("/app"))
     assert handler.status == 200
     assert handler.header("Cache-Control") == "no-store"
-    assert handler.header("Content-Encoding") == "gzip"
+    assert handler.header("Content-Encoding") is None
+    assert b"/app-static/vendor/web-app/loader.js" in handler.wfile.getvalue()

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 import pytest
+from click.testing import CliRunner
 from flask import Flask, Response, jsonify, request, session
 from werkzeug.serving import make_server
 
@@ -100,7 +102,6 @@ def fake_server() -> Iterator[str]:
             "configuration_revision": 1,
             "analyses": ["ic"],
             "retention_mode": "summary",
-            "step_mode": False,
             "run_input_dependencies": [{
                 "path": "run-configs/options.json",
                 "content": "{}\n",
@@ -117,7 +118,6 @@ def fake_server() -> Iterator[str]:
             configuration_fingerprint="b" * 64,
             analyses=["ic"],
             retention_mode="summary",
-            step_mode=False,
         )
 
     @app.post("/api/external-factor-artifacts/validate")
@@ -147,6 +147,19 @@ def fake_server() -> Iterator[str]:
             "application/json",
         ),
     }
+
+    @app.post("/api/jobs/job-1/artifacts/<name>/query")
+    def artifact_query(name):
+        from server.manager.services.job_artifact_query import query_artifact_value
+
+        assert session.get("username") == "alice"
+        assert name == "equity curve.json"
+        artifact = {"series": [{
+            "timestamps": [1, 2, 3], "values": [100, 101, 102],
+            "drawdown": [0, 0, 0], "max_drawdown": [0, 0, 0],
+        }]}
+        return jsonify(success=True, storage_server_id="storage",
+                       data=query_artifact_value(artifact, request.get_json()))
 
     @app.post("/api/jobs/job-1/artifacts/<name>/access")
     def job_artifact_access(name: str):
@@ -205,34 +218,23 @@ def fake_server() -> Iterator[str]:
             next_cursor=None,
         )
 
-    @app.get("/api/test-authoring/modules")
-    def modules():
-        parent = request.args.get("parent")
-        if parent == "single_factor_page":
-            return jsonify(success=True, parent=parent, modules=[{"key": "single_factor_page/setting_template", "label": "模板", "kind": "tab"}])
-        return jsonify(success=True, modules=[{"key": "single_factor_page", "label": "因子家族测试设置", "kind": "module", "has_children": True}])
-
-    @app.get("/static/config/modules.json")
+    @app.get("/api/modules")
     def home_modules():
-        return jsonify(success=True, modules=[{"id": "single_factor_test", "title": "单因子测试"}])
+        return jsonify(version=2, modules=[
+            {"id": "jobs", "title": "测试台", "sidebarVisible": True,
+             "children": [{"id": "jobs.types"}]},
+            {"id": "backtest", "title": "回测", "sidebarVisible": False, "homeVisible": False},
+        ])
 
-    @app.get("/api/test-authoring/modules/<application>")
-    def settings(application: str):
-        return jsonify(
-            success=True,
-            application=application,
-            tab_lists={"local-settings": [{"key": "engine", "label": "执行引擎"}]},
-            defaults={"engine_mode": {"value": "auto", "label": "执行模式", "editor": "select", "tab_key": "engine"}},
-        )
+    @app.get("/api/test-authoring/configuration-schema")
+    def configuration_schema():
+        from server.manager.services.test_authoring import TestAuthoringService
 
-    @app.get("/api/test-authoring/modules/<application>/tabs/<tab_key>")
-    def tab(application: str, tab_key: str):
-        return jsonify(
-            success=True,
-            application=application,
-            tab={"key": tab_key, "label": "执行引擎"},
-            settings=[{"key": "engine_mode", "label": "执行模式", "editor": "select", "default": "auto", "tab": tab_key}],
+        assert session.get("username") == "alice"
+        response = TestAuthoringService().get(
+            request.path, owner="alice", query=request.args.to_dict(flat=False),
         )
+        return jsonify(response.payload), response.status
 
     @app.get("/api/product-library/product-groups")
     def product_groups():
@@ -498,8 +500,7 @@ def test_client_uses_real_http_and_cookies(fake_server: str, tmp_path) -> None:
     assert client.job_order_audit("job-1")["strategies"]["A1"]["groups"][0][
         "order_group_id"
     ] == "G1"
-    assert client.list_modules()[0]["key"] == "single_factor_test"
-    assert client.list_modules(parent="single_factor_page")[0]["kind"] == "tab"
+    assert [module["key"] for module in client.list_modules()] == ["jobs"]
     assert client.data_availability(
         products=["A.DCE"],
         sources=["Local"],
@@ -593,30 +594,72 @@ def test_client_discards_corrupt_cookie_jar_without_traceback(fake_server: str, 
 
     client = FactorTesterClient(HttpSession(fake_server, cookies=cookie_file))
 
-    assert client.list_modules()[0]["key"] == "single_factor_test"
+    assert [module["key"] for module in client.list_modules()] == ["jobs"]
     assert cookie_file.read_text(encoding="utf-8").startswith("#LWP-Cookies-2.0")
 
 
-def test_client_fetches_settings_and_candidates(fake_server: str, tmp_path) -> None:
+def test_cli_describes_current_configuration_contract(fake_server: str, tmp_path, monkeypatch) -> None:
+    from tools.cli.app import cli
+    from tools.cli.commands import configuration
+
+    client = FactorTesterClient(HttpSession(fake_server, cookies=tmp_path / "cookies.lwp"))
+    _authenticate_test_client(client)
+    monkeypatch.setattr(configuration, "client_from_config", lambda: client)
+    runner = CliRunner()
+
+    result = runner.invoke(cli, ["describe", "backtest", "--locale", "en"])
+    assert result.exit_code == 0, result.output
+    backtest = json.loads(result.output)
+    assert backtest["analysis"] == "backtest"
+    fields = backtest["schema"]["properties"]["execution"]["properties"]["settings"]["properties"]
+    assert "venues" in fields
+    assert backtest["venue_editor"]
+    assert backtest["outputs"]
+    assert all("backtest" in output["analyses"] for output in backtest["outputs"])
+
+    result = runner.invoke(cli, ["describe", "ic_test", "--locale", "en"])
+    assert result.exit_code == 0, result.output
+    ic = json.loads(result.output)
+    assert ic["analysis"] == "ic"
+    assert ic["input_schema"]["properties"]["methods"]["title"] == "IC methods"
+    assert ic["input_defaults"]["horizon"]["sampling"] == "scale_aware"
+    assert "venue_editor" not in ic
+
+    result = runner.invoke(cli, ["describe", "unknown"])
+    assert result.exit_code == 1
+    assert "factor_type_analysis" in result.output
+
+
+def test_client_fetches_registered_candidates(fake_server: str, tmp_path) -> None:
     client = FactorTesterClient(HttpSession(fake_server, cookies=tmp_path / "cookies.lwp"))
     _authenticate_test_client(client)
 
-    assert client.manifest("group_test")["application"] == "group_test"
-    assert client.tab_manifest("group_test", "engine")["tab"]["key"] == "engine"
     assert client.product_group_catalog()["groups"][0]["id"] == "pg-1"
     with pytest.raises(ValueError, match="暂不支持候选列表类型"):
         client.list_candidates("product_path_selection")
     assert client.list_candidates("factor_candidates")[0]["alias"] == "SgCCS|N:2m"
 
 
-def test_client_detects_old_module_endpoint_when_parent_is_ignored(tmp_path) -> None:
-    app = Flask(__name__)
+def test_job_artifact_query_reuses_manager_projection(fake_server, tmp_path, monkeypatch):
+    from tools.cli.app import cli
+    from tools.cli.commands import job_artifact_query
 
-    @app.get("/api/test-authoring/modules")
-    def modules():
-        return jsonify(success=True, modules=[{"key": "single_factor_family_test"}])
+    client = FactorTesterClient(HttpSession(fake_server, cookies=tmp_path / "cookies.lwp"))
+    _authenticate_test_client(client)
+    monkeypatch.setattr(job_artifact_query, "client_from_config", lambda: client)
+    command = ["job", "query-artifact", "job-1", "equity curve.json", "--file", "-"]
+    runner = CliRunner()
 
-    with running_server(app) as url:
-        client = FactorTesterClient(HttpSession(url, cookies=tmp_path / "cookies.lwp"))
-        with pytest.raises(RuntimeError, match="分层导航版本"):
-            client.list_modules(parent="single_factor_family_test")
+    result = runner.invoke(cli, command, input='{"mode":"series","from":2,"to":3}')
+    assert result.exit_code == 0, result.output
+    response = json.loads(result.output)
+    assert response["storage_server_id"] == "storage"
+    assert response["job_id"] == "job-1"
+    assert response["artifact_name"] == "equity curve.json"
+    assert response["data"]["series"][0]["values"] == [101, 102]
+    assert response["data"]["sampling"]["visible_points"] == 2
+    assert response["data"]["sampling"]["source_points"] == 3
+
+    result = runner.invoke(cli, command, input='[1]')
+    assert result.exit_code == 1
+    assert "must be a JSON object" in result.output

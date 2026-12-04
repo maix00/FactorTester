@@ -6,7 +6,7 @@ from server.services.research_evidence_scope import (
     validate_applicability,
 )
 from tools.factors.factor_set_identity import freeze_factor_set_identity
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 FACTOR = freeze_factor_identity(

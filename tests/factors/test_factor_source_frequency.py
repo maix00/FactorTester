@@ -7,7 +7,7 @@ from tools.data.types import DataColumn
 from tools.data.types import DataFreq
 from tools.data.types import DataTime
 from tools.factors import FactorFamily
-from tools.factors.FactorExpr import ColumnRef
+from tools.factors.authoring import ColumnRef
 from tools.parameters import WindowParam
 
 
@@ -112,6 +112,19 @@ class _PreviousReloadProduct(_Product):
         ]
 
 
+def _session_calendar():
+    from alpha.factor import TradingSession
+
+    sessions = tuple(
+        TradingSession(
+            pd.Timestamp(f"{day} 09:01").value,
+            pd.Timestamp(f"{day} 09:04").value,
+        )
+        for day in ("2026-01-02", "2026-01-05")
+    )
+    return SimpleNamespace(sessions=sessions, timezone=None)
+
+
 def _window():
     return (
         DataTime.from_dict({"date": "2026-01-02", "time": "09:00", "tz": "Asia/Shanghai"}, precision="exact"),
@@ -139,9 +152,35 @@ def test_declared_source_frequency_overrides_daily_window_and_signal():
     )
 
     start_dt, end_dt = _window()
-    factor.evaluate([_Product()], start_dt=start_dt, end_dt=end_dt)
+    product = _Product()
+    result = factor.evaluate(
+        [product], start_dt=start_dt, end_dt=end_dt,
+        session_calendar=_session_calendar(),
+    )
 
     assert factor._source_freq == DataFreq.MIN1
+    assert list(result.columns) == [product]
+    assert result[product].tolist() == [1.0, 5.0]
+
+
+def test_evaluation_session_passes_frozen_calendar_to_alpha_batch():
+    from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
+
+    factor = _DeclaredMinuteSourceDailySignal().get_factor(
+        SourceFrequencyWindow="1D",
+        **{"$F": "1D", "$Rev": "0"},
+    )
+    factor.clear()
+    start_dt, end_dt = _window()
+    product = _Product()
+    session = FactorEvaluationSession(
+        products=[product], start_dt=start_dt, end_dt=end_dt,
+        alias="daily-source-frequency-calendar",
+    )
+
+    session.calc_factor(factor, session_calendar=_session_calendar())
+
+    assert factor._data[product].tolist() == [1.0, 5.0]
 
 
 def test_explicit_source_frequency_normalizes_string_input():
@@ -151,10 +190,13 @@ def test_explicit_source_frequency_normalizes_string_input():
     )
 
     start_dt, end_dt = _window()
-    result = factor.evaluate([_Product()], freq="MIN1", start_dt=start_dt, end_dt=end_dt)
+    result = factor.evaluate(
+        [_Product()], freq="MIN1", start_dt=start_dt, end_dt=end_dt,
+        session_calendar=_session_calendar(),
+    )
 
     assert factor._source_freq is DataFreq.MIN1
-    assert not result.empty
+    assert result.iloc[:, 0].tolist() == [1.0, 5.0]
 
 
 def test_explicit_source_frequency_accepts_product_frequency_from_previous_reload():
@@ -164,9 +206,12 @@ def test_explicit_source_frequency_accepts_product_frequency_from_previous_reloa
     )
 
     start_dt, end_dt = _window()
-    result = factor.evaluate([_PreviousReloadProduct()], freq="MIN1", start_dt=start_dt, end_dt=end_dt)
+    result = factor.evaluate(
+        [_PreviousReloadProduct()], freq="MIN1", start_dt=start_dt, end_dt=end_dt,
+        session_calendar=_session_calendar(),
+    )
 
-    assert not result.empty
+    assert result.iloc[:, 0].tolist() == [1.0, 5.0]
 
 
 def test_declared_source_frequency_skips_products_without_that_source():
@@ -178,9 +223,13 @@ def test_declared_source_frequency_skips_products_without_that_source():
     factor.clear()
 
     start_dt, end_dt = _window()
-    result = factor.evaluate([minute_product, _DailyOnlyProduct()], start_dt=start_dt, end_dt=end_dt)
+    result = factor.evaluate(
+        [minute_product, _DailyOnlyProduct()], start_dt=start_dt, end_dt=end_dt,
+        session_calendar=_session_calendar(),
+    )
 
     assert list(result.columns) == [minute_product]
+    assert result[minute_product].tolist() == [1.0, 5.0]
 
 
 def test_constant_factor_values_are_retained_for_visualization_and_ic():

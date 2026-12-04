@@ -23,12 +23,6 @@ WEB_TAB_CONTENT_ADAPTERS = frozenset({
     "category_selection", "run_inputs",
 })
 
-WEB_SURFACE_CONTENT_ADAPTERS = frozenset({
-    "settings", "backtest_groups", "backtest_long_short",
-    "backtest_custom_strategies", "ic_configuration_groups",
-})
-
-
 def audit_application_mounts(
     application: "ApplicationSettings", *, client: str = "web",
 ) -> list[str]:
@@ -108,13 +102,6 @@ def audit_application_mounts(
                 f"{application.application}/run/{key}: unsupported editor {editor}"
             )
 
-    for surface in manifest.get("surfaces", []):
-        adapter = str(surface.get("content_adapter") or "settings")
-        if adapter not in WEB_SURFACE_CONTENT_ADAPTERS:
-            errors.append(
-                f"{application.application}/surface/{surface.get('key')}: "
-                f"unknown content adapter {adapter}"
-            )
     return errors
 
 

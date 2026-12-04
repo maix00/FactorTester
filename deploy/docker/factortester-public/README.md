@@ -55,6 +55,11 @@ and restrict it and every secret to the owner. `FACTORTESTER_REVISION` must be
 the full SHA of a clean checkout. The image embeds that source and disables
 hot reload and service debug mode.
 
+The Manager starts and advertises one fixed `main` business instance on
+internal port 8000. A Manager configured with a fixed service can still inspect
+Git worktrees, but gives them no service ports. On startup it discards obsolete
+autostart entries for other worktrees.
+
 Use `scripts/server/factortester_public_container.sh` to validate, build,
 start, inspect, back up, restore-check, and verify the deployment. `up` never
 builds or pulls implicitly. A PostgreSQL outage does not stop or restart the

@@ -7,11 +7,11 @@ from typing import Any, Mapping, cast
 
 import pandas as pd
 
-from server.modules.shared.price_data_helpers import (
+from server.services.product_market_data.rows import (
     format_price_row,
     open_interest_column,
 )
-from server.modules.shared.price_services import (
+from server.services.product_catalog import (
     available_sources_for_product,
     cached_products,
     contract_available_freqs,

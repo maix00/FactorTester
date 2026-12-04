@@ -1,0 +1,29 @@
+{
+  "packet_revision": "5fb6b09022ae72a881cf675488e070c8ac8266dc",
+  "archive": ".artifacts/acceptance/443-leomax-managed-job-v2-20261202.tar.gz",
+  "archive_bytes": 3186690,
+  "archive_sha256": "4e620e8869869e07b27730275671c50b360bc7b04b83cdce95d0cb93c8b31bea",
+  "manifest_sha256": "189e428bedaf136843f90ee08e2d233bf9c4dabd0dd6c89aecf9d3207801a6ae",
+  "extracted_bytes": 12933103,
+  "sealed_regular_relative_files": 1751,
+  "actual_whole_chain_executed": false,
+  "pending": "LeoMax execution using existing images; no Mac Docker daemon",
+  "normal_hook_results": [
+    116,
+    122,
+    148,
+    87,
+    11
+  ],
+  "focused_combined_tests": 46,
+  "base_revision": "8bfaf9360",
+  "commits": [
+    "1f88828b0",
+    "54dce83fc",
+    "7c64ac283",
+    "8848a0b1a",
+    "5fb6b0902"
+  ],
+  "rollback": "source-only commits; revert relevant commit before independent integration; no service rollout performed",
+  "new_archive_plus_expanded_bytes": 16119793
+}

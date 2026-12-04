@@ -4,11 +4,11 @@ from flask import Flask
 import pytest
 
 import settings as Settings
-from server.modules.single_factor_test import research_jobs, sft_bp
-import server.modules.shared.submission_helpers  # noqa: F401 - product resolver
-from server.modules.shared.factor_preview_latex import RESOLVED_MATH_EXPR_VERSION
+from server.modules.research import research_jobs, research_bp
+import server.modules.products.product_path_selection  # noqa: F401 - product resolver
+from alpha.factor.presentation.serialized_formula import RESOLVED_MATH_EXPR_VERSION
 from server.services import factor_registry
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 from tools.factors import FactorFamily
 from tools.parameters import DataColumnParam, WindowParam
 from server.services.run_input_inspection import instantiate_factor_metadata
@@ -16,6 +16,9 @@ from server.services.run_input_inspection import instantiate_factor_metadata
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
+    # Exercise RunSpec compilation with the explicit local session contract;
+    # production Keycloak enforcement is covered by the identity route tests.
+    monkeypatch.setattr("server.identity.auth_mode.keycloak_enabled", lambda: False)
     # These lifecycle fixtures use synthetic product identities. Real category
     # expansion and membership drift are covered by test_product_scope_snapshot.
     monkeypatch.setattr(
@@ -27,7 +30,7 @@ def client(tmp_path, monkeypatch):
         family: f"""
 from tools.data.types import DataColumn
 from tools.factors import FactorFamily
-from tools.factors.FactorExpr import ColumnRef
+from tools.factors import ColumnRef
 
 class {family}(FactorFamily):
     @staticmethod
@@ -54,7 +57,7 @@ class {family}(FactorFamily):
     )
     app = Flask(__name__)
     app.secret_key = "test"
-    app.register_blueprint(sft_bp)
+    app.register_blueprint(research_bp)
     test_client = app.test_client()
     with test_client.session_transaction() as session:
         session["username"] = "alice"
@@ -149,11 +152,18 @@ def _update(client, workspace) -> None:
 
 
 def _run_control_keys(application_name: str) -> set[str]:
-    from tools.testers.settings import backtest_setting_registry
+    from tools.testers.settings import analysis_settings_registry
+    from tools.testers.settings.applications import nautilus_configuration_registry
+
+    registry = (
+        nautilus_configuration_registry
+        if application_name == "group_test"
+        else analysis_settings_registry
+    )
 
     return {
         field["freeze_target"].removeprefix("run_spec.").split(".", 1)[0]
-        for field in backtest_setting_registry.get(application_name).manifest()["run_fields"]
+        for field in registry.get(application_name).manifest()["run_fields"]
         if field["freeze_target"].startswith("run_spec.")
     }
 
@@ -169,7 +179,7 @@ def test_ic_runspec_contains_exactly_its_registered_run_controls(client) -> None
 
     assert response.status_code == 202, response.get_data(as_text=True)
     run_spec = response.get_json()["run"]["run_spec"]
-    controls = {"retention_mode", "step_mode", "output_requests"}
+    controls = {"retention_mode", "output_requests"}
     assert {key for key in run_spec if key in controls} == _run_control_keys("ic_test")
     assert "step_mode" not in run_spec
 
@@ -182,15 +192,16 @@ def test_backtest_runspec_contains_exactly_its_registered_run_controls(client) -
         "configuration_revision": workspace["configuration"]["revision"],
         "analyses": ["backtest"],
     }
-    # Freeze-only compilation remains inspectable without starting a retired
-    # v4 backtest Job or writing a ResearchRun.
+    # Unwrapped historical configurations remain read-only. The current
+    # ExecutionPlan path is covered separately below.
     prepared = research_jobs._prepare_local_research_run_request(
         request_payload, owner="alice",
     )
     run_spec = prepared["run_spec"]
-    controls = {"retention_mode", "step_mode", "output_requests"}
+    controls = {"retention_mode", "output_requests"}
     assert {key for key in run_spec if key in controls} == _run_control_keys("group_test")
-    assert run_spec["step_mode"] is False
+    assert "step_mode" not in run_spec
+    assert "continuous_adjustment_policy" not in run_spec
     assert run_spec["run_spec_version"] == 4
     assert "factor_families" not in run_spec["configuration"]["shared"]
     group = run_spec["configuration"]["analyses"]["backtest"]["groups"][0]
@@ -206,9 +217,143 @@ def test_backtest_runspec_contains_exactly_its_registered_run_controls(client) -
     assert response.get_json()["code"] == "legacy_backtest_unavailable"
 
 
+def test_execution_plan_freezes_and_submits_current_nautilus_contract(client, monkeypatch) -> None:
+    from server.services.execution_plans import encode
+
+    workspace = _create_workspace(client)
+    _update(client, workspace)
+    configuration = workspace["configuration"]["payload"]
+    settings = configuration["analyses"]["backtest"]["execution"]["settings"]
+    settings.update({
+        "venues": [{
+            "name": "CFFEX",
+            "account_type": "MARGIN",
+            "oms_type": "NETTING",
+            "starting_balances": ["1000000 CNY"],
+            "native_config": {"fee_model": {"type": "per_contract", "commission": "3.5 CNY"}},
+        }],
+        "strategy_venue_bindings": [{"strategy_id": "A1", "venue_ids": ["CFFEX"]}],
+        "data_source_mode": "list",
+        "data_source": ["Local"],
+        "freq_mode": "fixed",
+        "freq_fixed": "MIN1",
+        "start_time": "09:00",
+        "end_time": "15:00",
+        "time_precision": "exact",
+        "timezone": "Asia/Shanghai",
+        "order_type": "market",
+        "account_currency": "CNY",
+    })
+    settings.pop("base_currency", None)
+    settings.pop("initial_capital_major", None)
+    from server.services.nautilus_bridge.config import freeze_instrument_execution_policy
+    configuration["analyses"]["backtest"]["execution"]["settings"][
+        "instrument_execution_policy"
+    ] = freeze_instrument_execution_policy(preset="basic").manifest()
+    payload = encode({
+        "plan_version": 2,
+        "run_spec": {
+            "analyses": ["backtest"],
+            "retention_mode": "full",
+            "output_requests": ["backtest_orders"],
+            "configuration": configuration,
+        },
+        "execution": {
+            "mode": "manual",
+            "manager_id": "local-manager",
+            "bundles": [],
+        },
+    })
+    saved = client.put(
+        f"/api/test-authoring/workspaces/{workspace['workspace_id']}/configuration",
+        json={
+            "expected_revision": workspace["configuration"]["revision"],
+            "payload": payload,
+        },
+    )
+    assert saved.status_code == 200, saved.get_data(as_text=True)
+    workspace["configuration"] = saved.get_json()["configuration"]
+
+    prepared = research_jobs._prepare_local_research_run_request({
+        "workspace_id": workspace["workspace_id"],
+        "configuration_revision": workspace["configuration"]["revision"],
+        "analyses": ["backtest"],
+    }, owner="alice")
+
+    run_spec = prepared["run_spec"]
+    assert run_spec["output_requests"] == ["backtest_orders"]
+
+    request = {
+        "workspace_id": workspace["workspace_id"],
+        "configuration_revision": workspace["configuration"]["revision"],
+        "analyses": ["backtest"],
+        "output_requests": [],
+    }
+    cleared = research_jobs._prepare_local_research_run_request(request, owner="alice")
+    assert cleared["run_spec"]["output_requests"] == []
+    execution = run_spec["configuration"]["analyses"]["backtest"]["execution"]
+    from server.services.nautilus_bridge.version import (
+        NAUTILUS_BACKTEST_CONTRACT_VERSION,
+        NAUTILUS_BRIDGE_CONTRACT_VERSION,
+    )
+    assert run_spec["run_spec_version"] == 10
+    assert execution["backend"] == "nautilus_trader"
+    assert execution["contract_version"] == NAUTILUS_BACKTEST_CONTRACT_VERSION
+    assert execution["nautilus_contract"]["contract_version"] == (
+        NAUTILUS_BRIDGE_CONTRACT_VERSION
+    )
+    assert execution["nautilus_contract"]["blockers"] == []
+    effective = execution["nautilus_contract"]["settings"]
+    assert effective["initial_capital_major"] == "1000000"
+    assert effective["base_currency"] == "CNY"
+    assert effective["strategy_venue_bindings"][0]["venue_ids"] == ["CFFEX"]
+    assert effective["venues"][0]["native_config"]["fee_model"] == {
+        "type": "per_contract", "commission": "3.5 CNY",
+    }
+    assert {"initial_capital_major", "base_currency"}.isdisjoint(execution["settings"])
+
+    monkeypatch.setattr(
+        "server.modules.nautilus_workbench.execution_nodes.bind_prepared_execution",
+        lambda _prepared, _selection: {"route_id": "local-route"},
+    )
+    monkeypatch.setattr(
+        research_jobs,
+        "_execution_plans_or_error",
+        lambda _prepared, owner: ([{
+            "kind": "backtest",
+            "resolved": {"data_requirements": []},
+        }], None),
+    )
+    submitted = client.post("/api/runs", json={
+        "workspace_id": workspace["workspace_id"],
+        "configuration_revision": workspace["configuration"]["revision"],
+        "analyses": ["backtest"],
+        "output_requests": ["backtest_fills"],
+    })
+    assert submitted.status_code == 202, submitted.get_data(as_text=True)
+    result = submitted.get_json()
+    assert result["run"]["run_spec_version"] == 10
+    assert result["run"]["run_spec"]["output_requests"] == ["backtest_fills"]
+    assert result["jobs"][0]["kind"] == "backtest"
+    from server.jobs.repository import JobRepository
+    job = JobRepository().list(
+        owner="alice", run_id=result["run_id"], limit=5,
+    )[0]
+    assert job.job_spec["run_spec"]["output_requests"] == ["backtest_fills"]
+    assert "output_requests" not in job.job_spec
+    assert result["jobs"][0]["output_requests"] == ["backtest_fills"]
+    assert job.job_spec["run_spec"]["configuration"]["analyses"][
+        "backtest"]["execution"]["nautilus_contract"]["contract_version"] == (
+            NAUTILUS_BRIDGE_CONTRACT_VERSION
+        )
+
+
 def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_exceptions():
-    from server.modules.shared.run_spec_resolution.freezing import (
+    from server.services.run_spec_resolution.freezing import (
         freeze_nautilus_execution_policy,
+    )
+    from server.services.nautilus_bridge.version import (
+        NAUTILUS_BACKTEST_CONTRACT_VERSION,
     )
 
     configuration = {"payload": {
@@ -217,9 +362,22 @@ def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_ex
             "selection-b": {"selected_paths": ["metals"]},
         }},
         "analyses": {"backtest": {
-            "execution": {"backend": "nautilus_trader", "contract_version": 4,
+            "execution": {"backend": "nautilus_trader",
+                "contract_version": NAUTILUS_BACKTEST_CONTRACT_VERSION,
                 "settings": {
                     "engine_mode": "custom",
+                    "generate_backtest_report": True,
+                    "signal_freq": "20m",
+                    "basepoint": "first",
+                    "end_session_skip": True,
+                    "end_session_gap": "2h",
+                    "fee_mode": "per_contract",
+                    "fee_per_contract": "2",
+                    "fee_currency": "CNY",
+                    "matching_model": "bar_volume_limited",
+                    "liquidity_mode": "infinite",
+                    "nt_capacity_policy": "bar_volume",
+                    "nt_price_protection_points": 3,
                     "accounting_mode": "Custom",
                     "initial_capital_major": "1000000",
                     "base_currency": "CNY",
@@ -263,12 +421,38 @@ def test_nautilus_runspec_freezes_compact_defaults_groups_and_sparse_contract_ex
     }}
 
     frozen = freeze_nautilus_execution_policy(configuration)
-    settings = frozen["payload"]["analyses"]["backtest"]["execution"]["settings"]
+    backtest = frozen["payload"]["analyses"]["backtest"]
+    settings = backtest["execution"]["settings"]
     policy = settings["instrument_execution_policy"]
 
+    assert "venues" not in backtest
+    assert "strategy_venue_bindings" not in backtest
+    assert {"matching_model", "liquidity_mode", "nt_capacity_policy",
+            "nt_price_protection_points"}.isdisjoint(settings)
+    assert all(venue["native_config"]["liquidity_consumption"] is True
+               and venue["native_config"]["price_protection_points"] == 3
+               for venue in settings["venues"])
+    refrozen = freeze_nautilus_execution_policy(frozen)
+    assert refrozen["payload"]["analyses"]["backtest"]["execution"]["nautilus_contract"]["settings"] == (
+        backtest["execution"]["nautilus_contract"]["settings"]
+    )
     assert settings["product_scope_refs"] == ["selection-a", "selection-b"]
     assert "instrument_ids" not in settings
     assert "engine_mode" not in settings
+    assert "generate_backtest_report" not in settings
+    assert "nautilus_venue" not in settings
+    assert {"signal_freq", "basepoint", "end_session_skip", "end_session_gap"}.isdisjoint(settings)
+    assert settings["signal_schedule"] == {
+        "frequency": "20m", "basepoint": "first", "daily_basepoint": None,
+        "end_session_skip": True, "end_session_gap_ns": 7_200_000_000_000,
+        "scope_anchor": "start",
+    }
+    assert settings["signal_schedule"] == backtest["execution"]["nautilus_contract"]["settings"]["signal_schedule"]
+    assert {"fee_mode", "fee_per_contract", "fee_currency", "fee_schedule_ref"}.isdisjoint(settings)
+    assert [venue["native_config"]["fee_model"] for venue in settings["venues"]] == [
+        {"type": "per_contract", "commission": "2 CNY"},
+        {"type": "per_contract", "commission": "2 CNY"},
+    ]
     assert "accounting_mode" not in settings
     assert "daily_mark_to_market_enabled" not in settings
     assert "cost_basis_method" not in settings

@@ -16,7 +16,7 @@ def list_modules() -> None:
 
     Research execution is managed by workspace, run, and job commands.
     """
-    modules = client_from_config().list_modules(parent=None)
+    modules = client_from_config().list_modules()
     click.echo("当前位置: 首页")
     for line in module_lines(modules):
         click.echo(line)

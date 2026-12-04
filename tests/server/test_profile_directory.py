@@ -116,7 +116,20 @@ def _profile(owner, profile_id, *, visibility="private"):
 
 
 def _service(monkeypatch, client, agent, *, server_id="local-1", federated=None):
-    monkeypatch.setattr(directory_module, "load_accounts", lambda: list(ACCOUNTS.values()))
+    from server.identity import keycloak_directory
+    from server.identity.keycloak_authorization import VerifiedRequestIdentity
+    parent = "GTHT@parent@100000000001"
+    monkeypatch.setattr(
+        "server.identity.keycloak_authorization.keycloak_request_identity",
+        lambda: VerifiedRequestIdentity("synthetic-directory-token", "https://identity.example/realms/test", "parent-subject", parent),
+    )
+    def managed_users(principal, *, include_self=False, **kwargs):
+        assert principal == parent
+        # This synthetic manager's existing directory scope contains this
+        # small hierarchy. Object-level visibility is still exercised below.
+        return [dict(row) for row in ACCOUNTS.values()
+                if include_self or row["username"] != parent]
+    monkeypatch.setattr(keycloak_directory, "managed_users_for_verified_request", managed_users)
     monkeypatch.setattr(
         directory_module,
         "get_account",

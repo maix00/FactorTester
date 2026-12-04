@@ -151,6 +151,14 @@ def test_official_settlement_maps_to_native_daily_settlement_close(tmp_path):
     assert close.close_type == InstrumentCloseType.DAILY_SETTLEMENT
     assert close.ts_event == record.timestamp_ns
 
+    from dataclasses import replace
+
+    with pytest.raises(ValueError, match="outside the frozen instrument lifecycle"):
+        to_nautilus_daily_settlement(
+            replace(record, timestamp_ns=spec.expiration_ns + 1),
+            instrument=instrument, instrument_spec=spec,
+        )
+
 
 def _bar(end_minute: int, code: str = "T2403") -> MarketBar:
     end = datetime(2024, 1, 2, 9, end_minute)

@@ -1,0 +1,50 @@
+{
+  "scope": "isolated service startup corrections and sealed readonly delta, actual Linux retry pending",
+  "base_sha": "98ff13e87",
+  "commits": [
+    "ba71752a9",
+    "3376f27b4",
+    "c7375a455",
+    "e9ebba13d"
+  ],
+  "source_revision": "e9ebba13db001eec76f2d6ade0df42cadc654441",
+  "previous_result_sha256": "50fcff4b693e7e69bc588c43f8626137b3c91d861cdc7955e724f27a8ea19ced",
+  "previous_status": "failed",
+  "previous_owned_containers_removed": true,
+  "historical_peak_bytes": 3894350006,
+  "original_cap_bytes": 4294967296,
+  "reserve_bytes": 268435456,
+  "archive": ".artifacts/acceptance/443-leomax-service-fix-v2-20261203.tar.gz",
+  "archive_bytes": 20988,
+  "archive_sha256": "c187123aaf94aeec3911222274d83d1027dfce955f9cece8be75b1ded1bd1997",
+  "manifest_sha256": "9496f163b141a1d79bcf958e7500e91da82d13422d6f0ea9dfd71b4b7223b123",
+  "runner_sha256": "a2704bab17c72d7e5eb75e8e3f04dfd40b4c583c839b5df717a456410e74b108",
+  "expanded_bytes": 68269,
+  "original_v2_manifest_unchanged": "189e428bedaf136843f90ee08e2d233bf9c4dabd0dd6c89aecf9d3207801a6ae",
+  "original_v2_archive_unchanged": "4e620e8869869e07b27730275671c50b360bc7b04b83cdce95d0cb93c8b31bea",
+  "static_checks": [
+    "required built-in profile attributes retained; ownership attributes still admin-only",
+    "cluster n/q in correct section, authenticated system/acceptance DB creation and actual n/q checks",
+    "verified small delta readonly under precreated owned state path; original source/native unchanged",
+    "same patched probe for producer and independent reader; no privileges or isolation loosened",
+    "entire old v2 and seven regular relative archive files hash-verified; entry creates no bytecode"
+  ],
+  "normal_hook_tests": [
+    16,
+    95,
+    19,
+    16
+  ],
+  "focused_tests": 19,
+  "actual_linux_retry": false,
+  "production_changed": false,
+  "reported_failure_logs": [
+    "Keycloak required email attribute was removed",
+    "CouchDB _users missing and attempted N=3 on one node"
+  ],
+  "sources": [
+    "https://docs.couchdb.org/en/stable/config/cluster.html",
+    "https://docs.couchdb.org/en/stable/setup/single-node.html",
+    "https://www.keycloak.org/docs/latest/server_admin/#_user-profile"
+  ]
+}

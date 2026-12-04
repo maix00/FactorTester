@@ -119,3 +119,41 @@ def test_portable_execution_contract_does_not_import_source_registry(monkeypatch
         adapter_capabilities=frozenset({"native_bar_open_market_orders"}))
     assert compiled.data_source_ref is None
     assert compiled.manifest()["data_requirement_ref"] == contract["settings"]["data_requirement_ref"]
+
+
+def test_manager_binds_distinct_bundle_adapters_on_the_selected_node(tmp_path):
+    from dataclasses import asdict
+
+    from server.jobs.dispatch.node_service import ExecutionNodeService
+    from server.jobs.repository.sqlite import JobRepository
+
+    first = _offer()
+    second = replace(
+        _offer(installation="alternate"), member_id="other-minute", product_ref="TL.CFE",
+        installation=replace(first.installation, installation_id="alternate", bundle_id="alternate-bars"),
+    )
+    target = asdict(_target())
+    offers = [asdict(first), asdict(second)]
+    adapters = {
+        offer.source_ref: {
+            "member_key": offer.member_id, "adapter_id": adapter_id, "frequency": "MIN1",
+            "instrument_scope": "physical_contract", "clock_policy": clock,
+        }
+        for offer, adapter_id, clock in (
+            (first, "adapter-a", "wall-clock-to-utc"),
+            (second, "adapter-b", "utc-ns"),
+        )
+    }
+    service = ExecutionNodeService(JobRepository(tmp_path / "manager.sqlite"), manager_id="manager-a")
+    descriptor = {"target": target, "service_port": 8000, "offers": offers, "runtime_adapters": adapters}
+    service.register("node-b", descriptor)
+    requirements = [asdict(_requirement()), asdict(replace(_requirement(), product_ref="TL.CFE"))]
+    selections = {offer.product_ref: offer.source_ref for offer in (first, second)}
+    binding = service.bind(target=target, requirements=requirements, selections=selections, test_type="backtest")
+    assert {item["requirement"]["product_ref"]: item["runtime_adapter"]["adapter_id"]
+            for item in binding["inputs"]} == {"T.CFE": "adapter-a", "TL.CFE": "adapter-b"}
+
+    adapters[second.source_ref]["frequency"] = "DAY1"
+    service.register("node-b", descriptor)
+    with pytest.raises(ValueError, match="common Bar semantics and frequency"):
+        service.bind(target=target, requirements=requirements, selections=selections, test_type="backtest")

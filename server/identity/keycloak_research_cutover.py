@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import sqlite3
+
 from itertools import chain
 from typing import Any, Callable
+
+from tools.data.sqlite.db import connect_sqlite
 
 from server.identity.keycloak_migration_directory import verified_migration_subjects
 from server.identity.keycloak_authorization import AuthorizationUnavailable
@@ -56,9 +58,8 @@ def research_candidate_universe(database: str | Path, *,
     human account has been removed. Mapping an orphan to a system owner is a
     separate reviewed migration decision; this function never guesses one.
     """
-    uri = Path(database).expanduser().resolve().as_uri() + "?mode=ro"
     result: set[tuple[str, str, tuple[str, ...]]] = set()
-    with sqlite3.connect(uri, uri=True) as db:
+    with connect_sqlite(Path(database).expanduser().resolve(), readonly=True, timeout=5) as db:
         db.execute("BEGIN")
         for research_id, owner, authorized in db.execute(
             "SELECT research_id, owner_ref, authorized_users_json FROM research_catalog_researches ORDER BY research_id"
@@ -116,8 +117,7 @@ def verify_live_profile_policy_parity(*, database: str | Path, source_sha256: st
     candidates = [(kind, ref, ("read", "use", "write")) for kind, ref, _scopes in universe
                   if kind == "research_profile"]
     memberships: dict[tuple[str, str], set[str]] = {}
-    uri = Path(database).expanduser().resolve().as_uri() + "?mode=ro"
-    with sqlite3.connect(uri, uri=True) as db:
+    with connect_sqlite(Path(database).expanduser().resolve(), readonly=True, timeout=5) as db:
         db.execute("BEGIN")
         for research, principal, profile, role, status in db.execute(
                 "SELECT research_id, principal_ref, profile_ref, role, status "

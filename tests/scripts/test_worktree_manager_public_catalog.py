@@ -32,6 +32,18 @@ def running_manager(state):
         thread.join(timeout=2)
 
 
+@pytest.fixture
+def visitor_policy(monkeypatch):
+    from server.identity.keycloak_visitor import KeycloakVisitorPolicyProvider
+    from tests.server.test_keycloak_visitor import _Keycloak
+    client = _Keycloak(["access"])
+    provider = KeycloakVisitorPolicyProvider(client, issuer="https://id.example/realms/trade",
+        client_id="tr-public-visitor", roles_client_id="tr-public-visitor")
+    monkeypatch.setenv("TRADERESEARCH_AUTH_MODE", "keycloak")
+    monkeypatch.setattr("server.identity.keycloak_visitor.keycloak_visitor_policy", provider.policy)
+    return client, provider
+
+
 class Registry:
     def __init__(self, servers):
         self._servers = servers
@@ -143,8 +155,10 @@ def test_compliance_page_uses_public_allowlist_visitor_enrollment():
 
     body = compliance_page("/jobs").decode("utf-8")
 
-    assert "当前浏览器来源没有已登记的设备密钥" in body
-    assert "白名单用户请点击访客模式" in body
+    from server.manager.http.pages import PUBLIC_DEVICE_COMPLIANCE_NOTICE
+    assert PUBLIC_DEVICE_COMPLIANCE_NOTICE in body
+    assert "请使用账户登录，或以受限访客身份继续。" in body
+    assert "白名单用户请点击访客模式" not in body
     assert "内网设置页" not in body
     assert "deviceAuthTarget" not in body
     assert "device-auth-target" not in body
@@ -191,7 +205,7 @@ def test_visitor_entry_is_marked_for_testing_only():
 
 
 def test_compliance_request_from_configured_alias_points_to_public_ip(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, visitor_policy,
 ):
     monkeypatch.setenv("FACTORTESTER_REQUIRE_LOGIN_FOR_UI", "1")
     monkeypatch.setenv("FACTORTESTER_REQUIRE_DEVICE_AUTH", "1")
@@ -241,7 +255,7 @@ def test_compliance_request_from_configured_alias_points_to_public_ip(
 
 
 def test_visitor_catalog_shows_internal_sources_but_rejects_their_data(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, visitor_policy,
 ):
     monkeypatch.setenv("FACTORTESTER_REQUIRE_LOGIN_FOR_UI", "1")
     monkeypatch.setenv("FACTORTESTER_REQUIRE_DEVICE_AUTH", "1")
@@ -272,12 +286,14 @@ def test_visitor_catalog_shows_internal_sources_but_rejects_their_data(
     monkeypatch.setattr(
         state, "federated_source_descriptors", lambda **_: descriptors,
     )
-    monkeypatch.setattr(
-        state.client_state, "product_names", lambda *_: [
+    catalog_reads = []
+    def product_records(source_ids):
+        catalog_reads.append(tuple(source_ids))
+        return [item for item in [
             {"name": "public-product", "source_ids": ["PublicSource"]},
             {"name": "internal-product", "source_ids": ["InternalSource"]},
-        ],
-    )
+        ] if set(item["source_ids"]) & set(source_ids)]
+    monkeypatch.setattr(state.client_state, "product_records", product_records)
     grant = state.visitor_access.issue_grant(
         "https://198.51.100.10:7998",
     )
@@ -306,16 +322,23 @@ def test_visitor_catalog_shows_internal_sources_but_rejects_their_data(
                 f"{base_url}/api/product-library/products?data_source=InternalSource",
                 headers=headers,
             ))
+        client, provider = visitor_policy
+        client.roles = []
+        provider._refresh_at = 0
+        with pytest.raises(HTTPError) as revoked:
+            urlopen(Request(f"{base_url}/api/product-library/data-sources", headers=headers))
+        assert revoked.value.code == 401
 
     by_id = {item["id"]: item for item in sources}
     assert by_id["PublicSource"]["visitor_data_accessible"] is True
     assert by_id["InternalSource"]["visitor_data_accessible"] is False
     assert [item["name"] for item in products] == ["public-product"]
+    assert catalog_reads == [("PublicSource",)]
     assert denied.value.code == 403
 
 
 def test_visitor_can_read_public_price_series_but_not_internal_product_prices(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, visitor_policy,
 ):
     monkeypatch.setenv("FACTORTESTER_REQUIRE_LOGIN_FOR_UI", "1")
     monkeypatch.setenv("FACTORTESTER_REQUIRE_DEVICE_AUTH", "1")
@@ -390,9 +413,9 @@ def test_visitor_can_read_public_price_series_but_not_internal_product_prices(
 
 
 def test_visitor_can_load_test_workbench_without_account_session(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, visitor_policy,
 ):
-    """Anonymous visitor capability is sufficient for the test editor shell."""
+    """Anonymous visitor capability can load the React authoring contract."""
     monkeypatch.setenv("FACTORTESTER_REQUIRE_LOGIN_FOR_UI", "1")
     monkeypatch.setenv("FACTORTESTER_REQUIRE_DEVICE_AUTH", "1")
     monkeypatch.setenv("FACTORTESTER_PUBLIC_SERVER", "1")
@@ -411,17 +434,17 @@ def test_visitor_can_load_test_workbench_without_account_session(
 
     with running_manager(state) as base_url:
         with urlopen(Request(
-            f"{base_url}/api/test-authoring/modules/group_test/summary",
+            f"{base_url}/api/test-authoring/configuration-schema?locale=zh",
             headers=headers,
         )) as response:
-            settings = json.loads(response.read())
+            schema = json.loads(response.read())
         with urlopen(Request(
             f"{base_url}/api/test-authoring/workspace-summaries",
             headers=headers,
         )) as response:
             workspaces = json.loads(response.read())
 
-    assert settings["success"] is True
-    assert settings["application"] == "group_test"
-    assert any(settings["tab_lists"].values())
+    assert schema["success"] is True
+    assert schema["configuration_schema_version"] == 3
+    assert schema["schema"]["type"] == "object"
     assert workspaces == {"success": True, "workspaces": []}

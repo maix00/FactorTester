@@ -49,6 +49,7 @@ class TestAuthoringService:
     """Serve authoring state directly from the shared local data store."""
 
     strategy_library = None
+    local_service_port = None
 
     _WORKSPACE_RE = re.compile(r"/api/test-authoring/workspaces/([^/]{1,128})")
     _CONFIG_RE = re.compile(
@@ -68,16 +69,10 @@ class TestAuthoringService:
     )
     _TEMPLATE_RE = re.compile(r"/api/test-authoring/configuration-templates/([^/]{1,128})")
     _RESTORE_JOB_RE = re.compile(r"/api/test-authoring/jobs/([^/]{1,128})/restore")
-    _SETTINGS_RE = re.compile(r"/api/test-authoring/modules/([^/]{1,128})")
-    _SETTINGS_SUMMARY_RE = re.compile(
-        r"/api/test-authoring/modules/([^/]{1,128})/summary"
-    )
-    _SETTINGS_TAB_RE = re.compile(
-        r"/api/test-authoring/modules/([^/]{1,128})/tabs/([^/]{1,128})"
-    )
-
     @classmethod
     def handles(cls, path: str, method: str) -> bool:
+        if path in {"/api/test-authoring/source-tasks", "/api/test-authoring/source-tasks/runs", "/api/test-authoring/source-tasks/schedules"}:
+            return method == "GET" or (method == "POST" and path.endswith(("/runs", "/schedules")))
         if method == "GET":
             return bool(
                 path in {
@@ -86,13 +81,11 @@ class TestAuthoringService:
                     "/api/test-authoring/configuration-templates",
                     "/api/product-library/data-source-categories",
                     "/api/jobs/artifact-capabilities",
-                    "/api/test-authoring/modules",
                     "/api/test-authoring/configuration-schema",
                     "/api/test-authoring/execution-targets",
+                    "/api/test-authoring/data-column-options",
+                    "/api/test-authoring/research-column-sources",
                 }
-                or cls._SETTINGS_RE.fullmatch(path)
-                or cls._SETTINGS_SUMMARY_RE.fullmatch(path)
-                or cls._SETTINGS_TAB_RE.fullmatch(path)
                 or cls._WORKSPACE_RE.fullmatch(path)
                 or cls._CONFIG_RE.fullmatch(path)
                 or cls._STRATEGIES_RE.fullmatch(path)
@@ -100,12 +93,13 @@ class TestAuthoringService:
             )
         if method == "POST":
             return bool(
-                path in {"/api/test-authoring/workspaces", "/api/runs", "/api/runs/preview", "/api/test-authoring/execution-plan/resolve"}
+                path in {"/api/test-authoring/workspaces", "/api/test-authoring/execution-plan/resolve"}
                 or cls._SAVE_TEMPLATE_RE.fullmatch(path)
                 or cls._LOAD_TEMPLATE_RE.fullmatch(path)
                 or cls._STRATEGIES_RE.fullmatch(path)
                 or cls._SNAPSHOT_RE.fullmatch(path)
                 or cls._RESTORE_JOB_RE.fullmatch(path)
+                or path in {"/api/runs", "/api/runs/preview"}
             )
         if method == "PUT":
             return bool(
@@ -130,7 +124,7 @@ class TestAuthoringService:
         strategy_library=None,
     ) -> dict[str, Any]:
         """Freeze local authoring state into a portable execution context."""
-        from server.modules.single_factor_test.research_jobs import (
+        from server.modules.research.research_jobs import (
             prepare_manager_run_context,
         )
         from server.services.factor_registry import (
@@ -160,45 +154,35 @@ class TestAuthoringService:
         owner: str,
         query: dict[str, list[str]] | None = None,
     ) -> TestAuthoringResponse:
+        if path.startswith("/api/test-authoring/source-tasks"):
+            return self._source_task_api("GET", path, owner, {})
+        if path == "/api/test-authoring/research-column-sources":
+            from sources.research import offers
+            return TestAuthoringResponse({"success": True, "sources": offers(owner)})
         if path == "/api/test-authoring/execution-targets":
-            from server.modules.single_factor_test.execution_nodes import visible_targets
+            from server.modules.nautilus_workbench.execution_nodes import visible_targets
             return TestAuthoringResponse({"success": True, "targets": visible_targets(owner)})
+        if path == "/api/test-authoring/data-column-options":
+            from server.modules.nautilus_workbench.execution_nodes import data_column_options_for_query
+            try:
+                return TestAuthoringResponse({
+                    "success": True,
+                    **data_column_options_for_query(owner, query or {}),
+                })
+            except ValueError as exc:
+                raise TestAuthoringError(str(exc), 400) from exc
         if path == "/api/test-authoring/configuration-schema":
-            from tools.testers.settings.json_schema import configuration_editor_contract
+            from server.services.configuration_authoring.native_venues import backtest_editor_contract
+
+            from server.jobs.report_outputs.definitions import output_capabilities
 
             locale = str((query or {}).get("locale", ["zh"])[0])
-            return TestAuthoringResponse({"success": True, **configuration_editor_contract(locale=locale)})
-        if path == "/api/test-authoring/modules":
-            from server.modules.single_factor_test.backtest_settings import (
-                _navigation_children,
-            )
-            from tools.testers.home import HomeModuleRegistry
-
-            values = query or {}
-            parent = str(values.get("parent", [""])[0] or "").strip()
-            try:
-                modules = _navigation_children(HomeModuleRegistry(), parent)
-            except KeyError as exc:
-                raise TestAuthoringError(str(exc), 404) from exc
             return TestAuthoringResponse({
-                "success": True,
-                "parent": parent or None,
-                "modules": modules,
+                "success": True, **backtest_editor_contract(locale=locale),
+                "outputs": output_capabilities(),
             })
-        if match := self._SETTINGS_SUMMARY_RE.fullmatch(path):
-            return TestAuthoringResponse(self._settings_manifest(
-                unquote(match.group(1)), mode="summary",
-            ))
-        if match := self._SETTINGS_TAB_RE.fullmatch(path):
-            return TestAuthoringResponse(self._settings_tab_manifest(
-                unquote(match.group(1)), unquote(match.group(2)),
-            ))
-        if match := self._SETTINGS_RE.fullmatch(path):
-            return TestAuthoringResponse(self._settings_manifest(
-                unquote(match.group(1)),
-            ))
         if path == "/api/product-library/data-source-categories":
-            from server.modules.single_factor_test.category_routes import (
+            from server.services.product_catalog_categories import (
                 list_data_source_categories,
             )
             return TestAuthoringResponse({
@@ -226,6 +210,15 @@ class TestAuthoringService:
             })
         if path == "/api/test-authoring/configuration-templates":
             from server.services import research_configurations
+            filters = {key: values[0] for key, values in (query or {}).items() if values}
+            if filters.get("view") == "summary":
+                return TestAuthoringResponse({
+                    "success": True,
+                    **research_configurations.list_template_summaries(
+                        owner=owner, page=int(filters.get("page", "1")),
+                        page_size=int(filters.get("page_size", "20")), query=filters.get("q", ""),
+                    ),
+                })
             return TestAuthoringResponse({
                 "success": True,
                 "templates": research_configurations.list_templates(owner=owner),
@@ -278,32 +271,64 @@ class TestAuthoringService:
         """Reuse established owner-scoped handlers without a business listener."""
         verified = _verified_manager_identity(owner)
         from server.jobs.repository.sqlite import JobRepository
-        record = JobRepository().load(job_id, owner=owner)
+        job_repository = JobRepository()
+        record = job_repository.load(job_id, owner=owner)
         if record is None or not record.job_spec.get("execution_binding"):
             return TestAuthoringResponse({"success": False, "error": "node Job not found"}, 404)
+        if suffix == "/cancel":
+            try:
+                job = job_repository.request_cancel(
+                    job_id, owner=owner, reason="explicit_cancel",
+                )
+            except KeyError:
+                return TestAuthoringResponse({
+                    "success": False, "error": "research job not found",
+                }, 404)
+            return TestAuthoringResponse({
+                "success": True,
+                "job_id": job.job_id,
+                "status": job.status.value,
+            })
         from flask import Flask, session
-        from server.modules.single_factor_test.backtest_job_reads import (
-            get_test_job, get_test_job_result, list_test_job_artifacts,
-        )
-        from server.modules.single_factor_test.backtest_jobs import cancel_test_job
-        actions = {"": get_test_job, "/result": get_test_job_result,
-                   "/artifacts": list_test_job_artifacts, "/cancel": cancel_test_job}
-        if suffix not in actions:
-            raise ValueError("unsupported node Job operation")
+        if suffix == "/approve":
+            from server.modules.research.job_api.write_routes import approve_test_job
+
+            action, method = approve_test_job, "POST"
+        else:
+            if suffix not in {"", "/result", "/artifacts"}:
+                raise ValueError("unsupported node Job operation")
+            from server.modules.research.job_api.read_routes import (
+                get_test_job, get_test_job_result, list_test_job_artifacts,
+            )
+
+            actions = {"": get_test_job, "/result": get_test_job_result,
+                       "/artifacts": list_test_job_artifacts}
+            action, method = actions[suffix], "GET"
         app = Flask("traderesearch-job-control")
         import secrets
         app.secret_key = secrets.token_bytes(32)
-        with app.test_request_context("/api/jobs/" + job_id + suffix, method="POST" if suffix == "/cancel" else "GET"):
+        with app.test_request_context("/api/jobs/" + job_id + suffix, method=method):
             _bind_flask_identity(verified)
             session["username"] = owner
-            response = app.make_response(actions[suffix](job_id))
+            response = app.make_response(action(job_id))
             return TestAuthoringResponse(response.get_json(), response.status_code)
+
+    @staticmethod
+    def _source_task_api(method, path, owner, payload):
+        from server.jobs.source_tasks.api import dispatch
+        try:
+            value,status=dispatch(method,path,owner,payload)
+            return TestAuthoringResponse(value,status)
+        except PermissionError as exc:raise TestAuthoringError("verified source owner required",403) from exc
+        except (ValueError,KeyError,TypeError) as exc:raise TestAuthoringError(str(exc),400) from exc
 
     def write(
         self, method: str, path: str, *, owner: str, payload: dict[str, Any],
         trusted_context: bool = False,
         verified_source_owner: str | None = None,
     ) -> TestAuthoringResponse:
+        if path.startswith("/api/test-authoring/source-tasks"):
+            return self._source_task_api(method, path, owner, payload)
         from server.services import research_configurations, research_workspaces
 
         if method == "POST" and (match := self._RESTORE_JOB_RE.fullmatch(path)):
@@ -338,7 +363,7 @@ class TestAuthoringService:
             # Adapt the existing control API functions; never start a Flask
             # listener or import/run an execution engine in the Manager.
             from flask import Flask, g, session
-            from server.modules.single_factor_test.research_jobs import (
+            from server.modules.research.research_jobs import (
                 submit_research_run, preview_research_run,
             )
             if not trusted_context:
@@ -351,7 +376,18 @@ class TestAuthoringService:
             app = Flask("traderesearch-run-control")
             import secrets
             app.secret_key = secrets.token_bytes(32)
-            with app.test_request_context(path, method="POST", json=payload):
+            environ = {}
+            if payload.get("analyses") == ["screening"]:
+                # Flask's synthetic control context otherwise defaults to port
+                # 80, which is not the Manager's actual local Worker target.
+                # Resolve only an operator-published service; never accept a
+                # client-supplied port or masquerade as a Bar execution node.
+                port = self.local_service_port() if callable(self.local_service_port) else None
+                if not port or not 1 <= int(port) <= 65535:
+                    raise TestAuthoringError("local screening service is unavailable", 503)
+                environ["SERVER_PORT"] = str(int(port))
+            with app.test_request_context(path, method="POST", json=payload,
+                                         environ_overrides=environ):
                 _bind_flask_identity(verified)
                 if verified_source_owner is not None:
                     g.tr_federated_source_username = str(verified_source_owner).strip()
@@ -442,6 +478,8 @@ class TestAuthoringService:
                     raise TestAuthoringError(str(exc), 403) from exc
                 except KeyError as exc:
                     raise TestAuthoringError(str(exc), 404) from exc
+                except (TypeError, ValueError) as exc:
+                    raise TestAuthoringError(str(exc), 400) from exc
                 try:
                     value = research_configurations.update_workspace_configuration(
                         workspace_id=unquote(match.group(1)), owner=owner,
@@ -456,104 +494,64 @@ class TestAuthoringService:
                 return TestAuthoringResponse({
                     "success": True, "configuration": value,
                 })
+        if any(route.fullmatch(path) for route in (
+            self._SAVE_TEMPLATE_RE, self._LOAD_TEMPLATE_RE, self._TEMPLATE_RE,
+        )):
+            try:
+                return self._write_template(method, path, owner=owner, payload=payload)
+            except research_configurations.ConfigurationRevisionConflict as exc:
+                raise TestAuthoringError(
+                    str(exc), 409, current_revision=exc.current_revision, code=f"{exc.target}_revision_changed",
+                ) from exc
+            except KeyError as exc:
+                raise TestAuthoringError(str(exc.args[0]), 404) from exc
+        raise TestAuthoringError("test authoring route not found", 404)
+
+    def _write_template(
+        self, method: str, path: str, *, owner: str, payload: dict[str, Any],
+    ) -> TestAuthoringResponse:
+        from server.services import research_configurations as configurations
+
+        source_revision = self._optional_revision(payload, "expected_source_revision")
+        template_revision = self._optional_revision(payload, "expected_template_revision")
         if match := self._SAVE_TEMPLATE_RE.fullmatch(path):
             name = str(payload.get("name") or "").strip()
             if not name:
                 raise TestAuthoringError("template name is required")
-            try:
-                value = research_configurations.save_template(
-                    workspace_id=unquote(match.group(1)), owner=owner, name=name,
-                )
-            except KeyError as exc:
-                raise TestAuthoringError(str(exc), 404) from exc
-            return TestAuthoringResponse({
-                "success": True, "template": value,
-            }, 201)
+            value = configurations.save_template(
+                workspace_id=unquote(match.group(1)), owner=owner, name=name,
+                expected_source_revision=source_revision,
+            )
+            return TestAuthoringResponse({"success": True, "template": value}, 201)
         if match := self._LOAD_TEMPLATE_RE.fullmatch(path):
-            revision = self._required_int(payload, "expected_revision")
-            try:
-                value = research_configurations.load_template_into_workspace(
-                    configuration_id=str(payload.get("configuration_id") or ""),
-                    workspace_id=unquote(match.group(1)), owner=owner,
-                    expected_revision=revision,
-                )
-            except research_configurations.ConfigurationRevisionConflict as exc:
-                raise TestAuthoringError(
-                    str(exc), 409, current_revision=exc.current_revision,
-                ) from exc
-            except KeyError as exc:
-                raise TestAuthoringError(str(exc), 404) from exc
-            return TestAuthoringResponse({
-                "success": True, "configuration": value,
-            })
-        if match := self._TEMPLATE_RE.fullmatch(path):
-            configuration_id = unquote(match.group(1))
-            if method == "PUT":
-                workspace_id = str(payload.get("workspace_id") or "").strip()
-                if not workspace_id:
-                    raise TestAuthoringError("workspace_id is required")
-                try:
-                    value = research_configurations.overwrite_template_from_workspace(
-                        configuration_id=configuration_id,
-                        workspace_id=workspace_id, owner=owner,
-                    )
-                except KeyError as exc:
-                    raise TestAuthoringError(str(exc), 404) from exc
-                return TestAuthoringResponse({
-                    "success": True, "template": value,
-                })
-            if method == "DELETE":
-                if not research_configurations.delete_template(
-                    configuration_id=configuration_id, owner=owner,
-                ):
-                    raise TestAuthoringError("template not found", 404)
-                return TestAuthoringResponse({
-                    "success": True, "configuration_id": configuration_id,
-                })
-        raise TestAuthoringError("test authoring route not found", 404)
+            value = configurations.load_template_into_workspace(
+                configuration_id=str(payload.get("configuration_id") or ""),
+                workspace_id=unquote(match.group(1)), owner=owner,
+                expected_revision=self._required_int(payload, "expected_revision"),
+                expected_template_revision=template_revision,
+            )
+            return TestAuthoringResponse({"success": True, "configuration": value})
 
-    @staticmethod
-    def _settings_manifest(
-        application: str, *, mode: str = "full",
-    ) -> dict[str, Any]:
-        from tools.testers.backtest.modules.registry import BacktestModuleRegistry
-        from tools.testers.home import HomeModuleRegistry
-        from tools.testers.settings import backtest_setting_registry
+        match = self._TEMPLATE_RE.fullmatch(path)
+        configuration_id = unquote(match.group(1))
+        if method == "PUT":
+            workspace_id = str(payload.get("workspace_id") or "").strip()
+            if not workspace_id:
+                raise TestAuthoringError("workspace_id is required")
+            value = configurations.overwrite_template_from_workspace(
+                configuration_id=configuration_id, workspace_id=workspace_id, owner=owner,
+                expected_source_revision=source_revision, expected_template_revision=template_revision,
+            )
+            return TestAuthoringResponse({"success": True, "template": value})
+        if not configurations.delete_template(
+            configuration_id=configuration_id, owner=owner, expected_template_revision=template_revision,
+        ):
+            raise TestAuthoringError("template not found", 404)
+        return TestAuthoringResponse({"success": True, "configuration_id": configuration_id})
 
-        try:
-            app = backtest_setting_registry.get(application)
-            manifest = app.summary() if mode == "summary" else app.manifest()
-        except KeyError as exc:
-            raise TestAuthoringError(str(exc), 404) from exc
-        module = HomeModuleRegistry().find(application)
-        registry = (
-            module.sub_registry
-            if module is not None
-            and isinstance(module.sub_registry, BacktestModuleRegistry)
-            else BacktestModuleRegistry()
-        )
-        manifest["executable_modules"] = registry.module_manifest()
-        return {"success": True, **manifest}
-
-    @staticmethod
-    def _settings_tab_manifest(application: str, tab_key: str) -> dict[str, Any]:
-        from tools.testers.backtest.modules.registry import BacktestModuleRegistry
-        from tools.testers.home import HomeModuleRegistry
-        from tools.testers.settings import backtest_setting_registry
-
-        try:
-            manifest = backtest_setting_registry.get(application).tab_manifest(tab_key)
-        except KeyError as exc:
-            raise TestAuthoringError(str(exc), 404) from exc
-        module = HomeModuleRegistry().find(application)
-        registry = (
-            module.sub_registry
-            if module is not None
-            and isinstance(module.sub_registry, BacktestModuleRegistry)
-            else BacktestModuleRegistry()
-        )
-        manifest["executable_modules"] = registry.module_manifest()
-        return {"success": True, **manifest}
+    @classmethod
+    def _optional_revision(cls, payload: dict[str, Any], key: str) -> int | None:
+        return cls._required_int(payload, key) if key in payload else None
 
     @staticmethod
     def _required_int(payload: dict[str, Any], key: str) -> int:

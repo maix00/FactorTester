@@ -1,18 +1,12 @@
 """
 FactorFamily 加载、缓存与失效管理。
 
-生命周期：
-  - FactorFamily 实例由 page_uuid 持有，不设全局强引用缓存
-  - 页面关闭/超时时自动回收
-  - Factor 缓存同样由 page_uuid 管理（FactorFamily.get_factor 优先查页级缓存）
-
 元数据：
   - 因子中文名/描述从 SQLite factor_family_catalog 表读取（懒加载，不实例化）
   - 因子列表 get_factor_groups() 从 SQLite 公共因子注册表读取（不实例化）
 
 核心函数：
-  get_factor_family_instance()  加载因子族实例 → 优先从 page 级缓存查找
-  invalidate_factor_family_cache()  失效特定的或全部公共因子缓存
+  get_factor_family_instance()  从已授权源码加载因子族实例
   invalidate_custom_factor_cache()  失效特定用户的或某用户全部的的自定义因子缓存
   get_factor_groups()           返回按前缀分组的因子名列表（Mm/Oi/Vl/Vp 等）
   factor_group_key()            从类名提取分组前缀（MmRet → Mm）
@@ -27,7 +21,6 @@ import tempfile
 import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import TYPE_CHECKING
 
 from flask import has_request_context, session
 
@@ -39,17 +32,7 @@ from tools.data.factor_workspace.storage import (
 from tools.data.sqlite.db import connect_sqlite
 from tools.factors.FactorFamily import FactorFamily
 
-if TYPE_CHECKING:
-    from tools.factors.Factors import Factor
-
 import settings as Settings
-
-# ── 页级缓存（由 page_uuid 持有，替代全局强引用） ──
-# page_families: {page_uuid: {module_name: FactorFamily}}
-# page_factors:   {page_uuid: {factor_name: Factor}}
-page_families: dict[str, dict[str, FactorFamily]] = {}
-page_factors: dict[str, dict[str, 'Factor']] = {}
-_page_cache_lock = threading.Lock()
 
 # 自定义因子缓存（按 (username, factor_id) 缓存，自定义因子量少）
 _custom_factor_cache: dict = {}
@@ -337,65 +320,6 @@ def _transient_source(owner: str, factor_id: str) -> str:
     return _active_run_source("custom", owner, factor_id)
 
 
-# ── 页级缓存操作 ──
-
-def register_page(page_uuid: str) -> None:
-    """注册新页面。"""
-    with _page_cache_lock:
-        page_families.setdefault(page_uuid, {})
-        page_factors.setdefault(page_uuid, {})
-
-
-def unregister_page(page_uuid: str) -> None:
-    """注销页面，释放其持有的 FactorFamily 和 Factor。"""
-    with _page_cache_lock:
-        page_families.pop(page_uuid, {})
-        factors = page_factors.pop(page_uuid, {})
-    # 清理 Factor（调 clear 释放中间数据）
-    for f in factors.values():
-        try:
-            f.clear()
-            f.delete()
-        except Exception:
-            pass
-    # FactorFamily 实例随 dict 回收自然释放（无其他强引用）
-
-
-def clear_page_factor_family(page_uuid: str, factor_family_alias: str) -> None:
-    """清理某个 page_uuid 下指定因子家族的缓存。"""
-    page_uuid = str(page_uuid).strip()
-    factor_family_alias = str(factor_family_alias).strip()
-    if not page_uuid or not factor_family_alias:
-        return
-    with _page_cache_lock:
-        families = page_families.get(page_uuid, {})
-        family = families.pop(factor_family_alias, None)
-        if not families:
-            page_families.pop(page_uuid, None)
-        factors = page_factors.get(page_uuid, {})
-        removed = [
-            alias
-            for alias, factor in list(factors.items())
-            if getattr(getattr(factor, 'family', None), 'alias', None) == factor_family_alias
-        ]
-        removed_factors = [factors.pop(alias, None) for alias in removed]
-        if not factors:
-            page_factors.pop(page_uuid, None)
-    for factor in removed_factors:
-        if factor is None:
-            continue
-        try:
-            factor.clear()
-            factor.delete()
-        except Exception:
-            pass
-    if family is not None:
-        try:
-            del family
-        except Exception:
-            pass
-
-
 def _build_factor_from_source(
     module_name: str,
     source_code: str,
@@ -404,6 +328,9 @@ def _build_factor_from_source(
 ) -> FactorFamily | None:
     if not source_code:
         return None
+    from tools.factors.source_imports import normalize_factor_source_imports
+
+    source_code = normalize_factor_source_imports(source_code)
     tmpdir = tempfile.mkdtemp(prefix='factor_src_')
     tmpfile = os.path.join(tmpdir, f'{module_name}.py')
     token = None
@@ -415,7 +342,7 @@ def _build_factor_from_source(
             return None
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        from tools.factors.FactorTester import _active_user_prefix
+        from tools.factors.runtime_context import _active_user_prefix
         token = _active_user_prefix.set(user_prefix or "")
         for attr_name in dir(module):
             obj = getattr(module, attr_name)
@@ -427,7 +354,7 @@ def _build_factor_from_source(
     finally:
         if token is not None:
             try:
-                from tools.factors.FactorTester import _active_user_prefix
+                from tools.factors.runtime_context import _active_user_prefix
                 _active_user_prefix.reset(token)
             except Exception:
                 pass
@@ -465,22 +392,21 @@ def _keycloak_factor_source_use_allowed(
     )
 
 
-def _resolve_factor_family_ref(module_name: str, username: str | None) -> tuple[str, str, str, str]:
+def _resolve_factor_family_ref(module_name: str, username: str | None) -> tuple[str, str, str]:
     """Resolve an optional owner-qualified factor family reference.
 
     Long-lived custom sources remain owner-qualified. Cross-owner use is
     authorized by the Keycloak ``use`` scope; local account hierarchy and
-    factor-library rows are not authorization authorities. Page UUIDs remain
-    a cache, never an authority for source identity or sharing.
+    factor-library rows are not authorization authorities.
     """
     owner, factor_id = _split_factor_owner_ref(module_name)
     session_user = session.get("username") if has_request_context() else ""
     active_user = str(username or session_user or "").strip() or None
     if owner == "public":
-        return "public", "public", factor_id, f"public:{factor_id}"
+        return "public", "public", factor_id
     if owner:
         if _active_run_source("custom", owner, factor_id):
-            return "custom", owner, factor_id, f"{owner}:{factor_id}"
+            return "custom", owner, factor_id
         if owner == active_user:
             owner_visible = True
         elif has_request_context():
@@ -510,15 +436,15 @@ def _resolve_factor_family_ref(module_name: str, username: str | None) -> tuple[
                 f"Cannot load factor family {module_name!r}: "
                 f"owner {owner!r} is not accessible for current user {active_user!r}"
             )
-        return "custom", owner, factor_id, f"{owner}:{factor_id}"
+        return "custom", owner, factor_id
     # An unqualified factor reference normally resolves to the public library.
     # During a Run, an explicitly supplied Profile source is stronger than
     # that default; otherwise a same-named public factor would silently win.
     if active_user and _transient_source(active_user, factor_id):
-        return "custom", active_user, factor_id, f"{active_user}:{factor_id}"
+        return "custom", active_user, factor_id
     if _public_factor_source_exists(factor_id):
-        return "public", "public", factor_id, f"public:{factor_id}"
-    return "custom", active_user or "", factor_id, f"{active_user}:{factor_id}" if active_user else factor_id
+        return "public", "public", factor_id
+    return "custom", active_user or "", factor_id
 
 
 def resolve_factor_family_source(
@@ -527,7 +453,7 @@ def resolve_factor_family_source(
     username: str | None,
 ) -> dict[str, str | bool]:
     """Resolve executable source identity without exposing it over HTTP."""
-    source_kind, owner, factor_id, _ = _resolve_factor_family_ref(
+    source_kind, owner, factor_id = _resolve_factor_family_ref(
         module_name,
         username,
     )
@@ -559,18 +485,10 @@ def resolve_factor_family_source(
     }
 
 
-def get_factor_family_instance(module_name, username: str | None = None, page_uuid: str | None = None):
-    """Load a FactorFamily instance.
-
-    Priority:
-      1. Resolve source identity from public factor library or current user's
-         custom factor library. page_uuid is never an authority for existence.
-      2. Reuse page cache only after the long-lived source identity is valid.
-      3. Build a new instance from that source when cache misses.
-    """
+def get_factor_family_instance(module_name, username: str | None = None):
+    """Build an isolated factor family from its authorized source."""
     module_name = str(module_name or "").strip()
-    source_kind, owner, factor_id, cache_key = _resolve_factor_family_ref(module_name, username)
-    source_code = ""
+    source_kind, owner, factor_id = _resolve_factor_family_ref(module_name, username)
 
     transient_source = _active_run_source(source_kind, owner, factor_id)
 
@@ -592,17 +510,6 @@ def get_factor_family_instance(module_name, username: str | None = None, page_uu
             raise ImportError(f"Cannot load factor '{factor_id}': not found in custom factor library for user '{owner}'")
         user_prefix = owner
 
-    # page cache is only a reuse layer after source existence is proven above.
-    # A transient source must never enter a long-lived cache keyed only by
-    # (owner, factor_id), otherwise a later Run could observe stale source.
-    if page_uuid and not transient_source:
-        with _page_cache_lock:
-            ff_dict = page_families.get(page_uuid, {})
-            if cache_key in ff_dict:
-                return ff_dict[cache_key]
-            if source_kind == "public" and factor_id in ff_dict:
-                return ff_dict[factor_id]
-
     ff = _build_factor_from_source(factor_id, source_code, user_prefix=user_prefix)
     if ff is None:
         location = (
@@ -611,30 +518,21 @@ def get_factor_family_instance(module_name, username: str | None = None, page_uu
             else f"custom factor library for user '{owner}'"
         )
         raise ImportError(f"Cannot load factor '{factor_id}': source exists but no FactorFamily class found in {location}")
-    if source_kind == "custom" and not transient_source:
-        with _custom_factor_cache_lock:
-            _custom_factor_cache[(owner, factor_id)] = ff
-
-    if page_uuid and not transient_source:
-        with _page_cache_lock:
-            page_families.setdefault(page_uuid, {})[cache_key] = ff
-
     return ff
 
 
-def factor_from_alias(factor_alias: str, *, username: str | None = None, page_uuid: str | None = None):
+def factor_from_alias(factor_alias: str, *, username: str | None = None):
     """Create a one-off Factor from a transport alias without page storage.
 
     The family portion may be ``Family`` or ``owner:Family``.  Resolution is
     restricted to public families and the current user's own custom families.
-    The created Factor is not inserted into page_factors.
     """
     alias = str(factor_alias or "").strip()
     if not alias:
         raise ValueError("factor_alias is empty")
     family_ref = alias.split("|", 1)[0]
     owner, family_id = _split_factor_owner_ref(family_ref)
-    family = get_factor_family_instance(family_ref, username=username, page_uuid=page_uuid)
+    family = get_factor_family_instance(family_ref, username=username)
     family_alias = getattr(family, "alias", family_id)
     canonical_alias = alias
     if owner:
@@ -674,30 +572,6 @@ def invalidate_custom_factor_cache(username: str, factor_id: str | None = None):
             for key in keys_to_remove:
                 _custom_factor_cache.pop(key, None)
                 _custom_factor_cache_versions.pop(key, None)
-
-
-def invalidate_factor_family_cache(factor_name: str | None = None, page_uuid: str | None = None):
-    """失效 FactorFamily 缓存。
-
-    - 指定 factor_name + page_uuid：从该页面缓存中移除
-    - 指定 factor_name 无 page_uuid：从所有页面缓存中移除
-    - 不指定 factor_name：清空指定页面（或所有页面）的 families + factors
-    """
-    with _page_cache_lock:
-        if factor_name:
-            if page_uuid:
-                ff_dict = page_families.get(page_uuid, {})
-                ff_dict.pop(factor_name, None)
-            else:
-                for ff_dict in page_families.values():
-                    ff_dict.pop(factor_name, None)
-        else:
-            if page_uuid:
-                page_families.pop(page_uuid, None)
-                page_factors.pop(page_uuid, None)
-            else:
-                page_families.clear()
-                page_factors.clear()
 
 
 def _load_chinese_names_from_sqlite() -> dict[str, str]:
@@ -764,56 +638,3 @@ def get_factor_groups():
         group = factor_group_key(name)
         groups.setdefault(group, []).append(name)
     return groups, factor_names
-
-
-# ── Page 级 Factor 缓存操作 ──
-
-def get_page_factor(page_uuid: str, factor_alias: str) -> 'Factor | None':
-    """从 page 级缓存获取 Factor。"""
-    with _page_cache_lock:
-        pf = page_factors.get(page_uuid, {})
-        return pf.get(factor_alias)
-
-
-def set_page_factor(page_uuid: str, factor_alias: str, factor: 'Factor') -> None:
-    """将 Factor 写入 page 级缓存。"""
-    with _page_cache_lock:
-        page_factors.setdefault(page_uuid, {})[factor_alias] = factor
-
-
-def remove_page_factor(page_uuid: str, factor_alias: str) -> 'Factor | None':
-    """从 page 级缓存移除并清理 Factor（释放中间数据 + 强引用）。"""
-    factor = None
-    with _page_cache_lock:
-        pf = page_factors.get(page_uuid, {})
-        factor = pf.pop(factor_alias, None)
-    if factor is not None:
-        try:
-            factor.clear()
-            factor.delete()
-        except Exception:
-            pass
-    return factor
-
-
-def _single_factor_debug_items(page_uuid: str) -> list[dict[str, object]]:
-    with _page_cache_lock:
-        family_aliases = list(page_families.get(page_uuid, {}))
-        factor_aliases = list(page_factors.get(page_uuid, {}))
-    return [
-        {'label': 'page_uuid', 'value': page_uuid},
-        {'label': 'factor_family_count', 'value': len(family_aliases)},
-        {'label': 'factor_family_aliases', 'value': family_aliases},
-        {'label': 'factor_count', 'value': len(factor_aliases)},
-        {'label': 'factor_aliases', 'value': factor_aliases},
-    ]
-
-
-from server.services.page_state_debug import register_page_debug_section
-
-register_page_debug_section(
-    'single_factor_test',
-    'factor_registry',
-    '单因子测试对象',
-    _single_factor_debug_items,
-)

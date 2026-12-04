@@ -225,14 +225,47 @@ def test_manager_keychain_write_deletes_legacy_only_after_success(monkeypatch):
     assert [call[call.index('-s') + 1] for call in calls] == [manager.KEYCHAIN_SERVICE, manager.LEGACY_KEYCHAIN_SERVICE]
 
 
-def test_release_builder_requests_canonical_distribution(monkeypatch,tmp_path):
+@pytest.mark.parametrize('prefix', ['TRADERESEARCH_', 'FACTORTESTER_'])
+def test_isolated_manager_store_never_reads_writes_or_clears_shared_keychain(monkeypatch, tmp_path, prefix):
+    from tools.cli.manager import config as manager
+    from tools.cli import native_session
+
+    monkeypatch.setenv(prefix+'HOME', str(tmp_path/'home'))
+    monkeypatch.setenv(prefix+'MANAGER_CONFIG', str(tmp_path/'manager.json'))
+    monkeypatch.setattr(manager.platform, 'system', lambda: 'Darwin')
+    monkeypatch.setattr(native_session, 'load_token', lambda endpoint: '')
+    def unexpected_keychain(*args, **kwargs):
+        raise AssertionError('isolated credentials touched the shared macOS Keychain')
+    monkeypatch.setattr(manager.subprocess, 'run', unexpected_keychain)
+    store = manager.ManagerCredentialStore(manager.ManagerConfig('https://manager.example:7998'))
+    assert store.read() == ''
+    store.write('isolated-fixture')
+    assert store.read() == 'isolated-fixture'
+    assert store._fallback_path().is_relative_to(tmp_path)
+    assert store._fallback_path().stat().st_mode & 0o777 == 0o600
+    store.clear()
+    assert store.read() == '' and not store._fallback_path().exists()
+
+
+def test_release_builder_bundles_strategy_contract_with_canonical_cli(monkeypatch, tmp_path):
     from scripts.release import assets
-    calls=[]
-    wheel=tmp_path/'traderesearch-0.1.2-py3-none-any.whl'
-    monkeypatch.setattr(assets,'_build_wheel',lambda source,name,out:calls.append((source,name,out)) or wheel)
-    monkeypatch.setattr(assets.subprocess,'run',lambda *a,**kw:None)
-    assert assets.build_python_assets(tmp_path/'repo',tmp_path)==[wheel]
-    assert calls==[(tmp_path/'repo/tools/cli','traderesearch',tmp_path)]
+
+    repo = tmp_path / "repo"
+    wheel = tmp_path / "traderesearch-0.1.2-py3-none-any.whl"
+    builds = []
+
+    def build(source, name, output, *, extra_package_sources):
+        builds.append((source, name, output, extra_package_sources))
+        return wheel
+
+    monkeypatch.setattr(assets, "_build_wheel", build)
+    monkeypatch.setattr(assets.subprocess, "run", lambda *args, **kwargs: None)
+
+    assert assets.build_python_assets(repo, tmp_path) == [wheel]
+    assert builds == [(
+        repo / "tools" / "cli", "traderesearch", tmp_path,
+        ((repo / "tools" / "strategy_contract", "../strategy_contract"),),
+    )]
 
 
 def test_only_trade_research_skill_paths_are_packaged():

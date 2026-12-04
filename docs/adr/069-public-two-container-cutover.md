@@ -45,5 +45,4 @@ Docker 对静态地址位于动态池之外的恢复行为有
 验收包括 PostgreSQL 缺席时动态组件重启仍不占用 `.3`、原 PostgreSQL 随后可启动、
 文档 ref 集合和真实附件持久化读回一致，以及既有身份/权限仍有效。
 
-
 应用发布只重启 FactorTester，PostgreSQL 保持在线；公共 TCP 5432 和主机级 8000 消失；FactorTester 与数据库对等身份可以独立撤销。旧主机运行时只能在验证后显式删除，不能误删容器数据库 volume。

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from server.services.nautilus_bridge.backtest_runner import (
+from server.services.nautilus_bridge.replay.catalog_replay import (
     MINUTE_NS, replay_catalog_batches,
 )
 
@@ -37,15 +37,17 @@ def test_native_replay_receives_frozen_bounds_without_python_queries():
     def run_catalogs(**kwargs):
         calls.append(kwargs)
         return (8, 3, 3, [8])
-    engine = SimpleNamespace(run_catalogs=run_catalogs,
-                             get_result=lambda: SimpleNamespace(iterations=8))
+    engine = SimpleNamespace(run_catalogs=run_catalogs, iteration=8)
     result = replay_catalog_batches(engine, [opened(catalog)], max_input_bars=8, batch_minutes=3)
     assert (result["bars"], result["batch_count"], result["max_batch_bars"]) == (8, 3, 3)
     assert result["settlements"] == 0
+    assert result["process_peak_rss_bytes"] > 0
     assert len(result["source_inputs"]) == 1
     assert len(calls) == 1
-    assert calls[0]["start"] == catalog.bars[0].ts_init
-    assert calls[0]["end"] == catalog.bars[-1].ts_init
+    # Nautilus treats the bounds as strict event-time cutoffs, so widen by one
+    # nanosecond to preserve both endpoints of the frozen inclusive interval.
+    assert calls[0]["start"] == catalog.bars[0].ts_init - 1
+    assert calls[0]["end"] == catalog.bars[-1].ts_init + 1
     assert calls[0]["chunk_size"] == 3
     assert calls[0]["max_chunk_events"] == 250_000
     assert all(config.optimize_file_loading for config in calls[0]["data"])
@@ -62,6 +64,66 @@ def test_native_failure_is_not_retried_through_python_merge():
     assert catalog.queries == []
 
 
+@pytest.mark.parametrize("transport", ["catalog", "shared"])
+@pytest.mark.parametrize("enable_settlement", [False, True])
+def test_replay_budget_counts_only_enabled_native_streams(monkeypatch, transport, enable_settlement):
+    from nautilus_trader import _libnautilus
+
+    catalog = Catalog()
+    folder, _, receipt, _ = opened(catalog)
+    receipt["contract_uid"] = "TEST|F|A|2403"
+    receipt["settlement_input"] = {"source_sha256": "a" * 64, "rule_set_ref": "fixture:rules"}
+    receipt["settlement_records"] = [{
+        "contract_uid": "TEST|F|A|2403", "trading_day": "2024-01-02",
+        "settlement_price": "103", "event_ns": catalog.bars[2].ts_init,
+    }]
+    instrument = SimpleNamespace(id="A.TEST")
+    settle_count = int(enable_settlement)
+    expected_counts = [8, 1] if enable_settlement else [8]
+    from server.services.nautilus_bridge.replay import settlement
+
+    verified = []
+
+    def verify_native_closes(folder_arg, catalog_arg, receipt_arg, records):
+        assert (folder_arg, catalog_arg, receipt_arg) == (folder, catalog, receipt)
+        assert records == tuple(receipt["settlement_records"])
+        verified.append(records)
+
+    monkeypatch.setattr(settlement, "verify_catalog_settlement_events", verify_native_closes)
+
+    def assert_streams(streams, budget):
+        assert len(streams) == len(expected_counts)
+        assert budget == 1024 // len(expected_counts)
+        return (8 + settle_count, 1, 8 + settle_count, expected_counts)
+
+    def native_catalog(**options):
+        return assert_streams(options["data"], options["query_memory_limit_bytes"])
+
+    def native_shared(engine, sources, **options):
+        return assert_streams(sources, options["max_input_batch_bytes"])
+
+    monkeypatch.setattr(_libnautilus, "replay_shared_inputs", native_shared)
+    engine = SimpleNamespace(iteration=8 + settle_count, run_catalogs=native_catalog)
+    result = replay_catalog_batches(
+        engine, [(folder, catalog, receipt, instrument)], max_input_bars=8,
+        query_memory_limit_bytes=1024, input_transport=transport,
+        daily_settlement_instrument_ids=("A.TEST",) if enable_settlement else (),
+    )
+    assert result["bars"] == 8
+    assert result["settlements"] == settle_count
+    assert len(verified) == settle_count
+
+
+def test_enabled_instrument_requires_a_frozen_settlement_stream():
+    catalog = Catalog()
+    folder, _, receipt, _ = opened(catalog)
+    with pytest.raises(ValueError, match="A.TEST"):
+        replay_catalog_batches(
+            SimpleNamespace(), [(folder, catalog, receipt, SimpleNamespace(id="A.TEST"))],
+            max_input_bars=8, daily_settlement_instrument_ids=("A.TEST",),
+        )
+
+
 def test_partial_native_shutdown_does_not_publish_a_complete_receipt():
     catalog = Catalog()
     engine = SimpleNamespace(run_catalogs=lambda **_: (4, 1, 4, [8]),
@@ -73,8 +135,8 @@ def test_partial_native_shutdown_does_not_publish_a_complete_receipt():
 @pytest.mark.parametrize("cap", [1, 4])
 def test_native_two_product_timestamp_group_and_hard_cap(tmp_path, cap):
     from tests.nautilus_runtime import require_nautilus
-    from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
-    from server.services.nautilus_bridge.backtest_runner import _load_input
+    from tests.nautilus_catalog_fixture import stage_real_contract_catalog
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input
     require_nautilus()
     from nautilus_trader.backtest import BacktestEngine
     from nautilus_trader.config import BacktestEngineConfig
@@ -85,7 +147,7 @@ def test_native_two_product_timestamp_group_and_hard_cap(tmp_path, cap):
     for code, month in (("T", "2403"), ("TL", "2406")):
         folder = tmp_path / code
         folder.mkdir()
-        rows.append(_load_input(_real_catalog(folder, code=code, month=month, count=8)))
+        rows.append(_load_input(stage_real_contract_catalog(folder, code=code, month=month, count=8)))
     engine = BacktestEngine(config=BacktestEngineConfig(bypass_logging=True, run_analysis=False))
     try:
         engine.add_venue(venue=Venue("CFFEX"), oms_type=OmsType.NETTING,

@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-export type PropertyItem = { key: string; label: string; value: unknown; wide?: boolean; render?: (value: unknown) => React.ReactNode };
+export type PropertyItem = { key: string; label: React.ReactNode; value: unknown; wide?: boolean; render?: (value: unknown) => React.ReactNode };
 export type PropertyGroup = { key: string; title: string; items: PropertyItem[] };
 /** Empty collections are reported values; zero and false must remain visible. */
 export function isReported(value: unknown): boolean { return value !== null && value !== undefined && value !== ""; }

@@ -14,6 +14,10 @@ def _ref(value: str) -> str:
 
 
 class StrategyLibraryClientMixin(ClientMixinBase):
+    def list_factor_strategy_templates(self) -> list[dict[str, Any]]:
+        data = self._expect_success(self.session.get("/api/strategy-library/factor-strategies"))
+        return list(data.get("items") or [])
+
     def list_strategy_library(
         self, *, scope: str = "mine", page: int = 1, limit: int = 20,
         query: str = "",

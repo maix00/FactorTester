@@ -14,7 +14,7 @@ from tools.data.account_manage import (
     save_factor_set,
 )
 from tools.factors.factor_set_identity import freeze_factor_set_identity, require_frozen_factor_set
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import require_frozen_factor
 
 
 def register_factor_set(

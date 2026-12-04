@@ -87,3 +87,28 @@ test("one server failure does not stop cleanup requests for later servers", asyn
   assert.deepEqual(requested, ["failed", "healthy"]);
   assert.deepEqual(result, { deleted: 1, queued: 0, failures: [{ server: "failed", reason: "preview expired" }] });
 });
+
+test("job detail cleanup verifies the exact scope before carrying it to DELETE", async () => {
+  const calls: { url: string; method?: string }[] = [];
+  const preview = { job_id: "job-1", artifact_name: "orders + fills.csv", artifact_count: 1, bytes: 42, token: "scoped" };
+  const request = async (url: string, options?: RequestInit) => {
+    calls.push({ url, method: options?.method });
+    return { storage_server_id: "storage", job_cleanup_preview: preview };
+  };
+  const scope = { artifactName: preview.artifact_name };
+  const confirmed = await jobCleanupPreview("storage", "job-1", request, scope);
+  await deleteJobOutputs("storage", "job-1", confirmed, request, scope.artifactName);
+  assert.deepEqual(calls.map(({ url, method }) => {
+    const query = new URL(url, "http://localhost").searchParams;
+    return [method ?? "GET", query.get("server_id"), query.get("job_id"), query.get("artifact_name"),
+      query.get("view"), query.get("expected_token"), query.get("port")];
+  }), [
+    ["GET", "storage", "job-1", scope.artifactName, "cleanup", null, null],
+    ["DELETE", "storage", "job-1", scope.artifactName, null, "scoped", null],
+  ]);
+  await assert.rejects(jobCleanupPreview("storage", "job-1", request, { artifactName: "other.csv" }), /scope mismatch/);
+  await assert.rejects(jobCleanupPreview("storage", "job-1", request, {}), /scope mismatch/);
+  await assert.rejects(jobCleanupPreview("storage", "job-1", async () => ({
+    storage_server_id: "storage", job_cleanup_preview: { artifact_count: 1, bytes: 42, token: "old" },
+  }), scope), /scope mismatch/);
+});

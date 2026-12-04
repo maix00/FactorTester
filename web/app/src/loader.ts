@@ -3,7 +3,7 @@ import { mobileLayout } from "./layout-mode.ts";
 const mobile = mobileLayout(window.matchMedia("(max-width: 760px)").matches,
   navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
 document.documentElement.classList.toggle("tr-mobile-runtime", mobile);
-const prefix = "/research-static/vendor/web-app";
+const prefix = "/app-static/vendor/web-app";
 const link = document.createElement("link");
 link.rel = "stylesheet";
 link.href = assetURL(`${prefix}/${mobile ? "mobile" : "desktop"}.css`);

@@ -8,11 +8,10 @@ from typing import Any
 from tools.cli.release.research_reporting.authoring.inline_links import (
     typed_markdown_link,
 )
-from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
+from tools.analytics.factor_analysis.ic_diagnostics import (
     metric_semantics_catalog,
 )
 
-from .dataset import ReportDataset
 from .ic import (
     ic_autocorrelation_rows,
     ic_holding_half_life_rows,
@@ -31,33 +30,36 @@ from .ic_rolling import (
     rolling_stability_payload_extra,
     rolling_stability_rows,
 )
+from .factor_evaluation_definitions import FACTOR_SERIES_OUTPUTS
+from .ic_definitions import IC_FULL_RESULT, IC_OUTPUT_DEFINITIONS
 from .models import GeneratedReport
 from .plot_format import PLOT_RC, passive_svg
 from .render import csv_bytes, json_bytes
-from .series import metrics_rows
 from .series_overview import (
     available_windows as overview_windows,
     render_overview_png,
 )
 from .series_plot import (
     render_holding_half_life_svg,
-    render_metrics_svg,
-    render_series_svg,
+    render_ic_series_svg,
 )
 
 
 def build_report_artifacts(
     result,
     *,
-    source=None,
     requested=(),
     job_id=None,
     progress: Callable[[int, int, str], None] | None = None,
 ):
     result = result if isinstance(result, dict) else {}
-    source = source if isinstance(source, dict) else {}
-    names = list(dict.fromkeys(str(item) for item in requested)) or ["equity_curve"]
-    dataset = ReportDataset(result, source)
+    names = list(dict.fromkeys(str(item) for item in requested))
+    if not names:
+        return []
+    derived_ic_outputs = IC_OUTPUT_DEFINITIONS.keys() - {IC_FULL_RESULT}
+    unsupported = set(names) - (FACTOR_SERIES_OUTPUTS | derived_ic_outputs)
+    if unsupported:
+        raise ValueError("unregistered derived outputs: " + ", ".join(sorted(unsupported)))
     completed: set[str] = set()
 
     def done(name: str) -> None:
@@ -65,30 +67,16 @@ def build_report_artifacts(
         if progress is not None:
             progress(len(completed), len(names), name)
 
-    series = dataset.series if set(names) & {
-        "equity_curve", "returns_over_time", "metrics_over_time",
-        "ratio_detail", "drawdown_detail", "period_returns",
-    } else []
     output = []
-    if "factor_series" in names:
+    series_requests = FACTOR_SERIES_OUTPUTS.intersection(names)
+    if series_requests:
         payload = result.get("factor_series")
         if not isinstance(payload, dict) and isinstance(result.get("series"), list):
             payload = result
         if not isinstance(payload, dict) or not isinstance(payload.get("series"), list):
             payload = {"schema_version": 1, "factors": [], "series": []}
-        if isinstance(payload, dict):
-            receipt = {
-                "schema_version": 1, "artifact_kind": "factor_series",
-                "factor_count": len({
-                    str(item.get("factor_ref") or item.get("factor_alias") or "")
-                    for item in payload["series"] if isinstance(item, dict)
-                }),
-                "product_count": len({
-                    str(item.get("product") or "")
-                    for item in payload["series"] if isinstance(item, dict)
-                }),
-            }
-            summary_rows = _series_summary_rows(payload)
+        if "factor_series_values" in series_requests:
+            receipt = _factor_series_receipt(payload, "factor_series")
             output.extend([
                 GeneratedReport(
                     "factor_series_data", json_bytes(payload), "json",
@@ -99,10 +87,10 @@ def build_report_artifacts(
                     "application/json", receipt,
                 ),
             ])
-            if summary_rows:
-                output.extend(table_reports("factor_series_summary", summary_rows))
-            # PNG panel stacks (K线 + 每层因子值 + 成交量 + 持仓量) per time window;
-            # PNG keeps the mounted assets small and readable.
+        if "factor_series_summary" in series_requests:
+            output.extend(table_reports("factor_series_summary", _series_summary_rows(payload)))
+        if "factor_series_overview" in series_requests:
+            receipt = _factor_series_receipt(payload, "factor_series_overview")
             for window in overview_windows(payload):
                 panel = render_overview_png(payload, window=window)
                 if panel:
@@ -110,75 +98,47 @@ def build_report_artifacts(
                         f"factor_series_overview_{window}", panel, "png",
                         "image/png", receipt,
                     ))
-        done("factor_series")
-    if "equity_curve" in names and series:
-        output.extend(series_reports("equity_curve", series, "净值曲线与回撤"))
-    if "equity_curve" in names:
-        done("equity_curve")
-    if "returns_over_time" in names and series:
-        output.extend(series_reports("returns_over_time", dataset.returns, "收益率随时间变化"))
-    if "returns_over_time" in names:
-        done("returns_over_time")
-    if "metrics_over_time" in names and series:
-        output.extend(metrics_reports(series))
-    if "metrics_over_time" in names:
-        done("metrics_over_time")
-    if "fee_detail" in names:
-        output.extend(table_reports("fee_detail", dataset.fees))
-        done("fee_detail")
-    if "margin_detail" in names:
-        output.extend(table_reports("margin_detail", dataset.margins))
-        done("margin_detail")
-    if "ratio_detail" in names:
-        output.extend(table_reports("ratio_detail", dataset.ratios))
-        done("ratio_detail")
-    table_datasets = {
-        "order_detail": lambda: dataset.orders,
-        "fill_detail": lambda: dataset.fills,
-        "cash_detail": lambda: dataset.cash,
-        "position_detail": lambda: dataset.positions,
-        "exposure_detail": lambda: dataset.exposures,
-        "turnover_detail": lambda: dataset.turnover,
-        "drawdown_detail": lambda: dataset.drawdowns,
-        "period_returns": lambda: dataset.period_returns,
-    }
-    for name, load_rows in table_datasets.items():
-        if name in names:
-            output.extend(table_reports(name, load_rows()))
-            done(name)
+        for name in names:
+            if name in series_requests:
+                done(name)
     if "ic_series" in names:
-        output.extend(series_reports("ic_series", ic_series(result), "IC 序列"))
+        output.extend(ic_series_reports(result))
         done("ic_series")
-    if "ic_statistics" in names:
-        output.extend(ic_statistics_reports(result, job_id=job_id))
-        done("ic_statistics")
-    elif "ic_statistics_summary" in names:
-        output.extend(ic_statistics_summary_reports(result, job_id=job_id))
-        done("ic_statistics_summary")
-    elif "ic_quantile_portfolio_statistics" in names:
-        output.extend(ic_quantile_portfolio_statistics_reports(result, job_id=job_id))
-        done("ic_quantile_portfolio_statistics")
-    if "ic_resample_stability" in names and "ic_statistics" not in names:
-        output.extend(ic_resample_stability_reports(result))
-        done("ic_resample_stability")
-    if "ic_autocorrelation" in names and "ic_statistics" not in names:
-        output.extend(ic_autocorrelation_reports(result))
-        done("ic_autocorrelation")
-    if "ic_rolling_stability" in names or "ic_statistics" in names:
-        output.extend(ic_rolling_stability_reports(result, job_id=job_id))
-        if "ic_rolling_stability" in names:
-            done("ic_rolling_stability")
-    if "ic_period_diagnostics" in names or "ic_statistics" in names:
-        output.extend(ic_period_diagnostics_reports(result, job_id=job_id))
-        if "ic_period_diagnostics" in names:
-            done("ic_period_diagnostics")
-    if "ic_holding_half_life" in names:
-        output.extend(ic_holding_half_life_plot(result))
-        done("ic_holding_half_life")
+    ic_builders = {
+        "ic_statistics": lambda: ic_statistics_reports(result),
+        "ic_statistics_summary": lambda: ic_statistics_summary_reports(
+            result, job_id=job_id, include_raw_link="ic_statistics" in names,
+        ),
+        "ic_quantile_portfolio_statistics": lambda: ic_quantile_portfolio_statistics_reports(result),
+        "ic_resample_stability": lambda: ic_resample_stability_reports(result),
+        "ic_autocorrelation": lambda: ic_autocorrelation_reports(result),
+        "ic_rolling_stability": lambda: ic_rolling_stability_reports(result, job_id=job_id),
+        "ic_period_diagnostics": lambda: ic_period_diagnostics_reports(result, job_id=job_id),
+        "ic_holding_half_life": lambda: ic_holding_half_life_plot(result),
+    }
+    for name in names:
+        if build := ic_builders.get(name):
+            output.extend(build())
+            done(name)
     for name in names:
         if name not in completed:
             done(name)
     return output
+
+def _factor_series_receipt(payload: dict[str, Any], kind: str) -> dict[str, Any]:
+    return {
+        "schema_version": 1, "artifact_kind": kind,
+        "factor_count": len({
+            str(item.get("factor_ref") or item.get("factor_alias") or "")
+            for item in payload["series"] if isinstance(item, dict)
+        }),
+        "product_count": len({
+            str(item.get("product") or "")
+            for item in payload["series"] if isinstance(item, dict)
+        }),
+    }
+
+
 def _series_summary_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
     """Summarise the result area: every factor layer plus the traded market."""
     rows: list[dict[str, Any]] = []
@@ -232,94 +192,23 @@ def _bar_row(label: str, product: str, bars: list[dict[str, Any]], field: str) -
         "最小": round(min(values), 6) if values else "",
         "最大": round(max(values), 6) if values else "",
     }
-def series_reports(name, series, title):
-    receipt = {"schema_version": 1, "artifact_kind": name,
-               "series": [{"label": item["label"], "points": len(item["values"])} for item in series]}
-    payload_series = series
-    if name == "equity_curve":
-        payload_series = []
-        for item in series:
-            peak = float("-inf")
-            historical_max = 0.0
-            current_drawdowns = []
-            historical_drawdowns = []
-            for value in item["values"]:
-                peak = max(peak, value)
-                current = value / peak - 1.0 if peak else 0.0
-                historical_max = min(historical_max, current)
-                current_drawdowns.append(round(current, 12))
-                historical_drawdowns.append(round(historical_max, 12))
-            payload_series.append({
-                **item,
-                "drawdown": current_drawdowns,
-                "max_drawdown": historical_drawdowns,
-            })
-        receipt["drawdown_definition"] = "current_value_relative_to_running_peak"
-        receipt["max_drawdown_definition"] = "historical_maximum_drawdown_through_each_point"
-    payload = {"schema_version": 1, "artifact_kind": name, "series": payload_series}
-    initial_value = (
-        series[0]["values"][0] if series and series[0].get("values") else None
-    ) if name == "equity_curve" else None
-    value_kind = {
-        "equity_curve": "currency",
-        "returns_over_time": "percent",
-        "ic_series": "number",
-    }.get(name, "number")
-    currency = str(
-        next((item.get("currency") for item in series if item.get("currency")), "")
-    )
-    display_series = _display_series(series)
-    return [
-        GeneratedReport(
-            f"{name}_report",
-            render_series_svg(
-                title,
-                display_series,
-                value_kind=value_kind,
-                currency=currency,
-                reference_value=initial_value,
-                reference_label="初始金额" if initial_value is not None else "",
-            ),
-            "svg",
-            "image/svg+xml",
-            receipt,
-        ),
-        GeneratedReport(f"{name}_data", json_bytes(payload), "json", "application/json", receipt),
-    ]
 
 
-def metrics_reports(series):
-    rows = metrics_rows(series)
-    receipt = {"schema_version": 1, "artifact_kind": "metrics_over_time", "row_count": len(rows),
-               "metrics": ["annual_return", "sharpe_ratio", "max_drawdown",
-                            "drawdown", "rolling_volatility_60"]}
-    metric_series = []
-    metric_labels = {
-        "annual_return": "年化收益率",
-        "sharpe_ratio": "Sharpe ratio",
-        "max_drawdown": "历史最大回撤",
-        "drawdown": "当前回撤",
-        "rolling_volatility_60": "滚动波动率（60期）",
+def ic_series_reports(result):
+    series = ic_series(result)
+    receipt = {
+        "schema_version": 1,
+        "artifact_kind": "ic_series",
+        "series": [{"label": item["label"], "points": len(item["values"])} for item in series],
     }
-    for metric, label in metric_labels.items():
-        for item in series:
-            item_rows = [row for row in rows if row["series"] == item["label"]]
-            metric_series.append({
-                "metric": metric,
-                "metric_label": label,
-                "label": item["label"],
-                "timestamps": item["timestamps"],
-                "values": [row.get(metric) for row in item_rows],
-            })
+    payload = {"schema_version": 1, "artifact_kind": "ic_series", "series": series}
     return [
         GeneratedReport(
-            "metrics_over_time_report",
-            render_metrics_svg("指标随时间变化", _display_series(metric_series)),
+            "ic_series_report", render_ic_series_svg(_display_series(series)),
             "svg", "image/svg+xml", receipt,
         ),
-        GeneratedReport("metrics_over_time_data", json_bytes({"schema_version": 1, "rows": rows}), "json", "application/json", receipt),
+        GeneratedReport("ic_series_data", json_bytes(payload), "json", "application/json", receipt),
     ]
-
 
 def _display_series(
     series: list[dict[str, Any]], *, maximum: int = 1200,
@@ -437,7 +326,7 @@ def _first_present(rows: list[dict[str, Any]], key: str) -> Any:
 
 
 def ic_statistics_summary_rows(
-    result: dict[str, Any], *, job_id: str | None = None,
+    result: dict[str, Any], *, job_id: str | None = None, include_raw_link: bool = False,
 ) -> list[dict[str, Any]]:
     """Project the full IC diagnostics into the single report-facing table.
 
@@ -450,7 +339,7 @@ def ic_statistics_summary_rows(
     """
     rows: list[dict[str, Any]] = []
     job_ref = f"job:{job_id}" if job_id else ""
-    raw_ref = f"job-artifact:{job_id}:ic_statistics_data" if job_id else ""
+    raw_ref = f"job-artifact:{job_id}:ic_statistics_data" if job_id and include_raw_link else ""
     factor_metadata: dict[tuple[str, str], dict[str, Any]] = {}
     for factor in result.get("factors") or ():
         if not isinstance(factor, dict):
@@ -538,21 +427,20 @@ def ic_statistics_summary_rows(
                     kind="artifact", target_ref=raw_ref,
                     label="原始 IC 统计 artifact",
                 )
-                if raw_ref else ""
+                if raw_ref else _summary_link(kind="job", target_ref=job_ref, label=f"Job {job_id}")
+                if job_ref else ""
             ),
         }
         rows.append(row)
     return rows
 
 
-def ic_statistics_summary_reports(result, *, job_id=None):
+def ic_statistics_summary_reports(result, *, job_id=None, include_raw_link=False):
     """Build the one curated report-table artifact for IC statistics."""
-    rows = ic_statistics_summary_rows(result, job_id=job_id)
+    rows = ic_statistics_summary_rows(result, job_id=job_id, include_raw_link=include_raw_link)
     payload_extra = {
         "artifact_role": "report_table",
-        "source_artifacts": [
-            "ic_statistics_csv", "ic_statistics_data",
-        ],
+        "source_artifacts": ["ic_statistics_csv", "ic_statistics_data"] if include_raw_link else [],
         "column_semantics": {
             "factor": "factor identity link",
             "experiment": "Job identity link",
@@ -574,7 +462,7 @@ def ic_statistics_summary_reports(result, *, job_id=None):
             "ic_series_acf1_primary": "lag-one IC-series autocorrelation at the primary horizon",
             "forward_ic_half_life_status": "forward-horizon half-life fit status",
             "forward_ic_half_life_exponential_seconds": "estimated forward-horizon IC half-life in seconds",
-            "source": "link to the complete raw IC statistics artifact",
+            "source": "link to the raw IC statistics artifact when selected, otherwise to the Job",
         },
         "aggregation": {
             "row_key": ["factor_ref", "factor_alias", "ic_method", "entry_delay_bars"],
@@ -593,11 +481,11 @@ def ic_statistics_summary_reports(result, *, job_id=None):
     )
 
 
-def ic_statistics_reports(result, *, job_id=None):
-    """Build full IC diagnostics plus the single curated report table."""
+def ic_statistics_reports(result):
+    """Build the raw IC diagnostics table."""
 
     full_rows = ic_statistics_rows(result)
-    reports = table_reports(
+    return table_reports(
         "ic_statistics",
         full_rows,
         payload_extra={
@@ -609,38 +497,6 @@ def ic_statistics_reports(result, *, job_id=None):
         },
         columns=ordered_ic_statistics_columns(full_rows),
     )
-    reports.extend(ic_statistics_summary_reports(result, job_id=job_id))
-    reports.extend(ic_resample_stability_reports(result))
-    reports.extend(ic_autocorrelation_reports(result))
-    quick_rows = quantile_portfolio_statistics_rows(result)
-    if quick_rows:
-        reports.extend(table_reports(
-            "ic_quantile_portfolio_statistics",
-            quick_rows,
-            payload_extra={
-                "artifact_role": "ic_statistics_category",
-                "category": "quantile_portfolio_statistics",
-                "source_artifacts": ["ic_statistics_data"],
-                "column_semantics": {
-                    "portfolio_mode": "no_fee or fee_margin_target",
-                    "portfolio_kind": "one quantile group or equal-weight top-minus-bottom",
-                    "total_return": "canonical grouped-backtest metric, percent",
-                    "max_drawdown": "canonical grouped-backtest metric, percent",
-                    "sharpe_ratio": "canonical grouped-backtest metric",
-                    "monotonic_period_ratio": "fraction of comparable periods whose group returns are monotonic",
-                    "initial_capital": "normalized decimal unit equity, not currency",
-                    "source_scope": "primary row uses the factor-declared forward-return panel; non-primary rows identify their realized horizon/delay panel",
-                    "fee_semantics": "proportional open/close fee rates; fixed-currency fees omitted",
-                    "margin_semantics": "non-margin products use margin rate 1.0; no event hard-cap enforcement",
-                    "target_margin_utilization": "fixed normalized margin budget used only by fee_margin_target mode",
-                    "avg_turnover": "mean absolute target notional-weight change per period, decimal proxy",
-                    "turnover_proxy": "mean group target-weight turnover proxy across groups",
-                    "long_short_turnover_proxy": "top-minus-bottom target-weight turnover proxy",
-                    "turnover_semantics": "explicit proxy semantics; excludes fills, lots, liquidity and fixed fees",
-                },
-            },
-        ))
-    return reports
 
 
 def ic_resample_stability_reports(result):
@@ -677,7 +533,7 @@ def ic_autocorrelation_reports(result):
     )
 
 
-def ic_quantile_portfolio_statistics_reports(result, *, job_id=None):
+def ic_quantile_portfolio_statistics_reports(result):
     """Build only the vectorized portfolio category on a later request."""
     rows = quantile_portfolio_statistics_rows(result)
     if not rows:
@@ -688,7 +544,7 @@ def ic_quantile_portfolio_statistics_reports(result, *, job_id=None):
         payload_extra={
             "artifact_role": "ic_statistics_category",
             "category": "quantile_portfolio_statistics",
-            "source_artifacts": ["ic_statistics_data"],
+            "source_artifacts": ["result"],
             "column_semantics": {
                 "portfolio_mode": "no_fee or fee_margin_target",
                 "portfolio_kind": "one quantile group or equal-weight top-minus-bottom",

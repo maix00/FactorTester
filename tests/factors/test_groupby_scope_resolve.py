@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+from alpha.factor.scope import GroupByScopeOp as AlphaGroupByScopeOp
+
 from tools.data.types import DataColumn
-from tools.factors.expr.groupby_scope import GroupByScopeOp
-from tools.factors.expr.leaf import ColumnRef
-from tools.factors.expr.lookback_scope import scope_trading_day
+from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeOp
+from tools.factors.adapters.alpha.refs import ColumnRef
+from tools.factors.adapters.alpha.scopes.lookback import scope_trading_day
 
 
 def test_resolve_preserves_scope_and_operands():
     expr = ColumnRef(DataColumn.CLOSE).groupby_scope(scope_trading_day()).mean()
     assert isinstance(expr, GroupByScopeOp)
+    assert isinstance(expr._alpha_op, AlphaGroupByScopeOp)
     resolved = expr.resolve()
     assert isinstance(resolved, GroupByScopeOp)
     assert type(resolved.scope) is type(expr.scope)

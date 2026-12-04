@@ -1,0 +1,57 @@
+/* Workspace pages share one quiet canvas and hierarchy for primary actions. */
+.tr-workbench-tabs > .ant-tabs-nav .ant-tabs-tab {
+  min-height: 44px;
+  padding-block: 8px;
+}
+.tr-workbench-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn { font-weight: 600; }
+.tr-workspace-surface.tr-function-page { background: color-mix(in srgb, var(--sidebar) 82%, var(--panel)); color: var(--text); }
+.tr-workspace-surface > .tr-function-header { padding-inline: max(32px, calc((100% - 1112px) / 2)); }
+.tr-workspace-surface > .tr-function-body { box-sizing: border-box; max-width: 1176px; margin-inline: auto; }
+.tr-workspace-surface .tr-admin-provider {
+  border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 4%, transparent);
+}
+.tr-workspace-surface .tr-admin-provider .ant-card-body {
+  display: flex; min-height: 265px; flex-direction: column; justify-content: center;
+  text-align: center; align-items: center; gap: 14px; padding: 26px 20px;
+}
+.tr-workspace-surface .tr-admin-provider-mark {
+  width: 56px; height: 56px; border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 11%, var(--panel)); color: var(--accent); font-size: 25px;
+}
+.tr-workspace-surface .tr-admin-provider-title { justify-content: center; }
+.tr-workspace-surface .tr-admin-provider-title h2 { font-size: clamp(18px, 2.7vw, 26px); }
+.tr-workspace-surface .tr-admin-provider-copy p { color: var(--muted); line-height: 1.5; }
+.tr-workspace-surface .tr-admin-provider .ant-btn { width: fit-content; max-width: 100%; min-height: 36px; }
+.tr-trading-workbench > .tr-function-body { padding-block-start: 16px; }
+.tr-trading-modes > .ant-tabs-nav {
+  min-height: 0;
+  margin-block-end: 16px;
+}
+.tr-trading-modes > .ant-tabs-nav .ant-tabs-nav-list {
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+}
+.tr-trading-modes > .ant-tabs-nav .ant-tabs-extra-content { margin-inline-start: 8px; }
+.tr-trading-modes > .ant-tabs-nav::before,
+.tr-trading-modes > .ant-tabs-nav .ant-tabs-ink-bar { display: none; }
+.tr-trading-modes > .ant-tabs-nav .ant-tabs-tab {
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 14px;
+  border-radius: 6px;
+}
+.tr-trading-modes > .ant-tabs-nav .ant-tabs-tab-active {
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+}
+.tr-trading-modes > .ant-tabs-nav .ant-tabs-tab-btn:focus-visible {
+  outline-offset: 2px;
+}
+.tr-mobile-content .tr-trading-workbench > .tr-function-header:not(:has(.tr-function-actions)) { display: none; }
+.tr-trading-manager.ant-collapse { margin-top: 16px; border-radius: 12px; background: var(--panel); border-color: var(--line); }
+@media (max-width: 760px) {
+  .tr-workspace-surface > .tr-function-header { min-height: 0; padding-inline: 20px; }
+  .tr-workspace-surface .tr-admin-provider .ant-card-body { min-height: 225px; }
+}

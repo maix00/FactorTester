@@ -5,8 +5,13 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 from typing import Any, Iterable
 
-from tools.cli.core.strategy_spec import StrategySpec, template_for
-from tools.testers.backtest.engines.native.market_events import MarketFeedEventKind
+from tools.strategy_contract.spec import StrategySpec, template_for
+
+
+# Stable RunSpec contract for custom Nautilus strategy market subscriptions.
+_MARKET_FEED_EVENT_KINDS = frozenset({
+    "quote", "trade", "book_delta", "book_snapshot",
+})
 
 
 _REQUIREMENT_FLAGS = {
@@ -100,6 +105,10 @@ def normalize_strategy_plan(
             required_data = list(spec.requirements.get("data") or [])
             callbacks = []
         requirements = _normalize_requirements(spec.requirements)
+        if kind in {"cross_sectional_group", "threshold"}:
+            from server.services.nautilus_bridge.strategy_families import validate_factor_roles
+
+            validate_factor_roles(kind, requirements.get("factor_bindings"))
         identity = spec.strategy_id
         if identity:
             if identity in seen_ids:
@@ -141,11 +150,10 @@ def _normalize_requirements(value: Any) -> dict[str, Any]:
     events = value.get("feed_events") or []
     if not isinstance(events, (list, tuple, set)):
         raise ValueError("strategy requirements feed_events must be an array")
-    valid_events = {item.value for item in MarketFeedEventKind}
     normalized_events = []
     for event in events:
         name = str(event).strip().lower()
-        if name not in valid_events:
+        if name not in _MARKET_FEED_EVENT_KINDS:
             raise ValueError(f"unknown strategy feed event: {name}")
         if name not in normalized_events:
             normalized_events.append(name)

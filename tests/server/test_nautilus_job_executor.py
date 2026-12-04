@@ -10,6 +10,7 @@ from server.jobs.dispatch.contract import DispatchMessage
 from server.jobs.models import JobRecord
 from server.jobs.states import JobStatus
 from server.services.nautilus_bridge.job_executor import (
+    NAUTILUS_BACKTEST_RUNNER_PATH,
     NautilusJobExecutor,
     NautilusJobValidationError,
 )
@@ -31,7 +32,7 @@ class _Context:
         return True
 
 
-def _job(*, runner_path="server.modules.single_factor_test.process_runners:run_group"):
+def _job(*, runner_path=NAUTILUS_BACKTEST_RUNNER_PATH):
     run_spec = {"run_spec_version": 10}
     job_spec = {"_owner": "owner", "run_spec": run_spec}
     plan = {"plan_version": 1, "kind": "backtest"}
@@ -67,16 +68,32 @@ def _job(*, runner_path="server.modules.single_factor_test.process_runners:run_g
     return record, message
 
 
-def test_celery_default_executor_resolves_to_nautilus_job_adapter(monkeypatch):
+def test_celery_default_routes_backtests_to_the_nautilus_adapter(monkeypatch):
     monkeypatch.delenv("FACTORTESTER_NAUTILUS_EXECUTOR", raising=False)
 
     from server.jobs.dispatch.celery_app import resolve_executor
 
+    calls = []
+    expected = object()
+    def execute_native(self, record, message, context):
+        calls.append((self, record, message, context))
+        return expected
+    monkeypatch.setattr(NautilusJobExecutor, "execute", execute_native)
     executor = resolve_executor()
-    assert isinstance(executor, NautilusJobExecutor)
+    record, message = _job()
+    context = _Context()
+    assert executor.execute(record, message, context) is expected
+    assert len(calls) == 1 and isinstance(calls[0][0], NautilusJobExecutor)
+    assert calls[0][1:] == (record, message, context)
 
 
-def test_executor_projects_frozen_job_to_runner_and_persists_progress():
+def test_executor_projects_frozen_job_to_runner_and_persists_progress(monkeypatch):
+    def unexpected_legacy_build(*args, **kwargs):
+        pytest.fail("Native Nautilus results must bypass the legacy report builder")
+
+    monkeypatch.setattr(
+        "server.jobs.report_outputs.builders.build_report_artifacts", unexpected_legacy_build,
+    )
     record, message = _job()
     context = _Context()
     called = []

@@ -8,7 +8,8 @@ import { request } from "../configuration/api.ts";
 import { FunctionPage } from "../components/function-page.tsx";
 import { DetailsPanel } from "../components/details-panel.tsx";
 import { TRDataTable } from "../components/data-table.tsx";
-import { bookTypes, sourceCapability, sourceIdentity, sourceTitle, type SourceRow } from "../source-model.ts";
+import { bookTypes, localizedBundleLabel, sourceBundleTitle, sourceCapability, sourceIdentity, sourceMemberTitle, sourceTitle, type SourceRow } from "../source-model.ts";
+import "./source-detail.css";
 function Value({value}: {value:unknown}): React.ReactElement {
  const {t}=useTranslation();
  if (value === null || value === undefined || value === "") return <>—</>;
@@ -45,7 +46,7 @@ export function SourceDetailPage(): React.ReactElement {
  ]},
  ]} /></div>
  <section className="tr-source-members"><h2>{t("sources.members")}</h2><TRDataTable rows={members.slice((page-1)*size,page*size)} rowKey={row => row.key || row.id} pagination={{page,pageSize:size,total:members.length,onChange:(p,s) => {setPage(p);setSize(s);}}} columns={[
- {key:"name",title:t("sources.member"),render:(_,row) => <button className="tr-table-link" onClick={() => setSelected(row)}>{row.label || row.id}<small className="tr-library-row-meta">{row.id}</small></button>},
+ {key:"name",title:t("sources.member"),render:(_,row) => <button className="tr-table-link" onClick={() => setSelected(row)}>{sourceMemberTitle(row,i18n.resolvedLanguage||i18n.language)}<small className="tr-library-row-meta">{t("bundleName")}: {sourceBundleTitle(row,i18n.resolvedLanguage||i18n.language)} · {row.id}</small></button>},
  {dataIndex:"frequency",title:t("sources.frequencies")},
  {key:"kind",title:t("sources.dataKind"),render:(_,row) => row.dimensions?.data_kind || row.data_modes?.[0]?.data_kind || "—"},
  {key:"depth",title:t("sources.depth"),render:(_,row) => row.dimensions?.market_depth || row.data_modes?.[0]?.market_depth || "—"},
@@ -53,15 +54,16 @@ export function SourceDetailPage(): React.ReactElement {
  {key:"status",title:t("sources.availability"),render:(_,row) => status(row.availability?.status)},
  {key:"info",title:t("details"),render:(_,row) => <Button type="text" icon={<InfoCircleOutlined />} aria-label={`${t("sources.properties")} · ${row.label || row.id}`} onClick={() => setSelected(row)} />},
  ]} /></section>
- {selected ? <DetailsPanel width={640} title={selected.label || selected.id} onClose={() => setSelected(null)}><SourceProperties member={selected} /></DetailsPanel> : null}
+ {selected ? <DetailsPanel width={640} title={sourceMemberTitle(selected,i18n.resolvedLanguage||i18n.language)} onClose={() => setSelected(null)}><SourceProperties member={selected} /></DetailsPanel> : null}
  </>}
  </FunctionPage>;
 }
 function SourceProperties({member}:{member:SourceRow}):React.ReactElement {
- const {t}=useTranslation();const [capabilities,setCapabilities]=useState<SourceRow|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const {t,i18n}=useTranslation();const [capabilities,setCapabilities]=useState<SourceRow|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(() => {const abort=new AbortController();void request("/api/nautilus/capabilities",{signal:abort.signal}).then(data => {if(!abort.signal.aborted){setCapabilities(data);if(data.market_data_sources?.available===false)setError(data.market_data_sources.reason || t("sources.capabilityUnavailable"));}}).catch(reason => {if(!abort.signal.aborted)setError(reason.message);}).finally(() => {if(!abort.signal.aborted)setLoading(false);});return () => abort.abort();},[]);
  const {value:capability,origin}=sourceCapability(member,capabilities),dimensions=member.dimensions || member.data_modes?.[0] || {};
  const item=(key:string):PropertyItem => ({key,wide:key === "time_columns" || key === "data_columns",label:t(`sources.fields.${key}`),value:capability?.[key] ?? dimensions[key] ?? member[key],render:value => <Value value={value} />});
+ const columns=Array.isArray(capability?.bundle_data_columns)?capability.bundle_data_columns:[];
  const adapter=capability?.adapter_available;
  const adapterLabel=adapter===true ? t("sources.validated") : adapter===false ? t("sources.notAdapted") : t("sources.unknown");
  return <div className="tr-source-properties">{loading ? <Spin /> : null}{error ? <Alert type="warning" message={t("sources.capabilityUnavailable")} description={error} /> : null}
@@ -70,7 +72,13 @@ function SourceProperties({member}:{member:SourceRow}):React.ReactElement {
  <PropertyGroups groups={[
   {key:"data",title:t("sources.groups.data"),items:[{key:"frequency",label:t("sources.frequencies"),value:capability?.frequency ?? member.frequency},...['mode_available','data_kind','market_depth','delivery_mode','sampling_mode','supported_book_types'].map(item)]},
   {key:"time",title:t("sources.groups.time"),items:['timezone','bar_time_semantics','raw_timestamp_unit','layout','naming_scheme'].map(item)},
-  {key:"mapping",title:t("sources.groups.mapping"),items:['time_columns','data_columns'].map(item)},
+  {key:"mapping",title:t("sources.groups.mapping"),items:[item('time_columns'),item('data_columns'),{
+   key:'bundle_data_columns',label:t('sources.fields.bundle_data_columns'),value:columns,
+   render:value=>Array.isArray(value)&&value.length?<ul className="tr-source-bundle-columns">{value.map((column:SourceRow)=><li key={column.key}>
+    <span>{localizedBundleLabel(column.labels,i18n.resolvedLanguage||i18n.language,String(column.key||''))}</span>
+    <code>{column.factor_name_token||column.key}</code><small>{column.value_type}</small>
+   </li>)}</ul>:<Value value={value}/>,
+  }]},
   {key:"adapter",title:t("sources.groups.engine"),items:[...['adapter_id','instrument_scope','reason'].map(item),{key:"books",label:t("sources.configurableBooks"),value:capabilities?.simulated_venue_config ? bookTypes(capabilities) : undefined,render:value => <Value value={value} />}]},
  ]} /></div>;
 }

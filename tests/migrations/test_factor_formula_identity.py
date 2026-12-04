@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from tools.factors.formula_identity import (
+from tools.cli.identities.factor import (
     freeze_factor_identity,
     require_frozen_factor,
 )

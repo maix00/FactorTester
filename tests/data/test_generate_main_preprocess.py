@@ -251,8 +251,25 @@ def test_generate_main_incremental_applies_last_forward_adjustment(tmp_path):
         **common_kwargs,
     )
     first_mink = pd.read_parquet(main_mink_dir / "A.DCE.parquet")
+    first_info = pd.read_parquet(roller_path)
+    first_backward = first_info.set_index("CONTRACT")["BACKWARD_FACTOR"].to_dict()
+    initial_roll = first_info.set_index("CONTRACT")
+    assert (
+        initial_roll.loc["A2401.DCE", "END_CLOSE"]
+        * initial_roll.loc["A2401.DCE", "FORWARD_FACTOR"]
+    ) == pytest.approx(
+        initial_roll.loc["A2405.DCE", "PREV_CLOSE"]
+        * initial_roll.loc["A2405.DCE", "FORWARD_FACTOR"]
+    )
+    assert (
+        initial_roll.loc["A2401.DCE", "END_CLOSE"]
+        * initial_roll.loc["A2401.DCE", "BACKWARD_FACTOR"]
+    ) == pytest.approx(
+        initial_roll.loc["A2405.DCE", "PREV_CLOSE"]
+        * initial_roll.loc["A2405.DCE", "BACKWARD_FACTOR"]
+    )
     assert first_mink.groupby("contract_uid")["adjustment_mul"].first().to_dict() == {
-        _uid("A2401.DCE"): pytest.approx(100.0 / 110.0),
+        _uid("A2401.DCE"): pytest.approx(110.0 / 100.0),
         _uid("A2405.DCE"): pytest.approx(1.0),
     }
 
@@ -267,13 +284,26 @@ def test_generate_main_incremental_applies_last_forward_adjustment(tmp_path):
     assert "FORWARD_BASE_DATE" not in info.columns
 
     factors = info.groupby("CONTRACT")["FORWARD_FACTOR"].first().to_dict()
-    assert factors["A2401.DCE"] == pytest.approx((100.0 / 110.0) * (120.0 / 90.0))
-    assert factors["A2405.DCE"] == pytest.approx(120.0 / 90.0)
+    assert factors["A2401.DCE"] == pytest.approx((110.0 / 100.0) * (90.0 / 120.0))
+    assert factors["A2405.DCE"] == pytest.approx(90.0 / 120.0)
     assert factors["A2409.DCE"] == pytest.approx(1.0)
+    updated_info = info.set_index("CONTRACT")
+    assert updated_info.loc["A2401.DCE", "BACKWARD_FACTOR"] == pytest.approx(first_backward["A2401.DCE"])
+    assert updated_info.loc["A2405.DCE", "BACKWARD_FACTOR"] == pytest.approx(first_backward["A2405.DCE"])
+    assert (
+        updated_info.loc["A2401.DCE", "END_CLOSE"] * factors["A2401.DCE"]
+    ) == pytest.approx(
+        updated_info.loc["A2405.DCE", "PREV_CLOSE"] * factors["A2405.DCE"]
+    )
+    assert (
+        updated_info.loc["A2405.DCE", "END_CLOSE"] * factors["A2405.DCE"]
+    ) == pytest.approx(
+        updated_info.loc["A2409.DCE", "PREV_CLOSE"] * factors["A2409.DCE"]
+    )
 
     updated_mink = pd.read_parquet(main_mink_dir / "A.DCE.parquet")
     assert updated_mink.groupby("contract_uid")["adjustment_mul"].first().to_dict() == {
-        _uid("A2401.DCE"): pytest.approx((100.0 / 110.0) * (120.0 / 90.0)),
-        _uid("A2405.DCE"): pytest.approx(120.0 / 90.0),
+        _uid("A2401.DCE"): pytest.approx((110.0 / 100.0) * (90.0 / 120.0)),
+        _uid("A2405.DCE"): pytest.approx(90.0 / 120.0),
         _uid("A2409.DCE"): pytest.approx(1.0),
     }

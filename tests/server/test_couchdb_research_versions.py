@@ -48,6 +48,51 @@ def test_versions_keep_exact_bytes_and_share_zip_resources_after_head_changes():
     assert latest["parent_version_ref"] == ref and "_attachments" not in latest
 
 
+def test_committed_selection_has_constant_current_head_cost_and_no_eager_bytes(monkeypatch):
+    store, first = Couch(), document()
+    first['projection_hash'] = 'a' * 64
+    old = versions.archive_report_version(store, first)
+    head = document(2)
+    head['projection_hash'] = 'b' * 64
+    head['version_ref'] = versions.archive_report_version(store, head, parent=old)
+    reads, original = [], store._request
+    def request(method, path, *args, **kwargs):
+        if method == 'GET': reads.append(path)
+        return original(method, path, *args, **kwargs)
+    monkeypatch.setattr(store, '_request', request)
+    assert versions.select_committed_report_version(store, head, generation=2, projection_hash='b'*64) == (head, None)
+    assert reads == []
+    selected, ref = versions.select_committed_report_version(store, head, generation=1, projection_hash='a'*64)
+    assert ref == old and selected['generation'] == 1
+    assert len(reads) == 2 and all(path.startswith(versions._VERSION) for path in reads)
+    assert '_attachments' not in selected
+    reads.clear()
+    with pytest.raises(ValueError, match='request budget'):
+        versions.report_version_attachment(store, ref, identity=head, name='authoring.bin', maximum_bytes=1)
+    assert reads == [ref]  # Refuse before materializing any chunk.
+    raw = versions.report_version_attachment(store, ref, identity=head, name='authoring.bin')
+    assert raw == base64.b64decode(first['_attachments']['authoring.bin']['data'])
+
+
+def test_frozen_selection_requires_committed_ancestry_and_bounded_work(monkeypatch):
+    store, first = Couch(), document()
+    first['projection_hash'] = 'a' * 64
+    first['version_ref'] = versions.archive_report_version(store, first)
+    candidate = document(2)
+    candidate['projection_hash'] = 'c' * 64
+    versions.archive_report_version(store, candidate, parent=first['version_ref'])
+    with pytest.raises(FileNotFoundError, match='committed history'):
+        versions.select_committed_report_version(store, first, generation=2, projection_hash='c'*64)
+    head = document(3)
+    head['projection_hash'] = 'b'*64
+    head['version_ref'] = versions.archive_report_version(store, head, parent=first['version_ref'])
+    monkeypatch.setattr(versions, 'MAX_HISTORY_STEPS', 1)
+    with pytest.raises(ValueError, match='request budget'):
+        versions.select_committed_report_version(store, head, generation=1, projection_hash='a'*64)
+    with pytest.raises(ValueError, match='generation and projection hash'):
+        versions.select_committed_report_version(store, head, generation=None, projection_hash='a'*64)
+
+
 @pytest.mark.parametrize("field", ["report_id", "research_id", "branch_ref", "owner_identity_id", "keycloak_resource_id"])
 def test_history_requires_the_exact_authorized_report_identity(field):
     store, value = Couch(), document()

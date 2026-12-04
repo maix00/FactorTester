@@ -19,3 +19,13 @@
 覆盖 self/研究范围隔离、明确目标、关闭、版本冲突、后台持久化、冷缓存恢复、CLI 兼容性和共享 header 的浏览器渲染。打开的浏览器工作区是上下文来源，不扫描磁盘或枚举未打开页面。后台接收成功不等于已应用，Agent 必须等待应用回执。
 
 回退：回退本次代码；保留用户原页面数据。新增 assistanceSnapshot/pendingAssistance 是浏览器会话状态，不迁移服务端用户配置库。
+
+## React 迁移（#443，2026-12-04）
+
+当前测试配置页的 adapter 位于 `web/app/src/configuration/use-assisted-plan.ts`，导出同一份 execution plan 和服务器 schema；Agent 修改只进入本地未保存草稿。解析无效的 JSON 暂时注销 adapter。切换工作区、重新加载或关闭再打开时 revision 不可倒退，以免旧 application 写入新的配置。派生 execution resolution 不能由 Agent 改写，正常草稿编辑会使旧绑定失效，仍由原页面重新解析、保存和提交。
+
+独立 Tab 文档由 `AssistedPageDocuments` 持有；后台 application 仅暂存，直到目标 active adapter 校验并导入才发送成功 acknowledgment。相同 acknowledgment 的响应丢失可在原 principal/issued workspace 重试，结果或作用域不同不能复用。传输沿用服务端签发的 workspace lease、Profile/Research 权限和已有 applications/acknowledge 路由，不增加浏览器主体代用或权限回退。
+
+React Dockview 当前使用 always-mounted panel；不再保留旧 IIFE 的冷 DOM 恢复器。共享文档容器提供 park/restore 的无 DOM 暂存能力并覆盖独立回归，但当前页面未启用自动冷回收。刷新浏览器不宣称恢复未保存草稿，沿用配置页的 beforeunload 提示及显式保存；不得把这个内存层称为跨刷新持久化。
+
+报告阅读器使用独立 `ReportLiveIndex`，每 5 秒仅检查 index，同 revision 不重载章节；inactive/hidden 暂停、focus 恢复、失败重试同一 revision、卸载 abort 并移除 timer/listener。仅保留所选章节及其受限资源；source/owner 的绑定继续由既有报告读取接口负责。真实浏览器回归覆盖 1440/390 宽度、章节保持、后台暂停、重试及卸载，Node 状态机回归单列，不称为线上或浏览器性能 p95。

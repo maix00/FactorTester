@@ -130,7 +130,7 @@ def test_catalog_reads_never_execute_source_and_metadata_edits_are_visible(monke
     factor_source_store.upsert_factor_source("custom", "alice", "F", "F", "invalid source", chinese_name="before")
     def forbidden(*args, **kwargs):
         raise AssertionError("catalog read executed source")
-    monkeypatch.setattr(factor_metadata_sqlite, "_load_factor_family_from_source", forbidden)
+    monkeypatch.setattr(factor_metadata_sqlite, "load_factor_family_from_source", forbidden)
     first = list_custom_factors("alice")
     assert first[0]["load_error"]
     assert "source_code" not in first[0]

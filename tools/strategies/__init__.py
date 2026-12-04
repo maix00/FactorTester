@@ -1,0 +1,1 @@
+"""TradeResearch strategy parameter contracts."""

@@ -14,7 +14,7 @@ import pytest
 
 from server.manager.services.agent_workspace import ensure_server_profile_workspace
 from server.manager.services.server_research import ServerResearchService
-from server.manager.services.research_catalog import ResearchCatalog
+from tests.keycloak_research_fixture import ResearchIdentityFixture
 from server.manager.storage.profile_runtime_store import ProfileRuntimeStore
 from tools.cli.release.research_reporting.authoring.tree_assets import append_asset
 from tools.cli.release.research_reporting.authoring.tree_fork import (
@@ -31,6 +31,13 @@ from tools.cli.release.research_reporting.workspace import initialize_report_wor
 OWNER = "GTHT@owner@1"
 EDITOR_A = "GTHT@editorA@2"
 READER = "GTHT@reader@3"
+
+
+@pytest.fixture
+def research_identity():
+    authority = ResearchIdentityFixture([OWNER, EDITOR_A, READER])
+    with authority.as_user(READER):
+        yield authority
 
 
 @pytest.fixture
@@ -52,7 +59,7 @@ def _bind(store: ProfileRuntimeStore, principal: str, profile_id: str) -> None:
     )
 
 
-def _service(tmp_path: Path) -> ServerResearchService:
+def _service(tmp_path: Path, authority) -> ServerResearchService:
     data_root = tmp_path / "data"
     store = ProfileRuntimeStore(tmp_path / "manager.sqlite")
     for principal, pid in [
@@ -62,16 +69,18 @@ def _service(tmp_path: Path) -> ServerResearchService:
     ]:
         ensure_server_profile_workspace(data_root, principal, pid)
         _bind(store, principal, pid)
-    catalog = ResearchCatalog(tmp_path / "manager.sqlite")
-    research = catalog.create_research(owner_ref=EDITOR_A, title="协作", authorized_users=[READER])
-    catalog.register_report(research["research_id"], actor=EDITOR_A,
-        report_id="report-one-editor", build_source="server_agent",
-        source_ref="profile-editor:report-one:editor-main")
+    catalog = authority.catalog(tmp_path / "manager.sqlite")
+    with authority.as_user(EDITOR_A):
+        research = catalog.create_research(owner_ref=EDITOR_A, title="协作")
+        catalog.register_report(research["research_id"], actor=EDITOR_A,
+            report_id="report-one-editor", build_source="server_agent",
+            source_ref="profile-editor:report-one:editor-main")
+    authority.grant(actor=EDITOR_A, kind="research", ref=research["research_id"], target=READER, scopes=["read", "use"])
     return ServerResearchService(data_root, store, server_id="public-1", research_catalog=catalog)
 
 
-def test_branch_read_resolves_against_creator_workspace(tmp_path):
-    service = _service(tmp_path)
+def test_branch_read_resolves_against_creator_workspace(tmp_path, research_identity):
+    service = _service(tmp_path, research_identity)
     owner_ws = ensure_server_profile_workspace(
         tmp_path / "data", OWNER, "profile-owner",
     )
@@ -117,8 +126,8 @@ def test_branch_read_resolves_against_creator_workspace(tmp_path):
     assert chapter["access"]["can_manage"] is False
 
 
-def test_read_branch_denied_for_invalid_reference(tmp_path):
-    service = _service(tmp_path)
+def test_read_branch_denied_for_invalid_reference(tmp_path, research_identity):
+    service = _service(tmp_path, research_identity)
     with pytest.raises(ValueError, match="reference is invalid"):
         service.read_branch(
             READER,
@@ -129,8 +138,8 @@ def test_read_branch_denied_for_invalid_reference(tmp_path):
         )
 
 
-def test_read_branch_reports_non_local_source_honestly(tmp_path):
-    service = _service(tmp_path)
+def test_read_branch_reports_non_local_source_honestly(tmp_path, research_identity):
+    service = _service(tmp_path, research_identity)
     value = service.read_branch(
         READER,
         target_ref=EDITOR_A,
@@ -144,8 +153,8 @@ def test_read_branch_reports_non_local_source_honestly(tmp_path):
     assert value["build_source"] == "client"
 
 
-def test_reader_reads_foreign_branch_asset(png_bytes: bytes, tmp_path):
-    service = _service(tmp_path)
+def test_reader_reads_foreign_branch_asset(png_bytes: bytes, tmp_path, research_identity):
+    service = _service(tmp_path, research_identity)
     owner_ws = ensure_server_profile_workspace(
         tmp_path / "data", OWNER, "profile-owner",
     )
@@ -205,15 +214,16 @@ def test_reader_reads_foreign_branch_asset(png_bytes: bytes, tmp_path):
 
 
 
-def test_foreign_unregistered_or_unauthorized_source_is_denied(tmp_path):
-    service = _service(tmp_path)
+def test_foreign_unregistered_or_unauthorized_source_is_denied(tmp_path, research_identity):
+    service = _service(tmp_path, research_identity)
     for viewer, ref in [("GTHT@stranger@4", "profile-editor:report-one:editor-main"),
                         (READER, "profile-editor:report-one:private-branch")]:
         with pytest.raises(PermissionError, match="not authorized"):
             service.asset(viewer, ref, "a" * 24, target_ref=EDITOR_A)
     catalog = service.research_catalog
-    research = catalog.list_researches(viewer=EDITOR_A)[0]
-    catalog.update_research(research["research_id"], actor=EDITOR_A, authorized_users=[])
+    with research_identity.as_user(EDITOR_A):
+        research = catalog.list_researches(viewer=EDITOR_A)[0]
+    research_identity.grant(actor=EDITOR_A, kind="research", ref=research["research_id"], target=READER, scopes=[])
     with pytest.raises(PermissionError, match="not authorized"):
         service.local_resource(READER, "profile-editor:report-one:editor-main", "a" * 24, target_ref=EDITOR_A)
 
@@ -239,9 +249,9 @@ def test_branch_http_route_precedes_generic_projection():
     assert calls[0][1]["report_workspace_id"] == "p"
 
 
-def test_shared_publication_uses_current_catalog_permissions(tmp_path):
+def test_shared_publication_uses_current_catalog_permissions(tmp_path, research_identity):
     from tools.cli.release.research_reporting.public_research.library import PublicResearchLibrary
-    catalog = _service(tmp_path).research_catalog
+    catalog = _service(tmp_path, research_identity).research_catalog
     library = PublicResearchLibrary(tmp_path / "public-research", read_authorizer=catalog.can_read_publication)
     projection = {"schema_version": 2, "report_id": "report-one-editor", "title": "共享报告",
                   "generation": 1, "components": [], "projection_hash": "hash"}
@@ -253,12 +263,14 @@ def test_shared_publication_uses_current_catalog_permissions(tmp_path):
     with pytest.raises(PermissionError):
         library.index(publication, "GTHT@stranger@4")
     assert not catalog.can_read_publication({"report_id": "report-one-editor", "owner_ref": OWNER}, READER)
-    research = catalog.list_researches(viewer=EDITOR_A)[0]
-    catalog.update_research(research["research_id"], actor=EDITOR_A, authorized_users=[])
+    with research_identity.as_user(EDITOR_A):
+        research = catalog.list_researches(viewer=EDITOR_A)[0]
+    research_identity.grant(actor=EDITOR_A, kind="research", ref=research["research_id"], target=READER, scopes=[])
     assert not library.list_visible(READER)
     with pytest.raises(PermissionError):
         library.index(publication, READER)
-    assert library.index(publication, EDITOR_A)["title"] == "共享报告"
+    with research_identity.as_user(EDITOR_A):
+        assert library.index(publication, EDITOR_A)["title"] == "共享报告"
 
 
 def _editor_branch(service, tmp_path):
@@ -290,8 +302,8 @@ def _editor_branch(service, tmp_path):
     return editor_pkg
 
 
-def test_export_report_renders_markdown_and_refuses_pdf(tmp_path):
-    service = _service(tmp_path)
+def test_export_report_renders_markdown_and_refuses_pdf(tmp_path, research_identity):
+    service = _service(tmp_path, research_identity)
     package_root = _editor_branch(service, tmp_path)
     raw, content_type, filename = service.export_report(
         EDITOR_A, "profile-editor:report-one:editor-main",
@@ -309,8 +321,8 @@ def test_export_report_renders_markdown_and_refuses_pdf(tmp_path):
         )
 
 
-def test_export_report_authorizes_cross_profile_reader(tmp_path):
-    service = _service(tmp_path)
+def test_export_report_authorizes_cross_profile_reader(tmp_path, research_identity):
+    service = _service(tmp_path, research_identity)
     _editor_branch(service, tmp_path)
     raw, _, _ = service.export_report(
         READER, "profile-editor:report-one:editor-main", target_ref=EDITOR_A,
@@ -370,7 +382,7 @@ def test_export_route_streams_attachment_and_maps_errors():
     assert handler.status == 501
 
 
-def test_research_asset_library_uses_explicit_policy_without_control_database(tmp_path, png_bytes):
+def test_research_asset_library_uses_explicit_policy_without_control_database(tmp_path, png_bytes, research_identity):
     import base64
     import hashlib
     from tools.cli.release.research_reporting.public_research.library import PublicResearchLibrary

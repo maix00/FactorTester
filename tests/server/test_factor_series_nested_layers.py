@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from server.modules.single_factor_test import evaluation
+from server.jobs.factor_analysis import evaluation
 
 
 class _FakeFactor:

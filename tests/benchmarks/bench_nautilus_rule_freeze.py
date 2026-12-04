@@ -57,7 +57,7 @@ def main() -> None:
         else:
             schedule = freeze_fee_schedule_from_history(
                 source=SOURCE, instrument="AU.SHFE", events=_events(args.events),
-                provider=provider, rules=_rules(),
+                provider=provider,
             )
         samples.append(time.perf_counter() - started)
         if len(schedule) != 2:

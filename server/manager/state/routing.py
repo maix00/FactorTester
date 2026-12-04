@@ -19,7 +19,6 @@ from server.manager.state.federated_source_catalog import (
     federated_source_descriptors as build_federated_source_descriptors,
     source_provider,
 )
-from server.manager.state.models import Worktree
 
 
 class RoutingStateMixin:
@@ -93,15 +92,18 @@ class RoutingStateMixin:
         )
     def local_service_routes(self, *, include_offline: bool = True) -> list[ServiceRoute]:
         """Describe services owned by this Manager, including stopped targets."""
+        if self.fixed_port:
+            online = self._port_is_in_use(self.fixed_port)
+            if not online and not include_offline:
+                return []
+            return [self._local_route(
+                port=self.fixed_port,
+                branch=self.fixed_branch or self.server_role,
+                revision=self._revision_for_path(self.fixed_source),
+                online=online,
+            )]
         routes: list[ServiceRoute] = []
         seen: set[int] = set()
-        if self.fixed_port:
-            routes.append(self._local_route(
-                port=self.fixed_port,
-                branch=self.fixed_branch,
-                online=self._port_is_in_use(self.fixed_port),
-            ))
-            seen.add(self.fixed_port)
         try:
             worktrees = self.worktrees()
         except (OSError, subprocess.CalledProcessError):
@@ -372,6 +374,8 @@ class RoutingStateMixin:
         return self.service_json(route.port, path, principal)
 
     def service_ports(self) -> list[int]:
+        if self.fixed_port:
+            return [self.fixed_port] if self._port_is_in_use(self.fixed_port) else []
         try:
             worktrees = self.worktrees()
         except (OSError, subprocess.CalledProcessError):
@@ -380,11 +384,11 @@ class RoutingStateMixin:
             worktree.port for worktree in worktrees
             if worktree.port and self._port_is_in_use(worktree.port)
         }
-        if self.fixed_port and self._port_is_in_use(self.fixed_port):
-            ports.add(self.fixed_port)
         return sorted(ports)
 
     def preferred_service_port(self) -> int | None:
+        if self.fixed_port:
+            return self.fixed_port if self._port_is_in_use(self.fixed_port) else None
         try:
             worktrees = self.worktrees()
         except (OSError, subprocess.CalledProcessError):
@@ -393,14 +397,6 @@ class RoutingStateMixin:
             item.port: item for item in worktrees
             if item.port and self._port_is_in_use(item.port)
         }
-        if self.fixed_port and self._port_is_in_use(self.fixed_port):
-            running.setdefault(self.fixed_port, Worktree(
-                path=self.repo,
-                branch=self.fixed_branch or self.server_role,
-                head=self._revision_for_path()[:8],
-                label=self.fixed_branch or self.server_role,
-                port=self.fixed_port,
-            ))
         if not running:
             return None
         def priority(port: int) -> tuple[int, int]:

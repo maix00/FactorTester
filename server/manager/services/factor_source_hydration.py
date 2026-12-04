@@ -73,11 +73,9 @@ class FactorSourceHydrator:
             source_kind = "public" if owner == "public" else "custom"
             fingerprint = ""
             try:
-                from server.modules.custom_factors.catalog import (
-                    _load_factor_family_from_source,
-                )
+                from tools.factors.source_loading import load_factor_family_from_source
 
-                factor_cls, _ = _load_factor_family_from_source(
+                factor_cls, _ = load_factor_family_from_source(
                     source, f"_factor_formula_{factor_id}",
                 )
                 if factor_cls is not None:

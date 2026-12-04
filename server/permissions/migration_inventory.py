@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
-import sqlite3
 from pathlib import Path
+
+from tools.data.sqlite.db import connect_sqlite
 
 
 def inventory(path: str | Path) -> dict[str, object]:
@@ -14,8 +15,7 @@ def inventory(path: str | Path) -> dict[str, object]:
     A reported conflict requires policy review: the effective decision can
     also depend on membership of several subjects and on subtree rules.
     """
-    uri = Path(path).expanduser().resolve().as_uri() + "?mode=ro"
-    with sqlite3.connect(uri, uri=True) as db:
+    with connect_sqlite(Path(path).expanduser().resolve(), readonly=True, timeout=5) as db:
         db.execute("PRAGMA query_only=ON")
         rows = db.execute(
             "SELECT resource_type, action, scope, effect, COUNT(*) "

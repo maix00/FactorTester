@@ -50,7 +50,7 @@ def _bars(instrument, *, first_index=0, count=6):
     return result
 
 
-def _engine(instrument, fee_model, *, latency_ns=0):
+def _engine(instrument, fee_model, *, latency_ns=0, configure_fee=None):
     from nautilus_trader.backtest import BacktestEngine
     from nautilus_trader.config import BacktestEngineConfig
     from nautilus_trader.execution import StaticLatencyModel
@@ -73,6 +73,8 @@ def _engine(instrument, fee_model, *, latency_ns=0):
         fee_model=fee_model,
         latency_model=StaticLatencyModel(base_latency_nanos=latency_ns),
     )
+    if configure_fee is not None:
+        configure_fee(engine, Venue("CFFEX"))
     engine.add_instrument(instrument)
     return engine
 
@@ -402,5 +404,137 @@ def test_readding_instrument_with_resting_order_does_not_silently_preserve_match
         assert current.status == (
             OrderStatus.CANCELED if replace_instrument else OrderStatus.FILLED)
         assert len(probe.fills) == (0 if replace_instrument else 1)
+    finally:
+        engine.dispose()
+
+
+def test_native_instrument_stream_revalues_open_margin_at_effective_time(tmp_path):
+    _nt()
+    from nautilus_trader.config import BacktestDataConfig
+    from nautilus_trader.execution import MakerTakerFeeModel
+    from nautilus_trader.model import Currency, NautilusDataType
+    from nautilus_trader.persistence import ParquetDataCatalog
+    from server.services.nautilus_bridge.replay.margin_schedule import NotionalMarginAt, stage_margin_update_catalog
+
+    instrument = _instrument()
+    bars = _bars(instrument, count=6)
+    changed_at = bars[3].ts_event
+    folder = tmp_path / "bars"
+    folder.mkdir()
+    catalog = ParquetDataCatalog(str(folder))
+    catalog.write_bars(bars)
+    update_folder = tmp_path / "rules"
+    stage_margin_update_catalog(
+        instrument, (NotionalMarginAt(changed_at, Decimal("0.07"), Decimal("0.04")),), update_folder,
+    )
+
+    engine = _engine(instrument, MakerTakerFeeModel(Decimal(0), Decimal(0)))
+    probe = _Probe.make(instrument, buy_at=1)
+    margins_by_bar = {}
+    on_bar = type(probe).on_bar
+
+    def observe_margin(strategy, bar):
+        definition = strategy.cache.instrument(instrument.id)
+        margins_by_bar[bar.ts_event] = (definition.margin_init, definition.margin_maint)
+        on_bar(strategy, bar)
+
+    type(probe).on_bar = observe_margin
+    engine.add_strategy(probe)
+    try:
+        engine.enable_instrument_data_updates([instrument.id])
+        events, _, _, source_counts = engine.run_catalogs(data=[
+            # The native merger uses stream order for equal timestamps.
+            BacktestDataConfig(data_type=NautilusDataType.Instrument, catalog_path=str(update_folder),
+                               instrument_id=instrument.id),
+            BacktestDataConfig(data_type=NautilusDataType.Bar, catalog_path=str(folder),
+                               bar_types=[str(bars[0].bar_type)]),
+        ], chunk_size=3, max_chunk_events=10, query_memory_limit_bytes=64 * 1024 * 1024)
+        assert events == 7 and source_counts == [1, 6]
+        assert margins_by_bar[bars[2].ts_event] == (Decimal("0.02"), Decimal("0.02"))
+        assert margins_by_bar[changed_at] == (Decimal("0.07"), Decimal("0.04"))
+        assert len(probe.fills) == 1
+        assert probe.fills[0].ts_event < changed_at
+        cny = Currency.from_str("CNY")
+        balance = engine.cache.account_for_venue(instrument.id.venue)
+        assert str(balance.balance_locked(cny)) == "4118.00 CNY"
+        assert engine.get_result().total_positions == 1
+        engine.reset()
+        assert engine.cache.instrument(instrument.id).margin_maint == Decimal("0.02")
+    finally:
+        engine.dispose()
+
+
+def test_margin_projection_rejects_reversed_or_out_of_lifetime_events():
+    _nt()
+    from server.services.nautilus_bridge.replay.margin_schedule import NotionalMarginAt, margin_instrument_updates
+
+    instrument = _instrument()
+    ratio = Decimal("0.02")
+    first = NotionalMarginAt(20, ratio, ratio)
+    second = NotionalMarginAt(10, ratio, ratio)
+    with pytest.raises(ValueError, match="strictly time ordered"):
+        list(margin_instrument_updates(instrument, (first, second)))
+    with pytest.raises(ValueError, match="contract lifetime"):
+        list(margin_instrument_updates(
+            instrument, (NotionalMarginAt(instrument.expiration_ns + 1, ratio, ratio),),
+        ))
+
+
+def test_shared_margin_stream_applies_before_same_clock_bar(request):
+    _nt()
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    from nautilus_trader.execution import MakerTakerFeeModel
+    from nautilus_trader.model import Currency
+    from server.services.nautilus_bridge.replay.catalog_replay import _load_input, replay_catalog_batches
+    from server.services.nautilus_bridge.replay.margin_schedule import NotionalMarginAt, stage_margin_update_streams
+    from tests.benchmarks.bench_nautilus_real_t_tl_policy_matrix import _isolated_shared_cache, _local_data_io
+    from tests.nautilus_catalog_fixture import stage_real_contract_catalog
+
+    scratch = TemporaryDirectory(prefix="tr-margin-stream-", dir="/tmp")
+    request.addfinalizer(scratch.cleanup)
+    root = Path(scratch.name)
+    catalogs = root / "catalogs"
+    catalogs.mkdir()
+    staged = stage_real_contract_catalog(catalogs, count=8)
+    row = _load_input(staged)
+    _, _, receipt, instrument = row
+    changed_at = receipt["last_available_ns"]
+    identity = str(instrument.id)
+    updates, ids = stage_margin_update_streams(
+        {identity: instrument}, {identity: (NotionalMarginAt(changed_at, Decimal("0.04"), Decimal("0.04")),)},
+        catalogs / "margin",
+    )
+    engine = _engine(instrument, MakerTakerFeeModel(Decimal(0), Decimal(0)))
+    probe = _Probe.make(instrument)
+    observed = {}
+    locked_by_bar = {}
+    cny = Currency.from_str("CNY")
+    on_bar = type(probe).on_bar
+
+    def observe_margin(strategy, bar):
+        observed[bar.ts_event] = strategy.cache.instrument(instrument.id).margin_maint
+        account = strategy.cache.account_for_venue(instrument.id.venue)
+        locked_by_bar[bar.ts_event] = account.balance_locked(cny).as_decimal()
+        on_bar(strategy, bar)
+
+    type(probe).on_bar = observe_margin
+    engine.add_strategy(probe)
+    try:
+        engine.enable_instrument_data_updates(ids)
+        with _isolated_shared_cache(root), _local_data_io(root):
+            result = replay_catalog_batches(
+                engine, [row], max_input_bars=8, input_transport="shared",
+                additional_catalogs=updates,
+            )
+        assert result["additional_events"] == 1
+        assert result["bars"] == 8
+        assert observed[receipt["first_available_ns"]] == Decimal("0.02")
+        assert observed[changed_at] == Decimal("0.04")
+        assert len(probe.fills) == 1
+        previous = max(clock for clock in locked_by_bar if clock < changed_at)
+        assert locked_by_bar[previous] > 0
+        assert locked_by_bar[changed_at] == 2 * locked_by_bar[previous]
     finally:
         engine.dispose()

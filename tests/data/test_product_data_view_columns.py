@@ -11,6 +11,16 @@ from tools.products.Futures import Futures
 
 
 def test_futures_adjusted_column_selection_returns_only_requested_columns(monkeypatch):
+    from alpha import BatchPlan
+
+    original_execute = BatchPlan.execute_panel
+    rust_calls = []
+
+    def execute(plan, *args):
+        rust_calls.append(1)
+        return original_execute(plan, *args)
+
+    monkeypatch.setattr(BatchPlan, "execute_panel", execute)
     index = pd.date_range("2024-01-01 09:01", periods=2, freq="1min")
     cached = pd.DataFrame(
         {
@@ -37,6 +47,7 @@ def test_futures_adjusted_column_selection_returns_only_requested_columns(monkey
     assert list(result.columns) == ["CLOSE_ADJUSTED", "VOLUME"]
     assert result["CLOSE_ADJUSTED"].tolist() == [23.0, 43.0]
     assert result["VOLUME"].tolist() == [100.0, 200.0]
+    assert rust_calls == [1]
     assert list(cached.columns) == [
         "OPEN",
         "CLOSE",
@@ -166,7 +177,7 @@ def test_parquet_selection_pushes_columns_and_exact_warmup_rows_into_reader(
     assert len(calls) == 2
 
 
-def test_missing_physical_adjustment_columns_fall_back_to_raw_price(request, tmp_path):
+def test_missing_adjustment_does_not_relabel_raw_price(request, tmp_path):
     path = tmp_path / "without-adjustments.parquet"
     timestamps = pd.date_range("2024-01-02 09:01", periods=2, freq="1min")
     pd.DataFrame(
@@ -199,7 +210,8 @@ def test_missing_physical_adjustment_columns_fall_back_to_raw_price(request, tmp
 
     result = view.get_and_adjust_cols(["CLOSE_ADJUSTED"], copy=False, source=source)
 
-    assert result["CLOSE_ADJUSTED"].tolist() == [11.0, 12.0]
+    assert result.columns.empty
+    assert len(result.index) == len(timestamps)
 
 
 def test_same_source_reads_updated_parquet_for_a_new_calculation(request, tmp_path):

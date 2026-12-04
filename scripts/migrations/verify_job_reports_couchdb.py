@@ -8,18 +8,16 @@ import hashlib
 import json
 from pathlib import Path
 
-from server.jobs.storage.couchdb_reports import CouchDBObjectStore, content_name
+from server.jobs.storage.couchdb_reports import CouchDBObjectStore
 
 
 def _report_files(directory: Path) -> list[Path]:
-    return [
-        path for path in sorted(directory.iterdir())
-        if path.is_file() and path.name != "nautilus_receipt.json"
-    ]
+    return [path for path in sorted(directory.iterdir()) if path.is_file()]
 
 
 def verify_dir(store: CouchDBObjectStore, directory: Path) -> dict[str, object]:
-    if not _report_files(directory):
+    paths = _report_files(directory)
+    if not paths:
         return {"directory": str(directory), "ok": True, "skip": "no report files"}
     ref = f"report:{directory.name}:1"
     try:
@@ -29,13 +27,16 @@ def verify_dir(store: CouchDBObjectStore, directory: Path) -> dict[str, object]:
         return {"directory": str(directory), "ok": False, "error": type(exc).__name__}
     attachments = doc.get("attachments") or {}
     checked = []
-    for path in _report_files(directory):
+    for path in paths:
         stored = attachments.get(path.name)
         if not stored:
             return {"directory": str(directory), "ok": False, "error": f"missing {path.name}"}
         data = store.get_attachment(ref, stored)
         digest = hashlib.sha256(data).hexdigest()
-        if stored != content_name(path.read_bytes(), path.suffix.lstrip(".")):
+        with path.open("rb") as source:
+            expected = hashlib.file_digest(source, "sha256").hexdigest()
+        suffix = path.name.rsplit(".", 1)[-1] if "." in path.name else "bin"
+        if stored != f"{expected}.{suffix}":
             return {"directory": str(directory), "ok": False, "error": f"name {path.name}"}
         if digest != stored.split(".", 1)[0]:
             return {"directory": str(directory), "ok": False, "error": f"hash {path.name}"}

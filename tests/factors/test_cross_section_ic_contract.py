@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from tools.factors.FactorExpr import CrossSectionalOp, ShiftOp
-from tools.factors.tester_calc.CrossSectionIC import CrossSectionIC
-from tools.factors.tester_calc.CrossSectionPearsonIC import CrossSectionPearsonIC
-from tools.factors.tester_calc.NextReturns import NextReturns
+from tools.data.types import DataColumn
+from tools.factors.adapters.alpha.shift import ShiftOp
+from tools.factors.adapters.alpha.cross_sectional import CrossSectionalExprAdapter
+from tools.analytics.factor_analysis.expressions import CrossSectionIC
+from tools.analytics.factor_analysis.expressions import CrossSectionPearsonIC
+from tools.analytics.factor_analysis.expressions import NextReturns
+from tools.factors.authoring import ColumnRef
 
 
 def _walk(node: Any):
@@ -45,11 +48,19 @@ def test_cross_section_ic_re_is_factor_param_intermediate():
 def test_cross_section_ic_outer_is_cs_spearman_against_shifted_re():
     expr = CrossSectionIC.factor_expr()
     # outer: FE.cs_spearman(RE.shift(-Lag))
-    assert isinstance(expr, CrossSectionalOp)
+    assert isinstance(expr, CrossSectionalExprAdapter)
     assert expr.op == "cs_spearman"
 
 
 def test_cross_section_pearson_ic_outer_is_cs_corr_against_shifted_re():
     expr = CrossSectionPearsonIC.factor_expr()
-    assert isinstance(expr, CrossSectionalOp)
+    assert isinstance(expr, CrossSectionalExprAdapter)
     assert expr.op == "cs_corr"
+
+
+def test_cross_section_adapter_uses_alpha_formula_renderer():
+    expression = ColumnRef(DataColumn.CLOSE).cs_spearman(
+        ColumnRef(DataColumn.OPEN),
+    )
+
+    assert r"\rho_s(" in expression.to_latex()

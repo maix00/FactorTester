@@ -22,7 +22,23 @@ from tools.cli.release.research_reporting.public_research.library import (
     PublicResearchLibrary,
 )
 
+from tests.keycloak_research_fixture import ResearchIdentityFixture
+
 OWNER = "GTHT@owner@1"
+
+
+@pytest.fixture
+def authorized_publication(tmp_path):
+    authority = ResearchIdentityFixture([OWNER, "reader"])
+    catalog = authority.catalog(tmp_path / "research.sqlite")
+    with authority.as_user(OWNER):
+        research = catalog.create_research(owner_ref=OWNER, title="Export research")
+        catalog.register_report(research["research_id"], actor=OWNER, report_id="report-one")
+        library = PublicResearchLibrary(
+            tmp_path / "public-research", read_authorizer=catalog.can_read_publication,
+        )
+        yield library, authority, research["research_id"]
+
 
 
 def _projection() -> dict:
@@ -89,8 +105,8 @@ def test_markdown_export_refuses_pdf_for_the_client_renderer():
         markdown_export(_projection(), "pdf")
 
 
-def test_publication_export_route_streams_markdown(tmp_path):
-    library = PublicResearchLibrary(tmp_path / "public-research")
+def test_publication_export_route_streams_markdown(authorized_publication):
+    library, _authority, _research_id = authorized_publication
     publication = library.sync({
         "report_id": "report-one", "owner_ref": OWNER,
         "profile_ref": "maxb", "branch_ref": "maxb-main",
@@ -114,8 +130,8 @@ def test_publication_export_route_streams_markdown(tmp_path):
     assert "filename*=UTF-8''" in disposition
 
 
-def test_publication_export_route_maps_pdf_to_501(tmp_path):
-    library = PublicResearchLibrary(tmp_path / "public-research")
+def test_publication_export_route_maps_pdf_to_501(authorized_publication):
+    library, _authority, _research_id = authorized_publication
     publication = library.sync({
         "report_id": "report-one", "owner_ref": OWNER,
         "projection": _projection(),
@@ -240,3 +256,28 @@ def test_publication_identity_falls_back_to_the_record():
     assert identity["owner"] == "GTHT@owner@1"
     assert identity["profile"] == "maxb"
     assert identity["revision"] == ""
+
+
+def test_publication_export_requires_live_download_grant(authorized_publication):
+    library, authority, research_id = authorized_publication
+    publication = library.sync({
+        "report_id": "report-one", "owner_ref": OWNER, "projection": _projection(),
+    })["publication_id"]
+    def export_as_reader():
+        handler = _PublicHandler()
+        handler._session = lambda: {"username": "reader"}
+        handler.state = SimpleNamespace(public_research=library)
+        with authority.as_user("reader"):
+            assert handler._get_public_research_routes(urlparse(
+                f"/api/public-research/{publication}/export?format=md",
+            ))
+        return handler
+    assert export_as_reader().status == 403
+    authority.grant(actor=OWNER, kind="research", ref=research_id, target="reader", scopes=["read"])
+    assert export_as_reader().status == 403
+    authority.grant(actor=OWNER, kind="research", ref=research_id, target="reader", scopes=["read", "use"])
+    allowed = export_as_reader()
+    assert allowed.status == 200
+    assert "正文一句。" in allowed.wfile.getvalue().decode("utf-8")
+    authority.grant(actor=OWNER, kind="research", ref=research_id, target="reader", scopes=["read"])
+    assert export_as_reader().status == 403

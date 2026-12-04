@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
-from tools.data.types import DataFreq
-from tools.factors.FactorExpr import ConstExpr, ShiftOp, build_panel_timeline
+from tools.data.types import DataColumn, DataFreq
+from tools.factors.authoring import ColumnRef
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 
 
 class _Product:
@@ -20,10 +23,16 @@ def _frame(times: list[str], values: list[float]) -> pd.DataFrame:
     return pd.DataFrame({"CLOSE": values}, index=pd.to_datetime(times))
 
 
-def _evaluate(data, products, preloaded, periods):
+def _evaluate(products, preloaded, periods):
     timeline = build_panel_timeline(products, DataFreq.MIN1, preloaded)
-    return ShiftOp("shift", ConstExpr(periods), ConstExpr(data)).evaluate(
-        products=products, freq=DataFreq.MIN1, panel_timeline=timeline,
+    return ColumnRef(DataColumn.CLOSE).shift(periods).evaluate(
+        ctx=EvaluateContext(
+            products=products,
+            freq=DataFreq.MIN1,
+            preloaded=preloaded,
+            cache={},
+            panel_timeline=timeline,
+        ),
     )
 
 
@@ -37,7 +46,7 @@ def test_same_observed_slots_shift_matches_master_path():
         (right, "MIN1"): _frame(list(index.astype(str)), [4.0, 5.0, 6.0]),
     }
 
-    result = _evaluate(data, [left, right], preloaded, 1)
+    result = _evaluate([left, right], preloaded, 1)
 
     pd.testing.assert_frame_equal(result, data.shift(1))
 
@@ -52,7 +61,7 @@ def test_async_shift_skips_rows_absent_from_initial_observed_mask():
         (long, "MIN1"): _frame(list(index.astype(str)), [10.0, 11.0, 12.0]),
     }
 
-    result = _evaluate(data, [short, long], preloaded, 1)
+    result = _evaluate([short, long], preloaded, 1)
 
     assert result.loc[index[2], short] == 100.0
     assert np.isnan(result.loc[index[1], short])
@@ -75,8 +84,22 @@ def test_async_day_window_uses_each_products_resolved_bar_count():
         (long, "MIN1"): data[[long]].rename(columns={long: "CLOSE"}),
     }
 
-    result = _evaluate(data, [short, long], preloaded, pd.Timedelta(days=1))
+    result = _evaluate([short, long], preloaded, pd.Timedelta(days=1))
 
     assert result.loc[index[3], short] == 1.0
     assert result.loc[index[3], long] == 10.0
     assert np.isnan(result.loc[index[5], short])
+
+
+def test_incremental_runtime_rejects_forward_shift():
+    from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
+
+    product = _Product("p")
+    expression = ColumnRef(DataColumn.CLOSE).shift(-1)
+
+    # Forward shifts are valid for historical batch labels, but are lookahead
+    # and cannot enter an incremental strategy signal plan.
+    with pytest.raises(ValueError):
+        compile_incremental_factor(
+            "future", expression, (product,), source_freq=DataFreq.MIN1,
+        )

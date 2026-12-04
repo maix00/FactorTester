@@ -34,13 +34,16 @@ from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, numbers
 from openpyxl.utils.datetime import from_excel
 
-from sources.LocalCNFutures.CNFutures import CNFutures
+from typing import TYPE_CHECKING
+from tests.calc.products import load_local_product
+if TYPE_CHECKING:
+    from sources.LocalCNFutures.CNFutures import CNFutures
 from tools.data.types import DataColumn, DataTime
 from tools.factors.FactorFamily import FactorFamily
-from tools.factors.FactorExpr import ColumnRef
-from tools.factors.FactorTester import FactorTester
-from tools.factors.tester_calc.NextReturns import NextReturns
-from tools.factors.tester_calc.single_factor_test.ic import run_ic_for_factor
+from tools.factors.authoring import ColumnRef
+from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
+from tools.analytics.factor_analysis.expressions import NextReturns
+from tests.calc.ic_audit import capture_ic_audit_tables
 
 from tests.calc import (
     HEADER_FILL,
@@ -161,9 +164,8 @@ def _iter_products(products: Iterable[str] | None = None) -> list[str]:
 def _backend_re(product: CNFutures, rf_minutes: int) -> pd.Series:
     start_dt = DataTime(ts=pd.Timestamp("2025-01-02 09:00:00", tz="Asia/Shanghai"))
     end_dt = DataTime(ts=pd.Timestamp("2025-05-31 15:00:00", tz="Asia/Shanghai"))
-    tester = FactorTester(products=[product], start_dt=start_dt, end_dt=end_dt)
+    tester = FactorEvaluationSession(products=[product], start_dt=start_dt, end_dt=end_dt)
     factor = _OpenAdjustedFactor().get_factor(**{'$F': '1min', '$Rev': '0'})
-    factor.evaluate([product], start_dt=start_dt, end_dt=end_dt)
     next_returns = NextReturns().get_factor(
         SC=DataColumn.OPEN_ADJUSTED,
         RF=f'{rf_minutes}min',
@@ -176,7 +178,7 @@ def _backend_re(product: CNFutures, rf_minutes: int) -> pd.Series:
         'Lag': 0,
         '$F': '1min',
     }
-    _factors, _ic_series, _stats, re_table, _fe_table, _mask = run_ic_for_factor(tester, params, [factor])
+    _factors, _ic_series, _stats, re_table, _fe_table, _mask = capture_ic_audit_tables(tester, params, [factor])
     if product not in re_table.columns:
         raise RuntimeError(f'{product.name}: backend RE missing product column')
     return pd.Series(pd.to_numeric(re_table[product], errors='coerce'))
@@ -355,7 +357,7 @@ def _style_workbook(path: Path) -> None:
 
 def process_product(product_id: str, rf_minutes: int | None = None) -> Path:
     product_name = _product_name(product_id)
-    product = CNFutures(product_name)
+    product = load_local_product(product_name)
 
     test3a_path = TEST_3A_DIR / f'{product.code}.xlsx'
 
@@ -440,7 +442,12 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1)
 
 
-def test_backend_ic_re_workbook_for_a_product():
+def test_backend_ic_re_workbook_for_a_product(tmp_path, monkeypatch, synthetic_main_workbook):
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "TEST_3A_DIR", tmp_path / "no-prior-workbooks")
+    monkeypatch.setattr(module, "TEST_3B_DIR", tmp_path / "ic-returns")
+    monkeypatch.setattr(module, "load_local_product", synthetic_main_workbook.make_product)
+    monkeypatch.setattr(module, "_product_name", lambda code: f"{code}.DCE")
     out_path = process_product('A', rf_minutes=DEFAULT_RF_MINUTES)
     expected_rf = _read_test3a_rf(TEST_3A_DIR / 'A.xlsx') or DEFAULT_RF_MINUTES
     wb = load_workbook(out_path, read_only=True, data_only=False)

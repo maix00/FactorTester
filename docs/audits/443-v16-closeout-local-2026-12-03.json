@@ -1,0 +1,152 @@
+{
+  "status": "passed-local-fixture",
+  "source_snapshot": "94074a9fb8e330bd0c46",
+  "source_reader_commit": "25cb7645526b0369fe959582ff4c2b334b93550a",
+  "source_command_commit": "104de0fd37f4c6c1561c6fb6188bc5376ccf69ca",
+  "contract_sha256": "7e3dbcd09caa201a4075f369a7634c820f5a653b2deb5c01ea09582b682f93e9",
+  "clock_006827_rows": [
+    1,
+    1
+  ],
+  "clock_rows_sha256": "0617bf9968d0267412ae272c83fd382c16187bdc0629b02d99174f958ab3e485",
+  "strict_capture_excluded": true,
+  "null_pit_rows": 0,
+  "current_comparable": 290,
+  "status_counts": {
+    "retain": 96,
+    "exclude": 56,
+    "watch": 138
+  },
+  "categories": 8,
+  "same_day_immutable_output_reused": true,
+  "aged_simulation_comparable": 0,
+  "old_inputs_unchanged": true,
+  "network_calls_allowed": 0,
+  "job_results": [
+    {
+      "job_id": "v16-closeout-current",
+      "job_spec_hash": "0c88b2d1281b29a63fa1aac98bdffc645c1c091481579558065cd88ae3da8bd0",
+      "execution_plan_hash": "7dcb95847c590bda357a13a4f780537bb3bab5a6a9ec4a6435662882f4b03a49",
+      "summary": {
+        "analysis_business_date": "2026-12-03",
+        "candidate_version": "0d8760e42481dcdd",
+        "clock_simulation": false,
+        "contract": "fund-offline-closeout.v1",
+        "current_peer_rows": 290,
+        "current_status_counts": {
+          "exclude": 56,
+          "retain": 96,
+          "watch": 138
+        },
+        "formal_predictive_acceptance": false,
+        "orders": 0,
+        "source_result_reused": false,
+        "source_snapshot": "94074a9fb8e330bd0c46"
+      },
+      "artifacts": [
+        {
+          "name": "result",
+          "relative_path": "v16-closeout-current/result.json",
+          "sha256": "84a91c31976562195239d5315a312eddbf7edeb475731660846a8b928c6d54d8",
+          "bytes": 365452
+        },
+        {
+          "name": "current_peer_candidates",
+          "relative_path": "v16-closeout-current/current_peer_candidates.csv",
+          "sha256": "5a9f27fb22bc5b4e0cdb2e7751298e92c766f8bfd722b7ea76c056c537722fea",
+          "bytes": 289470
+        },
+        {
+          "name": "eight_class_summary",
+          "relative_path": "v16-closeout-current/eight_class_summary.csv",
+          "sha256": "3f32b8bdc4686956828380c1a0876e23db6f9a8315c6e299857a73ba3f7a3d6d",
+          "bytes": 3719
+        },
+        {
+          "name": "source_receipt",
+          "relative_path": "v16-closeout-current/source_receipt.json",
+          "sha256": "4265e5fab08794b5160a85e0f9eb9b4b81668fee311f50ad0c2a7d218ed27565",
+          "bytes": 403
+        }
+      ]
+    },
+    {
+      "job_id": "v16-closeout-aged-clock-simulation",
+      "job_spec_hash": "7a4d7f9447f1322a2ab25f0ea7cef3bba6a902b4d1454591c5b962dc3e4c7f5c",
+      "execution_plan_hash": "7dcb95847c590bda357a13a4f780537bb3bab5a6a9ec4a6435662882f4b03a49",
+      "summary": {
+        "analysis_business_date": "2026-12-10",
+        "candidate_version": "0d8760e42481dcdd",
+        "clock_simulation": true,
+        "contract": "fund-offline-closeout.v1",
+        "current_peer_rows": 0,
+        "current_status_counts": {},
+        "formal_predictive_acceptance": false,
+        "orders": 0,
+        "source_result_reused": false,
+        "source_snapshot": "94074a9fb8e330bd0c46"
+      },
+      "artifacts": [
+        {
+          "name": "result",
+          "relative_path": "v16-closeout-aged-clock-simulation/result.json",
+          "sha256": "ddc178a9c82eb1bad040b19607324fdfb491b58f8cf9168b3fef9be8703085c4",
+          "bytes": 6414
+        },
+        {
+          "name": "current_peer_candidates",
+          "relative_path": "v16-closeout-aged-clock-simulation/current_peer_candidates.csv",
+          "sha256": "46dc528bb92f41d9387394855f1a284e50d4473c7bfadc495324b64f1b491ebd",
+          "bytes": 238
+        },
+        {
+          "name": "eight_class_summary",
+          "relative_path": "v16-closeout-aged-clock-simulation/eight_class_summary.csv",
+          "sha256": "735b20b2bc1fe7bb4b1ee8e9da7e9d72003b42240ed8cfaa30290a9f22f27edc",
+          "bytes": 3463
+        },
+        {
+          "name": "source_receipt",
+          "relative_path": "v16-closeout-aged-clock-simulation/source_receipt.json",
+          "sha256": "aaf7b794b17824eef8aa3b1742e1532d2ca31d4e291e084f018de597e2d8abce",
+          "bytes": 403
+        }
+      ]
+    }
+  ],
+  "frontend": {
+    "status": "passed",
+    "component": "existing-ResultView-TRDataTable",
+    "categories": 8,
+    "candidates": 290,
+    "paginated": true,
+    "structural_ssr": true,
+    "browser_interaction": false
+  },
+  "fixture_executor_mapping": true,
+  "default_worker_registered": false,
+  "managed_http_or_queue_tested": false,
+  "production_deployed": false,
+  "schedules_created": false,
+  "historical_PIT_or_predictive_validity_claimed": false,
+  "orders": 0,
+  "elapsed_seconds": 1.3631116249598563,
+  "peak_rss_bytes": 188465152,
+  "acceptance_code_revision": "ead0c9532",
+  "original_receipt_sha256": "ea9911f47fc0b3bb3128fc0b79cb11a670f9748769e403a6170c6ec2b1473a70",
+  "normal_hooks_passed": 91,
+  "focused_passed": 14,
+  "renderer_scope": "Structural SSR of actual persisted Job core result using existing ResultView/TRDataTable (also wired in JobDetail default result). Not browser visual/interaction or live artifact grants.",
+  "command_contract": "docs/fund_selection/plans/screening/closeout_monitor_v1.json pinned by SHA; source command104de0f executed under own source checkout with no-bytecode/no-network hook, outputs only owned fixture path.",
+  "planning_scope": "Existing generic plan_job and ProcessRunnerExecutor, explicit fixture-only source_projection mapping. Default executor supports only existing research kinds; no native Manager analysis/API/worker registration is claimed.",
+  "old_failed_local_attempts": "Initial manifest incorrectly listed absent namespace __init__; corrected without source changes. Next attempt lacked explicit RunSpec hash and stopped before planning; supplied hash of actual frozen projection spec. Prior files preserved.",
+  "source_clock_scope": "006827 exact same instant1/1; strict equality tested on another actual mature cash row to separate capture cutoff from future economic-date cutoff; null PIT stays0.",
+  "remaining": [
+    "Register/bind source-owned projection task through normal Manager/Run API and default worker capability registry (current mapping fixture-only).",
+    "Bind accepted source installation and immutable candidate/protocol/artifact references on actual worker; never assume cross-device absolute paths exist.",
+    "Actual authenticated Manager/AMQP/CouchDB end-to-end, grants and readback still await LeoMax/control-plane acceptance.",
+    "Configure existing schedule/event trigger, generic attempts/notifications/resource policy; no scheduler or background task created here.",
+    "Browser visible Job detail/290-row paging and live artifact access must be validated after normal binding and deployment; current proof SSR only.",
+    "Version-compatible publication/deployment not performed; no predictive/historical PIT/fee qualification asserted."
+  ]
+}

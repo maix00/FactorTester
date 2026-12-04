@@ -185,7 +185,8 @@ class ResearchClientMixin(ClientMixinBase):
         return self._expect_success(self.session.post(path, payload))
 
     def read_publication_branch(
-        self, publication_id: str, *, chapter_id: str = "",
+        self, publication_id: str, *, chapter_id: str = "", research_id: str = '', report_id: str = '',
+        generation: int | None = None, projection_hash: str = '', server_id: str = '',
     ) -> dict[str, Any]:
         """Read an authorized branch through the existing federated adapter.
 
@@ -193,10 +194,14 @@ class ResearchClientMixin(ClientMixinBase):
         a local Profile path from its identity or collapse offline into absent.
         """
         import re
-        if not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", publication_id):
-            raise ValueError("publication_id is invalid")
         if chapter_id and not re.fullmatch(r"[A-Za-z0-9_.:-]{1,256}", chapter_id):
             raise ValueError("chapter_id is invalid")
+        if re.fullmatch(r'p-[0-9a-f]{64}', publication_id):
+            from .release.research_reporting.couchdb_branch_publication import read_registered_branch
+            return read_registered_branch(self, publication_id, research_id=research_id, report_id=report_id,
+                generation=generation, projection_hash=projection_hash, server_id=server_id, chapter_id=chapter_id)
+        if not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", publication_id):
+            raise ValueError("publication_id is invalid")
         suffix = f"chapters/{chapter_id}" if chapter_id else "index"
         return dict(self._expect_success(self.session.get(
             f"/api/public-research/{publication_id}/{suffix}",

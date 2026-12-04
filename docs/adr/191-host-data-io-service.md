@@ -33,8 +33,9 @@ Manager、Worker 与 chart API 可共享同一缓存目录，但仍需各自通�
 
 - 复用 `SharedColumnarCache` 的键、不可变 IPC 文件、配额和 producer 锁；不增加第二份
   缓存索引或新的 Job/数据权威。
-- 同时请求数、单缓存块、请求帧和每请求块数均有上限。每个 Parquet row group 按
-  4096 行分块，避免读取整个 source 文件到堆内存。
+- 同时解码数由 `TR_DATA_QUERY_CONCURRENCY` 限制。打开的流数、单缓存块、请求帧和
+  每请求块数也有上限。每个 Parquet row group 按 4096 行分块，避免读取整个 source
+  文件到堆内存。
 - Data-I/O 只接受落在容器配置只读根目录中的真实文件；拒绝符号链接解析后逃逸、
   任意超大列清单、无效 row group 和不受支持的过滤器。
 - Unix socket 目录只挂载到被授权的本机服务容器；该接口不取代 Keycloak 的 Manager
@@ -49,8 +50,10 @@ Manager、Worker 与 chart API 可共享同一缓存目录，但仍需各自通�
 
 当前 Linux standalone execution-node Compose 启动独立 `data-io` 服务，Unix Worker 通过本地
 Unix 数据报 socket 请求缓存文件句柄，Rust Nautilus replay adapter 直接消费这些文件句柄。
-开发环境未设置 `TR_DATA_IO_SOCKET_PATH` 时仍允许本地缓存适配，便于单元测试；受管
-容器必须设置该路径，且不可在服务不可用时静默回退。
+正式 Worker 检测到 `TR_DATA_IO_SOCKET_PATH` 时通过该服务执行预计算与交易回放，
+终态结果记录实际输入通道。已配置 socket 的 Job 在服务不可用时保留原始连接错误。
+未配置 socket 的正式 Bar 回放仍可直接读取已冻结的 Catalog；开发环境可以显式选择
+本地缓存适配。
 
 仍需继续接入 Manager 图表读取与其他 Manager/worker Compose；验证同主机多个 worker
 并发、服务重启/失败、缓存回收与正在读取的 mmap；再测冷/热缓存的耗时、吞吐和峰值 RSS。
@@ -58,6 +61,5 @@ Unix 数据报 socket 请求缓存文件句柄，Rust Nautilus replay adapter �
 
 ## 回退
 
-受管容器移除 `TR_DATA_IO_SOCKET_PATH` 后会使用开发 fallback；正式 Compose 不应在服务
-不可用时自动回退。若要回退部署，停止 Worker 后移除 `data-io` 服务，再部署旧容器组。
+不在运行中切换输入通道。若要回退部署，停止 Worker 后移除 `data-io` 服务，再部署旧容器组。
 已有 Arrow IPC 文件均为可重建派生缓存，不迁移、不删除源数据。

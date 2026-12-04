@@ -1,0 +1,203 @@
+{
+  "date": "2026-12-04",
+  "application_base": "22d1420b6",
+  "platform": "macOS-26.5-arm64-arm-64bit-Mach-O",
+  "candidate_worktree": "/Users/maxdeux/Documents/GTHT/Codes/.workspace/issues/443-nautilus-upstream-rc10",
+  "candidate_sha": "a5d8b4a89dcc051df70a035370dc915917ef4504",
+  "candidate_worktree_clean": true,
+  "root_vendor_pin_unchanged": "850675772f632ceeb7f81dd7a42f645bff72e270",
+  "core_check": {
+    "command": [
+      "cargo",
+      "+1.100.0",
+      "check",
+      "-p",
+      "nautilus-core",
+      "--no-default-features",
+      "--locked"
+    ],
+    "exit_code": 0,
+    "stop_reason": null,
+    "registry_before_bytes": 1240576000,
+    "registry_peak_growth_bytes": 25128960,
+    "storage_before_bytes": 4096,
+    "storage_peak_bytes": 79388672,
+    "process_tree_peak_rss_bytes": 715374592,
+    "elapsed_seconds": 91.55803758301772,
+    "storage_cap_bytes": 201326592,
+    "rss_cap_bytes": 3221225472,
+    "reserve_bytes": 67108864,
+    "cargo_jobs": "1",
+    "rayon_threads": "2"
+  },
+  "model_check": {
+    "command": [
+      "cargo",
+      "+1.100.0",
+      "check",
+      "-p",
+      "nautilus-model",
+      "--no-default-features",
+      "--locked"
+    ],
+    "exit_code": 0,
+    "stop_reason": null,
+    "registry_before_bytes": 1267515392,
+    "registry_peak_growth_bytes": 0,
+    "storage_before_bytes": 170151936,
+    "storage_peak_bytes": 185208832,
+    "process_tree_peak_rss_bytes": 889864192,
+    "elapsed_seconds": 9.816639582859352,
+    "storage_cap_bytes": 335544320,
+    "rss_cap_bytes": 3221225472,
+    "reserve_bytes": 67108864,
+    "cargo_jobs": "1",
+    "rayon_threads": "2"
+  },
+  "model_first_attempt": {
+    "exit_code": -15,
+    "stop_reason": "owned candidate storage admission"
+  },
+  "api_probes": {
+    "upstream_model": {
+      "exit_code": 0,
+      "compiler_error_codes": [],
+      "source": "extern crate nautilus_model;\nuse nautilus_model::{position::Position, identifiers::InstrumentId};\npub fn instrument(position: &Position) -> &InstrumentId { &position.instrument_id }\n",
+      "model_rmeta": "/Users/maxdeux/Documents/GTHT/Codes/.workspace/issues/443-nautilus-bridge/.artifacts/nautilus-rc10-qualification/target/debug/build/nautilus-model/93d0d6fc0d37d56c/out/libnautilus_model-93d0d6fc0d37d56c.rmeta",
+      "dependency_search_directories": 111
+    },
+    "fork_contract": {
+      "exit_code": 1,
+      "compiler_error_codes": [
+        "E0432",
+        "E0599"
+      ],
+      "source": "extern crate nautilus_model;\nuse nautilus_model::{position::Position, enums::PositionCostBasis};\npub fn cost_basis_type() -> Option<PositionCostBasis> { None }\npub fn reference_price(position: &Position) { let _ = position.margin_reference_price(); }\n",
+      "model_rmeta": "/Users/maxdeux/Documents/GTHT/Codes/.workspace/issues/443-nautilus-bridge/.artifacts/nautilus-rc10-qualification/target/debug/build/nautilus-model/93d0d6fc0d37d56c/out/libnautilus_model-93d0d6fc0d37d56c.rmeta",
+      "dependency_search_directories": 111
+    }
+  },
+  "toolchain_isolation": "RUSTUP_HOME under owned qualification artifacts; global stable remains1.99.1",
+  "candidate_storage_current_bytes": 754892800,
+  "host_target_current_bytes": 2843553792,
+  "combined_target_current_bytes": 3117711360,
+  "original_target_limit_bytes": 3221225472,
+  "cleanup_incremental": {
+    "owned_cache": "target-reusable/release/incremental",
+    "removed_kib": 1753668,
+    "retained": "compiled dependencies, wheels, installed native extension, source and market data"
+  },
+  "cleanup_composition_output": {
+    "removed": "two hardlinks of owned composition build output",
+    "freed_kib": 116412,
+    "retained_installed_native_sha256": "d8e061a1e902b16019b875c6f67f8e9e31e51ed74aa3a2f47cbb41cf5b9a6c47",
+    "installed_native_bytes": 119205328,
+    "retained": "compiled dependencies, installed native, wheels, source and market data"
+  },
+  "installed_native_sha256_after": "d8e061a1e902b16019b875c6f67f8e9e31e51ed74aa3a2f47cbb41cf5b9a6c47",
+  "raw_receipt_hashes": {
+    "fork_contract.stderr": "8e225dec592c38d1f324a0883fb5d8138e25bc468182835de088fc2cd0b28724",
+    "443-rc10-core-host-cache-check.json": "d293a5a387867d26235f8a3b99780def28970b197a0b72b3bb2f9c4f25106808",
+    "443-rc10-toolchain-install.json": "27fe15a226a2346f4f16187e5dd3f17730df68d0153ef6d917f237da42dee817",
+    "upstream_counts.rs": "88e13b353ca21ffede62eec56e692b9af03de6443756ab1aad7b19d3df791674",
+    "tr443-rc10-common-clean.log": "125484b7c727330eea4e6e8817e2e438068928cc6a03487ff75e62e9fbbbd4ad",
+    "tr443-rc10-core-online.log": "9f10085f70899a875e2b2a64368aa68d781c910ae1aeeff25bc2816a8faa7ecc",
+    "tr443-rc10-core-check.log": "21fb752c4945fbfb3513ab4d5ae9507e2e1cba4913d28b79b14530786210e32d",
+    "443-rc10-common-fixed-check.json": "3204174ece6aaf883bf1a9cc81d62a4e8b9eb882031249028133d87c67955b93",
+    "upstream_model.rs": "a44cc037cc90e6a10a1758f3a2681d2c27fa536af10e9f22530c9f7444b85800",
+    "443-rc10-model-resume-check.json": "21389bb296729de93a0ab0ed00008496ed08f43ba0ac874c99412f4223068559",
+    "upstream_counts.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "443-rc10-model-check.json": "ba883e2ea2b69b11c5936646d9378de7651269724c1ab4206081abf9ced015cd",
+    "443-rc10-model-api-probes.json": "f83945b1e487ef9178d9b6e5de96378fcf60e4c5d777960f519dd189b76b977e",
+    "upstream_model.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tr443-native-guard.py": "e50968a04b4201b84b489e2863de33acccbb94d34d7751d373d1f1e35d6215b4",
+    "tr443-rc10-composition-cache-cleanup.json": "1afe57e5db6772aee6f62b6ef2b4b8f04636435abffa17f928aec08e99668817",
+    "tr443-rc10-toolchain.log": "0ec5ce5ededc9830f9b15a34a6fa11419d393dc3ce39e524a7e13fd5278dcd53",
+    "fork_contract.rs": "e26b59b9c582b38fd74ec86b790caef2ce54c4e5f3cdbef897d2e2e8b6b50f86",
+    "tr443-rc10-core-host-check.log": "58b3d6be34b51e9d1da29ed4edf849e745a0f9a494791b4bca4d634393cf93d1",
+    "443-rc10-core-online-check.json": "4d1eae33f03c3ee85f45b128f2ab2e7e777ea93f80f61d8858e3bd9aec93a7bb",
+    "tr443-rc10-common-fixed-check.log": "891004b8b0d3a2749eb3fb76b77368fd24c20800f89bdbbd990bd66f9070d298",
+    "443-rc10-cache-api-probes.json": "0f2331c41af92b26575c6c4123ce36580ed0930681d36c6b2cbb502b6df6762e",
+    "tr443-rc10-cache-receipt.json": "52cc9dd53029ccac6e00eae4ce6a07f07066992cb44c6c9b4281296f13bd860e",
+    "fork_snapshot_count.stderr": "5b33c76a77f702d3bafd67b574b4314b186b8c977f8d4ee006aa53328c1e954f",
+    "443-rc10-cache-api-probes-incomplete-search.json": "ab653c977645a22b5380f6be7f69cc786c8f9674b6558ff4515e96c4ca7fc702",
+    "tr443-rc10-model-check.log": "a9c3ee4ef4d85d578cba12e4d85b9b3f83e13c40ea6e8255f06b92ff37ecbc4e",
+    "fork_snapshot_count.rs": "c28e32f7a6ba718300760b7e8ada917d17cd34eb07cafc65eb880a40055e6837",
+    "tr443-rc10-common-check.log": "f591274c8eed32b2c023995e9b051936f64913f68f92b1c4517b07b60018eaf5",
+    "tr443-rc10-model-resume.log": "ad8695bd8f1b106eca94638dec06149c2d052cff727beaac544b4e56795ec87f",
+    "443-rc10-core-check.json": "ba5f466b6d1f38a5a8f299403616d35cb13e6fefd408a2682996f0c066341b8b",
+    "443-rc10-common-check.json": "248ceb45a32773976e107ea5e58919d3f0e52f8bc065de0f7368505ba368950a"
+  },
+  "limits": "Compilation/type checking only. No Python bindings/wheel/runtime installation or ABI/trading equivalence qualification. API probe intentionally tests fork-only imports against candidate; its expected errors are comparison evidence, not a new unsupported RunSpec mode. RSS/disk peaks sampled, CPU configured as one Cargo job/two Rayon threads, not an OS cpuset.",
+  "candidate_upstream_base": "09d9233f940a52eeba235063367dc3338cd15313",
+  "candidate_branch": "codex/issue-443-rc10-qualification",
+  "common_first_check": {
+    "command": [
+      "cargo",
+      "+1.100.0",
+      "check",
+      "-p",
+      "nautilus-common",
+      "--no-default-features",
+      "--locked"
+    ],
+    "exit_code": 101,
+    "stop_reason": null,
+    "registry_before_bytes": 1267515392,
+    "registry_peak_growth_bytes": 11280384,
+    "storage_before_bytes": 185208832,
+    "storage_peak_bytes": 274157568,
+    "process_tree_peak_rss_bytes": 1070858240,
+    "elapsed_seconds": 52.724520874908194,
+    "storage_cap_bytes": 335544320,
+    "rss_cap_bytes": 3221225472,
+    "reserve_bytes": 67108864,
+    "cargo_jobs": "1",
+    "rayon_threads": "2"
+  },
+  "common_fixed_check": {
+    "command": [
+      "cargo",
+      "+1.100.0",
+      "check",
+      "-p",
+      "nautilus-common",
+      "--no-default-features",
+      "--locked",
+      "--offline"
+    ],
+    "exit_code": 0,
+    "stop_reason": null,
+    "registry_before_bytes": 1278795776,
+    "registry_peak_growth_bytes": 0,
+    "storage_before_bytes": 264073216,
+    "storage_peak_bytes": 274157568,
+    "process_tree_peak_rss_bytes": 831586304,
+    "elapsed_seconds": 5.131651874864474,
+    "storage_cap_bytes": 360710144,
+    "rss_cap_bytes": 3221225472,
+    "reserve_bytes": 67108864,
+    "cargo_jobs": "1",
+    "rayon_threads": "2"
+  },
+  "cache_api_probes": {
+    "upstream_counts": {
+      "exit_code": 0,
+      "compiler_error_codes": [],
+      "source": "extern crate nautilus_common;\nuse nautilus_common::cache::Cache;\npub fn counts(cache: &Cache) -> (usize,usize) { (cache.orders_total_count(None,None,None,None,None), cache.positions_total_count(None,None,None,None,None)) }\n",
+      "common_rmeta": "/Users/maxdeux/Documents/GTHT/Codes/.workspace/issues/443-nautilus-bridge/.artifacts/nautilus-rc10-qualification/target/debug/build/nautilus-common/9c2007ce3845077c/out/libnautilus_common-9c2007ce3845077c.rmeta",
+      "dependency_search_directories": 158
+    },
+    "fork_snapshot_count": {
+      "exit_code": 1,
+      "compiler_error_codes": [
+        "E0599"
+      ],
+      "source": "extern crate nautilus_common;\nuse nautilus_common::cache::Cache;\npub fn snapshots(cache: &Cache) -> usize { cache.position_snapshots_total_count() }\n",
+      "common_rmeta": "/Users/maxdeux/Documents/GTHT/Codes/.workspace/issues/443-nautilus-bridge/.artifacts/nautilus-rc10-qualification/target/debug/build/nautilus-common/9c2007ce3845077c/out/libnautilus_common-9c2007ce3845077c.rmeta",
+      "dependency_search_directories": 158
+    }
+  },
+  "common_patch": "Only regex production dependency moved to dev-dependencies. Rust cfg(test) matching oracle retained. Warnings-denied unchanged. Local commit only; no upstream PR/push, full upstream test/PR checks not qualified.",
+  "candidate_target_current_bytes": 274157568
+}

@@ -8,7 +8,8 @@ from server.jobs.states import JobStatus
 from flask import Flask
 from server import auth as server_auth
 
-from server.modules.single_factor_test import sft_bp
+from server.modules.research import research_bp
+from tests.server.research_auth_support import ISSUER, bind_verified_research_identity
 
 
 def test_job_port_is_persisted_but_deployment_is_not_public(tmp_path) -> None:
@@ -16,7 +17,7 @@ def test_job_port_is_persisted_but_deployment_is_not_public(tmp_path) -> None:
     record = repository.create(JobRecord(
         job_id="job-port",
         run_id="run-port",
-        owner="alice",
+        owner="alice", owner_issuer=ISSUER, owner_subject="alice-id",
         workspace_id="workspace-port",
         kind="backtest",
         status=JobStatus.SUBMITTED,
@@ -37,7 +38,7 @@ def test_job_list_can_filter_by_port(tmp_path) -> None:
         repository.create(JobRecord(
             job_id=job_id,
             run_id=job_id,
-            owner="alice",
+            owner="alice", owner_issuer=ISSUER, owner_subject="alice-id",
             workspace_id="workspace-port",
             kind="ic",
             status=JobStatus.SUBMITTED,
@@ -61,7 +62,8 @@ def test_public_job_list_is_fixed_newest_twenty_snapshot(tmp_path, monkeypatch) 
         repository.create(JobRecord(
             job_id=job_id,
             run_id=job_id,
-            owner=f"owner-{job_id}",
+            owner=f"owner-{job_id}", owner_issuer=ISSUER,
+            owner_subject=f"owner-{job_id}-id",
             workspace_id="workspace-public",
             kind="ic",
             status=JobStatus.SUBMITTED,
@@ -78,7 +80,8 @@ def test_public_job_list_is_fixed_newest_twenty_snapshot(tmp_path, monkeypatch) 
         from flask import session
         session["manager_gateway_public_jobs"] = True
 
-    app.register_blueprint(sft_bp)
+    bind_verified_research_identity(app)
+    app.register_blueprint(research_bp)
     client = app.test_client()
     first = client.get("/api/jobs?limit=100").get_json()
     second = client.get(
@@ -107,7 +110,8 @@ def test_public_job_list_ignores_cursor(tmp_path, monkeypatch) -> None:
         from flask import session
         session["manager_gateway_public_jobs"] = True
 
-    app.register_blueprint(sft_bp)
+    bind_verified_research_identity(app)
+    app.register_blueprint(research_bp)
     response = app.test_client().get("/api/jobs?cursor=invalid")
 
     assert response.status_code == 200
@@ -119,14 +123,14 @@ def test_public_job_list_ignores_cursor(tmp_path, monkeypatch) -> None:
 def test_public_job_detail_is_not_limited_by_anonymous_owner(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "public-detail.sqlite")
     monkeypatch.setattr(
-        "server.modules.single_factor_test.backtest_job_support.detect_port",
+        "server.modules.research.job_api.support.detect_port",
         lambda _environ: 8141,
     )
     repository = JobRepository()
     repository.create(JobRecord(
         job_id="public-detail",
         run_id="public-detail-run",
-        owner="alice",
+        owner="alice", owner_issuer=ISSUER, owner_subject="alice-id",
         workspace_id="workspace-public",
         kind="ic",
         status=JobStatus.SUBMITTED,
@@ -141,7 +145,8 @@ def test_public_job_detail_is_not_limited_by_anonymous_owner(tmp_path, monkeypat
         from flask import session
         session["manager_gateway_public_jobs"] = True
 
-    app.register_blueprint(sft_bp)
+    bind_verified_research_identity(app)
+    app.register_blueprint(research_bp)
     response = app.test_client().get("/api/jobs/public-detail")
 
     assert response.status_code == 200
@@ -151,7 +156,7 @@ def test_public_job_detail_is_not_limited_by_anonymous_owner(tmp_path, monkeypat
 def test_owner_job_list_reports_total_pages(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "owner-pages.sqlite")
     monkeypatch.setattr(
-        "server.modules.single_factor_test.backtest_job_reads.detect_port",
+        "server.modules.research.job_api.read_routes.detect_port",
         lambda _environ: 8141,
     )
     repository = JobRepository()
@@ -159,7 +164,7 @@ def test_owner_job_list_reports_total_pages(tmp_path, monkeypatch) -> None:
         repository.create(JobRecord(
             job_id=f"owner-page-{index}",
             run_id=f"owner-page-run-{index}",
-            owner="alice",
+            owner="alice", owner_issuer=ISSUER, owner_subject="alice-id",
             workspace_id="workspace-pages",
             kind="backtest",
             status=JobStatus.SUBMITTED,
@@ -170,7 +175,8 @@ def test_owner_job_list_reports_total_pages(tmp_path, monkeypatch) -> None:
         ))
     app = Flask(__name__)
     app.secret_key = "owner-pages"
-    app.register_blueprint(sft_bp)
+    bind_verified_research_identity(app)
+    app.register_blueprint(research_bp)
     client = app.test_client()
     with client.session_transaction() as flask_session:
         flask_session["username"] = "alice"
@@ -189,7 +195,7 @@ def test_manager_public_job_gateway_bypasses_only_read_projections() -> None:
     app = Flask(__name__)
     app.secret_key = "public-jobs"
     app.add_url_rule(
-        "/api/jobs", endpoint="sft.list_test_jobs",
+        "/api/jobs", endpoint="research.list_test_jobs",
         view_func=lambda: "ok",
     )
 
@@ -215,9 +221,10 @@ def test_manager_public_job_gateway_bypasses_only_read_projections() -> None:
 def test_user_port_discovery_projects_only_running_ports(monkeypatch) -> None:
     app = Flask(__name__)
     app.secret_key = "test"
-    app.register_blueprint(sft_bp)
+    bind_verified_research_identity(app)
+    app.register_blueprint(research_bp)
     monkeypatch.setattr(
-        "server.modules.single_factor_test.job_port_routes.manager_snapshot",
+        "server.modules.research.job_port_routes.manager_snapshot",
         lambda: {
             "instances": [
                 {"instance_id": "opaque", "port": 8141, "running": True},
@@ -227,7 +234,7 @@ def test_user_port_discovery_projects_only_running_ports(monkeypatch) -> None:
         },
     )
     monkeypatch.setattr(
-        "server.modules.single_factor_test.job_port_routes.detect_port",
+        "server.modules.research.job_port_routes.detect_port",
         lambda environ: 8141,
     )
     client = app.test_client()

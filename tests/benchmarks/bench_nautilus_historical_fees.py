@@ -18,8 +18,9 @@ from decimal import Decimal
 
 from server.services.nautilus_bridge.historical_fees import (
     FeeRuleAt,
-    make_nautilus_fee_model,
+    native_fee_schedule_payload,
 )
+from tests.nautilus_fee_reference import make_reference_fee_model
 from tests.server.test_nautilus_bridge_historical_rule_events import (
     _bars,
     _engine,
@@ -30,6 +31,7 @@ from tests.server.test_nautilus_bridge_historical_rule_events import (
 
 def _run_one(case: str, bar_count: int) -> dict:
     nt = _nt()
+    from nautilus_trader._libnautilus import install_historical_fee_model
     from nautilus_trader.execution import MakerTakerFeeModel
     from nautilus_trader.model import BarType, OrderSide, Quantity, TimeInForce
     from nautilus_trader.trading import Strategy
@@ -71,17 +73,20 @@ def _run_one(case: str, bar_count: int) -> dict:
             self.fills += 1
 
     clock = ClockRef()
-    if case == "built_in":
-        fee = MakerTakerFeeModel(maker_rate=Decimal(0), taker_rate=Decimal(0))
+    zero = (Decimal(0), Decimal(0))
+    schedule = (FeeRuleAt(bars[0].ts_event, Decimal(10000), (zero, zero, zero)),)
+    if case == "historical":
+        fee = make_reference_fee_model(schedule, clock=clock, currency="CNY")
     else:
-        zero = (Decimal(0), Decimal(0))
-        fee = make_nautilus_fee_model(
-            (FeeRuleAt(bars[0].ts_event, Decimal(10000), (zero, zero, zero)),),
-            clock=clock,
-            currency="CNY",
+        fee = MakerTakerFeeModel(maker_rate=Decimal(0), taker_rate=Decimal(0))
+
+    def configure_fee(engine, venue):
+        install_historical_fee_model(
+            engine, venue, native_fee_schedule_payload({str(instrument.id): schedule}),
         )
+
     started = time.perf_counter()
-    engine = _engine(instrument, fee)
+    engine = _engine(instrument, fee, configure_fee=configure_fee if case == "native" else None)
     probe = Probe()
     engine.add_strategy(probe)
     clock.delegate = probe.clock
@@ -108,7 +113,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--bars", type=int, default=1000)
     parser.add_argument("--samples", type=int, default=5)
-    parser.add_argument("--case", choices=("built_in", "historical"))
+    parser.add_argument("--case", choices=("built_in", "historical", "native"))
     args = parser.parse_args()
     if not 10 <= args.bars <= 10_000 or not 1 <= args.samples <= 20:
         parser.error("bars must be 10..10000 and samples 1..20")
@@ -116,7 +121,7 @@ def main() -> None:
         print("BENCH_JSON " + json.dumps(_run_one(args.case, args.bars), sort_keys=True))
         return
 
-    samples = {case: [] for case in ("built_in", "historical")}
+    samples = {case: [] for case in ("built_in", "historical", "native")}
     for _ in range(args.samples + 1):
         for case, rows in samples.items():
             completed = subprocess.run(

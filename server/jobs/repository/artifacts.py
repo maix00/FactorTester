@@ -60,15 +60,59 @@ class JobArtifactImplementation:
     })
 
     @staticmethod
-    def _cleanup_token(rows: list[Any]) -> str:
+    def _cleanup_token(rows: list[Any], *, artifact_name: str = "") -> str:
         identity = [
             [str(row["category"]), str(row["job_id"]), str(row["name"]),
              str(row["content_hash"]), int(row["size_bytes"])]
             for row in rows
         ]
         return hashlib.sha256(json.dumps(
-            identity, ensure_ascii=False, separators=(",", ":")
+            [artifact_name, identity] if artifact_name else identity,
+            ensure_ascii=False, separators=(",", ":")
         ).encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _validate_cleanup_scope(job_id: str, artifact_name: str) -> None:
+        if job_id and (len(job_id) > 128 or not all(
+            char.isalnum() or char in "._-" for char in job_id
+        )):
+            raise ValueError("invalid job id")
+        if artifact_name and (not job_id or len(artifact_name) > 255 or "\x00" in artifact_name):
+            raise ValueError("invalid artifact scope")
+
+    def scoped_cleanup_preview(
+        self, *, owner: str, job_id: str, artifact_name: str = "",
+    ) -> dict[str, Any]:
+        """Read only the requested Job's eligible output metadata."""
+        if not job_id:
+            raise ValueError("job id is required")
+        self._validate_cleanup_scope(job_id, artifact_name)
+        label = self._QUOTA_CATEGORY_SQL
+        terminal = tuple(status.value for status in TERMINAL_STATUSES)
+        name_filter = "AND artifacts.name=?" if artifact_name else ""
+        args = (str(owner), job_id, *terminal, *((artifact_name,) if artifact_name else ()))
+        with self._connection() as conn:
+            rows = conn.execute(f"""
+                SELECT {label} AS category, artifacts.job_id, artifacts.name,
+                       artifacts.content_hash, artifacts.size_bytes
+                FROM research_job_artifacts AS artifacts
+                JOIN research_jobs AS jobs ON jobs.job_id=artifacts.job_id
+                WHERE jobs.owner=? AND artifacts.job_id=? AND artifacts.state='active'
+                  AND artifacts.artifact_role='output'
+                  AND jobs.status IN ({','.join('?' for _ in terminal)})
+                  {name_filter}
+                ORDER BY category, artifacts.job_id, artifacts.name
+            """, args).fetchall()
+        return {
+            "storage_server_id": _control_server_id(),
+            "job_cleanup_preview": {
+                "job_id": job_id,
+                "artifact_name": artifact_name or None,
+                "artifact_count": len(rows),
+                "bytes": sum(int(row["size_bytes"]) for row in rows),
+                "token": self._cleanup_token(rows, artifact_name=artifact_name),
+            },
+        }
 
     def storage_inventory(
         self, *, owner: str, category: str = "", limit: int = 50,
@@ -228,7 +272,7 @@ class JobArtifactImplementation:
 
     def mark_cleanup_outputs_deleted(
         self, *, owner: str, category: str = "", group: str = "",
-        job_id: str = "",
+        job_id: str = "", artifact_name: str = "",
         expected_count: int, expected_bytes: int, expected_token: str,
     ) -> list[dict[str, Any]]:
         """Atomically clear a previewed set of terminal output artifacts only."""
@@ -241,10 +285,9 @@ class JobArtifactImplementation:
             raise ValueError("only output groups can be cleared")
         if category and group:
             raise ValueError("choose a category or group")
-        if job_id and (len(job_id) > 128 or not all(
-            char.isalnum() or char in '._-' for char in job_id
-        )):
-            raise ValueError("invalid job id")
+        self._validate_cleanup_scope(job_id, artifact_name)
+        if artifact_name and (category or group):
+            raise ValueError("choose an artifact or an output category or group")
         if expected_count < 0 or expected_bytes < 0:
             raise ValueError("invalid cleanup preview")
         if len(expected_token) != 64 or any(char not in "0123456789abcdef" for char in expected_token):
@@ -264,6 +307,9 @@ class JobArtifactImplementation:
         if job_id:
             clauses.append('artifacts.job_id=?')
             args.append(job_id)
+        if artifact_name:
+            clauses.append("artifacts.name=?")
+            args.append(artifact_name)
         where = " AND ".join(clauses)
         with self._connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -275,7 +321,7 @@ class JobArtifactImplementation:
             """, args).fetchall()
             actual_bytes = sum(int(row["size_bytes"]) for row in rows)
             if (len(rows) != expected_count or actual_bytes != expected_bytes
-                    or self._cleanup_token(rows) != expected_token):
+                    or self._cleanup_token(rows, artifact_name=artifact_name) != expected_token):
                 raise ValueError("cleanup preview changed; refresh before deleting")
             for row in rows:
                 conn.execute("""
@@ -324,67 +370,89 @@ class JobArtifactImplementation:
         logical_path: str = "",
         title_zh: str = "",
     ) -> dict[str, Any]:
+        return self.record_artifacts(job_id=job_id, artifacts=[{
+            "name": name, "relative_path": relative_path, "content_type": content_type,
+            "content_hash": content_hash, "size_bytes": size_bytes,
+            "retention_mode": retention_mode, "artifact_role": artifact_role,
+            "artifact_kind": artifact_kind, "file_name": file_name,
+            "logical_path": logical_path, "title_zh": title_zh,
+        }])[0]
+
+    def record_artifacts(
+        self, *, job_id: str, artifacts: list[dict[str, Any]], attempt: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Register an execution output set in a single SQLite transaction."""
+        if not artifacts:
+            return []
+        if len({entry["name"] for entry in artifacts}) != len(artifacts):
+            raise ValueError("duplicate names in job artifact set")
         now = time.time()
         with self._connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
             job = conn.execute(
-                "SELECT status, owner FROM research_jobs WHERE job_id=?",
+                "SELECT status, owner, attempt, cancel_requested_at FROM research_jobs WHERE job_id=?",
                 (str(job_id),),
             ).fetchone()
             if job is None:
                 raise KeyError("research job not found")
             if JobStatus(job["status"]) in TERMINAL_STATUSES:
                 raise ValueError("terminal job artifacts are immutable")
-            previous = conn.execute(
-                """
-                SELECT artifact_role, size_bytes, state
-                FROM research_job_artifacts
-                WHERE job_id=? AND name=?
-                """,
-                (str(job_id), str(name)),
-            ).fetchone()
-            stored = conn.execute(
-                """
-                INSERT INTO research_job_artifacts (
-                    job_id, name, artifact_role, artifact_kind, file_name,
-                    logical_path, title_zh, retention_mode, state, content_type,
-                    relative_path, content_hash, size_bytes, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)
-                ON CONFLICT(job_id, name) DO UPDATE SET
-                    artifact_role=excluded.artifact_role,
-                    artifact_kind=excluded.artifact_kind,
-                    file_name=excluded.file_name,
-                    logical_path=excluded.logical_path,
-                    title_zh=excluded.title_zh,
-                    retention_mode=excluded.retention_mode,
-                    state='active', content_type=excluded.content_type,
-                    relative_path=excluded.relative_path,
-                    content_hash=excluded.content_hash,
-                    size_bytes=excluded.size_bytes, created_at=excluded.created_at,
-                    deleted_at=NULL
-                RETURNING *
-                """,
-                (
-                    str(job_id),
-                    str(name),
-                    str(artifact_role),
-                    str(artifact_kind),
-                    str(file_name),
-                    str(logical_path),
-                    str(title_zh),
-                    str(retention_mode),
-                    str(content_type),
-                    str(relative_path),
-                    str(content_hash),
-                    max(0, int(size_bytes)),
-                    now,
-                ),
-            ).fetchone()
+            if attempt is not None and (
+                job["attempt"] != attempt or job["cancel_requested_at"] is not None
+                or JobStatus(job["status"]) is not JobStatus.RUNNING
+            ):
+                raise ValueError("job artifacts require the active uncancelled attempt")
+            stored = [self._upsert_artifact(conn, job_id, now, **entry) for entry in artifacts]
+        self._reconcile_control_usage(str(job["owner"]))
+        return stored
+
+    @staticmethod
+    def _upsert_artifact(
+        conn, job_id: str, now: float, *,
+        name: str, relative_path: str, content_type: str, content_hash: str,
+        size_bytes: int, retention_mode: str = "retained", artifact_role: str = "output",
+        artifact_kind: str = "", file_name: str = "", logical_path: str = "", title_zh: str = "",
+    ) -> dict[str, Any]:
+        stored = conn.execute(
+            """
+            INSERT INTO research_job_artifacts (
+                job_id, name, artifact_role, artifact_kind, file_name,
+                logical_path, title_zh, retention_mode, state, content_type,
+                relative_path, content_hash, size_bytes, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)
+            ON CONFLICT(job_id, name) DO UPDATE SET
+                artifact_role=excluded.artifact_role,
+                artifact_kind=excluded.artifact_kind,
+                file_name=excluded.file_name,
+                logical_path=excluded.logical_path,
+                title_zh=excluded.title_zh,
+                retention_mode=excluded.retention_mode,
+                state='active', content_type=excluded.content_type,
+                relative_path=excluded.relative_path,
+                content_hash=excluded.content_hash,
+                size_bytes=excluded.size_bytes, created_at=excluded.created_at,
+                deleted_at=NULL
+            RETURNING *
+            """,
+            (
+                str(job_id),
+                str(name),
+                str(artifact_role),
+                str(artifact_kind),
+                str(file_name),
+                str(logical_path),
+                str(title_zh),
+                str(retention_mode),
+                str(content_type),
+                str(relative_path),
+                str(content_hash),
+                max(0, int(size_bytes)),
+                now,
+            ),
+        ).fetchone()
         if stored is None:
             raise RuntimeError("artifact write returned no record")
-        value = dict(stored)
-        self._reconcile_control_usage(str(job["owner"]), previous_owner_row=previous)
-        return value
+        return dict(stored)
 
     def record_derived_artifact(
         self,
@@ -598,69 +666,6 @@ class JobArtifactImplementation:
         value = [dict(row) for row in rows]
         self._reconcile_control_usage(str(owner))
         return value
-
-    def delete_terminal_history(
-        self,
-        *,
-        owner: str,
-        workspace_id: str,
-    ) -> tuple[list[str], list[dict[str, Any]]]:
-        if not workspace_id:
-            raise ValueError("workspace_id is required")
-        terminal = tuple(status.value for status in TERMINAL_STATUSES)
-        placeholders = ",".join("?" for _ in terminal)
-        args = [str(owner), str(workspace_id), *terminal]
-        with self._connection() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            active_child = conn.execute(
-                f"""
-                SELECT child.job_id FROM research_jobs AS child
-                JOIN research_jobs AS parent
-                  ON parent.job_id=child.parent_job_id
-                WHERE parent.owner=? AND parent.workspace_id=?
-                  AND parent.job_role='primary'
-                  AND parent.status IN ({placeholders})
-                  AND child.job_role='supplemental'
-                  AND child.status NOT IN ({placeholders})
-                LIMIT 1
-                """,
-                [str(owner), str(workspace_id), *terminal, *terminal],
-            ).fetchone()
-            if active_child is not None:
-                raise RuntimeError(
-                    "active supplemental job must finish or be cancelled before deleting history"
-                )
-            jobs = conn.execute(
-                f"""
-                SELECT job_id FROM research_jobs
-                WHERE owner=? AND workspace_id=?
-                  AND status IN ({placeholders})
-                ORDER BY updated_at, job_id
-                """,
-                args,
-            ).fetchall()
-            job_ids = [str(row["job_id"]) for row in jobs]
-            if not job_ids:
-                return [], []
-            job_placeholders = ",".join("?" for _ in job_ids)
-            artifacts = conn.execute(
-                f"""
-                SELECT * FROM research_job_artifacts
-                WHERE job_id IN ({job_placeholders})
-                ORDER BY job_id, created_at, name
-                """,
-                job_ids,
-            ).fetchall()
-            conn.execute(
-                f"""
-                DELETE FROM research_jobs
-                WHERE owner=? AND workspace_id=?
-                  AND status IN ({placeholders})
-                """,
-                args,
-            )
-        self._reconcile_control_usage(str(owner))
-        return job_ids, [dict(row) for row in artifacts]
 
     def storage_usage(self, *, owner: str, job_bytes: int | None = None) -> int:
         if job_bytes is None:

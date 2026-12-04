@@ -15,6 +15,7 @@ class AuthorSdkModule:
     destination: str
     source: str | None = None
     content: str | None = None
+    copy_verbatim: bool = False
     prelude: str = ""
     footer: str = ""
 
@@ -23,6 +24,16 @@ _HEADER = "from __future__ import annotations\nfrom typing import Any\n\n"
 
 
 AUTHOR_SDK_MODULES = (
+    AuthorSdkModule(
+        "alpha/__init__.pyi",
+        source="vendor/py-alpha-lib/py-binding/stubs/alpha/__init__.pyi",
+        copy_verbatim=True,
+    ),
+    AuthorSdkModule(
+        "alpha/factor/__init__.pyi",
+        source="vendor/py-alpha-lib/py-binding/stubs/alpha/factor/__init__.pyi",
+        copy_verbatim=True,
+    ),
     AuthorSdkModule(
         "pandas/__init__.pyi",
         content=_HEADER
@@ -36,62 +47,6 @@ AUTHOR_SDK_MODULES = (
         content=_HEADER.rstrip() + "\n",
     ),
     AuthorSdkModule("tools/data/__init__.pyi", content=_HEADER),
-    AuthorSdkModule("tools/testers/__init__.pyi", content=_HEADER),
-    AuthorSdkModule("tools/testers/backtest/__init__.pyi", content=_HEADER),
-    AuthorSdkModule("tools/testers/backtest/modules/__init__.pyi", content=_HEADER),
-    AuthorSdkModule(
-        "tools/testers/backtest/modules/strategy_book.pyi",
-        content=_HEADER
-        + "from dataclasses import dataclass, field\n"
-        + "from typing import Callable, Literal\n\n"
-        + "OrderRoutingPolicy = Callable[[Any, Any], str | Any]\n"
-        + "CashAvailabilityPolicy = Callable[[Any, Any, float, str], float]\n"
-        + "OrderSizingPolicy = Callable[[Any, Any, Any, dict[Any, float]], dict[Any, float]]\n"
-        + "PendingOrderConflictPolicy = Callable[[Any, Any, Any, Any], None]\n"
-        + "TradeDecisionMergePolicy = Callable[[Any, Any, list[Any]], Any]\n"
-        + "HierarchyConstraintPolicy = Callable[[Any, Any, Any], Any]\n"
-        + "StrategyIntentPrecomputePolicy = Callable[[Any, list[Any]], Any]\n\n"
-        + "class StrategyIntentPolicy:\n"
-        + "    def generate_strategy_intents(self, state: Any, ctx: Any, strategies: list[Any]) -> None: ...\n"
-        + "    def precompute_strategy_intents(self, state: Any, ctx: Any, strategies: list[Any]) -> None: ...\n\n"
-        + "@dataclass(frozen=True)\n"
-        + "class LedgerConfig:\n"
-        + "    ledger: Any\n"
-        + "    cash_pool: Any | None = ...\n"
-        + "    counterparty_profile_id: str | None = ...\n\n"
-        + "@dataclass(frozen=True)\n"
-        + "class StrategyBookPolicies:\n"
-        + "    order_routing: OrderRoutingPolicy | None = ...\n"
-        + "    cash_availability: CashAvailabilityPolicy | None = ...\n"
-        + "    order_sizing: OrderSizingPolicy | None = ...\n"
-        + "    pending_order_conflict: PendingOrderConflictPolicy | None = ...\n"
-        + "    trade_decision_merge: TradeDecisionMergePolicy | None = ...\n"
-        + "    hierarchy_constraints: HierarchyConstraintPolicy | None = ...\n"
-        + "    strategy_intent_by_alias: dict[str, StrategyIntentPolicy] = ...\n"
-        + "    strategy_intent_precompute: StrategyIntentPrecomputePolicy | None = ...\n\n"
-        + "@dataclass\n"
-        + "class StrategyBook:\n"
-        + "    mode: str = ...\n"
-        + "    policies: StrategyBookPolicies = ...\n"
-        + "    ledger_configs: dict[Any, LedgerConfig] = ...\n"
-        + "    default_ledger_by_strategy: dict[Any, Any] = ...\n"
-        + "    ledgers_by_strategy: dict[Any, tuple[Any, ...]] = ...\n"
-        + "    @classmethod\n    def from_dict(cls, payload: dict[str, Any] | None) -> StrategyBook: ...\n"
-        + "    def ledger_id_for_order(self, state: Any, order: Any) -> Any: ...\n"
-        + "    def default_ledger_id_for_strategy(self, state: Any, strategy: Any) -> Any: ...\n"
-        + "    def ledger_ids_for_strategy(self, state: Any, strategy: Any) -> tuple[Any, ...]: ...\n",
-    ),
-    AuthorSdkModule(
-        "tools/testers/backtest/modules/volume_capacity.pyi",
-        content=_HEADER
-        + "from typing import Literal\n\n"
-        + "class VolumeCapacityMode:\n"
-        + "    mode: Literal['infinite', 'volume_participation', 'custom']\n"
-        + "    participation_rate: float\n"
-        + "    def __init__(self, mode: str = ..., participation_rate: float = ...) -> None: ...\n\n"
-        + "def volume_capacity_from_config(config: Any) -> VolumeCapacityMode: ...\n"
-        + "def apply_volume_capacity_policy(deltas: dict[Any, float], volumes: dict[Any, float], capacity: VolumeCapacityMode) -> dict[Any, float]: ...\n",
-    ),
     AuthorSdkModule(
         "tools/data/types/__init__.pyi",
         content=_HEADER
@@ -117,28 +72,36 @@ AUTHOR_SDK_MODULES = (
         "tools/factors/__init__.pyi",
         content=_HEADER
         + "from tools.factors.FactorFamily import FactorFamily as FactorFamily\n"
-        + "from tools.factors.Factors import Factor as Factor\n"
-        + "from tools.factors.FactorExpr import (\n"
-        + "    FactorExpr as FactorExpr, ConstExpr as ConstExpr, ParamRef as ParamRef,\n"
-        + "    ColumnRef as ColumnRef, expr_max as expr_max, expr_min as expr_min,\n"
-        + "    where as where,\n"
-        + "    window_bars as window_bars,\n"
-        + "    term_spread as term_spread, term_ratio as term_ratio, term_slope as term_slope,\n"
+        + "from tools.factors.adapters.alpha.evaluation.factor import Factor as Factor\n"
+        + "from alpha.factor import (\n"
+        + "    CANDIDATE as CANDIDATE, CURRENT as CURRENT,\n"
+        + "    ContinuousAdjustmentExpr as ContinuousAdjustmentExpr,\n"
+        + "    FactorExpr as FactorExpr,\n"
+        + ")\n"
+        + "from tools.factors.authoring import (\n"
+        + "    CLOSE as CLOSE, CLOSE_RAW as CLOSE_RAW, ColumnRef as ColumnRef,\n"
+        + "    ConstExpr as ConstExpr, DataColumn as DataColumn, DataFreq as DataFreq,\n"
+        + "    HIGH as HIGH, HIGH_RAW as HIGH_RAW, LOW as LOW, LOW_RAW as LOW_RAW,\n"
+        + "    OPEN as OPEN, OPEN_RAW as OPEN_RAW, OPEN_INTEREST as OPEN_INTEREST,\n"
+        + "    ParamRef as ParamRef, SETTLE as SETTLE,\n"
+        + "    SMALL_VAL as SMALL_VAL, TURNOVER as TURNOVER, VOLUME as VOLUME,\n"
+        + "    VWAP as VWAP, adjust_column as adjust_column, bar_distance as bar_distance,\n"
+        + "    bar_since as bar_since, interval_bars as interval_bars,\n"
+        + "    scope_bars as scope_bars, scope_session as scope_session,\n"
+        + "    scope_trading_day as scope_trading_day, SignalAlign as SignalAlign,\n"
         + "    term_carry_annualized as term_carry_annualized,\n"
-        + "    SMALL_VAL as SMALL_VAL,\n"
+        + "    term_contango as term_contango, term_curvature as term_curvature,\n"
+        + "    term_log_ratio as term_log_ratio, term_rank_value as term_rank_value,\n"
+        + "    term_ratio as term_ratio, term_slope as term_slope,\n"
+        + "    term_slope_segment as term_slope_segment, term_spread as term_spread,\n"
+        + "    window_bars as window_bars, expr_max as expr_max, expr_min as expr_min,\n"
+        + "    where as where,\n"
         + ")\n"
         + "from tools.factors.Parameters import (\n"
         + "    FactorNextPeriodReturns as FactorNextPeriodReturns,\n"
         + "    FactorFreqParam as FactorFreqParam,\n"
         + "    ReverseParam as ReverseParam,\n"
         + ")\n",
-        footer=(
-            "\nclass LookbackScope: ...\n"
-            "CURRENT: FactorExpr\nCANDIDATE: FactorExpr\n"
-            "def scope_bars(window: Any) -> LookbackScope: ...\n"
-            "def scope_session(*, gap: str = ...) -> LookbackScope: ...\n"
-            "def scope_trading_day() -> LookbackScope: ...\n"
-        ),
     ),
     AuthorSdkModule(
         "tools/factors/FactorFamily.pyi",
@@ -147,93 +110,56 @@ AUTHOR_SDK_MODULES = (
             "import threading\nimport pandas as pd\n"
             "from typing import Callable, Dict, List, Optional\n"
             "from tools.data.types import DataFreq, UniqueNameObject\n"
-            "from tools.factors.FactorExpr import FactorExpr\n"
+            "from alpha.factor import FactorExpr\n"
             "from tools.parameters import Parameter\n"
             "Factor = Any\n"
         ),
     ),
     AuthorSdkModule(
-        "tools/factors/Factors.pyi",
-        source="tools/factors/Factors.py",
+        "tools/factors/adapters/alpha/evaluation/factor.pyi",
+        source="tools/factors/adapters/alpha/evaluation/factor.py",
         prelude=(
             "import pandas as pd\n"
             "from typing import Dict, Optional, Set, Tuple, Union\n"
             "from tools.data.types import DataFreq, UniqueNameObject\n"
-            "from tools.factors.FactorExpr import FactorExpr\n"
+            "from alpha.factor import FactorExpr\n"
             "FactorFamily = Any\n"
             "Product = Any\n"
         ),
     ),
     AuthorSdkModule(
-        "tools/factors/expr/__init__.pyi",
+        "tools/factors/authoring.pyi",
         content=_HEADER
-        + "from tools.factors.expr.core import FactorExpr as FactorExpr\n"
-        + "from tools.factors.FactorExpr import (\n"
-        + "    where as where,\n"
-        + "    term_carry_annualized as term_carry_annualized,\n"
-        + ")\n",
-    ),
-    AuthorSdkModule(
-        "tools/factors/expr/core.pyi",
-        source="tools/factors/expr/core.py",
-        prelude=(
-            "# pyright: reportIncompatibleMethodOverride=false\n"
-            "import pandas as pd\n"
-            "from typing import Optional, TypeAlias, Union\n"
-            "from tools.parameters import Parameter\n"
-        ),
-        footer=(
-            "class RollingExpr(FactorExpr):\n"
-            "    @property\n    def bars(self) -> FactorExpr: ...\n"
-            "    def truncate(self, start: Any, end: Any) -> RollingExpr: ...\n"
-            "    def mean(self) -> FactorExpr: ...\n"
-            "    def std(self) -> FactorExpr: ...\n"
-            "    def var(self) -> FactorExpr: ...\n"
-            "    def min(self) -> FactorExpr: ...\n"
-            "    def max(self) -> FactorExpr: ...\n"
-            "    def sum(self) -> FactorExpr: ...\n"
-            "    def ema(self) -> FactorExpr: ...\n"
-            "    def skew(self) -> FactorExpr: ...\n"
-            "    def argmax(self) -> FactorExpr: ...\n"
-            "    def argmin(self) -> FactorExpr: ...\n"
-            "    def argmax_raw(self) -> FactorExpr: ...\n"
-            "    def argmin_raw(self) -> FactorExpr: ...\n"
-            "    def corr(self, other: Any) -> FactorExpr: ...\n"
-            "    def cov(self, other: Any) -> FactorExpr: ...\n"
-            "RollingOp: TypeAlias = FactorExpr\n"
-            "ShiftOp: TypeAlias = FactorExpr\n"
-            "CrossSectionalOp: TypeAlias = FactorExpr\n"
-        ),
-    ),
-    AuthorSdkModule(
-        "tools/factors/FactorExpr.pyi",
-        content=_HEADER
-        + "from tools.data.types import DataColumn, DataFreq\n"
-        + "from tools.factors.expr.core import FactorExpr as FactorExpr\n\n"
-        + "class OperandExpr(FactorExpr): ...\n"
-        + "class ColumnRef(FactorExpr):\n    def __init__(self, column: DataColumn) -> None: ...\n"
+        + "from alpha.factor import FactorExpr\n"
+        + "from tools.data.types import DataColumn, DataFreq\n\n"
+        + "class ColumnRef(FactorExpr):\n    def __init__(self, column: DataColumn | str | dict[str, Any]) -> None: ...\n"
         + "class ParamRef(FactorExpr): ...\n"
         + "class ConstExpr(FactorExpr):\n    def __init__(self, value: Any) -> None: ...\n"
-        + "class CompositeExpr(FactorExpr): ...\n"
-        + "class WindowBarsExpr(FactorExpr): ...\n"
-        + "class WhereOp(FactorExpr): ...\n"
-        + "class ShiftOp(FactorExpr): ...\n"
-        + "class CrossSectionalOp(FactorExpr): ...\n"
-        + "class TermStructureOp(FactorExpr): ...\n"
-        + "class SignalAlign(FactorExpr): ...\n\n"
-        + "def expr_max(*expressions: Any) -> FactorExpr: ...\n"
-        + "def expr_min(*expressions: Any) -> FactorExpr: ...\n"
-        + "def where(condition: Any, true_value: Any, false_value: Any = ...) -> FactorExpr: ...\n"
-        + "# Numeric FactorExpr helper; search boundaries use scope_bars(K).\n"
-        + "def window_bars(window: Any) -> WindowBarsExpr: ...\n"
-        + "def term_spread(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
-        + "def term_ratio(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
-        + "def term_slope(*args: Any, **kwargs: Any) -> FactorExpr: ...\n\n"
-        + "def term_carry_annualized(*args: Any, **kwargs: Any) -> FactorExpr: ...\n\n"
+        + "class SignalAlign(FactorExpr): ...\n"
         + "OPEN: ColumnRef\nHIGH: ColumnRef\nLOW: ColumnRef\nCLOSE: ColumnRef\n"
         + "VOLUME: ColumnRef\nTURNOVER: ColumnRef\nOPEN_INTEREST: ColumnRef\n"
         + "VWAP: ColumnRef\nSETTLE: ColumnRef\nOPEN_RAW: ColumnRef\nHIGH_RAW: ColumnRef\n"
-        + "LOW_RAW: ColumnRef\nCLOSE_RAW: ColumnRef\nSMALL_VAL: ConstExpr\n",
+        + "LOW_RAW: ColumnRef\nCLOSE_RAW: ColumnRef\nSMALL_VAL: ConstExpr\n\n"
+        + "def adjust_column(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def bar_since(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def bar_distance(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def expr_max(*expressions: Any) -> FactorExpr: ...\n"
+        + "def expr_min(*expressions: Any) -> FactorExpr: ...\n"
+        + "def where(condition: Any, true_value: Any, false_value: Any = ...) -> FactorExpr: ...\n"
+        + "def interval_bars(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def window_bars(window: Any) -> FactorExpr: ...\n"
+        + "def scope_bars(window: Any) -> Any: ...\n"
+        + "def scope_session(*, gap: str = ...) -> Any: ...\n"
+        + "def scope_trading_day() -> Any: ...\n"
+        + "def term_spread(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def term_ratio(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def term_slope(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def term_carry_annualized(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def term_contango(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def term_curvature(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def term_log_ratio(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def term_rank_value(*args: Any, **kwargs: Any) -> FactorExpr: ...\n"
+        + "def term_slope_segment(*args: Any, **kwargs: Any) -> FactorExpr: ...\n",
     ),
     AuthorSdkModule(
         "tools/factors/Parameters.pyi",

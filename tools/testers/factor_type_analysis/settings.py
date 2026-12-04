@@ -23,7 +23,6 @@ from tools.testers._shared import (
     register_run_window_base,
 )
 from tools.testers.settings.contracts import (
-    ResultTabDefinition,
     ScopePolicy,
     SettingDefinition,
     SettingModule,
@@ -129,26 +128,4 @@ def register_factor_type_analysis_settings(app: ApplicationSettings) -> None:
         step=1,
         chip_template="最少期数: {value}",
         help_text="相关性计算所需的最少重叠时间点；低于该数量时标记为数据不足。",
-    ))
-    app.register_result_tab(ResultTabDefinition(
-        "type_overview",
-        "类型概览",
-        "analysis_method",
-        10,
-        default=True,
-        help_text="展示最接近的因子类型及按类别聚合的相关性。",
-    ))
-    app.register_result_tab(ResultTabDefinition(
-        "reference_factors",
-        "参照因子",
-        "analysis_method",
-        20,
-        help_text="展示待测因子与各参照因子的相关性。",
-    ))
-    app.register_result_tab(ResultTabDefinition(
-        "product_profiles",
-        "产品画像",
-        "product_selection",
-        30,
-        help_text="展示每个产品更接近哪些因子类型，以及每个类型下最相关的产品。",
     ))

@@ -13,18 +13,17 @@ from server.manager.http.product_library_routes import (
     product_library_source_ids,
 )
 from server.manager.http.responses import json_response
+from server.manager.services.client_factor_catalog import (
+    AmbiguousFactorReferenceError,
+)
 from server.manager.services.public_catalog import (
     VisitorCatalogAccessError,
     ensure_visitor_product_access,
-    filter_product_rows,
     select_visitor_source_ids,
     visitor_local_source_ids,
     visitor_source_descriptors,
 )
 from server.manager.services.test_authoring import TestAuthoringError
-from server.manager.services.client_factor_catalog import (
-    AmbiguousFactorReferenceError,
-)
 from server.modules.products.product_category_views import normalize_category_selection
 
 
@@ -74,7 +73,7 @@ class CatalogRoutesMixin:
         if session is None:
             json_response(self, {"success": False, "error": "login required"}, 401)
             return True
-        from server.modules.shared.price_services import (
+        from server.services.product_catalog import (
             cached_contracts,
             cached_products,
         )
@@ -133,7 +132,7 @@ class CatalogRoutesMixin:
         source metadata visible, so this check must happen again at the byte
         serving boundary.
         """
-        from server.modules.shared.price_services import find_contract_product
+        from server.services.product_catalog import find_contract_product
 
         product_name = str(payload.get("product_name") or "").strip()
         if not product_name and payload.get("contract_uid"):
@@ -231,20 +230,30 @@ class CatalogRoutesMixin:
                         local_server_id=self.state.server_id,
                     )
                     source_ids = select_visitor_source_ids(query, descriptors)
-                    products = filter_product_rows(
-                        self.state.client_state.product_names(), source_ids,
-                    )
                 else:
                     source_ids = product_library_source_ids(query)
-                    products = self.state.client_state.product_names(source_ids)
-                    if query.get("category_id") or query.get("group_ref") or query.get("product_path"):
-                        from server.modules.products.product_candidate_scope import constrain_product_records
-                        products = constrain_product_records(
-                            products, username=principal,
-                            category_ids=query.get("category_id", []),
-                            group_refs=query.get("group_ref", []),
-                            product_paths=query.get("product_path", []),
-                        )
+                has_product_scope = any(
+                    str(item or "").strip()
+                    for key in ("category_id", "group_ref", "product_path")
+                    for item in query.get(key, [])
+                )
+                if has_product_scope:
+                    # Resolve product membership before reading catalog rows;
+                    # source filtering remains part of the indexed lookup.
+                    from server.modules.products.product_candidate_scope import (
+                        resolve_product_record_paths,
+                    )
+                    product_paths = resolve_product_record_paths(
+                        username=principal,
+                        category_ids=query.get("category_id", []),
+                        group_refs=query.get("group_ref", []),
+                        product_paths=query.get("product_path", []),
+                    ) or ()
+                    products = self.state.client_state.product_records_for_paths(
+                        product_paths, source_ids=source_ids,
+                    )
+                else:
+                    products = self.state.client_state.product_records(source_ids)
                 value = {
                     "success": True,
                     "origin": "server",
@@ -288,7 +297,7 @@ class CatalogRoutesMixin:
                         json_response(self, {"success": False,
                                              "error": "login required for catalog refresh"}, 403)
                         return True
-                    from server.modules.shared.price_services import (
+                    from server.services.product_catalog import (
                         cached_products, cached_contracts, cached_product_tree,
                         cached_product_tree_for_category,
                     )
@@ -399,6 +408,50 @@ class CatalogRoutesMixin:
                     ),
                 }
             else:
+                revision_page = re.fullmatch(
+                    r"/api/product-library/product-groups/([^/]+)/revisions",
+                    parsed.path,
+                )
+                if revision_page is not None:
+                    result = self.state.client_state.product_group_revision_page(
+                        principal,
+                        unquote(revision_page.group(1)),
+                        offset=int(query.get("offset", ["0"])[0] or 0),
+                        limit=int(query.get("limit", ["25"])[0] or 25),
+                    )
+                    if result is None:
+                        json_response(self, {
+                            "success": False, "error": "产品组不存在",
+                        }, 404)
+                        return True
+                    json_response(self, {
+                        "success": True,
+                        "origin": "server",
+                        **result,
+                    })
+                    return True
+                revision_detail = re.fullmatch(
+                    r"/api/product-library/product-groups/([^/]+)/revisions/([^/]+)",
+                    parsed.path,
+                )
+                if revision_detail is not None:
+                    result = self.state.client_state.product_group_revision(
+                        principal,
+                        unquote(revision_detail.group(1)),
+                        unquote(revision_detail.group(2)),
+                    )
+                    if result is None:
+                        json_response(self, {
+                            "success": False, "error": "产品组版本不存在",
+                        }, 404)
+                        return True
+                    value = {
+                        "success": True,
+                        "origin": "server",
+                        **result,
+                    }
+                    json_response(self, value)
+                    return True
                 subjects = re.fullmatch(
                     r"/api/product-library/product-groups/([^/]+)/subjects", parsed.path,
                 )
@@ -480,7 +533,7 @@ class CatalogRoutesMixin:
                     value = None
                     if member is not None:
                         from server.services.factor_source_catalog import FactorSourceCatalog
-                        from server.modules.shared.factor_preview_latex import preview_expression
+                        from alpha.factor.presentation.serialized_formula import preview_expression
                         identity = member['identity']
                         source_owner = member['owner_ref'].removeprefix('principal:')
                         kind = 'public' if source_owner in {'public', '__public_jobs__', '__public__'} else 'custom'
@@ -1150,7 +1203,15 @@ class CatalogRoutesMixin:
 
     def _serve_test_authoring(self, parsed, *, method: str) -> bool:
         """Serve test editing state locally; never consult a worker port."""
-        if not self.state.test_authoring.handles(parsed.path, method):
+        selected_manager = parse_qs(parsed.query).get(
+            "server_id", [self.state.server_id],
+        )[0]
+        manager_run_path = parsed.path in {"/api/runs", "/api/runs/preview"}
+        remote_run = (
+            method == "POST" and manager_run_path
+            and selected_manager not in {"", "local", self.state.server_id}
+        )
+        if not self.state.test_authoring.handles(parsed.path, method) and not remote_run:
             return False
         session = self._session()
         visitor = self._visitor_mode()
@@ -1164,6 +1225,11 @@ class CatalogRoutesMixin:
             if session is None and visitor is not None
             else str(session["username"])
         )
+        # Local Run requests must pass through service selection and the
+        # capability preflight in _proxy_service_write. Remote Manager
+        # submissions use the federated execution-node flow below.
+        if method == "POST" and manager_run_path and not remote_run:
+            return False
         try:
             if method == "POST" and parsed.path == "/api/test-authoring/execution-plan/resolve":
                 from server.manager.services.execution_plan_resolution import resolve
@@ -1171,14 +1237,19 @@ class CatalogRoutesMixin:
                                 delegated_user_token=self._bearer_token())
                 json_response(self, value)
                 return True
-            selected_manager = parse_qs(parsed.query).get("server_id", [self.state.server_id])[0]
             if (selected_manager not in {"", "local", self.state.server_id}
-                    and parsed.path in {"/api/test-authoring/execution-targets", "/api/runs", "/api/runs/preview"}):
-                from server.modules.single_factor_test.execution_nodes import peer_execution_route
+                    and parsed.path in {"/api/test-authoring/execution-targets", "/api/test-authoring/data-column-options", "/api/runs", "/api/runs/preview"}):
+                from server.modules.nautilus_workbench.execution_nodes import peer_execution_route
                 route = peer_execution_route(self.state, selected_manager)
                 if method == "GET":
-                    value = self.state.federation_gateway.public_data(route, kind="execution", operation="targets",
-                        principal=principal, delegated_user_token=self._bearer_token())
+                    operation = "data-column-options" if parsed.path.endswith("/data-column-options") else "targets"
+                    filters = {key: values[0] for key, values in parse_qs(parsed.query, keep_blank_values=True).items()}
+                    payload = {} if operation == "targets" else {"filters": filters}
+                    value = self.state.federation_gateway.public_data(
+                        route, kind="execution", operation=operation,
+                        principal=principal, payload=payload,
+                        delegated_user_token=self._bearer_token(),
+                    )
                 else:
                     from server.services.research_run_context import MANAGER_RUN_CONTEXT_KEY
                     payload = self._json_body(1024*1024)

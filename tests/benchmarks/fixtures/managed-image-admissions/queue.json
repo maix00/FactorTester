@@ -1,0 +1,322 @@
+{
+  "status": "images-verified",
+  "operation": "queue-image-admission-only",
+  "original_baseline_free_bytes": 1020757929984,
+  "original_local_input_bytes": 540163880,
+  "candidates": [
+    {
+      "role": "rabbitmq",
+      "reference": "rabbitmq@sha256:9cfb7e92ae7d296aec4d1ae799e431209f7ed57d55f9c929d95667d0ccf1c920",
+      "config": "sha256:de912cbbf07f938bb8aaa5682464a73a00c6a996efdf0880423aeb4eae006c34",
+      "unpacked_bytes": 251482532,
+      "compressed_bytes": 114458903
+    },
+    {
+      "role": "keycloak",
+      "reference": "quay.io/keycloak/keycloak@sha256:3e1ac632e743660017b1e6bb4c3ffc800fd02c82cdd0db858cd03456a98a8dfc",
+      "config": "sha256:b55801be6ce15109868bd056dc18d62d47106bfaad7ffbd1a5d804192ec98257",
+      "unpacked_bytes": 473492033,
+      "compressed_bytes": 265347109
+    }
+  ],
+  "storage_samples": [
+    {
+      "docker_available_bytes": 1018643959808,
+      "local_accounted_bytes": 541118218,
+      "extra_bytes": 2655088394
+    },
+    {
+      "docker_available_bytes": 1018643959808,
+      "local_accounted_bytes": 541118218,
+      "extra_bytes": 2655088394
+    },
+    {
+      "docker_available_bytes": 1018643939328,
+      "local_accounted_bytes": 541118348,
+      "extra_bytes": 2655109004
+    },
+    {
+      "docker_available_bytes": 1018643849216,
+      "local_accounted_bytes": 541118472,
+      "extra_bytes": 2655199240
+    },
+    {
+      "docker_available_bytes": 1018643861504,
+      "local_accounted_bytes": 541118504,
+      "extra_bytes": 2655186984
+    },
+    {
+      "docker_available_bytes": 1018636521472,
+      "local_accounted_bytes": 541118504,
+      "extra_bytes": 2662527016
+    },
+    {
+      "docker_available_bytes": 1018623168512,
+      "local_accounted_bytes": 541118536,
+      "extra_bytes": 2675880008
+    },
+    {
+      "docker_available_bytes": 1018594406400,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2704642148
+    },
+    {
+      "docker_available_bytes": 1018587066368,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2711982180
+    },
+    {
+      "docker_available_bytes": 1018577629184,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2721419364
+    },
+    {
+      "docker_available_bytes": 1018569240576,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2729807972
+    },
+    {
+      "docker_available_bytes": 1018559803392,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2739245156
+    },
+    {
+      "docker_available_bytes": 1018554560512,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2744488036
+    },
+    {
+      "docker_available_bytes": 1018548269056,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2750779492
+    },
+    {
+      "docker_available_bytes": 1018543026176,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2756022372
+    },
+    {
+      "docker_available_bytes": 1018537783296,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2761265252
+    },
+    {
+      "docker_available_bytes": 1018531491840,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2767556708
+    },
+    {
+      "docker_available_bytes": 1018525200384,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2773848164
+    },
+    {
+      "docker_available_bytes": 1018518908928,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2780139620
+    },
+    {
+      "docker_available_bytes": 1018511568896,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2787479652
+    },
+    {
+      "docker_available_bytes": 1018505277440,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2793771108
+    },
+    {
+      "docker_available_bytes": 1018497937408,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2801111140
+    },
+    {
+      "docker_available_bytes": 1018492694528,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2806354020
+    },
+    {
+      "docker_available_bytes": 1018484305920,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2814742628
+    },
+    {
+      "docker_available_bytes": 1018480111616,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2818936932
+    },
+    {
+      "docker_available_bytes": 1018472771584,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2826276964
+    },
+    {
+      "docker_available_bytes": 1018466480128,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2832568420
+    },
+    {
+      "docker_available_bytes": 1018460188672,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2838859876
+    },
+    {
+      "docker_available_bytes": 1018453897216,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2845151332
+    },
+    {
+      "docker_available_bytes": 1018445508608,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2853539940
+    },
+    {
+      "docker_available_bytes": 1018442362880,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2856685668
+    },
+    {
+      "docker_available_bytes": 1018433974272,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2865074276
+    },
+    {
+      "docker_available_bytes": 1018429779968,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2869268580
+    },
+    {
+      "docker_available_bytes": 1018423488512,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2875560036
+    },
+    {
+      "docker_available_bytes": 1018419294208,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2879754340
+    },
+    {
+      "docker_available_bytes": 1018415099904,
+      "local_accounted_bytes": 541118564,
+      "extra_bytes": 2883948644
+    },
+    {
+      "docker_available_bytes": 1018373165056,
+      "local_accounted_bytes": 541118596,
+      "extra_bytes": 2925883524
+    },
+    {
+      "docker_available_bytes": 1018138947584,
+      "local_accounted_bytes": 541118624,
+      "extra_bytes": 3160101024
+    },
+    {
+      "docker_available_bytes": 1018134753280,
+      "local_accounted_bytes": 541118624,
+      "extra_bytes": 3164295328
+    },
+    {
+      "docker_available_bytes": 1018128461824,
+      "local_accounted_bytes": 541118624,
+      "extra_bytes": 3170586784
+    },
+    {
+      "docker_available_bytes": 1018122170368,
+      "local_accounted_bytes": 541118624,
+      "extra_bytes": 3176878240
+    },
+    {
+      "docker_available_bytes": 1018115878912,
+      "local_accounted_bytes": 541118624,
+      "extra_bytes": 3183169696
+    },
+    {
+      "docker_available_bytes": 1018111684608,
+      "local_accounted_bytes": 541118624,
+      "extra_bytes": 3187364000
+    },
+    {
+      "docker_available_bytes": 1018107490304,
+      "local_accounted_bytes": 541118624,
+      "extra_bytes": 3191558304
+    },
+    {
+      "docker_available_bytes": 1018101198848,
+      "local_accounted_bytes": 541118624,
+      "extra_bytes": 3197849760
+    },
+    {
+      "docker_available_bytes": 1018097004544,
+      "local_accounted_bytes": 541118624,
+      "extra_bytes": 3202044064
+    },
+    {
+      "docker_available_bytes": 1018092810240,
+      "local_accounted_bytes": 541118624,
+      "extra_bytes": 3206238368
+    },
+    {
+      "docker_available_bytes": 1018088615936,
+      "local_accounted_bytes": 541118624,
+      "extra_bytes": 3210432672
+    },
+    {
+      "docker_available_bytes": 1017893281792,
+      "local_accounted_bytes": 541119023,
+      "extra_bytes": 3405767215
+    }
+  ],
+  "services_started": false,
+  "production_registration": false,
+  "built": false,
+  "pull_requested": true,
+  "verified_images": {
+    "rabbitmq": {
+      "id_kind": "manifest",
+      "reported_size_bytes": 114471774,
+      "size_metric": "content-blobs",
+      "manifest_config_rootfs_verified": true,
+      "registry_proof": {
+        "manifest_digest": "sha256:9cfb7e92ae7d296aec4d1ae799e431209f7ed57d55f9c929d95667d0ccf1c920",
+        "config_digest": "sha256:de912cbbf07f938bb8aaa5682464a73a00c6a996efdf0880423aeb4eae006c34",
+        "manifest_bytes": 2888,
+        "config_bytes": 9983,
+        "compressed_layer_bytes": 114458903,
+        "content_bytes": 114471774,
+        "diff_ids": [
+          "sha256:e8bce0aabd687e9ee90e0bada33884f40b277196f72aac9934357472863a80ae",
+          "sha256:cc2139e4aea7f08114b08b5a73083a667302c0b52d00d9388d694b219d1f6f4c",
+          "sha256:a301dfb049bc54f935f47f74ebc4dec4a85b2062125d54327c901bac1a5f1bb1",
+          "sha256:ef8064b939171f56d1ecbd47dba586cb2521da631f7b44fad51d75deb22386c9",
+          "sha256:f1c8ca298a8e6d8b50f245eeac301c40c29dd55872f1d7b7773beed18d5aad00",
+          "sha256:749512ed5233d04ed0ae4ce743550a3c5dba4f3135a38c0f1ae9e2ce0abb1dbb",
+          "sha256:ffc2f3b6010c014968f861cc20569bab50ce27e9b1ddfd16b7dc287cfebc28e9",
+          "sha256:28f079562f03bc95a7e7ef29382a4aaaa98c3ca2da19102c72f7c79fdb40c69b",
+          "sha256:52132dea75d2bafc402cbc45008e4db33774eec59a99d8b83ad27f6b0d4914ad",
+          "sha256:16c92fb38583d24db232dd09ab5466263e236aa7d2ff39906dfa721c3eb54a99"
+        ]
+      }
+    },
+    "keycloak": {
+      "id_kind": "manifest",
+      "reported_size_bytes": 265357850,
+      "size_metric": "content-blobs",
+      "manifest_config_rootfs_verified": true,
+      "registry_proof": {
+        "manifest_digest": "sha256:3e1ac632e743660017b1e6bb4c3ffc800fd02c82cdd0db858cd03456a98a8dfc",
+        "config_digest": "sha256:b55801be6ce15109868bd056dc18d62d47106bfaad7ffbd1a5d804192ec98257",
+        "manifest_bytes": 1056,
+        "config_bytes": 9685,
+        "compressed_layer_bytes": 265347109,
+        "content_bytes": 265357850,
+        "diff_ids": [
+          "sha256:76a101b85b66bbdf48f47beed620127a6d2c1c3657c52920db691d63ce81df99",
+          "sha256:00c2bb09e82347eb5a6947347c0d562837f391a5d98d5ddac5360052d0af8c84",
+          "sha256:60dbfd53ed119e5609cdeaa92d9f95cf42438deaa160ed74a97003444f248f7e",
+          "sha256:913a4534f02f7148b559dcf1a802b2c0b92ee4106d48a661e2077f66dd442d27"
+        ]
+      }
+    }
+  },
+  "prospective_gross_bytes": 805948006
+}

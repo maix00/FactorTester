@@ -153,7 +153,6 @@ def test_public_family_mutations_are_superadmin_only(monkeypatch) -> None:
     assert denied.status_code == 403
 
     stored: list[tuple[str, str]] = []
-    invalidated: list[str] = []
     def allow() -> bool:
         return True
 
@@ -166,9 +165,6 @@ def test_public_family_mutations_are_superadmin_only(monkeypatch) -> None:
         crud_routes,
         "save_public_factor_source",
         lambda factor_id, source, **_metadata: stored.append((factor_id, source)),
-    )
-    monkeypatch.setattr(
-        crud_routes, "invalidate_factor_family_cache", invalidated.append,
     )
     monkeypatch.setattr(
         crud_routes,
@@ -207,7 +203,6 @@ def test_public_family_mutations_are_superadmin_only(monkeypatch) -> None:
     )
     assert removed.status_code == 200
     assert deleted == [("public", "", "PublicAlpha")]
-    assert invalidated == ["PublicAlpha", "PublicAlpha"]
 
 
 def test_public_family_save_succeeds_without_server_git_workspace(monkeypatch) -> None:
@@ -219,7 +214,6 @@ def test_public_family_save_succeeds_without_server_git_workspace(monkeypatch) -
     monkeypatch.setattr(
         crud_routes, "save_public_factor_source", lambda *_args, **_kwargs: None
     )
-    monkeypatch.setattr(crud_routes, "invalidate_factor_family_cache", lambda *_args: None)
     monkeypatch.setattr(
         crud_routes,
         "_family_formula_fingerprint",

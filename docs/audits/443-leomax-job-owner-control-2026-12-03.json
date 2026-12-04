@@ -1,0 +1,30 @@
+{
+  "status": "blocked-at-intentional-verified-owner-control-no-runtime-change",
+  "observed_date": "2026-12-03 Asia/Taipei",
+  "checkout": "d79dfbed5",
+  "receipt_sha256": "50c873723919b72761d19ddcd3ae4dfc35f90c53a931d44dd5ec078d34388669",
+  "actual": {
+    "completed_stages": 5,
+    "run_http_status": 500,
+    "exception": "PermissionError",
+    "raising_boundary": "server/jobs/repository/sqlite.py:131",
+    "historical_peak_extra_bytes": 3897714181,
+    "runtime_peak_bytes": 740802560,
+    "oom": false,
+    "owned_containers_removed": true,
+    "orders": 0,
+    "production_registration": false
+  },
+  "conclusion": "This line intentionally rejects Job creation without a verified Keycloak owner; it executes before opening the SQLite connection. Not a filesystem chmod or state-directory issue.",
+  "static_trace": [
+    "JobRepository.create asks keycloak_request_identity; absent verified request identity and absent stable owner issuer/subject raises PermissionError131.",
+    "keycloak_request_identity requires verified Flask session plus its exact verified access token; a loopback principal alone does not constitute this identity.",
+    "Run capability-preview and actual submission route_request calls do not supply delegated_user_token.",
+    "Existing route_request contract allows delegated_user_token for local service routes only; remote routes explicitly reject raw token delegation.",
+    "Existing ServiceGateway can pass the original bearer token to an approved loopback service for independent verification; no new trust mechanism is needed."
+  ],
+  "limits": "Safe stack establishes the exact guard branch. No backend token/claims were inspected, no live environment reproduction performed; omission in normal call sites is static evidence.",
+  "action_taken": "Stopped at the deliberate owner-access guard as explicitly requested. No source/realm/permission/runtime changes, chmod, forged owner claims, packet or duplicate run.",
+  "recommended_review_scope": "Normal same-Manager Run preview/submission should use the existing authenticated local-token delegation contract and independently verify identity at backend. Preserve the owner guard and remote route boundary; review this identity propagation change separately before another isolated run.",
+  "fund_v13": "Acknowledged handoff72956c49d9a20e66e1ad; not executed while managed Job remains blocked."
+}

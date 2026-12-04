@@ -53,19 +53,29 @@ class TechnicalDocsLibrary:
     def test_field_catalog(self, *, client: str = "web") -> list[dict[str, object]]:
         """Return field metadata generated from the tester registration code.
 
-        This is deliberately lazy because importing all test modules can
-        require data-engine dependencies that the documentation shell does
-        not need for its first paint.  Once requested, the catalog is kept for
-        the lifetime of Manager, matching the startup-compiled document
-        corpus and ensuring one response cannot mix registry revisions.
+        The application manifests are projected only when this catalog is
+        requested, then cached for the Manager lifetime so one response
+        cannot mix registry revisions.
         """
         if client not in {"web", "swift", "cli"}:
             raise ValueError(f"unknown tester manifest client: {client}")
         if client not in self._test_field_catalog:
-            from tools.testers.settings import backtest_setting_registry
+            from tools.testers.settings.applications import (
+                analysis_settings_registry,
+                nautilus_configuration_registry,
+            )
 
-            self._test_field_catalog[client] = backtest_setting_registry.field_catalog(
+            rows = analysis_settings_registry.field_catalog(
                 client=client,
+                applications=(
+                    "factor_evaluation", "factor_type_analysis", "ic_test",
+                ),
+            )
+            rows.extend(nautilus_configuration_registry.field_catalog(
+                client=client, applications=("group_test",),
+            ))
+            self._test_field_catalog[client] = sorted(
+                rows, key=lambda item: str(item.get("application") or ""),
             )
         return deepcopy(self._test_field_catalog[client])
 

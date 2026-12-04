@@ -9,15 +9,15 @@ from server.manager.services import test_authoring
 from server.services import configuration_strategies
 from server.services.strategy_bindings import compile_configuration_strategies
 from server.services.strategy_library import StrategyLibraryService
-from server.services.strategy_source_inspection import inspect_source
+from tools.strategy_contract.source_inspection import inspect_source
 from server.identity.keycloak_authorization import keycloak_resource_uri
 from server.identity.request_context import bind_verified_identity, identity_request
 
 
-SOURCE = """from tools.testers.backtest.engines.native.strategy import Strategy
+SOURCE = """from nautilus_trader.trading import Strategy
 
 class Demo(Strategy):
-    def on_bar(self, ctx, bar):
+    def on_bar(self, bar):
         return None
 """
 
@@ -103,15 +103,34 @@ def test_library_requires_a_native_strategy_entrypoint(tmp_path: Path) -> None:
     assert strategy["current_revision"]["hooks"][0]["name"] == "on_bar"
 
 
+@pytest.mark.parametrize("import_line, base", [
+    ("from nautilus_trader.trading import Strategy as Native", "Native"),
+    ("from nautilus_trader import trading as nt", "nt.Strategy"),
+    ("import nautilus_trader.trading", "nautilus_trader.trading.Strategy"),
+])
+def test_source_inspection_resolves_native_import_aliases(import_line, base):
+    source = f"{import_line}\nclass Demo({base}):\n    def on_start(self): pass\n"
+    assert inspect_source(source, "Demo")["callbacks"] == ["on_start"]
+
+
+def test_source_inspection_rejects_the_retired_actor_and_callback_signature():
+    legacy = "from tools.strategies.actor import Strategy\nclass Demo(Strategy): pass\n"
+    with pytest.raises(ValueError, match="not a native Strategy"):
+        inspect_source(legacy, "Demo")
+    incompatible = SOURCE.replace("def on_bar(self, bar)", "def on_bar(self, ctx, bar)")
+    with pytest.raises(ValueError, match="callback arguments: on_bar"):
+        inspect_source(incompatible, "Demo")
+
+
 def test_source_inspection_includes_inherited_callbacks(tmp_path: Path) -> None:
-    source = """from tools.testers.backtest.engines.native.strategy import Strategy
+    source = """from nautilus_trader.trading import Strategy
 
 class Base(Strategy):
-    def on_bar(self, ctx, bar):
+    def on_bar(self, bar):
         return None
 
 class Child(Base):
-    def on_order_filled(self, ctx, order):
+    def on_order_filled(self, order):
         return None
 """
     inspection = inspect_source(source, "Child")
@@ -376,10 +395,67 @@ def test_public_factor_templates_are_a_distinct_read_only_library_scope() -> Non
     fields = group["configuration_schema"]["fields"]
     assert [(field["key"], field["type"]) for field in fields] == [
         ("signal", "factor_ref"),
+        ("ranking", "factor_ref"),
+        ("screen", "factor_ref"),
+        ("sizing", "factor_ref"),
         ("product_group_ref", "product_group_ref"),
         ("split_count", "integer"),
         ("group_index", "integer"),
+        ("screen_rule", "enum"),
+        ("screen_lower", "number"),
+        ("screen_upper", "number"),
+        ("position_policy", "enum"),
+        ("rebalance_trigger", "enum"),
+        ("allocation_policy", "enum"),
+        ("sizing_transform", "enum"),
+        ("volatility_lookback", "integer"),
+        ("volatility_warmup", "enum"),
+        ("quantity_rounding_policy", "enum"),
+        ("margin_target_ratio", "number"),
     ]
+    latest = next(item for item in catalog["items"] if item["kind"] == "cross_sectional_group")
+    assert group["family_revision_ref"] == latest["family_revision_ref"]
+
+
+def test_historical_factor_strategy_schema_uses_the_exact_revision() -> None:
+    from server.services.factor_strategy_templates import factor_strategy_catalog, factor_strategy_template
+
+    latest = next(item for item in factor_strategy_catalog()["items"] if item["kind"] == "threshold")
+    older_ref = "nautilus-factor-strategy-revision:threshold:4"
+    older = factor_strategy_template(latest["template_ref"], older_ref)
+    assert older is not None
+    assert older["revision_ref"] == older_ref
+    assert older["family_revision_ref"].endswith(":4")
+    assert "margin_target_ratio" not in {row["key"] for row in older["configuration_schema"]["fields"]}
+    assert "margin_target_ratio" in {row["key"] for row in latest["configuration_schema"]["fields"]}
+    assert factor_strategy_template(latest["template_ref"], "missing") is None
+    assert factor_strategy_template("unrelated", older_ref) is None
+
+
+def test_current_group_template_policy_schema_matches_strategy_contract() -> None:
+    from server.services.factor_strategy_templates import factor_strategy_catalog
+    from tools.strategies.parameter_contract import (
+        registered_default_value,
+        registered_option_values,
+    )
+
+    group = next(
+        item for item in factor_strategy_catalog()["items"]
+        if item["kind"] == "cross_sectional_group"
+    )
+    parameters = {item["key"]: item for item in group["parameters"]}
+    for key in (
+        "position_policy",
+        "rebalance_trigger",
+        "allocation_policy",
+        "sizing_transform",
+        "volatility_warmup",
+        "quantity_rounding_policy",
+    ):
+        assert parameters[key]["default"] == registered_default_value(key)
+        assert set(parameters[key]["values"]) == set(
+            registered_option_values(key)
+        )
 
 
 def test_group_strategy_binding_freezes_family_schema_and_required_product_group() -> None:
@@ -397,9 +473,153 @@ def test_group_strategy_binding_freezes_family_schema_and_required_product_group
 
     result = normalize_factor_strategy_binding({**base, "product_group_ref": "products:agriculture"})
     assert result["family_ref"] == "nautilus-strategy-family:factor-cross-sectional-group"
+    assert result["family_revision_ref"].endswith(":1")
     assert result["strategy_ref"] == base["template_ref"]
     assert result["configuration_schema_ref"].endswith("configuration-schema:1")
     assert result["product_group_ref"] == "products:agriculture"
+
+
+def test_group_strategy_v2_freezes_screen_role_and_uses_screen_defaults() -> None:
+    from server.services.factor_strategy_templates import normalize_factor_strategy_binding
+
+    base = {
+        "template_ref": "nautilus-factor-strategy:cross-sectional-group",
+        "revision_ref": "nautilus-factor-strategy-revision:cross-sectional-group:2",
+        "strategy_id": "strategy-group-screen", "binding_id": "binding-screen",
+        "factor_bindings": {
+            "signal": f"factor:v2:{'A' * 43}",
+            "screen": f"factor:v2:{'B' * 43}",
+        },
+        "parameters": {
+            "split_count": 4, "group_index": 2, "screen_rule": "between",
+            "screen_lower": -0.5, "screen_upper": 0.75,
+        },
+        "product_group_ref": "products:rates",
+    }
+    result = normalize_factor_strategy_binding(base)
+    assert result["template_version"] == 2
+    assert result["family_revision_ref"].endswith(":2")
+    assert result["factor_bindings"] == base["factor_bindings"]
+    assert result["parameters"] == base["parameters"]
+
+    defaults = normalize_factor_strategy_binding({
+        **base,
+        "strategy_id": "strategy-group-defaults",
+        "binding_id": "binding-defaults",
+        "factor_bindings": {"signal": base["factor_bindings"]["signal"]},
+        "parameters": {"split_count": 4, "group_index": 2},
+    })
+    assert defaults["parameters"]["screen_rule"] == "disabled"
+    assert defaults["parameters"]["screen_lower"] == 0
+    assert defaults["parameters"]["screen_upper"] == 0
+
+    with pytest.raises(ValueError, match="screen factor role"):
+        normalize_factor_strategy_binding({
+            **base,
+            "factor_bindings": {"signal": base["factor_bindings"]["signal"]},
+        })
+    with pytest.raises(ValueError, match="unsupported factor roles"):
+        normalize_factor_strategy_binding({
+            **base,
+            "factor_bindings": {
+                **base["factor_bindings"], "confirm": f"factor:v2:{'C' * 43}",
+            },
+        })
+
+
+def test_group_strategy_v3_freezes_strategy_policies_and_conditional_factor_roles() -> None:
+    from server.services.factor_strategy_templates import normalize_factor_strategy_binding
+
+    signal = f"factor:v2:{'A' * 43}"
+    sizing = f"factor:v2:{'B' * 43}"
+    base = {
+        "template_ref": "nautilus-factor-strategy:cross-sectional-group",
+        "revision_ref": "nautilus-factor-strategy-revision:cross-sectional-group:3",
+        "strategy_id": "strategy-group-v3", "binding_id": "binding-group-v3",
+        "factor_bindings": {"signal": signal},
+        "parameters": {"split_count": 5, "group_index": 2},
+        "product_group_ref": "products:rates",
+    }
+
+    defaults = normalize_factor_strategy_binding(base)
+    assert defaults["template_version"] == 3
+    assert defaults["family_revision_ref"].endswith(":3")
+    assert defaults["parameters"] == {
+        "split_count": 5,
+        "group_index": 2,
+        "screen_rule": "disabled",
+        "screen_lower": 0,
+        "screen_upper": 0,
+        "position_policy": "rebalance_to_target",
+        "rebalance_trigger": "on_factor_signal",
+        "allocation_policy": "equal_notional",
+        "sizing_transform": "proportional",
+        "volatility_lookback": 20,
+        "volatility_warmup": "equal_notional",
+    }
+
+    sized = normalize_factor_strategy_binding({
+        **base,
+        "strategy_id": "strategy-group-v3-sized",
+        "binding_id": "binding-group-v3-sized",
+        "factor_bindings": {"signal": signal, "sizing": sizing},
+        "parameters": {
+            "split_count": 5, "group_index": 2,
+            "allocation_policy": "factor_sizing", "sizing_transform": "inverse",
+            "position_policy": "buy_and_hold",
+        },
+    })
+    assert sized["parameters"]["allocation_policy"] == "factor_sizing"
+    assert sized["parameters"]["sizing_transform"] == "inverse"
+
+    with pytest.raises(ValueError, match="sizing factor role"):
+        normalize_factor_strategy_binding({
+            **base,
+            "parameters": {"split_count": 5, "group_index": 2,
+                           "allocation_policy": "factor_sizing"},
+        })
+    with pytest.raises(ValueError, match="sizing factor role"):
+        normalize_factor_strategy_binding({
+            **base,
+            "factor_bindings": {"signal": signal, "sizing": sizing},
+        })
+    with pytest.raises(ValueError, match="membership_change requires equal_notional"):
+        normalize_factor_strategy_binding({
+            **base,
+            "parameters": {"split_count": 5, "group_index": 2,
+                           "rebalance_trigger": "membership_change",
+                           "allocation_policy": "inverse_volatility"},
+        })
+
+
+def test_strategy_family_policy_values_compile_under_the_strategy_not_global_runspec() -> None:
+    from server.jobs.planning.nautilus_strategy_families import freeze_strategy_families
+    from server.services.factor_strategy_templates import compile_factor_strategy_bindings
+
+    factor_ref = f"factor:v2:{'A' * 43}"
+    bindings = compile_factor_strategy_bindings({
+        "shared": {"factors": [{"ref": factor_ref, "alias": "signal"}]},
+        "analyses": {"backtest": {"factor_strategy_bindings": [{
+            "template_ref": "nautilus-factor-strategy:cross-sectional-group",
+            "revision_ref": "nautilus-factor-strategy-revision:cross-sectional-group:3",
+            "strategy_id": "group-strategy", "binding_id": "group-binding",
+            "factor_bindings": {"signal": factor_ref},
+            "product_group_ref": "scope:rates",
+            "parameters": {
+                "split_count": 4, "group_index": 2,
+                "position_policy": "buy_and_hold",
+                "rebalance_trigger": "membership_change",
+                "allocation_policy": "equal_notional",
+            },
+        }]}},
+    })
+    block = freeze_strategy_families(
+        bindings,
+        {"factors": [{"ref": factor_ref, "alias": "signal"}]},
+    )[0]
+    assert block["parameters"]["position_policy"] == "buy_and_hold"
+    assert block["parameters"]["rebalance_trigger"] == "membership_change"
+    assert block["parameters"]["allocation_policy"] == "equal_notional"
 
 
 def test_registered_strategy_boolean_parameter_keeps_false_as_a_value() -> None:

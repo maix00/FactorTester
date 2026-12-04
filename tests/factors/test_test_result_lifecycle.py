@@ -7,10 +7,11 @@ import weakref
 import numpy as np
 import pandas as pd
 
-from server.modules.single_factor_test.ic import _ICComputeResult, _build_ic_response
+from server.jobs.ic_analysis.execution import _ICComputeResult
+from server.jobs.ic_analysis.response import build_ic_response
 from tools.data.types import DataFreq
-from tools.factors.FactorRunResult import FactorRunResult
-from tools.factors.tester_calc.single_factor_test import ic as ic_module
+from tools.factors.adapters.alpha.evaluation.run_result import FactorRunResult
+from tests.calc import ic_audit as ic_module
 
 
 class _DisposableFactor:
@@ -56,9 +57,14 @@ def test_ic_scratch_factor_result_is_discarded_after_extraction(monkeypatch):
             factor.clear()
 
     tester = _Tester()
-    monkeypatch.setattr(ic_module, "CrossSectionIC", _ICFamily)
+    from tools.analytics.factor_analysis import ic as ic_core
+    monkeypatch.setattr(ic_core, "CrossSectionIC", _ICFamily)
+    monkeypatch.setattr(ic_module, "prepare_evaluation_batch", lambda *a, **kw: object())
+    monkeypatch.setattr(ic_module, "evaluate_factors", lambda *a, **kw: None)
+    released = []
+    monkeypatch.setattr(ic_module, "release_evaluation_batch", released.append)
 
-    output = ic_module.run_ic_for_factor(
+    output = ic_module.capture_ic_audit_tables(
         tester,
         {},
         [SimpleNamespace(_source_freq=DataFreq.MIN1)],
@@ -66,6 +72,7 @@ def test_ic_scratch_factor_result_is_discarded_after_extraction(monkeypatch):
 
     assert tester.discarded == [scratch_factor]
     assert tester.results == {}
+    assert len(released) == 1
     assert output[1].tolist() == [0.25]
 
 
@@ -103,7 +110,7 @@ def test_ic_response_replacement_discards_previous_alias_result():
         "overlap_lag_signal_steps": 3,
     }}
 
-    response = _build_ic_response(
+    response = build_ic_response(
         tester,
         [new_factor.alias],
         [],

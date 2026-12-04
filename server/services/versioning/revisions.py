@@ -207,6 +207,83 @@ def list_revision_manifests(
     return values[:bounded]
 
 
+def list_owned_revision_page(
+    local_store: Any,
+    *,
+    principal: str,
+    object_kind: str,
+    object_ref: str,
+    offset: int = 0,
+    limit: int = 25,
+) -> dict[str, Any]:
+    """Read a private object's revision history without scanning other objects."""
+    kind = str(object_kind or "").strip()
+    reference = str(object_ref or "").strip()
+    if kind not in VERSIONED_OBJECT_KINDS:
+        raise ValueError("unsupported versioned object kind")
+    if not reference:
+        raise ValueError("object_ref is required")
+    bounded_limit = min(100, max(1, int(limit)))
+    bounded_offset = max(0, int(offset))
+    rows = local_store.revision_entities_for_object(
+        principal=principal,
+        object_ref=reference,
+        object_kind=kind,
+        offset=bounded_offset,
+        limit=bounded_limit + 1,
+    )
+    revisions = []
+    for row in rows[:bounded_limit]:
+        payload = row.get("payload") if isinstance(row, Mapping) else None
+        manifest = payload.get("revision_manifest") if isinstance(payload, Mapping) else None
+        if isinstance(manifest, Mapping):
+            revisions.append(dict(manifest))
+    return {
+        "revisions": revisions,
+        "offset": bounded_offset,
+        "limit": bounded_limit,
+        "has_more": len(rows) > bounded_limit,
+    }
+
+
+def get_owned_revision(
+    local_store: Any,
+    *,
+    principal: str,
+    object_kind: str,
+    object_ref: str,
+    revision_ref: str,
+) -> dict[str, Any] | None:
+    """Read one private immutable revision after the object owner is checked."""
+    kind = str(object_kind or "").strip()
+    reference = str(object_ref or "").strip()
+    revision = str(revision_ref or "").strip()
+    if kind not in VERSIONED_OBJECT_KINDS or not reference or not revision:
+        return None
+    entity = local_store.get_entity(
+        str(principal or "").strip(),
+        REVISION_ENTITY_TYPE,
+        revision_entity_id(kind, reference, revision),
+    )
+    if not isinstance(entity, Mapping) or entity.get("deleted"):
+        return None
+    payload = entity.get("payload")
+    manifest = payload.get("revision_manifest") if isinstance(payload, Mapping) else None
+    definition = payload.get("object_definition") if isinstance(payload, Mapping) else None
+    if (
+        not isinstance(manifest, Mapping)
+        or manifest.get("object_kind") != kind
+        or manifest.get("object_ref") != reference
+        or manifest.get("revision_ref") != revision
+        or not isinstance(definition, Mapping)
+    ):
+        return None
+    return {
+        "revision_manifest": dict(manifest),
+        "object_definition": dict(definition),
+    }
+
+
 def canonical_sha256(value: Mapping[str, Any]) -> tuple[str, bytes]:
     """Hash canonical JSON metadata for a domain-owned immutable revision."""
     raw = json.dumps(

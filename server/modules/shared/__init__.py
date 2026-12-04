@@ -13,12 +13,8 @@ def register_routes() -> None:
     route_names = (
         "data_availability",
         "client_releases",
-        "factor_param_resolver",
-        "page_lifecycle",
-        "price_data",
         "product_liquidity",
         "protocol_manifest",
-        "submissions",
     )
     # A few lightweight tests embed the exported blueprint directly.  If
     # that happened before the application factory ran, Flask forbids adding

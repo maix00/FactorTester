@@ -48,8 +48,9 @@ def test_compiled_group_hash_is_order_independent():
 
 
 def test_run_ic_invokes_worker_once_with_frozen_grouped_execution_view(monkeypatch):
-    from server.modules.single_factor_test import ic, process_runners
-    from tools.factors.formula_identity import freeze_factor_identity
+    from server.jobs.dispatch import research_runners as process_runners
+    from server.jobs.ic_analysis import execution as ic
+    from tools.cli.identities.factor import freeze_factor_identity
     from tools.testers.ic_test.configuration.grouped import compile_ic_grouped_configuration
 
     factor = freeze_factor_identity(
@@ -93,7 +94,7 @@ def test_run_ic_invokes_worker_once_with_frozen_grouped_execution_view(monkeypat
     calls = []
     monkeypatch.setattr(process_runners, "_factor_runtime_scope", lambda _payload: nullcontext())
     monkeypatch.setattr(
-        "server.modules.single_factor_test.planning.verify_execution_plan",
+        "server.jobs.planning.research_execution.verify_execution_plan",
         lambda kind, value: None,
     )
     monkeypatch.setattr(
@@ -116,7 +117,7 @@ def test_run_ic_invokes_worker_once_with_frozen_grouped_execution_view(monkeypat
 
 def test_grouped_ic_planner_uses_only_the_group_owned_frozen_scope(monkeypatch):
     """Unrelated shared selections must not widen an IC core or its cache key."""
-    from server.modules.single_factor_test.planning import build_execution_plan
+    from server.jobs.planning.research_execution import build_execution_plan
     from tools.testers.ic_test.configuration.grouped import compile_ic_grouped_configuration
 
     factor_ref = "factor:v2:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"

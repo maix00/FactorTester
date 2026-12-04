@@ -5,7 +5,7 @@ from contextlib import nullcontext
 import pytest
 
 from server.modules.custom_factors import factor_library_service as service
-from server.modules.shared.factor_param_utils import unique_frozen_factor_records
+from server.services.factor_inputs.frozen_records import unique_frozen_factor_records
 from tools.cli.identities.factor import freeze_factor_identity
 
 

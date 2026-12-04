@@ -5,12 +5,17 @@ import hashlib
 import pytest
 
 from server.manager.storage.account_domain import AccountDomainSyncService
+from server.manager.storage.account_domain.local import LocalAccountDomainStore
 from server.services.versioning import (
     REVISION_ENTITY_TYPE,
     build_revision_manifest,
+    enqueue_revision,
+    get_owned_revision,
+    list_owned_revision_page,
     list_revision_manifests,
     publish_revision,
 )
+from tools.data.sqlite.db import connect_sqlite
 from tests.scripts.test_worktree_manager_account_domain_sync import MemoryControlStore
 from tools.data.sqlite.factor_source_versions import record_factor_formula_version
 
@@ -139,3 +144,74 @@ def test_factor_source_revision_uses_the_shared_index_without_copying_source(
         principal="bob", entity_type=REVISION_ENTITY_TYPE,
     )[0]["payload"]
     assert "source_code" not in stored
+
+
+def test_owned_revision_history_is_indexed_paged_and_owner_scoped(tmp_path):
+    store = LocalAccountDomainStore(tmp_path / "revisions.sqlite")
+    object_ref = "product-group:pg_history"
+    for number in range(1, 6):
+        enqueue_revision(
+            store,
+            principal="alice",
+            manager_id="manager-a",
+            manifest=manifest(
+                object_ref=object_ref,
+                revision_ref=f"product-group-revision:r{number}",
+                revision_number=number,
+                content_sha256=hashlib.sha256(str(number).encode()).hexdigest(),
+                created_at=1_800_000_000.0 + number,
+            ),
+            object_definition={"id": "pg_history", "name": f"Group {number}"},
+        )
+    enqueue_revision(
+        store,
+        principal="alice",
+        manager_id="manager-a",
+        manifest=manifest(
+            object_ref="product-group:another",
+            revision_ref="product-group-revision:other",
+            content_sha256=hashlib.sha256(b"other").hexdigest(),
+        ),
+        object_definition={"id": "another", "name": "Other"},
+    )
+
+    first = list_owned_revision_page(
+        store, principal="alice", object_kind="product_group",
+        object_ref=object_ref, offset=0, limit=2,
+    )
+    second = list_owned_revision_page(
+        store, principal="alice", object_kind="product_group",
+        object_ref=object_ref, offset=2, limit=2,
+    )
+    assert [row["revision_number"] for row in first["revisions"]] == [5, 4]
+    assert first["has_more"] is True
+    assert [row["revision_number"] for row in second["revisions"]] == [3, 2]
+    assert second["has_more"] is True
+    assert list_owned_revision_page(
+        store, principal="bob", object_kind="product_group",
+        object_ref=object_ref, offset=0, limit=20,
+    )["revisions"] == []
+    snapshot = get_owned_revision(
+        store,
+        principal="alice",
+        object_kind="product_group",
+        object_ref=object_ref,
+        revision_ref="product-group-revision:r5",
+    )
+    assert snapshot["object_definition"]["name"] == "Group 5"
+
+    with connect_sqlite(store.path) as conn:
+        plan = conn.execute(
+            """EXPLAIN QUERY PLAN
+               SELECT entity_id FROM account_domain_entities
+               INDEXED BY account_domain_revision_object_history
+               WHERE principal=? AND entity_type='versioned_object_revision'
+                 AND deleted=0
+                 AND json_extract(payload_json, '$.revision_manifest.object_ref')=?
+                 AND json_extract(payload_json, '$.revision_manifest.object_kind')=?
+               ORDER BY CAST(json_extract(
+                 payload_json, '$.revision_manifest.created_at'
+               ) AS REAL) DESC, entity_id LIMIT ? OFFSET ?""",
+            ("alice", object_ref, "product_group", 3, 0),
+        ).fetchall()
+    assert any("account_domain_revision_object_history" in row[3] for row in plan)

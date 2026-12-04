@@ -1,0 +1,84 @@
+{
+  "observed_date": "2026-12-02 Asia/Taipei",
+  "checkout_before_review": "1d64f3c14e09954a0821816ce5195ea8f0125cfe",
+  "scope": "One explicitly authorized normal reboot, followed by bounded read-only diagnosis; no deployment or production configuration changes.",
+  "reboot": {
+    "instance_id": "i-uf6bsmgxb9tbavouttkp",
+    "region": "cn-shanghai",
+    "force_stop": false,
+    "requested_utc": "2026-12-02T02:43:20.605045+00:00",
+    "request_id": "01A234A2-9707-5FF0-A85F-DADD34A3A5D6",
+    "last_stopping_observed_utc": "2026-12-02T02:51:58.064126+00:00",
+    "first_running_observed_utc": "2026-12-02T02:52:53.588437+00:00"
+  },
+  "recovery": {
+    "ssh_available": true,
+    "verified_https": {
+      "/app": 200,
+      "/health": 200,
+      "/identity/realms/traderesearch/.well-known/openid-configuration": 200
+    },
+    "tls_trust": "Public certificate retrieved through the existing authenticated SSH alias; process-local temporary CA, normal hostname/certificate checks. No TLS bypass or system trust change.",
+    "host_memory_mib": {
+      "total": 7456,
+      "available": 5456,
+      "swap_total": 2047,
+      "swap_used": 0
+    },
+    "root_disk": {
+      "size_gib": 40,
+      "available_gib": 11,
+      "used_percent": 73
+    },
+    "couchdb": {
+      "healthy": true,
+      "memory_sample_mib": 114.9,
+      "memory_limit_mib": 1024,
+      "nofile_soft": 65536,
+      "nofile_hard": 65536,
+      "oom_killed": false
+    },
+    "manager_revision": "a69d6bbaa7bfc4893da8199578ce0772b06da23d",
+    "worker_revision": "823a4a67c3e417ecaf4b6f3574d2035ea68880d7",
+    "worker_pool": "solo",
+    "worker_restarts": 1
+  },
+  "worker_startup": {
+    "stack": [
+      "node_worker_app module import",
+      "worker_app module import",
+      "_start_target_heartbeat",
+      "heartbeat_target_once",
+      "remote.register",
+      "service_access.post_json",
+      "keycloak.client_credentials",
+      "urllib.request HTTP open"
+    ],
+    "failure_utc": "2026-12-02T02:52:46.485764353Z",
+    "exception": "urllib.error.URLError wrapping ConnectionRefusedError 111",
+    "keycloak_ready_utc": "2026-12-02T02:52:47.547036999Z",
+    "worker_restart_started_utc": "2026-12-02T02:52:46.815389154Z",
+    "celery_ready_utc": "2026-12-02T02:52:55.909846743Z",
+    "production_worker_app_sha256": "46889f431964171600ef9e4d3e0af6425836b381a05c888ace15d5c681e4d3b3",
+    "same_file_on_feat_and_main": true,
+    "issue_443_worker_app_sha256": "1471ad33e132061e88930878c01be12067bf78eda4d22116712a41f623e6aeab",
+    "issue_443_remedy_commits": [
+      "8e03d7934",
+      "276e23466"
+    ],
+    "deployed": false
+  },
+  "verification": {
+    "focused_tests_passed": 128,
+    "normal_commit_hook_tests_passed": 14,
+    "new_regression_commit": "908c5a998",
+    "native_rebuilds": 0
+  },
+  "limitations": [
+    "The pre-reboot host outage root cause is unproven; startup refusal is a separate observed failure.",
+    "Previous-boot kernel journal query returned no entries and exit 1; absence of available evidence does not rule out OOM or storage failure.",
+    "Post-start memory samples do not prove sustained workload stability or cgroup peak compliance.",
+    "No production workload, write/read data repair, node registration, configuration change or further reboot was initiated.",
+    "The existing public production daemon is not an isolated Linux acceptance runner."
+  ]
+}

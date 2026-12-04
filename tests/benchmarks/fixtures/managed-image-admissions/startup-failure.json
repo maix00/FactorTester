@@ -1,0 +1,233 @@
+{
+  "status": "failed",
+  "operation": "isolated-normal-manager-job-chain",
+  "source_revision": "5fb6b09022ae72a881cf675488e070c8ac8266dc",
+  "original_baseline_free_bytes": 1020757929984,
+  "original_local_input_bytes": 540163880,
+  "historical_peak_extra_bytes": 3894350006,
+  "storage_samples": [
+    {
+      "extra_bytes": 3893758636,
+      "docker_available_bytes": 1017423601664,
+      "local_bytes": 559430316
+    },
+    {
+      "extra_bytes": 3894230101,
+      "docker_available_bytes": 1017423130624,
+      "local_bytes": 559430741
+    },
+    {
+      "extra_bytes": 3894304912,
+      "docker_available_bytes": 1017423093760,
+      "local_bytes": 559468688
+    },
+    {
+      "extra_bytes": 3894304912,
+      "docker_available_bytes": 1017423093760,
+      "local_bytes": 559468688
+    },
+    {
+      "extra_bytes": 3894313142,
+      "docker_available_bytes": 1017423089664,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894325430,
+      "docker_available_bytes": 1017423077376,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894341814,
+      "docker_available_bytes": 1017423060992,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    },
+    {
+      "extra_bytes": 3894350006,
+      "docker_available_bytes": 1017423052800,
+      "local_bytes": 559472822
+    }
+  ],
+  "containers": {
+    "monitor": {
+      "name": "tr443-managed-monitor-ad441de7",
+      "image": "sha256:310e1081311478563faf80ee7ff5e2bc2f53c3d40bc057f3b786dc26fe65b757",
+      "limits": {
+        "Memory": 33554432,
+        "MemorySwap": 33554432,
+        "NanoCpus": 100000000,
+        "PidsLimit": 16,
+        "ReadonlyRootfs": true,
+        "NetworkMode": "none"
+      }
+    },
+    "lookup": {
+      "name": "tr443-managed-lookup-cc60997b",
+      "image": "sha256:c0aacf2750f51cb7749472aa3be8acab3430b040494691fc81a786563d99921a",
+      "limits": {
+        "Memory": 33554432,
+        "MemorySwap": 33554432,
+        "NanoCpus": 100000000,
+        "PidsLimit": 16,
+        "ReadonlyRootfs": true,
+        "NetworkMode": "none"
+      }
+    },
+    "keycloak": {
+      "name": "tr443-managed-keycloak-a86a1527",
+      "image": "sha256:3e1ac632e743660017b1e6bb4c3ffc800fd02c82cdd0db858cd03456a98a8dfc",
+      "limits": {
+        "Memory": 2684354560,
+        "MemorySwap": 2684354560,
+        "NanoCpus": 750000000,
+        "PidsLimit": 256,
+        "ReadonlyRootfs": true,
+        "NetworkMode": "none",
+        "Tmpfs": {
+          "/tmp": "rw,exec,size=1024m,uid=1000,gid=0,mode=0700"
+        }
+      }
+    },
+    "rabbit": {
+      "name": "tr443-managed-rabbit-d4caafac",
+      "image": "sha256:9cfb7e92ae7d296aec4d1ae799e431209f7ed57d55f9c929d95667d0ccf1c920",
+      "limits": {
+        "Memory": 536870912,
+        "MemorySwap": 536870912,
+        "NanoCpus": 250000000,
+        "PidsLimit": 128,
+        "ReadonlyRootfs": true,
+        "NetworkMode": "container:c3e55d1c6cc6b0f3dcfe7cabcbb920fc37a5b508e79ce8a52e1d5162205f7de8",
+        "Tmpfs": {
+          "/tmp": "rw,size=32m,mode=1777",
+          "/var/lib/rabbitmq": "rw,size=64m,uid=999,gid=999,mode=0700",
+          "/var/log/rabbitmq": "rw,size=8m,uid=999,gid=999,mode=0700"
+        }
+      }
+    },
+    "couch": {
+      "name": "tr443-managed-couch-f07995eb",
+      "image": "sha256:c0aacf2750f51cb7749472aa3be8acab3430b040494691fc81a786563d99921a",
+      "limits": {
+        "Memory": 536870912,
+        "MemorySwap": 536870912,
+        "NanoCpus": 250000000,
+        "PidsLimit": 128,
+        "ReadonlyRootfs": true,
+        "NetworkMode": "container:c3e55d1c6cc6b0f3dcfe7cabcbb920fc37a5b508e79ce8a52e1d5162205f7de8",
+        "Tmpfs": {
+          "/opt/couchdb/etc/local.d": "rw,size=2m,uid=5984,gid=5984,mode=0700",
+          "/tmp": "rw,size=16m,mode=1777"
+        }
+      }
+    },
+    "runtime": {
+      "name": "tr443-managed-runtime-23f85abf",
+      "image": "sha256:310e1081311478563faf80ee7ff5e2bc2f53c3d40bc057f3b786dc26fe65b757",
+      "limits": {
+        "Memory": 2147483648,
+        "MemorySwap": 2147483648,
+        "NanoCpus": 650000000,
+        "PidsLimit": 256,
+        "ReadonlyRootfs": true,
+        "NetworkMode": "container:c3e55d1c6cc6b0f3dcfe7cabcbb920fc37a5b508e79ce8a52e1d5162205f7de8",
+        "Tmpfs": {
+          "/tmp": "rw,size=64m,mode=1777"
+        }
+      }
+    }
+  },
+  "orders": 0,
+  "production_registration": false,
+  "built": false,
+  "pulled": false,
+  "host_runner_sha256": "e47b8255346ac01872745083ae49eb6303a4621edc8363a9609510a36e446ad6",
+  "couch_image_admission_sha256": "6f2a7ab64495fb601f866789f5366f578f039a270b361512b0e0929e5b583794",
+  "image_admission_sha256": "addfa899cf5d4efd9371bee25aa41076cffcfa9ebeed6cfd7d182fa1a4c5129d",
+  "service_accounts": {
+    "rabbitmq": [
+      999,
+      999
+    ],
+    "couchdb": [
+      5984,
+      5984
+    ]
+  },
+  "error_type": "RuntimeError",
+  "owned_containers_removed": true
+}

@@ -5,13 +5,11 @@ from __future__ import annotations
 import json
 
 from server.jobs.report_outputs import build_report_artifacts, output_declarations
-from tools.testers.settings.applications import backtest_setting_registry
-
-
-def _ic_result_projections():
-    from tools.testers.ic_test.registration.results import ic_result_projections
-
-    return ic_result_projections()
+from tools.analytics.factor_analysis.ic_result_projection import ic_result_projection_contracts
+from tools.testers.settings.applications import (
+    analysis_settings_registry,
+    nautilus_configuration_registry,
+)
 
 
 def _result_with_cached_ic_categories() -> dict:
@@ -34,10 +32,10 @@ def _result_with_cached_ic_categories() -> dict:
     }
 
 
-def test_ic_configuration_reuses_registered_common_tabs_and_run_contract() -> None:
-    """IC and backtest must share the same tab/control ownership boundary."""
-    ic = backtest_setting_registry.get("ic_test")
-    backtest = backtest_setting_registry.get("group_test")
+def test_ic_and_nautilus_group_settings_have_separate_tabs_and_shared_run_contract() -> None:
+    """IC keeps analysis pickers; backtests use the Nautilus settings surface."""
+    ic = analysis_settings_registry.get("ic_test")
+    backtest = nautilus_configuration_registry.get("group_test")
     ic_manifest = ic.manifest()
     backtest_manifest = backtest.manifest()
     ic_tabs = {
@@ -48,8 +46,11 @@ def test_ic_configuration_reuses_registered_common_tabs_and_run_contract() -> No
         for item in backtest_manifest["tab_lists"]["local-settings"]
     }
 
-    for key in ("factor", "product_path_selection", "category"):
-        assert ic_tabs[key]["content_adapter"] == backtest_tabs[key]["content_adapter"]
+    assert backtest_manifest["default_mounted_tabs"]["local-settings"] == [
+        "factor", "data_source", "time", "frequency", "execution",
+    ]
+    assert "venues" in backtest_manifest["defaults"]
+    assert "instrument_execution_policy" in backtest_manifest["defaults"]
     for key in ("data_source", "frequency"):
         assert ic_tabs[key]["content_adapter"] == backtest_tabs[key]["content_adapter"] == "settings"
         assert ic_tabs[key]["layout_template"] == backtest_tabs[key]["layout_template"] == "settings-grid"
@@ -81,12 +82,9 @@ def test_ic_configuration_reuses_registered_common_tabs_and_run_contract() -> No
     assert ic.audit_mounts(client="web") == []
 
 
-def test_ic_projection_manifest_is_backend_owned_and_ordered() -> None:
-    manifest = backtest_setting_registry.get("ic_test").manifest()
-    projections = manifest["result_projections"]
-    assert [item["key"] for item in projections] == [
-        item.key for item in _ic_result_projections()
-    ]
+def test_ic_job_projection_contract_is_backend_owned_and_ordered() -> None:
+    projections = ic_result_projection_contracts()
+    assert len({item["key"] for item in projections}) == len(projections)
     assert all(item["source_artifacts"] for item in projections)
     assert all(item["output_requests"] for item in projections)
     assert [item["order"] for item in projections] == sorted(
@@ -94,12 +92,12 @@ def test_ic_projection_manifest_is_backend_owned_and_ordered() -> None:
     )
     by_key = {item["key"]: item for item in projections}
     assert "holding_half_life" not in by_key
-    assert by_key["decay"]["source_artifacts"] == [
+    assert by_key["decay"]["source_artifacts"] == (
         "ic_statistics_data", "ic_holding_half_life_data",
-    ]
-    assert by_key["decay"]["output_requests"] == [
+    )
+    assert by_key["decay"]["output_requests"] == (
         "ic_statistics", "ic_holding_half_life",
-    ]
+    )
 
 
 def test_ic_output_declarations_carry_the_same_projection() -> None:
@@ -112,25 +110,35 @@ def test_ic_output_declarations_carry_the_same_projection() -> None:
     assert len(projection_lists) == 1
     keys = [item["key"] for item in projection_lists[0]]
     expected = {
-        item.key for item in _ic_result_projections()
-        if {"ic_series", "ic_statistics"}.intersection(item.output_requests)
+        item["key"] for item in ic_result_projection_contracts()
+        if {"ic_series", "ic_statistics"}.intersection(item["output_requests"])
     }
     assert keys == [
-        item.key for item in _ic_result_projections() if item.key in expected
+        item["key"] for item in ic_result_projection_contracts() if item["key"] in expected
     ]
     assert len(keys) == len(set(keys))
 
 
-def test_ic_statistics_builder_persists_cached_analysis_categories() -> None:
+def test_ic_builder_exports_only_selected_cached_analysis_categories() -> None:
+    result = _result_with_cached_ic_categories()
+    assert build_report_artifacts(result, requested=[]) == []
+    assert {item.name for item in build_report_artifacts(result, requested=["ic_statistics"])} == {
+        "ic_statistics_data", "ic_statistics_csv",
+    }
     artifacts = build_report_artifacts(
-        _result_with_cached_ic_categories(), requested=("ic_statistics",),
+        result, requested=("ic_statistics_summary", "ic_resample_stability", "ic_autocorrelation"),
+        job_id="ic-job",
     )
     payloads = {
         item.name: json.loads(item.raw)
         for item in artifacts if item.name.endswith("_data")
     }
-    assert "ic_statistics_data" in payloads
-    assert "ic_statistics_summary_data" in payloads
+    assert set(payloads) == {
+        "ic_statistics_summary_data", "ic_resample_stability_data", "ic_autocorrelation_data",
+    }
+    summary = payloads["ic_statistics_summary_data"]
+    assert summary["source_artifacts"] == []
+    assert "factortester://job/" in summary["rows"][0]["source"]
     assert payloads["ic_resample_stability_data"]["rows"] == [{
         "factor_alias": "ROC", "factor_ref": "factor:v1:roc",
         "ic_method": "rank", "lag": 5, "mean": 0.1, "n": 2,

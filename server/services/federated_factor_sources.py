@@ -14,7 +14,7 @@ from server.services.factor_source_objects import (
     source_transfer_manifest,
 )
 from tools.cli.factor_subject_refs import split_owner_qualified_factor_family
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import require_frozen_factor
 
 MAX_FILES = 200
 MAX_SOURCE_BYTES = 20 * 1024 * 1024

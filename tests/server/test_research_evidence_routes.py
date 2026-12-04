@@ -1,41 +1,42 @@
 from __future__ import annotations
 
-from flask import Flask
+from functools import partial
+
+import pytest
+import requests
 
 import settings as Settings
-from server.modules.single_factor_test import sft_bp
-from server.modules.single_factor_test import research_evidence_routes as _legacy_routes  # noqa: F401
-from tests.server.test_server_admission import ORG, SERVER, auth
+from tests.scripts.test_worktree_manager_client_app import (
+    authenticated_state,
+    running_manager,
+)
 
 
-def _client(monkeypatch, auth):
-    from server.identity import user_session
-    _provider, verified, _internal, _public = auth
-    verified = {**verified, "tr_identity_id": "alice-id"}
-    monkeypatch.setenv("TRADERESEARCH_PUBLIC_SERVER", "0")
-    monkeypatch.setenv("TRADERESEARCH_SERVER_ID", SERVER)
-    monkeypatch.setenv("FACTORTESTER_MANAGED_ORGANIZATIONS", ORG)
-    monkeypatch.setattr(user_session, "keycloak_session", lambda token:
-                        verified if token == "verified-test-token" else None)
-    app = Flask(__name__)
-    app.secret_key = "test-secret"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
-    client.environ_base["HTTP_AUTHORIZATION"] = "Bearer verified-test-token"
-    with client.session_transaction() as session:
-        session["username"] = "alice"
-    return client
+@pytest.fixture
+def evidence_request(monkeypatch, tmp_path):
+    monkeypatch.setattr(Settings, "CACHE_DB_PATH", str(tmp_path / "catalog.db"))
+    state = authenticated_state(tmp_path)
+    state._sessions[state._token_hash("other-token")] = (
+        "other@1", "user", float("inf"),
+    )
+    with running_manager(state) as base_url, requests.Session() as client:
+        def request(method, path, *, token="user-token", **kwargs):
+            client.cookies.clear()
+            headers = {"Authorization": f"Bearer {token}"} if token else {}
+            return client.request(
+                method, base_url + path, headers=headers, timeout=5, **kwargs,
+            )
+        yield request
 
 
-def test_fragment_bound_evidence_http_workflow(monkeypatch, tmp_path, auth) -> None:
-    path = tmp_path / "catalog.db"
-    monkeypatch.setattr(Settings, "CACHE_DB_PATH", str(path))
-    client = _client(monkeypatch, auth)
+def test_fragment_bound_evidence_http_workflow(evidence_request) -> None:
+    post = partial(evidence_request, "POST")
+    get = partial(evidence_request, "GET")
 
-    retired = client.post("/api/research-evidence", json={})
+    retired = post("/api/research-evidence", json={})
     assert retired.status_code == 410
 
-    source_response = client.post(
+    source_response = post(
         "/api/research-evidence/sources",
         json={
             "source_kind": "terminal",
@@ -45,9 +46,9 @@ def test_fragment_bound_evidence_http_workflow(monkeypatch, tmp_path, auth) -> N
         },
     )
     assert source_response.status_code == 201
-    source = source_response.get_json()["source"]
+    source = source_response.json()["source"]
 
-    fragment_response = client.post(
+    fragment_response = post(
         f"/api/research-evidence/sources/{source['source_ref']}/fragments",
         json={
             "selector": {
@@ -61,9 +62,9 @@ def test_fragment_bound_evidence_http_workflow(monkeypatch, tmp_path, auth) -> N
         },
     )
     assert fragment_response.status_code == 201
-    fragment = fragment_response.get_json()["fragment"]
+    fragment = fragment_response.json()["fragment"]
 
-    evidence_response = client.post(
+    evidence_response = post(
         "/api/research-evidence/compositions",
         json={
             "evidence_kind": "data_availability",
@@ -85,24 +86,24 @@ def test_fragment_bound_evidence_http_workflow(monkeypatch, tmp_path, auth) -> N
         },
     )
     assert evidence_response.status_code == 201
-    evidence_ref = evidence_response.get_json()["evidence"]["evidence_ref"]
+    evidence_ref = evidence_response.json()["evidence"]["evidence_ref"]
 
-    detail = client.get(f"/api/research-evidence/{evidence_ref}")
+    detail = get(f"/api/research-evidence/{evidence_ref}")
     assert detail.status_code == 200
-    assert detail.get_json()["evidence"]["fragments"][0][
+    assert detail.json()["evidence"]["fragments"][0][
         "fragment_ref"
     ] == fragment["fragment_ref"]
 
-    search = client.get(
+    search = get(
         "/api/research-evidence/search",
-        query_string={"source_kind": "terminal", "text": "运行环境"},
+        params={"source_kind": "terminal", "text": "运行环境"},
     )
     assert search.status_code == 200
-    assert search.get_json()["result"]["items"][0][
+    assert search.json()["result"]["items"][0][
         "evidence_ref"
     ] == evidence_ref
 
-    proposal = client.post(
+    proposal = post(
         "/api/research-evidence/tags/proposals",
         json={
             "title_zh": "运行环境",
@@ -111,35 +112,48 @@ def test_fragment_bound_evidence_http_workflow(monkeypatch, tmp_path, auth) -> N
         },
     )
     assert proposal.status_code == 201
-    token = proposal.get_json()["proposal"]["proposal_token"]
-    created = client.post(
+    token = proposal.json()["proposal"]["proposal_token"]
+    created = post(
         "/api/research-evidence/tags",
         json={"proposal_token": token},
     )
     assert created.status_code == 201
 
-    excluded = client.post(
-        f"/api/research-evidence/{evidence_ref}/status",
-        json={
-            "action": "exclude",
-            "reason_zh": "该版本输出不再适用于当前运行环境",
-            "operation_id": "exclude-old-environment",
-        },
-    )
+    status_url = f"/api/research-evidence/{evidence_ref}/status"
+    exclude = {
+        "action": "exclude",
+        "reason_zh": "该版本输出不再适用于当前运行环境",
+        "operation_id": "exclude-old-environment",
+    }
+    assert post(status_url, token="", json=exclude).status_code == 401
+    assert post(status_url, token="other-token", json=exclude).status_code == 404
+    excluded = post(status_url, json=exclude)
     assert excluded.status_code == 200
-    assert excluded.get_json()["lifecycle"]["status"] == "excluded"
-    assert client.get("/api/research-evidence/search").get_json()[
+    lifecycle = excluded.json()["lifecycle"]
+    assert lifecycle["status"] == "excluded"
+    assert post(status_url, json=exclude).json()["lifecycle"] == lifecycle
+    assert get("/api/research-evidence/search").json()[
         "result"
     ]["items"] == []
-    audit = client.get(
+    audit = get(
         "/api/research-evidence/search",
-        query_string={"include_excluded": "1"},
+        params={"include_excluded": "1"},
     )
-    assert audit.get_json()["result"]["items"][0][
+    assert audit.json()["result"]["items"][0][
         "lifecycle_status"
     ] == "excluded"
-    linked_detail = client.get(f"/api/research-evidence/{evidence_ref}")
+    linked_detail = get(f"/api/research-evidence/{evidence_ref}")
     assert linked_detail.status_code == 200
-    assert linked_detail.get_json()["evidence"]["lifecycle"][
+    assert linked_detail.json()["evidence"]["lifecycle"][
         "status"
     ] == "excluded"
+    restored = post(status_url, json={
+        "action": "restore",
+        "reason_zh": "恢复对现有解释器版本的可见性",
+        "operation_id": "restore-verified-environment",
+    })
+    assert restored.status_code == 200
+    assert restored.json()["lifecycle"]["status"] == "active"
+    assert get("/api/research-evidence/search").json()["result"]["items"][0][
+        "evidence_ref"
+    ] == evidence_ref

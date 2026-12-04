@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from server.services.product_tree import convert_to_fancytree
+from server.services.product_tree import serialize_product_tree
 
 _CATEGORY_MARKER = "ProductCategory"
 
@@ -53,7 +53,7 @@ def render_product_tree(
     """
     selected = normalize_category_selection(category_ids)
     tree = _base_product_tree(source_ids)
-    nodes = convert_to_fancytree(tree, checkbox_default=checkbox_default)
+    nodes = serialize_product_tree(tree, checkbox_default=checkbox_default)
     if selected:
         definitions = {}
         memberships = _category_memberships(selected, principal, definitions=definitions)
@@ -139,7 +139,7 @@ def category_products_for_path(
 
 
 def _base_product_tree(source_ids: Iterable[str] | None) -> Mapping[Any, Any]:
-    from server.modules.shared.price_services import cached_product_tree
+    from server.services.product_catalog import cached_product_tree
     from server.services.product_catalog_projection import filter_product_tree
 
     tree = cached_product_tree().tree
@@ -152,7 +152,7 @@ def _category_memberships(
 ) -> dict[str, tuple[str, dict[str, tuple[Any, ...]]]]:
     from server.modules.products.product_category_paths import _category_members
     from server.modules.products.product_category_store import get_product_category
-    from server.modules.shared.price_services import available_product_categories
+    from server.services.product_catalog import available_product_categories
 
     result: dict[str, tuple[str, dict[str, tuple[Any, ...]]]] = {}
     available = {

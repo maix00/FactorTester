@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from server.modules.shared.price_services import cached_products
 from tools.data.availability.model import canonical_hash
 from tools.data.product_liquidity import summarize_day1_volume_batch
 from tools.data.providers.DataProviderProductTS import DataProviderProductTS
@@ -82,6 +81,8 @@ def product_liquidity_for_scope(
 
 
 def _resolve_products(names: list[str]) -> list[Any]:
+    from server.services.product_catalog import cached_products
+
     registered = {
         str(getattr(product, "name", getattr(product, "alias", product))): product
         for product in cached_products()

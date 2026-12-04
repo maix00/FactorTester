@@ -1,0 +1,33 @@
+{
+  "scope": "CouchDB image admission independently verified; whole managed Job chain prepared, pending LeoMax execution",
+  "raw_receipt": ".artifacts/acceptance/443-leomax-couchdb-image-pass-20261202/result.json",
+  "raw_sha256": "6f2a7ab64495fb601f866789f5366f578f039a270b361512b0e0929e5b583794",
+  "actual_status": "image-verified",
+  "service_started": false,
+  "historical_peak_bytes": 3877536386,
+  "original_cumulative_cap_bytes": 4294967296,
+  "reserve_bytes": 268435456,
+  "remaining_after_reserve_bytes": 148995454,
+  "planned_total_memory_mib": 5664,
+  "authorized_total_memory_mib": 5808,
+  "planned_cpu": 2,
+  "planned_prospective_disk_bytes": 67108864,
+  "owned_state_cap_bytes": 33554432,
+  "local_facts": [
+    "actual source snapshot Manager constructor and API factory passed without network or a LocalCNFutures installation",
+    "synthetic typed research-column input computed through existing Alpha Rust with 5 finite values and zero orders",
+    "central generic output publication and actual Manager forwarding covered by focused unit/route tests"
+  ],
+  "pending": [
+    "real isolated whole Manager HTTP Run submission with internal Keycloak admission",
+    "normal AMQP planner/worker Rust computation with central immutable CouchDB publication",
+    "independent authenticated Manager read after worker stop, local output move and CouchDB restart"
+  ],
+  "not_claimed": [
+    "PostgreSQL control-plane acceptance",
+    "human browser authentication or consent",
+    "production deployment",
+    "production node registration",
+    "complete T/TL trading replay"
+  ]
+}

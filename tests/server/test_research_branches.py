@@ -232,7 +232,7 @@ def test_couchdb_branch_reference_uses_verified_store_and_reserved_profile(tmp_p
     result = responses[-1][0]['branch']
     assert result['generation'] == 2 and result['storage_server_id'] == 'actual-manager'
     assert seen[-1] == dict(session={'username': 'bob'}, research_id=rid, report_id='report',
-        publication_ref=ref, branch_ref='review', metadata_only=True, requires_publish=True)
+        publication_ref=ref, branch_ref='review', metadata_only=True, requires_publish=True, profile_ref='self')
     choices = catalog._registered_branch_choices('report')
     assert choices[0]['source_kind'] == 'couchdb'
     assert choices[0]['publication_id'] == ref

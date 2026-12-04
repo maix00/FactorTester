@@ -8,7 +8,7 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-from tools.factors.tester_calc.single_factor_test.ic_half_life import (
+from tools.analytics.factor_analysis.ic_half_life import (
     fit_forward_ic_half_life,
 )
 

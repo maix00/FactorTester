@@ -82,7 +82,7 @@ def _normalise_list(value: object) -> list[str]:
 
 def _load_catalog() -> tuple[tuple[Any, ...], tuple[Any, ...]]:
     from sources.registry import load_all_sources
-    from server.modules.shared.price_services import cached_products
+    from server.services.product_catalog import cached_products
     from tools.data.source_catalog import data_source_declarations
 
     load_all_sources()

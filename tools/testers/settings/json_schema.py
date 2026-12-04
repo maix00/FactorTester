@@ -55,16 +55,22 @@ def _field_schema(setting: Any, *, english: bool) -> dict[str, Any]:
 
 
 def configuration_editor_contract(*, locale: str = "zh") -> dict[str, Any]:
-    from .applications import backtest_setting_registry
+    from .applications import analysis_settings_registry, nautilus_configuration_registry
 
     english = locale.startswith("en")
-    applications = {"backtest": "group_test", "ic": "ic_test",
-                    "factor_evaluation": "factor_evaluation",
-                    "factor_type_analysis": "factor_type_analysis"}
     analyses: dict[str, Any] = {}
+    analysis_options: dict[str, Any] = {}
     catalog = []
-    for kind, application in applications.items():
-        app = backtest_setting_registry.get(application)
+    for app in (*nautilus_configuration_registry.applications(), *analysis_settings_registry.applications()):
+        authoring = app.manifest_extensions.get("authoring")
+        if not authoring:
+            continue
+        kind = authoring["kind"]
+        if kind in analyses:
+            raise ValueError(f"duplicate authoring analysis: {kind}")
+        analysis_options[kind] = {key: deepcopy(authoring[key]) for key in ("input_editor", "requires_products", "root_inputs") if key in authoring}
+        labels = authoring.get("labels") or {}
+        title = labels.get("en" if english else "zh", kind)
         properties = {}
         for key, setting in app.settings.items():
             if setting.execution_policy != "include" or setting.adapter_managed:
@@ -77,7 +83,7 @@ def configuration_editor_contract(*, locale: str = "zh") -> dict[str, Any]:
                             "title": properties[key]["title"],
                             "description": properties[key].get("description", ""),
                             "value": deepcopy(setting.default)})
-        analyses[kind] = {"type": "object", "title": kind,
+        analyses[kind] = {"type": "object", "title": title,
                           "properties": {"execution": {"type": "object", "properties": {
                               "settings": {"type": "object", "properties": properties,
                                            "additionalProperties": True}}, "additionalProperties": True}},
@@ -117,6 +123,16 @@ def configuration_editor_contract(*, locale: str = "zh") -> dict[str, Any]:
         # Preserve extension fields; freezing remains the server's authority.
         "additionalProperties": True,
     }
+    input_schemas = {"ic": ic_inputs}
+    for app in (*nautilus_configuration_registry.applications(), *analysis_settings_registry.applications()):
+        authoring = app.manifest_extensions.get("authoring") or {}
+        if "input_schema" in authoring:
+            definition = deepcopy(authoring["input_schema"])
+            for field in definition.get("properties", {}).values():
+                if english and field.get("x-title-en"):
+                    field["title"] = field["x-title-en"]
+                field.pop("x-title-en", None)
+            input_schemas[authoring["kind"]] = definition
     return {"schema_version": 1, "configuration_schema_version": RESEARCH_CONFIGURATION_SCHEMA_VERSION,
             "schema": schema, "catalog": catalog,
-            "input_schemas": {"ic": ic_inputs}, "input_defaults": {"ic": ic_defaults}}
+            "analysis_options": analysis_options, "input_schemas": input_schemas, "input_defaults": {"ic": ic_defaults}}

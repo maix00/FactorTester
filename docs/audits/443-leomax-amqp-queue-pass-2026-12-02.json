@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "raw_receipt_sha256": "2093e073b56a9265b99f5ef8539ea2e7827febbd6e4421476b6bb9d4b197a2b1",
+  "status": "passed",
+  "probe": {
+    "status": "passed",
+    "actual_amqp": true,
+    "synthetic_source": true,
+    "native_sha256": "cb59c51a0d8a0da600b1b9148fee7351a26e3c98ec10948c596bbb5a2146cdd7",
+    "memory_peak_bytes": 710815744,
+    "memory_max_bytes": 1073741824,
+    "memory_swap_max_bytes": 0,
+    "broker_rejects_wrong_password": true,
+    "broker_authenticated_readiness": {
+      "authenticated": true,
+      "channel_opened": true,
+      "attempts": 1,
+      "elapsed_seconds": 0.05187771800000007,
+      "last_transient_error": null
+    },
+    "broker_identity": "isolated-disposable-local-guest",
+    "keycloak_authenticated": false,
+    "production_registered": false,
+    "couchdb_tested": false,
+    "orders": 0,
+    "controller_pid": 1,
+    "worker_pid": 13,
+    "job_id": "isolated-queue-factor",
+    "finite_values": 5,
+    "outbox_sent": 1,
+    "duplicate_terminal_unchanged": true,
+    "publisher_confirmation_completed": true,
+    "planning_confirm_seconds": 0.07403370499999795,
+    "execution_outbox_confirm_seconds": 0.13060356100000092,
+    "artifacts": [
+      {
+        "name": "factor_series_data.json",
+        "sha256": "c4f041c8246c1243144c135a199466b4cbe1fb89e0a4af0054f32b316abd894b"
+      },
+      {
+        "name": "factor_series_receipt.json",
+        "sha256": "a8e27881a43365e747ce9b66831b638215e3ee057b85c604a792258c37ed0793"
+      }
+    ],
+    "fresh_process_readback": {
+      "reader_pid": 23,
+      "job_id": "isolated-queue-factor",
+      "finite_values": 5,
+      "artifacts": {
+        "factor_series_data.json": "c4f041c8246c1243144c135a199466b4cbe1fb89e0a4af0054f32b316abd894b",
+        "factor_series_receipt.json": "a8e27881a43365e747ce9b66831b638215e3ee057b85c604a792258c37ed0793"
+      }
+    }
+  },
+  "listener_readiness": {
+    "application_running": true,
+    "port": 5672,
+    "listeners": "Interface: [::], port: 15672, protocol: http, purpose: HTTP API\nInterface: [::], port: 15692, protocol: http/prometheus, purpose: Prometheus exporter API over HTTP\nInterface: [::], port: 25672, protocol: clustering, purpose: inter-node and CLI tool communication\nInterface: [::], port: 5672, protocol: amqp, purpose: AMQP 0-9-1 and AMQP 1.0",
+    "authenticated_amqp": false
+  },
+  "cumulative_peak_extra_bytes": 3407504649,
+  "original_baseline_free_bytes": 1020757929984,
+  "original_local_input_bytes": 540163880,
+  "oom_killed": false,
+  "evidence_boundary": "actual isolated Linux synthetic AMQP, Alpha Rust, prefork dispatch and filesystem/SQLite fresh-process readback; no Keycloak, CouchDB, fund source Job, trading or production registration; raw artifact bytes not independently copied to Mac, receipt hash equality checked",
+  "next_stage": "isolated Keycloak using existing admitted image and original budget; no CouchDB image acquisition without measured admission"
+}

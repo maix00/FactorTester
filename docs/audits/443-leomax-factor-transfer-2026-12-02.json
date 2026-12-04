@@ -1,0 +1,17 @@
+{
+  "archive": ".artifacts/acceptance/443-leomax-factor-probe-2026-12-02.tar",
+  "bytes": 143360,
+  "sha256": "21d8b121cc1101f810bc98377af616886ef33de93e90d233b03226b71c3e0902",
+  "source_revision": "3b05c1d13d10c40e733535989a3be4b43eb60d26",
+  "metadata_supplement_bytes": 15045,
+  "metadata_rows": {
+    "lifecycle": 2,
+    "historical_rules": 20
+  },
+  "market_data_copied": false,
+  "images_or_wheels_included": false,
+  "Mac_native_parity": "passed; 60 Bars / 30 slices per mode, zero orders, initial two NaN",
+  "Linux_factor_execution": "pending operator execution",
+  "full_trading_qualified": false,
+  "native_rebuilt": false
+}

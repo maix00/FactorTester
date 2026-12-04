@@ -20,6 +20,8 @@ def test_execution_consumers_mount_node_local_settings() -> None:
     root = Path(__file__).resolve().parents[2]
     compose = yaml.safe_load((root / "deploy/docker/execution-node/compose.yaml").read_text())
     expected = "${TR_NODE_RUNTIME_SETTINGS:?set node-local runtime settings file}:/opt/factortester/.settings:ro"
-    for name in ("worker", "market"):
-        assert expected in compose["services"][name]["volumes"]
+    assert "market" not in compose["services"]
+    optional_market = yaml.safe_load((root / "deploy/docker/execution-node/compose.market.yaml").read_text())
+    for service in (compose["services"]["worker"], optional_market["services"]["market"]):
+        assert expected in service["volumes"]
     assert expected not in compose["services"]["data-io"]["volumes"]

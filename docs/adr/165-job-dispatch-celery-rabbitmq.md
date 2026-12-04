@@ -95,10 +95,15 @@ without a false failure.
 
 ## Worker boundary
 
-Celery worker configuration starts with `prefetch_multiplier=1`, one process,
-`task_acks_late=True` only after the duplicate-delivery path is tested, and a
-container memory/CPU hard limit. Worker process recycling is not a substitute
-for the container limit.
+Celery worker configuration starts with `prefetch_multiplier=1`, one execution
+child, `task_acks_late=True` only after the duplicate-delivery path is tested,
+and a container memory/CPU hard limit. The Linux execution-node uses the
+prefork pool so `worker_max_tasks_per_child` and `worker_max_memory_per_child`
+recycle that child after a task; execution-node defaults its per-child RSS
+threshold to 1 GiB. These settings do not cap the peak of an
+active task; the cgroup limit remains the hard boundary. The worker target
+heartbeat starts on Celery `worker_ready`, after its pool has started, so it
+does not leave a background thread across a fork.
 
 RabbitMQ deployment is private-network only, persistent queue/messages with
 publisher confirms. A single-node broker is not described as quorum
@@ -187,6 +192,14 @@ before invoking the approved process runner.  The dispatch preflight therefore
 resolves the real executor instead of failing closed.  The fake executor probe
 remains a transport/routing test and is not a Nautilus backtest.
 
+## 研究任务派发
+
+默认 worker 入口是 `server.jobs.dispatch.executor_app:executor`。主任务的
+IC、因子求值及因子类型分析使用各自登记的 runner。Job 进入队列时在同一事务写入
+dispatch outbox，由冻结的部署标识和业务端口定向。Nautilus 回测仍经
+`NautilusJobExecutor` 处理。配置了自定义 executor 的部署继续使用其明确配置。
+研究 worker 根据冻结 RunSpec 生成所选文件，完整运行结果仅在选择完整保留时写入。
+
 ## 2026-10-25 persistent public test stack
 
 Deployed a non-production dispatch test stack on the public server:
@@ -228,13 +241,10 @@ result.engine_version = 2.0.0rc8
 Job status = succeeded
 ```
 
-`NautilusJobExecutor` accepts an execution plan with
-`kind=nautilus_catalog_replay`; catalog paths are confined to
-`FACTORTESTER_NAUTILUS_CATALOG_ROOT`, receipts and hashes are verified by the
-existing replay runner, and the Job result stores the replay receipt plus the
-artifact directory. This is a real engine replay, not a factor-strategy
-backtest and not a claim of factor performance. The public app image does not
-ship the Nautilus runtime, so public acceptance of this path remains pending.
+`nautilus_catalog_replay` was the diagnostic Job plan used for this initial
+probe. The current `nautilus_strategy_family` Job stages catalogs from the
+frozen RunSpec product scopes and validates the receipts before opening the
+native replay.
 
 ## 2026-10-25 Celery planning cutover
 
@@ -308,3 +318,43 @@ CouchDB GET -> 200
 
 This validates retry for new Nautilus Jobs without re-planning the strategy
 catalog.  Legacy backtests without a frozen plan still return 409.
+
+## Publisher-confirm wiring correction (2026-12-02, #443)
+
+Static/local inspection found the Celery publisher previously left pyamqp's
+`confirm_publish=False` default in effect and never used its confirmation timeout,
+although the outbox contract above requires an ACK before `sent`. Both planning
+and execution publishers now enable `broker_transport_options.confirm_publish`,
+pass finite positive confirmation/connection/socket read/write timeouts, publish persistent JSON
+messages through durable target queues, and mark mandatory routing. The one-shot
+Celery application is closed after each publish. Timeout or negative ACK reaches
+the existing bounded outbox retry path; it cannot be silently marked `sent`.
+
+Local tests cover actual Celery connection-option propagation without connecting,
+AMQP MessageNacked/confirmation-timeout failure and outbox state, and the shared
+planning/execution settings. The revised isolated LeoMax probe overlays this exact
+publisher, records successful blocking confirmation timings, and checks local Job
+and artifact hashes from a fresh process after the worker has stopped. Actual
+RabbitMQ and post-worker read-back still require a successful raw Linux receipt;
+these tests are not Keycloak or central CouchDB acceptance, and no production
+publisher was changed by this source patch.
+
+
+## Generic retained output publication (2026-12-02, #443)
+
+When central CouchDB authority is configured, the local worker publishes only
+explicitly retained, active output artifacts before marking a successful Job
+terminal. Input/source artifacts are excluded. Publication binds the frozen
+verified owner subject and issuer, Job attempt, run/spec hashes and each ledger
+content hash. A foreign owner realm requires an explicit realm binding; a local
+username alone is insufficient. Missing configuration, changed bytes or failed
+central publication fails the attempt rather than claiming durable success.
+Existing executors that already return a report reference keep their publication
+path. With central authority disabled, local execution remains unchanged.
+
+The generic report uses its analysis kind without a futures engine label. The
+existing immutable report store checks the complete frozen manifest before its
+first write, and normal Keycloak resource ownership controls subsequent reads.
+Focused unit tests verify this wiring and publication failure behavior. Actual
+Manager-to-worker-to-CouchDB identity and persistence remains a separate Linux
+acceptance stage; these tests do not certify that chain or deploy the change.

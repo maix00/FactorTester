@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from server.modules.shared import price_services
+from server.services import product_catalog
 from sources.LocalCNFutures import FeeData
 from sources.LocalCNFutures.CNFutures import CNFutures, CNFuturesContract
 
@@ -33,7 +33,7 @@ def test_product_public_fields_reflect_backend_attrs_and_futures_specs(monkeypat
     future = CNFutures('IF.CFE')
     future.desc = '沪深300'
 
-    fields = price_services.product_public_fields(future)
+    fields = product_catalog.product_public_fields(future)
 
     def v(key):
         return fields[key]['value']
@@ -59,7 +59,7 @@ def test_contract_public_fields_fall_back_to_variety_specs(monkeypatch):
     monkeypatch.setattr(FeeData, 'get_contract_fee_row', lambda *args, **kwargs: None)
     contract = CNFuturesContract('CFE|F|IF|2606')
 
-    fields = price_services.product_public_fields(contract)
+    fields = product_catalog.product_public_fields(contract)
 
     def v(key):
         return fields[key]['value']
@@ -82,7 +82,7 @@ def test_bundle_unified_margin_fields_are_shared_by_platform_and_execution(monke
     monkeypatch.setattr(FeeData, 'load_latest', frame)
     product = CNFutures('IF.CFE')
     native = instrument_fields(product)
-    shown = price_services.product_public_fields(product)
+    shown = product_catalog.product_public_fields(product)
     for key in ('price_increment', 'multiplier', 'margin_init', 'margin_maint',
                 'min_quantity', 'max_quantity'):
         assert shown[key]['value'] == str(native[key])
@@ -97,7 +97,7 @@ def test_platform_displays_another_bundle_fields_without_cn_interpretation():
         def get_instrument_fields(self):
             return {'margin_init': '0.10', 'margin_maint': '0.075',
                     'price_increment': '0.0001', 'multiplier': '5'}
-    fields = price_services.product_public_fields(OtherBundleProduct())
+    fields = product_catalog.product_public_fields(OtherBundleProduct())
     assert fields['margin_init']['value'] == '0.10'
     assert fields['margin_maint']['value'] == '0.075'
     assert fields['price_increment']['value'] == '0.0001'

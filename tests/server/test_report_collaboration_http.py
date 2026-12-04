@@ -1,74 +1,33 @@
-"""Real HTTP control/data-plane acceptance with isolated runtime and Profile stores."""
-from contextlib import contextmanager
-import threading
-
-from server.manager import runtime as manager
-from server.manager.data_plane.context import DataPlaneRuntime
-from server.manager.data_plane.server import ClientDataPlaneHTTPServer
-from server.manager.objects.adapters.public_research import PublicResearchOriginAdapter
-from server.manager.objects.adapters.public_research_destination import PublicResearchDestinationAdapter
-from tools.cli.client import FactorTesterClient
-from tools.cli.http import HttpSession
-from tools.cli.release.local_profile import LocalProfileStore, new_local_profile
+"""Normal registered collaboration over private Manager/CouchDB publication HTTP."""
+import pytest
+from tests.report_collaboration_fixture import collaboration_environment
 from tools.cli.release.research_reporting.collaboration import publish_local_branch, fork_remote_branch
 from tools.cli.release.research_reporting.report_space import initialize_report_space
 from tools.cli.release.research_reporting.authoring.tree_model import add_component, load_snapshot
-from tools.cli.release.research_reporting.public_research.object_store import PublicResearchObjectStore
 
 
-@contextmanager
-def running(server):
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f'http://127.0.0.1:{server.server_address[1]}'
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=2)
-
-
-def test_client_profile_fork_upload_over_real_control_and_object_http(tmp_path):
-    state = manager.ManagerState(tmp_path / 'repo', 'python', server_id='collaboration-http',
-                                 state_root=tmp_path / 'manager-state', data_root=tmp_path / 'data')
-    catalog = state.research_catalog
-    rid = catalog.create_research(owner_ref='alice', title='Shared')['research_id']
-    ws = catalog.create_workspace(rid, actor='alice', principal_ref='alice', profile_ref='self', title='Owner')
-    report = catalog.register_report(rid, actor='alice', report_id='http-report', title='Shared',
-                                     profile_ref='self', workspace_id=ws['workspace_id'])
-    catalog.add_membership(rid, actor='alice', principal_ref='bob', profile_ref='self', role='editor')
-    objects = PublicResearchObjectStore(state.public_research)
-    runtime = DataPlaneRuntime(server_id=state.server_id, transfer_database=state.transfer_database_path,
-                               staging_root=state.transfer_submission_root,
-                               origin_resolver=PublicResearchOriginAdapter(objects),
-                               destination_committer=PublicResearchDestinationAdapter(objects))
-    data = ClientDataPlaneHTTPServer(('127.0.0.1', 0), runtime=runtime)
-    handler = type('CollaborationHandler', (manager.Handler,), {'state': state})
-    control = manager.ThreadingHTTPServer(('127.0.0.1', 0), handler)
-    origin = f'http://127.0.0.1:{control.server_address[1]}'
-    state.configure_data_plane(client_host='127.0.0.1', client_port=data.server_address[1],
-                               client_control_endpoint=origin,
-                               client_data_endpoint=f'http://127.0.0.1:{data.server_address[1]}')
-    stores, clients = {}, {}
-    for user in ('alice', 'bob'):
-        token = 'isolated-' + user
-        state._sessions[state._token_hash(token)] = (user, 'user', float('inf'))
-        clients[user] = FactorTesterClient(HttpSession(origin, bearer_token=token, persist_cookies=False))
-        store = LocalProfileStore(tmp_path / user)
-        profile = new_local_profile(profile_id='self', display_name=user, server_url=origin,
-                                    workspace_root=tmp_path / user / 'workspace')
-        profile['session_binding'] = {'principal_ref': user, 'session_ref': 'session-binding:test'}
-        store.save(profile)
-        stores[user] = store
-    initialized = initialize_report_space(stores['alice'], 'self', report)
-    package_id = initialized['report_workspace_id']
-    package = tmp_path / 'alice/workspace/research' / package_id
-    add_component(package_root=package, branch_id='main', component_id='chapter', kind='chapter',
-                  title='Real HTTP', parent_id=None, body='', content=None, display_kind='')
-    with running(data), running(control):
+def test_client_profile_fork_upload_over_real_control_and_object_http(tmp_path, monkeypatch):
+    with collaboration_environment(tmp_path, monkeypatch, report_id='http-report') as env:
+        clients, stores, report = env.clients, env.stores, env.report
+        catalog, authority, couch, rid = env.catalog, env.authority, env.couch, env.research_id
+        initialized = initialize_report_space(stores['alice'], 'self', report)
+        package_id = initialized['report_workspace_id']
+        package = tmp_path / 'alice/workspace/research' / package_id
+        add_component(package_root=package, branch_id='main', component_id='chapter', kind='chapter',
+                      title='Real HTTP', parent_id=None, body='', content=None, display_kind='')
         published = publish_local_branch(clients['alice'], stores['alice'], profile_id='self',
                                          report_workspace_id=package_id, branch_id='main')
         assert published['status'] == 'synced', published
+        original_read = clients['bob'].read_publication_branch
+        def advance_source_then_read(*args, **kwargs):
+            add_component(package_root=package, branch_id='main', component_id='later', kind='entry',
+                title='', parent_id='chapter', body='Owner advances after the fork is reserved', content=None, display_kind='')
+            advanced = publish_local_branch(clients['alice'], stores['alice'], profile_id='self',
+                report_workspace_id=package_id, branch_id='main')
+            assert advanced['status'] == 'synced' and advanced['generation'] > published['generation']
+            monkeypatch.setattr(clients['bob'], 'read_publication_branch', original_read)
+            return original_read(*args, **kwargs)
+        monkeypatch.setattr(clients['bob'], 'read_publication_branch', advance_source_then_read)
         copied = fork_remote_branch(clients['bob'], stores['bob'], profile_id='self', report_id='http-report',
                                      source_branch_id='main', branch_id='bob-review')
         assert copied['status'] == 'synced', copied
@@ -76,4 +35,47 @@ def test_client_profile_fork_upload_over_real_control_and_object_http(tmp_path):
         assert {b['branch_id'] for b in branches} == {'main', 'bob-review'}
         assert {b['principal_ref'] for b in branches} == {'alice', 'bob'}
         target = tmp_path / 'bob/workspace/research' / copied['report_workspace_id']
-        assert load_snapshot(package_root=target, branch_id='bob-review')['components'][0]['title'] == 'Real HTTP'
+        snapshot = load_snapshot(package_root=target, branch_id='bob-review')
+        assert snapshot['components'][0]['title'] == 'Real HTTP'
+        assert len(snapshot['components']) == 1  # The reserved source, not the newer HEAD.
+        from tools.cli.http import HttpClientError
+        from tools.cli.release.research_reporting.couchdb_branch_publication import publication_path
+        from tools.cli.release.research_reporting.public_research.projection import build_upload_projection
+        before_admin = couch.head_writes
+        with pytest.raises(HttpClientError) as administration:
+            clients['bob'].session.post(publication_path(rid, 'http-report'), {
+                'branch_ref': 'bob-review', 'projection': build_upload_projection(snapshot),
+                'expected_revision': copied['revision']})
+        assert administration.value.status == 403 and couch.head_writes == before_admin
+        add_component(package_root=target, branch_id='bob-review', component_id='review', kind='entry',
+            title='', parent_id='chapter', body='Independent review', content=None, display_kind='')
+        request = clients['bob'].session.request
+        lost = False
+        def lose_publish_response(method, path, **kwargs):
+            nonlocal lost
+            result = request(method, path, **kwargs)
+            if method == 'POST' and path.endswith('/couchdb-publication') and not lost:
+                lost = True
+                raise OSError('synthetic lost successful response')
+            return result
+        monkeypatch.setattr(clients['bob'].session, 'request', lose_publish_response)
+        pending = publish_local_branch(clients['bob'], stores['bob'], profile_id='self',
+            report_workspace_id=copied['report_workspace_id'], branch_id='bob-review')
+        assert pending['status'] == 'pending_sync'
+        frozen_generation = load_snapshot(package_root=target, branch_id='bob-review')['head']['generation']
+        add_component(package_root=target, branch_id='bob-review', component_id='later-review', kind='entry',
+            title='', parent_id='chapter', body='A newer local draft', content=None, display_kind='')
+        resumed = publish_local_branch(clients['bob'], stores['bob'], profile_id='self',
+            report_workspace_id=copied['report_workspace_id'], branch_id='bob-review')
+        assert resumed['status'] == 'synced' and resumed['generation'] == frozen_generation
+        latest = publish_local_branch(clients['bob'], stores['bob'], profile_id='self',
+            report_workspace_id=copied['report_workspace_id'], branch_id='bob-review')
+        assert latest['status'] == 'synced' and latest['generation'] > frozen_generation
+        before = couch.head_writes
+        with authority.as_user('alice'):
+            catalog.remove_membership(rid, actor='alice', principal_ref='bob', profile_ref='self')
+        from tools.cli.release.research_reporting.public_research.client import ManagerRequestError
+        with pytest.raises(ManagerRequestError) as revoked:
+            publish_local_branch(clients['bob'], stores['bob'], profile_id='self',
+                report_workspace_id=copied['report_workspace_id'], branch_id='bob-review')
+        assert revoked.value.status_code == 403 and couch.head_writes == before

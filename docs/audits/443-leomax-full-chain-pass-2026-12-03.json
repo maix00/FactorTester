@@ -1,0 +1,60 @@
+{
+  "status": "passed-real-isolated-synthetic-managed-chain",
+  "observed_date": "2026-12-03",
+  "raw_receipt": ".artifacts/acceptance/443-leomax-full-chain-pass-36413b5e1a.json",
+  "raw_sha256": "d432d8a9554728d965bc27686c58e059397052efc37c27519f7375dfcaf60ae0",
+  "source_base": "5fb6b09022ae72a881cf675488e070c8ac8266dc",
+  "service_patch_manifest_sha256": "05799b741c9a36c813880d38f7e9c6b1a14992af6f7cd126fd1866069fb79796",
+  "source_patches": {
+    "server/manager/http/service_selection.py": "81e9c21604b4dd3889f8e161a47a1b2f115035a32e3388d5b8830abd622887f7",
+    "server/manager/http/job_proxy_routes.py": "f21111d3468f9124e884ec0a1b79a4bc8c952074ace8a5f31d8cb7d5d0e122e1",
+    "server/modules/research/research_jobs.py": "c0e241cd93fe3b3e07c09f1d604081157cf3320e6578ee480bc8ad581473442e"
+  },
+  "runtime_image": "sha256:310e1081311478563faf80ee7ff5e2bc2f53c3d40bc057f3b786dc26fe65b757",
+  "native_sha256": "cb59c51a0d8a0da600b1b9148fee7351a26e3c98ec10948c596bbb5a2146cdd7",
+  "stages": [
+    "actual_keycloak_identity",
+    "authenticated_amqp_listener",
+    "authenticated_private_couch_database",
+    "manager_internal_admission_and_source_offers",
+    "authenticated_published_backend_and_job_list",
+    "normal_manager_run_submission",
+    "amqp_rust_job_and_central_publication",
+    "independent_owner_read_after_couch_restart_without_local_outputs"
+  ],
+  "job_id": "7a6c4186cd324ca8a1bb6442b2de7785",
+  "report_ref": "report:7a6c4186cd324ca8a1bb6442b2de7785:1",
+  "finite_values": 5,
+  "attachment_hashes": {
+    "factor_series_data.json": "90f7be01d7b2d21b477ea42c7bee8307efdc06e939277f89fdc180fa07ffee8b",
+    "factor_series_receipt.json": "a8e27881a43365e747ce9b66831b638215e3ee057b85c604a792258c37ed0793"
+  },
+  "controller_pid": 1,
+  "worker_pid": 32,
+  "reader_pid": 77,
+  "worker_stopped_before_read": true,
+  "local_outputs_absent": true,
+  "couch_restarted": true,
+  "owner_subject_equal": true,
+  "immutable_manifest_verified": true,
+  "runtime_peak_bytes": 892252160,
+  "runtime_cap_bytes": 2147483648,
+  "oom": 0,
+  "swap": 0,
+  "history_peak_bytes": 3900725989,
+  "disk_cap_bytes": 4294967296,
+  "reserve_bytes": 268435456,
+  "headroom_after_reserve_bytes": 125805851,
+  "headroom_after_64MiB_guard_bytes": 58696987,
+  "cleanup": true,
+  "orders": 0,
+  "production_registration": false,
+  "scope_limits": [
+    "synthetic-only",
+    "first-party isolated Manager/service worker, not formal remote node enrollment",
+    "human login and revocation not tested",
+    "PostgreSQL control not tested",
+    "real T/TL trading replay not tested",
+    "installed source_task calendar path not exercised by this factor_evaluation Job"
+  ]
+}

@@ -1,3 +1,4 @@
+import type {AssistedPage} from "./assisted-page-documents.ts";
 import { useSyncExternalStore } from "react";
 
 export type AssistantResearchContext = Readonly<{
@@ -58,7 +59,7 @@ export function useAssistantResearchContext(): AssistantResearchContext | null {
 }
 
 /** Preserve the existing page-assistance wire contract without sending page content. */
-export function researchAssistanceSnapshot(context: AssistantResearchContext): Record<string, unknown> {
+export function researchAssistanceSnapshot(context: AssistantResearchContext): AssistedPage["assistance"] {
   return {
     schema_version:1,
     page_kind:"research",

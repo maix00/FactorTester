@@ -267,7 +267,7 @@ def run(sandbox: Sandbox, *, on_ready=None) -> dict[str, object]:
     # token both before and after the node-specific grant is revoked.
     from server.identity import keycloak_authorization as object_authz
     from server.identity.request_context import bind_verified_identity, identity_request
-    from server.modules.single_factor_test import execution_nodes
+    from server.modules.nautilus_workbench import execution_nodes
     node_resources = []
     for node_id, subject in (("node-allowed", alice_b["id"]), ("node-denied", other_b["id"])):
         ref = execution_nodes.execution_node_resource_ref("target-manager", node_id)

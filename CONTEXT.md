@@ -1,24 +1,26 @@
-# FactorTester — 上下文
+# TradeResearch — 上下文
 
 > 领域语言、架构概览、开发约定。供 Agent 和开发者参考。  
 > 架构决策记录见 `docs/adr/`；因子研究架构的审计证据、缺陷清单与改进队列见
 > [2026-09-30 因子研究架构审计](docs/audits/factor-research-architecture-audit-2026-09-30.md)。
 
-图表工作台采用 FactorTester 引擎与 Job 作为因子、策略、交易及结果的权威来源；
-Lightweight Charts 作为 React 界面的渲染底座，Highcharts 按入口逐步退出。
+TradeResearch 以 Manager 的 Run/Job 生命周期管理研究与回测；Alpha Rust 负责因子计划，
+Nautilus 负责行情回放、撮合、持仓和账本。Lightweight Charts 是 React 界面的渲染底座，
+Highcharts 按入口逐步退出。
 依赖、迁移顺序、署名与回退约束见 [ADR-161](docs/adr/161-react-chart-workbench-lightweight-charts.md)。
 
 ---
 
 ## 这是什么
 
-FactorTester 是一个量化因子研究与回测平台，面向期货及多资产类别。目前已支持中国期货市场，架构预留了多品种、多频率、多数据源的扩展能力。提供：
+TradeResearch 是面向期货及多资产类别的量化研究与交易平台，目前支持中国期货市场，
+并可扩展到多品种、多频率、多数据源。它提供：
 
 - **因子测试** — 多因子 IC 分析 + 分组收益回测
 - **多因子分析** — 相关性矩阵、因子合成、IC 热力图、分层回测
 - **自定义因子编辑器** — 可视化 DAG 编辑器 + 代码编辑器
 - **价格查看器** — 原始 OHLCV / 价格序列可视化
-- **因子引擎** — 40+ 内置因子，表达式树 DSL，自定义因子持久化
+- **因子计算** — Alpha 拥有表达式与算子语义，并用 Rust 计划执行；自定义因子由平台持久化
 
 开发环境约定见 `docs/development-environment.md`；当前标准环境为 Conda `GTHT`。
 
@@ -33,8 +35,8 @@ FactorTester 是一个量化因子研究与回测平台，面向期货及多资�
 具体因子或因子集合。可编辑的试验草稿配置可以归档在该上下文中，但它不是研究对象
 范围。一次冻结配置属于 `run_id`，具体
 回测、IC、因子评估或类型分析属于独立 `job_id`。关闭页面不会取消任务，取消只能显式
-发生。worker 只接收可序列化 RunSpec 和 planning 后冻结的 ExecutionPlan，不读取页面
-FactorTester 或 `page_factors`。Web 与 CLI 统一通过 `/api/test-authoring/workspaces`、`/api/runs`、
+发生。worker 只接收可序列化 RunSpec 和 planning 后冻结的 ExecutionPlan，不读取页面运行时
+对象或 `page_factors`。Web 与 CLI 统一通过 `/api/test-authoring/workspaces`、`/api/runs`、
 `/api/jobs` 管理生命周期。SQLite 只保存低频权威事实；实时 progress/SSE 和行情缓存
 属于单机 job daemon 内存，完整曲线/明细属于显式保留的文件 artifact。完整决策见
 ADR-037、ADR-038、ADR-039。
@@ -83,8 +85,8 @@ IC 的一个核心测试单元由产品范围、冻结因子、前瞻收益期�
 `factor_evaluation` 是与 IC、回测平行的测试类型，不属于“单因子测试”或“单因子
 家族测试”容器。它冻结一个因子引用、一个产品范围及数据源/时间配置，生成可保留的
 因子序列 Job 结果。测试台、因子详情入口、智能体辅助文档和 CLI 均使用同一个测试
-类型与 RunSpec；结果实现位于 `test-modules/factor-evaluation/results/`。完整决策见
-ADR-143。
+类型与 RunSpec；Job 结果页由 React `web/app/src/components/job-detail.tsx` 组合，
+因子序列图表位于 `web/app/src/components/factor-results.tsx`。完整决策见 ADR-143。
 
 ### 因子 (Factor)
 
@@ -125,7 +127,7 @@ Nautilus 行情适配器由具体数据源成员声明，并对该成员的物�
 1. **声明式（推荐）** — 子类重写 `factor_expr()` 静态方法，返回 `FactorExpr` 表达式树。参数从 `ParamRef` 节点自动收集。
 2. **命令式** — 直接传入 `expr=` 和 `extra_params=`。
 
-核心方法：`get_factor(**params)` → 已解析的 `Factor`；`test(products, time_range)` → IC + 分组回测。
+核心方法：`get_factor(**params)` → 已解析的 `Factor`。IC、因子序列与回测是独立 Research Job；FactorFamily 不提供旧的一键分组回测入口。
 
 ### 已解析因子 (Factor)
 
@@ -137,31 +139,39 @@ Nautilus 行情适配器由具体数据源成员声明，并对该成员的物�
 
 ### 表达式树 (FactorExpr)
 
-DSL 核心。三层结构：
-
-1. **叶子节点**（`ColumnRef`、`ConstExpr`、`ParamRef`）— 引用数据列或持有常量
-2. **算子节点**（`RollingOp`、`ShiftOp`、`CrossSectionalOp`）— 时序 & 横截面变换
-3. **复合表达式** — 算术（`+`、`-`、`*`、`/`）、比较（`>`、`<`）、逻辑（`&`、`|`）
-
-求值流程：DAG → 拓扑排序 → 从 `product.{freq}` 求值每个节点 → 缓存 → 返回 "品种 × 时间" DataFrame。
+规范图类型、算子别名与表达式身份由 Alpha 的 `alpha.factor` 管理，位于
+`vendor/py-alpha-lib/py-binding/python/alpha/factor/`。TradeResearch 的
+`tools/factors/authoring.py` 只组合公共作者 API；具体适配器位于
+`tools/factors/adapters/alpha/`，绑定本地 `DataColumn`、Bundle `DataColumnRef`、产品频率、窗口单位
+及展示信息。Alpha 仍拥有节点、算子语义和别名；TradeResearch 不另行实现因子数学。图由 Alpha 编译为 Rust 计划，再返回研究所需的
+"品种 × 时间" 结果。
 
 ### 因子执行后端 (Factor Execution Backend)
 
-FactorExpr 是唯一作者接口，执行方式属于编译器后端：
+Alpha FactorExpr 是唯一作者接口，执行方式属于编译器后端：
 
-- **Batch backend**：`evaluate(ctx)` 对完整时间区间做向量化研究计算。
-- **Incremental backend**：编译为有状态 kernel，随行情或完整横截面逐 bar 更新，
-  直接在回测框架生命周期内产生同一种 `FactorSignal`。
+- **Batch backend**：Alpha 计划对完整历史区间计算；TradeResearch 负责冻结输入并绑定数据源列。
+- **Incremental backend**：Alpha 的有状态 Rust kernel 随行情或完整横截面逐 Bar 更新，
+  Nautilus Actor 发布结果供策略消费。
 
-增量数值状态的唯一实现是 `alpha-algo::FactorPlanKernel`；
-`tools/factors/expr/streaming/` 负责编译与字段适配。实际内置家族回测中，
+增量数值状态的唯一实现是 `alpha-algo::FactorPlanKernel`；Alpha 的表达式与算子
+按 `alpha.factor/expression/`、`alpha.factor/operators/`、`alpha.factor/compiler/`
+分层，TradeResearch 的增量计划编译、状态执行和数据源输入绑定分别位于
+`tools/factors/adapters/alpha/planning/incremental.py`、
+`tools/factors/adapters/alpha/execution/compiler.py` + `execution/incremental.py` 与
+`tools/factors/adapters/alpha/inputs/`。批量根执行与共享 DAG 缓存在
+`tools/factors/adapters/alpha/execution/batch.py`；产品联合时间轴在
+`tools/factors/adapters/alpha/inputs/timeline.py`。Alpha 评估会话与来源频率选择
+位于 `tools/factors/adapters/alpha/evaluation/`；旧的通用 `tools/factors/evaluation/` 层级已移除。
+实际内置家族回测中，
 Nautilus Rust Catalog/DataEngine 将 Bar 分发给共享 FactorActor，原生策略借用
 发布结果，不经过 Python 因子回调。`native/traderesearch_nautilus_runtime/` 将
 alpha 的 `adapters/nautilus`（包含阈值/分组公共策略）与 Nautilus 组合为
 同一个扩展，不让 Nautilus core 依赖因子库。行情读取、
 撮合、持仓、费用及账本仍由 Nautilus 管理。状态及验收边界见
-[ADR-180](docs/adr/180-factor-boundary-input-and-shared-session-windows.md)。正式回测不能另走 FactorTester
-旧撮合器；旧 Job worker 的切换状态见 [ADR-162](docs/adr/162-nautilus-execution-and-results.md)。
+[ADR-180](docs/adr/180-factor-boundary-input-and-shared-session-windows.md)。正式回测使用 Alpha Rust
+因子计划与 Nautilus 撮合，不走已退役的旧 Python 回测执行器；旧 Job worker 的切换状态见
+[ADR-162](docs/adr/162-nautilus-execution-and-results.md)。
 
 逐点、固定 Shift、有限 Rolling 和横截面算子可以拥有两种等价 Implementation；
 不支持增量 kernel 的算子必须在编译阶段报错，不得静默调用 batch backend。依赖
@@ -171,7 +181,21 @@ Risk Module 或 Analyzer。`NextReturns` 是事后评价 label，不得进入因
 
 ### 信号对齐 (SignalAlign)
 
-原始因子值在数据源频率（如 1 分钟）下计算，然后对齐到信号频率（如日频）。`SignalAlign` 在可配置的 `basepoint`（last / first tick）采样，并可跳过盘间间隔（`end_session_skip`）。
+原始因子值在数据源频率（如 1 分钟）下计算，然后对齐到信号频率（如日频）。
+`scope_anchor` 决定信号网格的相位：盘中可从作用域起点、终点或冻结的本地时钟生成；
+日频默认锚定冻结交易日收盘，也可用 `daily_basepoint` 指定日内时钟。
+`basepoint=last/first` 分别选择目标前最后一个或当前区间第一个已观测值；
+`include_current=false` 排除时间戳恰好等于目标的值。`partial=emit` 只对已关闭的有限作用域
+生效，不能把有限输入批次的末尾当成收盘。`end_session_skip` 仅在确实观察到配置的间隔后
+重置基于观测 Bar 的采样节奏。
+
+交易日标签只能分组，不能证明交易日已经收盘；空 `TradingDayScope` 必须从冻结日历取得
+session 边界。缺少边界时，`scope_anchor=end` 和未指定时钟的盘中日频采样必须 fail closed，
+不能用当前前缀的末行推断收盘。日频源（`source_freq=1D`）可直接按源日线采样，但每个交易日
+必须恰有一根源 Bar。这样批量预计算与增量回放都不会因未来 Bar 到达而重定已发信号。
+
+数值采样由 Alpha 的 Rust 矩阵 Plan 与 Rust 增量 Plan 执行；两者都只使用目标时刻及以前
+可用的源值。TradeResearch 可在回测中选预计算或逐事件增量模式，不能落回 Python 算子计算。
 
 ### 策略意图 Policy (Strategy Intent Policy)
 
@@ -214,7 +238,7 @@ LocalCNFutures 已完成迁移；运行时只读 provider-scoped canonical path�
 - `Factor._source_data`：表达式求值的原始结果（高频，未对齐）
 - `Factor._data`：信号对齐后的结果
 - `alpha.factor.IntermediateResults`：显式选择的中间输出引用；按节点身份查询，按运行隔离
-- `FactorTester.results`：仅持有当前可交互的 `FactorRunResult`；IC scratch 因子及被同 alias 新结果替换的旧因子必须及时释放
+- `FactorEvaluationSession.results`：仅持有当前可交互的 `FactorRunResult`；IC scratch 因子及被同 alias 新结果替换的旧因子必须及时释放
 
 ### 中间因子 (Intermediate Factor)
 
@@ -262,12 +286,12 @@ start_server.py          ← 入口：Flask + Waitress + 热插拔重载
 │
 ├─ tools/                ← 核心引擎（无 Flask，无 HTTP）
 │  ├─ factors/
-│  │  ├─ FactorExpr.py       ← 表达式树 DSL（1-3 层）
 │  │  ├─ FactorFamily.py     ← 含参数因子模板
-│  │  ├─ Factors.py (Factor) ← 已解析因子 + 缓存
-│  │  ├─ FactorTester.py     ← IC/分组回测驱动
-│  │  ├─ Parameters.py       ← 因子专用参数类型
-│  │  └─ tests/              ← 单元测试（ic.py、group.py）
+│  │  ├─ Factors.py (Factor) ← 已解析因子 + 运行缓存
+│  │  ├─ authoring.py        ← 面向因子源码的 TradeResearch 公共作者 API
+│  │  ├─ adapters/alpha/     ← TradeResearch 数据边界到 Alpha FactorExpr 的适配实现
+│  │  ├─ evaluation/         ← Alpha 计划输入绑定、求值会话与结果适配
+│  │  └─ Parameters.py       ← 因子专用参数类型
 │  ├─ data/
 │  │  ├─ DataColumn.py       ← 枚举：O/H/L/C/V/TO/OI/…（含 DataColumnMeta）
 │  │  ├─ DataFreq.py         ← 频率枚举（1m、5m、1h、1d、…）
@@ -316,7 +340,7 @@ start_server.py          ← 入口：Flask + Waitress + 热插拔重载
 
 IC / 分组测试结果的保留边界见 ADR-008：保留最新图表与分组详情所需结果，不保留内部 scratch 或重跑后被替换的大表；页面暂时未显示不等于可删除提交。
 
-单因子页面中的产品提交运行时状态以 `page_uuid` 隔离；提交增删改排与列表同步不得跨页返回或修改 `FactorTester`。完整决策见 ADR-009。
+单因子页面中的产品提交运行时状态以 `page_uuid` 隔离；提交增删改排与列表同步不得跨页返回或修改 `FactorEvaluationSession`。完整决策见 ADR-009。
 
 ### 命名约定
 

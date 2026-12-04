@@ -20,7 +20,7 @@ from server.services.nautilus_bridge.version import NAUTILUS_VERSION
 _FILL_MODELS = (
     "default", "best_price", "one_tick_slippage", "probabilistic", "two_tier",
     "three_tier", "limit_order_partial", "size_aware", "competition_aware",
-    "market_hours",
+    "market_hours", "volume_participation",
 )
 NAUTILUS_BOOK_TYPES = ("L1_MBP", "L2_MBP", "L3_MBO")
 _FEE_MODELS = (
@@ -138,6 +138,10 @@ def native_configuration_schema() -> dict[str, object]:
     add("fill_model.random_seed", "成交模型随机种子", "integer", "fills", nullable=True, default=None, minimum=0)
     add("fill_model.liquidity_factor", "竞争流动性系数", "number", "fills", default=0.3, minimum=0,
         visible_if={"fill_model.type": ["competition_aware"]})
+    add("fill_model.participation_rate", "Bar 成交量参与率", "number", "fills",
+        default=0.1, minimum=0.000000000001, maximum=1,
+        visible_if={"fill_model.type": ["volume_participation"]},
+        help="每个交易方向共享的 Bar 成交量上限比例；取整到 Instrument size increment。")
     add("fee_model.type", "手续费模型", "enum", "fees", options=[
         {"value": "unconfigured", "label": "请选择手续费模型"},
         {"value": "zero", "label": "ZeroFeeModel · 零手续费"},
@@ -183,7 +187,7 @@ def native_configuration_schema() -> dict[str, object]:
             "path": "base_currency", "native_parameter": "base_currency",
             "label": "账户基础币种", "type": "text", "section": "account",
             "default": "CNY", "editable": False,
-            "help": "当前由 RunSpec 的统一基础币种提供；多币种估值尚未接入。",
+            "help": "由 Venue 初始余额推导；同一次回测的 Venue 使用同一币种。",
         },
         {
             "path": "account_type", "native_parameter": "account_type",
@@ -206,7 +210,7 @@ def native_configuration_schema() -> dict[str, object]:
             "path": "starting_balances", "native_parameter": "starting_balances",
             "label": "初始余额（Nautilus Money）", "type": "money_array",
             "section": "account", "default": [],
-            "help": "每行一个 '<金额> <币种>'；TradeResearch 当前只接受 RunSpec 基础币种。",
+            "help": "每行一个 '<金额> <币种>'；同一次回测的 Venue 使用同一币种。",
         },
     ]
     native_parameters = [
@@ -358,8 +362,8 @@ def native_configuration_schema() -> dict[str, object]:
             "runspec_path": "instrument_execution_policy.daily_settlement",
             "native_parameters": "InstrumentClose(DAILY_SETTLEMENT)",
             "note": (
-                "RunSpec 已冻结默认值、产品组/合约例外及规则集引用；当前没有完成结算事件"
-                "注入和账户入账，engine_factory 会拒绝开启 DMTM。"
+                "逐日盯市需要选定数据源丛提供官方结算和交易规则快照。"
+                "提交时由绑定的执行节点解析。"
             ),
         },
     ]
@@ -378,15 +382,6 @@ def native_configuration_schema() -> dict[str, object]:
         "native_parameters": native_parameters,
         "parameter_coverage": parameter_coverage,
         "execution_policy_coverage": execution_policy_coverage,
-        "legacy_authoring_keys_hidden": [
-            "fee_mode", "transaction_fee_source", "fixed_fee_rate", "fee_per_contract",
-            "fee_currency", "fee_schedule_ref", "fee_custom_product_fields",
-            "slippage_mode", "slippage_bps", "matching_model", "liquidity_mode",
-            "participation_rate", "volume_execution_price_basis", "nt_capacity_policy",
-            "nt_matching_policy", "nt_price_protection_points", "nautilus_venue",
-            "margin_mode", "fixed_margin_ratio", "margin_call_mode",
-            "liquidation_target_buffer", "target_margin_utilization", "max_margin_utilization",
-        ],
         "venue_fields": venue_fields,
         "defaults": default_native_venue_config(),
         "sections": [
@@ -402,7 +397,7 @@ def native_configuration_schema() -> dict[str, object]:
             "defer_option_settlement": "Rust SimulatedVenueConfig 有此字段，但 Python BacktestEngine.add_venue 未暴露；Nautilus 默认值为 true。",
             "base_currency": "Nautilus 支持 Venue 多币种账户；当前 TradeResearch RunSpec 使用统一基础币种并将其映射到各 Venue。",
             "python_model_objects": "不能把运行时对象或任意 Python 实例写入 RunSpec。",
-            "VolumeSensitiveFillModel": "固定 Nautilus Python API 没有暴露近期成交量更新入口；该模型仍使用 Rust 内部常量 1000，无法按当前或历史 Bar 成交量撮合，因此不能作为可执行 RunSpec 选项。",
+            "VolumeSensitiveFillModel": "固定 Nautilus Python API 没有暴露近期成交量更新入口；该模型使用 Rust 内部近期成交量常量，不能按历史 Bar 成交量撮合，因此不作为可执行 RunSpec 选项；按 Bar 容量限制请使用 VolumeParticipationFillModel。",
         },
     }
 
@@ -490,7 +485,10 @@ def _fill_model(value: object) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         raise UnsupportedExecutionConfig("venues.native_config.fill_model", "must be a tagged model object")
     model_type = _enum(value.get("type"), "venues.native_config.fill_model.type", _FILL_MODELS)
-    allowed = {"type", "prob_fill_on_limit", "prob_slippage", "random_seed", "liquidity_factor"}
+    allowed = {
+        "type", "prob_fill_on_limit", "prob_slippage", "random_seed",
+        "liquidity_factor", "participation_rate",
+    }
     _reject_unknown(value, allowed, "venues.native_config.fill_model")
     fill = {
         "type": model_type,
@@ -503,6 +501,18 @@ def _fill_model(value: object) -> dict[str, Any]:
         raise UnsupportedExecutionConfig("venues.native_config.fill_model.liquidity_factor", "must be nonnegative")
     if model_type != "competition_aware":
         fill.pop("liquidity_factor")
+    if model_type == "volume_participation":
+        fill["participation_rate"] = _probability(
+            value.get("participation_rate", 0.1),
+            "venues.native_config.fill_model.participation_rate",
+        )
+        if fill["participation_rate"] <= 0:
+            raise UnsupportedExecutionConfig(
+                "venues.native_config.fill_model.participation_rate",
+                "must be greater than zero",
+            )
+    else:
+        fill.pop("participation_rate", None)
     return fill
 
 

@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-04",
+  "scope": "local read-only T/TL IC Excel audit via Alpha native batch, not replay or trading",
+  "window": [
+    "2024-01-02T09:31:00+08:00",
+    "2024-01-02T10:00:00+08:00"
+  ],
+  "products": [
+    "T.CFE",
+    "TL.CFE"
+  ],
+  "input_sha256": {
+    "T.CFE": "9dc18db2f6fb8f36e9124fee9ffd61be83da6233ccfcf865512db18e1912469b",
+    "TL.CFE": "076a90caf014628f8d9fabc777644f2a735c044c0ef2d02aec3bb17abe6ac2e6"
+  },
+  "input_bytes": {
+    "T.CFE": 8136604,
+    "TL.CFE": 8194120
+  },
+  "input_unchanged": true,
+  "rows": 30,
+  "return_formula_comparisons_per_product": 27,
+  "rank_ic_comparisons": 30,
+  "elapsed_seconds": 0.5972688330803066,
+  "process_peak_rss_bytes": 219643904,
+  "orders": 0
+}

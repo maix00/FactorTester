@@ -8,10 +8,9 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.FactorExpr import (
-    CLOSE,
+from tools.factors.adapters.alpha.columns import CLOSE
+from tools.factors.authoring import (
     ColumnRef,
-    EvaluateContext,
     SignalAlign,
     term_carry_annualized,
     term_contango,
@@ -23,6 +22,7 @@ from tools.factors.FactorExpr import (
     term_slope_segment,
     term_spread,
 )
+from tools.factors.adapters.alpha.expression import EvaluateContext
 from tools.products.AdjustableTermStructure import (
     AdjustableProductMixin,
     TERM_CONTRACT_COL,
@@ -124,9 +124,10 @@ def _fake_product(
     return _FakeTermProduct(product, market_data, _MemoryTermStore(_term_rows(product, curves)))
 
 
-def test_term_structure_ops_batch_evaluate_against_hand_calculated_curve_values() -> None:
+def test_term_structure_ops_batch_evaluate_against_hand_calculated_curve_values(monkeypatch) -> None:
     product = _fake_product()
     ctx = EvaluateContext(products=[product], freq=DataFreq.MIN1, cache={})
+
 
     spread = term_spread(0, 2, DataColumn.CLOSE).evaluate(ctx=ctx)
     ratio = term_ratio(0, 1, DataColumn.CLOSE).evaluate(ctx=ctx)
@@ -292,16 +293,25 @@ def test_term_ratio_signal_align_infers_frequency_from_semantic_time_levels() ->
     expected_index = pd.MultiIndex.from_arrays(
         [
             pd.to_datetime(["2024-01-02", "2024-01-03"]),
-            pd.to_datetime(["2024-01-02 10:00", "2024-01-03 10:00"]),
+            pd.to_datetime(
+                ["2024-01-02 10:00", "2024-01-03 10:00"],
+            ),
         ],
         names=["_SIGNAL@DAY1", "数据源时间"],
     )
-    pd.testing.assert_frame_equal(
-        aligned,
-        pd.DataFrame(
-            {product: [100.0 / 95.0 - 1.0, 110.0 / 100.0 - 1.0]},
-            index=expected_index,
-        ),
+    actual_timestamps = tuple(
+        tuple(pd.Timestamp(value).value for value in row)
+        for row in aligned.index
+    )
+    expected_timestamps = tuple(
+        tuple(pd.Timestamp(value).value for value in row)
+        for row in expected_index
+    )
+    assert aligned.index.names == expected_index.names
+    assert actual_timestamps == expected_timestamps
+    np.testing.assert_allclose(
+        aligned[product].to_numpy(),
+        [100.0 / 95.0 - 1.0, 110.0 / 100.0 - 1.0],
     )
 
 

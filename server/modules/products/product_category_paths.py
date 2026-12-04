@@ -170,7 +170,7 @@ def normalize_category_selection_paths(
                 matches = [category_id for category_id in requested_categories
                            if _node_products(normalized, _category_tree(category_id, username))]
                 if len(matches) == 1:
-                    from server.modules.shared.price_services import cached_product_tree
+                    from server.services.product_catalog import cached_product_tree
                     if not _node_exists(normalized, cached_product_tree().tree):
                         normalized = f"{_CATEGORY_PATH_PREFIX}/{matches[0]}/{normalized}"
         if requested_categories and referenced_category and referenced_category not in requested_categories:
@@ -186,7 +186,7 @@ def resolve_product_scope_paths(paths, *, username="", category_ids=None, catego
     can grow after this submission. Workers consume only these frozen leaves.
     """
     from server.modules.products.product_path_selection import resolve_selection_products
-    from server.modules.shared.price_services import cached_product_tree
+    from server.services.product_catalog import cached_product_tree
 
     canonical = canonicalize_product_paths(
         paths, username=username, category_ids=category_ids,
@@ -246,13 +246,13 @@ def category_tree(category_id: str, username: str = "") -> Any:
 
 @lru_cache(maxsize=16)
 def _source_category_tree(category_id: str) -> Any:
-    from server.modules.shared.price_services import cached_product_tree_for_category
+    from server.services.product_catalog import cached_product_tree_for_category
 
     return cached_product_tree_for_category(category_id).tree
 
 
 def _category_tree(category_id: str, username: str, *, definitions=None) -> Any:
-    from server.modules.shared.price_services import (
+    from server.services.product_catalog import (
         cached_product_tree,
         normalize_product_category_id,
     )
@@ -285,7 +285,7 @@ def _category_tree(category_id: str, username: str, *, definitions=None) -> Any:
 
 def _is_source_category_id(category_id: object) -> bool:
     """Return whether an id is one of the provider's stable category ids."""
-    from server.modules.shared.price_services import available_product_categories
+    from server.services.product_catalog import available_product_categories
 
     wanted = str(category_id or "").strip()
     return wanted in {
@@ -298,7 +298,7 @@ def _normalize_category_ids(
     username: str,
 ) -> list[str]:
     """Normalize source aliases while preserving user-category IDs exactly."""
-    from server.modules.shared.price_services import normalize_product_category_id
+    from server.services.product_catalog import normalize_product_category_id
 
     result: list[str] = []
     for raw in category_ids or []:
@@ -519,7 +519,7 @@ def _custom_category_tree(definition: dict[str, Any], base_tree: Any) -> dict[An
 
 def _category_members(category_id: str, username: str, *, definitions=None) -> dict[str, list[Any]]:
     """Return one category's labels and concrete objects for composition."""
-    from server.modules.shared.price_services import normalize_product_category_id
+    from server.services.product_catalog import normalize_product_category_id
 
     try:
         normalized = normalize_product_category_id(category_id)
@@ -529,7 +529,7 @@ def _category_members(category_id: str, username: str, *, definitions=None) -> d
         return _source_category_members(normalized)
 
     from server.modules.products.product_category_store import get_product_category
-    from server.modules.shared.price_services import cached_product_tree
+    from server.services.product_catalog import cached_product_tree
 
     definition = (definitions or {}).get(category_id)
     if definition is None:
@@ -590,7 +590,7 @@ def compose_category_items(
     # Category always owns an ``Others`` complement.  Persist the resolved
     # paths as a generated row so a later edit can display the exact snapshot
     # without allowing a client to rename or rewrite it.
-    from server.modules.shared.price_services import cached_product_tree
+    from server.services.product_catalog import cached_product_tree
 
     covered = {
         path
@@ -635,7 +635,7 @@ def regenerate_generated_others(
         if str(item.get("label") or "").strip() != "Others"
         and not bool(item.get("label_generated"))
     ]
-    from server.modules.shared.price_services import cached_product_tree
+    from server.services.product_catalog import cached_product_tree
 
     covered: set[str] = set()
     base_tree = cached_product_tree().tree
@@ -668,7 +668,7 @@ def regenerate_generated_others(
 
 def _source_category_members(category_id: str) -> dict[str, list[Any]]:
     """Extract source-category labels from its provider-owned tree."""
-    from server.modules.shared.price_services import (
+    from server.services.product_catalog import (
         CN_FUTURES_COMPOSITE_CATEGORY_ID,
         CN_FUTURES_DAY_NIGHT_CATEGORY_ID,
         CN_FUTURES_SECTOR_CATEGORY_ID,
@@ -758,7 +758,7 @@ def _matches_known_category_path(
 
 
 def _canonical_path_candidates(path: str, category_trees: list[tuple[str, Any]]) -> list[str]:
-    from server.modules.shared.price_services import cached_product_tree
+    from server.services.product_catalog import cached_product_tree
 
     if _node_exists(path, cached_product_tree().tree):
         return [path]
@@ -800,7 +800,7 @@ def _unique(values: Iterable[str]) -> list[str]:
 
 
 def _known_source_category_ids() -> tuple[str, ...]:
-    from server.modules.shared.price_services import available_product_categories
+    from server.services.product_catalog import available_product_categories
 
     ids = tuple(str(item["id"]) for item in available_product_categories())
     if len(ids) == 2:
@@ -809,7 +809,7 @@ def _known_source_category_ids() -> tuple[str, ...]:
 
 
 def _source_composite_category_id() -> str:
-    from server.modules.shared.price_services import (
+    from server.services.product_catalog import (
         CN_FUTURES_COMPOSITE_CATEGORY_ID,
     )
 

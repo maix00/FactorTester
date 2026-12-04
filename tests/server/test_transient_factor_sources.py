@@ -134,6 +134,8 @@ def test_scope_is_removed_only_after_all_run_attempts_are_terminal(
             job_id=job_id,
             run_id="run-1",
             owner="alice",
+            owner_issuer="https://identity.example/realms/test",
+            owner_subject="subject-alice",
             workspace_id="workspace-1",
             kind="ic",
             status=JobStatus.RUNNING,

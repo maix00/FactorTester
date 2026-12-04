@@ -95,6 +95,10 @@ def create_run(
     if run_spec_version == RUN_SPEC_VERSION and "backtest" in analyses:
         raise ValueError("legacy backtest RunSpec v4 is read-only")
     if run_spec_version == NAUTILUS_RUN_SPEC_VERSION:
+        from server.services.nautilus_bridge.version import (
+            NAUTILUS_BACKTEST_CONTRACT_VERSION,
+            NAUTILUS_BRIDGE_CONTRACT_VERSION,
+        )
         configured_analyses = configuration.get("analyses")
         backtest = (
             configured_analyses.get("backtest")
@@ -104,10 +108,11 @@ def create_run(
         if (
             "backtest" not in analyses
             or not isinstance(execution, dict)
-            or execution.get("contract_version") != 4
+            or execution.get("contract_version") != NAUTILUS_BACKTEST_CONTRACT_VERSION
         ):
             raise ValueError("NautilusTrader RunSpec requires backtest contract version 4")
         from server.services.nautilus_bridge.config import (
+            NATIVE_BAR_REPLAY_CAPABILITIES,
             UnsupportedExecutionConfig,
             compile_frozen_execution_plan,
         )
@@ -125,9 +130,12 @@ def create_run(
         nautilus_contract = execution.get("nautilus_contract")
         if (
             not isinstance(nautilus_contract, dict)
-            or nautilus_contract.get("contract_version") != 2
+            or nautilus_contract.get("contract_version")
+            != NAUTILUS_BRIDGE_CONTRACT_VERSION
         ):
-            raise ValueError("NautilusTrader RunSpec requires frozen nautilus_contract v2")
+            raise ValueError(
+                "NautilusTrader RunSpec requires the current frozen execution contract"
+            )
         blockers = nautilus_contract.get("blockers")
         if not isinstance(blockers, list) or blockers:
             first = blockers[0] if isinstance(blockers, list) and blockers else {}
@@ -147,7 +155,7 @@ def create_run(
         try:
             compile_frozen_execution_plan(
                 canonical, feed_kind="bar",
-                adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+                adapter_capabilities=NATIVE_BAR_REPLAY_CAPABILITIES,
             )
         except UnsupportedExecutionConfig as exc:
             raise ValueError(f"invalid NautilusTrader execution contract: {exc}") from exc
@@ -255,16 +263,18 @@ def load_run(*, run_id: str, owner: str) -> dict[str, Any] | None:
     return project_run(row)
 
 
+def normalise_run_spec_hash(run_spec_hash: str) -> str:
+    digest = str(run_spec_hash).removeprefix("sha256:")
+    if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+        raise ValueError("RunSpec hash must be 64 lowercase hexadecimal characters")
+    return digest
+
+
 def load_run_spec(
     *, run_spec_hash: str, owner: str,
 ) -> dict[str, Any] | None:
     """Return one owner-scoped immutable RunSpec by its content hash."""
-    digest = str(run_spec_hash).removeprefix("sha256:")
-    if (
-        len(digest) != 64
-        or any(character not in "0123456789abcdef" for character in digest)
-    ):
-        raise ValueError("RunSpec hash must be 64 lowercase hexadecimal characters")
+    digest = normalise_run_spec_hash(run_spec_hash)
     with _connect() as conn:
         row = conn.execute(
             """

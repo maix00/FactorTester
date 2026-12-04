@@ -7,9 +7,6 @@ import math
 import re
 from typing import Any
 
-from matplotlib.ticker import FuncFormatter, PercentFormatter
-
-
 PLOT_RC = {
     "font.family": "sans-serif",
     # Debian's fonts-noto-cjk registers the shared CJK faces under language
@@ -25,11 +22,6 @@ PLOT_RC = {
     "svg.fonttype": "none",
     "svg.hashsalt": "factortester-report-v1",
 }
-
-PERCENT_METRICS = {
-    "annual_return", "max_drawdown", "drawdown", "rolling_volatility_60",
-}
-
 
 def passive_svg(value: bytes) -> bytes:
     """Strip XML/DTD metadata so native clients can load passive SVG safely."""
@@ -49,25 +41,7 @@ def date_values(values: list[Any]) -> list[datetime] | None:
     return None if any(value is None for value in parsed) else parsed  # type: ignore[return-value]
 
 
-def value_formatter(kind: str, currency: str) -> FuncFormatter | PercentFormatter:
-    if kind == "percent":
-        return PercentFormatter(xmax=1.0, decimals=1)
-    return FuncFormatter(lambda value, _position: format_value(value, kind, currency))
-
-
-def format_value(value: float, kind: str, currency: str) -> str:
-    if kind == "currency":
-        prefix = (currency or "CNY").upper()
-        magnitude = abs(value)
-        if magnitude >= 1_000_000_000:
-            return f"{prefix} {value / 1_000_000_000:.2f}B"
-        if magnitude >= 1_000_000:
-            return f"{prefix} {value / 1_000_000:.2f}M"
-        if magnitude >= 1_000:
-            return f"{prefix} {value / 1_000:.1f}K"
-        return f"{prefix} {value:,.2f}"
-    if kind == "percent":
-        return f"{value * 100:.2f}%"
+def format_value(value: float) -> str:
     if not math.isfinite(value):
         return ""
     return f"{value:.4g}"

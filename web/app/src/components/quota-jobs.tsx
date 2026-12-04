@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Alert, Button, Popconfirm } from "antd";
 import { useTranslation } from "react-i18next";
 import { request } from "../configuration/api.ts";
-import { deleteJobOutputs, jobCleanupPreview } from "../quota-cleanup.ts";
+import { deleteJobOutputs, jobCleanupPreview, type JobCleanupPreview } from "../quota-cleanup.ts";
 import { notify } from "../notifications/core.ts";
 import { formatQuotaBytes, type QuotaServer } from "../quota-model.ts";
 import { DetailsPanel } from "./details-panel.tsx";
@@ -11,7 +11,7 @@ import { TRDataTable } from "./data-table.tsx";
 type Job = { server: string; job_id: string; job_kind?: string; job_status?: string; bytes?: number };
 export function QuotaJobs({ group, servers, onClose, onRefresh }: { group: string; servers: QuotaServer[]; onClose: () => void; onRefresh: () => void }): React.ReactElement {
   const { t } = useTranslation();
-  const [rows, setRows] = useState<Job[]>([]), [error, setError] = useState(""), [loading, setLoading] = useState(false), [preview, setPreview] = useState<{ job: Job; value: any } | null>(null);
+  const [rows, setRows] = useState<Job[]>([]), [error, setError] = useState(""), [loading, setLoading] = useState(false), [preview, setPreview] = useState<{ job: Job; value: JobCleanupPreview } | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const offsets = useRef(new Map<string, number>()), finished = useRef(new Set<string>()), inFlight = useRef(false), mounted = useRef(true);
   const load = async (): Promise<void> => {

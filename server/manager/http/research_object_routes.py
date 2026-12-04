@@ -19,6 +19,7 @@ from server.services.research_evidence_catalog import (
     EvidenceApplicabilityRevisionRequired,
     attach_tag,
     capture_job_source,
+    change_evidence_status,
     create_evidence,
     create_source_fragment,
     create_tag,
@@ -47,10 +48,13 @@ from server.services.research_evidence_scope import applicability_schema
 class ResearchObjectRoutesMixin:
     """Keep durable research objects independent from execution services."""
 
-    def _research_owner(self) -> str | None:
+    def _research_owner(self, *, close_on_failure: bool = False) -> str | None:
         session = self._session()
         if session is None:
-            json_response(self, {"success": False, "error": "login required"}, 401)
+            json_response(
+                self, {"success": False, "error": "login required"}, 401,
+                headers={"Connection": "close"} if close_on_failure else None,
+            )
             return None
         return str(session["username"])
 
@@ -88,10 +92,18 @@ class ResearchObjectRoutesMixin:
                     raise KeyError("TrialPlan not found")
                 payload = {"trial_plan": value}
             elif run_spec:
-                value = research_runs.load_run_spec(
-                    run_spec_hash=unquote(run_spec.group(1)),
-                    owner=owner,
-                )
+                try:
+                    value = self._run_spec_value(
+                        parsed, run_spec_hash=unquote(run_spec.group(1)), owner=owner,
+                    )
+                except ValueError as exc:
+                    json_response(self, {"success": False, "error": str(exc)}, 400)
+                    return True
+                except PermissionError:
+                    raise
+                except (OSError, RuntimeError) as exc:
+                    json_response(self, {"success": False, "error": str(exc)}, 503)
+                    return True
                 if value is None:
                     raise KeyError("RunSpec not found")
                 payload = {"run_spec": value}
@@ -103,10 +115,40 @@ class ResearchObjectRoutesMixin:
                 jobs = JobRepository().list(owner=owner, run_id=run_id, limit=200)
                 payload = {"run": value, "jobs": [job.summary() for job in jobs]}
         except (KeyError, PermissionError, TypeError, ValueError, RuntimeError) as exc:
-            self._research_object_error(exc, missing=isinstance(exc, KeyError))
+            self._research_object_error(exc)
             return True
         json_response(self, {"success": True, **payload})
         return True
+
+    def _run_spec_value(self, parsed, *, run_spec_hash: str, owner: str) -> dict | None:
+        servers = parse_qs(parsed.query, keep_blank_values=True).get("server_id", [])
+        if len(servers) > 1:
+            raise ValueError("server_id must identify one Manager")
+        selected = servers[0].strip() if servers else ""
+        if selected in {"", "local", self.state.server_id}:
+            return research_runs.load_run_spec(run_spec_hash=run_spec_hash, owner=owner)
+        if self._is_local_agent_request():
+            raise PermissionError("Profile Agent service requests must stay local")
+
+        from server.modules.nautilus_workbench.execution_nodes import peer_execution_route
+
+        digest = research_runs.normalise_run_spec_hash(run_spec_hash)
+        try:
+            route = peer_execution_route(self.state, selected)
+        except ValueError as exc:
+            raise ConnectionError(str(exc)) from exc
+        response = self.state.federation_gateway.public_data(
+            route, kind="execution", operation="run-spec", principal=owner,
+            payload={"run_spec_hash": digest}, delegated_user_token=self._bearer_token(),
+        )
+        if response.get("source_server_id") != selected or "run_spec" not in response:
+            raise ConnectionError("selected Manager returned an invalid RunSpec response")
+        value = response["run_spec"]
+        if value is not None and (
+            not isinstance(value, dict) or value.get("run_spec_hash") != digest
+        ):
+            raise ConnectionError("selected Manager returned a different RunSpec")
+        return value
 
     def _get_evidence_route(self, parsed) -> bool:
         owner = self._research_owner()
@@ -294,7 +336,7 @@ class ResearchObjectRoutesMixin:
         return self._post_evidence_route(parsed)
 
     def _post_direct_trial_plan(self) -> bool:
-        owner = self._research_owner()
+        owner = self._research_owner(close_on_failure=True)
         if owner is None:
             return True
         json_response(self, {
@@ -303,14 +345,15 @@ class ResearchObjectRoutesMixin:
                 "TrialPlan creation is retired; declare sample_use on the Run "
                 "submission instead"
             ),
-        }, 410)
+        }, 410, headers={"Connection": "close"})
         return True
 
     def _clone_run_workspace(self, run_id: str) -> bool:
-        owner = self._research_owner()
+        owner = self._research_owner(close_on_failure=True)
         if owner is None:
             return True
         try:
+            data = self._research_object_body(256 * 1024)
             run = research_runs.load_run(run_id=run_id, owner=owner)
             if run is None:
                 raise KeyError("run not found")
@@ -322,7 +365,6 @@ class ResearchObjectRoutesMixin:
                 != research_configurations.SCHEMA_VERSION
             ):
                 raise ValueError("historical RunSpec configuration is incompatible")
-            data = self._research_object_body(256 * 1024)
             title = str(data.get("title") or f"Restored run {run_id[:8]}").strip()
             workspace = research_workspaces.create_workspace(
                 owner=owner,
@@ -345,7 +387,7 @@ class ResearchObjectRoutesMixin:
         return True
 
     def _post_evidence_route(self, parsed) -> bool:
-        owner = self._research_owner()
+        owner = self._research_owner(close_on_failure=True)
         if owner is None:
             return True
         if parsed.path == "/api/research-evidence":
@@ -353,6 +395,7 @@ class ResearchObjectRoutesMixin:
                 self,
                 {"success": False, "error": "source-wide Evidence writes are retired"},
                 410,
+                headers={"Connection": "close"},
             )
             return True
         try:
@@ -369,6 +412,17 @@ class ResearchObjectRoutesMixin:
         retire = re.fullmatch(r"/api/research-evidence/tags/(.+)/retire", path)
         attach = re.fullmatch(r"/api/research-evidence/(.+)/tags", path)
         admit = re.fullmatch(r"/api/research-evidence/(.+)/admissions", path)
+        lifecycle = re.fullmatch(r"/api/research-evidence/(.+)/status", path)
+        if lifecycle:
+            value = change_evidence_status(
+                owner=owner,
+                evidence_ref=unquote(lifecycle.group(1)),
+                action=str(data.get("action") or ""),
+                reason_zh=str(data.get("reason_zh") or ""),
+                profile_ref=owner,
+                operation_id=str(data.get("operation_id") or ""),
+            )
+            return {"lifecycle": value}, 200
         if path == "/api/research-evidence/sources":
             value = put_source_capture(
                 owner=owner,

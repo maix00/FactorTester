@@ -16,6 +16,13 @@ def test_factor_library_is_the_only_public_factor_cli_entry() -> None:
     assert "custom_factors" not in result.output
 
 
+def test_factor_describe_does_not_advertise_retired_visual_graph_dump() -> None:
+    result = CliRunner().invoke(cli, ["factor-library", "describe", "--help"])
+
+    assert result.exit_code == 0
+    assert "--debug-graph" not in result.output
+
+
 class _CatalogClient:
     def __init__(self) -> None:
         self.include_subordinates = False

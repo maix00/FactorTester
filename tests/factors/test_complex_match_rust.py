@@ -4,26 +4,43 @@ import pytest
 import numpy as np
 import pandas as pd
 from alpha import FactorPlanState
-from tools.data.types import DataFreq
-from tools.factors.expr import CURRENT,CANDIDATE,scope_bars,scope_trading_day,SignalAlign,EvaluateContext
-from tools.factors.expr.conditional import where
-from tools.factors.expr.timeline import PanelTimeline
-from tools.factors.alpha_plan import alpha_plan_spec
-from tools.factors.FactorExpr import CLOSE_RAW
-from tests.factors.test_bar_search import _FrameExpr
+from tools.data.types import DataColumn, DataFreq
+from alpha.factor import (
+    CURRENT,
+    CANDIDATE,
+)
+from tools.factors.authoring import (
+    scope_bars,
+    scope_trading_day,
+    SignalAlign,
+)
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from alpha.factor import where
+from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
+from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
+from tools.factors.adapters.alpha.columns import CLOSE_RAW
 
 
-def ctx(index,days=None):
+def ctx(index,days=None,values=None):
     timeline=PanelTimeline(index=index,products=('A',),trading_days=pd.Index(index.normalize() if days is None else days),
         observed_mask=pd.DataFrame(True,index=index,columns=['A']),same_session=True)
-    return EvaluateContext(products=('A',),freq=DataFreq.MIN1,cache={},panel_timeline=timeline)
+    preloaded={} if values is None else {
+        ('A',DataFreq.MIN1.name):pd.DataFrame(
+            {DataColumn.CLOSE.name:values},index=index,
+        ),
+    }
+    return EvaluateContext(
+        products=('A',),freq=DataFreq.MIN1,cache={},
+        preloaded=preloaded,panel_timeline=timeline,
+    )
 
 
 def test_partition_barrier_is_not_a_sliding_lookback():
     index=pd.date_range('2026-01-01',periods=6,freq='min',name='MIN1')
-    value=_FrameExpr(pd.DataFrame({'A':range(6)},index=index))
-    partition=value.bar_distance(CANDIDATE<CURRENT,scope=scope_bars(3),default=9).evaluate(ctx=ctx(index))
-    sliding=value.bar_distance(CANDIDATE<CURRENT,lookback=3,default=9).evaluate(ctx=ctx(index))
+    values=np.arange(6,dtype=float)
+    value=CLOSE_RAW
+    partition=value.bar_distance(CANDIDATE<CURRENT,scope=scope_bars(3),default=9).evaluate(ctx=ctx(index,values=values))
+    sliding=value.bar_distance(CANDIDATE<CURRENT,lookback=3,default=9).evaluate(ctx=ctx(index,values=values))
     np.testing.assert_equal(partition['A'].to_numpy(),[9,1,1,9,1,1])
     np.testing.assert_equal(sliding['A'].to_numpy(),[9,1,1,1,1,1])
 
@@ -31,16 +48,17 @@ def test_partition_barrier_is_not_a_sliding_lookback():
 def test_night_belongs_to_frozen_trading_day_and_lookback_stays_inside_scope():
     index=pd.to_datetime(['2026-01-01 14:59','2026-01-01 21:01','2026-01-02 09:01','2026-01-02 09:02'])
     days=pd.to_datetime(['2026-01-01','2026-01-02','2026-01-02','2026-01-02'])
-    value=_FrameExpr(pd.DataFrame({'A':range(4)},index=index))
-    whole=value.bar_distance(CANDIDATE<CURRENT,scope=scope_trading_day(),select='farthest',default=9).evaluate(ctx=ctx(index,days))
-    limited=value.bar_distance(CANDIDATE<CURRENT,scope=scope_trading_day(),lookback=1,select='farthest',default=9).evaluate(ctx=ctx(index,days))
+    values=np.arange(4,dtype=float)
+    value=CLOSE_RAW
+    whole=value.bar_distance(CANDIDATE<CURRENT,scope=scope_trading_day(),select='farthest',default=9).evaluate(ctx=ctx(index,days,values))
+    limited=value.bar_distance(CANDIDATE<CURRENT,scope=scope_trading_day(),lookback=1,select='farthest',default=9).evaluate(ctx=ctx(index,days,values))
     np.testing.assert_equal(whole['A'].to_numpy(),[9,9,1,2])
     np.testing.assert_equal(limited['A'].to_numpy(),[9,9,1,1])
 
 
 @pytest.mark.parametrize("missing_bar", [(),(2,),(3,),(2,3,7)])
 def test_where_with_nested_signal_matches_every_prefix_and_incremental_core(missing_bar):
-    from tools.factors.expr.leaf import ColumnRef
+    from tools.factors.adapters.alpha.refs import ColumnRef
     from tools.data.types import DataColumn
     index=pd.date_range('2026-01-01 09:01',periods=12,freq='min',name='MIN1')
     prices=np.array([1,2,5,3,8,7,9,2,4,12,1,15.],dtype=float)
@@ -70,10 +88,11 @@ def test_where_with_nested_signal_matches_every_prefix_and_incremental_core(miss
 
 
 def test_since_partition_resets_and_lookback_does_not_cross_barrier():
-    from tools.factors.expr.bar_search import bar_since
+    from tools.factors.adapters.alpha.bar_search import bar_since
     index=pd.date_range('2026-01-01 09:01',periods=6,freq='min',name='MIN1')
-    condition=_FrameExpr(pd.DataFrame({'A':[1.,0.,0.,0.,1.,0.]},index=index))
-    partition=bar_since(condition,scope=scope_bars(3),default=9).evaluate(ctx=ctx(index))
-    sliding=bar_since(condition,lookback=3,default=9).evaluate(ctx=ctx(index))
+    values=np.array([1.,0.,0.,0.,1.,0.])
+    condition=CLOSE_RAW>0
+    partition=bar_since(condition,scope=scope_bars(3),default=9).evaluate(ctx=ctx(index,values=values))
+    sliding=bar_since(condition,lookback=3,default=9).evaluate(ctx=ctx(index,values=values))
     np.testing.assert_equal(partition['A'].to_numpy(),[0,1,2,9,0,1])
     np.testing.assert_equal(sliding['A'].to_numpy(),[0,1,2,3,0,1])

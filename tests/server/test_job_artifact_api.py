@@ -5,7 +5,7 @@ import os
 import time
 from pathlib import Path
 
-from flask import Flask
+from flask import Flask, g, session
 import orjson
 
 import settings as Settings
@@ -13,8 +13,29 @@ from server.jobs.models import JobRecord
 from server.jobs.artifacts import cleanup_staging_files
 from server.jobs.repository import JobRepository
 from server.jobs.states import JobStatus
-from server.modules.single_factor_test import sft_bp
-from server.modules.single_factor_test.backtest_job_reads import _public_job_spec
+from server.modules.research import research_bp
+from server.modules.research.job_api.read_routes import _public_job_spec
+
+
+ISSUER = "https://identity.invalid/realms/traderesearch"
+
+
+def _artifact_test_client():
+    app = Flask(__name__)
+    app.secret_key = "test"
+    app.register_blueprint(research_bp)
+
+    @app.before_request
+    def bind_verified_session():
+        if username := session.get("username"):
+            g.keycloak_user_session = {
+                "username": username, "keycloak_issuer": ISSUER,
+                "keycloak_subject": f"{username}-id",
+            }
+            g.keycloak_access_token = "verified-test-token"
+            g.manager_admission_verified = True
+
+    return app.test_client()
 
 
 def _create_job(
@@ -30,7 +51,7 @@ def _create_job(
     repository.create(JobRecord(
         job_id=job_id,
         run_id=f"run-{job_id}",
-        owner=owner,
+        owner=owner, owner_issuer=ISSUER, owner_subject=f"{owner}-id",
         workspace_id=workspace_id,
         kind=kind,
         status=JobStatus.SUBMITTED,
@@ -74,10 +95,7 @@ def _create_job(
 def test_user_can_read_and_clear_full_result_without_deleting_job(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
 
@@ -146,10 +164,7 @@ def test_user_can_delete_one_output_without_deleting_other_artifacts(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
 
@@ -192,10 +207,7 @@ def test_storage_page_lists_only_owners_artifacts_and_reconciles_total(
     tmp_path, monkeypatch,
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -221,10 +233,7 @@ def test_one_click_cleanup_only_removes_previewed_terminal_outputs(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -272,10 +281,7 @@ def test_one_click_cleanup_only_removes_previewed_terminal_outputs(
 def test_business_groups_and_whole_job_cleanup_preserve_inputs(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -330,12 +336,57 @@ def test_business_groups_and_whole_job_cleanup_preserve_inputs(tmp_path, monkeyp
     assert repository.load_artifact(job_id="other", owner="alice", name="results.json")["state"] == "deleted"
 
 
+def test_scoped_cleanup_only_reads_and_deletes_selected_terminal_output(tmp_path, monkeypatch):
+    monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
+    client = _artifact_test_client()
+    with client.session_transaction() as session:
+        session["username"] = "alice"
+    repository = JobRepository()
+    for job_id, owner in (("job", "alice"), ("peer", "bob"), ("running", "alice")):
+        _create_job(repository, job_id=job_id, owner=owner, status=JobStatus.RUNNING)
+        for name, role in (("orders.csv", "output"), ("fills.csv", "output"), ("run.json", "input")):
+            path = tmp_path / "artifacts" / job_id / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"data")
+            repository.record_artifact(
+                job_id=job_id, name=name, relative_path=f"{job_id}/{name}",
+                content_type="text/plain", content_hash=hashlib.sha256(b"data").hexdigest(),
+                size_bytes=4, artifact_role=role,
+            )
+        if job_id != "running":
+            repository.transition(job_id, JobStatus.SUCCEEDED, result_summary={"success": True})
+
+    def forbidden_inventory(*args, **kwargs):
+        raise AssertionError("scoped preview must not scan the complete account inventory")
+
+    monkeypatch.setattr(JobRepository, "storage_inventory", forbidden_inventory)
+    endpoint = "/api/jobs/storage?view=cleanup"
+    for scope in ("job_id=peer&artifact_name=orders.csv", "job_id=running&artifact_name=orders.csv",
+                  "job_id=job&artifact_name=run.json"):
+        assert client.get(f"{endpoint}&{scope}").get_json()["job_cleanup_preview"]["artifact_count"] == 0
+    assert client.get(f"{endpoint}&artifact_name=orders.csv").status_code == 400
+    preview = client.get(f"{endpoint}&job_id=job&artifact_name=orders.csv").get_json()["job_cleanup_preview"]
+    assert (preview["job_id"], preview["artifact_name"]) == ("job", "orders.csv")
+    assert (preview["artifact_count"], preview["bytes"]) == (1, 4)
+    delete = ("/api/jobs/artifacts?cleanup=eligible&job_id=job&expected_count=1&expected_bytes=4"
+              f"&expected_token={preview['token']}")
+    assert client.delete(delete + "&artifact_name=fills.csv").status_code == 409
+    assert client.delete(delete + "&artifact_name=orders.csv").get_json()["deleted_files"] == 1
+    assert client.delete(delete + "&artifact_name=orders.csv").status_code == 409
+    remaining = client.get(f"{endpoint}&job_id=job&artifact_name=fills.csv").get_json()["job_cleanup_preview"]
+    whole_job = client.get(f"{endpoint}&job_id=job").get_json()["job_cleanup_preview"]
+    assert remaining["artifact_count"] == whole_job["artifact_count"] == 1
+    assert remaining["token"] != whole_job["token"]
+    assert client.delete(delete.replace(preview["token"], remaining["token"])).status_code == 409
+    assert not (tmp_path / "artifacts/job/orders.csv").exists()
+    for path in ("artifacts/job/fills.csv", "artifacts/job/run.json", "artifacts/peer/orders.csv"):
+        assert (tmp_path / path).is_file()
+
+
 def test_cleanup_rejects_same_size_replaced_artifact(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -370,10 +421,7 @@ def test_artifact_manifest_preserves_distinct_input_logical_paths(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
 
@@ -419,10 +467,7 @@ def test_service_port_never_serves_public_artifact_bytes(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["manager_gateway_public_jobs"] = True
 
@@ -460,10 +505,7 @@ def test_public_gateway_cannot_discover_or_preview_job_input_source(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["manager_gateway_public_jobs"] = True
 
@@ -508,10 +550,7 @@ def test_job_detail_declares_outputs_generated_after_the_run(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     job_repository = JobRepository()
@@ -533,10 +572,8 @@ def test_job_detail_declares_outputs_generated_after_the_run(
 
     assert response.status_code == 200
     detail = response.get_json()["task_detail"]
-    assert detail["generated_output_requests"] == ["ic_statistics"]
-    assert {item["name"] for item in detail["output_declarations"]} >= {
-        "ic_statistics", "ic_statistics_summary",
-    }
+    assert detail["generated_output_requests"] == ["ic_statistics_summary"]
+    assert {item["name"] for item in detail["output_declarations"]} == {"ic_statistics_summary"}
 
 
 def test_public_job_projection_redacts_nested_private_fields() -> None:
@@ -562,10 +599,7 @@ def test_public_job_projection_redacts_nested_private_fields() -> None:
 def test_user_can_bulk_clear_retained_results_by_workspace(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
 
@@ -611,10 +645,7 @@ def test_user_can_delete_terminal_job_history_without_touching_active_or_other_j
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
 
@@ -695,10 +726,7 @@ def test_artifact_cleanup_only_removes_expired_staging_files(tmp_path) -> None:
 def test_preview_cleanup_reports_failed_unlink_and_can_retry(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -741,10 +769,7 @@ def test_retry_cleanup_preserves_path_still_referenced_by_active_artifact(
 ) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path / "artifacts"))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -771,10 +796,7 @@ def test_retry_cleanup_preserves_path_still_referenced_by_active_artifact(
 
 def test_terminal_job_stream_replays_durable_terminal_state(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
-    app = Flask(__name__)
-    app.secret_key = "test"
-    app.register_blueprint(sft_bp)
-    client = app.test_client()
+    client = _artifact_test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
@@ -793,3 +815,47 @@ def test_terminal_job_stream_replays_durable_terminal_state(tmp_path, monkeypatc
 
     assert "event: result" in body
     assert '"status":"succeeded"' in body
+
+
+def test_workspace_history_routes_pin_identity_and_reject_stale_previews(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
+    monkeypatch.setenv("FACTORTESTER_SERVER_ID", "storage-zone")
+    client = _artifact_test_client()
+    with client.session_transaction() as session:
+        session["username"] = "alice"
+    repo = JobRepository()
+    _create_job(repo, job_id="done")
+    _create_job(repo, job_id="active", status=JobStatus.RUNNING)
+    _create_job(repo, job_id="other-workspace", workspace_id="workspace-2")
+    _create_job(repo, job_id="other-owner", owner="bob")
+    path = "/api/jobs/history?workspace_id=workspace-1&server_id=storage-zone"
+    history = client.get(path).get_json()
+    assert history["storage_server_id"] == "storage-zone"
+    assert {job["job_id"] for job in history["jobs"]} == {"done", "active"}
+    assert not history["has_more"]
+    assert client.get(path + "&page=2").get_json()["jobs"] == []
+    assert client.get(path.replace("storage-zone", "execution-zone")).status_code == 409
+    assert client.delete(path).status_code == 409
+
+    state = client.get(path + "&view=cleanup").get_json()["cleanup"]
+    assert state["job_count"] == 1
+    delete = path + f"&expected_count=1&expected_token={state['token']}"
+    assert client.delete(delete.replace("workspace-1", "workspace-2")).status_code == 409
+
+    child = replace(repo.load("done"), job_id="supplement", job_role="supplemental",
+                    parent_job_id="done", supplemental_kind="report_output_generation",
+                    supplemental_identity="test", status=JobStatus.QUEUED, terminal_assurance=None)
+    repo.create_or_load_supplemental(child)
+    assert client.get(path + "&view=cleanup").get_json()["cleanup"]["active_supplemental"]
+    assert client.delete(delete).status_code == 409
+    repo.transition("supplement", JobStatus.CANCELLED)
+    assert client.delete(delete).status_code == 409
+    state = client.get(path + "&view=cleanup").get_json()["cleanup"]
+    assert state["job_count"] == 2
+    fresh = path + f"&expected_count=2&expected_token={state['token']}"
+    assert client.delete(fresh).get_json()["deleted_jobs"] == 2
+    assert client.delete(fresh).status_code == 409
+    assert [job["job_id"] for job in client.get(path).get_json()["jobs"]] == ["active"]
+    assert repo.load("other-workspace") and repo.load("other-owner")

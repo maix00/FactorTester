@@ -1,6 +1,51 @@
 from __future__ import annotations
 
+import hashlib
+from pathlib import Path
+
+import pytest
+
+from server.jobs.artifacts import load_json_artifact, resolve_artifact_path
 from server.manager.services.job_artifact_query import query_artifact_value
+
+
+def test_artifact_path_verifies_content_without_loading_a_whole_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path))
+    path = tmp_path / "fills.csv"
+    payload = b"price,qty\n101,1\n"
+    path.write_bytes(payload)
+    expected_hash = hashlib.sha256(payload).hexdigest()
+
+    def fail_read_bytes(_):
+        pytest.fail("hash verification materialized the artifact")
+
+    monkeypatch.setattr(Path, "read_bytes", fail_read_bytes)
+    assert resolve_artifact_path(path.name, expected_hash=expected_hash) == path
+    path.write_bytes(b"price,qty\n103,1\n")
+    with pytest.raises(RuntimeError, match="integrity check failed"):
+        resolve_artifact_path(path.name, expected_hash=expected_hash)
+
+
+def test_json_artifact_hashes_the_same_bytes_it_deserializes(tmp_path, monkeypatch):
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path))
+    path = tmp_path / "receipt.json"
+    payload = b'{"ok":true}'
+    path.write_bytes(payload)
+    expected_hash = hashlib.sha256(payload).hexdigest()
+    read_bytes = Path.read_bytes
+    reads = []
+
+    def observed_read_bytes(target):
+        assert target == path
+        reads.append(target)
+        return read_bytes(target)
+
+    monkeypatch.setattr(Path, "read_bytes", observed_read_bytes)
+    assert load_json_artifact(path.name, expected_hash) == {"ok": True}
+    assert reads == [path]
+    path.write_bytes(b'{"ok":false}')
+    with pytest.raises(RuntimeError, match="integrity check failed"):
+        load_json_artifact(path.name, expected_hash)
 
 
 def test_table_query_returns_only_requested_page() -> None:
@@ -218,3 +263,47 @@ def test_chart_range_uses_milliseconds_for_second_epoch_artifacts() -> None:
 
     assert result["series"][0]["timestamps"] == [1_700_000_000]
     assert result["series"][0]["values"] == [100]
+
+
+def test_series_projection_preserves_extrema_of_the_selected_drawdown():
+    value = {"series": [{
+        "timestamps": list(range(100)),
+        "values": [100] * 100,
+        "drawdown": [-0.71 if index == 45 else 0 for index in range(100)],
+    }]}
+    equities = query_artifact_value(value, {"mode": "series", "max_points": 20})
+    drawdowns = query_artifact_value(value, {
+        "mode": "series", "max_points": 20, "sample_by": "drawdown",
+    })
+    assert len(drawdowns["series"][0]["timestamps"]) <= 20
+    assert -0.71 not in equities["series"][0]["drawdown"]
+    assert -0.71 in drawdowns["series"][0]["drawdown"]
+    with pytest.raises(ValueError, match="sampling field"):
+        query_artifact_value(value, {"mode": "series", "sample_by": "unknown"})
+
+
+def test_artifact_projection_rejects_same_size_result_replacement(tmp_path, monkeypatch):
+    import os
+
+    from server.manager.services import job_artifact_query as projections
+
+    monkeypatch.setenv("GTHT_JOB_ARTIFACT_ROOT", str(tmp_path))
+    path = tmp_path / "equity.json"
+    original = b'{"series":[{"timestamps":[1],"values":[4]}]}'
+    modified = original.replace(b"[4]", b"[8]")
+    path.write_bytes(original)
+    stamp = path.stat().st_mtime_ns
+    metadata = {
+        "name": "equity_curve_data", "state": "active", "content_type": "application/json",
+        "relative_path": path.name, "size_bytes": len(original),
+        "content_hash": hashlib.sha256(original).hexdigest(),
+    }
+    monkeypatch.setattr(projections.JobArtifactCatalog, "list", lambda *_args, **_kwargs: [metadata])
+    query = projections.JobArtifactQueryService(object())
+    args = dict(job_id="job", name="equity_curve_data", principal="alice", request={"mode": "series"})
+
+    assert query.query(**args)["series"][0]["values"] == [4]
+    path.write_bytes(modified)
+    os.utime(path, ns=(stamp, stamp))
+    with pytest.raises(RuntimeError, match="integrity check failed"):
+        query.query(**args)

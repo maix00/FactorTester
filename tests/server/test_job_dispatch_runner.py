@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import pytest
+from amqp.exceptions import MessageNacked
+
 from server.jobs.dispatch import DispatchMessage, DispatchOutbox
 from server.jobs.dispatch.dispatcher import DispatchRunner
 
@@ -71,8 +74,15 @@ def test_kombu_publisher_uses_celery_protocol_and_target_queue(monkeypatch):
     captured = {}
 
     class FakeApp:
-        def __init__(self, name, broker):
+        def __init__(self, name, broker, **options):
             captured["broker"] = broker
+            captured["options"] = options
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            captured["closed"] = True
 
         def send_task(self, task, **kwargs):
             captured["task"] = task
@@ -88,6 +98,12 @@ def test_kombu_publisher_uses_celery_protocol_and_target_queue(monkeypatch):
     assert kwargs["routing_key"] == "factortester.jobs.remote-main.8001"
     assert kwargs["exchange"].name == "factortester"
     assert kwargs["serializer"] == "json"
+    assert captured["options"]["broker_transport_options"] == {"confirm_publish": True, "read_timeout": publisher.confirm_timeout, "write_timeout": publisher.confirm_timeout}
+    assert captured["options"]["broker_connection_timeout"] == publisher.confirm_timeout
+    assert kwargs["confirm_timeout"] == publisher.confirm_timeout
+    assert kwargs["delivery_mode"] == 2 and kwargs["mandatory"] is True
+    assert kwargs["queue"].durable is True and kwargs["exchange"].durable is True
+    assert captured["closed"] is True
 
 
 def test_offline_target_is_deferred_not_published(tmp_path):
@@ -103,3 +119,81 @@ def test_offline_target_is_deferred_not_published(tmp_path):
     row = outbox.get(("job-offline", 1))
     assert row.status == "pending"
     assert row.attempts == 0
+
+
+@pytest.mark.parametrize('failure', [TimeoutError('confirmation timed out'), MessageNacked('broker nack')])
+def test_unconfirmed_publication_never_marks_outbox_sent(tmp_path, monkeypatch, failure):
+    import celery
+    from server.jobs.dispatch.dispatcher import KombuPublisher
+    closed = []
+
+    class BrokerFailure:
+        def __init__(self, *args, **kwargs):
+            assert kwargs['broker_transport_options']['confirm_publish'] is True
+        def __enter__(self): return self
+        def __exit__(self, *args): closed.append(True)
+        def send_task(self, *args, **kwargs): raise failure
+
+    monkeypatch.setattr(celery, 'Celery', BrokerFailure)
+    outbox = DispatchOutbox(tmp_path/'jobs.sqlite')
+    outbox.enqueue(_message('unconfirmed'))
+    result = DispatchRunner(outbox, KombuPublisher('amqp://isolated.invalid//')).run_once()
+    assert result['failed'] == 1 and result['sent'] == 0
+    row = outbox.get(('unconfirmed', 1))
+    assert row.status == 'failed' and row.attempts == 1
+    assert closed == [True]
+
+
+def test_planning_publication_also_waits_for_broker_confirmation(monkeypatch):
+    import celery
+    from server.jobs.dispatch.dispatcher import KombuPublisher
+    sent = []
+    class App:
+        def __init__(self, *args, **kwargs):
+            assert kwargs['broker_transport_options'] == {'confirm_publish': True, 'read_timeout': 3.5, 'write_timeout': 3.5}
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def send_task(self, task, **kwargs):
+            assert kwargs['confirm_timeout'] == 3.5
+            sent.append(task)
+    monkeypatch.setattr(celery, 'Celery', App)
+    KombuPublisher('amqp://isolated.invalid//', confirm_timeout=3.5).publish_plan(_message())
+    assert sent == ['factortester.jobs.plan']
+
+
+@pytest.mark.parametrize('value', [0, -1, float('inf'), float('nan')])
+def test_publisher_rejects_unbounded_or_invalid_confirmation_timeout(value):
+    from server.jobs.dispatch.dispatcher import KombuPublisher
+    with pytest.raises(ValueError, match='finite and positive'):
+        KombuPublisher('amqp://isolated.invalid//', confirm_timeout=value)
+
+
+def test_celery_applies_confirm_options_to_actual_amqp_connection_without_connecting():
+    from celery import Celery
+    with Celery('confirm-configuration-check', broker='amqp://isolated.invalid//',
+                broker_transport_options={'confirm_publish': True, 'read_timeout': 2.5, 'write_timeout': 2.5}, broker_connection_timeout=2.5) as app:
+        with app.connection_for_write() as connection:
+            assert connection.transport_options == {'confirm_publish': True, 'read_timeout': 2.5, 'write_timeout': 2.5}
+            assert connection.connect_timeout == 2.5
+            assert connection.connected is False
+
+
+def test_outbox_remains_publishing_until_confirmed_send_returns(tmp_path, monkeypatch):
+    import celery
+    from server.jobs.dispatch.dispatcher import KombuPublisher
+    outbox=DispatchOutbox(tmp_path/'jobs.sqlite')
+    outbox.enqueue(_message('confirmed'))
+    observed=[]
+    class ConfirmingApp:
+        def __init__(self,*args,**kwargs):
+            assert kwargs['broker_transport_options']['confirm_publish'] is True
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def send_task(self,*args,**kwargs):
+            observed.append(outbox.get(('confirmed',1)).status)
+            assert observed[-1]=='publishing'
+            # Return represents the successful blocking confirmation boundary.
+    monkeypatch.setattr(celery,'Celery',ConfirmingApp)
+    result=DispatchRunner(outbox,KombuPublisher('amqp://isolated.invalid//')).run_once()
+    assert observed==['publishing']
+    assert result['sent']==1 and outbox.get(('confirmed',1)).status=='sent'

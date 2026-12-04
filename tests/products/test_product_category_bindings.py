@@ -25,7 +25,7 @@ from server.modules.products.product_category_store import (
     update_product_category,
 )
 from server.modules.products import product_group_store
-from server.modules.shared import price_services
+from server.services import product_catalog
 from server.modules.products import product_category_paths
 from server.modules.products import product_category_store
 from tools.data.sqlite.account_manager import ensure_account_manager_sqlite_store
@@ -40,21 +40,21 @@ COMPOSITE_ID = "cnfutures_day_night×cnfutures_sector"
 def clear_product_caches():
     # Other catalog tests intentionally reload the CN futures module. Rebuild
     # cached trees so these contract tests never retain old class identities.
-    importlib.reload(price_services)
+    importlib.reload(product_catalog)
     for cache in (
-        price_services.cached_products,
-        price_services.cached_contracts,
-        price_services.cached_product_tree,
-        price_services.cached_product_tree_for_category,
+        product_catalog.cached_products,
+        product_catalog.cached_contracts,
+        product_catalog.cached_product_tree,
+        product_catalog.cached_product_tree_for_category,
         product_category_paths._source_category_tree,
     ):
         cache.cache_clear()
     yield
     for cache in (
-        price_services.cached_products,
-        price_services.cached_contracts,
-        price_services.cached_product_tree,
-        price_services.cached_product_tree_for_category,
+        product_catalog.cached_products,
+        product_catalog.cached_contracts,
+        product_catalog.cached_product_tree,
+        product_catalog.cached_product_tree_for_category,
         product_category_paths._source_category_tree,
     ):
         cache.cache_clear()
