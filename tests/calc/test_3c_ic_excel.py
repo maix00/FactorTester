@@ -515,7 +515,12 @@ def main(argv: list[str] | None = None) -> None:
     print(f'OK: {out}')
 
 
-def test_test3c_workbook_smoke():
+def test_test3c_workbook_smoke(tmp_path, monkeypatch, synthetic_main_workbook):
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "OUT_DIR", tmp_path / "ic-workbook")
+    monkeypatch.setattr(module, "CNFutures", synthetic_main_workbook.make_product)
+    monkeypatch.setattr(module, "_product_name", lambda code: f"{code}.DCE")
+    monkeypatch.setattr(module, "DEFAULT_START_DATE", "2025-01-06")
     out_path = OUT_DIR / '_smoke_ic_excel_check.xlsx'
     build_workbook(['A', 'B'], DEFAULT_START_DATE, 3, DEFAULT_RF_MINUTES, out_path)
     wb = load_workbook(out_path, read_only=False, data_only=False)

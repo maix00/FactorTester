@@ -34,14 +34,8 @@ from openpyxl.styles import Alignment
 from openpyxl.utils.datetime import from_excel
 
 from sources.LocalCNFutures.CNFutures import CNFutures
-from tools.data.types import DataTime
-from tools.data.types import finest_index
-from tools.data.types import DataColumn
 from tools.data.types import DataFreq
-from tools.factors.authoring import ColumnRef
-from tools.factors.adapters.alpha.expression import EvaluateContext
-from tools.factors.FactorFamily import FactorFamily
-from tools.factors.adapters.alpha.evaluation.session import FactorEvaluationSession
+from tests.calc.window_audit import window_audit_series
 from tools.factors.adapters.alpha.rolling.windows import _resolve_windows
 
 from tests.calc import (
@@ -94,16 +88,7 @@ ET.register_namespace('r', NS_R)
 # ---------------------------------------------------------------------------
 # 最小因子类
 # ---------------------------------------------------------------------------
-class _OpenAdjustedFactor(FactorFamily):
 
-    @staticmethod
-    def factor_expr():
-        return ColumnRef(DataColumn.OPEN_ADJUSTED)
-
-
-# ---------------------------------------------------------------------------
-# 辅助
-# ---------------------------------------------------------------------------
 def _styled_cell(ws, value, *, fill=None, font=None, alignment=None, number_format=None):
     cell = WriteOnlyCell(ws, value=value)
     if fill is not None:
@@ -153,15 +138,6 @@ def _normalise_excel_datetime(value):
         return from_excel(value)
     return value
 
-
-def _normalise_series_index(series: pd.Series) -> pd.Series:
-    index = finest_index(series.index) if isinstance(series.index, pd.MultiIndex) else series.index
-    ts_index = pd.DatetimeIndex(index)
-    if ts_index.tz is not None:
-        ts_index = ts_index.tz_convert('Asia/Shanghai').tz_localize(None)
-    series = series.copy()
-    series.index = ts_index
-    return series
 
 
 def _shift_bars(product: CNFutures) -> dict[str, int]:
@@ -330,32 +306,9 @@ def _write_price_sheet(ws, trading_days: list, times: list, opens: list, adjs: l
 # ---------------------------------------------------------------------------
 # Sheet 2: BACKEND
 # ---------------------------------------------------------------------------
-def _factor_window(times: list) -> tuple[DataTime, DataTime]:
-    if not times:
-        raise ValueError("cannot build factor window without price times")
-    start = pd.Timestamp(times[0])
-    end = pd.Timestamp(times[-1])
-    if start.tzinfo is None:
-        start = start.tz_localize("Asia/Shanghai")
-    if end.tzinfo is None:
-        end = end.tz_localize("Asia/Shanghai")
-    return DataTime(ts=start), DataTime(ts=end)
-
 
 def _backend_shift(product: CNFutures, shift_val, times: list) -> pd.Series:
-    """用后端 ShiftOp 计算 shift，返回 index=signal_time 的 Series。"""
-    start_dt, end_dt = _factor_window(times)
-    tester = FactorEvaluationSession(products=[product], start_dt=start_dt, end_dt=end_dt)
-    factor = _OpenAdjustedFactor().get_factor(**{'$F': '1min', '$Rev': '0'})
-    factor.evaluate([product], start_dt=start_dt, end_dt=end_dt)
-
-    col_ref = ColumnRef(DataColumn.OPEN_ADJUSTED)
-    shift_expr = col_ref.shift(shift_val)
-
-    freq = DataFreq('1min')
-    ctx = EvaluateContext(products=[product], freq=freq)
-    df = shift_expr.evaluate(ctx=ctx)
-    return _normalise_series_index(pd.Series(pd.to_numeric(df[product], errors='coerce')))
+    return window_audit_series(product, [("result", shift_val)], times, operation="shift")["result"]
 
 
 def _write_backend_sheet(ws, product: CNFutures, times: list) -> dict[str, int]:
@@ -365,13 +318,7 @@ def _write_backend_sheet(ws, product: CNFutures, times: list) -> dict[str, int]:
     headers = ['trade_time', 'SHIFT_10MIN', 'SHIFT_5BAR', 'SHIFT_1DAY', 'SHIFT_1DAY_30MIN']
     _write_header(ws, headers)
 
-    shift_series: dict[str, pd.Series] = {}
-    for sn, sv in SHIFTS:
-        try:
-            shift_series[sn] = _backend_shift(product, sv, times)
-        except Exception as e:
-            print(f'  WARNING: backend shift {sn} failed: {e}')
-            shift_series[sn] = pd.Series(dtype=float)
+    shift_series = window_audit_series(product, SHIFTS, times, operation="shift")
 
     for i, t in enumerate(times):
         ts = pd.Timestamp(t)
@@ -678,7 +625,12 @@ def main() -> None:
             sys.exit(1)
 
 
-def test_shift_workbook_for_a_product():
+def test_shift_workbook_for_a_product(tmp_path, monkeypatch, synthetic_main_workbook):
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "TEST_2A_DIR", synthetic_main_workbook.path.parent)
+    monkeypatch.setattr(module, "TEST_4A_DIR", tmp_path / "shift")
+    monkeypatch.setattr(module, "CNFutures", lambda name: synthetic_main_workbook.product)
+    monkeypatch.setattr(module, "_product_name", lambda code: "A.DCE")
     out_path = process_product('A')
     wb = load_workbook(out_path, read_only=False, data_only=False)
     try:

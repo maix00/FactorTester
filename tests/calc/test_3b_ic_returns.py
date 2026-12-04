@@ -439,7 +439,12 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1)
 
 
-def test_backend_ic_re_workbook_for_a_product():
+def test_backend_ic_re_workbook_for_a_product(tmp_path, monkeypatch, synthetic_main_workbook):
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "TEST_3A_DIR", tmp_path / "no-prior-workbooks")
+    monkeypatch.setattr(module, "TEST_3B_DIR", tmp_path / "ic-returns")
+    monkeypatch.setattr(module, "CNFutures", synthetic_main_workbook.make_product)
+    monkeypatch.setattr(module, "_product_name", lambda code: f"{code}.DCE")
     out_path = process_product('A', rf_minutes=DEFAULT_RF_MINUTES)
     expected_rf = _read_test3a_rf(TEST_3A_DIR / 'A.xlsx') or DEFAULT_RF_MINUTES
     wb = load_workbook(out_path, read_only=True, data_only=False)
