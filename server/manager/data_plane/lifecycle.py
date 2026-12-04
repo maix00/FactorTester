@@ -70,9 +70,15 @@ class TransferLifecycle:
     def fail(self, attempt_id: str, error: BaseException | str) -> None:
         attempt = self.attempts.require(attempt_id)
         if attempt.status not in TERMINAL_ATTEMPT_STATUSES:
-            self.attempts.transition(
-                attempt_id, AttemptStatus.FAILED, error=str(error),
-            )
+            try:
+                self.attempts.transition(
+                    attempt_id, AttemptStatus.FAILED, error=str(error),
+                )
+            except ValueError:
+                # Another request may finish this same stream after require().
+                # Its terminal result wins; do not replace the original error.
+                if self.attempts.require(attempt_id).status not in TERMINAL_ATTEMPT_STATUSES:
+                    raise
         transfer = self.requests.require(attempt.transfer_id)
         if transfer.status in TERMINAL_TRANSFER_STATUSES:
             return
@@ -80,7 +86,11 @@ class TransferLifecycle:
             target = TransferStatus.FAILED
         else:
             target = TransferStatus.RETRY_WAIT
-        self.requests.transition(transfer.transfer_id, target)
+        try:
+            self.requests.transition(transfer.transfer_id, target)
+        except ValueError:
+            if self.requests.require(transfer.transfer_id).status not in TERMINAL_TRANSFER_STATUSES:
+                raise
 
 
 __all__ = ["TransferLifecycle"]

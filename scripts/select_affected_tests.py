@@ -2097,5 +2097,14 @@ EXACT_PATH_TESTS["server/manager/services/research_object_transfer.py"] = (
     "tests/server/test_federated_public_data.py",
 )
 
+EXACT_PATH_TESTS["server/manager/data_plane/lifecycle.py"] = (
+    "tests/server/test_transfer_lifecycle_terminal_race.py",
+    "tests/scripts/test_worktree_manager_data_plane_local_download.py",
+    "tests/scripts/test_worktree_manager_data_plane_resume.py",
+    "tests/scripts/test_worktree_manager_data_plane_integrity.py",
+    "tests/scripts/test_worktree_manager_object_transfer.py",
+    "tests/server/test_research_transfer_keycloak.py",
+)
+
 if __name__ == "__main__":
     raise SystemExit(main())
