@@ -1,0 +1,105 @@
+{
+  "date": "2026-12-04",
+  "scope_base": "ef380d4b3",
+  "code_head": "a665a8386bc90f22d75f2641d3804966da9c1081",
+  "full_suite": {
+    "sha": "d9a66bad9",
+    "passed": 6447,
+    "failed": 46,
+    "errors": 0,
+    "skipped": 11,
+    "seconds": 635.64,
+    "original_failure_ids_still_failing": 46,
+    "new_failure_ids": [],
+    "log_sha256": "f09bca0d2e759a7db821f55a6037fcbac9649a06312120e221c80b501ce6785b",
+    "raw_receipts": ".artifacts/acceptance/443-next-slice-20261204"
+  },
+  "post_full_suite_fixed_original_ids": [
+    "tests/scripts/test_research_sharing_browser.py::test_research_creation_uses_the_authoritative_mode",
+    "tests/scripts/test_research_sharing_browser.py::test_research_sharing_uses_keycloak_only_routes_and_confirms_claim",
+    "tests/server/test_research_catalog_keycloak_session.py::test_research_principal_picker_uses_native_verified_keycloak_session",
+    "tests/server/test_server_research.py::test_server_agent_report_can_be_explicitly_shared_with_provenance"
+  ],
+  "remaining_original_by_subtraction": 42,
+  "native_audit": {
+    "candidate_sha": "13b120943ce724e014c4317de7abccb7ca5c0b17",
+    "candidate_clean_after_check": true,
+    "patch_sha256": "5f434623922dbdbcc83bb40d3efd0a5c90baecb28146325f8bb44630bfdd6f12",
+    "apply_check_exit": 0,
+    "applied": false,
+    "compiled": false,
+    "executed": false,
+    "source_sha256": {
+      "crates/backtest/src/engine.rs": "6ad6e424e03c53cfef56b9d18f1f85655e2c2bdeb42e0e030193c8b84aa92ef4",
+      "crates/common/src/cache/position.rs": "6bf255f0697dae7de795e684ca317367d055441c5e0b8cf30fcac0b735232ea0"
+    },
+    "semantics": "Reuse upstream order/position counters; retain minimal global raw-frame count. No matcher, fill, position accounting, FIFO/close-today or fee changes. Not whole memory/semantic qualification.",
+    "covered_count_paths": [
+      "build_result",
+      "log_post_run",
+      "total_positions_with_snapshots"
+    ],
+    "limitation": "Static/apply-check only. Canonical full result copying remains explicit materialization and is not claimed memory bounded by this patch."
+  },
+  "resource_and_454_audit": {
+    "candidate_sha": "13b120943ce724e014c4317de7abccb7ca5c0b17",
+    "no_native_build_or_retry_this_slice": true,
+    "no_active_native_compiler": true,
+    "target_sizes_bytes": {
+      ".artifacts/nautilus-build/host-target": 2727034880,
+      ".artifacts/nautilus-rc10-qualification/target": 428802048
+    },
+    "combined_bytes": 3155836928,
+    "combined_limit_bytes": 3221225472,
+    "reserve_bytes": 67108864,
+    "combined_headroom_including_reserve_bytes": 65388544,
+    "remaining_beyond_reserve_bytes": -1720320,
+    "unused_partial_temporary_files_found": 0,
+    "removed_owned_unused_map_bytes": 3,
+    "cleanup_decision": "No further confirmed disposable target/cache files. Preserve necessary compiled dependencies, installed native, wheels, audit receipts, data and active candidate worktree. No global prune. Full executable incremental requirement unknown; a failed reserve admission is not a total disk estimate.",
+    "fund_snapshot": "0f2577652c2508fcbe1d5c72a413387bbc9c289f",
+    "artifact_event_contract_equal": true,
+    "artifact_event_sha256": "d40c7579b1e99825650dc0447007929811f04fd93953ab666055fb6b0d4990d3",
+    "fund_worktree_modified": false
+  },
+  "raw_sha256": {
+    "resource-and-454-audit.json": "0d2353eb3e084fa3980a6d95f7c187969c294a91b9e4014c8efc4710ec9f75c1",
+    "tr443-next-developer-commit.log": "130a43c790d394fedf20252b077d888a3a56c25e0ca062f988c7cef139990b25",
+    "tr443-next-entrypoints-commit.log": "41b25f968db353032ed4d0574029d7c7b000cf55cb7a93ff6c6c89519b3e8fa9",
+    "rc10-counter-rebase-unapplied.patch": "5f434623922dbdbcc83bb40d3efd0a5c90baecb28146325f8bb44630bfdd6f12",
+    "rc10-counter-audit.json": "65a00eb91f458d2c59a1c94667597c05acf277a16251e5705667be08bcd10a48",
+    "tr443-next-entrypoints.log": "2ab8d8e9a09c4a8e386f830667898ddb35f9d35f9994a5b66c9bcb776f5db5d9",
+    "tr443-next-full-suite.log": "f09bca0d2e759a7db821f55a6037fcbac9649a06312120e221c80b501ce6785b",
+    "tr443-next-developer.log": "e5ce61a940382fb64aa3be382d76a3b0d67fc4af3ed53163743832cbc8112fe6",
+    "tr443-next-sharing-browser-fixed.log": "ff4e186097532c11b93a9b5dffe1cfb20ea81be091f04f3727f6f28476adb57a",
+    "cleanup.json": "b55d9a8c6d9b08658bbce34e953e5fd628c3258e7ad3dd93f26c83a9a27a0eda",
+    "tr443-next-sharing-browser-commit.log": "14569fae9120b7ee45e5f4ce7fc72e321abe6b59f5e09b883833b2ba86b31d30",
+    "tr443-next-server-sharing-commit.log": "dd357e11d2edc5c0dedcfb3bf36e3acd424d03564cc9839e1b440957eb72678c",
+    "origin-feat-fetch.log": "0dab965a7aefc59ae41c5777e0c36dadfa2ba789beea572f6a4a0c0f21453764",
+    "tr443-next-principal-picker-commit.log": "3b55d3f8e01f7ba3562242c8f1cb49bdb34019dc2be2cedf573310d64fbb004f",
+    "tr443-next-sharing-browser-fixed-creation-390.png": "762ef181cef9a3517af2fe467df34a55508e0cef43f587ed0243004f49ac5bb7",
+    "tr443-next-sharing-browser-fixed-creation-1440.png": "eb54498fd0c24f7edfdd565f94a61f16bd35bdaea3dfc0673d6ba52e544025b0",
+    "tr443-next-report-history-commit.log": "a988d9f60705a361d198fa4e3e23af641680a369816021f8d46f18657b86df1f",
+    "tr443-next-sharing-browser-creation-390.png": "1867f4cbbc17530cc9c2b500f4606b8a6c9ea6923ee8a3d1e73cca2f9d703242",
+    "tr443-next-principal-picker.log": "a2f14463ed2e89a56d05a55b3f6ecbcafca97ec7ea1ef9b46c0c2fc27cba00c7",
+    "tr443-next-report-history.log": "faef4f886a6f7d3724b4dcbf21d422069881717f790e6689a4d8797324a6ed67",
+    "tr443-next-server-sharing.log": "1721285dfa8668922fb2ac077cc867c6c158a86d016d9a5c46cd9ad333adb6cc",
+    "tr443-next-sharing-browser.log": "cc27ebf00821b74505ecaeef00a11cdfe7fda40a1fe1c72d21c340a968e88b34",
+    "tr443-next-sharing-browser-creation-1440.png": "3d75859f5fda7cd662f149943737152faddf441bf482c02a797e08fd1ae0fa17"
+  },
+  "cleanup": {
+    "reason": "finished owned synthetic browser harnesses; tests, successful/failed logs and screenshots retained",
+    "removed": [
+      {
+        "path": "/tmp/tr443-next-sharing-browser",
+        "allocated_bytes": 6541312
+      },
+      {
+        "path": "/tmp/tr443-next-sharing-browser-fixed",
+        "allocated_bytes": 6524928
+      }
+    ],
+    "freed_allocated_bytes": 13066240
+  },
+  "origin_feat_after_fetch": "68a9b142085ac96c65203084b1dcd5583fc27c62"
+}

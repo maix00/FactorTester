@@ -147,8 +147,7 @@
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed",
-      "post_full_suite_focused": "passed at070ed7bcb/0886ba062; current rendered hooks, not another full suite"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/scripts/test_react_account_entry_browser.py::test_account_entry_uses_shared_settings_and_has_a_return_path",
@@ -158,8 +157,7 @@
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed",
-      "post_full_suite_focused": "passed at070ed7bcb/0886ba062; current rendered hooks, not another full suite"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/scripts/test_report_lazy_rendering.py::test_report_leaf_rendering_waits_for_intersection",
@@ -249,7 +247,8 @@
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "failed",
+      "post_full_suite_focused": "passed in current complete modules and normal hooks; not another complete full-suite result"
     },
     {
       "nodeid": "tests/scripts/test_research_sharing_browser.py::test_research_creation_uses_the_authoritative_mode",
@@ -259,7 +258,8 @@
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "failed",
+      "post_full_suite_focused": "passed in current complete modules and normal hooks; not another complete full-suite result"
     },
     {
       "nodeid": "tests/scripts/test_workspace_assistance_behavior.py::test_workspace_behavior[test_page_assistance_workspace.js]",
@@ -829,7 +829,7 @@
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_catalog_refresh_barrier.py::test_refresh_consumes_request_before_sending_response[]",
@@ -859,7 +859,7 @@
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_cli_aliases.py::test_traderesearch_cli_aliases_share_legacy_entrypoints",
@@ -869,7 +869,7 @@
       "priority_if_unresolved": "P2",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_client_release_upload.py::test_release_upload_access_requires_manager_session",
@@ -1069,7 +1069,7 @@
       "priority_if_unresolved": "P2",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_job_dispatch_smoke.py::test_create_probe_enqueues_only_target_port",
@@ -1239,7 +1239,8 @@
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "failed",
+      "post_full_suite_focused": "passed in current complete modules and normal hooks; not another complete full-suite result"
     },
     {
       "nodeid": "tests/server/test_research_export.py::test_publication_export_route_streams_markdown",
@@ -1319,7 +1320,8 @@
       "priority_if_unresolved": "P1",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "failed",
+      "post_full_suite_focused": "passed in current complete modules and normal hooks; not another complete full-suite result"
     },
     {
       "nodeid": "tests/server/test_server_research_collaboration.py::test_branch_read_resolves_against_creator_workspace",
@@ -1449,7 +1451,7 @@
       "priority_if_unresolved": "P2",
       "first_replay": "failed",
       "latest_evidence": "still_failing_in_last_replay",
-      "latest_full_suite": "failed"
+      "latest_full_suite": "passed"
     },
     {
       "nodeid": "tests/server/test_factor_param_resolution_caching.py::test_overview_is_built_once_per_request",
@@ -1489,6 +1491,34 @@
   "invalid_attempt": "wrong-runtime-pytest.log preserved separately; base Python collection is not treated as project regression evidence",
   "limits": "No new full-suite green claim. This record classifies observed failures, not authorization vulnerabilities; status fixes are supported by normal focused tests. No permission relaxation, case deletion, production changes or hook bypass.",
   "latest_full_suite": {
+    "sha": "d9a66bad9",
+    "passed": 6447,
+    "failed": 46,
+    "errors": 0,
+    "skipped": 11,
+    "seconds": 635.64,
+    "original_failure_ids_still_failing": 46,
+    "new_failure_ids": [],
+    "log_sha256": "f09bca0d2e759a7db821f55a6037fcbac9649a06312120e221c80b501ce6785b",
+    "raw_receipts": ".artifacts/acceptance/443-next-slice-20261204"
+  },
+  "latest_full_suite_pending_modules": {
+    "tests/data/test_factor_workspace.py": 1,
+    "tests/data/test_sqlite_connection_lifecycle.py": 1,
+    "tests/scripts/test_research_sharing_browser.py": 2,
+    "tests/scripts/test_workspace_assistance_behavior.py": 2,
+    "tests/scripts/test_worktree_flask_manager.py": 25,
+    "tests/scripts/test_worktree_manager_agent_gateway.py": 1,
+    "tests/scripts/test_worktree_manager_federation_sync.py": 1,
+    "tests/scripts/test_worktree_manager_object_transfer.py": 3,
+    "tests/scripts/test_worktree_manager_public_catalog.py": 5,
+    "tests/server/test_job_dispatch_smoke.py": 1,
+    "tests/server/test_local_report_publication.py": 1,
+    "tests/server/test_report_collaboration_http.py": 1,
+    "tests/server/test_research_catalog_keycloak_session.py": 1,
+    "tests/server/test_server_research.py": 1
+  },
+  "previous_full_suite": {
     "sha": "f028a5252",
     "passed": 6439,
     "failed": 53,
@@ -1500,44 +1530,11 @@
     "log_sha256": "72006688e7b9d5b5c26738f2e16c1164be21b45745eb1035f7495132713bf53b",
     "raw_receipts": ".artifacts/acceptance/443-current-route-slice-20261204"
   },
-  "latest_full_suite_pending_modules": {
-    "tests/data/test_factor_workspace.py": 1,
-    "tests/data/test_sqlite_connection_lifecycle.py": 1,
-    "tests/scripts/test_client_broker_accounts_browser.py": 1,
-    "tests/scripts/test_react_account_entry_browser.py": 1,
-    "tests/scripts/test_research_sharing_browser.py": 2,
-    "tests/scripts/test_workspace_assistance_behavior.py": 2,
-    "tests/scripts/test_worktree_flask_manager.py": 25,
-    "tests/scripts/test_worktree_manager_agent_gateway.py": 1,
-    "tests/scripts/test_worktree_manager_federation_sync.py": 1,
-    "tests/scripts/test_worktree_manager_object_transfer.py": 3,
-    "tests/scripts/test_worktree_manager_public_catalog.py": 5,
-    "tests/server/test_agent_flow_authorization.py": 1,
-    "tests/server/test_catalog_report_client_sync.py": 1,
-    "tests/server/test_cli_aliases.py": 1,
-    "tests/server/test_fixed_service_checkout.py": 1,
-    "tests/server/test_job_dispatch_smoke.py": 1,
-    "tests/server/test_local_report_publication.py": 1,
-    "tests/server/test_report_collaboration_http.py": 1,
-    "tests/server/test_research_catalog_keycloak_session.py": 1,
-    "tests/server/test_server_research.py": 1,
-    "tests/skills/test_traderesearch_server_maintenance_skill.py": 1
-  },
-  "previous_full_suite": {
-    "sha": "22d1420b6",
-    "passed": 6425,
-    "failed": 62,
-    "errors": 0,
-    "skipped": 11,
-    "seconds": 626.71,
-    "original_failure_ids_still_failing": 62,
-    "new_failure_ids": [],
-    "log_sha256": "5f457dc1415b8b44a9c25db609608414172d450d5a03107ced1ff71b882c7604",
-    "raw_receipts": ".artifacts/acceptance/443-owner-fixture-full-20261204"
-  },
-  "post_full_suite_frontend_fixed_original_ids": [
-    "tests/scripts/test_client_broker_accounts_browser.py::test_trading_selects_and_checks_accounts_on_the_current_device[390]",
-    "tests/scripts/test_react_account_entry_browser.py::test_account_entry_uses_shared_settings_and_has_a_return_path"
+  "post_full_suite_current_migration_fixed_original_ids": [
+    "tests/scripts/test_research_sharing_browser.py::test_research_creation_uses_the_authoritative_mode",
+    "tests/scripts/test_research_sharing_browser.py::test_research_sharing_uses_keycloak_only_routes_and_confirms_claim",
+    "tests/server/test_research_catalog_keycloak_session.py::test_research_principal_picker_uses_native_verified_keycloak_session",
+    "tests/server/test_server_research.py::test_server_agent_report_can_be_explicitly_shared_with_provenance"
   ],
-  "remaining_original_after_focused_frontend_by_set_difference": 51
+  "remaining_original_after_focused_migrations_by_set_difference": 42
 }
