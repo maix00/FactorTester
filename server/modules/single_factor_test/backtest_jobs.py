@@ -489,8 +489,8 @@ def retry_test_job(job_id: str):
             attempt=old.attempt + 1,
             step_mode=old.step_mode,
             retention_mode=old.retention_mode,
-            deployment_id=_deployment_id(),
-            service_port=detect_port(request.environ),
+            deployment_id=(job_spec.get("execution_binding") or {}).get("route_id") or _deployment_id(),
+            service_port=(job_spec.get("execution_binding") or {}).get("service_port") or detect_port(request.environ),
             # A retry is a new JobAttempt executed by the currently deployed
             # backend. Keep the immutable RunSpec, but attest the code that
             # will execute this attempt.

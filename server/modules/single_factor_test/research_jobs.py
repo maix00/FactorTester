@@ -313,11 +313,26 @@ def _prepare_local_research_run_request(
                 details={"current_revision": configuration["revision"]},
             )
     if 'screening' in analyses:
-        if analyses != ['screening'] or step_mode or data.get('execution_selection'):
-            raise _RunRequestError('screening-only requires an independent ordinary local Run')
+        if analyses != ['screening'] or step_mode:
+            raise _RunRequestError('screening-only requires an independent ordinary Run')
         from server.services.screening_strategy_runs import prepare
+        from server.identity.keycloak_authorization import AuthorizationUnavailable
         try:
-            return prepare(configuration, owner, workspace_id, task_name, acting_profile_ref, acting_profile_name)
+            prepared = prepare(configuration, owner, workspace_id, task_name, acting_profile_ref, acting_profile_name)
+            if data.get('execution_selection'):
+                from server.modules.single_factor_test.execution_nodes import bind_prepared_execution
+                from server.jobs.assurance import canonical_hash
+                binding = bind_prepared_execution(prepared, data['execution_selection'])
+                expected = data.get('expected_execution_binding_ref')
+                if expected and expected != canonical_hash(binding):
+                    raise _RunRequestError('execution binding changed', status_code=409)
+                prepared['execution_binding'] = binding
+                prepared['execution_selection'] = deepcopy(data['execution_selection'])
+            return prepared
+        except _RunRequestError:
+            raise
+        except AuthorizationUnavailable as exc:
+            raise _RunRequestError(str(exc), status_code=503) from exc
         except PermissionError as exc:
             raise _RunRequestError(str(exc), status_code=403) from exc
         except (KeyError, ValueError, OSError) as exc:
