@@ -43,3 +43,12 @@ no inbound LeoMax port or market API, and keeps D data readonly.
 No actual current configuration/route/grant is claimed from historical templates.
 This check stops at the legitimate access boundary; it does not ask to change
 that boundary or start another experiment.
+
+## Superseding authenticated check, 2026-12-04
+
+The user authorized self-sign-in and the agent completed both browser and normal
+CLI device login. The earlier authentication-required observation is historical,
+not a current unresolved login prerequisite. See [current authenticated facts](leomax-public-current-facts-2026-12-04.md).
+Identity/network/services/dispatch/node-directory metadata were obtained; exact
+node client/verifier, broker private route and source grants are not exposed by
+those declarations. No host fallback or control change was made.
