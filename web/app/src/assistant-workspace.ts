@@ -1,3 +1,5 @@
+import {assistedPageDocuments} from "./assisted-page-documents.ts";
+import {AssistanceApplications} from "./assistance-applications.ts";
 import { AssistantContextPublisher, type AssistanceStatus } from "./assistant-context-publisher.ts";
 import type { AssistantResearchContext } from "./assistant-research-context.ts";
 
@@ -26,10 +28,19 @@ export class AssistantWorkspaceSession {
   private onStatus:(status:AssistanceStatus) => void;
   private renewal:Promise<void> | null = null;
   private closed = false;
+  private unsubscribe:()=>void=()=>undefined;
+  private applications!:AssistanceApplications;
+  private pollTimer:ReturnType<typeof setInterval>;
 
   private constructor(request:Request, profileID:string, workspaceID:string, onStatus:(status:AssistanceStatus) => void) {
     this.requestAPI=request; this.profileID=profileID; this.workspaceID=workspaceID; this.onStatus=onStatus;
     this.attach(workspaceID);
+    this.unsubscribe=assistedPageDocuments.subscribe(()=>this.publishPages());
+    this.publishPages();
+    this.pollTimer=setInterval(()=>{
+      if(assistedPageDocuments.hasPages())void this.publisher.synchronized().then(()=>this.applications.poll()).catch(()=>undefined);
+    },1000);
+    (this.pollTimer as unknown as {unref?:()=>void}).unref?.();
   }
 
   static async open(request:Request, profileID:string, onStatus:(status:AssistanceStatus) => void = () => undefined):Promise<AssistantWorkspaceSession> {
@@ -77,18 +88,24 @@ export class AssistantWorkspaceSession {
 
   async close():Promise<void> {
     if (this.closed) return;
-    this.closed=true; this.desired=null;
+    this.closed=true; this.desired=null;this.unsubscribe();clearInterval(this.pollTimer);this.applications.close();
     try {await this.publisher.close();}
     finally {await this.release(this.workspaceID).catch(cause => {if (!isExpired(cause)) throw cause;});}
   }
 
+  private publishPages():void {
+    const {tabs,active_tab_id}=assistedPageDocuments.snapshot();this.publisher.setPages(tabs,active_tab_id);
+  }
+
   private attach(id:string):void {
+    this.applications?.close();
+    this.applications=new AssistanceApplications(this.requestAPI,this.profileID,id);
     let publisher:AssistantContextPublisher;
     publisher = new AssistantContextPublisher(this.requestAPI,this.profileID,id,status => {
       if (!this.closed && this.publisher === publisher) this.onStatus(status);
     });
     this.publisher=publisher;
-    publisher.set(this.desired);
+    publisher.set(this.desired);this.publishPages();
   }
 
   private async release(id:string):Promise<void> {

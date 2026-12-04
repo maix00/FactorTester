@@ -20,6 +20,8 @@ import { ResultView } from "./result-view.tsx";
 import { TRDataTable } from "./data-table.tsx";
 import { DetailsPanel } from "./details-panel.tsx";
 import { JobDetail } from "./job-detail.tsx";
+import { usePageInstance } from "../page-instance.ts";
+import { ReportLiveIndex, reportIndexRevision } from "../report-live-index.ts";
 import "./report-branch-reader.css";
 
 type Row = Record<string, any>;
@@ -222,23 +224,46 @@ export function ReportBranchReader({ target, source, initialChapterID = "", onCh
   const { session } = useAuth(), username = session?.username || "anonymous";
   const [fontSize,setFontSize] = useState(() => {try {return readReportFont(window.localStorage,username);} catch {return 16;}});
   useEffect(() => {try {writeReportFont(window.localStorage,username,fontSize);} catch { /* Storage may be unavailable. */ }}, [username,fontSize]);
+  const { active = true } = usePageInstance();
+  const activeRef=useRef(active);activeRef.current=active;
   const indexURL = reportResourceURL(target,["index"]);
   const [index,setIndex] = useState<Row | null>(null), [chapterID,setChapterID] = useState(""), [chapter,setChapter] = useState<Row | null>(null);
   const [error,setError] = useState(""), [loading,setLoading] = useState(false), [indexRevision,setIndexRevision] = useState(0), [chapterRevision,setChapterRevision] = useState(0);
+  const liveRef=useRef<{refresh:()=>void;live:ReportLiveIndex<Row>}|null>(null);
   const [resourceURLs,setResourceURLs]=useState<Record<string,string>>({});
   useEffect(() => {
-    const controller = new AbortController(); setIndex(null); setChapter(null); setChapterID(""); setError("");
-    if (!source && !indexURL) {setError(t("report.exportMissingSource"));return () => controller.abort();}
+    setIndex(null); setChapter(null); setChapterID(""); setError("");
+    if (!source && !indexURL) {setError(t("report.exportMissingSource"));return;}
     setLoading(true);
-    void (source ? source.index() : request(indexURL!,{signal:controller.signal})).then(result => {
-      if (controller.signal.aborted) return;
-      if (!Array.isArray(result.chapters)) throw new Error(t("researchDetail.invalidResponse"));
-      const chosen = result.chapters.some((item:Row) => item.component_id === initialChapterID) ? initialChapterID : String(result.chapters[0]?.component_id || "");
-      setIndex(result); setChapterID(chosen);
-    }).catch(reason => {if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : String(reason));})
-      .finally(() => {if (!controller.signal.aborted) setLoading(false);});
-    return () => controller.abort();
+    const live = new ReportLiveIndex<Row>(
+      signal => source ? source.index() : request(indexURL!,{signal}), reportIndexRevision,
+      result => {
+        if (!Array.isArray(result.chapters)) throw new Error(t("researchDetail.invalidResponse"));
+        setIndex(result);
+        setChapterID(current => result.chapters.some((item:Row) => item.component_id === current) ? current
+          : result.chapters.some((item:Row) => item.component_id === initialChapterID) ? initialChapterID
+          : String(result.chapters[0]?.component_id || ""));
+        setError(""); setLoading(false);
+      }, reason => {setError(reason instanceof Error ? reason.message : String(reason));setLoading(false);},
+    );
+    const refresh = () => {
+      const visible=activeRef.current && document.visibilityState !== "hidden";
+      live.setActive(visible);
+      if (visible) void live.refresh();
+    };
+    refresh();
+    const timer=window.setInterval(refresh,5000);
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    // Page visibility is independent of document visibility in Dockview/mobile stacks.
+    liveRef.current={refresh,live};
+    return () => {
+      live.dispose(); window.clearInterval(timer);window.removeEventListener("focus",refresh);
+      document.removeEventListener("visibilitychange",refresh);
+      if(liveRef.current?.live===live)liveRef.current=null;
+    };
   }, [indexURL,indexRevision,source,t]);
+  useEffect(()=>{liveRef.current?.refresh();},[active]);
   const chapterURL = chapterID ? reportResourceURL(target,["chapters",chapterID]) : null;
   useEffect(() => {
     const controller = new AbortController(); setChapter(null); if (!index || !chapterID || (!source && !chapterURL)) return () => controller.abort();
@@ -294,6 +319,6 @@ export function ReportBranchReader({ target, source, initialChapterID = "", onCh
   const tree = useMemo(() => reportTree(Array.isArray(chapter?.components) ? chapter.components : []),[chapter]);
   return <section className="tr-report-reading" aria-label={t("report.read")} style={{"--tr-report-font-size":`${fontSize}px`} as React.CSSProperties}>
     {index?.chapters?.length ? <div className="tr-report-reading-toolbar"><label className="tr-report-reading-choice"><span>{t("report.chapter")}</span><Select aria-label={t("report.chapter")} value={chapterID || undefined} onChange={value => {setChapterID(value);onChapterChange?.(value);}} options={index.chapters.map((item:Row) => ({value:String(item.component_id || ""),label:String(item.title || item.component_id || "")})).filter((item:Row) => item.value)} /></label><Popover trigger="click" title={t("report.readingSettings")} content={<label className="tr-report-reading-font"><span>{t("report.fontSize")}</span><Select aria-label={t("report.fontSize")} value={fontSize} options={REPORT_FONT_SIZES.map(size => ({value:size,label:`${size} px`}))} onChange={setFontSize} /></label>}><Button type="text" icon={<FontSizeOutlined />} aria-label={t("report.readingSettings")} /></Popover></div> : null}
-    {loading ? <Spin tip={t("loading")} /> : error ? <Alert type="error" showIcon message={t("loadFailed")} description={error} action={<Button onClick={() => index && !source ? setChapterRevision(value => value + 1) : setIndexRevision(value => value + 1)}>{t("retry")}</Button>} /> : chapter ? <article>{tree.map(node => <ReportTreeNode key={String(node.component.component_id)} node={node} assets={chapter.assets || []} resources={chapter.local_resources || []} bindings={bindingsByComponent} target={target} source={source} chapterID={chapterID} resourceURLs={resourceURLs} />)}</article> : index ? <Empty description={t("empty")} /> : null}
+    {loading ? <Spin aria-label={t("loading")} /> : error ? <Alert type="error" showIcon message={t("loadFailed")} description={error} action={<Button onClick={() => index && !source ? setChapterRevision(value => value + 1) : setIndexRevision(value => value + 1)}>{t("retry")}</Button>} /> : chapter ? <article>{tree.map(node => <ReportTreeNode key={String(node.component.component_id)} node={node} assets={chapter.assets || []} resources={chapter.local_resources || []} bindings={bindingsByComponent} target={target} source={source} chapterID={chapterID} resourceURLs={resourceURLs} />)}</article> : index ? <Empty description={t("empty")} /> : null}
   </section>;
 }

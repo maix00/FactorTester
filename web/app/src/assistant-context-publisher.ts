@@ -1,3 +1,4 @@
+import type {AssistedPage} from "./assisted-page-documents.ts";
 import { researchAssistanceSnapshot, type AssistantResearchContext } from "./assistant-research-context.ts";
 
 type Request = (url:string, options?:RequestInit) => Promise<any>;
@@ -9,6 +10,9 @@ function sameContext(a:AssistantResearchContext | null, b:AssistantResearchConte
 
 /** Serialize updates so an old response cannot restore the previous page. */
 export class AssistantContextPublisher {
+  private pages:AssistedPage[]=[];
+  private activePage="";
+  private pagesKey="";
   private desired:AssistantResearchContext | null = null;
   private published:AssistantResearchContext | null = null;
   private possiblyPublished = new Set<string>();
@@ -35,15 +39,23 @@ export class AssistantContextPublisher {
     this.start();
   }
 
+  setPages(tabs:AssistedPage[], active:string):void {
+    if(this.closed)return;
+    const key=JSON.stringify([tabs,active]);if(key===this.pagesKey)return;
+    this.pagesKey=key;this.pages=tabs;this.activePage=active;this.generation++;this.start();
+  }
+
+  synchronized():Promise<void> {return this.wait();}
+
   /** A turn must use an acknowledged, freshly authorized page. */
   async ready():Promise<void> {
     if (this.closed) throw new Error("Assistant workspace is closed");
-    if (this.desired || this.failure) { this.generation++; this.start(); }
+    if (this.desired || this.pages.length || this.failure) { this.generation++; this.start(); }
     await this.wait();
   }
 
   async close():Promise<void> {
-    if (!this.closed) {this.closed = true;this.desired = null;this.generation++;this.start();}
+    if (!this.closed) {this.closed = true;this.desired = null;this.pages=[];this.activePage="";this.generation++;this.start();}
     await this.wait();
   }
 
@@ -70,22 +82,22 @@ export class AssistantContextPublisher {
       const generation = this.generation, target = this.desired;
       this.onStatus("syncing");
       try {
-        if (target) {
+        const tabs:AssistedPage[]=[...this.pages];
+        if(target && !tabs.some(tab=>tab.tab_id===target.pageId))tabs.push({tab_id:target.pageId,kind:"research",research_id:target.researchId,assistance:researchAssistanceSnapshot(target)});
+        const active=tabs.find(tab=>tab.tab_id===this.activePage)||tabs.find(tab=>tab.tab_id===target?.pageId)||tabs[0];
+        if (active) {
           // A timed-out request may still have been accepted by the server.
-          this.possiblyPublished.add(target.pageId);
+          for(const tab of tabs)this.possiblyPublished.add(tab.tab_id);
           const result = await this.request("/api/client/profile-agent/assistance/publish", {
-            method:"POST",body:JSON.stringify({profile_id:this.profileID,workspace_id:this.workspaceID,tab_id:target.pageId,
-              workspace:{client_revision:++this.clientRevision,active_tab_id:target.pageId,tabs:[{
-                tab_id:target.pageId,kind:"research",research_id:target.researchId,assistance:researchAssistanceSnapshot(target),
-              }]} }),
+            method:"POST",body:JSON.stringify({profile_id:this.profileID,workspace_id:this.workspaceID,tab_id:active.tab_id,
+              workspace:{client_revision:++this.clientRevision,active_tab_id:active.tab_id,tabs} }),
           });
-          if (result.page?.tab_id !== target.pageId || result.page?.assistance?.document?.research_id !== target.researchId) {
+          if (result.page?.tab_id !== active.tab_id || JSON.stringify(result.page?.assistance?.document)!==JSON.stringify(active.assistance.document)) {
             this.published = null;
-            throw new Error("Research context is not authorized");
+            throw new Error("Page context is not authorized");
           }
           this.published = target;
-          this.possiblyPublished.clear();
-          this.possiblyPublished.add(target.pageId);
+          this.possiblyPublished=new Set(tabs.map(tab=>tab.tab_id));
         } else {
           for (const pageID of this.possiblyPublished) {
             await this.remove(pageID);
@@ -105,7 +117,7 @@ export class AssistantContextPublisher {
         if (!target && !this.possiblyPublished.size) this.failure = null;
       }
       this.completed = generation;
-      if (generation === this.generation) this.onStatus(this.failure ? "unavailable" : target ? "ready" : "idle");
+      if (generation === this.generation) this.onStatus(this.failure ? "unavailable" : target || this.pages.length ? "ready" : "idle");
     }
   }
 }

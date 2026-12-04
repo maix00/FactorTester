@@ -29,6 +29,7 @@ import { useStrategyEditor } from "../configuration/strategy-editor.tsx";
 import { CodeView } from "../configuration/code-view.tsx";
 import { acknowledgeSave, createDraft, fieldSchema, parseDraft, readPath, writePath,
          type Draft, type JSONObject, type Path } from "../configuration/draft.ts";
+import {useAssistedPlan} from "../configuration/use-assisted-plan.ts";
 import "../configuration/editor.css";
 
 interface Workspace { workspace_id: string; title: string }
@@ -71,6 +72,7 @@ export function TestConfigurationPage({ embedded = false }: { embedded?: boolean
   const [contract, setContract] = useState<Contract | null>(null);
   const outputChoices = (contract?.outputs ?? []).filter(item => item.before_run && item.analyses.includes(analysis));
   const documentSchema = useMemo(() => contract ? planSchema(contract.schema, contract.outputs ?? []) : null, [contract]);
+  useAssistedPlan(instance.id,instance.active !== false,workspace,planDraft,documentSchema,setPlanDraft);
   const selectedOutputs = readPath(planValue.value, ["run_spec", "output_requests"]);
   const changeOutputs = (value: string[]): void => setPlanDraft(current => current ? {
     ...current, text: writePath(current.text, ["run_spec", "output_requests"], value), source: "form",

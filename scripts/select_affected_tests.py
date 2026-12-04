@@ -1942,6 +1942,21 @@ for _path in (
     "tests/scripts/fixtures/backtest_results/strategy_selection.js",
 ):
     EXACT_PATH_TESTS[_path] = ("tests/server/test_backtest_retirement.py",)
+# Current React replacements retain the retired behavior suite's public test IDs.
+for _path in (
+    "web/app/src/report-live-index.ts", "web/app/src/report-live-index.test.ts",
+    "web/app/src/components/report-branch-reader.tsx", "web/app/src/assisted-page-documents.ts",
+    "web/app/src/assisted-page-documents.test.ts", "web/app/src/assistance-applications.ts",
+    "web/app/src/assistant-context-publisher.ts", "web/app/src/assistant-workspace.ts",
+    "web/app/src/configuration/use-assisted-plan.ts", "web/app/src/configuration/assisted-plan.ts",
+    "web/app/src/configuration/assisted-plan.test.ts", "tests/scripts/react_page_assistance.py",
+    "tests/scripts/react_report_live_updates.py", "tests/scripts/test_workspace_assistance_behavior.py",
+):
+    EXACT_PATH_TESTS[_path] = tuple(dict.fromkeys((
+        *EXACT_PATH_TESTS.get(_path, ("tests/release/test_configuration_editor_frontend.py",)),
+        "tests/scripts/test_workspace_assistance_behavior.py",
+    )))
+
 for _path in LEGACY_FRONTEND_FIXTURE_PATHS:
     EXACT_PATH_TESTS[_path] = ("tests/scripts/test_legacy_frontend_retirement.py",)
 for _path in RETIRED_LEGACY_FRONTEND_TEST_PATHS:
