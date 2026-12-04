@@ -66,25 +66,38 @@ setupIonicReact({{mode:'md'}});
                         };
                     }""", mobile)
                     page.add_script_tag(path=str(bundle))
-                    reference = page.locator(".tr-settings-card .tr-object-reference").filter(has_text="Alice")
-                    reference.wait_for()
-                    assert page.locator(".tr-settings-card .tr-property-groups").is_visible()
-                    assert page.locator(".tr-settings-card .tr-property-group:first-child .tr-property-list dt").count() == 3
+                    account_root = page.locator(".tr-mobile-settings-body" if mobile else ".tr-settings-content")
+                    reference = account_root.locator(".tr-object-reference").filter(has_text="Alice")
+                    try:
+                        reference.wait_for()
+                    except Exception:
+                        (tmp_path / "account-failure.txt").write_text(page.locator("body").inner_text())
+                        page.screenshot(path=str(tmp_path / "account-failure.png"))
+                        raise
+                    assert account_root.locator(".tr-property-groups").is_visible()
+                    assert account_root.locator(".tr-property-group:first-child .tr-property-list dt").count() == 3
                     if not mobile:
                         page.wait_for_function("""() => ![...document.querySelectorAll('.tr-settings-overlay')].some(element => /ant-zoom-(appear|enter)/.test(element.className))""")
-                    page.wait_for_function("""() => [...document.querySelectorAll('.tr-settings-card .tr-property-list > div')].every(row => row.getBoundingClientRect().height >= 41)""")
-                    rows = page.locator(".tr-settings-card .tr-property-list > div")
+                    try:
+                        page.wait_for_function("""() => [...document.querySelectorAll('.tr-settings-content .tr-property-list > div, .tr-mobile-settings-body .tr-property-list > div')].every(row => row.getBoundingClientRect().height >= 39)""")
+                    except Exception:
+                        dimensions = account_root.locator(".tr-property-list > div").evaluate_all(
+                            "nodes => nodes.map(n => ({height:n.getBoundingClientRect().height, text:n.innerText, display:getComputedStyle(n).display, parent:n.parentElement.parentElement.className}))")
+                        raise AssertionError(dimensions)
+                    rows = account_root.locator(".tr-property-list > div")
                     boxes = rows.evaluate_all("elements => elements.map(element => ({height:element.getBoundingClientRect().height}))")
                     assert len(boxes) == 5
-                    assert max(box["height"] for box in boxes) <= 43
+                    # Current shared settings use compact 40px rows, not the retired 42px card.
+                    assert min(box["height"] for box in boxes) >= 39
+                    assert max(box["height"] for box in boxes) <= 41
                     assert max(box["height"] for box in boxes) - min(box["height"] for box in boxes) <= 1
-                    action = page.locator(".tr-settings-card .tr-account-actions button").bounding_box()
-                    value = page.locator(".tr-settings-card .tr-property-group:first-child .tr-property-list dd").last.bounding_box()
+                    action = account_root.locator(".tr-account-actions button").bounding_box()
+                    value = account_root.locator(".tr-property-group:first-child .tr-property-list dd").last.bounding_box()
                     assert abs(action["x"] + action["width"] - value["x"] - value["width"]) <= 1
 
                     assert action["height"] <= 28  # Shared AppTheme derives a 27px small control.
-                    assert not page.locator(".tr-settings-card").get_by_text("Manager", exact=True).count()
-                    assert page.locator(".tr-settings-card").get_by_text("管理控制台" if zh else "Admin console: manage", exact=True).is_visible()
+                    assert not account_root.get_by_text("Manager", exact=True).count()
+                    assert account_root.get_by_text("管理控制台" if zh else "Admin console: manage", exact=True).is_visible()
                     assert page.url == f"http://127.0.0.1:{server.server_port}/app"
                     assert reference.inner_text() == "Alice"
                     reference.click()
