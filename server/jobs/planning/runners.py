@@ -24,7 +24,7 @@ def plan_job(payload: dict[str, Any], sink: Any, cancel_event: Any) -> None:
     from server.services.factor_inputs.resolver import (
         frozen_factor_param_scope,
     )
-    from server.services.factor_registry import transient_factor_source_scope
+    from server.jobs.dispatch.retained_sources import factor_source_scope
 
     owner = str(spec.get("_owner") or payload.get("_owner") or "").strip()
     resolver = nullcontext()
@@ -36,10 +36,7 @@ def plan_job(payload: dict[str, Any], sink: Any, cancel_event: Any) -> None:
         resolver = frozen_factor_param_scope(owner, frozen_factors)
     from server.jobs.planning.research_execution import build_execution_plan
 
-    with resolver, transient_factor_source_scope(
-        str(payload.get("transient_factor_source_scope_id") or ""),
-        owner=owner,
-    ):
+    with resolver, factor_source_scope(payload, owner=owner):
         kind = str(payload.get("kind") or "")
         plan = build_execution_plan(kind, spec)
         if kind == "ic":

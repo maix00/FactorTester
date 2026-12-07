@@ -16,8 +16,9 @@ def _factor_runtime_scope(payload: dict[str, Any]):
     )
     from server.services.factor_registry import (
         run_factor_source_policy_scope,
-        transient_factor_source_scope,
     )
+
+    from .retained_sources import factor_source_scope
 
     run_spec = payload.get("run_spec") or {}
     frozen_factors = (run_spec.get("configuration") or {}).get(
@@ -26,10 +27,7 @@ def _factor_runtime_scope(payload: dict[str, Any]):
     owner = str(payload.get("_owner") or "").strip()
     with (
         frozen_factor_param_scope(owner, frozen_factors),
-        transient_factor_source_scope(
-            str(payload.get("transient_factor_source_scope_id") or ""),
-            owner=owner,
-        ),
+        factor_source_scope(payload, owner=owner),
         run_factor_source_policy_scope(run_spec, owner=owner),
     ):
         yield
