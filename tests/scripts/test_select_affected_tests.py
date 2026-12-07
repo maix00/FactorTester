@@ -4,6 +4,27 @@ from pathlib import Path
 from scripts import select_affected_tests as selector
 
 
+def test_container_images_select_real_package_and_build_admission_contracts():
+    required = {
+        "tests/scripts/test_container_cli_package.py",
+        "tests/scripts/test_public_python_dependencies.py",
+        "tests/scripts/test_public_container_deployment.py",
+        "tests/scripts/test_local_container_deployment.py",
+        "tests/scripts/test_public_build_capacity.py",
+        "tests/scripts/test_public_prebuilt_image.py",
+        "tests/release/test_frozen_cli_smoke.py",
+        "tests/cli/test_strategy_commands.py",
+    }
+    for deployment in ("factortester-public", "factortester-server"):
+        mode, targets = selector.select({
+            f"deploy/docker/{deployment}/FactorTester.Dockerfile",
+        })
+        assert mode == "SCOPED"
+        assert required <= set(targets)
+    # Other deployment changes retain the conservative default.
+    assert selector.select({"deploy/docker/job-dispatch/Dockerfile.worker"}) == ("FULL", [])
+
+
 def test_configuration_editor_selects_schema_and_real_frontend_checks():
     assert selector.select({"tools/testers/settings/json_schema.py"}) == (
         "SCOPED", ["tests/server/test_configuration_editor_schema.py", "tests/server/test_screening_authoring_contract.py"],

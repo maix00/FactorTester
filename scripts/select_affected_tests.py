@@ -431,6 +431,26 @@ EXACT_PATH_TESTS = {
     "server/jobs/dispatch/worker_app.py": (
         "tests/server/test_job_dispatch_celery.py",
     ),
+    # Container images are qualified by their build/admission contracts and
+    # the actual source-free CLI package, not source-tree imports alone.
+    "deploy/docker/factortester-public/FactorTester.Dockerfile": (
+        "tests/scripts/test_container_cli_package.py",
+        "tests/scripts/test_public_build_builder.py",
+        "tests/scripts/test_public_release_prepare.py",
+        "tests/scripts/test_public_container_runtime.py",
+        "tests/scripts/test_public_python_dependencies.py",
+        "tests/scripts/test_public_container_deployment.py",
+        "tests/scripts/test_public_prebuilt_image.py",
+        "tests/scripts/test_public_incremental_image.py",
+        "tests/scripts/test_public_publish_noop_push.py",
+        "tests/scripts/test_public_build_capacity.py",
+        "tests/scripts/test_local_container_deployment.py",
+        "tests/release/test_beta_release_pipeline.py",
+        "tests/release/test_frozen_cli_smoke.py",
+        "tests/cli/test_strategy_commands.py",
+        "tests/cli/test_strategy_actor.py",
+        "tests/cli/test_strategy_intent_commands.py",
+    ),
     "deploy/docker/factortester-public/compose.yaml": (
         "tests/scripts/test_public_container_deployment.py",
     ),
@@ -1372,6 +1392,10 @@ for _path in (
     'sources/research.py',
 ):
     EXACT_PATH_TESTS[_path] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get(_path, ('tests/server/test_job_dispatch_celery.py',)), 'tests/server/test_source_tasks.py')))
+
+EXACT_PATH_TESTS["deploy/docker/factortester-server/FactorTester.Dockerfile"] = (
+    EXACT_PATH_TESTS["deploy/docker/factortester-public/FactorTester.Dockerfile"]
+)
 
 PREFIX_PATH_TESTS = {
     'docs/deployment-drafts/leomax-public/': ('tests/scripts/test_leomax_execution_draft.py',),
