@@ -4,6 +4,7 @@ services:
   dispatcher:
     image: ${TR_DISPATCH_IMAGE:?set a qualified immutable application image}
     pull_policy: never
+    user: ${TR_CONTROL_RUNTIME_USER:?set existing Manager business UID:GID}
     entrypoint: []
     command: [python, -m, server.jobs.dispatch.service]
     restart: unless-stopped
