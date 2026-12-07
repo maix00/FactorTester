@@ -9,7 +9,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "web/app"
@@ -143,9 +143,9 @@ createRoot(document.getElementById('root')!).render(<App />);
                     ).input_value()
                     assert "#research_share=" in url and "?research_share=" not in url
                     page.get_by_role("button", name="撤销", exact=True).first.click()
-                    assert page.get_by_text(
+                    expect(page.get_by_text(
                         "撤销后不能再领取；已领取的权限保留。"
-                    ).is_visible()
+                    )).to_be_visible()
                     page.locator(
                         ".ant-popconfirm-buttons:visible button.ant-btn-primary"
                     ).click()
