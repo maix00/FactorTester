@@ -1,14 +1,20 @@
 # Execution-only node
 
-This Linux Compose starts one Celery worker, one bounded market API, and one
-host-local data-I/O/cache service, **no Manager, SQLite replica, CouchDB
+The base Linux Compose starts one Celery worker and one host-local data-I/O/cache
+service, **no Manager, SQLite replica, CouchDB
 credentials or second broker**. Use a tested versioned
 execution image; configure the owner-only node descriptor and scoped Keycloak
 clients before `docker compose --env-file <node.env> config` / `up -d`.
+No market client, market secret or host port is required by this base file.
+The optional market service now requires an explicit second file:
+`docker compose --env-file <node.env> -f compose.yaml -f compose.market.yaml config`.
+Only enable it after its identity and private reverse route are authorized.
 The worker's database is private metadata, not an alternate Job authority.
 Set `TR_NODE_RUNTIME_SETTINGS` to a node-owned JSON settings file containing
-`{"data_dir":"/data","sqlite_db_path":"/node-state/metadata.sqlite"}`.
-Worker and market mount it read-only at the runtime's existing settings path;
+the values from `runtime.settings.example.json`. In particular, the existing
+D-drive layout needs `source_data_dirs.LocalCNFutures=/data/LocalCNFutures`;
+`data_dir=/data` alone would point the legacy provider one directory too high.
+Worker (and optional market) mount it read-only at the runtime's existing settings path;
 do not mount the Manager's database or settings into an execution-only node.
 
 Manager owns its Job repository, dispatcher and RabbitMQ. The node connects to
@@ -51,9 +57,20 @@ Do not place credentials in the descriptor, source tree or browser payloads.
 Same-kernel containers can mount the same source files/cache directory and use
 the same `TR_SHARED_STORAGE_ID`. Their installation/source identities remain
 different. Separate machines and Docker Desktop/native macOS cannot share
-physical pages. Memory limits (2 GiB worker + 512 MiB market by default) do not
-replace aggregate host capacity admission; budget Manager, broker, identity,
-databases and OS headroom separately before enabling more nodes.
+physical pages. The worker uses one prefork child so Celery can recycle its
+process after a task; its default 1 GiB RSS threshold is not a hard limit. The
+container limit remains 2 GiB by default with swap disabled (plus 512 MiB for
+the market service),
+and earlier builds reached about 3.84 GB RSS on the full T/TL replay. The
+current macOS full-window replay used about 1.86 GiB RSS with a separate Data I/O
+process. The Linux 2 GiB cgroup acceptance still requires a full Job and its
+cgroup peak and OOM counters. Recycling controls memory retained between tasks.
+
+The worker also enforces `TR_MAX_INPUT_BARS`, which defaults to 1,000,000 input
+Bars across the staged signal and physical catalogs. Set a higher value for
+the isolated full-window acceptance if its source receipts exceed that count.
+This changes the input count limit. The worker and Data I/O service continue
+to enforce their separate memory limits.
 
 The desktop user's local runtime is a different, private execution option. It
 is started by the signed-in desktop user on that user's computer; it does not
@@ -63,3 +80,111 @@ download package, but it does not invoke the user's local runtime. This
 operator Compose is only for Manager-managed execution nodes and does not
 auto-download or enable the desktop runtime. No local-runtime package is
 published until a signed catalog entry and matching artifact are installed.
+
+## Windows host admission
+
+A Windows computer can host this Linux execution node through WSL2 and a
+compatible Linux container engine. The worker, Data I/O socket and shared
+cache must live in the same Linux environment. Give that environment a unique
+storage-domain ID, separate from the Windows host and every other machine.
+Keep active Parquet, cache and node-state files in its Linux filesystem.
+Check source adapters against the mounted paths before advertising offers.
+ChatGPT device access and a signed-in desktop application do not enroll a
+Manager-managed node.
+
+For LeoMax, the reported 32 GB RAM and x86_64 CPU are sufficient to attempt
+one bounded worker. These hardware details have not been independently
+verified on that machine. WSL2 access, a running container engine, a compatible
+tested image and the following network/identity configuration remain prerequisites.
+The installed Python 3.13, Git and Node do not supply this runtime. Reuse a
+tested Linux amd64 image with its matching Alpha/Nautilus wheels. CUDA and the
+reported RTX 5060 are not prerequisites for the current CPU factor/replay path.
+
+| Connection | Direction and authority |
+| --- | --- |
+| Node registration, leases, Job RPC and result upload | Node to its owning Manager over authenticated HTTPS. Node tokens bind issuer, audience, node and Manager, with `tr:execution:node`. |
+| Work delivery | Node to the owning Manager's RabbitMQ, with ACLs limited to the exact target queue. The Compose bundle supplies no broker listener or external firewall rule. |
+| Market API | Authorized Manager to the node's advertised market endpoint with `tr:market:read`. The default host binding is loopback, so it does not provide remote reachability. |
+| Local data batches | Worker to Data I/O over a private Linux Unix socket and shared immutable cache files. |
+| Persisted authority | Manager retains Jobs and publishes verified reports. Node SQLite is private metadata. Node report/input transfers use bounded, hashed HTTP blocks, without direct access to Manager SQLite, PostgreSQL or CouchDB. |
+
+Use an existing approved private route, such as the site's WireGuard network,
+for broker and market reachability. A node behind NAT can initiate control and
+broker connections, but its market endpoint also needs a Manager-reachable
+route. Site-specific listener, TLS and routing configuration must be reviewed
+before activation. PostgreSQL's independent tunnel does not authorize general
+node or broker access. Never reuse a desktop user's browser session as the
+node service identity.
+
+Node registration has a 60-second directory TTL and requires continuing
+heartbeats. Registration alone grants no user access. The user needs the
+existing resource-scoped `use` authorization for the selected node and source
+installation. The descriptor must identify the actual tested service deployment,
+Bundle version/fingerprint, offers and adapters; empty offers cannot satisfy
+data requirements.
+
+Before enabling a persistent node, validate Compose without starting services,
+verify CA/issuer/audience and the exact queue ACL, and review the proposed
+descriptor and resource grants. Then run an isolated one-worker acceptance
+against a non-production Manager/broker namespace: register, check permissions
+and expiry, preview/submit a small frozen T/TL Job, download and hash-check all
+selected outputs, exercise cancellation and worker restart, and compare both
+factor modes on identical source inputs. Retain cgroup peak, swap/OOM counters,
+elapsed time and disk peak. Start with 2 CPUs, one prefork child and prefetch one;
+budget worker, Data I/O, market service and OS headroom separately. The existing
+2 GiB worker and 1 GiB Data I/O defaults require workload-specific verification.
+This procedure does not authorize production registration, new grants or trades.
+
+
+## Local source preparation (no registration or price copy)
+
+Use the actual reviewed source package/runtime and its source-owned Bundle
+manifest. Supply small target/installation/explicit-bindings JSON files; source
+owner, node and Manager must match. Run in the Linux node's current source tree:
+
+```sh
+python -m scripts.server.prepare_execution_node \
+  --target /config/target.json --bundle sources/Local/bundle.json \
+  --installation /config/installation.json --bindings /config/tl-t-bindings.json \
+  --member LocalCNFuturesContractMIN1 --data-root /data/LocalCNFutures/data_mink_product \
+  --output /node-state/prepared-new
+```
+
+The command reads at most64 explicit source bindings and the existing bounded
+footer budget, never walks/copies price data, logs in or registers. It reuses
+`execution_node_inventory` and the source's canonical/legacy identity schema
+resolver; row identity is still checked at actual read. It writes inventory and
+per-object repair reasons into a new owned directory; a ready `node.json` is
+written only when every selected binding has a candidate. Preparation creates
+no permissions. Partial/missing inputs remain visible rather than silently
+being dropped or interpreted as deletion. Paths are node-local; do not use the
+Manager's settings or SQLite. No lifecycle/fee/margin/settlement rules are invented.
+
+Both base services have readonly roots, bounded /tmp, no extra swap, and a
+2CPU aggregate default (worker1.5 + Data I/O0.5). Point `TR_NODE_CA_ROOT` at an
+existing reviewed directory mounted readonly as `/run/trust`; if custom trust
+is needed, set `TR_CA_FILE_IN_CONTAINER=/run/trust/<approved-public-CA.pem>`.
+Only public CA material belongs there; no verifier/administrator keys.
+Normal node client secret remains a separate readonly file. No TLS bypass.
+
+Real `docker compose ... config --format json` is exercised with a deliberately
+nonexistent daemon socket; base rendering requires no optional market variables.
+The recorded-public compatibility fixture runs actual old Manager service code
+against current node JSON RPC and Rust plan execution, not a live enrollment or
+permission grant. Advanced mixed-adapter/adjustment RPC still needs the matching
+server capability; do not silently route a Job to another data source.
+
+
+## Existing qualified image with an explicit source view
+
+To reuse qualified native binaries without rebuilding, the optional
+`-f compose.source.yaml` mounts a separately reviewed source view at
+`/data-io/source` and its node settings at `/data-io/.settings`. It preserves the
+image's application/vendor files and revision receipt. Do not mount over
+`/opt/factortester/app` and hide installed dependencies. A source view created
+from the existing sealed5fb6 snapshot must keep its source marker and exact
+base+patch manifest; never modify the original packet. Its truthful composite
+source deployment identity belongs in the descriptor. The image and native ABI
+remain separately pinned. No receipt is overwritten to claim an unrelated SHA.
+This optional mode must be reviewed together with normal source/adapter version
+admission, and does not register a node or provide credentials.

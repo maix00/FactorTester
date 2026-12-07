@@ -1,1 +1,0 @@
-"""Cash-pool configuration internals."""

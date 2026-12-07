@@ -52,10 +52,16 @@ EOF
   echo "Missing public deployment environment: $env_file" >&2
   exit 1
 }
+# A release may place build-only snapshots on another existing filesystem.
+# Keep that explicit selection while leaving normal env-file defaults intact.
+requested_python_cache_root="${TR_PUBLIC_PYTHON_CACHE_ROOT:-}"
 set -a
 # shellcheck disable=SC1090
 source "$env_file"
 set +a
+if [[ -n "$requested_python_cache_root" ]]; then
+  export TR_PUBLIC_PYTHON_CACHE_ROOT="$requested_python_cache_root"
+fi
 
 compose=(docker compose --env-file "$env_file" --file "$compose_file")
 revision="${FACTORTESTER_REVISION:-}"

@@ -19,6 +19,7 @@ from traderesearch_data.execution import (
 )
 
 _SAFE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+_RESULT_FILE_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}")
 
 
 def target_route(target: dict) -> str:
@@ -27,7 +28,14 @@ def target_route(target: dict) -> str:
     return "node-" + canonical_hash(asdict(parsed))
 
 
-def record_to_wire(record: JobRecord | None) -> dict | None:
+def record_to_wire(record: JobRecord | None, repository=None) -> dict | None:
+    if record is not None and record.job_spec.get("input_projection") == "node-metadata":
+        raise ValueError("node metadata is not frozen Job authority")
+    if record is not None and record.kind == "screening":
+        if repository is None:
+            raise ValueError("snapshot projection requires authorized Job storage")
+        from server.jobs.snapshot_inputs import project_record
+        return project_record(record, repository)
     return asdict(record) if record else None
 
 
@@ -35,6 +43,23 @@ class ExecutionNodeService:
     def __init__(self, repository, *, manager_id: str):
         self.repository = repository
         self.manager_id = manager_id
+
+    def _wire(self, record):
+        return record_to_wire(record, self.repository)
+
+    def bind_snapshot(self, *, target, test_type, identity):
+        from server.jobs.snapshot_inputs import MODE
+        parsed = deployment_from_dict(target)
+        if parsed.manager_id != self.manager_id or test_type != "screening" or test_type not in parsed.test_types:
+            raise ValueError("unsupported snapshot execution target")
+        rows = [r for r in self.directory() if r["online"] and
+                r["deployment_id"] == target_route(target) and
+                canonical_hash(r["capabilities"]["execution_target"]) == canonical_hash(asdict(parsed))]
+        if len(rows) != 1:
+            raise ValueError("snapshot target is offline or changed")
+        return dict(target=asdict(parsed), route_id=rows[0]["deployment_id"],
+                    service_port=rows[0]["service_port"], test_type=test_type,
+                    input_mode=MODE, snapshot_identity=identity, inputs=[])
 
     def register(self, node_id: str, payload: dict) -> dict:
         target = deployment_from_dict(payload["target"])
@@ -102,21 +127,27 @@ class ExecutionNodeService:
             bound = bind_bar_input(requirement, parsed_target, test_type=test_type,
                                    offers=offers, selected_source_ref=source)
             adapter = capabilities["runtime_adapters"].get(bound.offer.source_ref)
-            if adapter is None:
-                raise ValueError("selected source has no executable adapter")
+            if adapter is None or adapter["member_key"] != bound.offer.member_id:
+                raise ValueError("selected source has no executable adapter for its member")
             bindings.append({**asdict(bound), "source_ref": source, "runtime_adapter": adapter})
         if len({b["requirement"]["product_ref"] for b in bindings}) != len(bindings):
             raise ValueError("duplicate product requirements")
-        # Current runner has one source staging request. Reject mixed adapters
-        # rather than selecting the first source and executing the wrong tape.
-        if len({canonical_hash(b["runtime_adapter"]) for b in bindings}) != 1:
-            raise ValueError("this service requires a common Bar adapter for this run")
+        # Catalog staging binds each tape independently. The merged replay
+        # still needs a common Bar contract and frequency across its inputs.
+        semantics = {
+            (item["requirement"]["bar_spec"], item["requirement"]["price_basis"],
+             item["requirement"]["time_semantics"], item["runtime_adapter"]["frequency"].upper())
+            for item in bindings
+        }
+        if len(semantics) != 1:
+            raise ValueError("this service requires common Bar semantics and frequency for this run")
         return {"target": asdict(parsed_target), "route_id": rows[0]["deployment_id"],
                 "service_port": rows[0]["service_port"], "test_type": test_type,
                 "inputs": bindings}
 
-    def _record(self, node_id: str, payload: dict) -> JobRecord:
-        record = self.repository.require(str(payload["job_id"]))
+    def _record(self, node_id: str, payload: dict, *, metadata=False) -> JobRecord:
+        reader = self.repository.require_node_metadata if metadata else self.repository.require
+        record = reader(str(payload["job_id"]))
         if record.attempt != payload.get("attempt"):
             raise PermissionError("stale JobAttempt")
         binding = record.job_spec.get("execution_binding") or {}
@@ -129,11 +160,13 @@ class ExecutionNodeService:
         return record
 
     def operation(self, node_id: str, payload: dict) -> dict:
-        record = self._record(node_id, payload)
         action = payload.get("action")
+        record = self._record(node_id, payload, metadata=action in {
+            "input_manifest", "input_block", "cancel", "heartbeat", "progress",
+        })
         args = payload.get("args") or {}
         if action == "load":
-            return {"record": record_to_wire(record)}
+            return {"record": self._wire(record)}
         if action in {"input_manifest", "input_block"}:
             if record.status not in {JobStatus.PLANNING, JobStatus.RUNNING}:
                 raise ValueError("inputs require an active JobAttempt")
@@ -153,9 +186,31 @@ class ExecutionNodeService:
                 handle.seek(offset)
                 block = handle.read(256*1024)
             return {"data": base64.b64encode(block).decode("ascii")}
+        if action == "adjustment_inputs":
+            if record.status not in {JobStatus.PLANNING, JobStatus.RUNNING}:
+                raise ValueError("adjustment inputs require an active JobAttempt")
+            from types import SimpleNamespace
+            from server.manager.services.execution_adjustments import (
+                read_bound_adjustment_inputs,
+            )
+            state = SimpleNamespace(
+                server_id=self.manager_id, job_repository=self.repository,
+            )
+            return {"value": read_bound_adjustment_inputs(
+                state, record=record, request=args,
+            )}
         if action == "claim":
             # Revalidate live deployment/source before claiming or loading data.
             binding = record.job_spec["execution_binding"]
+            from server.jobs.snapshot_inputs import MODE, requirement
+            if binding.get("input_mode") == MODE:
+                identity = requirement(record.job_spec["run_spec"], record.owner)
+                if identity != binding.get("snapshot_identity"):
+                    raise ValueError("snapshot binding changed")
+                self.bind_snapshot(target=binding["target"], test_type=record.kind, identity=identity)
+                claimed = self.repository.claim_attempt(record.job_id, record.attempt,
+                    worker_id=node_id, worker_pid=args.get("worker_pid"))
+                return {"record": self._wire(claimed)}
             rebound = self.bind(target=binding["target"],
                                 requirements=[item["requirement"] for item in binding["inputs"]],
                                 selections={requirement_from_dict(item["requirement"]).requirement_ref:
@@ -167,17 +222,27 @@ class ExecutionNodeService:
                     raise ValueError("source installation changed; replan required")
             claimed = self.repository.claim_attempt(record.job_id, record.attempt,
                 worker_id=node_id, worker_pid=args.get("worker_pid"))
-            return {"record": record_to_wire(claimed)}
+            return {"record": self._wire(claimed)}
         if action == "plan":
             plan = args["plan"]
             if not isinstance(plan, dict):
                 raise ValueError("plan must be an object")
+            resolved = plan.get("resolved")
+            if record.kind == "backtest" and (
+                "catalog_inputs" in plan
+                or (isinstance(resolved, dict) and "catalog_inputs" in resolved)
+            ):
+                raise ValueError("remote backtests stage catalogs from frozen Bundle inputs")
             plan["execution_binding"] = record.job_spec["execution_binding"]
-            plan["run_spec"] = record.job_spec["run_spec"]
+            from server.jobs.snapshot_inputs import MODE
+            if record.job_spec["execution_binding"].get("input_mode") != MODE:
+                plan["run_spec"] = record.job_spec["run_spec"]
+            elif "run_spec" in plan:
+                raise ValueError("snapshot plan must not carry raw inputs")
             plan["execution"] = record.job_spec.get("execution_selection") or {"mode":"manual","target":record.job_spec["execution_binding"]["target"]}
             updated = self.repository.set_execution_plan(record.job_id, plan=plan,
                 notices=args.get("notices", []), requires_confirmation=bool(args.get("requires_confirmation")))
-            return {"record": record_to_wire(updated)}
+            return {"record": self._wire(updated)}
         if action == "cancel":
             return {"value": self.repository.cancel_requested(record.job_id, record.attempt)}
         if action == "heartbeat":
@@ -194,7 +259,7 @@ class ExecutionNodeService:
             if record.status in TERMINAL_STATUSES:
                 if record.status != status or record.result_summary != args.get("result_summary"):
                     raise ValueError("conflicting terminal report")
-                return {"record": record_to_wire(record)}
+                return {"record": self._wire(record)}
             if record.status is not JobStatus.RUNNING and not (record.status is JobStatus.PLANNING and status is JobStatus.FAILED):
                 raise ValueError("Job is not running or planning")
             if self.repository.cancel_requested(record.job_id, record.attempt):
@@ -207,8 +272,29 @@ class ExecutionNodeService:
             report_ref = (updated.result_summary or {}).get("report_ref")
             if report_ref and report_ref != record.report_ref:
                 raise ValueError("terminal report ref was not published for this Job")
-            return {"record": record_to_wire(updated)}
+            return {"record": self._wire(updated)}
         raise ValueError("unsupported node Job operation")
+
+    def _register_result_file(self, record, path, size, digest, *, discard_invalid=False):
+        from server.jobs.artifacts import artifact_root
+
+        with path.open("rb") as handle:
+            actual = hashlib.file_digest(handle, "sha256").hexdigest()
+        if actual != digest:
+            if discard_invalid:
+                path.unlink()
+            raise ValueError("result hash mismatch")
+
+        content_type = {
+            ".html": "text/html", ".json": "application/json",
+            ".csv": "text/csv", ".gz": "application/gzip",
+        }.get(path.suffix, "application/octet-stream")
+        self.repository.record_artifact(
+            job_id=record.job_id, name=path.name,
+            relative_path=path.relative_to(artifact_root()).as_posix(),
+            content_type=content_type, content_hash=digest,
+            size_bytes=size, retention_mode="retained",
+        )
 
     def report_file(self, node_id: str, payload: dict) -> dict:
         """Bounded Job-result upload; no arbitrary paths or database access."""
@@ -216,13 +302,13 @@ class ExecutionNodeService:
         import fcntl
         from pathlib import Path
         from server.jobs.artifacts import artifact_root, default_user_quota_bytes
-        record = self._record(node_id, payload)
+        record = self._record(node_id, payload, metadata=True)
         if record.status is not JobStatus.RUNNING:
             raise ValueError("results require an active JobAttempt")
         if not _SAFE.fullmatch(record.job_id):
             raise ValueError("unsafe Job identity")
         name = payload["name"]
-        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}", name):
+        if not isinstance(name, str) or not _RESULT_FILE_NAME.fullmatch(name):
             raise ValueError("invalid result file name")
         size, offset = payload["size"], payload["offset"]
         digest = payload["sha256"]
@@ -238,17 +324,25 @@ class ExecutionNodeService:
             fcntl.flock(lock, fcntl.LOCK_EX)
             path = folder / name
             existing = path.stat().st_size if path.exists() else 0
+            if path.exists() and existing == offset == size:
+                self._register_result_file(record, path, size, digest)
+                return {"offset": existing}
             if existing != offset:
-                if existing >= offset + len(block):
-                    with path.open("rb") as current:
-                        current.seek(offset)
-                        if current.read(len(block)) == block:
-                            return {"offset": existing}
-                raise ValueError("result upload offset changed")
+                if not offset + len(block) <= existing <= size:
+                    raise ValueError("result upload offset changed")
+                with path.open("rb") as current:
+                    current.seek(offset)
+                    if current.read(len(block)) != block:
+                        raise ValueError("result upload offset changed")
+                if existing == size:
+                    self._register_result_file(record, path, size, digest)
+                return {"offset": existing}
             files = tuple(p for p in folder.iterdir() if p.name != ".upload.lock")
             used = sum(p.stat().st_size for p in files)
             registered = self.repository.list_artifacts(job_id=record.job_id, owner=record.owner)
             registered_paths = {item["relative_path"] for item in registered if item.get("state") == "active"}
+            if path.relative_to(artifact_root()).as_posix() in registered_paths:
+                raise ValueError("registered result bytes are immutable")
             staging = sum(p.stat().st_size for p in files if p.relative_to(artifact_root()).as_posix() not in registered_paths)
             quota = self.repository.storage_quota(owner=record.owner, default_bytes=default_user_quota_bytes())
             if ((len(files) >= 32 and not (folder / name).exists()) or used + len(block) > min(quota, 128*1024**2)
@@ -257,40 +351,37 @@ class ExecutionNodeService:
             with path.open("ab") as handle:
                 handle.write(block)
             if path.stat().st_size == size:
-                actual = hashlib.sha256()
-                with path.open("rb") as handle:
-                    while chunk := handle.read(1024*1024):
-                        actual.update(chunk)
-                if actual.hexdigest() != digest:
-                    path.unlink()
-                    raise ValueError("result hash mismatch")
-                # Register only fully verified bytes in the existing artifact authority.
-                self.repository.record_artifact(job_id=record.job_id, name=name,
-                    relative_path=path.relative_to(artifact_root()).as_posix(),
-                    content_type="text/html" if name.endswith(".html") else "application/octet-stream",
-                    content_hash=digest, size_bytes=size, retention_mode="retained")
+                self._register_result_file(record, path, size, digest, discard_invalid=True)
             return {"offset": offset + len(block)}
 
     def publish_report(self, node_id: str, payload: dict) -> dict:
         from server.jobs.artifacts import artifact_root
         from server.jobs.storage.couchdb_reports import publish_job_report
         record = self._record(node_id, payload)
-        if record.status is not JobStatus.RUNNING:
-            raise ValueError("report requires an active JobAttempt")
-        folder = artifact_root() / record.job_id / f"node-results-{record.attempt}"
+        if record.status is not JobStatus.RUNNING or self.repository.cancel_requested(record.job_id, record.attempt):
+            raise ValueError("report requires an active uncancelled JobAttempt")
+        root = artifact_root()
+        folder = root / record.job_id / f"node-results-{record.attempt}"
         names = payload.get("files")
-        if not isinstance(names, list) or not names or len(names) > 32:
+        if (not isinstance(names, list) or not 1 <= len(names) <= 32
+                or any(not isinstance(name, str) or not _RESULT_FILE_NAME.fullmatch(name) for name in names)
+                or len(set(names)) != len(names)):
             raise ValueError("bounded verified report files required")
         registered = self.repository.list_artifacts(job_id=record.job_id, owner=record.owner)
-        expected = {item["name"] for item in registered if item.get("state") == "active"}
-        if not set(names).issubset(expected):
-            raise ValueError("report contains unverified files")
-        if {path.name for path in folder.iterdir() if path.is_file()} != set(names):
-            raise ValueError("report has incomplete or unverified files")
-        ref = publish_job_report(job_id=record.job_id, attempt=record.attempt,
-                                 owner=record.owner, reports_dir=str(folder),
-                                 metadata={"node_id": node_id, "engine": "nautilus_trader"},
-                                 owner_subject=record.owner_subject)
+        verified = {item["name"]: item for item in registered if item.get("state") == "active"}
+        for name in names:
+            path = folder / name
+            item = verified.get(name)
+            if (item is None or item["relative_path"] != path.relative_to(root).as_posix()
+                    or not path.is_file() or path.is_symlink()
+                    or item["size_bytes"] != path.stat().st_size):
+                raise ValueError("report contains unverified files for this attempt")
+        ref = publish_job_report(
+            job_id=record.job_id, attempt=record.attempt, owner=record.owner,
+            reports_dir=str(folder), file_names=names,
+            metadata={"node_id": node_id, "engine": "nautilus_trader"},
+            owner_subject=record.owner_subject,
+        )
         if ref:
             self.repository.set_report_ref(record.job_id, ref)
         return {"report_ref": ref}

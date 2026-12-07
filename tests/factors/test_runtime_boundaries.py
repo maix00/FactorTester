@@ -5,10 +5,10 @@ import pytest
 
 from tools.data.types import DataColumn, DataFreq
 from tools.factors.events import EventId
-from tools.factors.expr.groupby_scope import GroupByScopeExpr
-from tools.factors.expr.leaf import ColumnRef
-from tools.factors.expr.lookback_scope import scope_trading_day, scope_session
-from tools.factors.expr.streaming.incremental import compile_incremental_factors
+from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+from tools.factors.adapters.alpha.refs import ColumnRef
+from tools.factors.adapters.alpha.scopes.lookback import scope_trading_day, scope_session
+from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factors
 
 
 class Events:
@@ -22,11 +22,11 @@ class Events:
 def test_event_line_compiles_shared_boundaries_and_resets_each_scope():
     events = Events()
     close = ColumnRef(DataColumn.CLOSE)
-    day = GroupByScopeExpr(scope_trading_day(), close)
-    session = GroupByScopeExpr(scope_session(), close)
+    day = GroupByScopeExprAdapter(scope_trading_day(), close)
+    session = GroupByScopeExprAdapter(scope_session(), close)
     executor = compile_incremental_factors(
         {"day_mean": day.mean(), "day_sum": day.sum(), "session": session.mean()},
-        ("A",), source_freq=DataFreq.MIN1, event_line=events, require_rust=True,
+        ("A",), source_freq=DataFreq.MIN1, event_line=events,
     )
     assert executor.uses_rust
     assert len(executor._boundaries) == 2
@@ -43,8 +43,8 @@ def test_event_line_compiles_shared_boundaries_and_resets_each_scope():
 
 
 def test_explicit_boundary_flags_can_differ_between_products():
-    expression = GroupByScopeExpr(scope_trading_day(), ColumnRef(DataColumn.CLOSE)).mean()
-    executor = compile_incremental_factors({"mean": expression}, ("A", "B"), source_freq=DataFreq.MIN1, require_rust=True)
+    expression = GroupByScopeExprAdapter(scope_trading_day(), ColumnRef(DataColumn.CLOSE)).mean()
+    executor = compile_incremental_factors({"mean": expression}, ("A", "B"), source_freq=DataFreq.MIN1)
     with pytest.raises(ValueError, match="authoritative boundary"):
         executor.on_bar(pd.Timestamp(0), {"A": {"CLOSE": 1}, "B": {"CLOSE": 10}})
     for ordinal, values, flags in [(0, (1, 10), (True, True)), (1, (3, 30), (False, True))]:

@@ -9,7 +9,6 @@ import time
 from typing import Any
 
 import settings as Settings
-from server.modules.shared.price_services import cached_products
 from tools.data.availability import build_availability_profile
 from tools.data.availability.model import (
     PROFILE_SCHEMA_VERSION,
@@ -310,6 +309,8 @@ def _ensure_sources_registered() -> None:
 
 
 def _resolve_products(names: list[str]) -> list[Any]:
+    from server.services.product_catalog import cached_products
+
     registered = {
         str(getattr(product, "name", getattr(product, "alias", product))): product
         for product in cached_products()

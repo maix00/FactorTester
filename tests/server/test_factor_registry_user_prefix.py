@@ -14,7 +14,7 @@ from server.services.factor_registry import (
 _FACTOR_SOURCE = """
 from tools.data.types import DataColumn
 from tools.factors import FactorFamily
-from tools.factors.FactorExpr import ColumnRef
+from tools.factors import ColumnRef
 
 
 class UserAlpha(FactorFamily):
@@ -339,14 +339,12 @@ def test_cross_owner_factor_resolution_uses_keycloak_use_scope(
     assert calls == [("token", "child", "UserAlpha", "use")]
 
 
-def test_page_cache_is_not_factor_family_existence_authority(monkeypatch) -> None:
-    stale = _build_factor_from_source("UserAlpha", _FACTOR_SOURCE, user_prefix="18717974771")
-    factor_registry.page_families["page-1"] = {"18717974771:UserAlpha": stale}
-    monkeypatch.setattr(factor_registry, "load_factor_source", lambda username, factor_id: None)
-    monkeypatch.setattr(factor_registry, "load_public_factor_source", lambda factor_id: None)
-    monkeypatch.setattr(factor_registry.os.path, "isfile", lambda path: False)
+def test_factor_family_resolution_rereads_authoritative_source(monkeypatch) -> None:
+    sources = iter([_FACTOR_SOURCE, None])
+    monkeypatch.setattr(factor_registry, "load_factor_source", lambda *_: next(sources))
+    monkeypatch.setattr(factor_registry, "load_public_factor_source", lambda *_: None)
 
+    family = get_factor_family_instance("UserAlpha", username="18717974771")
+    assert family is not None
     with pytest.raises(ImportError, match="custom factor library"):
-        get_factor_family_instance("UserAlpha", username="18717974771", page_uuid="page-1")
-
-    factor_registry.page_families.pop("page-1", None)
+        get_factor_family_instance("UserAlpha", username="18717974771")

@@ -3,12 +3,10 @@ from __future__ import annotations
 import json
 import time
 
-from flask import Flask, session
 import settings as Settings
 from tools.data.sqlite.db import connect_sqlite
 
-from server.modules.single_factor_test import sft_bp
-from server.services import direct_trial_plan_registry, research_runs
+from tests.server.research_http_support import manager_research_request
 from tests.server.trial_plan_fixtures import trial_plan
 
 
@@ -37,94 +35,18 @@ def test_direct_trial_plan_write_is_retired_and_historical_binding_is_readable(
                 json.dumps(legacy_plan), time.time(),
             ),
         )
-    app = Flask(__name__)
-    app.secret_key = "direct-trial-test"
+    with manager_research_request(tmp_path, owner="owner-1") as request:
+        response = request("POST", "/api/trial-plans/direct", json={
+            "trial_plan": trial_plan(run_spec_hash),
+            "run_spec_hash": run_spec_hash,
+            "trial_role": "selection",
+            "comparison_id": "main-comparison",
+        })
+        assert response.status_code == 410
+        assert "sample_use" in response.json()["error"]
+        loaded = request("GET", "/api/trial-plans/direct/" + digest)
 
-    @app.before_request
-    def _authenticate() -> None:
-        session["username"] = "owner-1"
-
-    app.register_blueprint(sft_bp)
-    response = app.test_client().post("/api/trial-plans/direct", json={
-        "trial_plan": trial_plan(run_spec_hash),
-        "run_spec_hash": run_spec_hash,
-        "trial_role": "selection",
-        "comparison_id": "main-comparison",
-    })
-
-    assert response.status_code == 410
-    assert "sample_use" in response.get_json()["error"]
-    loaded = app.test_client().get(
-        "/api/trial-plans/direct/" + digest
-    )
     assert loaded.status_code == 200
-    assert loaded.get_json()["trial_plan"]["trial_plan_hash"] == (
+    assert loaded.json()["trial_plan"]["trial_plan_hash"] == (
         digest
     )
-
-
-def test_run_spec_endpoint_returns_an_owned_immutable_run_spec(
-    tmp_path, monkeypatch,
-) -> None:
-    monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "run-spec.sqlite")
-    run_spec = {
-        "run_spec_version": research_runs.RUN_SPEC_VERSION,
-        "configuration": {"shared": {}},
-        "analyses": ["ic"],
-    }
-    run = research_runs.create_run(
-        owner="owner-1",
-        workspace_id="workspace-1",
-        configuration_id="configuration-1",
-        configuration_revision=3,
-        run_spec=run_spec,
-    )
-    app = Flask(__name__)
-    app.secret_key = "run-spec-test"
-
-    @app.before_request
-    def _authenticate() -> None:
-        session["username"] = "owner-1"
-
-    app.register_blueprint(sft_bp)
-    response = app.test_client().get(
-        "/api/run-specs/" + run["run_spec_hash"]
-    )
-
-    assert response.status_code == 200
-    value = response.get_json()["run_spec"]
-    assert value["run_spec_hash"] == run["run_spec_hash"]
-    assert value["run_spec"] == run_spec
-    assert value["configuration_revision"] == 3
-    assert value["alias_zh"] == "截面 IC"
-    assert value["summary_zh"].startswith("截面 IC；")
-
-
-def test_run_spec_endpoint_does_not_expose_another_users_run_spec(
-    tmp_path, monkeypatch,
-) -> None:
-    monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "private-spec.sqlite")
-    run = research_runs.create_run(
-        owner="owner-2",
-        workspace_id="workspace-2",
-        configuration_id="configuration-2",
-        configuration_revision=1,
-        run_spec={
-            "run_spec_version": research_runs.RUN_SPEC_VERSION,
-            "configuration": {"shared": {}},
-            "analyses": ["ic"],
-        },
-    )
-    app = Flask(__name__)
-    app.secret_key = "private-run-spec-test"
-
-    @app.before_request
-    def _authenticate() -> None:
-        session["username"] = "owner-1"
-
-    app.register_blueprint(sft_bp)
-    response = app.test_client().get(
-        "/api/run-specs/" + run["run_spec_hash"]
-    )
-
-    assert response.status_code == 404

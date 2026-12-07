@@ -16,7 +16,7 @@ from pathlib import Path
 
 from server.manager.services.account_domain_projection import _restore_legacy_factor_identity
 from server.manager.storage.account_domain.payloads import public_payload
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import require_frozen_factor
 from tools.factors.factor_set_identity import require_frozen_factor_set
 
 

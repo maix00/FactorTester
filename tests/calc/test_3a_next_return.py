@@ -405,8 +405,9 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1)
 
 
-def test_return_formula_workbook_for_a_product():
-    main_rows = process_product(TEST_2A_DIR / 'A.xlsx')
+def test_return_formula_workbook_for_a_product(tmp_path, monkeypatch, synthetic_main_workbook):
+    monkeypatch.setattr(sys.modules[__name__], "TEST_3A_DIR", tmp_path / "returns")
+    main_rows = process_product(synthetic_main_workbook.path)
 
     out_path = TEST_3A_DIR / 'A.xlsx'
     wb = load_workbook(out_path, read_only=False, data_only=False)

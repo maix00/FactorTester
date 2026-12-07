@@ -1,36 +1,41 @@
-"""Fail-closed execution settings for the NautilusTrader migration.
+"""Fail-closed frozen execution settings for the NautilusTrader bridge.
 
-This is a *frozen intent* compiler, not a second matching engine.  It keeps
-the old fractional-participation policy distinct from NautilusTrader's native
-OHLC Bar-volume allocation and recorded-book liquidity accounting. A caller
-must supply the actual feed kind and adapter capabilities before a new Job
-may use the resulting venue options.
+This is an intent compiler, not a second matching engine. It summarizes the
+native Venue policies and requires the actual feed kind and adapter
+capabilities before a new Job may use them.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 
 FeedKind = Literal["bar", "quote", "trade", "l2", "l3"]
 CapacityKind = Literal[
-    "unconstrained", "bar_volume", "recorded_depth", "native_liquidity", "mixed",
+    "unconstrained", "bar_volume", "volume_participation", "recorded_depth",
+    "native_liquidity", "mixed",
 ]
 DailySettlementPolicy = Literal["eligible_products", "disabled"]
 PositionCostBasis = Literal["WEIGHTED_AVERAGE", "FIFO", "LIFO", "HIFO"]
+# Backed by the native strategy Bar replay and shared by preview, planning
+# and the worker. Source-dependent abilities need their own bound input.
+NATIVE_BAR_REPLAY_CAPABILITIES = frozenset({
+    "native_bar_open_market_orders", "native_bar_volume_consumption",
+})
 _FROZEN_EXECUTION_KEYS = frozenset({
-    "factor_warmup", "data_requirement_ref", "data_source_ref", "source_version", "product_scope_refs", "start_utc", "end_utc",
+    "factor_mode", "factor_warmup", "data_requirement_ref", "data_source_ref", "source_version", "product_scope_refs", "start_utc", "end_utc",
     "bar_end_timestamps", "execution_price_basis", "execution_timing",
     "fee_mode", "fee_per_contract", "fee_currency",
     "fee_schedule_ref", "venues", "strategy_venue_bindings", "account_model",
     "execution_model", "shared_market_data", "initial_capital_major", "base_currency",
     "instrument_execution_policy",
+    "signal_schedule",
     "liquidity_mode", "participation_rate", "matching_model",
     "nt_capacity_policy", "nt_matching_policy", "nt_price_protection_points",
-    "nautilus_venue",
+    "nautilus_venue",  # Read older frozen contracts. Execution uses per-Venue fields.
     "fund_transfers", "instrument_updates", "trading_day_inventory_roll",
 })
 
@@ -154,6 +159,132 @@ class FrozenInstrumentExecutionPolicy:
             "daily_settlement_enabled": settlement,
             "position_cost_basis": basis,
         }
+
+
+@dataclass(frozen=True, slots=True)
+class FrozenSignalSchedule:
+    """Strategy decision events compiled from Alpha's calendar-backed Signal node."""
+
+    frequency: str
+    basepoint: Literal["last", "first"]
+    scope_anchor: Literal["start", "end"]
+    daily_basepoint: str | None = None
+    end_session_skip: bool = False
+    end_session_gap_ns: int | None = None
+
+    def manifest(self) -> dict[str, object]:
+        result: dict[str, object] = {
+            "frequency": self.frequency,
+            "basepoint": self.basepoint,
+            "daily_basepoint": self.daily_basepoint,
+            "end_session_skip": self.end_session_skip,
+            "scope_anchor": self.scope_anchor,
+        }
+        if self.end_session_skip:
+            if self.end_session_gap_ns is None or self.end_session_gap_ns <= 0:
+                raise UnsupportedExecutionConfig(
+                    "signal_schedule.end_session_gap", "must be a positive duration",
+                )
+            result["end_session_gap_ns"] = self.end_session_gap_ns
+        return result
+
+
+def parse_frozen_signal_schedule(value: object) -> FrozenSignalSchedule | None:
+    if value in (None, ""):
+        return None
+    if not isinstance(value, Mapping):
+        raise UnsupportedExecutionConfig("signal_schedule", "must be a frozen object")
+    frequency = str(value.get("frequency") or "").strip()
+    basepoint = str(value.get("basepoint") or "last").strip().lower()
+    anchor = str(value.get("scope_anchor") or "").strip().lower()
+    if not frequency:
+        raise UnsupportedExecutionConfig("signal_schedule.frequency", "must be explicit")
+    try:
+        import pandas as pd
+
+        parse_frequency = (
+            frequency[:-1] + "D" if frequency.lower().endswith("d") else frequency
+        )
+        interval = pd.Timedelta(parse_frequency)
+    except (TypeError, ValueError) as error:
+        raise UnsupportedExecutionConfig(
+            "signal_schedule.frequency", "must be a positive fixed duration",
+        ) from error
+    if pd.isna(interval) or interval <= pd.Timedelta(0):
+        raise UnsupportedExecutionConfig(
+            "signal_schedule.frequency", "must be a positive fixed duration",
+        )
+    if basepoint not in {"last", "first"}:
+        raise UnsupportedExecutionConfig(
+            "signal_schedule.basepoint", "must be 'last' or 'first'",
+        )
+    if anchor not in {"start", "end"}:
+        raise UnsupportedExecutionConfig(
+            "signal_schedule.scope_anchor", "must be 'start' or 'end'",
+        )
+    daily_basepoint_value = value.get("daily_basepoint")
+    daily_basepoint = (
+        str(daily_basepoint_value).strip()
+        if daily_basepoint_value not in (None, "") else None
+    )
+    day_ns = int(pd.Timedelta(days=1).value)
+    daily = int(interval.value) % day_ns == 0
+    if daily_basepoint is not None:
+        if not daily:
+            raise UnsupportedExecutionConfig(
+                "signal_schedule.daily_basepoint",
+                "requires a whole-trading-day signal frequency",
+            )
+        try:
+            clock = pd.Timestamp(f"2000-01-03 {daily_basepoint}")
+        except (TypeError, ValueError, OverflowError) as error:
+            raise UnsupportedExecutionConfig(
+                "signal_schedule.daily_basepoint", "must be a local time of day",
+            ) from error
+        if clock.tzinfo is not None or clock.date().isoformat() != "2000-01-03":
+            raise UnsupportedExecutionConfig(
+                "signal_schedule.daily_basepoint", "must be a local time of day",
+            )
+    end_session_skip = value.get("end_session_skip", False)
+    if not isinstance(end_session_skip, bool):
+        raise UnsupportedExecutionConfig(
+            "signal_schedule.end_session_skip", "must be a boolean",
+        )
+    if daily and end_session_skip:
+        raise UnsupportedExecutionConfig(
+            "signal_schedule.end_session_skip",
+            "does not apply to a daily trading-session schedule",
+        )
+    end_session_gap_ns = None
+    if end_session_skip:
+        raw_gap_ns = value.get("end_session_gap_ns")
+        if raw_gap_ns is not None:
+            if isinstance(raw_gap_ns, bool) or not isinstance(raw_gap_ns, int):
+                raise UnsupportedExecutionConfig(
+                    "signal_schedule.end_session_gap", "must be a positive duration",
+                )
+            end_session_gap_ns = raw_gap_ns
+        else:
+            raw_gap = value.get("end_session_gap")
+            try:
+                gap = pd.Timedelta(raw_gap)
+            except (TypeError, ValueError, OverflowError) as error:
+                raise UnsupportedExecutionConfig(
+                    "signal_schedule.end_session_gap", "must be a positive duration",
+                ) from error
+            if pd.isna(gap):
+                raise UnsupportedExecutionConfig(
+                    "signal_schedule.end_session_gap", "must be a positive duration",
+                )
+            end_session_gap_ns = int(gap.value)
+        if end_session_gap_ns <= 0:
+            raise UnsupportedExecutionConfig(
+                "signal_schedule.end_session_gap", "must be a positive duration",
+            )
+    return FrozenSignalSchedule(
+        frequency, basepoint, anchor, daily_basepoint,
+        end_session_skip, end_session_gap_ns,
+    )  # type: ignore[arg-type]
 
 
 def freeze_instrument_execution_policy(
@@ -456,6 +587,7 @@ class CapacityPlan:
     bar_volume_weights_bps: tuple[int, int, int, int] | None
     bar_volume_remainder_to: Literal["open", "high", "low", "close"]
     assumptions: tuple[str, ...]
+    participation_rate: str | None = None
 
     def venue_options(self) -> dict[str, object]:
         """Only options supported by the pinned ``BacktestVenueConfig``."""
@@ -483,182 +615,12 @@ class CapacityPlan:
                 }
                 if self.kind == "bar_volume" else None
             ),
+            "volume_participation": (
+                {"fill_model": "VolumeParticipationFillModel", "rate": self.participation_rate}
+                if self.kind == "volume_participation" else None
+            ),
             "assumptions": list(self.assumptions),
         }
-
-
-@dataclass(frozen=True, slots=True)
-class NautilusVenueSettings:
-    """Serializable native venue kwargs currently exposed by the bridge."""
-
-    bar_volume_weights_bps: tuple[int, int, int, int] | None = None
-    bar_volume_remainder_to: Literal["open", "high", "low", "close"] = "close"
-
-    def manifest(self) -> dict[str, object]:
-        return {
-            "bar_volume_weights_bps": (
-                list(self.bar_volume_weights_bps)
-                if self.bar_volume_weights_bps is not None else None
-            ),
-            "bar_volume_remainder_to": self.bar_volume_remainder_to,
-        }
-
-
-def freeze_nautilus_venue_settings(value: object = None) -> dict[str, object]:
-    """Expand the current editor input to explicit Nautilus-named RunSpec fields."""
-    return parse_nautilus_venue_settings(value).manifest()
-
-
-def parse_nautilus_venue_settings(value: object) -> NautilusVenueSettings:
-    if value is None:
-        return NautilusVenueSettings()
-    if not isinstance(value, Mapping):
-        raise UnsupportedExecutionConfig(
-            "nautilus_venue", "must be an object of Nautilus venue options",
-        )
-    allowed = {"bar_volume_weights_bps", "bar_volume_remainder_to"}
-    unknown = set(value) - allowed
-    if unknown:
-        raise UnsupportedExecutionConfig(
-            "nautilus_venue",
-            "unmapped Nautilus venue options: " + ", ".join(sorted(map(str, unknown))),
-        )
-    weights, remainder = _nautilus_bar_volume_allocation(value)
-    return NautilusVenueSettings(weights, remainder)
-
-
-def compile_capacity_plan(
-    settings: Mapping[str, Any], *, feed_kind: FeedKind,
-) -> CapacityPlan:
-    """Validate legacy capacity controls and choose an explicit native policy.
-
-    ``volume_participation`` meant a fixed fraction of the *execution bar's*
-    completed volume, shared among orders in a ledger.  It cannot be inferred
-    from NT's native per-price-level liquidity consumption. ``bar_volume`` is
-    an explicit different model: NT allocates reported OHLC volume across its
-    synthetic open/high/low/close matching legs, and consumption is shared at
-    each leg. An AT_THE_OPEN order can only consume the open-leg allocation;
-    later bar volume is not visible at the open without look-ahead.
-    """
-    if feed_kind not in {"bar", "quote", "trade", "l2", "l3"}:
-        raise UnsupportedExecutionConfig("feed_kind", f"unknown feed kind {feed_kind!r}")
-
-    legacy_mode = str(settings.get("liquidity_mode", "infinite") or "infinite")
-    matching = str(settings.get("matching_model", "auto") or "auto")
-    if legacy_mode == "volume_participation" or matching == "bar_volume_limited":
-        _participation_rate(settings.get("participation_rate", 0.1))
-        raise UnsupportedExecutionConfig(
-            "liquidity_mode",
-            "legacy execution-bar volume participation is not equivalent to "
-            "NautilusTrader recorded-book liquidity consumption; retain the "
-            "legacy run or choose an explicitly documented depth-data policy",
-        )
-    if legacy_mode != "infinite":
-        raise UnsupportedExecutionConfig("liquidity_mode", f"unknown mode {legacy_mode!r}")
-    if matching not in {"auto", "next_bar_full_fill"}:
-        raise UnsupportedExecutionConfig("matching_model", f"unknown model {matching!r}")
-
-    # These are explicit Nautilus policies, never reinterpretations of legacy
-    # defaults. ATO orders only access the open-leg share of a Bar's volume.
-    nt_policy = str(settings.get("nt_capacity_policy", "unconstrained") or "unconstrained")
-    if nt_policy == "bar_volume":
-        if feed_kind != "bar":
-            raise UnsupportedExecutionConfig(
-                "nt_capacity_policy",
-                "bar_volume requires Nautilus OHLC Bar input",
-            )
-        if matching == "next_bar_full_fill":
-            raise UnsupportedExecutionConfig(
-                "matching_model",
-                "next_bar_full_fill conflicts with native Bar-volume-limited fills",
-            )
-        if settings.get("nt_matching_policy") not in (None, "bar_volume"):
-            raise UnsupportedExecutionConfig(
-                "nt_matching_policy",
-                "bar_volume requires the native Bar-volume matching policy",
-            )
-        points = _nonnegative_int(
-            settings.get("nt_price_protection_points", 0), "nt_price_protection_points",
-        )
-        if points:
-            raise UnsupportedExecutionConfig(
-                "nt_price_protection_points",
-                "price protection requires an explicit recorded-depth policy",
-            )
-        venue_settings = parse_nautilus_venue_settings(settings.get("nautilus_venue"))
-        weights = venue_settings.bar_volume_weights_bps
-        remainder = venue_settings.bar_volume_remainder_to
-        return CapacityPlan(
-            kind="bar_volume", feed_kind=feed_kind,
-            liquidity_consumption=True, price_protection_points=0,
-            bar_volume_weights_bps=weights,
-            bar_volume_remainder_to=remainder,
-            assumptions=(
-                (
-                    "Nautilus uses its native OHLC Bar-volume allocation."
-                    if weights is None else
-                    "OHLC Bar volume is split by the frozen integer basis-point weights; each size is rounded down to the instrument increment and the remainder goes to the selected leg."
-                ),
-                "Liquidity consumption shares each leg's size across orders; an AT_THE_OPEN order only sees the open-leg allocation, so later volume is not used at the open.",
-                "This is total Bar-volume allocation, not a configurable participation-rate fraction or opening-auction depth estimate.",
-            ),
-        )
-    venue_settings = parse_nautilus_venue_settings(settings.get("nautilus_venue"))
-    if venue_settings.bar_volume_weights_bps is not None:
-        raise UnsupportedExecutionConfig(
-            "nautilus_venue.bar_volume_weights_bps",
-            "requires nt_capacity_policy=bar_volume",
-        )
-    if nt_policy not in {"unconstrained", "recorded_depth"}:
-        raise UnsupportedExecutionConfig("nt_capacity_policy", f"unknown policy {nt_policy!r}")
-    points = _nonnegative_int(
-        settings.get("nt_price_protection_points", 0), "nt_price_protection_points",
-    )
-
-    if nt_policy == "recorded_depth":
-        if feed_kind not in {"l2", "l3"}:
-            raise UnsupportedExecutionConfig(
-                "nt_capacity_policy",
-                "recorded-depth capacity requires real L2/L3 size; bar, quote, "
-                "and trade feeds do not prove book depth or queue priority",
-            )
-        if matching == "next_bar_full_fill":
-            raise UnsupportedExecutionConfig(
-                "matching_model",
-                "next_bar_full_fill conflicts with recorded-depth partial fills",
-            )
-        if settings.get("nt_matching_policy") != "recorded_book":
-            raise UnsupportedExecutionConfig(
-                "nt_matching_policy",
-                "must explicitly select recorded_book; legacy auto means next-bar full fill",
-            )
-        return CapacityPlan(
-            kind="recorded_depth", feed_kind=feed_kind,
-            liquidity_consumption=True, price_protection_points=points,
-            bar_volume_weights_bps=None, bar_volume_remainder_to="close",
-            assumptions=(
-                "Historical book levels stay immutable; NT tracks simulated consumed size per level until fresh depth arrives.",
-                "Observed displayed size is not queue priority or a fixed participation rate.",
-            ),
-        )
-
-    if points:
-        raise UnsupportedExecutionConfig(
-            "nt_price_protection_points",
-            "price protection requires an explicit recorded-depth policy",
-        )
-    if settings.get("nt_matching_policy") not in (None, "unconstrained"):
-        raise UnsupportedExecutionConfig(
-            "nt_matching_policy", "recorded_book requires the recorded-depth policy",
-        )
-    return CapacityPlan(
-        kind="unconstrained", feed_kind=feed_kind,
-        liquidity_consumption=False, price_protection_points=0,
-        bar_volume_weights_bps=None, bar_volume_remainder_to="close",
-        assumptions=(
-            "No participation cap is applied. NT's own fill-price and residual rules still apply.",
-        ),
-    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -678,16 +640,15 @@ class FrozenExecutionPlan:
     start_utc: str
     end_utc: str
     bar_end_timestamps: bool
+    factor_mode: Literal["precomputed", "incremental"]
     timing: Literal["next_bar_open"]
-    fee: Literal["per_venue"]
-    fee_details: tuple[tuple[str, str], ...]
     capacity: CapacityPlan
     venue_capacity: tuple[dict[str, object], ...]
-    nautilus_venue: NautilusVenueSettings
     instrument_execution_policy: FrozenInstrumentExecutionPolicy
     venues: tuple[dict[str, Any], ...]
     strategy_venue_bindings: tuple[dict[str, Any], ...]
     factor_warmup: Any = None
+    signal_schedule: FrozenSignalSchedule | None = None
 
     def local_nautilus_features(self) -> dict[str, str]:
         """Explicit status of the vendored Nautilus additions in this plan."""
@@ -696,10 +657,18 @@ class FrozenExecutionPlan:
             or venue.get("native_config", {}).get("bar_volume_weights_bps")
             for venue in self.venues
         )
+        volume_participation = any(
+            venue.get("native_config", {}).get("fill_model", {}).get("type")
+            == "volume_participation"
+            for venue in self.venues
+        )
         settlement = self.instrument_execution_policy.daily_settlement_default
         return {
             "next_bar_open_market": "supported",
             "ohlc_bar_volume_allocation": "supported" if bar_volume else "not_requested",
+            "bar_volume_participation_fill_model": (
+                "supported" if volume_participation else "not_requested"
+            ),
             "position_cost_basis_by_instrument": "supported",
             "lot_aware_settlement_basis": "supported",
             "daily_settlement_event_stream": (
@@ -721,16 +690,18 @@ class FrozenExecutionPlan:
             "start_utc": self.start_utc,
             "end_utc": self.end_utc,
             "bar_end_timestamps": self.bar_end_timestamps,
+            "factor_mode": self.factor_mode,
+            "signal_schedule": (
+                self.signal_schedule.manifest() if self.signal_schedule else None
+            ),
             "timing": self.timing,
             "fee": {
-                "mode": self.fee,
+                "mode": "per_venue",
                 "venue_models": {
                     str(venue["name"]): str(venue["native_config"]["fee_model"]["type"])
                     for venue in self.venues
                 },
-                **dict(self.fee_details),
             },
-            "nautilus_venue": self.nautilus_venue.manifest(),
             "capacity": self.capacity.manifest(),
             "venue_capacity": list(self.venue_capacity),
             "instrument_execution_policy": self.instrument_execution_policy.manifest(),
@@ -799,17 +770,19 @@ def compile_frozen_execution_plan(
             "bar_end_timestamps", "must explicitly confirm source bar timestamps denote completed bars",
         )
 
+    factor_mode = str(settings.get("factor_mode") or "").strip().lower()
+    if factor_mode not in {"precomputed", "incremental"}:
+        raise UnsupportedExecutionConfig(
+            "factor_mode",
+            "must freeze to precomputed or incremental; adjustment policy belongs to the FactorExpr",
+        )
+
     venues = _parse_native_venues(
         settings.get("venues"),
         base_currency=settings.get("base_currency"),
         initial_capital=settings.get("initial_capital_major"),
-        legacy_settings=settings,
     )
     capacity, venue_capacity = _compile_venue_capacity(venues, feed_kind=feed_kind)
-    try:
-        nautilus_venue = parse_nautilus_venue_settings(settings.get("nautilus_venue"))
-    except UnsupportedExecutionConfig:
-        raise
     basis = str(settings.get("execution_price_basis", "") or "")
     if basis != "open":
         raise UnsupportedExecutionConfig(
@@ -849,7 +822,6 @@ def compile_frozen_execution_plan(
             "venues.native_config.fee_model.schedule_ref",
                 "historical fee changes require a registered effective-time adapter for a Nautilus FeeModel",
         )
-    fee_details: tuple[tuple[str, str], ...] = ()
 
     instrument_policy = parse_frozen_instrument_execution_policy(
         settings.get("instrument_execution_policy"),
@@ -886,6 +858,7 @@ def compile_frozen_execution_plan(
     from .warmup import freeze_warmup_settings
     try:factor_warmup=freeze_warmup_settings(settings.get("factor_warmup"))
     except ValueError as error:raise UnsupportedExecutionConfig("factor_warmup",str(error)) from error
+    signal_schedule = parse_frozen_signal_schedule(settings.get("signal_schedule"))
     return FrozenExecutionPlan(
         data_source_ref=source,
         data_requirement_ref=requirement_ref,
@@ -894,22 +867,20 @@ def compile_frozen_execution_plan(
         start_utc=start,
         end_utc=end,
         bar_end_timestamps=True,
+        factor_mode=factor_mode,  # type: ignore[arg-type]
         timing="next_bar_open",
-        fee="per_venue",
-        fee_details=fee_details,
         capacity=capacity,
         venue_capacity=venue_capacity,
-        nautilus_venue=nautilus_venue,
         instrument_execution_policy=instrument_policy,
         venues=venues,
         strategy_venue_bindings=strategy_venue_bindings,
         factor_warmup=factor_warmup,
+        signal_schedule=signal_schedule,
     )
 
 
 def _parse_native_venues(
     value: object, *, base_currency: object, initial_capital: object,
-    legacy_settings: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, Any], ...]:
     field = "venues"
     if not isinstance(value, list) or not value:
@@ -961,7 +932,7 @@ def _parse_native_venues(
             if balance_currency != currency:
                 raise UnsupportedExecutionConfig(
                     "venues.starting_balances.currency",
-                    "cross-currency total capital is not yet valued by the FactorTester RunSpec adapter",
+                    "cross-currency total capital is not yet valued by the TradeResearch RunSpec adapter",
                 )
             balance_currencies.add(balance_currency)
             normalized_balances.append(f"{amount} {balance_currency}")
@@ -970,8 +941,11 @@ def _parse_native_venues(
         from server.services.nautilus_bridge.native_configuration import freeze_native_venue_config
 
         native_input = item.get("native_config")
-        if native_input is None:
-            native_input = _legacy_native_venue_config(legacy_settings or {}, base)
+        if not isinstance(native_input, Mapping):
+            raise UnsupportedExecutionConfig(
+                f"venues.{name}.native_config",
+                "frozen Nautilus Venue configuration is required",
+            )
 
         try:
             native_config = freeze_native_venue_config(native_input)
@@ -979,10 +953,6 @@ def _parse_native_venues(
             raise
         except ValueError as exc:
             raise UnsupportedExecutionConfig("venues.native_config", str(exc)) from exc
-        if native_config["fee_model"]["type"] in {"unconfigured", "inherit"}:
-            native_config["fee_model"] = _legacy_native_fee_model(
-                legacy_settings or {}, native_config["fee_model"], base,
-            )
         fee_model = native_config["fee_model"]
         if fee_model.get("type") in {"fixed", "per_contract"}:
             fee_currency = str(fee_model["commission"]).rsplit(" ", 1)[-1]
@@ -1004,43 +974,6 @@ def _parse_native_venues(
     return tuple(sorted(result, key=lambda item: item["name"]))
 
 
-def _legacy_native_venue_config(settings: Mapping[str, Any], base_currency: str) -> dict[str, Any]:
-    """Translate only old draft defaults into the new per-Venue Nautilus contract."""
-    native: dict[str, Any] = {}
-    capacity = str(settings.get("nt_capacity_policy") or "unconstrained")
-    if capacity in {"bar_volume", "recorded_depth"}:
-        native["liquidity_consumption"] = True
-    if capacity == "recorded_depth":
-        native["book_type"] = "L2_MBP"
-    native["price_protection_points"] = settings.get("nt_price_protection_points", 0)
-    options = settings.get("nautilus_venue")
-    if isinstance(options, Mapping):
-        native["bar_volume_weights_bps"] = options.get("bar_volume_weights_bps")
-        native["bar_volume_remainder_to"] = options.get("bar_volume_remainder_to", "close")
-    native["fee_model"] = _legacy_native_fee_model(
-        settings, {"type": "unconfigured"}, base_currency,
-    )
-    return native
-
-
-def _legacy_native_fee_model(
-    settings: Mapping[str, Any], current: Mapping[str, Any], base_currency: str,
-) -> dict[str, Any]:
-    if current.get("type") not in {"unconfigured", "inherit"}:
-        return dict(current)
-    mode = str(settings.get("fee_mode") or "").strip().lower()
-    if mode == "zero":
-        return {"type": "zero"}
-    if mode == "per_contract":
-        amount = _nonnegative_decimal(settings.get("fee_per_contract"), "fee_per_contract")
-        currency = _nonempty_text(settings.get("fee_currency") or base_currency, "fee_currency").upper()
-        return {"type": "per_contract", "commission": f"{amount} {currency}"}
-    if mode == "historical_schedule":
-        schedule_ref = _nonempty_text(settings.get("fee_schedule_ref"), "fee_schedule_ref")
-        return {"type": "historical_schedule", "schedule_ref": schedule_ref}
-    return {"type": "unconfigured"}
-
-
 def _compile_venue_capacity(
     venues: tuple[dict[str, Any], ...], *, feed_kind: FeedKind,
 ) -> tuple[CapacityPlan, tuple[dict[str, object], ...]]:
@@ -1050,7 +983,22 @@ def _compile_venue_capacity(
         native = venue["native_config"]
         consumes = bool(native["liquidity_consumption"])
         book_type = str(native["book_type"])
-        if not consumes:
+        fill_model = native["fill_model"]
+        fill_model_type = str(fill_model["type"])
+        participation_rate = fill_model.get("participation_rate")
+        if fill_model_type == "volume_participation":
+            if feed_kind != "bar" or book_type != "L1_MBP" or not native["bar_execution"]:
+                raise UnsupportedExecutionConfig(
+                    f"venues.{venue['name']}.native_config.fill_model.type",
+                    "volume_participation requires L1 OHLC Bar execution",
+                )
+            if consumes:
+                raise UnsupportedExecutionConfig(
+                    f"venues.{venue['name']}.native_config.liquidity_consumption",
+                    "volume_participation already applies shared Bar capacity; a second liquidity-consumption policy would change its limit",
+                )
+            kind = "volume_participation"
+        elif not consumes:
             kind = "unconstrained"
         elif book_type in {"L2_MBP", "L3_MBO"}:
             expected = "l2" if book_type == "L2_MBP" else "l3"
@@ -1072,6 +1020,8 @@ def _compile_venue_capacity(
             "price_protection_points": int(native["price_protection_points"]),
             "bar_volume_weights_bps": native["bar_volume_weights_bps"],
             "bar_volume_remainder_to": native["bar_volume_remainder_to"],
+            "fill_model_type": fill_model_type,
+            "participation_rate": participation_rate,
         })
     kinds = {str(item["capacity_kind"]) for item in details}
     policies = {
@@ -1080,12 +1030,20 @@ def _compile_venue_capacity(
             bool(item["liquidity_consumption"]), int(item["price_protection_points"]),
             tuple(item["bar_volume_weights_bps"] or ()),
             str(item["bar_volume_remainder_to"]),
+            str(item["fill_model_type"])
+            if item["capacity_kind"] == "volume_participation" else "",
+            str(item["participation_rate"])
+            if item["capacity_kind"] == "volume_participation" else "",
         )
         for item in details
     }
     single_kind = next(iter(kinds)) if len(kinds) == 1 and len(policies) == 1 else "mixed"
     first = details[0]
     weights = first["bar_volume_weights_bps"] if single_kind == "bar_volume" else None
+    participation_rate = (
+        str(first["participation_rate"])
+        if single_kind == "volume_participation" else None
+    )
     summary = CapacityPlan(
         kind=single_kind, feed_kind=feed_kind,
         liquidity_consumption=any(bool(item["liquidity_consumption"]) for item in details),
@@ -1093,6 +1051,7 @@ def _compile_venue_capacity(
         bar_volume_weights_bps=(tuple(weights) if weights is not None else None),
         bar_volume_remainder_to=str(first["bar_volume_remainder_to"]),
         assumptions=("Per-Venue Nautilus matching and liquidity parameters are authoritative.",),
+        participation_rate=participation_rate,
     )
     return summary, tuple(details)
 
@@ -1149,15 +1108,18 @@ def _nonempty_text(value: object, field: str) -> str:
 
 
 def _aware_utc(value: object, field: str) -> str:
+    from pandas import Timestamp
+
     if not isinstance(value, str):
         raise UnsupportedExecutionConfig(field, "must be an ISO timestamp with UTC offset")
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError as exc:
+        stamp = Timestamp(value).as_unit("ns")
+    except (ValueError, OverflowError) as exc:
         raise UnsupportedExecutionConfig(field, "must be an ISO timestamp with UTC offset") from exc
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise UnsupportedExecutionConfig(field, "must include a UTC offset")
-    return parsed.astimezone(timezone.utc).isoformat()
+    return stamp.tz_convert("UTC").isoformat()
 
 
 def _nonnegative_decimal(value: object, field: str) -> Decimal:
@@ -1170,18 +1132,6 @@ def _nonnegative_decimal(value: object, field: str) -> Decimal:
     if not amount.is_finite() or amount < 0:
         raise UnsupportedExecutionConfig(field, "must be a finite nonnegative number")
     return amount
-
-
-def _participation_rate(value: object) -> Decimal:
-    if isinstance(value, bool):
-        raise UnsupportedExecutionConfig("participation_rate", "must be between 0 and 1")
-    try:
-        rate = Decimal(str(value))
-    except (InvalidOperation, ValueError) as exc:
-        raise UnsupportedExecutionConfig("participation_rate", "must be between 0 and 1") from exc
-    if not rate.is_finite() or rate <= 0 or rate > 1:
-        raise UnsupportedExecutionConfig("participation_rate", "must be in (0, 1]")
-    return rate
 
 
 def _daily_mark_to_market_request(value: object) -> Literal["auto", "enabled", "disabled"]:
@@ -1236,47 +1186,3 @@ def _nonnegative_int(value: object, field: str) -> int:
     if str(value).strip() != str(parsed) or parsed < 0:
         raise UnsupportedExecutionConfig(field, "must be a nonnegative integer")
     return parsed
-
-
-def _nautilus_bar_volume_allocation(
-    value: object,
-) -> tuple[tuple[int, int, int, int] | None, Literal["open", "high", "low", "close"]]:
-    """Validate Nautilus' native OHLC volume kwargs; ``None`` preserves its defaults."""
-    if value is None:
-        return None, "close"
-    field = "nautilus_venue"
-    if not isinstance(value, Mapping):
-        raise UnsupportedExecutionConfig(
-            field, "must be an object of Nautilus venue options",
-        )
-    allowed = {"bar_volume_weights_bps", "bar_volume_remainder_to"}
-    unknown = set(value) - allowed
-    if unknown:
-        raise UnsupportedExecutionConfig(
-            field, "unmapped Nautilus venue options: " + ", ".join(sorted(map(str, unknown))),
-        )
-    raw_weights = value.get("bar_volume_weights_bps")
-    weights = None
-    if raw_weights is not None:
-        if not isinstance(raw_weights, (list, tuple)) or len(raw_weights) != 4:
-            raise UnsupportedExecutionConfig(
-                "nautilus_venue.bar_volume_weights_bps", "must contain O/H/L/C weights",
-            )
-        normalized: list[int] = []
-        for weight in raw_weights:
-            if isinstance(weight, bool) or not isinstance(weight, int) or weight < 0:
-                raise UnsupportedExecutionConfig(
-                    "nautilus_venue.bar_volume_weights_bps", "must contain nonnegative integers",
-                )
-            normalized.append(weight)
-        if sum(normalized) != 10_000:
-            raise UnsupportedExecutionConfig(
-                "nautilus_venue.bar_volume_weights_bps", "must sum to 10000 basis points",
-            )
-        weights = (normalized[0], normalized[1], normalized[2], normalized[3])
-    remainder = value.get("bar_volume_remainder_to", "close")
-    if remainder not in {"open", "high", "low", "close"}:
-        raise UnsupportedExecutionConfig(
-            "nautilus_venue.bar_volume_remainder_to", "must be open, high, low, or close",
-        )
-    return weights, remainder

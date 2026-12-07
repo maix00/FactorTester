@@ -45,6 +45,43 @@ def test_federation_execution_rejects_service_token_without_node_signature(monke
     assert responses[0][0]==403
 
 
+def test_federated_node_job_approval_rejects_read_delegation(monkeypatch):
+    from server.identity import federated_peer_delegation as delegation
+    from server.manager.http.federation import node_auth, public_data
+
+    scopes = []
+    responses = []
+    monkeypatch.setattr(public_data, "json_response",
+                        lambda _, payload, status=200: responses.append((status, payload)))
+    monkeypatch.setattr(node_auth, "authenticated_node",
+                        lambda *_args, **_kwargs: SimpleNamespace(node_id="peer"))
+    monkeypatch.setattr(delegation, "bound_peer", lambda *_: object())
+
+    def accept(*_args, target_scope, **_kwargs):
+        scopes.append(target_scope)
+        if target_scope == "write":
+            raise PermissionError("delegation only permits reading")
+        raise AssertionError("approval must require write delegation")
+
+    monkeypatch.setattr(delegation, "accept_from_peer", accept)
+
+    class Handler(FederationPublicDataRoutesMixin):
+        state = SimpleNamespace()
+
+        def _node_json_body(self, _limit):
+            return b"{}", {
+                "kind": "execution", "operation": "job",
+                "requester_server_id": "peer", "payload": {"job_id": "job", "suffix": "/approve"},
+            }
+
+        def _public_data_value(self, **_kwargs):
+            raise AssertionError("unauthorized approval must not reach Job mutation")
+
+    Handler()._federation_public_data()
+    assert scopes == ["write"]
+    assert responses == [(403, {"success": False, "error": "delegation only permits reading"})]
+
+
 def test_service_backchannel_preserves_canonical_token_issuer(tmp_path, monkeypatch):
     from server.identity import service_access as module
     secret = tmp_path / "secret"

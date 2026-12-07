@@ -85,6 +85,7 @@ def ensure_job_schema(conn: sqlite3.Connection) -> None:
         DROP TABLE IF EXISTS test_job_artifacts;
         DROP TABLE IF EXISTS test_jobs;
         DROP TABLE IF EXISTS research_view_leases;
+        DROP INDEX IF EXISTS idx_research_jobs_one_active_step;
 
         CREATE TABLE IF NOT EXISTS research_jobs (
             job_id TEXT PRIMARY KEY,
@@ -174,13 +175,6 @@ def ensure_job_schema(conn: sqlite3.Connection) -> None:
             job_id TEXT PRIMARY KEY,
             FOREIGN KEY (job_id) REFERENCES research_jobs(job_id) ON DELETE CASCADE
         );
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_research_jobs_one_active_step
-            ON research_jobs(owner)
-            WHERE step_mode=1 AND status IN (
-                'submitted', 'planning', 'awaiting_confirmation',
-                'queued', 'running', 'paused'
-            );
-
         CREATE TABLE IF NOT EXISTS research_job_worker_targets (
             deployment_id TEXT NOT NULL,
             service_port INTEGER NOT NULL,

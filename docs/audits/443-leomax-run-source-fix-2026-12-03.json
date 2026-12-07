@@ -1,0 +1,55 @@
+{
+  "status": "local-packet-verified-linux-execution-pending",
+  "source_revision": "694becfb9af03766ee4a852d36b49771e182235c",
+  "base_packet_manifest_sha256": "189e428bedaf136843f90ee08e2d233bf9c4dabd0dd6c89aecf9d3207801a6ae",
+  "base_files_verified": 1750,
+  "archive_sha256": "f2d4f084cb58163209c66b5e3ae93959a5bdfec78c84c41823b00491c15da3ce",
+  "archive_bytes": 51467,
+  "expanded_bytes": 218452,
+  "manifest_sha256": "1c784614fa5715c798ada93d90f34a9d0506d476d98cdd51edcee4869c93c3cd",
+  "runner_sha256": "8a10a71c52b33d915ff11f9aa310ef655bb7b57eb77e66bf3a0bfe29ad0772ca",
+  "previous_result_sha256": "08373bed8a90533df99b836e5ae6b96062a2c6a7a9436b07d573e45fb2d18878",
+  "historical_peak_extra_bytes": 3896409295,
+  "remaining_after_reserve_before_new_delta": 130122545,
+  "application_source_patches": {
+    "server/manager/http/service_selection.py": "a0978f181f7368156ea772265c6cf5b952a7b8f6ad30359f364f895531adfad2",
+    "server/manager/http/job_proxy_routes.py": "90dcef8e232fc65b474768a499908eff36edd62ec1d4966bdbf4ef040b5986b5",
+    "server/modules/research/research_jobs.py": "c0e241cd93fe3b3e07c09f1d604081157cf3320e6578ee480bc8ad581473442e"
+  },
+  "existing_overlay_targets_verified": true,
+  "tar_exact_files_and_hashes": true,
+  "base_archive_unchanged": true,
+  "images_rebuilt": false,
+  "linux_run_performed": false,
+  "production_changes": false,
+  "observed_failure": {
+    "stage": "run_submission",
+    "completed_stages": 5,
+    "exception": "ImportError raised by factor_registry.resolve_factor_family_source for absent source",
+    "caller_exception": "RemoteDisconnected",
+    "runtime_peak_bytes": 734175232,
+    "oom": false
+  },
+  "diagnosis": {
+    "caller": "Frozen inline factor configuration was valid but normal Run request omitted its explicit transient_factor_sources upload.",
+    "loopback": "Source-free references to ephemeral uploaded factors were not resolvable in same-Manager receiving backend. Preserve validated ephemeral bytes only for selected same-Manager loopback preview/submission; remote transfer remains existing reference transport.",
+    "error_boundary": "Map source-unavailable ImportError into existing structured authoring error rather than dropped HTTP connection."
+  },
+  "validation": {
+    "source_fix_hook": {
+      "passed": 280,
+      "seconds": 51.9
+    },
+    "delta_hook": {
+      "passed": 100,
+      "seconds": 2.89
+    },
+    "positive_run": "Existing normal source validation, context loading, capability preview HTTP200 and Run HTTP202 with Job ID passed in local unit identity fixture.",
+    "scope_limit": "Not live Linux service, AMQP or CouchDB end-to-end proof.",
+    "initial_hook_failures": "Updated two selector expectations and completed analyses field in federated access fixture; rerun passed.",
+    "interrupted_full_suite": "New receipt initially unclassified. Full run interrupted after 231 passed / 5 legacy Excel workbook failures requiring external input files. Added focused receipt-reader mapping and regression, normal hook rerun passed; full suite not claimed passed."
+  },
+  "rollback": "Do not use this sibling delta; original base packet, images, earlier archives and receipts are unchanged. Revert task commits to undo local code.",
+  "source_fix_commit": "3ddf1f100",
+  "delta_commit": "694becfb9"
+}

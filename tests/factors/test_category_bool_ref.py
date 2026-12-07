@@ -4,7 +4,9 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataFreq, UniqueNameObject
-from tools.factors.expr import CategoryBoolRef, EvaluateContext, build_panel_timeline
+from alpha.factor import CategoryBoolRef
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 from tools.products.categories.Category import Category
 
 
@@ -82,3 +84,34 @@ def test_category_label_selection_returns_category_boolean_factor_expr_leaf():
 
     assert isinstance(sector["metal"], CategoryBoolRef)
     assert sector["metal"]._get_alias() == "CAT_LeafResearchSector_metal"
+
+
+def test_category_membership_uses_alpha_rust_plan_without_legacy_builder(monkeypatch):
+    copper = _Product(name="CU.SHF")
+    soybean = _Product(name="M.DCE")
+    sector = Category.from_members(
+        alias="RustResearchSector",
+        type=_Product,
+        labels={"metal": ["CU.SHF"]},
+    )
+    expression = sector["metal"]
+
+
+    context = EvaluateContext(
+        products=[copper, soybean],
+        freq=DataFreq.MIN1,
+        cache={},
+        panel_timeline=_timeline([copper, soybean]),
+    )
+    from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
+    from alpha.factor.compiler.inspect import plan_blockers
+    from tools.factors.adapters.alpha.planning import lower_alpha_host_expression
+
+    lowered = lower_alpha_host_expression(expression, context)
+    assert isinstance(lowered, AlphaCategoryBoolRef)
+    assert plan_blockers(lowered, execution="batch") == ()
+    result = expression.evaluate(
+        ctx=context,
+    )
+
+    assert result.iloc[0].to_dict() == {copper: True, soybean: False}

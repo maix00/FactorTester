@@ -8,7 +8,6 @@ from flask import jsonify, request
 
 from server.modules.custom_factors import factor_library_internal_bp
 from server.modules.custom_factors.catalog import (
-    _load_factor_family_from_source,
     list_custom_factors,
     list_public_factors,
 )
@@ -16,11 +15,11 @@ from server.modules.custom_factors.source_helpers import factor_class_name
 from server.services.factor_registry import (
     get_custom_factor_instance,
     invalidate_custom_factor_cache,
-    invalidate_factor_family_cache,
 )
 from server.services.http_auth import login_required
 from server.services.research_configurations import rename_factor_family_alias
 from server.services.session_runtime import current_user
+from tools.factors.source_loading import load_factor_family_from_source
 from tools.data.account_manage import (
     delete_factor_family_configs,
     list_factor_family_dependency_configs,
@@ -127,7 +126,7 @@ def _username():
 
 
 def _family_formula_fingerprint(source_code: str, factor_id: str) -> str:
-    factor_cls, _ = _load_factor_family_from_source(
+    factor_cls, _ = load_factor_family_from_source(
         source_code, f"_factor_formula_{factor_id}"
     )
     if factor_cls is None:
@@ -261,7 +260,6 @@ def api_create_public_factor():
         category=category,
         family_formula_fingerprint=formula_fingerprint,
     )
-    invalidate_factor_family_cache(factor_id)
     try:
         _record_saved_formula_version(
             'public', '', factor_id, source_code, formula_fingerprint,
@@ -351,7 +349,6 @@ def api_update_factor(factor_id):
     )
     invalidate_custom_factor_cache(username, factor_id)
     if old_name and old_name != new_name:
-        invalidate_factor_family_cache(old_name)
         rename_factor_family_alias(old_name, new_name)
         # 同步文件名：类名改了但 URL 里的 factor_id 还是旧名，
         # 先按新类名保存（上面已做），再删旧文件，保持文件名与类名一致。
@@ -421,7 +418,6 @@ def api_update_public_factor(factor_id):
         category=category,
         family_formula_fingerprint=formula_fingerprint,
     )
-    invalidate_factor_family_cache(factor_id)
     try:
         _record_saved_formula_version(
             'public', '', factor_id, source_code, formula_fingerprint,
@@ -487,9 +483,6 @@ def api_delete_factor(factor_id):
             raise
 
     invalidate_custom_factor_cache(username, factor_id)
-    if old_name:
-        invalidate_factor_family_cache(old_name)
-
     return jsonify({
         'success': True,
         'message': f'因子家族 "{old_name}" 已删除',
@@ -520,7 +513,6 @@ def api_delete_public_factor(factor_id):
     cascade = delete_factor_family_configs(factor_id)
     if existing_source is not None:
         delete_factor_source_row('public', '', factor_id)
-    invalidate_factor_family_cache(factor_id)
     return jsonify({
         'success': True,
         'message': f'公共因子家族 "{factor_id}" 已删除',
@@ -558,7 +550,7 @@ def api_get_factor(factor_id):
         if factor_family is not None and factor_family.expr is not None
         else ''
     )
-    from server.modules.shared.param_meta import serialize_param_meta
+    from server.services.factor_inputs.parameter_metadata import serialize_param_meta
     return jsonify({
         'success': True,
         'factor': {

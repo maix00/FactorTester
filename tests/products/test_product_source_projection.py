@@ -4,7 +4,7 @@ from server.services.product_catalog_projection import (
     product_source_descriptors,
     source_family_ids_for_member_ids,
 )
-from server.modules.shared.price_services import cached_contracts
+from server.services.product_catalog import cached_contracts
 
 
 def test_contract_source_member_projects_contract_catalog_and_data() -> None:
@@ -29,6 +29,7 @@ def test_contract_source_member_projects_contract_catalog_and_data() -> None:
     assert "local_cnfutures_contract_uid_v1" in descriptor["naming_schemes"]
     assert descriptor["product_paths"] == [
         "Product/Futures/CNFutures",
+        "Product/Futures/ContinuousSeries",
         "Product/FuturesContract/CNFuturesContract",
     ]
 
@@ -52,7 +53,7 @@ def test_concrete_source_members_resolve_to_source_families() -> None:
 def test_real_local_contract_tree_pages_preserve_refs_and_source_bindings(monkeypatch):
     """Use the isolated real catalog fixture, never a running Manager/database."""
     from server.manager.services.client_product_catalog import ClientProductCatalogMixin
-    from server.modules.shared import price_services
+    from server.services import product_catalog
     from server.services.product_catalog_projection import clear_product_catalog_projection_cache
     from tools.products.classifier_paths import classifier_object_path
     import pytest
@@ -61,11 +62,11 @@ def test_real_local_contract_tree_pages_preserve_refs_and_source_bindings(monkey
         pytest.skip("real metadata fixture exceeds this bounded acceptance budget")
     clear_product_catalog_projection_cache()
     calls = []
-    original = price_services.available_sources_for_product
+    original = product_catalog.available_sources_for_product
     def sources(product, freq=None):
         calls.append(product.name)
         return original(product, freq)
-    monkeypatch.setattr(price_services, "available_sources_for_product", sources)
+    monkeypatch.setattr(product_catalog, "available_sources_for_product", sources)
     refs = set()
     page = 1
     while True:

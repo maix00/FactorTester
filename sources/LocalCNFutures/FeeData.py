@@ -29,6 +29,9 @@
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any, Optional
@@ -42,6 +45,36 @@ _DATA_DIR = Path(SOURCE_DATA_DIR) / 'fees'
 _LATEST_PATH = _DATA_DIR / 'fees_latest.parquet'
 _CONTRACT_LATEST_PATH = _DATA_DIR / 'fees_contracts_latest.parquet'
 _URL = 'http://openctp.cn/fees.html'
+
+
+@dataclass(slots=True)
+class _ContractFeeSnapshot:
+    rows: pd.DataFrame | None = None
+    positions: dict[str, int] | None = None
+
+    def lookup(self, contract_key: str) -> pd.Series | None:
+        if self.rows is None:
+            rows = load_contract_rows_for_date()
+            positions = {}
+            for index, key in enumerate(rows["contract_key"]):
+                positions.setdefault(key, index)
+            self.rows, self.positions = rows, positions
+        assert self.positions is not None
+        index = self.positions.get(contract_key)
+        return None if index is None else self.rows.iloc[index]
+
+
+_latest_contract_fees = ContextVar[_ContractFeeSnapshot | None]("latest_contract_fees", default=None)
+
+
+@contextmanager
+def reuse_latest_contract_fees():
+    """Share one lazy snapshot for a catalog staging batch."""
+    token = _latest_contract_fees.set(_ContractFeeSnapshot())
+    try:
+        yield
+    finally:
+        _latest_contract_fees.reset(token)
 
 # openctp 表格列顺序（根据实际页面，共 36 列）
 # 交易所(0) 合约代码(1) 合约名称(2) 品种代码(3) 品种名称(4)
@@ -320,6 +353,9 @@ def get_contract_fee_row(
     contract_key = _normalise_contract_code(contract_code)
     if not contract_key:
         return None
+    snapshot = _latest_contract_fees.get()
+    if snapshot is not None and trading_day is None and allow_latest_fallback:
+        return snapshot.lookup(contract_key)
     df = load_contract_rows_for_date(
         trading_day,
         allow_latest_fallback=allow_latest_fallback,

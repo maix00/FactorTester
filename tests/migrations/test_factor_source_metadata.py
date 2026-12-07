@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from server.modules.custom_factors.catalog import _load_factor_family_from_source
+from tools.factors.source_loading import load_factor_family_from_source
 from tools.migrations.migrate_factor_source_metadata import (
     _upgrade_legacy_formula_source,
 )
@@ -35,7 +35,9 @@ def test_legacy_vlyz_source_is_upgraded_to_structurally_identified_formula() -> 
 
     assert "_DynamicWeight" not in upgraded
     assert "window_bars(N)" in upgraded
-    family_type, module = _load_factor_family_from_source(upgraded, "test_vlyz")
+    assert "C.shift(0).rolling(N).var()" in upgraded
+    assert "rolling_var" not in upgraded
+    family_type, module = load_factor_family_from_source(upgraded, "test_vlyz")
     assert family_type is not None
     assert module is not None
     assert len(family_type().expr.semantic_fingerprint()) == 64

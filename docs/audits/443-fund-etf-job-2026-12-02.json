@@ -1,0 +1,192 @@
+{
+  "status": "passed",
+  "observed_at_utc": "2026-12-02T11:33:10.975142+00:00",
+  "snapshot_id": "1245faf04d8e6d35f1e3",
+  "economic_window": {
+    "start": "2026-08-26",
+    "end": "2026-12-01"
+  },
+  "benchmark_observation_dates": 65,
+  "benchmark_calendar_matches": false,
+  "benchmark_comparison_qualified": false,
+  "six_fields": [
+    {
+      "member_id": "nav",
+      "column_key": "unit_nav",
+      "rows": 4124,
+      "rows_sha256": "d21932e8b7c1876ff3794dbbb98fcacc421853e8bd8aa4191eac56b94c081f8b"
+    },
+    {
+      "member_id": "nav",
+      "column_key": "accumulated_nav",
+      "rows": 4124,
+      "rows_sha256": "d21932e8b7c1876ff3794dbbb98fcacc421853e8bd8aa4191eac56b94c081f8b"
+    },
+    {
+      "member_id": "nav",
+      "column_key": "provider_daily_return_pct",
+      "rows": 4124,
+      "rows_sha256": "d21932e8b7c1876ff3794dbbb98fcacc421853e8bd8aa4191eac56b94c081f8b"
+    },
+    {
+      "member_id": "cash",
+      "column_key": "cash_per_share",
+      "rows": 70,
+      "rows_sha256": "4fa58652b2b348e321d684bd873fb7c3e81137ab0e964aec65a357b4cef4442c"
+    },
+    {
+      "member_id": "income",
+      "column_key": "realized_income",
+      "rows": 184,
+      "rows_sha256": "dc9b37915b046204bb89e72cc885dc5ec91d3a86f721c0a2d76af46f01749779"
+    },
+    {
+      "member_id": "benchmark",
+      "column_key": "index_level",
+      "rows": 126,
+      "rows_sha256": "5314251ba908a26bff36e72a9e935ea7e851ac0b1156bb1ec0ce2b06ddc6b742"
+    }
+  ],
+  "cash_unit": "CNY_per_share",
+  "cash_divided_by_ten": false,
+  "job_id": "fund-observed-rank",
+  "job_spec_hash": "0cf0a1369784f4e8c9ab9c8905fdb4f97a4196ff0f2cd7befdc84c49136116c7",
+  "result_summary": {
+    "factor_alias": "ObservedFundRank|$F:1d",
+    "factor_ref": "factor:v2:P_dFUCh1_ercjUbo1oYvAu39fBEnSXT3sCZw3LAZsXI",
+    "finite_values": 1600,
+    "historical_availability_claimed": false,
+    "input_kind": "research_columns",
+    "missing_values": 0,
+    "orders": 0,
+    "products": [
+      "cn_public_fund_share:510330",
+      "cn_public_fund_share:159919",
+      "cn_public_fund_share:515310",
+      "cn_public_fund_share:510310",
+      "cn_public_fund_share:510370",
+      "cn_public_fund_share:510300",
+      "cn_public_fund_share:515330",
+      "cn_public_fund_share:510320",
+      "cn_public_fund_share:159330",
+      "cn_public_fund_share:159300",
+      "cn_public_fund_share:515130",
+      "cn_public_fund_share:515380",
+      "cn_public_fund_share:515390",
+      "cn_public_fund_share:159393",
+      "cn_public_fund_share:159673",
+      "cn_public_fund_share:515350",
+      "cn_public_fund_share:510360",
+      "cn_public_fund_share:510350",
+      "cn_public_fund_share:561930",
+      "cn_public_fund_share:159925",
+      "cn_public_fund_share:563520",
+      "cn_public_fund_share:515660",
+      "cn_public_fund_share:510390",
+      "cn_public_fund_share:510380",
+      "cn_public_fund_share:515360"
+    ],
+    "rows": 64,
+    "schema_version": 1,
+    "source_evidence": [
+      {
+        "binding": {
+          "as_of": "2026-12-02T11:33:10.975142+00:00",
+          "column_key": "provider_daily_return_pct",
+          "content_revision": "43d247ab49f15b1035d541ccb984ac29ce954b2c228a6bdc3fc5ceb8aff613f5",
+          "end": "2026-12-01",
+          "installation": {
+            "authority": "isolated-local-probe",
+            "bundle_fingerprint": "sha256:d4290db71d7763d64a189cfc02f499c5450f39cb301a138ada00f924e496e1a8",
+            "bundle_id": "cn-public-funds-research",
+            "bundle_version": "0.6.declared-columns",
+            "installation_id": "fund-declared-probe",
+            "node_id": "mac-native-probe",
+            "owner": "acceptance-fixture"
+          },
+          "member_id": "nav",
+          "mode": "observed_after_capture",
+          "products": [
+            "cn_public_fund_share:510330",
+            "cn_public_fund_share:159919",
+            "cn_public_fund_share:515310",
+            "cn_public_fund_share:510310",
+            "cn_public_fund_share:510370",
+            "cn_public_fund_share:510300",
+            "cn_public_fund_share:515330",
+            "cn_public_fund_share:510320",
+            "cn_public_fund_share:159330",
+            "cn_public_fund_share:159300",
+            "cn_public_fund_share:515130",
+            "cn_public_fund_share:515380",
+            "cn_public_fund_share:515390",
+            "cn_public_fund_share:159393",
+            "cn_public_fund_share:159673",
+            "cn_public_fund_share:515350",
+            "cn_public_fund_share:510360",
+            "cn_public_fund_share:510350",
+            "cn_public_fund_share:561930",
+            "cn_public_fund_share:159925",
+            "cn_public_fund_share:563520",
+            "cn_public_fund_share:515660",
+            "cn_public_fund_share:510390",
+            "cn_public_fund_share:510380",
+            "cn_public_fund_share:515360"
+          ],
+          "schema_version": 1,
+          "snapshot_id": "1245faf04d8e6d35f1e3",
+          "start": "2026-08-26"
+        },
+        "column_ref": "research-column:sha256:a2837478cd0d73b4b6dff258c07b5b045d9a81862878ae7c15061d919d2f68e9",
+        "column_semantics": {
+          "definition": {
+            "allowed_for_numeric_research": true,
+            "frequency": "provider_economic_observation_not_Bar",
+            "granularity": "fund_share",
+            "nullable": true,
+            "qualified_return_label": false,
+            "semantics": "供应商日增长率百分数；1表示1%，非小数收益，需保留经济日期与缺失",
+            "source_column": "provider_daily_return_pct",
+            "unit": "percent_points_per_provider_day",
+            "value_type": "float64"
+          },
+          "semantics_version": "fund-columns.v1"
+        },
+        "selected_rows_sha256": "db4b819cee8905193d10edb1ebaae628a8e6b72d56a99eef116e9aaf52e4265a",
+        "source_receipt": {
+          "as_of": "2026-12-02T11:33:10.975142+00:00",
+          "availability_basis": "capture_proof_only_not_publication",
+          "content_revision": "43d247ab49f15b1035d541ccb984ac29ce954b2c228a6bdc3fc5ceb8aff613f5",
+          "coverage_role": "actual_observed_rows_not_qualification",
+          "member_id": "nav",
+          "mode": "observed_after_capture",
+          "normalized_rows_sha256": "04cf3306f641cd6b4424109637632b317be34eaea59a8ee2748675674ffacdc8",
+          "platform_installation_binding": null,
+          "provider_semantics_version": "fund_scraper.typed_columns.v1",
+          "rows": 2110,
+          "schema_version": 1,
+          "snapshot_id": "1245faf04d8e6d35f1e3",
+          "snapshot_observation_proof_at": "2026-12-02T19:01:09.545034+08:00",
+          "unknown_availability_excluded": 0
+        }
+      }
+    ]
+  },
+  "artifacts": [
+    {
+      "name": "factor_series_data.json",
+      "bytes": 33480,
+      "sha256": "1560ec66d6439a4c199acdcf73e6f01815379a70b8996c92fb19c285ea4b1360"
+    },
+    {
+      "name": "factor_series_receipt.json",
+      "bytes": 88,
+      "sha256": "8679b072c293e5171f449706a32f7bd49bb3f7ad302b0d41f5c327f257e909cd"
+    }
+  ],
+  "rabbitmq_used": false,
+  "keycloak_authenticated": false,
+  "production_registered": false,
+  "orders": 0,
+  "acceptance_scope": "direct-dispatch factor-only; benchmark calendar differs; no AMQP/Keycloak certification"
+}

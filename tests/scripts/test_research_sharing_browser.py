@@ -9,7 +9,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "web/app"
@@ -143,9 +143,9 @@ createRoot(document.getElementById('root')!).render(<App />);
                     ).input_value()
                     assert "#research_share=" in url and "?research_share=" not in url
                     page.get_by_role("button", name="撤销", exact=True).first.click()
-                    assert page.get_by_text(
+                    expect(page.get_by_text(
                         "撤销后不能再领取；已领取的权限保留。"
-                    ).is_visible()
+                    )).to_be_visible()
                     page.locator(
                         ".ant-popconfirm-buttons:visible button.ant-btn-primary"
                     ).click()
@@ -177,7 +177,7 @@ createRoot(document.getElementById('root')!).render(<App />);
                     page.evaluate("window.fixture.setLanguage('zh')")
                     page.evaluate("window.fixture.mode='legacy'")
                     page.get_by_role("button", name="Research fixture").click()
-                    page.get_by_text("研究权限尚未迁移到 Keycloak").wait_for()
+                    page.get_by_text("当前服务器尚未启用 Keycloak 研究授权").wait_for()
                     assert page.get_by_role("button", name="授予权限").count() == 0
                     assert not page.evaluate(
                         "window.fixture.requests.some(r => /\\/share-links(?:\\/|$)/.test(r.path) && !r.path.includes('keycloak-share-links'))"
@@ -205,7 +205,7 @@ createRoot(document.getElementById('root')!).render(<App />);
                     page.evaluate(claim_fixture)
                     page.add_script_tag(path=str(bundle))
                     page.get_by_role("dialog", name="领取研究分享").wait_for()
-                    assert page.get_by_text("当前账号：Alice Display (alice)").is_visible()
+                    assert page.get_by_text("当前账号：Alice Display").is_visible()
                     assert "research_share" not in page.url
                     assert not page.evaluate(
                         "window.fixture.requests.some(r => r.path.endsWith('/redeem'))"
@@ -297,13 +297,14 @@ createRoot(document.getElementById('root')!).render(<App />);
                       window.fetch=(input,options={})=>{const u=new URL(String(input),location.origin),method=options.method||'GET',body=options.body?JSON.parse(options.body):null;
                         f.calls.push({path:u.pathname,method,body});const res=(v,s=200)=>Promise.resolve(new Response(JSON.stringify(v),{status:s,headers:{'Content-Type':'application/json'}}));
                         if(u.pathname==='/api/client/profiles')return res({profiles:[]});
+                        if(u.pathname==='/api/client/profiles')return res({profiles:[]});
                         if(u.pathname==='/api/research/capabilities/keycloak-sharing')return res({capabilities:{schema:'tr-research-keycloak-sharing-v1',authority:f.mode,create_research:f.mode==='keycloak'}});
                         if(u.pathname==='/api/research/keycloak-create')return f.switchBeforePost?res({success:false,error:'not enabled',code:'keycloak_research_creation_unavailable'},409):res({success:true,research:{research_id:'new',title:body.title}},201);
                         if(u.pathname==='/api/research')return res({success:true,research:{research_id:'legacy',title:body.title}},201);
                         throw Error('unexpected '+u.pathname);};
                     }""")
                     page.add_script_tag(path=str(bundle))
-                    page.get_by_text("新研究默认仅自己可见", exact=False).wait_for()
+                    page.get_by_role("textbox", name="名称").wait_for()
                     assert page.get_by_role("combobox", name="可见范围").count() == 0
                     page.get_by_role("textbox", name="名称").fill("因子研究")
                     page.get_by_role(
@@ -313,10 +314,9 @@ createRoot(document.getElementById('root')!).render(<App />);
                     call = page.evaluate(
                         "window.fixture.calls.find(c => c.path.endsWith('/keycloak-create'))"
                     )
-                    assert (
-                        call["body"]["visibility"] == "private"
-                        and call["body"]["authorized_users"] == []
-                    )
+                    assert call["body"] == {"title": "因子研究", "description": "", "profile_ref": ""}
+                    # Creation has no local visibility/ACL authority. Default
+                    # private access is covered by the current backend fixture.
                     assert not page.evaluate(
                         "window.fixture.calls.some(c => c.path==='/api/research' && c.method==='POST')"
                     )
@@ -337,15 +337,14 @@ createRoot(document.getElementById('root')!).render(<App />);
                     page.get_by_role("button", name="Reset fixture").evaluate(
                         "button => button.click()"
                     )
-                    page.get_by_role("combobox", name="可见范围").wait_for()
-                    page.get_by_role("textbox", name="名称").fill("旧服务器研究")
-                    page.get_by_role(
-                        "button", name="新建研究", exact=True
-                    ).click()
-                    page.wait_for_function("window.fixture.created.length===2")
-                    assert page.evaluate(
+                    page.get_by_role("alert").wait_for()
+                    assert page.get_by_role("button", name="新建研究", exact=True).is_disabled()
+                    assert page.get_by_role("combobox", name="可见范围").count() == 0
+                    assert page.evaluate("window.fixture.created.length") == 1
+                    assert not page.evaluate(
                         "window.fixture.calls.some(c => c.path==='/api/research' && c.method==='POST')"
                     )
+                    page.screenshot(path=str(tmp_path / f"creation-{viewport['width']}.png"))
                     page.close()
             finally:
                 browser.close()

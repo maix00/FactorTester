@@ -20,7 +20,7 @@ def test_public_catalog_contains_guides_and_implementation_maps() -> None:
 
 
 def test_registered_field_catalog_is_a_flat_projection_of_application_manifests() -> None:
-    from tools.testers.settings.registry import BacktestSettingRegistry
+    from tools.testers.settings.registry import ApplicationSettingsRegistry
 
     class FakeApplication:
         application = "demo"
@@ -58,7 +58,7 @@ def test_registered_field_catalog_is_a_flat_projection_of_application_manifests(
                 "run_fields": [],
             }
 
-    registry = BacktestSettingRegistry()
+    registry = ApplicationSettingsRegistry()
     registry._applications["demo"] = FakeApplication()  # type: ignore[attr-defined]
     rows = registry.field_catalog()
 
@@ -95,6 +95,27 @@ def test_registered_field_catalog_is_a_flat_projection_of_application_manifests(
         "step": None,
         "rules": {},
     }]
+
+
+def test_technical_docs_catalog_includes_both_application_registries() -> None:
+    from tools.testers.settings.applications import (
+        analysis_settings_registry,
+        nautilus_configuration_registry,
+    )
+
+    assert "group_test" not in analysis_settings_registry._applications
+    assert "group_test" in nautilus_configuration_registry._applications
+
+    rows = TechnicalDocsLibrary(ROOT / "product_docs").test_field_catalog()
+    applications = {str(row["application"]) for row in rows}
+    group_test_fields = [
+        row for row in rows if row["application"] == "group_test"
+    ]
+
+    assert applications == {
+        "factor_evaluation", "factor_type_analysis", "group_test", "ic_test",
+    }
+    assert any(row["key"] == "venues" for row in group_test_fields)
 
 
 def test_technical_docs_manifest_cannot_be_private(tmp_path: Path) -> None:

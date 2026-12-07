@@ -41,14 +41,13 @@ class _DayEvents:
 import pytest
 
 from tools.data.types import DataFreq
-from tools.factors.expr import EvaluateContext
-from tools.factors.expr.groupby_scope_eval import apply_grouped
-from tools.factors.expr.lookback_scope import (
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.scopes.lookback import (
     scope_bars,
     scope_session,
     scope_trading_day,
 )
-from tools.factors.expr.timeline import PanelTimeline
+from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
 
 BARS_PER_DAY = 255
 
@@ -128,14 +127,14 @@ def test_compiled_plan_routes_groupby_scope_to_the_scope_kernel():
     所以这里断言编译产物本身，并喂几根 bar 看它真的按当日累计。
     """
     from tools.data.types import DataColumn, DataFreq
-    from tools.factors.expr.groupby_scope import GroupByScopeExpr
-    from tools.factors.expr.leaf import ColumnRef
-    from tools.factors.expr.streaming.incremental import (
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.refs import ColumnRef
+    from tools.factors.adapters.alpha.execution.compiler import (
         compile_incremental_factor,
     )
 
     column = DataColumn.CLOSE
-    expression = GroupByScopeExpr(scope_trading_day(), ColumnRef(column)).mean()
+    expression = GroupByScopeExprAdapter(scope_trading_day(), ColumnRef(column)).mean()
     events = _DayEvents()
     executor = compile_incremental_factor(
         "trading-day-mean", expression, ("A",), source_freq=DataFreq.MIN1,
@@ -159,12 +158,12 @@ def test_compiled_plan_routes_groupby_scope_to_the_scope_kernel():
 def test_compiled_plan_resets_at_the_day_boundary():
     """跨日必须重置：第二天的第一根只等于自己的值，而不是两天的累计。"""
     from tools.data.types import DataColumn, DataFreq
-    from tools.factors.expr.groupby_scope import GroupByScopeExpr
-    from tools.factors.expr.leaf import ColumnRef
-    from tools.factors.expr.streaming.incremental import compile_incremental_factor
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.refs import ColumnRef
+    from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
 
     column = DataColumn.CLOSE
-    expression = GroupByScopeExpr(scope_trading_day(), ColumnRef(column)).mean()
+    expression = GroupByScopeExprAdapter(scope_trading_day(), ColumnRef(column)).mean()
     events = _DayEvents()
     executor = compile_incremental_factor(
         "trading-day-mean", expression, ("A",), source_freq=DataFreq.MIN1,
@@ -205,7 +204,7 @@ def _ctx_with_trading_days(frame, days):
 
 def test_timeline_trading_days_prefers_the_day1_index_level():
     """平台口径：MultiIndex 带 DAY1 层就用该层，否则才退回日历日。"""
-    from tools.factors.expr.timeline import _trading_days
+    from tools.factors.adapters.alpha.inputs.timeline import _trading_days
 
     stamps = pd.DatetimeIndex(["2026-03-02 20:30", "2026-03-02 21:30", "2026-03-03 09:31"])
     days = pd.DatetimeIndex(["2026-03-02", "2026-03-03", "2026-03-03"])
@@ -224,19 +223,21 @@ def test_rolling_slides_while_scope_resets_within_partition():
     import pandas as pd
 
     from tools.data.types import DataColumn, DataFreq
-    from tools.factors.expr.groupby_scope import GroupByScopeExpr
-    from tools.factors.expr.leaf import ColumnRef, _to_expr
-    from tools.factors.expr.lookback_scope import scope_bars
-    from tools.factors.expr.streaming.incremental import compile_incremental_factor
+    from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+    from tools.factors.adapters.alpha.refs import ColumnRef, _to_expr
+    from tools.factors.adapters.alpha.scopes.lookback import scope_bars
+    from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
 
     column = DataColumn.CLOSE
     rolling = compile_incremental_factor(
-        "rolling-3", ColumnRef(column).rolling_mean(3), ("A",),
+        "rolling-3", ColumnRef(column).rolling(3).semantics(
+            min_periods=1,
+        ).mean(), ("A",),
         source_freq=DataFreq.MIN1,
     )
     scoped = compile_incremental_factor(
         "scope-3",
-        GroupByScopeExpr(scope_bars(3), ColumnRef(column)).mean(),
+        GroupByScopeExprAdapter(scope_bars(3), ColumnRef(column)).mean(),
         ("A",), source_freq=DataFreq.MIN1,
     )
     stamps = pd.date_range("2026-01-05 09:31", periods=5, freq="min")

@@ -9,10 +9,12 @@ from server.manager.services.client_state import ClientStateService
 
 @pytest.mark.parametrize('body', [b'', b'{}'])
 def test_refresh_consumes_request_before_sending_response(body, monkeypatch):
-    from server.manager.http.auth_routes import AuthenticationRoutesMixin
-    from server.manager.http.write_routes import WriteRoutesMixin
+    from server.manager.runtime import Handler as ManagerHandler
 
-    class Handler(WriteRoutesMixin, AuthenticationRoutesMixin):
+    class Handler(ManagerHandler):
+        def __init__(self):
+            # Exercise the current production route composition without a socket.
+            pass
         path = '/api/catalog/refresh'
         headers = {'Content-Length': str(len(body))}
         rfile = BytesIO(body)

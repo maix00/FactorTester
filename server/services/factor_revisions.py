@@ -6,12 +6,14 @@ from collections import defaultdict
 from copy import deepcopy
 from typing import Any
 
-from server.modules.custom_factors.expression_inspection import fixed_column_refs
-from server.modules.shared.factor_param_utils import (
-    factor_param_value_storage,
+from server.modules.custom_factors.presentation.expression_facts import fixed_column_refs
+from server.services.factor_inputs.frozen_records import (
     hydrate_frozen_factor_params,
-    normalize_factor_param_row,
     unique_frozen_factor_records,
+)
+from server.services.factor_inputs.rows import (
+    factor_param_value_storage,
+    normalize_factor_param_row,
 )
 from server.services.factor_registry import (
     get_factor_family_instance,
@@ -19,7 +21,7 @@ from server.services.factor_registry import (
 )
 from server.services.run_input_inspection import instantiate_factor_metadata
 from tools.cli.factor_subject_refs import split_owner_qualified_factor_family
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import require_frozen_factor
 
 
 def freeze_factor_revisions(
@@ -62,7 +64,7 @@ def assert_run_spec_factor_revisions_resolvable(
         raise ValueError("RunSpec factors must be canonically deduplicated")
     _assert_role_factor_refs_frozen(configuration, factors)
     from server.services.factor_registry import run_factor_source_policy_scope
-    from server.modules.shared.factor_param_resolver import (
+    from server.services.factor_inputs.resolver import (
         resolve_factor_param_value,
     )
     from tools.factors.factor_param_resolution import factor_param_resolver_scope
@@ -166,13 +168,11 @@ def _assert_dependency_factor_current(
     identity = frozen["identity"]
     family_alias = identity["family_alias"]
     if str(raw.get("source_kind") or "") == "transient":
-        from server.modules.custom_factors.catalog import (
-            _load_factor_family_from_source,
-        )
+        from tools.factors.source_loading import load_factor_family_from_source
         source_code = str(raw.get("source_code") or "").strip()
         if not source_code:
             raise ValueError(f"inline factor source is unavailable: {family_alias}")
-        factor_cls, _ = _load_factor_family_from_source(source_code, family_alias)
+        factor_cls, _ = load_factor_family_from_source(source_code, family_alias)
         if factor_cls is None:
             raise ValueError(f"inline factor source cannot be loaded: {family_alias}")
         family = factor_cls()
@@ -190,7 +190,7 @@ def _assert_dependency_factor_current(
             f"alias={frozen['alias']!r}"
         )
 
-    from server.modules.shared.factor_param_resolver import (
+    from server.services.factor_inputs.resolver import (
         resolve_factor_param_value,
     )
     from tools.factors.factor_param_resolution import factor_param_resolver_scope
@@ -263,7 +263,7 @@ def _load_revision_definition(
     # 没有解析器作用域时 get_factor_family_instance 拿不到 username，会退化成「公共注册表里没有 +
     # 无活动会话」，把本来能冻结的自定义家族判成无法冻结。这里把 owner 绑进作用域，
     # 与登记路径（factor_library_service._configuration_factor_resolver）同一套语义。
-    from server.modules.shared.factor_param_resolver import resolve_factor_param_value
+    from server.services.factor_inputs.resolver import resolve_factor_param_value
     from tools.factors.factor_param_resolution import factor_param_resolver_scope
 
     with factor_param_resolver_scope(
@@ -292,7 +292,9 @@ def _load_revision_definition(
                 "self_formula_fingerprint": metadata[
                     "self_formula_fingerprint"
                 ],
-                "params": metadata["normalized_params"],
+                "params": metadata.get(
+                    "normalized_params_storage", metadata["normalized_params"],
+                ),
                 "column_refs": sorted(column_refs),
             })
     return {

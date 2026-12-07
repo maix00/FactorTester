@@ -62,7 +62,8 @@ macOS `/usr/bin/time -l` 进程峰值 RSS 分别为 34,439,168 与 46,301,184 �
 
 - 实际策略构造器的所有 role 已合并到一个共享 Plan，使用 RunSpec 冻结 ref，
   不再生成 role 名称伪 ref。Rust 策略借用同一发布，只保留目标缓冲及计数。
-  跨不同策略构造器的运行级合并仍需核对，不能据单策略多 role 的测试声称全部完成。
+  当前支持的 threshold 与 cross-sectional group 策略族已在正式 RunSpec 入口合并；
+  其共享范围与任意用户自定义策略不同，后者仍不能据此声称已迁移。
 - 实际家族 runner 的逐 Bar 因子与策略消费已改为 Rust Actor，见末节；
   Celery/公网及任意用户策略的端到端覆盖仍不能据此声称完成。
 - `StreamingFactorPlan`、`compile_streaming_factor`、`RustIntervalNode` 及旧 bar-search
@@ -333,8 +334,9 @@ alpha-algo 214 项通过；父仓提交 hook 聚焦 232 项通过，未运行全
 Actor、2,000 次发布/排序和一笔 TL2406 BUY 1，下一 Bar 01:32 UTC 开盘价
 101.53 成交，与前次结果相同。耗时包含预检及报告，不含首次源转换或 Celery。
 
-剩余限制：实际 runner 目前只接受已有阈值/分组家族及一条冻结策略路由；底层
-多消费者共享已验证，但运行级跨家族自动合并仍需接线。稀疏/异步产品、期限曲线、
+剩余限制：实际 runner 目前只接受已有阈值/分组家族及显式冻结的策略路由；这两类
+家族经 RunSpec 入口共享因子计划已有集成回归。任意用户策略尚未接入 Rust family adapter。
+稀疏/异步产品、期限曲线、
 自定义边界仍须权威事件输入，不能用空数据代替。收据校验仍可能读取文件字节，
 不能称整个流程只读磁盘一次。查询预算不等于整个进程内存硬上限。未验收
 Celery/RabbitMQ、公网、CouchDB 或原研报收益，也未推送或部署。
@@ -350,8 +352,11 @@ Celery/RabbitMQ、公网、CouchDB 或原研报收益，也未推送或部署。
 逐文件与迁移前相同，不重写算法、缓存、撮合或策略决策。
 
 alpha 核心工作区排除 adapter，保持不依赖任何回测框架。adapter 是独立 Cargo
-工作区，通过可选 feature 依赖 Nautilus 包。当前接口要求 0.67.0 及本项目固定
-修订的配置引擎回放 API；不能仅凭同版本号就认定任意发布 wheel 兼容。
+工作区，通过可选 feature 依赖 Nautilus 包。当前 checkout 的 Nautilus Rust crate
+元数据为 0.67.0，且 adapter 依赖本项目 fork 的配置引擎回放 API；这是该 checkout
+的实现约束，不是永久上游版本目标。升级须与 fork 同步任务一起更新 Cargo 依赖、
+接口和验收，不能仅凭相同 crate 版本号认定任意发布 wheel 兼容；上游更新方法见
+[ADR-162](162-nautilus-execution-and-results.md)。
 `native/traderesearch_nautilus_runtime` 是宿主组合根，将 adapter 的 Nautilus
 依赖 patch 到同一 submodule 源码，与原有 Python 功能链接成唯一扩展。
 `test_alpha_nautilus_adapter.py` 从该 manifest 提取 source patches 后运行
@@ -452,3 +457,171 @@ Python 搜索数学实现删除；保留的 observed-mask 函数仅适配网格�
 本轮聚焦测试92项通过，包括分区/回看反例、夜盘交易日、嵌套3分钟信号
 在1分钟搜索中的逐前缀 batch/增量对账。此回执尚不代表新 Search 节点
 已通过真实 Celery Job、重建后的 Nautilus 组合扩展或长任务容量验收。
+
+## 2026-11-07 本机真实 T/TL 策略矩阵与桥接预计算
+
+可复现入口：`tests/benchmarks/bench_nautilus_real_t_tl_policy_matrix.py`。使用
+LocalCNFutures 的 T、TL `primary_causal_back_adjusted` MIN1 源序列及来源路由的
+上市合约。窗口为 2024-01-01 至 2026-05-28；每条连续序列 147,390 根，实际路由
+22 个 T/TL 物理合约。矩阵覆盖 3 种持仓策略、equal-notional / inverse-volatility /
+equal-margin / factor-sizing（proportional、inverse）分配、两种换仓触发，以及
+disabled / gte / lte / between 筛选；筛选阈值从两条实际序列首根收盘价
+118.58348106 与 102.494852039 计算；另覆盖 inverse-volatility 的 `equal_notional`
+与 `error` 两种预热策略。共 30 个策略配置，分别运行 group 1、group 2，合计
+60 个策略案例；每例分别进行 incremental 与 precomputed 回放，共 120 次引擎运行。
+
+信号使用 `CLOSE_RAW.rolling(2).mean(min_periods=1)`，其中 `CLOSE_RAW` 直接读取
+Bundle 已声明的因果复权序列，避免二次复权。执行价为下一 Bar 开盘；每个策略案例
+使用独立账户、1,000 万 CNY、零手续费，以隔离策略间的资金竞争并保持 Nautilus
+自身的最大数量、风险检查与撮合行为。它是完整本机行情上的策略执行验收，不是原
+T/TL 历史 Job 的冻结因子、账户成本或收益复现。
+
+两种因子执行模式各处理 69,247,800 根源 Bar、生成 1,139 笔订单和 1,111 笔成交，
+无 risk-denied 订单。60 个预计算案例均恰好先完成一次 Alpha Rust 因子预计算，再
+进行一次 Nautilus 交易回放；每例最多保存 147,390 行、7,664,280 字节因子输出，
+低于 256 MiB 预算。因子轨迹哈希及规范化订单、成交在两模式间全部一致，成交只指向
+冻结的物理合约。9 种持仓策略×筛选规则组合都至少有一个分组产生实际订单；
+另一分组按筛选条件自然为空。增量累计回放 142.289 秒，
+预计算累计 180.098 秒；额外全量 pass
+使预计算模式更慢，此结果不支持“预计算总是更快”的结论。
+
+分批目录读取之前因 24 个输入目录平分 128 MiB，单目录约 5.3 MiB，触发过
+DataFusion SortPreservingMergeExec 分配失败。bridge 默认预算现在按回放阶段输入源数
+计算：最低 128 MiB、每源目标 12 MiB、硬上限 256 MiB；因此 24 源运行使用上限
+256 MiB。预计算和交易回放各自计算预算，单源预计算仍为 128 MiB；显式调用预算继续
+优先。聚焦测试覆盖分段值、硬上限、无效输入和显式覆盖。
+
+完整 60 例在单次脚本运行中通过。暂存 Catalog 为 11,196,423 字节，临时报告/轨迹峰值
+40,191,378 字节，进程峰值 RSS 2,096,136,192 字节；脚本结束后临时目录自动移除。
+此轮复用了既有本机原生
+扩展，没有重新构建 wheel，Cargo target 仍为 2,977,336 KiB；验收时磁盘可用空间
+约 70 GiB。容量值对应本机 macOS arm64、GTHT Python 3.14、NautilusTrader 2.0.0rc8，
+不是公网 Linux/Celery 工作负载测量。
+
+`FactorExpr`、表达式节点与运算别名由 Alpha 持有。TradeResearch 数据列、参数及
+执行上下文适配位于 `tools.factors.adapters.alpha`；运行时与生成 SDK 均不再提供
+`tools.factors.expr` 包。保存源码在装载边界按符号所有权拆分旧导入，迁移到
+`alpha.factor`、`tools.data.types` 和 `tools.factors.adapters.alpha`，不要求旧包继续存在。
+派生因子必须编译成 Alpha Rust plan；无法编译时报告阻塞节点，
+不调用 Python 数学回退。列读取、常量物化及参数绑定保留为输入/绑定边界。
+异步产品的非整日时长窗口按各自 `DataMeta` 换算为 bar 数，在 `PanelPlan` 中按唯一窗口
+生成 Rust rolling 节点并通过产品 lane 选择结果；shift 则按各产品 observed ordinal 构造 Rust
+reindex 映射。历史 batch 可以表达前移序列供标签使用，Alpha 增量计划拒绝负 shift，避免
+前视值进入策略信号。回归覆盖不同产品窗口、union 空行、batch 前移及实时增量拒绝前移。
+回归覆盖常见 rolling、窗口、跨品种、信号对齐、分组、曲线、调整输入和搜索语义。
+宿主适配器不定义 Alpha 运算语义。应用级 `tools.factors.authoring` 仅绑定
+TradeResearch 的列身份、参数和批量执行上下文；`where`、`expr_max`、`expr_min` 的
+通用图节点与 Rust 计划 lowering 由 Alpha 管理。离线因子工作区的 `.pyi` 只镜像
+FactorExpr 的作者类型契约，不复制运行实现，也不要求作者工作区安装 Alpha 运行包。
+
+2026-11-10：新增 Alpha `factor/operators/pointwise.py` 通用别名，并让 Alpha BatchPlan
+将 max/min/pow lowering 到 Rust 二元算子。移除 `tools/factors/expr/__init__.py` 旧聚合入口；
+TradeResearch SDK 改从 `tools.factors` 和 `tools.factors.authoring` 生成，旧冻结源码由
+`tools.factors.source_imports` 按类拆分导入。回归覆盖 Alpha 原生表达式执行、TradeResearch
+数据列别名、冻结源码迁移和真实 Pyright 工作区检查。
+
+离线作者工作区使用的 Alpha 类型声明由 `py-alpha-lib/py-binding/stubs/alpha/` 持有，
+TradeResearch 只按原文复制，不再维护 `tools.factors._types` 的 FactorExpr 影子声明。
+这些声明不覆盖或缩减 Alpha 包完整的运行时类型面；Alpha DSL 名称、别名与工作区类型契约
+仍在同一仓库维护。`tools.factors.adapters.alpha` 只保留 TradeResearch 数据引用和执行上下文适配。
+
+2026-11-10 状态快照：当时删除旧回测实现的门槛仍未满足。对仓库做了非测试 Python 源码的直接引用搜索：
+旧 `tools/testers/backtest` 包外显式生成该命名空间的唯一代码是因子工作区 SDK；当轮已停止
+生成 `StrategyBook` 与 `VolumeCapacityMode` 的旧 `.pyi`，并在刷新工作区时清理这些已退役声明。
+此搜索不覆盖用户已保存源码中的动态导入或历史 Job 的冻结依赖，不能单独证明整个旧包可删除。
+以下 2026-11-11 退役记录取代这一时点判断；本段不再是当前移除门槛。
+
+当日旧回测源码树及其测试仍保留，服务器模块和测试设置注册表已不再从该包收集新 Nautilus
+策略配置。Alpha Rust 与 Nautilus 已覆盖 bridge 策略回放、完整本机 T/TL 策略矩阵及阈值分位
+语义；这些证据仍不等于原历史 T/TL Job 的冻结因子、账户成本和报告复现。当时提出的删除前
+核验要求已由后续退役决定重新划界：保留原 Job 的只读历史记录，并在后续单独验收结果差分，
+无需保留旧执行器作为比较路径。
+
+2026-11-11：`FactorTester.calc_factor` 现在按 `resolve_source_frequency` 将所有 Alpha `Factor`
+（包括单根及未显式声明源频率的因子）分组并统一送入 `evaluation.evaluate_factors`。这移除了
+逐根直接调用及其 Python 线程调度参数；数值计算仍由 Alpha Rust plan 执行。冻结的
+`PrecomputedFactorArtifact` 作为独立只读输入直接装载，不进入表达式计划；仅有 `evaluate()`
+方法的任意对象不再作为因子接受。聚焦验证见 `tests/factors/test_factor_tester_batch_dispatch.py`、
+`test_precomputed_factor_artifact.py`、`test_factor_source_frequency.py`、
+`test_alpha_intermediate_queries.py` 和 `test_factor_type_analysis.py`。
+
+同日：`Factor.evaluate()` 现在直接消费 Alpha plan 写入本次运行缓存的根输出，不再经由宿主
+`FactorExpr.evaluate()` 递归读取；若 Alpha plan 没有产出根 DataFrame，则立即失败。只有原生
+`DataColumn` 进入本地产品面板预加载，Bundle `DataColumnRef` 由 Alpha 输入适配器调用传入的来源
+解析器，并将来源、执行模式和结果上下文带入计划编译。该历史批量入口拒绝 paper/live 模式，
+持续与 Alpha/Nautilus 增量 Rust 执行分开。宿主 `TradeResearchFactorExpr.evaluate()` 仍是一个
+显式的历史计划接口，计划不支持的表达式会报错，不执行 Python 算子回退。对应测试覆盖了绕开
+递归入口的 Rust 计划输出，以及直接因子求值时 Bundle 来源列的真实解析。
+
+同日：阈值分位策略的真实 Nautilus 集成回放扩展到本机 T2403/TL2406 连续分钟样本的
+64 根窗口。独立测试 oracle 从 Rust 因子时间戳轨迹重算线性插值分位、包含式 cutoff 和
+entry/exit hysteresis，并逐笔核对单边目标对应的订单与成交方向；双边同时成立而净权重为零的
+订单方向不由该 membership oracle 推断。预计算与增量两种模式的因子轨迹和完整成交报告一致，
+聚焦测试通过。此证据补上了实际 Nautilus 撮合链路的窄范围策略语义核验，但不代替原历史
+T/TL Job 的冻结因子、成本与报告对照，也不代表整套旧回测实现已满足删除条件。
+
+### 2026-11-11：退役状态更新
+
+ADR-162 的选择性退役决定已执行：旧 Python 回测源码树和测试树已从工作树删除；仍然活跃的
+设置 schema 测试迁至 `tests/testers/settings/`。旧 `FactorExpr` 数学回退不存在：组合表达式
+必须生成 Alpha Rust plan，不能规划的节点明确报错；常量物化、参数解析和 Bundle 数据列读取是
+输入边界，不执行 Python 因子算子。保存源码中的 `tools.factors.FactorExpr` / `tools.factors.expr`
+导入重写只用于兼容既有持久化源码，不代表保留第二套表达式实现。原历史 T/TL Job 的数值与
+账本逐项差分仍未验收，不能把本机诊断回放或 Job 摘要读取记作该验收。
+这项历史 Job 验收不恢复旧回测源码、旧因子算子或旧前端执行入口；它只比较原 Job 冻结输入与
+当前 Alpha/Nautilus 结果，并核对既有历史产物。
+
+### 2026-11-12：Alpha 适配器目录边界
+
+TradeResearch 的表达式绑定代码原来位于 `tools/factors/host/`，实际职责是把本地
+`DataColumn`、参数、频率和执行上下文接到 Alpha 的表达式 API。现迁入
+`tools/factors/adapters/alpha/`，与 vendor 中的表达式节点、别名和 Rust 计划实现分层；
+TradeResearch 目录只保留源/产品边界适配，不回收因子数学或别名所有权。运行代码、离线 SDK
+stub 和测试选择器均使用新路径，旧 `tools.factors.host` 包不再提供。
+
+保存的研究源码仍可能引用旧模块名。`tools.factors.source_imports` 在源码装载边界将既有
+`tools.factors.host.*` 和 `tools.factors.adapters.<module>` 导入改写到规范适配器路径；新路径
+保持原样。该兼容只处理导入文本，不注册旧模块或旧表达式实现。聚焦导入、别名、工作区 SDK
+和选择器测试覆盖了新路径及历史源码改写。
+
+2026-11-12：公共因子源码门面从 `tools/factors/adapters/alpha/authoring.py` 移到
+`tools/factors/authoring.py`，避免把作者 API 聚合文件和具体数据/上下文适配实现混放。
+旧的已保存源码导入在装载时改写到新门面；SDK 只生成新路径的类型声明。表达式语义与别名
+仍由 Alpha 所有，TradeResearch 适配器仅为本地数据身份和执行上下文提供桥接。
+
+2026-11-14：`SignalAlign` 的因果矩阵扩展到具体时钟锚（09:31、09:33），并与
+`basepoint=first/last`、`include_current=true/false`、`partial=drop/emit` 全组合对照。
+每个严格输入前缀与完整 Rust batch 结果逐点核对，再扰动所有未来值确认已发信号不变；Rust
+增量状态与 batch 对齐。具体时钟锚的增量计划使用冻结的 Asia/Shanghai session calendar，
+经 `alpha_plan_spec`、`compile_alpha_incremental` 和 Nautilus FactorActor 的生产编译路径均传入该
+calendar；缺少时区时 Alpha 计划编译会 fail closed。聚焦测试为
+`vendor/py-alpha-lib/py-binding/python/tests/factor/test_signal_batch.py::test_signal_scope_options_keep_rust_batch_and_stream_causal`
+（32 例），完整文件 74 例通过。此项是语义与前视安全验证，不是性能基准或原研报 Job 验收。
+
+### 2026-11-15：RunSpec 跨策略族共享计划验收
+
+正式 `run_strategy_family_run_spec` 入口使用同一冻结因子 ref 构造 cross-sectional group
+与 threshold 消费者，再交给共同的 Nautilus 回放入口。真实 Nautilus Engine 测试使用本机
+LocalCNFutures T2403/TL2406 源 Parquet，各选择 8 根 Bar；两个消费者共用一个 FactorActor、
+两节点 Alpha Rust Plan，RunSpec 解析冻结因子一次。`incremental` 与 `precomputed` 两种
+RunSpec 选择下，策略发布数、订单数和成交语义一致；预计算路径只执行一遍预计算。
+回归位于 `tests/server/test_nautilus_strategy_family_runspec.py`，结果 1 passed。
+
+该证据关闭的是当前两个公开策略族之间的 RunSpec 共享接线缺口，不覆盖任意用户自定义
+策略、Celery/RabbitMQ、公网部署、全样本性能或原历史 Job 收益/账本差分。
+
+### 2026-11-15：SignalAlign 空日作用域与收盘边界
+
+前缀因果矩阵补充了此前遗漏的 `scope_trading_day()` 空 sessions 场景。交易日标签只用于
+切分输入行，不是权威收盘事件；因此 `partial=emit` 不能把批次最后一根 Bar 当成已闭合，
+`scope_anchor=end` 必须绑定冻结 session 边界。空日作用域可在编译时由冻结 session calendar
+补齐边界；只有交易日标签而无 calendar 的 runtime 输入则 fail closed。盘中源的日频采样也
+必须有冻结 session close 或显式日内时钟；只有 `source_freq=1D` 且每个交易日恰有一根源 Bar
+时，才允许直接使用日线源 Bar。此数量约束检查所有交易日，包括被多日采样步长跳过的日子。
+上述规则避免随输入前缀增长改变网格相位或把未来 Bar 当作收盘。
+
+Alpha 聚焦验收覆盖 `SignalAlign` runtime、batch、daily 与 plan spec 四个测试文件：143 passed。
+新增空 `TradingDayScope` 矩阵覆盖 start/时钟锚、first/last、include/exclude current 与
+drop/emit，每个严格前缀均与完整序列对照并扰动未来值；既有冻结 session/时钟矩阵比较
+Rust batch 与增量状态输出。此验收是参数语义及因果性检查，不是 Nautilus 历史 T/TL Job
+收益/账本等价验收、性能基准或公网部署验收。

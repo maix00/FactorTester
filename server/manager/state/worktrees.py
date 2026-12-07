@@ -140,25 +140,21 @@ class WorktreeStateMixin:
             branch = branch_ref.removeprefix("refs/heads/") if branch_ref else "(detached)"
             head = entry.get("HEAD", "")[:8]
 
-            if branch in {"main", "master"}:
+            if self.fixed_port:
+                # Other checkouts can remain visible for source inspection.
+                # Only the declared release may own a business service port.
+                if path == self.fixed_source:
+                    branch = self.fixed_branch or self.server_role
+                    port = self.fixed_port
+                else:
+                    port = 0
+            elif branch in {"main", "master"}:
                 port = MAIN_PORT
             elif branch == "feat":
                 port = FEAT_PORT
             else:
                 issue_num = _extract_issue_number(branch)
-                if issue_num is not None:
-                    port = MAIN_PORT + issue_num
-                else:
-                    port = 0  # no port — should be cleaned up
-
-            # The declared release owns the fixed service even when another
-            # checkout's branch convention would assign it the same port.
-            # Otherwise a main Manager can silently launch stale feat writers.
-            if path == getattr(self, "fixed_source", self.repo) and self.fixed_port:
-                branch = self.fixed_branch or self.server_role
-                port = self.fixed_port
-            elif self.fixed_port and port == self.fixed_port:
-                port = 0
+                port = MAIN_PORT + issue_num if issue_num is not None else 0
 
             result.append(Worktree(
                 path=path, branch=branch, head=head,
@@ -168,24 +164,12 @@ class WorktreeStateMixin:
             item.port == self.fixed_port for item in result
         ):
             result.append(Worktree(
-                path=getattr(self, "fixed_source", self.repo),
+                path=self.fixed_source,
                 branch=self.fixed_branch or self.server_role,
-                head=self._revision_for_path()[:8],
+                head=self._revision_for_path(self.fixed_source)[:8],
                 label=self.fixed_branch or self.server_role,
                 port=self.fixed_port,
             ))
-        known_ports = {item.port for item in result}
-        for port, path in getattr(self, "extra_services", ()):
-            if port in known_ports:
-                continue
-            result.append(Worktree(
-                path=path,
-                branch=f"service-{port}",
-                head=self._revision_for_path()[:8],
-                label=f"service-{port}",
-                port=port,
-            ))
-            known_ports.add(port)
         return sorted(result, key=lambda wt: (
             -1 if wt.port == 0 else wt.port, wt.label
         ))  # no-port worktrees at bottom

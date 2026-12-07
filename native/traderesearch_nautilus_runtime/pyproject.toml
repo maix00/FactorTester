@@ -49,14 +49,8 @@ python-source = "../../vendor/nautilus_trader/python"
 features = [
   "extension-module",
   "arrow",
-  "betfair",
-  "coinapi",
   "high-precision",
   "mimalloc",
-  "redis",
-  "postgres",
-  "defi",
-  "hypersync",
   "tracing-bridge",
 ]
 strip = false

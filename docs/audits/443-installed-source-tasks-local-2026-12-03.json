@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-03",
+  "base": "f85fde8ef97e6558cdbf32340e0d74f612bb4ef1",
+  "implementation_commit": "56dfb497b",
+  "scope": "local positive identity-provider fixture; formal authoring service, heartbeat, planner, default worker, local artifact repository",
+  "receipt": ".artifacts/acceptance/443-source-task-closeout-r4-20261203/receipt.json",
+  "receipt_sha256": "0c63ab9f8bfa348a30e2a8502d2c876eeab76836b4e3aeef729aea34e41722c6",
+  "result": {
+    "status": "passed-local-registered-path",
+    "source_snapshot": "94074a9fb8e330bd0c46",
+    "candidate_version": "0d8760e42481dcdd",
+    "source_command_commit": "104de0fd37f4c6c1561c6fb6188bc5376ccf69ca",
+    "task_ref": "source-task:7bb0608a9d177dc167d970e38fc9e1243efa1a2b5e04dec2b1a716d5d07d3342",
+    "current_comparable": 290,
+    "counts": {
+      "retain": 96,
+      "exclude": 56,
+      "watch": 138
+    },
+    "categories": 8,
+    "results": [
+      {
+        "job_id": "source-413b47726fac74f6077600c8b4deda705adc14b0a5463bc9905134967d52dca7",
+        "as_of": "2026-12-03",
+        "clock_simulation": false,
+        "current_peer_rows": 290,
+        "counts": {
+          "retain": 96,
+          "watch": 138,
+          "exclude": 56
+        },
+        "result_hash": "84a91c31976562195239d5315a312eddbf7edeb475731660846a8b928c6d54d8",
+        "artifacts": 4
+      },
+      {
+        "job_id": "source-a616754d65b876e43f0ef86eb9762921c5a873be982978909d7086449a896755",
+        "as_of": "2026-12-10",
+        "clock_simulation": true,
+        "current_peer_rows": 0,
+        "counts": {},
+        "result_hash": "ddc178a9c82eb1bad040b19607324fdfb491b58f8cf9168b3fef9be8703085c4",
+        "artifacts": 4
+      }
+    ],
+    "default_executor": true,
+    "executor_injection": false,
+    "same_version_date_idempotent": true,
+    "schedule_created_and_disabled": true,
+    "source_inputs_unchanged": true,
+    "orders": 0,
+    "network_calls_allowed": 0,
+    "real_keycloak_or_amqp_or_couchdb": false,
+    "production_deployed": false,
+    "elapsed_seconds": 0.9010880829300731,
+    "peak_rss_bytes": 148946944
+  },
+  "browser": {
+    "driver": "Chrome via Playwright; Browser plugin not available",
+    "viewports": [
+      1280,
+      390
+    ],
+    "timezone": "America/New_York",
+    "input": "real accepted v16 current_rows (290)",
+    "api": "scoped successful UI responses, not live Manager",
+    "checks": [
+      "daily save/pause",
+      "run opens normal Job reference",
+      "research date remains pure date in source timezone",
+      "shared evidence table next page changes rows",
+      "no page/console errors",
+      "no document horizontal overflow"
+    ],
+    "screenshot_directory": ".artifacts/acceptance/443-source-task-closeout-r3-20261203/browser"
+  },
+  "limits": [
+    "No real Keycloak/AMQP/CouchDB in this local registered-path run",
+    "No remote execution-node capability migration or production worker registration",
+    "No production schedule, deployment, collection or trade",
+    "Not historical PIT or predictive/OOS acceptance"
+  ],
+  "storage_bytes": 2495788
+}

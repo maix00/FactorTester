@@ -78,6 +78,28 @@ def test_volume_sensitive_fill_model_is_not_exposed_without_market_volume_update
         freeze_native_venue_config({"fill_model": {"type": "volume_sensitive"}})
 
 
+def test_volume_participation_fill_model_is_exposed_and_frozen() -> None:
+    schema = native_configuration_schema()
+    fill_type = next(item for item in schema["fields"] if item["path"] == "fill_model.type")
+    assert "volume_participation" in fill_type["options"]
+    rate = next(item for item in schema["fields"] if item["path"] == "fill_model.participation_rate")
+    assert rate["visible_if"] == {"fill_model.type": ["volume_participation"]}
+    assert freeze_native_venue_config({"fill_model": {
+        "type": "volume_participation", "participation_rate": 0.25,
+    }})["fill_model"] == {
+        "type": "volume_participation", "prob_fill_on_limit": 1.0,
+        "prob_slippage": 0.0, "random_seed": None, "participation_rate": 0.25,
+    }
+
+
+@pytest.mark.parametrize("rate", [0, -0.1, 1.01, float("nan"), float("inf")])
+def test_volume_participation_fill_model_rejects_invalid_rates(rate: float) -> None:
+    with pytest.raises(UnsupportedExecutionConfig, match="participation_rate"):
+        freeze_native_venue_config({"fill_model": {
+            "type": "volume_participation", "participation_rate": rate,
+        }})
+
+
 def test_execution_policy_capabilities_match_native_engine_configuration() -> None:
     parameters = set(_method_parameters(
         NAUTILUS / "python" / "nautilus_trader" / "execution" / "__init__.pyi",

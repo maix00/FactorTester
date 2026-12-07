@@ -15,6 +15,12 @@ remote_env="${FACTORTESTER_REMOTE_PUBLIC_ENV:-/etc/factortester-container/public
 release_retention="${FACTORTESTER_PUBLIC_RELEASE_RETENTION:-3}"
 prepare_only="${TR_PUBLIC_PREPARE_ONLY:-0}"
 cleanup_releases="${FACTORTESTER_CLEANUP_RELEASES:-0}"
+python_cache_root="${TR_PUBLIC_PYTHON_CACHE_ROOT:-}"
+if [[ -n "$python_cache_root" ]] && ! [[ "$python_cache_root" =~ ^/[A-Za-z0-9._/-]+$ &&
+  "$python_cache_root" != / && "$python_cache_root/" != *"/../"* && "$python_cache_root/" != *"/./"* ]]; then
+  echo "Python dependency cache must be a safe absolute directory" >&2
+  exit 2
+fi
 [[ "$cleanup_releases" == "0" || "$cleanup_releases" == "1" ]] || {
   echo "FACTORTESTER_CLEANUP_RELEASES must be 0 or 1" >&2
   exit 2
@@ -156,7 +162,7 @@ remote_revision="$(
 
 remote_exec bash -s -- \
   "$revision" "$remote_git_root" "$remote_container_root" "$remote_env" \
-  "$release_retention" "$native_build_id" "$prepare_only" "$cleanup_releases" <<'REMOTE'
+  "$release_retention" "$native_build_id" "$prepare_only" "$cleanup_releases" "$python_cache_root" <<'REMOTE'
 set -Eeuo pipefail
 
 revision="$1"
@@ -167,6 +173,7 @@ release_retention="$5"
 native_build_id="$6"
 prepare_only="$7"
 cleanup_releases="$8"
+python_cache_root="${9:-}"
 activation_script="$(mktemp "${TMPDIR:-/tmp}/factortester-activate.XXXXXX")"
 cleanup() {
   rm -f "$activation_script"
@@ -178,5 +185,5 @@ git --git-dir="$git_root/repo.git" show \
 chmod 0700 "$activation_script"
 bash "$activation_script" \
   "$revision" "$git_root" "$container_root" "$production_env" \
-  "$release_retention" "$native_build_id" "$prepare_only" "$cleanup_releases"
+  "$release_retention" "$native_build_id" "$prepare_only" "$cleanup_releases" "$python_cache_root"
 REMOTE

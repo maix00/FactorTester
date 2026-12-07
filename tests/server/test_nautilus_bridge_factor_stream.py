@@ -5,22 +5,62 @@ from pathlib import Path
 import numpy as np
 import pytest
 from tests.nautilus_runtime import require_nautilus
-from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
-from server.services.nautilus_bridge.backtest_runner import _load_input, replay_catalog_batches
-from server.services.nautilus_bridge.strategy_backtest import run_strategy_family_replay, _frozen_shared_plan
+from tests.nautilus_catalog_fixture import stage_real_contract_catalog
+from server.services.nautilus_bridge.replay.catalog_replay import _load_input, replay_catalog_batches
+from tests.server.strategy_replay_support import run_strategy_family_replay
+from server.services.nautilus_bridge.replay.factor_planning import (
+    _compile_frozen_roots,
+    _source_frequency,
+)
 from server.services.nautilus_bridge.strategy_families import CrossSectionalGroup
-from tools.factors.expr import CLOSE, ConstExpr, SignalAlign
+from tools.factors.adapters.alpha.columns import CLOSE
+from tools.factors.authoring import (
+    ConstExpr,
+    SignalAlign,
+)
+
+
+def test_bridge_freezes_daily_signal_anchors_for_rust_stream():
+    from datetime import date
+
+    from alpha.factor import ColumnRef as AlphaColumnRef, SignalAlign as AlphaSignalAlign
+    from server.services.nautilus_bridge.session_calendar import (
+        TradingCalendarWindow, TradingSession,
+    )
+    from tools.data.types.time_freq import DataFreq
+
+    timezone = "Asia/Shanghai"
+    start = int(np.datetime64("2026-01-05T01:00:00", "ns").astype(np.int64))
+    end = int(np.datetime64("2026-01-05T07:00:00", "ns").astype(np.int64))
+    calendar = TradingCalendarWindow(
+        (TradingSession(date(2026, 1, 5), start, end, 300),),
+        timezone=timezone,
+    )
+    expression = AlphaSignalAlign(
+        AlphaColumnRef("CLOSE"), "1d", daily_basepoint="10:00:00",
+    )
+
+    spec, outputs = _compile_frozen_roots(
+        {"signal": expression}, ("A",), calendar,
+        source_freq=DataFreq.MIN1, factor_mode="incremental",
+    )
+
+    node = spec["nodes"][spec["outputs"][0]]
+    expected = int(np.datetime64("2026-01-05T02:00:00", "ns").astype(np.int64))
+    assert node["sessions"] == [[start, end, expected]]
+    assert "observed_period" not in node
+    assert outputs == {"signal": 0}
 
 
 def _inputs(tmp_path):
     inputs={}
     for code,month in (("T","2403"),("TL","2406")):
         folder=tmp_path/code; folder.mkdir()
-        inputs[code]=_real_catalog(folder,code=code,month=month,count=8)
+        inputs[code]=stage_real_contract_catalog(folder,code=code,month=month,count=8)
     return inputs
 
 
-def _engine(rows):
+def _engine(rows, *, starting_balance="1000000 CNY"):
     from nautilus_trader.backtest import BacktestEngine
     from nautilus_trader.config import BacktestEngineConfig
     from nautilus_trader.execution import MakerTakerFeeModel
@@ -28,7 +68,7 @@ def _engine(rows):
     from decimal import Decimal
     engine=BacktestEngine(config=BacktestEngineConfig(bypass_logging=True,run_analysis=False))
     engine.add_venue(venue=Venue("CFFEX"),oms_type=OmsType.NETTING,account_type=AccountType.MARGIN,
-        base_currency=Currency.from_str("CNY"),starting_balances=[Money.from_str("1000000 CNY")],
+        base_currency=Currency.from_str("CNY"),starting_balances=[Money.from_str(starting_balance)],
         fee_model=MakerTakerFeeModel(maker_rate=Decimal(0),taker_rate=Decimal(0)))
     for row in rows: engine.add_instrument(row[3])
     return engine
@@ -52,9 +92,9 @@ def test_real_family_has_no_python_bar_callback_and_matches_asof_where(tmp_path)
                 calls.append((frame.f_code.co_filename,frame.f_code.co_name))
     previous=sys.getprofile();sys.setprofile(profile)
     try:
-        result=run_strategy_family_replay(inputs=inputs,factor_bindings={"signal":expression,"confirm":expression},
-            factor_refs={"signal":"factor:v2:fixture","confirm":"factor:v2:fixture"},
-            family=CrossSectionalGroup(2,1),output_dir=tmp_path/"reports",max_bars=8,
+        result=run_strategy_family_replay(inputs=inputs,factor_bindings={"signal":expression,"screen":expression},
+            factor_refs={"signal":"factor:v2:fixture","screen":"factor:v2:fixture"},
+            family=CrossSectionalGroup(2,1,"gte",-1.0),output_dir=tmp_path/"reports",max_bars=8,
             batch_minutes=1,trace_path=tmp_path/"factor.jsonl")
     finally: sys.setprofile(previous)
     assert calls==[]
@@ -63,7 +103,7 @@ def test_real_family_has_no_python_bar_callback_and_matches_asof_where(tmp_path)
     assert [row["timestamp_ns"] for row in rows]==times.tolist()
     assert [row["available_at_ns"] for row in rows]==[max(int(source[index].ts_init) for source in bars) for index in range(8)]
     assert result["factor_actors"]==1 and result["strategy_publications"]==[8]
-    assert result["publications"]=={"signal":8,"confirm":8}
+    assert result["publications"]=={"signal":8,"screen":8}
     assert not (Path(__file__).parents[2]/"server/services/nautilus_bridge/factor_stream.py").exists()
 
 
@@ -72,8 +112,15 @@ def test_two_strategies_share_one_plan_and_native_replay(tmp_path):
     from nautilus_trader._libnautilus import attach_factor_family
     inputs=_inputs(tmp_path); rows=[_load_input(item) for item in inputs.values()]
     expression=CLOSE.rolling(2).semantics(min_periods=1).mean()
-    spec,_=_frozen_shared_plan({"signal":expression},{"signal":"fixture"},tuple(inputs),None)
-    engine=_engine(rows)
+    spec, _ = _compile_frozen_roots(
+        {"fixture": expression}, tuple(inputs), None,
+        source_freq=_source_frequency(dict(zip(inputs, rows))),
+        factor_mode="incremental",
+    )
+    # One 10,000-multiplier T/TL contract is roughly the full notional of the
+    # default 1m account used by the other callback tests.  Fund this order
+    # assertion enough to survive the native floor-to-lot target sizing.
+    engine=_engine(rows, starting_balance="10000000 CNY")
     try:
         consumers=[{"strategy_id":f"group-{index}","signal_output":0,"rule":{
             "kind":"cross_sectional_group","split_count":2,"group_index":index}} for index in (1,2)]

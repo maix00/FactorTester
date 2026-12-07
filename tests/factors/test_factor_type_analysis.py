@@ -7,7 +7,7 @@
   - 品种相关性矩阵
   - 最佳类别匹配
   - FactorTypeAnalyzer 集成
-  - 本地模拟 API 调用
+  - 冻结 RunSpec 的 Job 执行
 """
 
 from __future__ import annotations
@@ -20,28 +20,27 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import tools.factors.tester_calc.single_factor_test.factor_type_analysis.server_facade as server_facade
-from tools.factors.tester_calc.single_factor_test.factor_type_analysis import (
+import server.jobs.factor_analysis.factor_type_analysis as server_facade
+from tools.analytics.factor_analysis.factor_type_analysis import (
     FactorTypeAnalyzer,
     ReferenceFactorRegistry,
 )
-from tools.factors.tester_calc.single_factor_test.factor_type_analysis.correlation import (
+from tools.analytics.factor_analysis.factor_type_analysis.correlation import (
     best_category_match,
     compute_product_correlation_matrix,
     compute_time_series_correlation,
     product_category_profiles,
     categorize_correlation_strength,
 )
-from tools.factors.tester_calc.single_factor_test.factor_type_analysis.registry import (
+from tools.analytics.factor_analysis.factor_type_analysis.registry import (
     FactorCategory,
     ReferenceFactorDef,
     create_default_registry,
     default_registry,
 )
-from tools.factors.tester_calc.single_factor_test.factor_type_analysis.server_facade import (
+from server.jobs.factor_analysis.factor_type_analysis import (
     FactorTypeAnalysisRun,
     _infer_asset_classes,
-    _load_and_calc_factor,
     _reference_skip_reason,
     _run_window_datetimes,
 )
@@ -592,13 +591,12 @@ class TestApiSimulation:
         )
         assert _reference_skip_reason(carry_ref, ("futures",)) == "requires_explicit_enable_or_data:term_structure"
 
-    def test_run_from_request_parses_min_periods_and_paths(self, monkeypatch):
-        def fake_selection_from_request(data, *, page_uuid):
+    def test_run_spec_parses_min_periods_and_paths(self, monkeypatch):
+        def fake_selection_from_request(data):
             return server_facade.ProductPathSelection(
                 selection_id=data["product_path_selection"]["product_path_selection_id"],
                 selected_paths=list(data["product_path_selection"]["paths"]),
                 label="日盘",
-                page_uuid=page_uuid,
             )
 
         monkeypatch.setattr(server_facade, "selection_from_request", fake_selection_from_request)
@@ -612,56 +610,19 @@ class TestApiSimulation:
             "settings": {"min_periods": 12},
             "method": "spearman",
         }
-        run = FactorTypeAnalysisRun.from_request(body, page_uuid="page-1")
+        run = FactorTypeAnalysisRun.from_run_spec({**body, "_owner": "alice", "run_id": "run-1"})
         assert run.min_periods == 12
         assert run.method == "spearman"
         assert run.selection.selected_paths == ["Product/Futures/CNFutures/日夜盘/日盘"]
 
-    def test_reference_loader_constructs_public_default_factor_when_page_missing(self, monkeypatch):
-        class FakeFactor:
-            def __init__(self, alias: str):
-                self.alias = alias
-                self.name = alias
+    def test_run_resolves_target_from_frozen_job_and_calculates_references(self, monkeypatch):
+        from server.services.factor_inputs import resolver as factor_param_resolver
+        from tools.cli.identities.factor import freeze_factor_identity
 
-        class FakeFamily:
-            alias = "MmTrend"
-
-            def __init__(self):
-                self.factors = []
-                self.constructed_with_page_uuid = None
-
-            def get_factors(self, *, page_uuid=None, **kwargs):
-                self.constructed_with_page_uuid = page_uuid
-                self.factors = [FakeFactor("MmTrend|N:20d|$F:1d")]
-                return self.factors
-
-        class FakeTester:
-            def __init__(self):
-                self.results = {}
-                self.calculated = []
-
-            def calc_factor(self, factor, parallel=False):
-                self.calculated.append((factor.alias, parallel))
-
-        family = FakeFamily()
-        monkeypatch.setattr(server_facade, "get_factor_family_instance", lambda *args, **kwargs: family)
-        monkeypatch.setattr(server_facade, "page_factors", {"page-1": {}})
-
-        tester = FakeTester()
-        factor = _load_and_calc_factor(
-            tester,
-            "MmTrend",
-            "MmTrend",
-            "page-1",
-            allow_default_factor=True,
+        frozen = freeze_factor_identity(
+            owner_ref="principal:alice", family_alias="Family", factor_alias="TargetFactor",
+            family_formula_fingerprint="a" * 64, self_formula_fingerprint="b" * 64, params={},
         )
-
-        assert factor.alias == "MmTrend|N:20d|$F:1d"
-        assert family.constructed_with_page_uuid == "page-1"
-        assert tester.calculated == [("MmTrend|N:20d|$F:1d", False)]
-
-    def test_run_simulates_frontend_request(self, monkeypatch):
-        """模拟前端提交到后端对象并完成一次完整类型分析。"""
 
         class FakeProduct:
             def __init__(self, name: str):
@@ -689,14 +650,22 @@ class TestApiSimulation:
         dates = pd.date_range("2024-01-01", periods=80, freq="D")
         trend = pd.Series(np.linspace(0, 1, len(dates)), index=dates)
 
-        def fake_create_factor_tester_for_run(*args, **kwargs):
+        def fake_create_evaluation_session_for_run(*args, **kwargs):
+            assert kwargs["run_id"] == "run-1"
             return FakeTester()
 
-        def fake_current_user_obj():
-            return None
+        def fake_resolve(record, *, frozen_by_ref, **kwargs):
+            assert record == frozen
+            assert frozen_by_ref == {frozen["ref"]: frozen}
+            return FakeFactor("TargetFactor")
 
-        def fake_load_and_calc_factor(tester, factor_family_alias, factor_alias, page_uuid, **kwargs):
-            factor = FakeFactor(factor_alias)
+        def fake_reference(factor_alias, *, username):
+            assert username == "alice"
+            assert factor_alias in ("TrendRef", "VolRef")
+            return FakeFactor(factor_alias)
+
+        def fake_calculate_factor(tester, factor):
+            factor_alias = factor.alias
             tester._factors.append(factor)
             if factor_alias == "TargetFactor":
                 data = {
@@ -715,7 +684,6 @@ class TestApiSimulation:
                     "HC.SHF": pd.Series(rng.normal(0, 1, len(dates)), index=dates),
                 }
             tester.results[factor] = FakeResult(pd.DataFrame(data))
-            return factor
 
         registry = ReferenceFactorRegistry()
         registry.register(ReferenceFactorDef(
@@ -738,21 +706,26 @@ class TestApiSimulation:
             asset_classes=("equity",),
         ))
 
-        monkeypatch.setattr(server_facade, "create_factor_tester_for_run", fake_create_factor_tester_for_run)
-        monkeypatch.setattr(server_facade, "current_user_obj", fake_current_user_obj)
-        monkeypatch.setattr(server_facade, "_load_and_calc_factor", fake_load_and_calc_factor)
+        monkeypatch.setattr(server_facade, "create_isolated_evaluation_session_for_run", fake_create_evaluation_session_for_run)
+        monkeypatch.setattr(server_facade, "user_obj_for_name", lambda _owner: None)
+        monkeypatch.setattr(factor_param_resolver, "resolve_factor_param_value", fake_resolve)
+        monkeypatch.setattr(server_facade, "factor_from_alias", fake_reference)
+        monkeypatch.setattr(server_facade, "_calculate_factor", fake_calculate_factor)
         monkeypatch.setattr(
             server_facade, "require_factor_data_coverage", lambda *args, **kwargs: None,
         )
         monkeypatch.setattr(server_facade, "default_registry", registry)
-        monkeypatch.setattr(server_facade, "selection_from_request", lambda data, *, page_uuid: server_facade.ProductPathSelection(
+        monkeypatch.setattr(server_facade, "selection_from_request", lambda data: server_facade.ProductPathSelection(
             selection_id=data["product_path_selection"]["product_path_selection_id"],
             selected_paths=list(data["product_path_selection"]["paths"]),
             label="RB",
-            page_uuid=page_uuid,
         ))
 
-        run = FactorTypeAnalysisRun.from_request({
+        run = FactorTypeAnalysisRun.from_run_spec({
+            "_owner": "alice",
+            "run_id": "run-1",
+            "factor_ref": frozen["ref"],
+            "run_spec": {"configuration": {"shared": {"factors": [frozen]}}},
             "product_path_selection": {
                 "product_path_selection_id": "manual-rb",
                 "paths": ["Product/Futures/CNFutures/黑色/RB.SHF"],
@@ -766,7 +739,7 @@ class TestApiSimulation:
                 "end_date": "2024-03-20",
                 "time_precision": "trading_day",
             },
-        }, page_uuid="page-1")
+        })
         response = run.run()
 
         assert response["success"] is True
@@ -939,3 +912,13 @@ class TestApiSimulation:
             assert "category_label" in d
             assert d["category"] in ("trend", "volatility", "momentum")
             assert d["category_label"] in ("趋势跟踪", "波动率", "动量")
+
+
+
+def test_product_summary_uses_json_null_for_unavailable_statistics():
+    index = pd.date_range("2026-01-01", periods=2, tz="UTC")
+    missing = server_facade._product_summary("T.CFE", pd.Series([np.nan, np.nan], index=index))
+    one = server_facade._product_summary("TL.CFE", pd.Series([0.0, np.nan], index=index))
+    assert (missing["count"], missing["mean"], missing["std"]) == (0, None, None)
+    assert (one["count"], one["mean"], one["std"]) == (1, 0.0, None)
+    json.dumps([missing, one], allow_nan=False)

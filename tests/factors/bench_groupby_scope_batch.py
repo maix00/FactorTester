@@ -18,11 +18,12 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, ".")
-from tools.data.types import DataFreq
-from tools.factors.expr import EvaluateContext
-from tools.factors.expr.groupby_scope_eval import apply_grouped
-from tools.factors.expr.lookback_scope import scope_bars, scope_trading_day
-from tools.factors.expr.timeline import PanelTimeline
+from tools.data.types import DataColumn, DataFreq
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+from tools.factors.adapters.alpha.scopes.lookback import scope_bars, scope_trading_day
+from tools.factors.adapters.alpha.refs import ColumnRef
+from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
 
 DAYS = 318
 BARS_PER_DAY = 255
@@ -50,8 +51,15 @@ def build(products_n: int, seed: int = 5):
         observed_mask=frame.notna(),
         same_session=True,
     )
+    preloaded = {
+        (product, DataFreq.MIN1.name): frame[[product]].rename(
+            columns={product: DataColumn.CLOSE.name},
+        )
+        for product in products
+    }
     ctx = EvaluateContext(
-        products=products, freq=DataFreq.MIN1, cache={}, panel_timeline=timeline
+        products=products, freq=DataFreq.MIN1, cache={}, panel_timeline=timeline,
+        preloaded=preloaded,
     )
     return frame, ctx
 
@@ -61,13 +69,15 @@ def main():
     print(f"{'products':>8s} {'op':7s} {'scope':>12s} {'秒':>8s} {'每列每根 µs':>10s}")
     for products_n in (2, 8):
         frame, ctx = build(products_n)
+        data = ColumnRef(DataColumn.CLOSE)
         rows = len(frame)
         for scope_name, scope in (("trading_day", scope_trading_day), ("bars(255)", lambda: scope_bars(255))):
             for op in OPS:
+                expression = getattr(GroupByScopeExprAdapter(scope(), data), op)()
                 best = None
                 for _ in range(2):
                     started = time.perf_counter()
-                    apply_grouped(op, scope(), frame, ctx=ctx)
+                    expression.evaluate(ctx=ctx)
                     elapsed = time.perf_counter() - started
                     best = elapsed if best is None else min(best, elapsed)
                 per = best / (rows * products_n) * 1e6

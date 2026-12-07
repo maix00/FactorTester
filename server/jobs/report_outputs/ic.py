@@ -13,12 +13,12 @@ import re
 from typing import Any
 
 from tools.data.types import DataFreq
-from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
+from tools.analytics.factor_analysis.ic_diagnostics import (
     filter_ic_metric_mapping,
     ic_metric_selected,
     normalize_ic_metric_selection,
 )
-from tools.factors.tester_calc.single_factor_test.ic_half_life import (
+from tools.analytics.factor_analysis.ic_half_life import (
     evaluate_forward_ic_decay_curve,
     fit_forward_ic_half_life,
 )

@@ -13,6 +13,10 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from server.services.nautilus_bridge.native_configuration import freeze_native_venue_config
+from server.services.configuration_authoring.saved_venue_options import (
+    migrate_venue_draft_config,
+    saved_bar_allocation,
+)
 
 
 class UnsupportedVenuePlan(ValueError):
@@ -37,10 +41,15 @@ def freeze_native_venues(
     if not isinstance(raw_venues, list) or not raw_venues:
         raise UnsupportedVenuePlan("define at least one Nautilus Venue")
 
-    default_currency = _text(settings.get("base_currency"), "base_currency").upper()
-    initial_capital = _positive_decimal(
-        settings.get("initial_capital_major"), "initial_capital_major",
+    default_currency = str(settings.get("base_currency") or "").strip().upper()
+    raw_capital = settings.get("initial_capital_major")
+    initial_capital = (
+        None if raw_capital in (None, "") else _positive_decimal(raw_capital, "initial_capital_major")
     )
+    try:
+        bar_allocation = saved_bar_allocation(settings)
+    except ValueError as exc:
+        raise UnsupportedVenuePlan(str(exc)) from exc
     venues: list[dict[str, Any]] = []
     by_name: dict[str, dict[str, Any]] = {}
     for raw in raw_venues:
@@ -58,40 +67,24 @@ def freeze_native_venues(
         if oms_type not in _OMS_TYPES:
             raise UnsupportedVenuePlan(f"venue {name} oms_type must be NETTING or HEDGING")
         base_currency = str(raw.get("base_currency") or default_currency).strip().upper()
-        if not base_currency:
-            raise UnsupportedVenuePlan(f"venue {name} requires base_currency")
-        balances = _starting_balances(raw, default_currency)
-        if not balances and len(raw_venues) == 1:
-            balances = [f"{initial_capital} {default_currency}"]
+        balances = _starting_balances(raw, base_currency)
+        if not balances and len(raw_venues) == 1 and initial_capital is not None and base_currency:
+            balances = [f"{initial_capital} {base_currency}"]
         if not balances:
             raise UnsupportedVenuePlan(
                 f"venue {name} requires starting_balances; total RunSpec capital is not copied to every venue",
             )
         currencies = {item.rsplit(" ", 1)[1] for item in balances}
+        if not default_currency and len(currencies) == 1:
+            default_currency = next(iter(currencies))
+        base_currency = base_currency or default_currency
         if currencies != {default_currency} or base_currency != default_currency:
             raise UnsupportedVenuePlan(
                 f"venue {name} must use the RunSpec base_currency until cross-currency initial-capital valuation is configured",
             )
-        native_config = raw.get("native_config")
-        # One-time authoring bridge for existing drafts. New UI state stores
-        # these options on each Venue, where Nautilus actually applies them.
-        if native_config is None:
-            legacy_venue_options = settings.get("nautilus_venue")
-            capacity_policy = str(settings.get("nt_capacity_policy") or "unconstrained")
-            inherited_capacity = {
-                "liquidity_consumption": capacity_policy in {"bar_volume", "recorded_depth"},
-                "price_protection_points": settings.get("nt_price_protection_points", 0),
-            }
-            if legacy_venue_options is not None:
-                if not isinstance(legacy_venue_options, Mapping):
-                    raise UnsupportedVenuePlan("nautilus_venue must be an object")
-                inherited_capacity.update({
-                    "bar_volume_weights_bps": legacy_venue_options.get("bar_volume_weights_bps"),
-                    "bar_volume_remainder_to": legacy_venue_options.get(
-                        "bar_volume_remainder_to", "close",
-                    ),
-                })
-            native_config = inherited_capacity
+        native_config = migrate_venue_draft_config(
+            raw.get("native_config"), settings, base_currency, bar_allocation,
+        )
         try:
             frozen_native_config = freeze_native_venue_config(native_config)
         except ValueError as exc:
@@ -111,12 +104,12 @@ def freeze_native_venues(
         (Decimal(item.split(" ", 1)[0]) for venue in venues for item in venue["starting_balances"]),
         Decimal(0),
     )
-    if total != initial_capital:
+    if initial_capital is not None and total != initial_capital:
         raise UnsupportedVenuePlan(
             "venue starting_balances must sum to initial_capital_major; each venue account is isolated",
         )
 
-    from server.services.configuration_strategies import execution_groups
+    from server.services.strategy_scopes import execution_groups
     groups = execution_groups(dict(backtest))
     if not groups:
         raise UnsupportedVenuePlan("at least one strategy instance is required")
@@ -174,6 +167,8 @@ def freeze_native_venues(
 
     return {
         "version": 1,
+        "initial_capital_major": str(total),
+        "base_currency": default_currency,
         "venues": sorted(venues, key=lambda item: item["name"]),
         "strategy_bindings": [routes[key] for key in sorted(routes)],
         "account_model": "one_account_per_venue",

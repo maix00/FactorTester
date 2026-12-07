@@ -5,11 +5,11 @@ from types import SimpleNamespace
 from urllib.parse import urlencode, urlparse
 
 from server.manager.http import catalog_routes as routes
-from server.manager.services.client_state import ClientStateService
+from tests.directory_projection_fixture import directory_client_state
 from server.manager.storage.account_domain import local as local_store
 from server.manager.storage.account_domain.local import LocalAccountDomainStore
 from tools.data.sqlite.db import connect_sqlite
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 class Handler(routes.CatalogRoutesMixin):
@@ -80,10 +80,11 @@ def test_factor_detail_reads_one_owner_scoped_factor_without_loading_library(
         "factor_alias": "NestedThreshold|N:5d",
     }]
     local = LocalCatalog({"alice": [row]})
-    client = ClientStateService(
+    client = directory_client_state(
+        monkeypatch,
         client_root=tmp_path,
         account_domain_sync=SimpleNamespace(local=local),
-        local_account_store=Accounts(),
+        directory_rows=(Accounts()).load_accounts(),
     )
     client.factor_library = lambda *_a, **_kw: (_ for _ in ()).throw(
         AssertionError("factor detail must not load the complete catalog")
@@ -131,13 +132,14 @@ def test_factor_detail_requires_owner_when_ref_is_registered_by_two_visible_user
         "username": "bob", "alias": "Bob", "organization_id": "org",
         "parent_username": "alice", "active": True,
     }]
-    client = ClientStateService(
+    client = directory_client_state(
+        monkeypatch,
         client_root=tmp_path,
         account_domain_sync=SimpleNamespace(local=local),
-        local_account_store=Accounts([{
+        directory_rows=(Accounts([{
             "username": "alice", "alias": "Alice", "organization_id": "org",
             "active": True,
-        }, *children]),
+        }, *children])).load_accounts(),
     )
     handler = Handler()
     handler.state = SimpleNamespace(client_state=client, federated_public_data=None)
@@ -171,13 +173,14 @@ def test_factor_detail_owner_hint_resolves_direct_subordinate(monkeypatch, tmp_p
         "username": "bob", "alias": "Bob", "organization_id": "org",
         "parent_username": "alice", "active": True,
     }]
-    client = ClientStateService(
+    client = directory_client_state(
+        monkeypatch,
         client_root=tmp_path,
         account_domain_sync=SimpleNamespace(local=local),
-        local_account_store=Accounts([{
+        directory_rows=(Accounts([{
             "username": "alice", "alias": "Alice", "organization_id": "org",
             "active": True,
-        }, *children]),
+        }, *children])).load_accounts(),
     )
     handler = Handler()
     handler.state = SimpleNamespace(client_state=client, federated_public_data=None)
@@ -202,10 +205,11 @@ def test_factor_detail_reads_public_family_from_its_exact_local_version(
 ):
     row = factor_row(owner_ref="public")
     local = LocalCatalog({"alice": [row]})
-    client = ClientStateService(
+    client = directory_client_state(
+        monkeypatch,
         client_root=tmp_path,
         account_domain_sync=SimpleNamespace(local=local),
-        local_account_store=Accounts(),
+        directory_rows=(Accounts()).load_accounts(),
     )
     from server.services.factor_source_catalog import FactorSourceCatalog
 
@@ -234,10 +238,11 @@ def test_factor_detail_reports_missing_and_malformed_references(
     monkeypatch, tmp_path,
 ):
     local = LocalCatalog({})
-    client = ClientStateService(
+    client = directory_client_state(
+        monkeypatch,
         client_root=tmp_path,
         account_domain_sync=SimpleNamespace(local=local),
-        local_account_store=Accounts(),
+        directory_rows=(Accounts()).load_accounts(),
     )
     handler = Handler()
     handler.state = SimpleNamespace(client_state=client, federated_public_data=None)
@@ -262,10 +267,11 @@ def test_factor_detail_reports_missing_and_malformed_references(
 
 def test_factor_detail_never_queries_an_unrelated_requested_owner(monkeypatch, tmp_path):
     local = LocalCatalog({})
-    client = ClientStateService(
+    client = directory_client_state(
+        monkeypatch,
         client_root=tmp_path,
         account_domain_sync=SimpleNamespace(local=local),
-        local_account_store=Accounts(),
+        directory_rows=(Accounts()).load_accounts(),
     )
 
     handler = Handler()
@@ -288,10 +294,11 @@ def test_factor_detail_index_failure_is_reported_as_unavailable(monkeypatch, tmp
         def factor_catalog(self, *_args, **_kwargs):
             raise sqlite3.OperationalError("database is locked")
 
-    client = ClientStateService(
+    client = directory_client_state(
+        monkeypatch,
         client_root=tmp_path,
         account_domain_sync=SimpleNamespace(local=UnavailableCatalog()),
-        local_account_store=Accounts(),
+        directory_rows=(Accounts()).load_accounts(),
     )
     handler = Handler()
     handler.state = SimpleNamespace(client_state=client, federated_public_data=None)
@@ -363,10 +370,11 @@ def test_exact_factor_catalog_read_uses_the_factor_ref_index(tmp_path, monkeypat
 def test_factor_detail_enriches_only_the_exact_family_version(monkeypatch, tmp_path):
     row = factor_row()
     local = LocalCatalog({"alice": [row]})
-    client = ClientStateService(
+    client = directory_client_state(
+        monkeypatch,
         client_root=tmp_path,
         account_domain_sync=SimpleNamespace(local=local),
-        local_account_store=Accounts(),
+        directory_rows=(Accounts()).load_accounts(),
     )
     from server.services.factor_source_catalog import FactorSourceCatalog
 

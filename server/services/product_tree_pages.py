@@ -15,6 +15,8 @@ import sqlite3
 from threading import RLock
 from typing import Any, Callable, Iterable
 
+from tools.data.sqlite.db import connect_sqlite
+
 
 @dataclass
 class _Directory:
@@ -54,9 +56,8 @@ class ProductTreePages:
         if self._db is None:
             # SQLite owns this private temporary file and deletes it at close.
             # It may spill beyond the 2 MiB page cache; this is not :memory:.
-            self._db = sqlite3.connect(
-                "", check_same_thread=False,
-            )
+            self._db = connect_sqlite(None, timeout=5, check_same_thread=False)
+            self._db.row_factory = None
             self._db.execute("PRAGMA page_size=4096")
             self._db.execute(f"PRAGMA max_page_count={self.disk_mib * 256}")
             self._db.execute("PRAGMA cache_size=-2048")
@@ -142,10 +143,31 @@ class ProductTreePages:
                     for field in ("product_path", "product_type", "contract_uid"):
                         if value.get(field) != other.get(field):
                             raise ValueError("同一产品引用具有冲突的身份元数据")
-                    for field in ("source_ids", "source_family_ids"):
+                    for field in (
+                        "source_ids", "source_family_ids", "source_member_ids",
+                    ):
                         if field in value or field in other:
                             value[field] = sorted(set(value.get(field, ())) |
                                                   set(other.get(field, ())))
+                    if "source_bindings" in value or "source_bindings" in other:
+                        bindings = {}
+                        for item in (*value.get("source_bindings", ()),
+                                     *other.get("source_bindings", ())):
+                            if not isinstance(item, dict):
+                                continue
+                            installation = item.get("installation")
+                            installation = installation if isinstance(installation, dict) else {}
+                            identity = tuple(str(part or "") for part in (
+                                item.get("manager_id"), installation.get("authority"),
+                                installation.get("owner"), installation.get("node_id"),
+                                installation.get("installation_id"),
+                                item.get("bundle_id") or installation.get("bundle_id"),
+                                installation.get("bundle_version"),
+                                installation.get("bundle_fingerprint"),
+                                item.get("member_id"), item.get("source_product_ref"),
+                            ))
+                            bindings[identity] = item
+                        value["source_bindings"] = [bindings[key] for key in sorted(bindings)]
                     if "has_data" in value or "has_data" in other:
                         value["has_data"] = bool(value.get("has_data") or other.get("has_data"))
                 bindings = {key: value.pop(key) for key in

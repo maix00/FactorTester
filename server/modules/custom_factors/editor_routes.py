@@ -1,28 +1,29 @@
-"""Routes supporting custom-factor source validation and visual editor metadata."""
+"""Routes supporting custom-factor source validation and factor metadata."""
 
 import hashlib
 import logging
 import os
 
+from alpha.factor.presentation.operator_catalog import operator_groups
 from flask import jsonify, request
 
 _LOGGER = logging.getLogger(__name__)
 
 from server.modules.custom_factors import factor_library_internal_bp
-from server.modules.custom_factors.expression_inspection import fixed_column_refs
-from server.modules.custom_factors.visual_graph import factor_expr_to_visual_graph
-from server.modules.shared.factor_param_utils import (
-    factor_param_value_storage,
+from server.modules.custom_factors.presentation.expression_facts import fixed_column_refs
+from server.services.factor_inputs.frozen_records import (
     frozen_factor_dependencies,
     frozen_factor_records_from_values,
-    normalize_factor_param_row,
     unique_frozen_factor_records,
 )
-from server.modules.shared.factor_param_resolver import resolve_factor_param_value
-from server.modules.shared.param_meta import serialize_param_meta
+from server.services.factor_inputs.rows import (
+    factor_param_value_storage,
+    normalize_factor_param_row,
+)
+from server.services.factor_inputs.resolver import resolve_factor_param_value
+from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 from server.services.factor_registry import (
     get_factor_family_instance,
-    invalidate_factor_family_cache,
 )
 from server.services.factor_workspace import (
     push_factor_workspace,
@@ -38,7 +39,7 @@ from tools.data.factor_workspace.storage import (
     load_factor_source,
     load_public_factor_source,
 )
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 from tools.factors.factor_param_resolution import factor_param_resolver_scope
 
 
@@ -135,7 +136,6 @@ def api_public_source_applied():
                 'success': False,
                 'error': f'公共因子源码校验失败: {factor_id}',
             }), 409
-        invalidate_factor_family_cache(factor_id)
         applied.append(factor_id)
     return jsonify({'success': True, 'applied': applied})
 
@@ -259,10 +259,8 @@ def api_validate_expr():
         try:
             factor_family = get_factor_family_instance(factor_name)
             tree_repr = ''
-            visual_graph = None
             if factor_family.expr is not None:
                 tree_repr = factor_family.expr.tree_repr()
-                visual_graph = factor_expr_to_visual_graph(factor_family.expr)
             instance = instantiate_factor_metadata(
                 factor_family, data.get('params'), username=username,
             )
@@ -271,7 +269,6 @@ def api_validate_expr():
                 'valid': True,
                 'error': None,
                 'tree_repr': tree_repr,
-                'visual_graph': visual_graph,
                 'column_refs': fixed_column_refs(factor_family.expr),
                 'factor_name': factor_family.__class__.__name__,
                 'params': [serialize_param_meta(param) for param in factor_family.params],
@@ -314,6 +311,7 @@ def api_validate_expr():
         import os as _os
         import re
         import tempfile
+        from tools.factors.source_imports import normalize_factor_source_imports
 
         class_match = re.search(r'^\s*class\s+(\w+)\s*\(', source_code, re.MULTILINE)
         class_name = class_match.group(1) if class_match else 'ValidateFactor'
@@ -322,7 +320,7 @@ def api_validate_expr():
         tmpfile = _os.path.join(tmpdir, f'{class_name}.py')
         try:
             with open(tmpfile, 'w', encoding='utf-8') as file:
-                file.write(source_code)
+                file.write(normalize_factor_source_imports(source_code))
 
             spec = importlib.util.spec_from_file_location(class_name, tmpfile)
             if spec is None or spec.loader is None:
@@ -343,10 +341,8 @@ def api_validate_expr():
 
             factor_family = factor_cls()
             tree_repr = ''
-            visual_graph = None
             if factor_family.expr is not None:
                 tree_repr = factor_family.expr.tree_repr()
-                visual_graph = factor_expr_to_visual_graph(factor_family.expr)
             instance = instantiate_factor_metadata(
                 factor_family, data.get('params'), username=username,
             )
@@ -361,7 +357,6 @@ def api_validate_expr():
                 'valid': True,
                 'error': None,
                 'tree_repr': tree_repr,
-                'visual_graph': visual_graph,
                 'column_refs': fixed_column_refs(factor_family.expr),
                 'factor_name': factor_cls.__name__,
                 'params': [serialize_param_meta(param) for param in factor_family.params],
@@ -391,11 +386,10 @@ def api_validate_expr():
 
 @factor_library_internal_bp.route('/operators')
 @login_required
-def api_visual_operators():
-    from tools.factors.FactorExpr import get_visual_operator_groups
+def api_operator_catalog():
     return jsonify({
         'success': True,
-        'groups': get_visual_operator_groups(),
+        'groups': operator_groups(),
     })
 
 

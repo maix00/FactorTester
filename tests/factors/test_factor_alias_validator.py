@@ -46,6 +46,29 @@ def test_batch_alias_validation_loads_one_family_once(tmp_path: Path) -> None:
     assert _load_factor_family.cache_info().misses == 1
 
 
+def test_factor_identity_uses_alpha_alias_structure_parser(monkeypatch, tmp_path):
+    import tools.factors.alias_validator as validator
+
+    source = _source(tmp_path)
+    original = validator.split_factor_alias_identity
+    calls = []
+
+    def observed(identity):
+        calls.append(identity)
+        return original(identity)
+
+    monkeypatch.setattr(validator, "split_factor_alias_identity", observed)
+    result = validator.factor_formula_identity(
+        source_file=source,
+        identity="QuickAliasFamily|P:CA|N:20d|$F:30m",
+        object_kind="factor",
+        blob_hash="a" * 40,
+    )
+
+    assert result["canonical_identity"] == "QuickAliasFamily|P:CA|N:20d|$F:30m"
+    assert calls == ["QuickAliasFamily|P:CA|N:20d|$F:30m"]
+
+
 def test_batch_alias_validation_reports_legacy_display_alias(
     tmp_path: Path,
 ) -> None:

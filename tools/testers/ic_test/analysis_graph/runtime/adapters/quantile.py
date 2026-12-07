@@ -7,7 +7,7 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-from tools.factors.tester_calc.single_factor_test.quantile_portfolio import (
+from tools.analytics.factor_analysis.quantile_portfolio import (
     compute_quantile_portfolio_statistics,
 )
 

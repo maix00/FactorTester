@@ -31,7 +31,7 @@ _SERVICE_WRITE_PATTERNS = {
         r"/api/research-agent-executions",
         r"/api/runs/capability-preview",
         r"/api/runs(?:/preview)?",
-        r"/api/jobs/[A-Za-z0-9._-]{1,128}/(?:approve|cancel|continue|retry)",
+        r"/api/jobs/[A-Za-z0-9._-]{1,128}/(?:approve|cancel|retry)",
     ),
 }
 # Retention control scoped to the caller rather than a single job.  These
@@ -39,13 +39,8 @@ _SERVICE_WRITE_PATTERNS = {
 _JOB_COLLECTION_DELETE_PATHS = frozenset({
     "/api/jobs",
     "/api/jobs/artifacts",
+    "/api/jobs/history",
 })
-_JOB_ANALYSIS_PATHS = {
-    "/group-detail": "/get_group_detail",
-    "/group-ranking-detail": "/get_group_ranking_detail",
-    "/group-snapshot": "/get_group_snapshot",
-    "/group-order-flow": "/get_group_order_flow",
-}
 _PRODUCT_DATA_POST_PATHS = frozenset({
     "/api/data-availability",
     "/api/product-liquidity",
@@ -59,7 +54,10 @@ class JobProxyRoutesMixin:
         query = parse_qs(parsed.query)
         if query.get("node_execution") != ["1"]:
             return False
-        match = re.fullmatch(r"/api/jobs/([A-Za-z0-9._-]{1,128})(/result|/artifacts|/cancel|/stream)?", parsed.path)
+        match = re.fullmatch(
+            r"/api/jobs/([A-Za-z0-9._-]{1,128})(/result|/artifacts|/approve|/cancel|/stream)?",
+            parsed.path,
+        )
         if match is None:
             return False
         suffix = match.group(2) or ""
@@ -72,13 +70,13 @@ class JobProxyRoutesMixin:
             # fallback until a node-safe shared notification stream exists.
             json_response(self, {"success": False, "error": "use Job polling"}, 501)
             return True
-        if method != ("POST" if suffix == "/cancel" else "GET"):
+        if method != ("POST" if suffix in {"/approve", "/cancel"} else "GET"):
             return False
         owner = str(session["username"])
         manager = query.get("server_id", [self.state.server_id])[0]
         try:
             if manager not in {"", "local", self.state.server_id}:
-                from server.modules.single_factor_test.execution_nodes import peer_execution_route
+                from server.modules.nautilus_workbench.execution_nodes import peer_execution_route
                 route = peer_execution_route(self.state, manager)
                 value = self.state.federation_gateway.public_data(route, kind="execution", operation="job",
                     principal=owner, payload={"job_id": match.group(1), "suffix": suffix},
@@ -282,6 +280,10 @@ class JobProxyRoutesMixin:
             and (
                 parsed.path == "/api/data-capabilities"
                 or re.fullmatch(
+                    r"/api/(?:job-test-reports|reports)/[A-Za-z0-9._:-]{1,256}(?:/attachments(?:/[A-Za-z0-9._-]{1,255})?)?",
+                    unquote(parsed.path),
+                ) is not None
+                or re.fullmatch(
                     r"/api/data-availability/profiles/[^/]{1,1024}",
                     parsed.path,
                 ) is not None
@@ -344,6 +346,9 @@ class JobProxyRoutesMixin:
                 method=method,
                 body=body,
                 content_type=content_type,
+                **({"delegated_user_token": self._bearer_token()}
+                   if method == "GET" and not route.remote
+                   and parsed.path.startswith(("/api/reports/", "/api/job-test-reports/")) else {}),
             )
         except (ConnectionError, OSError, RuntimeError, ValueError):
             json_response(self, {
@@ -651,12 +656,20 @@ class JobProxyRoutesMixin:
                 path=self._forwarded_service_path(parsed),
                 principal=principal,
                 method=method,
-                body=body,
+                body=(self._run_body_for_route(body, route, principal) if run_request else body),
                 content_type=content_type,
                 origin_server_id=(
                     self.state.server_id
                     if method == "POST" and parsed.path == "/api/runs"
                     else ""
+                ),
+                # Sibling services must independently verify the real user
+                # for identity-owned writes such as Job retry. The loopback
+                # capability projects a principal, never an OIDC identity.
+                # Do not forward this bearer to a federated Manager.
+                delegated_user_token=(
+                    self._bearer_token()
+                    if session is not None and not route.remote else ""
                 ),
             )
         except (ConnectionError, RuntimeError, ValueError):
@@ -995,9 +1008,7 @@ class JobProxyRoutesMixin:
             r"/api/jobs/([A-Za-z0-9._-]{1,128})"
             r"(/result|/artifacts(?:/[A-Za-z0-9._%+-]{1,512})?"
             r"|/supplementals(?:/[A-Za-z0-9._-]{1,128})?"
-            r"|/custom-analyses(?:/[A-Za-z0-9._-]{1,128})?"
-            r"|/group-detail|/group-ranking-detail|/group-snapshot"
-            r"|/group-order-flow)?",
+            r"|/custom-analyses(?:/[A-Za-z0-9._-]{1,128})?)?",
             parsed.path,
         )
         if match is None:
@@ -1012,11 +1023,7 @@ class JobProxyRoutesMixin:
         supplemental_collection = suffix == "/supplementals"
         custom_analysis_collection = suffix == "/custom-analyses"
         custom_analysis_item = suffix.startswith("/custom-analyses/")
-        if method == "POST" and not (
-            suffix in _JOB_ANALYSIS_PATHS
-            or supplemental_collection
-            or custom_analysis_collection
-        ):
+        if method == "POST" and not (supplemental_collection or custom_analysis_collection):
             return False
         if method == "PATCH" and not custom_analysis_item:
             return False
@@ -1095,7 +1102,7 @@ class JobProxyRoutesMixin:
                 self, {"success": False, "error": "invalid artifact name"}, 400,
             )
             return True
-        path = _JOB_ANALYSIS_PATHS.get(suffix, f"/api/jobs/{job_id}{suffix}")
+        path = f"/api/jobs/{job_id}{suffix}"
         forwarded: dict[str, object] = {}
         if method in {"POST", "PATCH"}:
             try:
@@ -1108,21 +1115,6 @@ class JobProxyRoutesMixin:
                 )
                 return True
             body = self.rfile.read(length)
-            if suffix in _JOB_ANALYSIS_PATHS:
-                try:
-                    payload = json.loads(body)
-                except (UnicodeDecodeError, json.JSONDecodeError):
-                    json_response(
-                        self, {"success": False, "error": "invalid request body"}, 400,
-                    )
-                    return True
-                if not isinstance(payload, dict):
-                    json_response(
-                        self, {"success": False, "error": "invalid request body"}, 400,
-                    )
-                    return True
-                payload["job_id"] = unquote(match.group(1))
-                body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             forwarded = {
                 "body": body,
                 "content_type": str(
@@ -1236,8 +1228,9 @@ class JobProxyRoutesMixin:
         this branch the request falls through to the Manager shell and the
         caller receives an HTML page instead of JSON.
         """
-        storage_read = parsed.path == "/api/jobs/storage" and method == "GET"
-        storage_delete = parsed.path == "/api/jobs/artifacts" and method == "DELETE"
+        history = parsed.path == "/api/jobs/history"
+        storage_read = (history or parsed.path == "/api/jobs/storage") and method == "GET"
+        storage_delete = (history or parsed.path == "/api/jobs/artifacts") and method == "DELETE"
         if parsed.path not in _JOB_COLLECTION_DELETE_PATHS and not storage_read:
             return False
         # These collection paths must never be parsed as a job whose id is
@@ -1260,6 +1253,11 @@ class JobProxyRoutesMixin:
             )
             if storage_read or storage_delete:
                 selected = str(parse_qs(parsed.query).get("server_id", [""])[0]).strip()
+                if history and not selected:
+                    json_response(self, {"success": False, "error": "storage server is required"}, 400)
+                    return True
+                if history:
+                    routes = [route for route in routes if route.server_id == selected]
                 if not selected:
                     routes = [
                         route for route in routes

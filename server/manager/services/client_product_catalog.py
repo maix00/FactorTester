@@ -166,6 +166,74 @@ class ClientProductCatalogMixin:
             None,
         )
 
+    def _owned_product_group_definition(
+        self, principal: str, group_ref: str,
+    ) -> dict[str, Any] | None:
+        """Resolve an owned definition without projecting the product catalog."""
+        wanted = str(group_ref or "").strip()
+        if not wanted:
+            return None
+        for group in self._authoritative_product_groups(principal):
+            identifier = str(group.get("id") or "").strip()
+            canonical_ref = str(
+                group.get("group_ref") or f"product-group:{identifier}"
+            ).strip()
+            if wanted in {canonical_ref, identifier, str(group.get("name") or "")}:
+                return {**group, "group_ref": canonical_ref}
+        return None
+
+    def product_group_revision_page(
+        self,
+        principal: str,
+        group_ref: str,
+        *,
+        offset: int = 0,
+        limit: int = 25,
+    ) -> dict[str, Any] | None:
+        """Return bounded private revision metadata for an owned product group."""
+        current = self._owned_product_group_definition(principal, group_ref)
+        if current is None:
+            return None
+        sync = getattr(self, "account_domain_sync", None)
+        store = getattr(sync, "local", None)
+        if store is None:
+            return {"revisions": [], "offset": max(0, int(offset)),
+                    "limit": min(100, max(1, int(limit))), "has_more": False}
+        from server.services.versioning import list_owned_revision_page
+
+        return list_owned_revision_page(
+            store,
+            principal=principal,
+            object_kind="product_group",
+            object_ref=str(current.get("group_ref") or group_ref),
+            offset=offset,
+            limit=limit,
+        )
+
+    def product_group_revision(
+        self,
+        principal: str,
+        group_ref: str,
+        revision_ref: str,
+    ) -> dict[str, Any] | None:
+        """Read one owned product-group snapshot without changing its head."""
+        current = self._owned_product_group_definition(principal, group_ref)
+        if current is None:
+            return None
+        sync = getattr(self, "account_domain_sync", None)
+        store = getattr(sync, "local", None)
+        if store is None:
+            return None
+        from server.services.versioning import get_owned_revision
+
+        return get_owned_revision(
+            store,
+            principal=principal,
+            object_kind="product_group",
+            object_ref=str(current.get("group_ref") or group_ref),
+            revision_ref=revision_ref,
+        )
+
     def create_product_group(
         self,
         principal: str,
@@ -310,7 +378,7 @@ class ClientProductCatalogMixin:
         from server.modules.products.product_category_store import (
             list_product_categories,
         )
-        from server.modules.shared.price_services import available_product_categories
+        from server.services.product_catalog import available_product_categories
 
         # Keep the old no-principal service contract for callers that only
         # need the built-in source dimensions.  An authenticated Manager
@@ -363,8 +431,30 @@ class ClientProductCatalogMixin:
         return [dict(item) for item in filter_product_records(source_ids)]
 
     @staticmethod
+    def product_records(
+        source_ids: list[str] | tuple[str, ...] | None = None,
+    ) -> tuple[dict[str, Any], ...]:
+        """Return shared catalog rows for read-only server-side projections."""
+        from server.services.product_catalog_projection import filter_product_records
+
+        return filter_product_records(source_ids)
+
+    @staticmethod
+    def product_records_for_paths(
+        product_paths: list[str] | tuple[str, ...] | set[str],
+        *,
+        source_ids: list[str] | tuple[str, ...] | None = None,
+    ) -> tuple[dict[str, Any], ...]:
+        """Resolve selected product paths directly against the catalog index."""
+        from server.services.product_catalog_projection import (
+            product_records_for_paths,
+        )
+
+        return product_records_for_paths(product_paths, source_ids=source_ids)
+
+    @staticmethod
     def product_fields(name: str) -> dict[str, Any] | None:
-        from server.modules.shared.price_services import (
+        from server.services.product_catalog import (
             cached_products,
             find_contract_product,
             find_product,
@@ -503,7 +593,7 @@ class ClientProductCatalogMixin:
             category_products_for_path,
             tree_for_path,
         )
-        from server.modules.shared.price_services import (
+        from server.services.product_catalog import (
             available_sources_for_product,
             cached_contracts,
         )
@@ -511,12 +601,14 @@ class ClientProductCatalogMixin:
             catalog_product_description,
             product_catalog_revision,
             source_member_families,
+            source_member_installations,
             source_family_ids_for_member_ids,
         )
         from server.services.product_tree_pages import product_tree_pages
         from server.services.product_tree import find_node_by_path
         from tools.products.classifier_paths import classifier_object_path
         from tools.products.Futures import FuturesContract
+        from tools.products.series import ProductSeriesRef
 
         requested_page = max(1, int(page or 1))
         requested_limit = (
@@ -560,26 +652,73 @@ class ClientProductCatalogMixin:
         revision = product_catalog_revision()
         allowed = None if source_ids is None else set(source_ids)
         families = source_member_families() if allowed else {}
+        member_installations = source_member_installations()
 
         def project(product, product_path):
             name = str(getattr(product, "name", product))
             is_contract = isinstance(product, FuturesContract)
-            sources = available_sources_for_product(product)
+            is_series = isinstance(product, ProductSeriesRef)
+            if is_series:
+                member_id = str(product.source_member_id or "")
+                sources = ([{
+                    "alias": member_id,
+                    "freq": "MIN1",
+                    "delivery_mode": "historical_snapshot",
+                }] if member_id else [])
+            else:
+                sources = available_sources_for_product(product)
             if allowed is not None:
                 sources = [source for source in sources if
                            families.get(source["alias"], source["alias"]) in allowed]
-            has_data = bool(sources)
-            description = catalog_product_description(product, name)
+            has_data = bool(sources) if not is_series else None
+            parent = product.product if is_series else None
+            source_product_path = (
+                classifier_object_path(parent)
+                if is_series else product_path
+            )
+            source_bindings = []
+            seen_bindings = set()
+            for source in sources:
+                member_id = str(source.get("alias") or "").strip()
+                if not member_id:
+                    continue
+                installations = member_installations.get(member_id) or ({
+                    "bundle_id": families.get(member_id, member_id),
+                    "bundle_version": "",
+                    "bundle_fingerprint": "",
+                },)
+                for installation in installations:
+                    identity = (
+                        member_id, installation.get("bundle_id", ""),
+                        installation.get("bundle_version", ""),
+                        installation.get("bundle_fingerprint", ""),
+                        source_product_path,
+                    )
+                    if identity in seen_bindings:
+                        continue
+                    seen_bindings.add(identity)
+                    source_bindings.append({
+                        "installation": dict(installation),
+                        "bundle_id": installation.get("bundle_id", ""),
+                        "member_id": member_id,
+                        "source_product_ref": source_product_path,
+                    })
+            description = (
+                product.display_name if is_series
+                else catalog_product_description(product, name)
+            )
             value = {
-                "title": name,
+                "title": product.display_name if is_series else name,
                 "key": product_path,
                 "checkbox": False,
                 "folder": False,
                 "lazy": False,
                 "product_name": name,
                 "product_code": str(getattr(product, "code", "") or name),
-                "product_type": "contract" if is_contract else "product",
-                "has_data": has_data,
+                "product_type": (
+                    "contract" if is_contract else
+                    "continuous_series" if is_series else "product"
+                ),
                 "desc": description,
                 "description": description,
                 "source_ids": [item["alias"] for item in sources],
@@ -589,7 +728,21 @@ class ClientProductCatalogMixin:
                 "exchange": _catalog_exchange(product, name),
                 "product_path": product_path,
                 "product_ref": f"product:{product_path}",
+                "source_bindings": source_bindings,
             }
+            if has_data is not None:
+                value["has_data"] = has_data
+            if is_series:
+                value.update({
+                    "underlying_product_name": str(getattr(parent, "name", "")),
+                    "source_product_ref": source_product_path,
+                    "series_variant": product.variant,
+                    "series_label": product.label,
+                    "series_price_basis": (
+                        "adjusted" if product.adjusted else "raw"
+                    ),
+                    "source_member_ids": [item["alias"] for item in sources],
+                })
             if is_contract:
                 value["contract_uid"] = name
             return value

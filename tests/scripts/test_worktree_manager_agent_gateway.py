@@ -232,14 +232,18 @@ def test_profile_agent_research_catalog_precedes_service_fallback(
     )
     headers = agent_headers(state)
     paths = (
-        "/api/public-research?scope=shared",
-        "/api/research-publications/settings",
+        ("/api/public-research?scope=shared", "reports"),
+        ("/api/research?scope=all", "researches"),
+        ("/api/research/reports?scope=all", "reports"),
     )
     with running_manager(state) as base_url:
-        for path in paths:
+        for path, key in paths:
             with urlopen(Request(f"{base_url}{path}", headers=headers)) as response:
                 value = json.loads(response.read())
                 status = response.status
-
             assert status == 200
-            assert value["reports"] == []
+            assert value[key] == []
+        with pytest.raises(HTTPError) as retired:
+            urlopen(Request(f"{base_url}/api/research-publications/settings", headers=headers))
+        assert retired.value.code == 410
+        assert json.loads(retired.value.read())["code"] == "legacy_research_publication_retired"

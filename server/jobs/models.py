@@ -88,6 +88,40 @@ class JobRecord:
     finished_at: float | None = None
     updated_at: float = 0.0
 
+    @property
+    def output_requests(self) -> list[str]:
+        """Read one analysis's selection from the frozen Job."""
+        retained = list(self.job_spec.get("output_requests") or ())
+        if self.job_role != "primary":
+            return retained
+        run_spec = self.job_spec.get("run_spec")
+        if not isinstance(run_spec, dict):
+            return retained
+
+        if self.kind == "backtest":
+            from server.services.research_run_identity import NAUTILUS_RUN_SPEC_VERSION
+
+            if run_spec.get("run_spec_version") != NAUTILUS_RUN_SPEC_VERSION:
+                return retained
+            from .report_outputs.native_backtest import NATIVE_BACKTEST_OUTPUT_NAMES
+
+            requested = run_spec.get("output_requests")
+            return list(dict.fromkeys(
+                name for name in requested
+                if isinstance(name, str) and name in NATIVE_BACKTEST_OUTPUT_NAMES
+            )) if isinstance(requested, list) else []
+
+        if "output_requests" not in run_spec:
+            return retained
+        from .report_outputs.definitions import output_requests_for_analysis
+
+        requested = run_spec["output_requests"]
+        try:
+            return output_requests_for_analysis(requested or (), self.kind)
+        except (TypeError, ValueError):
+            # Keep the Job readable when an archived request is no longer known.
+            return list(requested) if isinstance(requested, list) else []
+
     def summary(self, *, pinned: bool = False) -> dict[str, Any]:
         task_name = ""
         acting_profile_ref = ""
@@ -149,10 +183,9 @@ class JobRecord:
             "status": self.status.value,
             "retry_of": self.retry_of,
             "attempt": self.attempt,
-            "step_mode": self.step_mode,
             "retention_mode": self.retention_mode,
             "port": self.service_port,
-            "output_requests": list(self.job_spec.get("output_requests") or ()),
+            "output_requests": self.output_requests,
             "source_revision": self.source_revision,
             "job_spec_hash": self.job_spec_hash,
             "run_spec_hash": self.run_spec_hash,

@@ -2,7 +2,7 @@ import pytest
 import settings
 from tools.data.sqlite.account_manager.factor_set import (
     save_factor_set, delete_factor_set, list_factor_sets, get_factor_set, factor_set_history)
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 from tools.factors.factor_set_identity import freeze_factor_set_identity
 
 

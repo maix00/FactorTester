@@ -89,6 +89,31 @@ Job 附件以及所有引用类型的完整覆盖仍需扩展验收，不能以�
 owner/协作者（兼容 editor、contributor） 成员可读；7998 与 7997 均应用相同实时授权。上传、断线 outbox 与
 对象校验复用现有公共基础设施；尚未上传完的预留分支不视为可用。
 
+### 当前 CouchDB 协作适配（2026-12-04，#443）
+
+登记分支的 CLI 上传复用 Research CouchDB 发布接口。普通报告发布仍要求
+原有 write/share，不向协作者委派 share 管理权限。登记分支显式携带
+profile_ref，同时核对当前 Report write、预留的 principal/Profile、活跃工作区及
+Keycloak Profile write/journal；准备发布和 HEAD CAS 前重复检查。分支目录确认
+使用同一绑定及原有 generation/revision CAS，不信任客户端声明的版本。
+
+断线队列复用原客户端 outbox，新增明确的 couchdb_publish 操作种类；旧客户端
+不识别该种类，不能把它当作旧 publication 操作重放。队列冻结投影和 authoring
+字节，在 CouchDB 确认后、分支目录确认前保留恢复凭据。丢失成功响应的重试不得
+跟随后来编辑的本地 HEAD，不得覆盖竞争写入。没有新增同步权威或后台调度器。
+
+fork 先预留来源版本，再请求其确切 generation/projection hash；来源 HEAD 前进后
+按已提交版本祖先链读取并核验 authoring 字节。元数据查找及单附件读取受请求预算
+限制，不加载全部历史附件，不读取尚未进入成功 HEAD 祖先链的候选版本。请求只经
+已有 Manager/受信任 peer 的当前用户授权通道，保留来源服务器身份。旧 opaque
+publication 保留历史读适配器；新分支不再通过旧 publication 写接口。
+
+此适配沿用当前 CouchDB 接口的单 authoring 附件 8 MiB、发布请求 30 MiB 上限，
+不把旧 64 MiB bundle 的全部范围宣称为已支持。更大报告仍需在现有内容寻址分块/
+对象通道上完成有界传输，不能静默截断或恢复旧发布权威。两 Profile 的隔离 HTTP
+回归覆盖 fork、独立编辑、再发布、来源前进、断线冻结恢复、选择性复制及撤销；
+这是本地正常功能证据，不是生产 CouchDB/跨端发布验收。
+
 ### CLI 协作入口
 
 - `research reports branch-upload --profile P --work-package-id W --branch-id B`：

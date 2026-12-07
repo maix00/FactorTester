@@ -5,12 +5,10 @@ sqlite-web inspection without depending only on in-memory scans.
 """
 from __future__ import annotations
 
-import importlib.util
 import json
 import hashlib
 import os
 import sqlite3
-import tempfile
 import time
 from typing import Any
 
@@ -19,6 +17,7 @@ from tools.data.sqlite.factor_source_store import list_factor_sources
 from tools.data.sqlite.db import connect_sqlite
 from tools.data.account_manage import account_display_name
 from tools.factors import FactorFamily
+from tools.factors.source_loading import load_factor_family_from_source
 
 CATALOG_TABLE = "factor_family_catalog"
 CATALOG_PARAMS_TABLE = "factor_family_catalog_params"
@@ -34,32 +33,6 @@ def _load_public_factors() -> list[dict[str, Any]]:
 
 def _load_custom_factors(username: str) -> list[dict[str, Any]]:
     return _custom_factor_dicts(username)
-
-
-def _load_factor_family_from_source(source_code: str, module_name: str) -> tuple[type | None, object | None]:
-    if not source_code:
-        return None, None
-    tmpdir = tempfile.mkdtemp(prefix="factor_metadata_")
-    tmpfile = os.path.join(tmpdir, f"{module_name}.py")
-    try:
-        with open(tmpfile, "w", encoding="utf-8") as file:
-            file.write(source_code)
-        spec = importlib.util.spec_from_file_location(module_name, tmpfile)
-        if spec is None or spec.loader is None:
-            return None, None
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        for attr_name in dir(module):
-            obj = getattr(module, attr_name)
-            if isinstance(obj, type) and issubclass(obj, FactorFamily) and obj is not FactorFamily:
-                return obj, module
-        return None, module
-    except Exception:
-        return None, None
-    finally:
-        import shutil
-
-        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 def _ensure_schema(conn: sqlite3.Connection) -> None:
@@ -207,7 +180,7 @@ def _public_factor_rows() -> list[dict[str, Any]]:
 
 def project_factor_source(row: dict[str, Any], *, source_kind: str) -> dict[str, Any]:
     """Compute a source-free summary once at the authoring/backfill boundary."""
-    from server.modules.shared.param_meta import serialize_param_meta
+    from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 
     factor_id = str(row.get("factor_id") or "")
     source = str(row.get("source_code") or "")
@@ -221,7 +194,7 @@ def project_factor_source(row: dict[str, Any], *, source_kind: str) -> dict[str,
         "source_bytes": len(source.encode()),
         "updated_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(float(row.get("updated_at") or time.time()))),
     }
-    factor_cls, _ = _load_factor_family_from_source(source, "_factor_catalog_projection")
+    factor_cls, _ = load_factor_family_from_source(source, "_factor_catalog_projection")
     try:
         if factor_cls is None:
             raise ValueError("source does not load a family")

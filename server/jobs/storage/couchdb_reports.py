@@ -10,9 +10,13 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import urllib.request
+from collections.abc import Iterable
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
-from typing import Any
+from pathlib import Path
+from typing import Any, BinaryIO, Iterator
 
 
 def content_name(data: bytes, suffix: str) -> str:
@@ -66,15 +70,17 @@ class CouchDBObjectStore:
         self.password = password
         self.timeout = timeout
 
-    def _request(self, method: str, path: str, body: bytes | None = None,
+    def _request(self, method: str, path: str, body: bytes | BinaryIO | None = None,
                  content_type: str = "application/json", *,
                  maximum_bytes: int | None = None) -> tuple[int, bytes]:
         if maximum_bytes is not None and (type(maximum_bytes) is not int or maximum_bytes < 0):
             raise ValueError('invalid CouchDB response byte limit')
+        headers = {"Content-Type": content_type, "Accept": "application/json"}
+        if body is not None and not isinstance(body, bytes):
+            headers["Content-Length"] = str(os.fstat(body.fileno()).st_size - body.tell())
         request = urllib.request.Request(
             f"{self.base_url}/{self.database}/{path.lstrip('/')}",
-            data=body, method=method,
-            headers={"Content-Type": content_type, "Accept": "application/json"},
+            data=body, method=method, headers=headers,
         )
         if self.username:
             token = base64.b64encode(
@@ -97,32 +103,46 @@ class CouchDBObjectStore:
                 owner_subject=report.owner_subject,
             )
         doc = report.to_doc()
-        if overwrite:
-            try:
-                _, raw = self._request("GET", report.report_ref)
-                current = json.loads(raw)
-                doc["_rev"] = current["_rev"]
-                if "_attachments" in current:
-                    doc["_attachments"] = current["_attachments"]
-            except Exception:
-                pass
+        # ``overwrite`` is retained for caller compatibility, never permission
+        # to replace immutable JobAttempt facts. Couch-managed revisions and
+        # attachment transport metadata are excluded from the comparison.
         try:
             self._request("PUT", report.report_ref, json.dumps(doc).encode())
         except urllib.error.HTTPError as exc:
             if exc.code != 409:
                 raise
-            if not overwrite:
-                return self.put_report(report, overwrite=True)
-            raise
+            current = self.get_report(report.report_ref)
+            if any(current.get(key) != value for key, value in doc.items()):
+                raise ValueError("immutable JobAttempt report differs; publish a new attempt") from exc
 
-    def put_attachment(self, report_ref: str, name: str, data: bytes,
+    def put_attachment(self, report_ref: str, name: str, data: bytes | BinaryIO,
                        content_type: str) -> None:
+        expected = name.partition(".")[0]
+        if len(expected) != 64 or any(char not in "0123456789abcdef" for char in expected):
+            raise ValueError("report attachment requires a SHA256 content name")
+        if isinstance(data, bytes):
+            actual = hashlib.sha256(data).hexdigest()
+        else:
+            position = data.tell()
+            try:
+                actual = hashlib.file_digest(data, "sha256").hexdigest()
+            finally:
+                data.seek(position)
+        if actual != expected:
+            raise ValueError("report attachment bytes differ from content name")
         _, raw = self._request("GET", report_ref)
         current = json.loads(raw)
-        self._request(
-            "PUT", f"{report_ref}/{name}?rev={current['_rev']}", data,
-            content_type=content_type,
-        )
+        declared = current.get("attachments")
+        if not isinstance(declared, dict) or name not in declared.values():
+            raise ValueError("attachment is not declared by immutable report manifest")
+        if name in current.get("_attachments", {}):
+            return
+        try:
+            self._request("PUT", f"{report_ref}/{name}?rev={current['_rev']}", data,
+                          content_type=content_type)
+        except urllib.error.HTTPError as exc:
+            if exc.code != 409 or name not in self.get_report(report_ref).get("_attachments", {}):
+                raise
 
     def get_report(self, report_ref: str) -> dict[str, Any]:
         _, raw = self._request("GET", report_ref)
@@ -141,7 +161,12 @@ class CouchDBObjectStore:
         return self.conflicts(report_ref)
 
     def get_attachment(self, report_ref: str, name: str) -> bytes:
-        return self._request("GET", f"{report_ref}/{name}")[1]
+        raw = self._request("GET", f"{report_ref}/{name}")[1]
+        expected = name.partition(".")[0]
+        if (len(expected) == 64 and all(char in "0123456789abcdef" for char in expected)
+                and hashlib.sha256(raw).hexdigest() != expected):
+            raise ValueError("stored attachment differs from SHA256 content name")
+        return raw
 
     def start_replication(self, target_url: str, *, continuous: bool = True,
                           filter: str = "") -> dict[str, Any]:
@@ -170,31 +195,57 @@ class CouchDBObjectStore:
         }
 
 
+@contextmanager
+def _attachment(source: bytes | Path, suffix: str) -> Iterator[tuple[str, bytes | BinaryIO]]:
+    if isinstance(source, bytes):
+        yield content_name(source, suffix), source
+        return
+    # Hash and transfer from the same open file. Keep the full report on disk.
+    with source.open("rb") as handle:
+        digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        handle.seek(0)
+        yield f"{digest}.{suffix}", handle
+
+
 def write_report(store: CouchDBObjectStore, *, job_id: str, owner: str,
                  revision: int, metadata: dict[str, Any],
-                 files: dict[str, tuple[bytes, str]],
-                 owner_subject: str = "") -> JobTestReportDocument:
+                 files: dict[str, tuple[bytes | Path, str]],
+                 owner_subject: str = "",
+                 expected_content_hashes: dict[str, str] | None = None) -> JobTestReportDocument:
     report = JobTestReportDocument(
         report_ref=f"report:{job_id}:{int(revision)}", job_id=job_id,
         owner=owner, metadata=dict(metadata), owner_subject=owner_subject,
     )
-    store.put_report(report)
-    for name, (data, content_type) in files.items():
-        stored = content_name(data, name.rsplit(".", 1)[-1] if "." in name else "bin")
-        report.attachments[name] = stored
-        store.put_attachment(report.report_ref, stored, data, content_type)
-    store.put_report(report, overwrite=True)
+    # Compute content names from the same open handles to transfer. Freeze the
+    # entire logical-name/content mapping before creating the document; retries
+    # cannot replace it with a different result or clear a completed manifest.
+    with ExitStack() as stack:
+        if expected_content_hashes is not None and set(expected_content_hashes) != set(files):
+            raise ValueError("report frozen artifact manifest differs from selected files")
+        prepared = []
+        for name, (source, content_type) in files.items():
+            suffix = name.rsplit(".", 1)[-1] if "." in name else "bin"
+            stored, body = stack.enter_context(_attachment(source, suffix))
+            if expected_content_hashes is not None and stored.partition('.')[0] != expected_content_hashes[name]:
+                raise ValueError("report bytes differ from frozen Job artifact hash")
+            report.attachments[name] = stored
+            prepared.append((stored, body, content_type))
+        store.put_report(report)
+        uploaded = set()
+        for stored, body, content_type in prepared:
+            if stored in uploaded:
+                continue
+            store.put_attachment(report.report_ref, stored, body, content_type)
+            uploaded.add(stored)
     return report
 
 
 def publish_job_report(*, job_id: str, attempt: int, owner: str,
                        reports_dir: str, metadata: dict[str, Any] | None = None,
                        store: CouchDBObjectStore | None = None,
-                       owner_subject: str = "") -> str | None:
+                       owner_subject: str = "",
+                       file_names: Iterable[str] | None = None) -> str | None:
     """Publish a completed Job report directory; None when CouchDB is not configured."""
-    import os
-    from pathlib import Path
-
     if store is None:
         url = os.environ.get("FACTORTESTER_COUCHDB_URL", "").strip()
         if not url:
@@ -206,9 +257,23 @@ def publish_job_report(*, job_id: str, attempt: int, owner: str,
         )
     root = Path(reports_dir)
     files = {}
-    for path in sorted(root.iterdir()):
-        if path.is_file() and path.name != "nautilus_receipt.json":
-            files[path.name] = (path.read_bytes(), "text/html" if path.suffix == ".html" else "text/csv")
+    if file_names is None:
+        paths = sorted(root.iterdir())
+    else:
+        names = sorted(file_names)
+        if any(Path(name).name != name or name in {"", ".", ".."} for name in names):
+            raise ValueError("report files require plain names")
+        paths = [root / name for name in names]
+        if any(not path.is_file() or path.is_symlink() for path in paths):
+            raise ValueError("report selection contains a missing or non-regular file")
+    for path in paths:
+        if path.is_file():
+            content_type = {
+                ".html": "text/html",
+                ".gz": "application/gzip",
+                ".json": "application/json",
+            }.get(path.suffix, "text/csv")
+            files[path.name] = (path, content_type)
     if not files:
         return None
     report = write_report(

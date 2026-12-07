@@ -11,7 +11,7 @@ RuntimeError（无请求上下文）时才退化为「无身份」，并改走�
 
 import pytest
 
-from server.modules.shared import factor_param_resolver as resolver
+from server.services.factor_inputs import resolver
 
 
 def _outside_request_context():
@@ -73,3 +73,52 @@ def test_resolve_factor_param_value_alias_branch_never_raises_runtime_error(monk
 
     with pytest.raises(ValueError):
         resolver.resolve_factor_param_value('SomeFamily|N:[10d]')
+
+
+def test_planner_and_worker_keep_their_factor_resolver_scoped(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier, Event
+    from types import SimpleNamespace
+
+    from server.jobs.dispatch.research_runners import _factor_runtime_scope
+    from server.jobs.planning import research_execution
+    from server.jobs.planning.runners import plan_job
+    from tools.factors.factor_param_resolution import (
+        factor_param_resolver_scope,
+        resolve_factor_param_value,
+    )
+
+    barrier = Barrier(2, timeout=5)
+    monkeypatch.setattr(
+        resolver, "resolve_factor_param_value",
+        lambda _value, *, username, frozen_by_ref: username,
+    )
+
+    def build_plan(_kind, _spec):
+        barrier.wait()
+        assert resolve_factor_param_value("factor") == "planner-owner"
+        return {}
+
+    monkeypatch.setattr(research_execution, "build_execution_plan", build_plan)
+
+    def run_planner():
+        with factor_param_resolver_scope(lambda _value: "outer-planner"):
+            plan_job({
+                "job_spec": {"_owner": "planner-owner"}, "kind": "backtest",
+                "runner_path": "test:runner",
+            }, SimpleNamespace(emit_plan=lambda _plan: None), Event())
+            assert resolve_factor_param_value("factor") == "outer-planner"
+
+    def run_worker():
+        with factor_param_resolver_scope(lambda _value: "outer-worker"):
+            with pytest.raises(RuntimeError, match="computation failed"):
+                with _factor_runtime_scope({"_owner": "worker-owner"}):
+                    barrier.wait()
+                    assert resolve_factor_param_value("factor") == "worker-owner"
+                    raise RuntimeError("computation failed")
+            assert resolve_factor_param_value("factor") == "outer-worker"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        tasks = [pool.submit(task) for task in (run_planner, run_worker)]
+        for task in tasks:
+            task.result(timeout=6)

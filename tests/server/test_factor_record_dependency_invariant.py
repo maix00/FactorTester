@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pytest
 
-from server.modules.shared.factor_param_utils import (
+from server.services.factor_inputs.frozen_records import (
     sanitize_factor_record_dependencies as sanitize,
 )
 

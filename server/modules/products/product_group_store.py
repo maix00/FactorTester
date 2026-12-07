@@ -25,7 +25,7 @@ from tools.products.product_path_selection import ProductPathSelection
 
 
 def _resolve_group_products(paths: list) -> list:
-    from server.modules.shared.price_services import cached_product_tree
+    from server.services.product_catalog import cached_product_tree
 
     tree = cached_product_tree().tree
     _, products = resolve_selection_products(paths, tree)
@@ -161,7 +161,6 @@ def product_group_to_path_selection(
     group: dict,
     *,
     selection_id: str | None = None,
-    page_uuid: str = "",
 ) -> ProductPathSelection:
     """Build the backend product-path selection that corresponds to one template row."""
     name = str(group.get("name") or group.get("product_group") or "").strip()
@@ -170,7 +169,6 @@ def product_group_to_path_selection(
     return ProductPathSelection.from_product_group_template(
         selection_id or str(group.get("id") or name),
         group,
-        page_uuid=page_uuid,
     )
 
 

@@ -55,6 +55,7 @@ final class WebPageSession {
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: DeviceOrientationBridge.name)
         #endif
         #if os(macOS)
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: ClientDataSourceBridge.name)
         webView?.configuration.userContentController.removeScriptMessageHandler(
             forName: LocalResearchBridgeContract.messageName
         )
@@ -407,6 +408,12 @@ struct WebViewRepresentable: PlatformViewRepresentable {
                 )
             }
             #if os(macOS)
+            existing.configuration.userContentController.removeScriptMessageHandler(forName: ClientDataSourceBridge.name)
+            if let localResearchSession, let serverOrigin {
+                existing.configuration.userContentController.addScriptMessageHandler(
+                    ClientDataSourceBridge(session: localResearchSession, endpoint: serverOrigin),
+                    contentWorld: .page, name: ClientDataSourceBridge.name)
+            }
             existing.configuration.userContentController.removeScriptMessageHandler(
                 forName: LocalResearchBridgeContract.messageName
             )
@@ -470,6 +477,11 @@ struct WebViewRepresentable: PlatformViewRepresentable {
             )
         }
         #if os(macOS)
+        if let localResearchSession, let serverOrigin {
+            configuration.userContentController.addScriptMessageHandler(
+                ClientDataSourceBridge(session: localResearchSession, endpoint: serverOrigin),
+                contentWorld: .page, name: ClientDataSourceBridge.name)
+        }
         if let localResearchSession, let serverOrigin {
             configuration.userContentController.addScriptMessageHandler(
                 LocalResearchBridge(session: localResearchSession, endpoint: serverOrigin),
@@ -579,6 +591,7 @@ struct WebViewRepresentable: PlatformViewRepresentable {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: DeviceOrientationBridge.name)
         #endif
         #if os(macOS)
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: ClientDataSourceBridge.name)
         webView.configuration.userContentController.removeScriptMessageHandler(
             forName: LocalResearchBridgeContract.messageName
         )

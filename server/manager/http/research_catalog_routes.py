@@ -147,12 +147,24 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                     research_id, report_id = query['research_id'][0], query['report_id'][0]
                     publication_ref, kind, object_id = local_publication.group(1), local_publication.group(2), local_publication.group(3)
                 attachment = (kind + '/' + unquote(object_id)) if kind else ''
+                frozen = {}
+                if 'generation' in query or 'projection_hash' in query:
+                    generations, hashes = query.get('generation', []), query.get('projection_hash', [])
+                    if (len(generations) != 1 or not re.fullmatch(r'0|[1-9][0-9]{0,18}', generations[0])
+                            or len(hashes) != 1 or not re.fullmatch(r'[0-9a-f]{64}', hashes[0])):
+                        raise ValueError('frozen report generation and projection hash are required')
+                    frozen = {'expected_generation': int(generations[0]), 'expected_projection_hash': hashes[0]}
                 if query.get('metadata_only', ['0']) not in (['0'], ['1']):
                     raise ValueError('invalid report metadata option')
                 metadata_only = query.get('metadata_only') == ['1']
                 if query.get('requires_publish', ['0']) not in (['0'], ['1']):
                     raise ValueError('invalid report authorization option')
                 requires_publish = query.get('requires_publish') == ['1']
+                if len(query.get('profile_ref', [])) > 1:
+                    raise ValueError('only one branch Profile may be selected')
+                profile_ref = query.get('profile_ref', [''])[0]
+                if profile_ref and (not requires_publish or local_publication):
+                    raise ValueError('Profile binding requires registered branch publication preflight')
                 if query.get('requires_edit', ['0']) not in (['0'], ['1']):
                     raise ValueError('invalid report authorization option')
                 requires_edit = query.get('requires_edit') == ['1']
@@ -178,13 +190,15 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                     raise ValueError('invalid report reader view')
                 if server_id and server_id not in {'local', self.state.server_id}:
                     from server.identity.server_admission import server_admission
-                    from server.modules.single_factor_test.execution_nodes import peer_execution_route
+                    from server.modules.nautilus_workbench.execution_nodes import peer_execution_route
                     route = peer_execution_route(self.state, server_id)
                     value = self.state.federation_gateway.public_data(route, kind='shared-report', operation='read',
                         principal=viewer, delegated_user_token=self._bearer_token(), payload={
                             'research_id': research_id, 'report_id': report_id,
                             'publication_ref': publication_ref or '', 'branch_ref': branch_ref, 'attachment': attachment,
                             'metadata_only': metadata_only, 'requires_publish': requires_publish, 'requires_edit': requires_edit,
+                            **frozen,
+                            **({'profile_ref': profile_ref} if profile_ref else {}),
                             **({'source_kind': 'catalog'} if publication else {})})
                     if not server_admission(session, state=self.state, use_cache=False)[0]:
                         raise PermissionError('current Manager access is not authorized')
@@ -208,6 +222,9 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                                 or (publication_ref and record.get('publication_id') != publication_ref)
                                 or (branch_ref and record.get('branch_ref') != branch_ref)):
                             raise PermissionError('peer report identity does not match')
+                        if frozen and (record.get('generation'), record.get('projection_hash')) != (
+                                frozen['expected_generation'], frozen['expected_projection_hash']):
+                            raise PermissionError('peer frozen report version does not match')
                         value = {'publication': record, **({'projection': projected} if not metadata_only else {}),
                                  **({'authoring': value['authoring']} if 'authoring' in value else {}),
                                  **({'edit_authorized': True} if requires_edit else {}),
@@ -216,6 +233,8 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                     value = self._research_couch_service(local=bool(local_publication)).read(session=session,
                         research_id=research_id, report_id=report_id,
                         publication_ref=publication_ref or '', branch_ref=branch_ref, attachment=attachment,
+                        **frozen,
+                        **({'profile_ref': profile_ref} if profile_ref else {}),
                         **({'metadata_only': True} if metadata_only else {}),
                         **({'requires_publish': True} if requires_publish else {}),
                         **({'requires_edit': True} if requires_edit else {}))
@@ -559,12 +578,13 @@ class ResearchCatalogRoutesMixin(ResearchBranchRoutesMixin):
                 json_response(self, {'success': True, 'publication': value}, 201)
                 return True
             if publication:
-                if set(data) - {"branch_ref", "projection", "expected_revision", "authoring"}:
+                if set(data) - {"branch_ref", "projection", "expected_revision", "authoring", "profile_ref"}:
                     raise ValueError("unsupported report publication fields")
                 value = self._research_couch_service().publish(
                     session=session, research_id=unquote(publication.group(1)), report_id=unquote(publication.group(2)),
                     branch_ref=str(data.get("branch_ref") or ""), projection=data.get("projection"),
                     expected_revision=data.get("expected_revision"),
+                    **({'profile_ref': data['profile_ref']} if 'profile_ref' in data else {}),
                     **({'authoring': data['authoring']} if 'authoring' in data else {}))
                 json_response(self, {"success": True, "publication": value}, 201)
                 return True

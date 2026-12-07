@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 from server.jobs.dispatch.node_service import ExecutionNodeService
 from server.jobs.repository.sqlite import JobRepository
-from server.modules.single_factor_test import execution_nodes
+from server.modules.nautilus_workbench import execution_nodes
 from tests.server.test_execution_data_binding import _offer,_target,_requirement
 
 
@@ -75,6 +75,31 @@ def test_node_authorization_outage_fails_closed(matching, monkeypatch):
     with pytest.raises(authz.AuthorizationUnavailable):
         execution_nodes.visible_targets("alice")
     with pytest.raises(authz.AuthorizationUnavailable):
+        execution_nodes.bind_prepared_execution(matching, {"mode": "auto", "manager_id": "manager-a"})
+
+
+def test_expired_lease_remains_visible_but_cannot_be_selected(matching, monkeypatch):
+    service = execution_nodes.node_service()
+    row = service.directory()[0]
+    monkeypatch.setattr(service, "directory", lambda: [{**row, "online": False, "expires_at": 0}])
+    visible = execution_nodes.visible_targets("alice")
+    assert len(visible) == 1
+    assert visible[0]["online"] is False
+    assert visible[0]["expires_at"] == 0
+    with pytest.raises(ValueError, match="no authorized online node"):
+        execution_nodes.bind_prepared_execution(matching, {"mode": "auto", "manager_id": "manager-a"})
+
+
+def test_empty_offer_inventory_does_not_hide_an_authorized_node(matching, monkeypatch):
+    service = execution_nodes.node_service()
+    row = service.directory()[0]
+    monkeypatch.setattr(service, "directory", lambda: [{**row, "capabilities": {
+        **row["capabilities"], "offers": [], "runtime_adapters": {},
+    }}])
+    visible = execution_nodes.visible_targets("alice")
+    assert len(visible) == 1
+    assert visible[0]["offers"] == []
+    with pytest.raises(ValueError, match="no authorized online node"):
         execution_nodes.bind_prepared_execution(matching, {"mode": "auto", "manager_id": "manager-a"})
 
 

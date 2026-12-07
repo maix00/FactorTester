@@ -7,7 +7,7 @@ from server.services.factor_subject_descriptors import (
     validate_factor_subject_descriptors,
 )
 from tools.factors.factor_set_identity import freeze_factor_set_identity
-from tools.factors.formula_identity import (
+from tools.cli.identities.factor import (
     freeze_factor_identity,
 )
 

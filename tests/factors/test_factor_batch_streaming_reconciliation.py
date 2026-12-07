@@ -7,34 +7,23 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr import EvaluateContext, FactorExpr
-from tools.factors.expr.core import FactorExpr as CoreFactorExpr
-from tools.factors.expr.groupby_scope import GroupByScopeExpr
-from tools.factors.expr.leaf import ColumnRef
-from tools.factors.expr.lookback_scope import scope_bars
-from tools.factors.expr.streaming.incremental import compile_incremental_factor
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.scopes.groupby import GroupByScopeExprAdapter
+from tools.factors.adapters.alpha.refs import ColumnRef
+from tools.factors.adapters.alpha.scopes.lookback import scope_bars
+from tools.factors.adapters.alpha.execution.compiler import compile_incremental_factor
 
 
-class _FrameExpr(CoreFactorExpr):
-    def __init__(self, frame):
-        self.frame = frame
-
-    def _evaluate(self, ctx):
-        return self.frame
-
-    def _structural_key(self):
-        return ("ReconciliationFrame",)
-
-    def _get_alias(self):
-        return "FRAME"
-
-    def _to_latex(self, subst=None):
-        return "F_t"
-
-
-def _batch(expression):
+def _batch(expression, values):
     return expression.evaluate(
-        ctx=EvaluateContext(products=["A"], freq=DataFreq.MIN1, cache={})
+        ctx=EvaluateContext(
+            products=["A"], freq=DataFreq.MIN1, cache={},
+            preloaded={
+                ("A", DataFreq.MIN1.name): pd.DataFrame({
+                    DataColumn.CLOSE.name: values,
+                }),
+            },
+        ),
     )
 
 
@@ -54,77 +43,64 @@ def _stream(expression, values, *, event_line=None):
 @pytest.mark.parametrize(
     "build",
     [
-        lambda values: values.rolling_mean(3),
-        lambda values: values.rolling_sum(3),
-        lambda values: values.rolling_std(3),
-        lambda values: values.rolling_min(3),
-        lambda values: values.rolling_max(3),
-        lambda values: values.rolling_median(3),
-        lambda values: values.rolling_quantile(0.25, 3),
-        lambda values: values.rolling_mad(3),
-        lambda values: values.rolling_skew(4),
+        lambda close: close.rolling(3).mean(),
+        lambda close: close.rolling(3).sum(),
+        lambda close: close.rolling(3).std(),
+        lambda close: close.rolling(3).min(),
+        lambda close: close.rolling(3).max(),
+        lambda close: close.rolling(3).median(),
+        lambda close: close.rolling(3).quantile(0.25),
+        lambda close: close.rolling(3).mad(),
+        lambda close: close.rolling(4).skew(),
     ],
 )
 def test_rolling_batch_and_streaming_agree(build):
     values = [1.0, 2.0, 3.0, 4.0, 5.0]
-    frame = _FrameExpr(pd.DataFrame({"A": values}))
-    expression = build(frame)
-    expected = _batch(expression).iloc[:, 0].to_numpy(dtype=float)
+    expression = build(ColumnRef(DataColumn.CLOSE))
+    expected = _batch(expression, values).iloc[:, 0].to_numpy(dtype=float)
     actual = _stream(build(ColumnRef(DataColumn.CLOSE)), values)
     np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-10)
 
 
 def test_scope_batch_and_streaming_agree():
     values = [10.0, 20.0, 30.0, 40.0, 50.0]
-    frame = _FrameExpr(pd.DataFrame({"A": values}))
-    expression = GroupByScopeExpr(scope_bars(3), ColumnRef(DataColumn.CLOSE)).mean()
-    batch_expression = GroupByScopeExpr(scope_bars(3), _FrameExpr(pd.DataFrame({"A": values}))).mean()
-    expected = _batch(batch_expression).iloc[:, 0].to_numpy(dtype=float)
+    expression = GroupByScopeExprAdapter(scope_bars(3), ColumnRef(DataColumn.CLOSE)).mean()
+    expected = _batch(expression, values).iloc[:, 0].to_numpy(dtype=float)
     actual = _stream(expression, values)
     np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-10)
 
 
 def test_default_semantics_propagate_nan_and_full_window():
     values = [1.0, np.nan, 3.0, 4.0]
-    frame = _FrameExpr(pd.DataFrame({"A": values}))
-    batch = frame.rolling_mean(2)
-    expected = batch.evaluate(ctx=EvaluateContext(products=["A"], freq=DataFreq.MIN1, cache={}))
-    actual = _stream(ColumnRef(DataColumn.CLOSE).rolling_mean(2), values)
+    batch = ColumnRef(DataColumn.CLOSE).rolling(2).mean()
+    expected = _batch(batch, values)
+    actual = _stream(ColumnRef(DataColumn.CLOSE).rolling(2).mean(), values)
     np.testing.assert_allclose(actual, expected.iloc[:, 0].to_numpy(dtype=float), equal_nan=True)
 
 
 def test_explicit_skip_semantics_matches_batch_and_streaming():
-    from tools.factors.expr.window_semantics import NanPolicy
+    from alpha.factor.semantics import NanPolicy
 
     values = [1.0, np.nan, 3.0, 4.0]
-    frame = _FrameExpr(pd.DataFrame({"A": values}))
     expression = ColumnRef(DataColumn.CLOSE).rolling(2).semantics(
         min_periods=1, nan_policy=NanPolicy.SKIP,
     ).mean()
-    batch_expression = frame.rolling(2).semantics(
-        min_periods=1, nan_policy=NanPolicy.SKIP,
-    ).mean()
-    expected = batch_expression.evaluate(
-        ctx=EvaluateContext(products=["A"], freq=DataFreq.MIN1, cache={})
-    )
+    expected = _batch(expression, values)
     actual = _stream(expression, values)
     np.testing.assert_allclose(actual, expected.iloc[:, 0].to_numpy(dtype=float), equal_nan=True)
 
 
 def test_ema_batch_and_streaming_share_semantics():
-    from tools.factors.expr.window_semantics import NanPolicy
+    from alpha.factor.semantics import NanPolicy
 
     values = [1.0, 2.0, np.nan, 4.0]
-    frame = _FrameExpr(pd.DataFrame({"A": values}))
     for semantics in (
         {},
         {"min_periods": 1, "nan_policy": NanPolicy.SKIP},
     ):
-        batch_expr = frame.rolling(3).semantics(**semantics).ema()
-        stream_expr = ColumnRef(DataColumn.CLOSE).rolling(3).semantics(**semantics).ema()
-        expected = batch_expr.evaluate(
-            ctx=EvaluateContext(products=["A"], freq=DataFreq.MIN1, cache={})
-        )
+        batch_expr = ColumnRef(DataColumn.CLOSE).rolling(3).semantics(**semantics).ema()
+        expected = _batch(batch_expr, values)
+        stream_expr = batch_expr
         actual = _stream(stream_expr, values)
         np.testing.assert_allclose(
             actual, expected.iloc[:, 0].to_numpy(dtype=float), equal_nan=True,

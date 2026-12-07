@@ -5,7 +5,7 @@ The CLI is a remote HTTP client. Research execution has one lifecycle:
 1. Create or select a durable research `workspace`.
 2. Write the complete open-ended ResearchConfiguration into the workspace. Registry-defined shared and per-analysis settings are preserved without a field whitelist.
 3. Submit an immutable `run`; each requested analysis becomes a `job` under that run.
-4. Observe, cancel, retry, continue, and query results by `job_id`.
+4. Observe, cancel, retry, and query results by `job_id`.
 
 Inside a page-bound Profile Agent runtime, inspect and atomically fill the
 currently assisted page with one registered structured document:
@@ -30,7 +30,9 @@ traderesearch workspace create \
   --factor 'SgCCS=SgCCS|P:CA|N:10d'
 traderesearch workspace templates
 traderesearch workspace load-template <configuration_id>
-# Or replace the active configuration from a complete JSON object:
+# Inspect the same configuration contract used by the Web editor.
+traderesearch describe backtest --locale en
+# Replace the active configuration from a complete JSON object:
 traderesearch workspace update --file research-configuration.json
 
 # Inspect policy roles, then configure one strategy atomically.
@@ -44,7 +46,7 @@ traderesearch strategy intent configure A1 \
 # Public strategy entry: templates and custom Strategy Actor specs.
 # StrategyPlan is produced internally after validation; it is not a user-written template.
 traderesearch strategy list --json
-traderesearch strategy template show group_quantile --json
+traderesearch strategy template show cross_sectional_group --json
 traderesearch strategy validate --spec strategy.yaml --json
 
 # 持久策略库：策略带不可变源码版本，可按权限共享。
@@ -80,18 +82,19 @@ traderesearch run submit \
 traderesearch job list
 traderesearch job watch <job_id>
 traderesearch job orders <job_id>
-traderesearch job order <job_id> <order_group_id>
+traderesearch job order <job_id> <client_order_id>
+traderesearch job account <job_id> --account CFFEX-001 --currency CNY
 traderesearch job status <job_id>
 traderesearch job config <job_id>
 traderesearch job progress <job_id>
 traderesearch job output-capabilities --json
 traderesearch job artifacts <job_id> --json
 traderesearch job artifact <job_id> <name>
+traderesearch job query-artifact <job_id> <name> --file query.json
 traderesearch job download-all <job_id>
-traderesearch job generate <job_id> --output fee_detail --output margin_detail
+traderesearch job generate <ic_job_id> --output ic_statistics
 traderesearch job cancel <job_id>
 traderesearch job retry <job_id>
-traderesearch job continue <job_id> --end
 ```
 
 For IC jobs, forward horizons and diagnostic fields are configurable in the
@@ -124,11 +127,18 @@ fallback.
 
 CLI jobs use the `durable` lifecycle and do not depend on `page_uuid` or a browser view lease. Web observer-bound jobs may be cancelled after their view lease expires; refresh can reclaim the same view UUID during its grace period.
 
-`job orders` reads the retained `order_audit` artifact and prints compact
-OrderGroup status, requested quantity, cumulative fills, and active leaves.
-`job order` expands atomic Orders, attempts, Fills, settlements, and actions;
-use `--order-id` to select one atomic Order. Both commands support `--json` and
-require the backtest to have been submitted with `--retain-full`.
+`job orders` lists Nautilus orders and can filter by strategy. `job order`
+shows the matching order, fills and events from the ledgers retained for the
+Job. Both support `--json`, `--limit` and `--offset` for native ledger pages.
+Select `backtest_orders`, `backtest_fills` and `backtest_order_events`
+individually when submitting a new backtest. For historical Jobs with a
+retained `order_audit`, pass the OrderGroup ID to `job order` and optionally
+use `--order-id` to narrow to one historical order.
+
+`job account` reads the native balances from the `backtest_account` output.
+Use `--account` and `--currency` to filter, then `--limit` and `--offset` to page
+through their events. Balance fields in `--json` keep the ledger's decimal
+strings. The historical margin-budget authoring command has been removed.
 
 Every comparison must keep the ranking universe/product mask, signal visibility, forward-return window, next-open execution, fees, capacity, and sample slices aligned. Failed jobs retain their traceback, cancelled jobs retain a reason, and terminal records remain queryable until the configured TTL.
 
@@ -140,16 +150,22 @@ formats, and source prerequisites. CLI and UI use the same HTTP contract:
 ```bash
 traderesearch job output-capabilities --json
 traderesearch run preview --analysis backtest \
-  --output equity_curve --output fee_detail --output margin_detail
-traderesearch run submit --analysis backtest --retain-full \
-  --output returns_over_time --output metrics_over_time
+  --output backtest_report --output backtest_orders --output backtest_fills
+traderesearch run submit --analysis backtest \
+  --output backtest_report --output backtest_orders --output backtest_fills
 ```
 
-Requested names are frozen into the RunSpec. A detail request retains its
-declared source artifacts (`result`, `group_execution`, or `order_audit`) even
-when the default raw result would not be retained. After a terminal Job, `job generate` can create
-another declared output when its source was retained; otherwise the server
-returns the missing prerequisite instead of producing an empty report.
+Output selections are frozen into the RunSpec. For new backtests, select each
+required report or ledger before running. For test types that register
+after-run outputs, such as IC, `job generate` checks each output's retained
+inputs and reports missing prerequisites.
+
+`job query-artifact` reads a bounded JSON projection through the Manager.
+For a series, use `{"mode":"series","max_points":2000}` and optional inclusive
+`from` and `to` bounds in Unix milliseconds. The response includes the Job,
+artifact and storage identities and a sampling receipt. Query disjoint
+windows and check the receipt before using projections for an exact comparison.
+
 `job artifacts` shows server metadata, `job artifact` downloads one file, and
 `job download-all` downloads a ZIP to the current workspace's local Job
 directory by default. `job clear-results` deletes server-side files; local
@@ -178,19 +194,16 @@ the actual backing data frequency: a DAY1 signal normally checks MIN1, because
 native maps the trading day to its final MIN1 event before scheduling the next
 tradable action.
 
-Tiger is a device-local FTClient source for the OSE products `JNI.OSE`,
-`JMI.OSE`, `JTM.OSE`, `JTI.OSE`, and `NK225MC.OSE`. FTClient installs its
-manifest and connector below `~/Documents/FactorTester/sources/Tiger`; the
-server does not register, enumerate, or probe that source, and the local-data
-request never leaves the device. Ordinary Web clients therefore cannot select
-Tiger. The Swift client exposes the same product and data-source hierarchy
-through a bounded internal bridge and stores connector credentials in the
-device Keychain. That bridge is not a public factor-library CLI.
+For a user-installed connector, open the client's Web data-source settings,
+install the connector manifest, and select the registered template. The device
+calls the connector through the local protocol and keeps its access credentials
+on that device. The manifest describes market-data members and supported account
+operations. Product discovery and successful account connection alone do not
+establish market-data entitlements. Use the connector's quote check before
+reporting availability.
 
-The local manifest declares a live OSE order-book stream with L2 market depth.
-It does not declare MIN1 or DAY1 bars. Static local-data discovery never imports
-or connects the Tiger SDK; a separate explicit local probe is required before
-availability or latency may be claimed.
+The [Tiger reference connector](../../../connectors/tiger/README.md) documents
+its own setup and observed capabilities.
 
 Before using a sample as sealed confirmation data, screen liquidity separately
 from factor or backtest results. The cutoff prevents the screen from silently

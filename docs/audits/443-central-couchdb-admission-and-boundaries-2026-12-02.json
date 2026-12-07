@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "source_revision": "953ccbb843dc92cc09f69982ef68c630133c437f",
+  "candidate": {
+    "role": "couchdb",
+    "reference": "couchdb@sha256:c0aacf2750f51cb7749472aa3be8acab3430b040494691fc81a786563d99921a",
+    "config": "sha256:971687e2c73177902ee7f561c7990ba494e83827d103969ae8bde842890f5946",
+    "compressed_bytes": 150822233,
+    "unpacked_bytes": 299553108
+  },
+  "registry_proof": {
+    "manifest_digest": "sha256:c0aacf2750f51cb7749472aa3be8acab3430b040494691fc81a786563d99921a",
+    "config_digest": "sha256:971687e2c73177902ee7f561c7990ba494e83827d103969ae8bde842890f5946",
+    "manifest_bytes": 3049,
+    "config_bytes": 5988,
+    "compressed_layer_bytes": 150822233,
+    "content_bytes": 150831270,
+    "diff_ids": [
+      "sha256:a70f6272827f64e1427d048ced77491aab5d64ab95725e56920802ff391197d7",
+      "sha256:8dc226142ba5bd3565e87d5db9115ac09c31fca3ca3ef51ff146cd4c7f9ddfd6",
+      "sha256:95ef8bb4c5fd207b5ac77bfccbc504aa928af147a283dbe89b6711fe864490b8",
+      "sha256:ac2384cd922f25bcce18f5ba2042e1569b641fa51a283fb1436cc1807a06ddf4",
+      "sha256:f6afd827bd42504e3964b63ebf45955faba96e62d75f2de72cb482df706e3ee9",
+      "sha256:976a5ba64d14b5677a8cd7f5bfdbc9046a80fc517525c99b492cc981ef044893",
+      "sha256:e2e047bda26776db0e6fec0d9bcaecdf00da3910afae067f78594464a1d8e730",
+      "sha256:bd6641b3aeb09517a77a2d13bad07bd75e00c25d21fe76c11157b6195c9c6f2f",
+      "sha256:4eed9fdaf8fbb3b94494717ce3a09c17f0c58fabefbd1fdc739562a51cefa9b9",
+      "sha256:a1af464939ff3d3f826b207d305bceda0ee437d342b985765a5345103077e66e",
+      "sha256:bd2a3aeb04e425e3bd40e75cf006c453584702de067805efd82165af112449a6"
+    ]
+  },
+  "unpacked_size_evidence": "bounded existing owned public classic-daemon docker image inspect, same config971687e2; metadata only, no service changes",
+  "prospective_gross_bytes": 517484205,
+  "original_cap_bytes": 4294967296,
+  "original_reserve_bytes": 268435456,
+  "actual_previous_peak_bytes": 3408028257,
+  "headroom_after_reserve_bytes": 618503583,
+  "qualification_residual_bytes": 101019378,
+  "qualification_is_not_actual_leomax_fit": true,
+  "actual_pull_or_service_start_on_mac": false,
+  "archive_name": "443-leomax-couchdb-admission-20261202.tar",
+  "archive_bytes": 30720,
+  "archive_sha256": "0dfa14d6c07911729d32d02285416f8c0b6d3723de715706a1f3a010e4229c07",
+  "manifest_sha256": "044cfd21d2ad4bcf36c5fb6ca38ad4614eb2a3b415a64c97f9ec611f77bb437a",
+  "normal_hook_counts": {
+    "immutable_report": 28,
+    "image_admission_and_selector": 88
+  },
+  "focused_combined_tests_passed": 102,
+  "public_manager": {
+    "image": "sha256:cc4018245dfd563e969e569b068e86132793e5c4997f263e80b8df753a13f31a",
+    "cwd": "/opt/factortester/app",
+    "server_package_present": true,
+    "typed_nonbar_module_present": false,
+    "queried_source_revision_environment_empty": true,
+    "actual_git_sha_verified": false
+  },
+  "managed_http_job_and_central_attachment_passed": false,
+  "source_immutability_fix": "8bab9dd56; declare full manifest before create; equal collision no-op; changed immutable fields rejected; declared content only; SHA before upload/after read; no whole-file conversion",
+  "future_actual_storage_probe_must_include_corrected_adapter_source": true,
+  "production_changed": false,
+  "production_node_registered": false,
+  "fund_handoff_note": "40a07050a778ed43129b noted only, no cohort rerun/coverage re-verification",
+  "public_observation_window_utc": {
+    "start": "2026-12-02T14:07:46+00:00",
+    "end": "2026-12-02T14:23:51.969160+00:00",
+    "precision": "bounded audit-session window; individual SSH sample instants were not recorded"
+  }
+}

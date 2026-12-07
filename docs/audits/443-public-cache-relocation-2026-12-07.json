@@ -1,0 +1,20 @@
+{
+  "evidence": [
+    {
+      "path": ".artifacts/acceptance/443-public-storage-20261207/tr443-public-python-cache-relocation-result-20261207.json",
+      "sha256": "1074b785149130483893ff198799aa1f0edfd4de4308bb40f9eff571a945b120"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-storage-20261207/tr443-retired-bytecode-quarantine-result-20261207.json",
+      "sha256": "64ba12fb83dddf69718fcb542b716eee6864eaf7b28a3647fb6c5f089c04748a"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-storage-20261207/tr443-retired-bytecode-extra-result-20261207.json",
+      "sha256": "32c0ecd1bb04e295c03b1da305d33d9bf2efd0486d96b519ff8ccc2424bc31ca"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-storage-20261207/tr443-sharing-confirmation-wait-1-20261207.log",
+      "sha256": "fb64ce7bde363a249a4554eafe24a7ad893ecdf5825fa02557fe2cebda0277ef"
+    }
+  ]
+}

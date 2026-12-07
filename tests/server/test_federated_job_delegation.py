@@ -102,6 +102,20 @@ def test_subordinate_mapping_rechecks_current_keycloak_groups(monkeypatch):
 def test_signed_execution_uses_current_target_scope_and_verified_user(tmp_path, monkeypatch):
     from server.identity import federated_peer_delegation as delegation
     from server.identity.request_context import current_verified_identity
+    import settings as Settings
+    from server.services import research_runs
+
+    monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "federation-runs.sqlite")
+    def create_run(owner, label):
+        return research_runs.create_run(
+            owner=owner, workspace_id="workspace", configuration_id="configuration",
+            configuration_revision=1,
+            run_spec={"run_spec_version": research_runs.RUN_SPEC_VERSION,
+                      "configuration": {"shared": {"label": label}}, "analyses": ["ic"]},
+        )["run_spec_hash"]
+
+    target_hash = create_run("target-name", "target-owned")
+    private_hash = create_run("wrong-name", "other-user")
     state = manager.ManagerState(tmp_path / "exec-repo", "python", server_role="main",
         server_id="target", state_root=tmp_path / "exec-state")
     source_key = NodeKey.load_or_create(tmp_path / "source-exec.key", node_id="source")
@@ -137,6 +151,21 @@ def test_signed_execution_uses_current_target_scope_and_verified_user(tmp_path, 
         with pytest.raises(HTTPError) as revoked:
             client.signed_json("/api/federation/public-data", request)
         assert revoked.value.code == 403 and len(calls) == 1
+        read = {**request, "operation": "run-spec", "payload": {"run_spec_hash": target_hash}}
+        projected = client.signed_json("/api/federation/public-data", read)
+        assert projected["source_server_id"] == "target"
+        assert projected["run_spec"]["run_spec_hash"] == target_hash
+        read["payload"]["run_spec_hash"] = private_hash
+        assert client.signed_json("/api/federation/public-data", read)["run_spec"] is None
+        read["payload"]["owner"] = "wrong-name"
+        with pytest.raises(HTTPError) as spoofed:
+            client.signed_json("/api/federation/public-data", read)
+        assert spoofed.value.code == 400
+        read["payload"] = {"run_spec_hash": target_hash}
+        permissions["read"] = False
+        with pytest.raises(HTTPError) as revoked_read:
+            client.signed_json("/api/federation/public-data", read)
+        assert revoked_read.value.code == 403
         request["requester_server_id"] = "different-node"
         with pytest.raises(HTTPError) as forged:
             client.signed_json("/api/federation/public-data", request)
@@ -151,7 +180,7 @@ def test_federated_run_flask_adapter_preserves_only_verified_identity(monkeypatc
     from flask import g, jsonify
     from server.identity.request_context import bind_verified_identity, identity_request
     from server.manager.services.test_authoring import TestAuthoringService
-    from server.modules.single_factor_test import research_jobs
+    from server.modules.research import research_jobs
 
     identity = {"username": "target-name", "keycloak_issuer": "https://target/realms/t",
                 "keycloak_subject": "subject"}
@@ -177,7 +206,7 @@ def test_federated_run_flask_adapter_preserves_only_verified_identity(monkeypatc
 
 def test_federated_frozen_context_keeps_source_owner_for_validation(monkeypatch):
     from flask import Flask, g
-    from server.modules.single_factor_test import research_jobs
+    from server.modules.research import research_jobs
 
     captured = []
     monkeypatch.setattr(research_jobs, "load_manager_run_context", lambda value, *, owner:
@@ -193,10 +222,11 @@ def test_federated_frozen_context_keeps_source_owner_for_validation(monkeypatch)
 
 def test_federated_node_access_uses_target_account_without_rewriting_source_context(monkeypatch):
     from flask import Flask, g
-    from server.modules.single_factor_test import execution_nodes, research_jobs
+    from server.modules.nautilus_workbench import execution_nodes
+    from server.modules.research import research_jobs
 
     run_spec = {"owner": "source-name", "nested": {"owner": "source-name"}}
-    prepared = {"owner": "source-name", "run_spec": run_spec,
+    prepared = {"owner": "source-name", "run_spec": run_spec, "analyses": ["factor_evaluation"],
                 "execution_selection": {"mode": "manual"}}
     monkeypatch.setattr(research_jobs, "load_manager_run_context", lambda _value, *, owner: prepared)
     observed = []

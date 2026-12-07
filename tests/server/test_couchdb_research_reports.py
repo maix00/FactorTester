@@ -27,7 +27,7 @@ def test_projection_loads_content_addressed_attachment():
 
 def test_research_report_conflicts_are_owner_scoped(monkeypatch, verified_manager_keycloak_session):
     from flask import Flask
-    from server.modules.single_factor_test import sft_bp
+    from server.modules.research import research_bp
 
     class Store:
         def __init__(self, *args, **kwargs): pass
@@ -41,7 +41,7 @@ def test_research_report_conflicts_are_owner_scoped(monkeypatch, verified_manage
 
     monkeypatch.setenv("FACTORTESTER_COUCHDB_URL", "http://couch")
     monkeypatch.setattr("server.jobs.storage.couchdb_reports.CouchDBObjectStore", Store)
-    app = Flask(__name__); app.secret_key = "t"; app.register_blueprint(sft_bp)
+    app = Flask(__name__); app.secret_key = "t"; app.register_blueprint(research_bp)
     client = app.test_client()
     client.set_cookie("ft-manager-session", "keycloak-access-token")
     assert client.get("/api/research-reports/p1/conflicts").get_json()["conflicts"] == ["2-a"]

@@ -17,7 +17,7 @@ python scripts/xpert-chatkit/build.py --source /absolute/path/to/upstream --pnpm
 ```
 
 脚本核对版本与干净状态，临时应用 `host-integration.patch`，结束后撤回该补丁。
-它重新生成 `static/vendor/xpert-chatkit/` 及 manifest 的 `vendor_assets` 声明。
+它重新生成 `static/vendor/xpert-chatkit/`。React 静态服务只开放该打包目录，旧 IIFE 模块清单不再登记它。
 不把上游依赖目录放入 FactorTester，不启动任何云后端。
 
 补丁仅补足宿主刷新/显示历史命令、隐藏只读输入框及阻止运行中发送补充请求。

@@ -95,6 +95,8 @@ class DataProviderProductTS(DataProvider, metaclass=_DataMultipleProviderMeta):
             # Optional engine-specific adapter declaration belongs to the
             # source/provider; generic catalogs only project this metadata.
             self.nautilus_adapter = kwargs.get('nautilus_adapter')
+            self.read_adjustment_rolls = kwargs.get('read_adjustment_rolls')
+            self.adjustment_roll_revision = kwargs.get('adjustment_roll_revision')
             self.set_time_cols_mapping(kwargs.get('time_cols_mapping', {}))
             self.set_data_cols_mapping(kwargs.get('data_cols_mapping', {}))
 

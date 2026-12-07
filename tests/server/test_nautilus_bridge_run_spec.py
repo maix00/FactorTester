@@ -10,8 +10,12 @@ from server.services.nautilus_bridge.config import (
     compile_frozen_execution_plan,
     freeze_instrument_execution_policy,
 )
-from server.services.nautilus_bridge.run_spec import freeze_execution_contract
+from server.services.nautilus_bridge.run_spec import (
+    _authoring_setting_disposition,
+    freeze_execution_contract,
+)
 from server.services.nautilus_bridge.native_configuration import native_configuration_schema
+from server.services.nautilus_bridge.version import NAUTILUS_BRIDGE_CONTRACT_VERSION
 from server.services.nautilus_bridge.venues import (
     UnsupportedVenuePlan,
     freeze_native_venues,
@@ -48,12 +52,15 @@ def _backtest(*, venues=None, routes=None, groups=None) -> dict:
     }
 
 
-def _compile(settings=None, backtest=None, instrument_execution_policy=None) -> dict:
+def _compile(
+    settings=None, backtest=None, instrument_execution_policy=None, *, report_requested=False,
+) -> dict:
     settings = settings or _settings()
     backtest = backtest or _backtest()
     venue_plan = freeze_native_venues(backtest, settings)
     return freeze_execution_contract(
         settings, product_scope_refs=["scope:a"], native_venue_plan=venue_plan,
+        report_requested=report_requested,
         instrument_execution_policy=instrument_execution_policy or freeze_instrument_execution_policy(
             preset="basic",
         ).manifest(),
@@ -64,10 +71,61 @@ def _execution_settings(contract: dict) -> dict:
     return contract["settings"]
 
 
+@pytest.mark.parametrize("anchor", ["start", "end"])
+def test_native_signal_schedule_keeps_explicit_intraday_anchor(anchor):
+    schedule = {"frequency": "20m", "basepoint": "last", "scope_anchor": anchor}
+    contract = _compile(_settings(signal_schedule=schedule))
+
+    assert contract["blockers"] == []
+    assert contract["settings"]["signal_schedule"] == {
+        **schedule, "daily_basepoint": None, "end_session_skip": False,
+    }
+    plan = compile_frozen_execution_plan(
+        contract["settings"], feed_kind="bar",
+        adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+    )
+    assert plan.signal_schedule.scope_anchor == anchor
+
+
+def test_invalid_native_signal_schedule_anchor_is_reported():
+    contract = _compile(_settings(signal_schedule={"frequency": "20m", "scope_anchor": "invalid"}))
+
+    assert any("signal_schedule.scope_anchor" in item["reason"] for item in contract["blockers"])
+    assert "signal_schedule" not in contract["settings"]
+
+
+def test_evaluation_split_is_optional_report_metadata_separate_from_execution():
+    baseline = _compile()
+    contract = _compile(_settings(evaluation_split="2025-04-01"), report_requested=True)
+
+    assert baseline["report_analysis"] == {"selection": "explicit"}
+    assert not contract["blockers"]
+    assert contract["report_analysis"] == {"selection": "explicit", "evaluation_split_date": "2025-04-01"}
+    assert contract["settings"] == baseline["settings"]
+
+
+@pytest.mark.parametrize("split", ["2025-04-02", "2025-03-31", "20250401"])
+def test_invalid_evaluation_split_blocks_the_run(split):
+    contract = _compile(_settings(evaluation_split=split), report_requested=True)
+
+    assert contract["report_analysis"] == {"selection": "explicit"}
+    assert [row["path"] for row in contract["blockers"]] == ["evaluation_split"]
+
+
+def test_unselected_report_ignores_a_retained_split_date():
+    contract = _compile(_settings(evaluation_split="2025-03-31"))
+    assert contract["report_analysis"] == {"selection": "explicit"}
+    assert not contract["blockers"]
+
+
 def test_run_spec_freezes_one_native_account_per_venue_and_one_engine():
     contract = _compile()
+    assert contract["contract_version"] == NAUTILUS_BRIDGE_CONTRACT_VERSION
     assert contract["blockers"] == []
     settings = _execution_settings(contract)
+    assert settings["factor_mode"] == "precomputed"
+    assert "allow_bundle_adjusted_data" not in settings
+    assert "adjustment_data_mode" not in settings
     venue = settings["venues"][0]
     assert {key: venue[key] for key in (
         "name", "account_type", "oms_type", "starting_balances", "base_currency",
@@ -91,6 +149,145 @@ def test_run_spec_freezes_one_native_account_per_venue_and_one_engine():
     assert plan.manifest()["venues"] == settings["venues"]
     assert plan.manifest()["account_model"] == "one_account_per_venue"
     assert "account_hierarchy" not in plan.manifest()
+
+
+def test_legacy_draft_freezes_the_same_plan_as_explicit_venue_settings():
+    weights = [4000, 2000, 2000, 2000]
+    draft = _settings(
+        nt_capacity_policy="bar_volume",
+        nt_price_protection_points=3,
+        nautilus_venue={"bar_volume_weights_bps": weights, "bar_volume_remainder_to": "open"},
+        fee_mode="per_contract", fee_per_contract="3.5", fee_currency="CNY",
+    )
+    explicit = _backtest()
+    explicit["venues"][0]["native_config"] = {
+        "liquidity_consumption": True,
+        "price_protection_points": 3,
+        "bar_volume_weights_bps": weights,
+        "bar_volume_remainder_to": "open",
+        "fee_model": {"type": "per_contract", "commission": "3.5 CNY"},
+    }
+    migrated = _compile(draft)
+    configured = _compile(_settings(), explicit)
+
+    assert not migrated["blockers"]
+    assert not configured["blockers"]
+    assert migrated["settings"] == configured["settings"]
+    plan = compile_frozen_execution_plan(
+        migrated["settings"], feed_kind="bar",
+        adapter_capabilities=frozenset({
+            "native_bar_open_market_orders", "native_bar_volume_consumption",
+        }),
+    )
+    assert plan.capacity.kind == "bar_volume"
+    assert plan.venues[0]["native_config"]["fee_model"] == {
+        "type": "per_contract", "commission": "3.5 CNY",
+    }
+
+
+def test_historical_fee_schedules_freeze_exact_decimal_bytes_and_reject_tampering():
+    import json
+    from server.services.nautilus_bridge.historical_fees import native_fee_schedule_ref
+
+    rules = {"T2506.CFFEX": [[1, "10000", [["0.0000123", "0"], ["0", "1"], ["0", "3"]]]]}
+    backtest = _backtest()
+    backtest["venues"][0]["native_config"] = {"fee_model": {
+        "type": "historical_schedule", "schedule_ref": native_fee_schedule_ref(rules),
+    }}
+    schedules = {"CFFEX": rules}
+    contract = _compile(_settings(historical_fee_schedules=schedules), backtest)
+    assert contract["blockers"] == []
+    assert json.loads(json.dumps(contract["historical_fee_schedules"])) == schedules
+    assert "historical_fee_schedules" not in contract["settings"]
+
+    rules["T2506.CFFEX"][0][2][0][1] = "2"
+    rejected = _compile(_settings(historical_fee_schedules=schedules), backtest)
+    assert rejected["blockers"] == [{
+        "path": "historical_fee_schedules",
+        "reason": "CFFEX fee schedule differs from the frozen ref",
+    }]
+
+
+def test_historical_margin_schedule_is_frozen_as_exact_contract_rows():
+    import json
+
+    margins = {"T2506.CFFEX": [[10, "0.02", "0.015"], [20, "0.04", "0.03"]]}
+    contract = _compile(_settings(historical_margin_schedules=margins))
+    assert contract["blockers"] == []
+    assert json.loads(json.dumps(contract["historical_margin_schedules"])) == margins
+    assert "historical_margin_schedules" not in contract["settings"]
+    bad = {"T2506.CFFEX": list(reversed(margins["T2506.CFFEX"]))}
+    assert _compile(_settings(historical_margin_schedules=bad))["blockers"] == [{
+        "path": "historical_margin_schedules",
+        "reason": "T2506.CFFEX: margin changes must be strictly time ordered",
+    }]
+
+
+@pytest.mark.parametrize("invalid", ["1e-29", "79228162514264337593543950336", "Infinity"])
+def test_historical_margin_rejects_values_the_native_decimal_cannot_preserve(invalid):
+    margins = {"T2506.CFFEX": [[10, "0.02", invalid]]}
+    assert _compile(_settings(historical_margin_schedules=margins))["blockers"] == [{
+        "path": "historical_margin_schedules",
+        "reason": "margin schedule ratios must be exact nonnegative native decimals",
+    }]
+
+
+def test_historical_margin_authoring_preserves_nanoseconds_beyond_json_number_precision():
+    at = 1_735_000_000_000_000_001
+    margins = {"T2506.CFFEX": [[str(at), "0.03", "0.02"]]}
+    contract = _compile(_settings(historical_margin_schedules=margins))
+    assert contract["blockers"] == []
+    assert contract["historical_margin_schedules"] == {"T2506.CFFEX": [(at, "0.03", "0.02")]}
+
+
+def test_missing_inline_fee_table_requires_a_content_ref_and_portable_binding():
+    from server.services.nautilus_bridge.historical_fees import fee_schedules_for_venues
+
+    venue = {"name": "CFFEX", "native_config": {"fee_model": {
+        "type": "historical_schedule", "schedule_ref": "fee-schedule:sha256:" + "a" * 64,
+    }}}
+    assert fee_schedules_for_venues([venue], None, allow_bound_source=True) == {}
+    with pytest.raises(ValueError, match="content ref on a bound execution node"):
+        fee_schedules_for_venues([venue], None)
+    venue["native_config"]["fee_model"]["schedule_ref"] = "latest"
+    with pytest.raises(ValueError, match="content ref on a bound execution node"):
+        fee_schedules_for_venues([venue], None, allow_bound_source=True)
+
+
+def test_authoring_freezes_native_fee_models_before_compiling_execution():
+    backtest = _backtest()
+    backtest["venues"][0]["native_config"] = {"fee_model": {"type": "inherit"}}
+    settings = _settings(fee_mode="historical_schedule", fee_schedule_ref="schedule:v1:example")
+    venues = freeze_native_venues(backtest, settings)
+    assert venues["venues"][0]["native_config"]["fee_model"] == {
+        "type": "historical_schedule", "schedule_ref": "schedule:v1:example",
+    }
+    backtest["venues"][0]["native_config"]["fee_model"] = {
+        "type": "per_contract", "commission": "2 CNY",
+    }
+    venues = freeze_native_venues(backtest, settings)
+    assert venues["venues"][0]["native_config"]["fee_model"] == {
+        "type": "per_contract", "commission": "2 CNY",
+    }
+    assert _compile(settings, backtest)["blockers"] == []
+
+
+def test_factor_timing_run_spec_does_not_freeze_adjustment_source_policy():
+    for mode in ("precomputed", "incremental"):
+        contract = _compile(_settings(factor_mode=mode))
+        assert contract["settings"]["factor_mode"] == mode
+        assert "allow_bundle_adjusted_data" not in contract["settings"]
+        assert "adjustment_data_mode" not in contract["settings"]
+
+
+def test_run_spec_does_not_silently_map_retired_auto_factor_mode():
+    contract = _compile(_settings(factor_mode="auto"))
+
+    assert contract["settings"]["factor_mode"] == "precomputed"
+    assert contract["blockers"] == [{
+        "path": "factor_mode",
+        "reason": "factor_mode must be 'precomputed' or 'incremental'",
+    }]
 
 
 def test_run_spec_projects_native_venue_schema_values_and_adapter_statuses():
@@ -152,6 +349,7 @@ def test_run_spec_freezes_physical_contract_day1_source_adapter():
         "frequency": "DAY1", "feed_kind": "bar",
         "bar_time_semantics": "trading_day_label",
         "clock_policy": "frozen_exchange_session_close_for_trading_day_label",
+        "timezone": "Asia/Shanghai",
         "supported_book_types": ["L1_MBP"],
     }
     plan = compile_frozen_execution_plan(
@@ -284,6 +482,28 @@ def test_run_spec_never_copies_total_capital_to_each_venue_or_implicitly_transfe
     assert "transfer_policy" not in frozen
 
 
+def test_native_venue_balances_supply_capital_without_legacy_global_fields():
+    backtest = _backtest(
+        venues=[
+            {"name": "CFFEX", "starting_balances": ["600000.25 CNY"]},
+            {"name": "SHFE", "starting_balances": ["399999.75 CNY"]},
+        ],
+        routes=[{"strategy_id": "strategy:a", "venue_ids": ["CFFEX", "SHFE"]}],
+    )
+    settings = _settings()
+    del settings["initial_capital_major"], settings["base_currency"]
+    contract = _compile(settings, backtest)
+    assert not contract["blockers"]
+    assert contract["settings"]["initial_capital_major"] == "1000000.00"
+    assert contract["settings"]["base_currency"] == "CNY"
+    for row in contract["settings"]["venues"]:
+        assert row["base_currency"] == "CNY"
+
+    backtest["venues"][1]["starting_balances"] = ["399999.75 USD"]
+    with pytest.raises(UnsupportedVenuePlan, match="must use the RunSpec base_currency"):
+        freeze_native_venues(backtest, settings)
+
+
 def test_venue_plan_rejects_balance_mismatch_and_unconfigured_routes():
     backtest = _backtest(venues=[{
         "name": "CFFEX", "starting_balance": "900000", "currency": "CNY",
@@ -321,15 +541,229 @@ def test_run_spec_projection_does_not_guess_auto_source_or_auto_frequency():
     assert any(item["path"] == "data_source" for item in contract["blockers"])
 
 
-def test_run_spec_projection_reports_legacy_fee_slippage_and_matching_gaps():
+def test_run_spec_maps_legacy_bar_volume_and_reports_fee_slippage_gaps():
     contract = _compile(_settings(
         fee_mode="auto", slippage_mode="fixed_bps", slippage_bps=5,
         matching_model="bar_volume_limited",
     ))
     paths = {item["path"] for item in contract["blockers"]}
-    assert {
-        "venues.native_config.fee_model", "slippage_mode", "matching_model/liquidity_mode",
-    } <= paths
+    assert {"venues.native_config.fee_model", "slippage_mode"} <= paths
+    assert "matching_model/liquidity_mode" not in paths
+    assert contract["settings"]["venues"][0]["native_config"]["liquidity_consumption"] is True
+    capacity_field = next(
+        item for item in contract["fields"]
+        if item["path"] == "matching_model/liquidity_mode"
+    )
+    assert capacity_field["status"] == "mapped"
+
+
+def test_native_venue_capacity_requires_no_saved_global_options():
+    backtest = _backtest()
+    backtest["venues"][0]["native_config"] = {
+        "liquidity_consumption": True, "fee_model": {"type": "zero"},
+    }
+    settings = _settings()
+    del settings["matching_model"], settings["liquidity_mode"]
+
+    contract = _compile(settings, backtest)
+
+    assert contract["blockers"] == []
+    assert contract["settings"]["venues"][0]["native_config"]["liquidity_consumption"] is True
+    assert "matching_model/liquidity_mode" not in {item["path"] for item in contract["fields"]}
+
+
+def test_legacy_bar_volume_limited_compiles_to_native_consumption():
+    contract = _compile(_settings(matching_model="bar_volume_limited"))
+    plan = compile_frozen_execution_plan(
+        contract["settings"], feed_kind="bar",
+        adapter_capabilities=frozenset({
+            "native_bar_open_market_orders", "native_bar_volume_consumption",
+        }),
+    )
+    assert plan.capacity.kind == "bar_volume"
+
+
+def test_legacy_volume_participation_maps_to_every_native_venue():
+    settings = _settings(liquidity_mode="volume_participation", participation_rate=0.25)
+    backtest = _backtest(
+        venues=[
+            {"name": "CFFEX", "account_type": "MARGIN", "oms_type": "NETTING",
+             "starting_balance": "600000", "currency": "CNY"},
+            {"name": "SHFE", "account_type": "MARGIN", "oms_type": "NETTING",
+             "starting_balance": "400000", "currency": "CNY"},
+        ],
+        routes=[{"strategy_id": "strategy:a", "venue_ids": ["CFFEX", "SHFE"]}],
+    )
+
+    contract = _compile(settings, backtest)
+    assert contract["blockers"] == []
+    venues = contract["settings"]["venues"]
+    assert [
+        (venue["native_config"]["fill_model"]["type"],
+         venue["native_config"]["fill_model"]["participation_rate"])
+        for venue in venues
+    ] == [("volume_participation", 0.25), ("volume_participation", 0.25)]
+    statuses = {item["path"]: item["status"] for item in contract["fields"]}
+    assert statuses["matching_model/liquidity_mode"] == "mapped"
+    assert statuses["participation_rate"] == "mapped"
+
+    plan = compile_frozen_execution_plan(
+        contract["settings"], feed_kind="bar",
+        adapter_capabilities=frozenset({"native_bar_open_market_orders"}),
+    )
+    assert plan.capacity.kind == "volume_participation"
+    assert {item["capacity_kind"] for item in plan.venue_capacity} == {"volume_participation"}
+
+
+@pytest.mark.parametrize("conflict", [
+    {"matching_model": "bar_volume_limited"},
+    {"nt_capacity_policy": "bar_volume"},
+])
+def test_legacy_volume_participation_conflicts_remain_blocked(conflict):
+    contract = _compile(_settings(
+        liquidity_mode="volume_participation", participation_rate=0.25, **conflict,
+    ))
+    assert any(
+        item["path"] == "matching_model/liquidity_mode"
+        for item in contract["blockers"]
+    )
+
+
+@pytest.mark.parametrize("rate", [0, 1.1, True, "invalid"])
+def test_invalid_legacy_volume_participation_rate_blocks_freezing(rate):
+    contract = _compile(_settings(
+        liquidity_mode="volume_participation", participation_rate=rate,
+    ))
+    assert any(
+        item["path"] == "matching_model/liquidity_mode"
+        for item in contract["blockers"]
+    )
+
+
+@pytest.mark.parametrize("model", ["default", "best_price"])
+def test_legacy_volume_participation_does_not_override_explicit_fill_model(model):
+    backtest = _backtest(venues=[{
+        "name": "CFFEX", "account_type": "MARGIN", "oms_type": "NETTING",
+        "starting_balance": "1000000", "currency": "CNY",
+        "native_config": {"fill_model": {"type": model}},
+    }])
+    contract = _compile(
+        _settings(liquidity_mode="volume_participation", participation_rate=0.25),
+        backtest,
+    )
+    assert any(
+        item["path"] == "matching_model/liquidity_mode"
+        for item in contract["blockers"]
+    )
+    assert contract["settings"]["venues"][0]["native_config"]["fill_model"]["type"] == model
+
+
+def test_legacy_bar_volume_does_not_override_explicit_venue_choice():
+    backtest = _backtest()
+    backtest["venues"][0]["native_config"] = {"liquidity_consumption": False}
+
+    contract = _compile(_settings(matching_model="bar_volume_limited"), backtest)
+
+    assert contract["settings"]["venues"][0]["native_config"]["liquidity_consumption"] is False
+    assert any(
+        item["path"] == "matching_model/liquidity_mode"
+        for item in contract["blockers"]
+    )
+
+
+@pytest.mark.parametrize("value", ["exchange_base", "openctp_broker"])
+def test_run_spec_rejects_retired_counterparty_profile_presets(value):
+    status, note = _authoring_setting_disposition("counterparty_profile", value, {})
+
+    assert status == "unsupported"
+    assert "已退役" in note
+    assert "Venue 配置" in note
+
+
+@pytest.mark.parametrize("value", [
+    "rebalance_to_target", "buy_and_hold",
+    "incremental_buy_and_hold_fixed_leverage",
+])
+def test_run_spec_does_not_accept_group_position_policy_as_global(value):
+    status, note = _authoring_setting_disposition("position_policy", value, {})
+    if value == "rebalance_to_target":
+        assert status == "not_applicable"
+        assert "strategy binding" in note
+    else:
+        assert status == "unsupported"
+
+
+@pytest.mark.parametrize("value", [
+    "equal_notional", "inverse_volatility", "equal_margin", "factor_sizing",
+])
+def test_run_spec_does_not_accept_group_allocation_policy_as_global(value):
+    status, _ = _authoring_setting_disposition("allocation_policy", value, {})
+    assert status == ("not_applicable" if value == "equal_notional" else "unsupported")
+
+
+@pytest.mark.parametrize("value", ["on_factor_signal", "membership_change"])
+def test_run_spec_does_not_accept_group_rebalance_trigger_as_global(value):
+    status, _ = _authoring_setting_disposition("rebalance_trigger", value, {})
+    assert status == ("not_applicable" if value == "on_factor_signal" else "unsupported")
+
+
+def test_run_spec_does_not_map_unimplemented_group_policy_values():
+    assert _authoring_setting_disposition(
+        "position_policy", "unknown", {},
+    )[0] == "unsupported"
+    assert _authoring_setting_disposition(
+        "rebalance_trigger", "scheduled", {},
+    )[0] == "unsupported"
+    assert _authoring_setting_disposition(
+        "rebalance_trigger", "membership_change", {"allocation_policy": "inverse_volatility"},
+    )[0] == "unsupported"
+
+
+def test_run_spec_rejects_unrepresentable_group_screen_bounds():
+    assert _authoring_setting_disposition(
+        "screen_lower", 10**400, {},
+    )[0] == "unsupported"
+
+
+def test_run_spec_maps_group_allocation_parameters_and_factor_roles():
+    assert _authoring_setting_disposition("sizing_transform", "proportional", {})[0] == "not_applicable"
+    assert _authoring_setting_disposition("sizing_transform", "inverse", {})[0] == "unsupported"
+    assert _authoring_setting_disposition("volatility_lookback", 20, {})[0] == "not_applicable"
+    assert _authoring_setting_disposition("volatility_lookback", 21, {})[0] == "unsupported"
+    assert _authoring_setting_disposition("volatility_lookback", 2.5, {})[0] == "unsupported"
+    assert _authoring_setting_disposition("split_count", 2.5, {})[0] == "unsupported"
+    assert _authoring_setting_disposition(
+        "group_index", 1.5, {"split_count": 2},
+    )[0] == "unsupported"
+    assert _authoring_setting_disposition("volatility_warmup", "equal_notional", {})[0] == "not_applicable"
+    assert _authoring_setting_disposition("volatility_warmup", "error", {})[0] == "unsupported"
+    assert _authoring_setting_disposition(
+        "factor_role_bindings", {"signal": "a", "ranking": "b", "sizing": "c"}, {},
+    )[0] == "unsupported"
+    assert _authoring_setting_disposition(
+        "factor_role_bindings", {"signal": "a", "entry": "b"}, {},
+    )[0] == "unsupported"
+
+
+@pytest.mark.parametrize(("key", "value", "expected"), [
+    ("split_count", 5, "not_applicable"),
+    ("split_count", 4, "unsupported"),
+    ("screen_rule", "disabled", "not_applicable"),
+    ("screen_rule", "gte", "unsupported"),
+    ("threshold_mode", "absolute", "not_applicable"),
+    ("threshold_mode", "cross_section_quantile", "unsupported"),
+    ("entry_threshold", 1, "not_applicable"),
+    ("entry_threshold", 1.25, "unsupported"),
+    ("quantity_rounding_policy", "floor_to_lot", "not_applicable"),
+    ("quantity_rounding_policy", "nearest_lot", "unsupported"),
+])
+def test_strategy_parameters_are_owned_by_template_bindings_not_top_level_runspec(
+    key, value, expected,
+):
+    status, note = _authoring_setting_disposition(key, value, {})
+
+    assert status == expected
+    assert "strategy binding" in note
 
 
 def test_run_spec_blocks_unreviewed_authoring_fields():

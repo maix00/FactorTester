@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import orjson
@@ -20,11 +21,17 @@ def _bounded_summary(data: dict[str, Any], *, max_bytes: int = 512 * 1024) -> di
         "summary_truncated": True,
         "full_result_bytes": len(raw),
     }
+    market_digest = data.get("market_inputs_sha256")
+    if isinstance(market_digest, str) and re.fullmatch(r"[0-9a-f]{64}", market_digest):
+        summary["market_inputs_sha256"] = market_digest
     groups = data.get("groups")
     group_reserve = min(128 * 1024, max_bytes // 2) if isinstance(groups, list) else 0
     non_group_limit = max_bytes - group_reserve
     for key, value in data.items():
-        if key in {"success", "groups", "equity_curve", "curves", "details", "engine_result"}:
+        if key in {
+            "success", "groups", "equity_curve", "curves", "details", "engine_result",
+            "market_inputs_sha256",
+        }:
             continue
         candidate = {**summary, key: value}
         if len(_json_bytes(candidate)) <= non_group_limit:
@@ -284,7 +291,10 @@ def persisted_result_summary(
         # downstream report builders know which fields were intentionally
         # omitted by the RunSpec.
         projected["ic_metric_selection"] = data["ic_metric_selection"]
-    for key in ("rolling_ic_schema", "rolling_window_specs", "rolling_stability_semantics"):
+    for key in (
+        "rolling_ic_schema", "rolling_window_specs", "rolling_stability_semantics",
+        "continuous_adjustment_input_hashes",
+    ):
         if key in data:
             projected[key] = data[key]
     factors = data.get("factors")

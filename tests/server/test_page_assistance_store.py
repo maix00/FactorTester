@@ -237,6 +237,16 @@ def test_wait_timeout_keeps_application_queued_for_page_reconnect() -> None:
         },
     )
     assert acknowledged["draft_id"] == "draft-1"
+    # The successful response may be lost; only the same issued owner scope may retry.
+    retry = {"sequence": queued["sequence"], "success": True, "revision": 2}
+    assert store.acknowledge("owner", "profile", retry) == acknowledged
+    assert store.applications("owner", "profile", "tab", 0) == []
+    with pytest.raises(ValueError, match="result conflict"):
+        store.acknowledge("owner", "profile", {**retry, "revision": 3})
+    with pytest.raises(ValueError, match="unknown assistance application"):
+        store.acknowledge("another-owner", "profile", retry)
+    with pytest.raises(ValueError, match="unknown assistance application"):
+        store.acknowledge("owner", "another-profile", retry)
 
 
 def test_structured_document_rejects_stale_revision() -> None:

@@ -4,8 +4,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import tools.factors.expr.rolling_mad as rolling_mad_module
-from tools.factors.expr.rolling_mad import rolling_mad_batch
+from tests.factors.alpha_rolling import batch_metric
+
+def rolling_mad_batch(frame, window, *, min_periods):
+    return batch_metric(frame, window, "rolling_mad", min_periods=min_periods, propagate_nan=False)
 
 
 def _pandas_reference(
@@ -56,7 +58,7 @@ def test_batch_rolling_mad_preserves_index_and_column_order() -> None:
     assert actual.columns.equals(frame.columns)
 
 
-def test_batch_rolling_mad_keeps_results_across_memory_chunks(monkeypatch) -> None:
+def test_rust_rolling_mad_preserves_wide_panel_values() -> None:
     rng = np.random.default_rng(423)
     values = rng.normal(size=(41, 7))
     values[::5, 2] = np.nan
@@ -64,7 +66,6 @@ def test_batch_rolling_mad_keeps_results_across_memory_chunks(monkeypatch) -> No
     window = 7
     min_periods = 3
     expected = _pandas_reference(frame, window, min_periods)
-    monkeypatch.setattr(rolling_mad_module, "_MAX_TEMPORARY_BYTES", 1024)
 
     actual = rolling_mad_batch(frame, window, min_periods=min_periods)
 

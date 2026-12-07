@@ -57,20 +57,9 @@ class JobsClientMixin(ClientMixinBase):
             self.session.post(f"/api/jobs/{job_id}/cancel", {})
         )
 
-    def retry_job(
-        self,
-        job_id: str,
-        *,
-        performance_profile: dict[str, Any] | None = None,
-        margin_execution_profile: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        payload = {}
-        if performance_profile is not None:
-            payload["performance_profile"] = dict(performance_profile)
-        if margin_execution_profile is not None:
-            payload["margin_execution_profile"] = dict(margin_execution_profile)
+    def retry_job(self, job_id: str) -> dict[str, Any]:
         return self._expect_success(
-            self.session.post(f"/api/jobs/{job_id}/retry", payload)
+            self.session.post(f"/api/jobs/{job_id}/retry", {})
         )
 
     def approve_job(self, job_id: str) -> dict[str, Any]:
@@ -86,19 +75,11 @@ class JobsClientMixin(ClientMixinBase):
     def unpin_job(self) -> dict[str, Any]:
         return self._expect_success(self.session.delete("/api/jobs/pin"))
 
-    def continue_job(
-        self,
-        job_id: str,
-        *,
-        action: str = "continue",
-        until: str = "",
+    def query_job_artifact(
+        self, job_id: str, name: str, query: dict[str, Any],
     ) -> dict[str, Any]:
-        payload = {"action": action}
-        if until:
-            payload["until"] = until
-        return self._expect_success(
-            self.session.post(f"/api/jobs/{job_id}/continue", payload)
-        )
+        path = f"/api/jobs/{quote(job_id, safe='')}/artifacts/{quote(name, safe='')}/query"
+        return self._expect_success(self.session.post(path, query))
 
     def job_artifact(
         self,

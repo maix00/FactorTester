@@ -130,7 +130,6 @@ def _publish_native_selection(config: ClientConfig) -> str:
     effective = load_config().base_url
     if previous and previous != effective:
         state = load_state()
-        state.reset()
         state.workspace_id = ""
         state.configuration_revision = 0
         save_state(state)

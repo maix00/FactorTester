@@ -3,12 +3,12 @@ import numpy as np
 import pandas as pd
 
 from tools.data.types import DataColumn, DataFreq
-from tools.factors.expr import EvaluateContext
-from tools.factors.expr.leaf import ColumnRef
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.refs import ColumnRef
 
 def test_day_window_uses_complete_trading_days_with_variable_bar_counts():
     from types import SimpleNamespace
-    from tools.factors.expr.timeline import PanelTimeline
+    from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
 
     class Product:
         MIN1 = SimpleNamespace(day_periods=2)

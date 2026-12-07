@@ -12,7 +12,6 @@ def _spec(*, analysis: str, session: str, fee_mode: str) -> dict:
         "configuration_revision": 4,
         "analyses": [analysis],
         "retention_mode": "summary",
-        "step_mode": False,
         "configuration": {
             "shared": {},
             "analyses": {

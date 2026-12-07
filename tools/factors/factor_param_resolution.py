@@ -35,11 +35,11 @@ def coerce_factor_param_expr(value: Any) -> Any:
     are resolved through the active adapter at runtime.  Existing FactorExpr
     semantics, including SignalAlign, are preserved for nested factors.
     """
-    from tools.data.types import DataColumn
-    from tools.factors.FactorExpr import (
+    from alpha.factor import FactorExpr
+    from tools.data.types import normalize_data_column
+    from tools.factors.adapters.alpha.refs import (
         ColumnRef,
         ConstExpr,
-        FactorExpr,
         ParamRef,
     )
     from tools.parameters.DataColumnParam import DataColumnParam
@@ -48,7 +48,7 @@ def coerce_factor_param_expr(value: Any) -> Any:
         return None
     if isinstance(value, (str, dict)):
         try:
-            return ColumnRef(DataColumn(value))
+            return ColumnRef(normalize_data_column(value))
         except Exception:
             return value
     if isinstance(value, DataColumnParam):
@@ -62,7 +62,7 @@ def coerce_factor_param_expr(value: Any) -> Any:
         return value
 
     try:
-        return ColumnRef(DataColumn(value))
+        return ColumnRef(normalize_data_column(value))
     except Exception:
         return ConstExpr(value)
 

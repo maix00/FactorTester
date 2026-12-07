@@ -18,8 +18,8 @@ import sys
 
 import numpy as np
 from alpha.factor import ColumnRef, ConstExpr, SignalAlign, WhereOp, to_plan_spec
-from server.services.nautilus_bridge.backtest_runner import _load_input, ReplayInput
-from tests.server.test_nautilus_bridge_backtest_runner import _real_catalog
+from server.services.nautilus_bridge.replay.catalog_replay import _load_input, ReplayInput
+from tests.nautilus_catalog_fixture import stage_real_contract_catalog
 
 
 def expected_rows(bars):
@@ -61,7 +61,7 @@ def main():
         folder = args.output_dir/code
         folder.mkdir()
         item = (ReplayInput(Path(reused[code]["catalog_path"]),f"CFFEX|F|{code}|{month}")
-                if reused else _real_catalog(folder,code=code,month=month,count=args.bars))
+                if reused else stage_real_contract_catalog(folder,code=code,month=month,count=args.bars))
         _, catalog, receipt, _ = _load_input(item)
         bars = catalog.query_bars(identifiers=[receipt["bar_type"]])
         if len(bars) != args.bars:

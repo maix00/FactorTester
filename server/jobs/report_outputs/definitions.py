@@ -3,269 +3,44 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, Literal
 
-from .backtest_tables import BACKTEST_TABLE_DEFINITIONS, BACKTEST_TABLE_DESCRIPTIONS
+from tools.analytics.factor_analysis.ic_result_projection import ic_result_projection_contracts
 
-OUTPUT_DEFINITIONS: dict[str, dict[str, Any]] = {
-    "factor_series": {
-        # The rendered series is a real report figure: list it as a rendition so
-        # the job's special section can mount it (a JSON-only output left the
-        # auto-mounted section with nothing to show).
-        "label": "因子序列", "formats": ["svg", "json"],
-        "presentation": "chart", "viewer": "factor_series",
-        "artifacts": [
-            "factor_series_data", "factor_series_receipt",
-            "factor_series_overview_full", "factor_series_overview_intraday",
-            "factor_series_overview_hourly", "factor_series_summary_csv",
-            "factor_series_summary_data",
-        ],
-        "canonical_artifact": "factor_series_data",
-        "rendition_artifacts": [
-            "factor_series_overview_full", "factor_series_overview_intraday",
-            "factor_series_overview_hourly",
-        ],
-        "receipt_artifact": "factor_series_receipt",
-        # IC/backtest only retain these values when the primary run requests
-        # them; the report supplemental builder cannot recreate tester state.
-        "before_run": True, "after_run": False, "requires": [],
-        "analyses": ["factor_evaluation", "ic", "backtest"],
-        "result_surface": "factor_series", "result_view": "factor_series",
-        "result_order": 5,
-    },
-    "equity_curve": {
-        "label": "净值曲线与回撤", "formats": ["svg", "json"],
-        "presentation": "chart", "viewer": "equity_curve",
-        "artifacts": ["equity_curve_report", "equity_curve_data", "equity_curve_receipt"],
-        "canonical_artifact": "equity_curve_data",
-        "rendition_artifacts": ["equity_curve_report"],
-        "receipt_artifact": "equity_curve_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["backtest"],
-        "result_surface": "time_series", "result_view": "equity",
-        "supplemental_bundle": "time_series", "result_order": 10,
-    },
-    "returns_over_time": {
-        "label": "收益率随时间变化", "formats": ["svg", "json"],
-        "presentation": "chart", "viewer": "line_chart",
-        "artifacts": ["returns_over_time_report", "returns_over_time_data", "returns_over_time_receipt"],
-        "canonical_artifact": "returns_over_time_data",
-        "rendition_artifacts": ["returns_over_time_report"],
-        "receipt_artifact": "returns_over_time_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["backtest"],
-        "result_surface": "time_series", "result_view": "returns",
-        "supplemental_bundle": "time_series", "result_order": 20,
-    },
-    "metrics_over_time": {
-        "label": "指标随时间变化", "formats": ["svg", "json"],
-        "presentation": "chart", "viewer": "metrics_chart",
-        "artifacts": ["metrics_over_time_report", "metrics_over_time_data", "metrics_over_time_receipt"],
-        "canonical_artifact": "metrics_over_time_data",
-        "rendition_artifacts": ["metrics_over_time_report"],
-        "receipt_artifact": "metrics_over_time_receipt",
-        "before_run": True, "after_run": True,
-        "requires": ["result", "group_execution"], "analyses": ["backtest"],
-        "result_retention_mode": "full",
-        "result_surface": "time_series", "result_view": "metrics",
-        "supplemental_bundle": "time_series", "result_order": 30,
-    },
-    "fee_detail": {
-        "label": "手续费明细", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": ["fee_detail_csv", "fee_detail_data", "fee_detail_receipt"],
-        "canonical_artifact": "fee_detail_data",
-        "rendition_artifacts": ["fee_detail_csv"],
-        "receipt_artifact": "fee_detail_receipt",
-        "before_run": True, "after_run": True, "requires": ["order_audit"],
-        "analyses": ["backtest"],
-        "result_surface": "execution_account", "result_view": "fees",
-        "supplemental_bundle": "execution_account", "result_order": 60,
-    },
-    "margin_detail": {
-        "label": "保证金明细", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": ["margin_detail_csv", "margin_detail_data", "margin_detail_receipt"],
-        "canonical_artifact": "margin_detail_data",
-        "rendition_artifacts": ["margin_detail_csv"],
-        "receipt_artifact": "margin_detail_receipt",
-        "before_run": True, "after_run": True,
-        "requires": ["result", "group_execution"], "analyses": ["backtest"],
-        "result_retention_mode": "full",
-        "result_surface": "execution_account", "result_view": "margin",
-        "supplemental_bundle": "execution_account", "result_order": 50,
-    },
-    "ratio_detail": {
-        "label": "收益、手续费、保证金占比", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": ["ratio_detail_csv", "ratio_detail_data", "ratio_detail_receipt"],
-        "canonical_artifact": "ratio_detail_data",
-        "rendition_artifacts": ["ratio_detail_csv"],
-        "receipt_artifact": "ratio_detail_receipt",
-        "before_run": True, "after_run": True,
-        "requires": ["result", "group_execution", "order_audit"],
-        "analyses": ["backtest"],
-        "result_retention_mode": "full",
-        "result_surface": "return_analysis", "result_view": "cost_ratios",
-        "supplemental_bundle": "return_risk", "result_order": 10,
-    },
-    "group_research_detail": {
-        "label": "分组研究详情", "formats": ["json"],
-        "presentation": "detail", "viewer": "group_research_detail",
-        # The standard result UI reads a compact core artifact produced once
-        # during post_replay.  It never requires the full execution trace.
-        "artifacts": [],
-        "before_run": True, "after_run": False,
-        "requires": ["strategy_analysis_source"],
-        "analyses": ["backtest"],
-    },
-    "ic_series": {
-        "label": "IC 序列", "formats": ["svg", "json"],
-        "presentation": "chart", "viewer": "line_chart",
-        "artifacts": [
-            "ic_series_report", "ic_series_data",
-            "ic_series_receipt",
-        ],
-        "canonical_artifact": "ic_series_data",
-        "rendition_artifacts": ["ic_series_report"],
-        "receipt_artifact": "ic_series_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-        "default": True,
-    },
-    "ic_statistics": {
-        "label": "IC 统计表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_statistics_csv", "ic_statistics_data",
-            "ic_statistics_receipt",
-            "ic_statistics_summary_csv", "ic_statistics_summary_data",
-            "ic_statistics_summary_receipt",
-            "ic_rolling_stability_csv", "ic_rolling_stability_data",
-            "ic_rolling_stability_receipt",
-            "ic_period_diagnostics_csv", "ic_period_diagnostics_data",
-            "ic_period_diagnostics_receipt",
-            "ic_quantile_portfolio_statistics_csv", "ic_quantile_portfolio_statistics_data",
-            "ic_quantile_portfolio_statistics_receipt",
-            "ic_resample_stability_csv", "ic_resample_stability_data",
-            "ic_resample_stability_receipt",
-            "ic_autocorrelation_csv", "ic_autocorrelation_data",
-            "ic_autocorrelation_receipt",
-        ],
-        "canonical_artifact": "ic_statistics_data",
-        "rendition_artifacts": ["ic_statistics_csv"],
-        "receipt_artifact": "ic_statistics_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-        "default": True,
-    },
-    "ic_statistics_summary": {
-        "label": "IC 统计摘要表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_statistics_summary_csv", "ic_statistics_summary_data",
-            "ic_statistics_summary_receipt",
-        ],
-        "canonical_artifact": "ic_statistics_summary_data",
-        "rendition_artifacts": ["ic_statistics_summary_csv"],
-        "receipt_artifact": "ic_statistics_summary_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"], "auto_when": "ic_statistics",
-        # This category is emitted by the aggregate IC statistics builder;
-        # artifact recovery should retain the historical aggregate owner.
-        "artifact_owner": "ic_statistics",
-    },
-    "ic_rolling_stability": {
-        "label": "滚动 IC 稳定性表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_rolling_stability_csv", "ic_rolling_stability_data",
-            "ic_rolling_stability_receipt",
-        ],
-        "canonical_artifact": "ic_rolling_stability_data",
-        "rendition_artifacts": ["ic_rolling_stability_csv"],
-        "receipt_artifact": "ic_rolling_stability_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-        # IC statistics auto-emits this artifact when rolling summaries exist;
-        # keep the standalone request opt-in so legacy default declarations
-        # remain stable and empty tables are never created.
-        "auto_when": "ic_statistics",
-    },
-    "ic_period_diagnostics": {
-        "label": "IC 周期诊断表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_period_diagnostics_csv", "ic_period_diagnostics_data",
-            "ic_period_diagnostics_receipt",
-        ],
-        "canonical_artifact": "ic_period_diagnostics_data",
-        "rendition_artifacts": ["ic_period_diagnostics_csv"],
-        "receipt_artifact": "ic_period_diagnostics_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-        "auto_when": "ic_statistics",
-    },
-    "ic_quantile_portfolio_statistics": {
-        "label": "IC 分组组合统计表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_quantile_portfolio_statistics_csv", "ic_quantile_portfolio_statistics_data",
-            "ic_quantile_portfolio_statistics_receipt",
-        ],
-        "canonical_artifact": "ic_quantile_portfolio_statistics_data",
-        "rendition_artifacts": ["ic_quantile_portfolio_statistics_csv"],
-        "receipt_artifact": "ic_quantile_portfolio_statistics_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-        "auto_when": "ic_statistics",
-    },
-    "ic_holding_half_life": {
-        "label": "真实持有期 IC 半衰期图", "formats": ["svg", "json"],
-        "presentation": "chart", "viewer": "line_chart",
-        "artifacts": [
-            "ic_holding_half_life_report", "ic_holding_half_life_data",
-            "ic_holding_half_life_receipt",
-        ],
-        "canonical_artifact": "ic_holding_half_life_data",
-        "rendition_artifacts": ["ic_holding_half_life_report"],
-        "receipt_artifact": "ic_holding_half_life_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-        # The IC result already contains the horizon-level means needed for
-        # this O(H) diagnostic.  Keep it in the default IC report whitelist;
-        # callers can still omit it by explicitly supplying output_requests.
-        "default": True,
-    },
-    "ic_resample_stability": {
-        "label": "IC 重采样稳定性表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_resample_stability_csv", "ic_resample_stability_data",
-            "ic_resample_stability_receipt",
-        ],
-        "canonical_artifact": "ic_resample_stability_data",
-        "rendition_artifacts": ["ic_resample_stability_csv"],
-        "receipt_artifact": "ic_resample_stability_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-    },
-    "ic_autocorrelation": {
-        "label": "IC 自相关表", "formats": ["csv", "json"],
-        "presentation": "table", "viewer": "data_table",
-        "artifacts": [
-            "ic_autocorrelation_csv", "ic_autocorrelation_data",
-            "ic_autocorrelation_receipt",
-        ],
-        "canonical_artifact": "ic_autocorrelation_data",
-        "rendition_artifacts": ["ic_autocorrelation_csv"],
-        "receipt_artifact": "ic_autocorrelation_receipt",
-        "before_run": True, "after_run": True, "requires": ["result"],
-        "analyses": ["ic"],
-    },
+from .factor_evaluation_definitions import FACTOR_EVALUATION_OUTPUT_DEFINITIONS
+from .historical_backtest.declarations import (
+    BACKTEST_TABLE_DEFINITIONS,
+    BACKTEST_TABLE_DESCRIPTIONS,
+    HISTORICAL_BACKTEST_OUTPUTS,
+)
+from .historical_factor_series import HISTORICAL_FACTOR_OUTPUTS
+from .ic_definitions import IC_FULL_RESULT, IC_OUTPUT_DEFINITIONS
+from .native_backtest import native_backtest_definitions
+
+# Each analysis opts in to its own output choices. Historical declarations
+# remain available to interpret and render previously frozen Job outputs.
+_TEST_OUTPUTS = {
+    "factor_evaluation": FACTOR_EVALUATION_OUTPUT_DEFINITIONS,
+    "ic": {**FACTOR_EVALUATION_OUTPUT_DEFINITIONS, **IC_OUTPUT_DEFINITIONS},
+    "backtest": native_backtest_definitions(),
 }
+_REGISTERED_OUTPUTS: dict[str, dict[str, Any]] = {}
+for _analysis, _analysis_outputs in _TEST_OUTPUTS.items():
+    for _name, _definition in _analysis_outputs.items():
+        _previous = _REGISTERED_OUTPUTS.get(_name)
+        _owners = _previous["analyses"] if _previous else []
+        _REGISTERED_OUTPUTS[_name] = {
+            **_definition,
+            "analyses": [*_owners, _analysis],
+        }
 
-OUTPUT_DEFINITIONS.update(BACKTEST_TABLE_DEFINITIONS)
+# Read-only catalog for saved Job declarations, artifact discovery and labels.
+OUTPUT_DEFINITIONS = {
+    **HISTORICAL_BACKTEST_OUTPUTS,
+    **BACKTEST_TABLE_DEFINITIONS,
+    **HISTORICAL_FACTOR_OUTPUTS,
+    **_REGISTERED_OUTPUTS,
+}
 
 _ALIASES = {
     "equity": "equity_curve", "equity_curve_report": "equity_curve",
@@ -331,48 +106,25 @@ _ARTIFACT_DESCRIPTIONS.update(BACKTEST_TABLE_DESCRIPTIONS)
 
 
 def output_capabilities() -> list[dict[str, Any]]:
-    capabilities: list[dict[str, Any]] = []
-    for name, value in OUTPUT_DEFINITIONS.items():
-        definition = {"name": name, **dict(value)}
-        definition["required_sources"] = [
-            {
-                "name": source,
-                "label": _ARTIFACT_DESCRIPTIONS.get(source, source),
+    capabilities: dict[str, dict[str, Any]] = {}
+    for analysis, outputs in _TEST_OUTPUTS.items():
+        for name, value in outputs.items():
+            if name in capabilities:
+                capabilities[name]["analyses"].append(analysis)
+                continue
+            capabilities[name] = {
+                "name": name,
+                **value,
+                "analyses": [analysis],
+                "required_sources": [
+                    {"name": source, "label": _ARTIFACT_DESCRIPTIONS.get(source, source)}
+                    for source in value.get("requires") or ()
+                ],
             }
-            for source in value.get("requires") or ()
-        ]
-        capabilities.append(definition)
-    return capabilities
-
-
-def _expanded_output_names(requests: Iterable[str]) -> list[str]:
-    """Expand aggregate requests using the output definition registry.
-
-    Derived IC tables used to be appended by a second procedural list in
-    ``output_declarations``.  ``auto_when`` keeps the relationship beside the
-    canonical definition so capabilities, declarations, and artifact lookup
-    cannot silently drift apart.
-    """
-
-    normalized = normalize_output_requests(list(requests))
-    expanded: list[str] = []
-    for name in normalized:
-        if name not in expanded:
-            expanded.append(name)
-        for candidate, definition in OUTPUT_DEFINITIONS.items():
-            if definition.get("auto_when") == name and candidate not in expanded:
-                expanded.append(candidate)
-    return expanded
+    return list(capabilities.values())
 
 
 def _ic_result_tabs_for_requests(requests: Iterable[str]) -> list[dict[str, Any]]:
-    # Import lazily: the tester settings package composes its application
-    # registries at import time, so importing its IC registration slice from
-    # this low-level report-definition module would create a cycle.
-    from tools.testers.ic_test.result_projection_contract import (
-        ic_result_projection_contracts,
-    )
-
     requested = set(requests)
     if not requested:
         return []
@@ -390,8 +142,8 @@ def _ic_result_tabs_for_requests(requests: Iterable[str]) -> list[dict[str, Any]
 def output_declarations(requests: Iterable[str]) -> list[dict[str, Any]]:
     """Return the viewer contract stored with a Job detail response."""
     declarations = []
-    expanded_names = _expanded_output_names(requests)
-    for name in expanded_names:
+    requested_names = normalize_output_requests(list(requests))
+    for name in requested_names:
         definition = OUTPUT_DEFINITIONS[name]
         declaration = {
             "name": name,
@@ -413,13 +165,14 @@ def output_declarations(requests: Iterable[str]) -> list[dict[str, Any]]:
                 definition.get("result_retention_mode") or "summary"
             ),
         }
+        if definition.get("receipt_artifact"):
+            declaration["receipt_artifact"] = definition["receipt_artifact"]
         if definition.get("canonical_artifact"):
             declaration.update({
                 "canonical_artifact": definition["canonical_artifact"],
                 "rendition_artifacts": list(
                     definition.get("rendition_artifacts") or ()
                 ),
-                "receipt_artifact": definition["receipt_artifact"],
             })
         for key in (
             "result_surface", "result_view", "supplemental_bundle", "result_order",
@@ -428,7 +181,7 @@ def output_declarations(requests: Iterable[str]) -> list[dict[str, Any]]:
                 declaration[key] = definition[key]
         declarations.append(declaration)
     ic_names = [
-        name for name in expanded_names
+        name for name in requested_names
         if "ic" in (OUTPUT_DEFINITIONS[name].get("analyses") or ())
     ]
     result_tabs = _ic_result_tabs_for_requests(ic_names)
@@ -480,73 +233,83 @@ def validate_output_requests(value: Any, analyses: Iterable[str]) -> list[str]:
     return normalized
 
 
-def default_output_requests(analyses: Iterable[str]) -> list[str]:
-    selected = {str(item).strip() for item in analyses}
-    return [
+def validate_test_output_requests(
+    value: Any,
+    analyses: Iterable[str],
+    *,
+    phase: Literal["before_run", "after_run"] = "before_run",
+) -> list[str]:
+    """Validate explicit selections against the test registrations for this phase."""
+    selected = set(analyses)
+    requested = normalize_output_requests(value)
+    available = {
         name
-        for name, definition in OUTPUT_DEFINITIONS.items()
-        if definition.get("default")
-        and not selected.isdisjoint(definition.get("analyses") or ())
-    ]
+        for analysis in selected
+        for name, definition in _TEST_OUTPUTS.get(analysis, {}).items()
+        if definition.get(phase)
+    }
+    for name in requested:
+        if name in available:
+            continue
+        # Keep informative type mismatch errors and the historical viewer contract.
+        validate_output_requests([name], selected)
+        context = "a new test" if phase == "before_run" else "post-run generation"
+        raise ValueError(f"output request {name!r} is unavailable for {context}")
+    return requested
+
+
+def selected_outputs_for_run(run_spec: dict[str, Any], analysis: str) -> list[str]:
+    """Validate the complete selection, then project only this Job's outputs."""
+    analyses = run_spec.get("analyses") or [analysis]
+    if not isinstance(analyses, list) or analysis not in analyses:
+        raise ValueError(f"RunSpec does not declare analysis {analysis!r}")
+    requested = validate_test_output_requests(run_spec.get("output_requests"), analyses)
+    return [name for name in requested if name in _TEST_OUTPUTS[analysis]]
 
 
 def output_requests_for_analysis(
-    requests: Iterable[str], analysis: str,
+    requests: Iterable[str] | None, analysis: str,
 ) -> list[str]:
+    names = requests if requests is None or isinstance(requests, str) else list(requests)
     return [
-        name
-        for name in normalize_output_requests(list(requests))
+        name for name in normalize_output_requests(names)
         if analysis in (OUTPUT_DEFINITIONS[name].get("analyses") or ())
     ]
 
 
+# A generic result or shared receipt does not identify an optional output.
+_OUTPUT_BY_ARTIFACT = {
+    artifact: name
+    for name, definition in OUTPUT_DEFINITIONS.items()
+    if name not in HISTORICAL_FACTOR_OUTPUTS and name != IC_FULL_RESULT
+    for artifact in definition["artifacts"]
+}
+_HISTORICAL_ARTIFACT_EXTENSIONS = frozenset({"csv", "json", "png", "svg"})
+
+
 def output_requests_for_artifacts(artifacts: Iterable[str]) -> list[str]:
-    """Recover viewer declarations for outputs generated after a Job run."""
-    recovered: list[str] = []
+    """Recover viewer declarations from registered artifact names."""
+    recovered: dict[str, None] = {}
     for raw in artifacts:
         artifact = str(raw or "").strip()
-        if not artifact:
-            continue
-        # Prefer the most specific output-name prefix.  This matters for
-        # ic_statistics versus its derived category declarations,
-        # whose derived artifacts are also declared by the aggregate request.
-        prefixed = [
-            name for name in OUTPUT_DEFINITIONS
-            if artifact == name or artifact.startswith(f"{name}_")
-        ]
-        explicit_owner = next(
-            (
-                OUTPUT_DEFINITIONS[name].get("artifact_owner")
-                for name in prefixed
-                if OUTPUT_DEFINITIONS[name].get("artifact_owner")
-            ),
-            "",
-        )
-        owner = explicit_owner or (max(prefixed, key=len) if prefixed else next((
-            name for name, definition in OUTPUT_DEFINITIONS.items()
-            if artifact in (definition.get("artifacts") or ())
-        ), ""))
-        if owner and owner not in recovered:
-            recovered.append(owner)
-    return recovered
-
-
-def source_artifacts_for(requests: Iterable[str]) -> set[str]:
-    return {
-        str(source)
-        for name in requests
-        for source in OUTPUT_DEFINITIONS.get(str(name), {}).get("requires") or ()
-    }
+        owner = _OUTPUT_BY_ARTIFACT.get(artifact)
+        if owner is None:
+            stem, separator, extension = artifact.rpartition(".")
+            if separator and extension in _HISTORICAL_ARTIFACT_EXTENSIONS:
+                owner = _OUTPUT_BY_ARTIFACT.get(stem)
+        if owner is not None:
+            recovered[owner] = None
+    return list(recovered)
 
 
 def result_retention_mode_for(
     requests: Iterable[str], *, requested: str = "summary",
 ) -> str:
-    """Return the minimum engine retention required by declared outputs."""
+    """Return the minimum engine retention required by registered outputs."""
     if str(requested or "summary") == "full":
         return "full"
     normalized = normalize_output_requests(list(requests))
     return "full" if any(
-        OUTPUT_DEFINITIONS[name].get("result_retention_mode") == "full"
+        _REGISTERED_OUTPUTS.get(name, {}).get("result_retention_mode") == "full"
         for name in normalized
     ) else "summary"

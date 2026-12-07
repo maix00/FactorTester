@@ -4,7 +4,7 @@ import pandas as pd
 import sqlite3
 import pytest
 
-from server.modules.shared import price_services
+from server.services import product_catalog
 from sources.LocalCNFutures import FeeData
 from sources.OpenCTP import client as openctp_client
 from sources.OpenCTP import fields as openctp_fields
@@ -91,6 +91,8 @@ def test_product_trading_spec_field_falls_back_to_openctp_contract(monkeypatch):
 
 
 def test_public_fields_fill_missing_local_snapshot_from_product_resolver(monkeypatch):
+    from sources.LocalCNFutures.instrument_fields import instrument_fields
+
     openctp_fields._online_contract_specs.cache_clear()
     openctp_fields._online_product_specs.cache_clear()
     local = pd.DataFrame([{
@@ -102,12 +104,16 @@ def test_public_fields_fill_missing_local_snapshot_from_product_resolver(monkeyp
     monkeypatch.setattr(FeeData, "load_latest", lambda: local)
     monkeypatch.setattr(openctp_fields, "fetch_instruments", lambda **kwargs: [_instrument_row()])
 
-    future = Futures("IF.CFE", _local_only=True)
-    fields = price_services.product_public_fields(future)
+    class LocalFuture(Futures):
+        def get_instrument_fields(self):
+            return instrument_fields(self)
 
-    assert fields["point_value"]["value"] == 300
-    assert fields["min_tick"]["value"] == 0.2
-    assert fields["min_trade_quantity"]["value"] == 1
+    future = LocalFuture("IF.CFE", _local_only=True)
+    fields = product_catalog.product_public_fields(future)
+
+    assert fields["multiplier"]["value"] == "300"
+    assert fields["price_increment"]["value"] == "0.2"
+    assert fields["min_quantity"]["value"] == "1"
     assert fields["trading_spec_source"]["value"] == "current_variety_snapshot+openctp_fallback"
 
 

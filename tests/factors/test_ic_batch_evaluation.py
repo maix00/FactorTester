@@ -6,7 +6,20 @@ import pandas as pd
 import pytest
 
 from tools.data.types import DataFreq
-from server.modules.single_factor_test import ic as ic_module
+from server.jobs.ic_analysis import execution as ic_module
+
+
+@pytest.fixture(autouse=True)
+def _prepared_batch_boundary(monkeypatch):
+    prepared = SimpleNamespace(adjustment_input_receipts=[])
+    monkeypatch.setattr(
+        "tools.factors.adapters.alpha.execution.batch.prepare_evaluation_batch",
+        lambda *_args, **_kwargs: prepared,
+    )
+    monkeypatch.setattr(
+        "tools.factors.adapters.alpha.execution.batch.release_evaluation_batch", lambda _batch: None,
+    )
+    return prepared
 
 
 def test_ic_groups_batch_roots_with_the_same_source_frequency(monkeypatch):
@@ -42,7 +55,7 @@ def test_ic_groups_batch_roots_with_the_same_source_frequency(monkeypatch):
     monkeypatch.setattr(ic_module, "build_ic_factor", build)
     monkeypatch.setattr(ic_module, "collect_ic_result", collect)
     monkeypatch.setattr(ic_module, "discard_ic_factor", lambda _tester, root: discarded.append(root))
-    monkeypatch.setattr("tools.factors.evaluation.evaluate_factors", evaluate)
+    monkeypatch.setattr("tools.factors.adapters.alpha.execution.batch.evaluate_factors", evaluate)
 
     keys = [
         ("A", "MIN1", 0, "OPEN", "MIN1", 0, "rank", "F"),
@@ -108,7 +121,7 @@ def test_ic_factor_warmup_mode_controls_pre_start_data(
         lambda *args, **_kwargs: args[3],
     )
     monkeypatch.setattr(
-        "tools.factors.evaluation.evaluate_factors",
+        "tools.factors.adapters.alpha.execution.batch.evaluate_factors",
         lambda _factors, **kwargs: evaluated.append(kwargs),
     )
 
@@ -171,7 +184,7 @@ def test_ic_progress_counts_the_chunk_dag_union(monkeypatch):
     )
     monkeypatch.setattr(ic_module, "discard_ic_factor", lambda *_args: None)
     monkeypatch.setattr(
-        "tools.factors.evaluation.evaluate_factors",
+        "tools.factors.adapters.alpha.execution.batch.evaluate_factors",
         lambda factors, **_kwargs: evaluated.extend(factors),
     )
 
@@ -247,7 +260,7 @@ def test_ic_cleanup_failure_does_not_mask_run_failure_or_double_discard(monkeypa
     monkeypatch.setattr(ic_module, "build_ic_factor", build)
     monkeypatch.setattr(ic_module, "discard_ic_factor", discard)
     monkeypatch.setattr(
-        "tools.factors.evaluation.evaluate_factors", fail_evaluation,
+        "tools.factors.adapters.alpha.execution.batch.evaluate_factors", fail_evaluation,
     )
 
     keys = [
@@ -298,11 +311,11 @@ def test_ic_late_cleanup_failure_does_not_mask_evaluation_failure(
     )
     monkeypatch.setattr(ic_module, "discard_ic_factor", lambda *_args: None)
     monkeypatch.setattr(
-        "tools.factors.evaluation.prepare_evaluation_batch",
+        "tools.factors.adapters.alpha.execution.batch.prepare_evaluation_batch",
         lambda *_args, **_kwargs: prepared,
     )
     monkeypatch.setattr(
-        "tools.factors.evaluation.evaluate_factors",
+        "tools.factors.adapters.alpha.execution.batch.evaluate_factors",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("evaluation failed")),
     )
 
@@ -317,7 +330,7 @@ def test_ic_late_cleanup_failure_does_not_mask_evaluation_failure(
             raise RuntimeError("teardown failed")
 
     monkeypatch.setattr(
-        "tools.factors.evaluation.release_evaluation_batch", release,
+        "tools.factors.adapters.alpha.execution.batch.release_evaluation_batch", release,
     )
     monkeypatch.setattr(ic_module, "teardown_progress", teardown)
 
@@ -372,11 +385,10 @@ def test_ic_root_build_failure_discards_already_constructed_roots(monkeypatch):
     assert discarded == roots
 
 
-def test_ic_progress_reuses_legacy_root_without_source_frequency(monkeypatch):
+def test_ic_batch_infers_missing_source_frequency(monkeypatch, _prepared_batch_boundary):
     built = []
     evaluated = []
     discarded = []
-
     class _Expr:
         def _structural_key(self):
             return "legacy-root"
@@ -387,15 +399,16 @@ def test_ic_progress_reuses_legacy_root_without_source_frequency(monkeypatch):
     class _Root:
         _expr = _Expr()
 
-        def evaluate(self, products, **kwargs):
-            evaluated.append((self, products, kwargs))
-
     class _Factor:
         _source_freq = None
         _expr = _Expr()
 
+    class _Product:
+        def list_available_freqs(self):
+            return [DataFreq.MIN1]
+
     class _Tester:
-        products = ["P"]
+        products = [_Product()]
         start_dt = None
         end_dt = None
 
@@ -413,6 +426,10 @@ def test_ic_progress_reuses_legacy_root_without_source_frequency(monkeypatch):
 
     monkeypatch.setattr(ic_module, "build_ic_factor", build)
     monkeypatch.setattr(ic_module, "_temporal_support_for_payload", lambda *_args: None)
+    monkeypatch.setattr(
+        "tools.factors.adapters.alpha.execution.batch.evaluate_factors",
+        lambda factors, **kwargs: evaluated.append((list(factors), kwargs)),
+    )
     monkeypatch.setattr(
         ic_module,
         "collect_ic_result",
@@ -434,5 +451,7 @@ def test_ic_progress_reuses_legacy_root_without_source_frequency(monkeypatch):
     )
 
     assert len(built) == 1
-    assert [item[0] for item in evaluated] == built
+    assert evaluated[0][0] == built
+    assert evaluated[0][1]["freq"] == DataFreq.MIN1
+    assert evaluated[0][1]["prepared"] is _prepared_batch_boundary
     assert discarded == built

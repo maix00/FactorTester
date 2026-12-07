@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 import pytest
+from tests.manager_browser_fixture import visitor_policy
 
 from server.manager import app as manager_app
 from server.manager import runtime as manager
@@ -64,7 +65,7 @@ def _running_manager(state):
 
 
 @contextmanager
-def _running_research_data_plane(state):
+def _running_research_data_plane(state, *, authorization=None):
     store = PublicResearchObjectStore(state.public_research)
     runtime = DataPlaneRuntime(
         server_id=state.server_id,
@@ -72,9 +73,9 @@ def _running_research_data_plane(state):
         staging_root=state.transfer_submission_root,
         origin_resolver=ObjectOriginRegistry(
             adapters={
-                "research_asset": PublicResearchOriginAdapter(store),
-                "research_attachment": PublicResearchOriginAdapter(store),
-                "research_local_resource": PublicResearchOriginAdapter(store),
+                "research_asset": PublicResearchOriginAdapter(store, authorization=authorization),
+                "research_attachment": PublicResearchOriginAdapter(store, authorization=authorization),
+                "research_local_resource": PublicResearchOriginAdapter(store, authorization=authorization),
             },
             fallback=lambda _transfer: (_ for _ in ()).throw(
                 FileNotFoundError("research object only")
@@ -283,7 +284,7 @@ def test_configured_docker_gateway_forwards_one_canonical_client_address(
     assert handler._is_https_proxy_request()
     assert handler._device_request_metadata() == {
         "client_type": "swift",
-        "client_name": "FactorTester Swift 1.2",
+        "client_name": "TradeResearch Swift 1.2",
         "enrollment_ip": "2001:b030:8150:ff07::5",
     }
 
@@ -417,87 +418,52 @@ def test_worktree_api_requires_shared_bearer_token(tmp_path, monkeypatch) -> Non
             assert response.status == 200
 
 
-def test_manager_login_issues_ui_session_for_api_access(
-    tmp_path, monkeypatch
-) -> None:
-    state = manager.ManagerState(tmp_path, "python")
-    state.capability_path.write_text("internal-capability", encoding="ascii")
+def test_manager_login_issues_ui_session_for_api_access(tmp_path, monkeypatch):
+    from tests.manager_browser_fixture import manager_identity, sign_in
+    fixture = manager_identity(tmp_path, monkeypatch, username="root@1", admin=True)
+    state = fixture.state
     monkeypatch.setattr(state, "worktrees", lambda: [])
-    monkeypatch.setattr(
-        manager,
-        "_authenticate_user",
-        lambda username, password: (
-            ("root@1", "super_admin")
-            if (username, password) == ("root", "secret")
-            else (_ for _ in ()).throw(PermissionError("invalid"))
-        ),
-    )
-    monkeypatch.setattr(state, "_alias_for_principal", lambda _principal: "MaxJJW")
-
     with _running_manager(state) as base_url:
-        login = Request(
-            f"{base_url}/auth/login",
-            data=json.dumps({
-                "username": "root",
-                "password": "secret",
-            }).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urlopen(login) as response:
-            session = json.loads(response.read())
-            cookie = response.headers["Set-Cookie"]
-        request = Request(
-            f"{base_url}/api/worktrees",
-            headers={"Authorization": f"Bearer {session['token']}"},
-        )
-        with urlopen(request) as response:
+        callback = sign_in(base_url)
+        assert callback.code == 303 and callback.headers["Location"] == "/app"
+        cookies = callback.headers.get_all("Set-Cookie")
+        assert any(f"ft-manager-session={fixture.token}; Max-Age=90;" in value for value in cookies)
+        assert all("HttpOnly" in value and "SameSite=Lax" in value for value in cookies)
+        assert any("tr-oidc-refresh=" in value for value in cookies)
+        with urlopen(Request(base_url+"/api/worktrees", headers={"Authorization":"Bearer "+fixture.token})) as response:
             assert response.status == 200
-            refreshed_cookie = response.headers["Set-Cookie"]
-
-    assert session["username"] == "root@1"
-    assert session["alias"] == "MaxJJW"
-    assert session["role"] == "super_admin"
-    assert session["expires_in"] == manager.MANAGER_SESSION_TTL_SECONDS
-    assert f"Max-Age={30 * 24 * 60 * 60}" in cookie
-    assert f"Max-Age={30 * 24 * 60 * 60}" in refreshed_cookie
+        with urlopen(Request(base_url+"/api/session", headers={"Authorization":"Bearer "+fixture.token})) as response:
+            session = json.loads(response.read())
+    assert session["username"] == "root@1" and session["role"] == "super_admin"
+    assert fixture.exchanges and fixture.exchanges[0][0] == base_url+"/auth/oidc/callback"
 
 
-def test_manager_login_returns_json_when_authentication_crashes(
-    tmp_path, monkeypatch
-) -> None:
-    state = manager.ManagerState(tmp_path, "python")
-    monkeypatch.setattr(
-        manager,
-        "_authenticate_user",
-        lambda _username, _password: (_ for _ in ()).throw(
-            RuntimeError("authentication dependency unavailable")
-        ),
-    )
 
-    with _running_manager(state) as base_url:
-        login = Request(
-            f"{base_url}/auth/login",
-            data=b'{"username":"root","password":"secret"}',
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with pytest.raises(HTTPError) as failed:
-            urlopen(login)
+def test_manager_login_returns_json_when_authentication_crashes(tmp_path, monkeypatch):
+    from server.identity import manager_oidc
+    from tests.manager_browser_fixture import manager_identity
+    fixture = manager_identity(tmp_path, monkeypatch)
+    monkeypatch.setattr(manager_oidc, "oidc_settings", lambda: (_ for _ in ()).throw(ValueError("synthetic configuration unavailable")))
+    with _running_manager(fixture.state) as base_url:
+        with pytest.raises(HTTPError) as unavailable:
+            urlopen(base_url+"/auth/oidc/start")
+        assert unavailable.value.code == 503
+        assert json.loads(unavailable.value.read()) == {"success":False,"error":"Keycloak login is unavailable"}
+        with pytest.raises(HTTPError) as retired:
+            urlopen(Request(base_url+"/auth/login", data=b'{"username":"root","password":"synthetic"}',
+                            headers={"Content-Type":"application/json"}, method="POST"))
+        assert retired.value.code == 410
+        assert json.loads(retired.value.read())["code"] == "keycloak_login_required"
 
-    assert failed.value.code == 500
-    assert json.loads(failed.value.read()) == {
-        "success": False,
-        "error": "manager login failed",
-    }
 
 
 def test_job_detail_uses_worker_but_artifact_metadata_uses_manager_repository(
     tmp_path, monkeypatch
 ) -> None:
     state = manager.ManagerState(tmp_path, "python")
-    state._sessions[state._token_hash("user-token")] = (
-        "user@1", "user", float("inf"),
+    monkeypatch.setattr(
+        state, "session",
+        lambda token: {"username": "user@1", "role": "user"} if token == "user-token" else None,
     )
     monkeypatch.setattr(state, "service_ports", lambda: [8141])
     calls = []
@@ -543,23 +509,17 @@ def test_job_detail_uses_worker_but_artifact_metadata_uses_manager_repository(
     ("group-snapshot", "/get_group_snapshot"),
     ("group-order-flow", "/get_group_order_flow"),
 ])
-def test_job_analysis_routes_use_the_job_origin_and_freeze_job_id(
+def test_retired_group_analysis_routes_do_not_reach_the_job_origin(
     tmp_path, monkeypatch, suffix, service_path,
 ) -> None:
     state = manager.ManagerState(tmp_path, "python")
-    state._sessions[state._token_hash("user-token")] = (
-        "user@1", "user", float("inf"),
+    monkeypatch.setattr(
+        state, "session",
+        lambda token: {"username": "user@1", "role": "user"} if token == "user-token" else None,
     )
     monkeypatch.setattr(state, "service_ports", lambda: [8141, 8180])
-    calls = []
-
-    def request(**values):
-        calls.append(values)
-        return manager.GatewayResponse(
-            status=200,
-            body=b'{"success":true}',
-            content_type="application/json",
-        )
+    def request(**_):
+        pytest.fail("retired group analysis reached the service gateway")
 
     monkeypatch.setattr(state.gateway, "request", request)
     headers = {
@@ -573,18 +533,11 @@ def test_job_analysis_routes_use_the_job_origin_and_freeze_job_id(
             headers=headers,
             method="POST",
         )
-        with urlopen(request_value) as response:
-            payload = json.loads(response.read())
+        with pytest.raises(HTTPError) as failed:
+            urlopen(request_value)
+        assert failed.value.code == 404
 
-    assert payload == {"success": True, "port": 8180}
-    assert len(calls) == 1
-    assert calls[0]["port"] == 8180
-    assert calls[0]["path"] == service_path
-    assert calls[0]["principal"] == "user@1"
-    assert calls[0]["method"] == "POST"
-    assert json.loads(calls[0]["body"]) == {
-        "job_id": "job-1", "group_index": 2,
-    }
+    assert not manager.Handler._federation_path_allowed(service_path)
 
 
 def test_manager_rejects_obsolete_artifact_byte_routes(
@@ -894,39 +847,31 @@ def test_manager_job_scope_proxy_uses_one_preferred_service(
 def test_manager_account_jobs_use_one_shared_service_projection(
     tmp_path, monkeypatch,
 ) -> None:
-    state = manager.ManagerState(tmp_path, "python")
-    state._sessions[state._token_hash("user-token")] = (
-        "user@1", "user", float("inf"),
-    )
+    from tests.manager_browser_fixture import manager_identity
+    fixture = manager_identity(tmp_path,monkeypatch,username="user@1")
+    state = fixture.state
     calls = []
     monkeypatch.setattr(state, "preferred_service_port", lambda: 8141)
     monkeypatch.setattr(state, "service_ports", lambda: [8141, 8176])
-    monkeypatch.setattr(
-        state,
-        "service_json",
-        lambda port, path, principal: (
-            calls.append((port, path, principal))
-            or {
-                "success": True,
-                "scope": "mine",
-                "jobs": [
-                    {"job_id": "job-8141", "port": 8141, "updated_at": "2026-08-06T00:01:00Z"},
-                    {"job_id": "job-8176", "port": 8176, "updated_at": "2026-08-06T00:02:00Z"},
-                ],
-                "page": 1,
-                "page_size": 2,
-                "total": 2,
-                "total_pages": 1,
-                "has_more": False,
-                "next_cursor": None,
-            }
-        ),
-    )
+    def service_json(port,path,principal,*,delegated_user_token):
+        assert delegated_user_token == fixture.token
+        calls.append((port,path,principal))
+        return {'success': True,
+         'scope': 'mine',
+         'jobs': [{'job_id': 'job-8141', 'port': 8141, 'updated_at': '2026-08-06T00:01:00Z'},
+                  {'job_id': 'job-8176', 'port': 8176, 'updated_at': '2026-08-06T00:02:00Z'}],
+         'page': 1,
+         'page_size': 2,
+         'total': 2,
+         'total_pages': 1,
+         'has_more': False,
+         'next_cursor': None}
+    monkeypatch.setattr(state,"service_json",service_json)
 
     with _running_manager(state) as base_url:
         request = Request(
             f"{base_url}/api/jobs?scope=mine&limit=20&page=1",
-            headers={"Authorization": "Bearer user-token"},
+            headers={"Authorization": "Bearer " + fixture.token},
         )
         with urlopen(request) as response:
             payload = json.loads(response.read())
@@ -944,12 +889,15 @@ def test_manager_account_jobs_use_one_shared_service_projection(
 
 
 def test_public_research_attachment_route_accepts_hash_and_encoded_ref(
-    tmp_path,
+    tmp_path, monkeypatch,
 ):
     raw = b"published source"
     digest = hashlib.sha256(raw).hexdigest()
     reference = f"attachment:sha256:{digest}"
-    library = PublicResearchLibrary(tmp_path / "public-research")
+    from tests.manager_browser_fixture import manager_identity,register_report,source_authorization
+    fixture=manager_identity(tmp_path,monkeypatch,username="owner")
+    state=fixture.state
+    library=register_report(fixture,"report-attachment-route")
     projection = {
         "schema_version": 2, "report_id": "report-attachment-route",
         "title": "Report", "language": "zh-Hans", "generation": 1,
@@ -972,24 +920,23 @@ def test_public_research_attachment_route_accepts_hash_and_encoded_ref(
         visibility="public", auto_sync=True, relay_local_files=False,
         authorized_users=[],
     )
-    state = manager.ManagerState(
-        tmp_path, "python", data_root=tmp_path,
-        session_db_path=tmp_path / "manager.sqlite",
-    )
-    with _running_research_data_plane(state), _running_manager(state) as base_url:
+    with _running_research_data_plane(state, authorization=source_authorization(fixture)), _running_manager(state) as base_url:
         for suffix in (
             digest,
             "attachment%3Asha256%3A" + digest,
         ):
             with urlopen(Request(
                 f"{base_url}/api/public-research/{result['publication_id']}"
-                f"/attachments/{suffix}"
+                f"/attachments/{suffix}",headers={"Authorization":"Bearer "+fixture.token}
             )) as response:
                 assert response.read() == raw
 
 
-def test_public_research_visibility_marks_only_the_owner_for_local_mapping(tmp_path):
-    library = PublicResearchLibrary(tmp_path / "public-research")
+
+def test_public_research_visibility_marks_only_the_owner_for_local_mapping(tmp_path,monkeypatch):
+    from tests.manager_browser_fixture import manager_identity,register_report
+    fixture=manager_identity(tmp_path,monkeypatch,username="owner")
+    library=register_report(fixture,"report-owner-fact")
     projection = {
         "schema_version": 2, "report_id": "report-owner-fact",
         "title": "Owner fact", "language": "zh-Hans", "generation": 1,
@@ -1007,19 +954,27 @@ def test_public_research_visibility_marks_only_the_owner_for_local_mapping(tmp_p
         authorized_users=[],
     )
 
-    owner_rows = library.list_visible("owner")
-    other_rows = library.list_visible("other")
+    fixture.authority.grant(actor="owner",kind="research_report",ref="report-owner-fact",target="other",scopes=["read","use"])
+    with fixture.authority.as_user("owner"):
+        owner_rows = library.list_visible("owner")
+    with fixture.authority.as_user("other"):
+        other_rows = library.list_visible("other")
+    assert library.list_visible(None) == []  # The obsolete public flag is not a grant.
     assert owner_rows[0]["is_owned"] is True
     assert other_rows[0]["is_owned"] is False
 
 
+
 def test_public_research_local_resource_route_requires_no_login_for_public_report(
-    tmp_path,
+    tmp_path, monkeypatch,
 ):
     raw = b"downloadable local evidence"
     digest = hashlib.sha256(raw).hexdigest()
     resource_id = "b" * 24
-    library = PublicResearchLibrary(tmp_path / "public-research")
+    from tests.manager_browser_fixture import manager_identity,register_report,source_authorization
+    fixture=manager_identity(tmp_path,monkeypatch,username="owner")
+    state=fixture.state
+    library=register_report(fixture,"report-local-route")
     projection = {
         "schema_version": 2, "report_id": "report-local-route",
         "title": "Report", "language": "zh-Hans", "generation": 1,
@@ -1038,30 +993,22 @@ def test_public_research_local_resource_route_requires_no_login_for_public_repor
         owner_ref="owner", report_id="report-local-route", projection=None,
         visibility="public", auto_sync=True, relay_local_files=False, authorized_users=[],
     )
-    state = manager.ManagerState(
-        tmp_path, "python", data_root=tmp_path,
-        session_db_path=tmp_path / "manager.sqlite",
-    )
-    with _running_research_data_plane(state), _running_manager(state) as base_url:
-        with urlopen(
+    with _running_research_data_plane(state, authorization=source_authorization(fixture)), _running_manager(state) as base_url:
+        with urlopen(Request(
             f"{base_url}/api/public-research/{result['publication_id']}"
-            f"/local-resources/{resource_id}"
-        ) as response:
+            f"/local-resources/{resource_id}",headers={"Authorization":"Bearer "+fixture.token}
+        )) as response:
             assert response.read() == raw
             assert "attachment" in response.headers["Content-Disposition"]
+
 
 
 def test_local_research_resource_route_is_owner_scoped_and_preserves_filename(
     tmp_path, monkeypatch,
 ):
-    state = manager.ManagerState(
-        tmp_path, "python", data_root=tmp_path,
-        session_db_path=tmp_path / "manager.sqlite",
-    )
-    monkeypatch.setattr(
-        manager, "_authenticate_user", lambda _username, _password: ("owner@1", "user"),
-    )
-    token, _, _ = state.login("owner", "secret")
+    from tests.manager_browser_fixture import manager_identity
+    fixture=manager_identity(tmp_path,monkeypatch,username="owner@1")
+    state,token=fixture.state,fixture.token
     resource_id = "c" * 24
     monkeypatch.setattr(
         state.client_state,
@@ -1083,16 +1030,13 @@ def test_local_research_resource_route_is_owner_scoped_and_preserves_filename(
             assert response.headers["Content-Disposition"] == 'attachment; filename="notes.txt"'
 
 
+
 def test_local_research_asset_route_is_owner_scoped_and_inline(
     tmp_path, monkeypatch,
 ):
-    state = manager.ManagerState(
-        tmp_path, "python", session_db_path=tmp_path / "manager.sqlite",
-    )
-    monkeypatch.setattr(
-        manager, "_authenticate_user", lambda _username, _password: ("owner@1", "user"),
-    )
-    token, _, _ = state.login("owner", "secret")
+    from tests.manager_browser_fixture import manager_identity
+    fixture=manager_identity(tmp_path,monkeypatch,username="owner@1")
+    state,token=fixture.state,fixture.token
     asset_id = "d" * 24
     monkeypatch.setattr(
         state.client_state,
@@ -1114,8 +1058,12 @@ def test_local_research_asset_route_is_owner_scoped_and_inline(
             assert response.headers["Content-Disposition"] == 'inline; filename="figure.png"'
 
 
-def test_public_research_index_and_chapter_routes_are_bounded(tmp_path):
-    library = PublicResearchLibrary(tmp_path / "public-research")
+
+def test_public_research_index_and_chapter_routes_are_bounded(tmp_path,monkeypatch):
+    from tests.manager_browser_fixture import manager_identity,register_report,source_authorization
+    fixture=manager_identity(tmp_path,monkeypatch,username="owner")
+    state=fixture.state
+    library=register_report(fixture,"report-chapter-route")
     projection = {
         "schema_version": 2, "report_id": "report-chapter-route",
         "title": "章节路由", "language": "zh-Hans", "generation": 2,
@@ -1139,23 +1087,22 @@ def test_public_research_index_and_chapter_routes_are_bounded(tmp_path):
         visibility="public", auto_sync=True, relay_local_files=False,
         authorized_users=[],
     )
-    state = manager.ManagerState(tmp_path, "python", data_root=tmp_path)
     with _running_manager(state) as base_url:
-        with urlopen(f"{base_url}/api/public-research/{result['publication_id']}/index") as response:
+        with urlopen(Request(f"{base_url}/api/public-research/{result['publication_id']}/index",headers={"Authorization":"Bearer "+fixture.token})) as response:
             index = json.loads(response.read())
-        with urlopen(
-            f"{base_url}/api/public-research/{result['publication_id']}/chapters/chapter-a"
-        ) as response:
+        with urlopen(Request(
+            f"{base_url}/api/public-research/{result['publication_id']}/chapters/chapter-a",headers={"Authorization":"Bearer "+fixture.token}
+        )) as response:
             chapter = json.loads(response.read())
-        with urlopen(
+        with urlopen(Request(
             f"{base_url}/api/public-research/{result['publication_id']}"
-            "/chapters/chapter-a?metadata=1"
-        ) as response:
+            "/chapters/chapter-a?metadata=1",headers={"Authorization":"Bearer "+fixture.token}
+        )) as response:
             metadata = json.loads(response.read())
-        with urlopen(
+        with urlopen(Request(
             f"{base_url}/api/public-research/{result['publication_id']}"
-            "/chapters/chapter-a/components/entry-a"
-        ) as response:
+            "/chapters/chapter-a/components/entry-a",headers={"Authorization":"Bearer "+fixture.token}
+        )) as response:
             component = json.loads(response.read())
 
     assert [item["component_id"] for item in index["chapters"]] == ["chapter-a", "chapter-b"]
@@ -1165,104 +1112,53 @@ def test_public_research_index_and_chapter_routes_are_bounded(tmp_path):
     assert component["components"][0]["body"] == "正文"
 
 
-def test_public_research_publish_and_revoke_routes_are_loopback_only(tmp_path):
-    state = manager.ManagerState(
-        tmp_path,
-        "python",
-        data_root=tmp_path,
-        session_db_path=tmp_path / "manager.sqlite",
-    )
-    projection = {
-        "schema_version": 2,
-        "report_id": "report-public-route",
-        "title": "公开研究",
-        "language": "zh-Hans",
-        "generation": 3,
-        "components": [],
-        "bindings": [],
-        "assets": [],
-        "local_resources": [],
-        "related_objects": [],
-        "attachments": [],
-        "projection_hash": "hash-public-route",
-    }
-    with _running_manager(state) as base_url:
-        request = Request(
-            f"{base_url}/api/research-publications/publish",
-            data=json.dumps({
-                "owner_ref": "owner",
-                "report_id": projection["report_id"],
-                "projection": projection,
-                "public_title": "公开标题",
-            }).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urlopen(request) as response:
-            published = json.loads(response.read())
-        with urlopen(f"{base_url}/api/public-research") as response:
-            reports = json.loads(response.read())["reports"]
-        assert reports[0]["report_id"] == projection["report_id"]
-        with urlopen(
-            f"{base_url}/api/public-research/{published['publication_id']}"
-        ) as response:
-            mirrored = json.loads(response.read())
-        assert mirrored["title"] == "公开标题"
-        expected_hash = hashlib.sha256(json.dumps(
-            {key: value for key, value in mirrored.items()
-             if key not in {"projection_hash", "access"}},
-            ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-        ).encode("utf-8")).hexdigest()
-        assert mirrored["projection_hash"] == expected_hash
-        revoke = Request(
-            f"{base_url}/api/research-publications/revoke",
-            data=json.dumps({"publication_id": published["publication_id"]}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urlopen(revoke) as response:
-            assert json.loads(response.read())["status"] == "revoked"
-        with urlopen(f"{base_url}/api/public-research") as response:
-            assert json.loads(response.read())["reports"] == []
+
+def test_public_research_publish_and_revoke_routes_are_loopback_only(tmp_path,monkeypatch):
+    from tests.report_collaboration_fixture import collaboration_environment
+    from tests.server.test_couchdb_research_publication import report
+    from tools.cli.release.research_reporting.public_research.object_uploads import projection_hash
+    from tools.cli.release.research_reporting.couchdb_branch_publication import publication_path
+    from tools.cli.http import HttpClientError
+    with collaboration_environment(tmp_path,monkeypatch,report_id="report-public-route") as env:
+        alice,bob=env.clients['alice'],env.clients['bob']
+        projection=report(generation=3,title="公开标题")
+        projection['report_id']='report-public-route'
+        projection['projection_hash']=projection_hash(projection)
+        path=publication_path(env.research_id,'report-public-route')
+        published=alice.session.post(path,{'branch_ref':'main','projection':projection,'expected_revision':None})['publication']
+        read_path=path+'/'+published['publication_id']
+        mirrored=bob.session.get(read_path)['projection']
+        assert mirrored['title'] == '公开标题'
+        assert projection_hash(mirrored) == published['projection_hash']
+        assert bob.session.download(read_path+'/attachments/research_asset/image-1').content == b'picture'
+        env.authority.grant(actor='alice',kind='research_report',ref='report-public-route',target='bob',scopes=[])
+        with pytest.raises(HttpClientError) as revoked: bob.session.get(read_path)
+        assert revoked.value.status == 403
+        assert alice.session.get(read_path)['projection']['projection_hash'] == published['projection_hash']
+        assert env.couch.head_writes == 1  # Revocation does not delete history or bytes.
+        for retired in ('publish','revoke'):
+            with pytest.raises(HttpClientError) as old:
+                alice.session.post('/api/research-publications/'+retired,{'publication_id':published['publication_id']})
+            assert old.value.status == 410
 
 
-def test_manager_session_survives_restart_in_sqlite_without_storing_raw_token(
-    tmp_path, monkeypatch,
-) -> None:
-    monkeypatch.setattr(
-        manager, "_authenticate_user", lambda _username, _password: (
-            "admin@1", "super_admin",
-        ),
-    )
-    session_db_path = tmp_path / "manager.sqlite"
-    first = manager.ManagerState(
-        tmp_path, "python", session_db_path=session_db_path,
-    )
-    token, _, _ = first.login("admin@1", "password")
 
-    assert not first.sessions_path.exists()
-    assert first.sessions_db_path.stat().st_mode & 0o777 == 0o600
-    with sqlite3.connect(first.sessions_db_path) as database:
-        row = database.execute(
-            "SELECT created_at, last_seen_at, expires_at FROM manager_sessions"
-        ).fetchone()
-    assert row is not None
-    assert token.encode() not in first.sessions_db_path.read_bytes()
+def test_manager_session_survives_restart_in_sqlite_without_storing_raw_token(tmp_path, monkeypatch):
+    from tests.manager_browser_fixture import manager_identity
+    fixture = manager_identity(tmp_path, monkeypatch, username="admin@1", admin=True)
+    first = fixture.state
+    first._sessions[first._token_hash("obsolete-local-token")] = ("admin@1","super_admin",float("inf"))
+    assert first.session(fixture.token)["username"] == "admin@1"
+    restarted = manager.ManagerState(tmp_path,"python",session_db_path=first.sessions_db_path,
+                                    server_id=first.server_id,managed_organizations=("fixture-org",))
+    assert restarted.session(fixture.token)["keycloak_subject"] == "subject-0"
+    assert restarted.session("obsolete-local-token") is None
+    if first.sessions_db_path.exists():
+        assert fixture.token.encode() not in first.sessions_db_path.read_bytes()
+        assert first.sessions_db_path.stat().st_mode & 0o777 == 0o600
+    fixture.sessions.pop(fixture.token)
+    assert first.session(fixture.token) is None and restarted.session(fixture.token) is None
 
-    restarted = manager.ManagerState(
-        tmp_path, "python", session_db_path=session_db_path,
-    )
-    assert restarted.session(token) == {
-        "username": "admin@1",
-        "alias": "admin@1",
-        "role": "super_admin",
-        "capabilities": {"manager": True, "research": True},
-    }
-    with sqlite3.connect(restarted.sessions_db_path) as database:
-        expires_at = database.execute(
-            "SELECT expires_at FROM manager_sessions"
-        ).fetchone()[0]
-    assert expires_at - manager.time.time() > 29 * 24 * 60 * 60
 
 
 def test_manager_does_not_import_legacy_sessions_json(tmp_path) -> None:
@@ -1292,32 +1188,21 @@ def test_manager_does_not_import_legacy_sessions_json(tmp_path) -> None:
     assert legacy_path.exists()
 
 
-def test_active_manager_session_renews_its_idle_expiry(
-    tmp_path, monkeypatch,
-) -> None:
-    now = 1_800_000_000.0
-    monkeypatch.setattr(manager.time, "time", lambda: now)
-    monkeypatch.setattr(
-        manager, "_authenticate_user", lambda _username, _password: (
-            "admin@1", "super_admin",
-        ),
-    )
-    state = manager.ManagerState(
-        tmp_path, "python", session_db_path=tmp_path / "manager.sqlite",
-    )
-    token, _, _ = state.login("admin@1", "password")
-    original_expiry = next(iter(state._sessions.values()))[2]
+def test_active_manager_session_renews_its_idle_expiry(tmp_path, monkeypatch):
+    from tests.manager_browser_fixture import manager_identity
+    fixture = manager_identity(tmp_path,monkeypatch)
+    with _running_manager(fixture.state) as base_url:
+        with urlopen(Request(base_url+"/api/session",headers={"Cookie":"tr-oidc-refresh="+fixture.refresh_token})) as response:
+            session = json.loads(response.read())
+            cookies = response.headers.get_all("Set-Cookie")
+        assert session["username"] == "owner" and fixture.refreshes == [fixture.refresh_token]
+        assert any("ft-manager-session="+fixture.token in cookie for cookie in cookies)
+        assert any("tr-oidc-refresh=synthetic-rotated" in cookie for cookie in cookies)
+        fixture.sessions.pop(fixture.token)
+        with pytest.raises(HTTPError) as revoked:
+            urlopen(Request(base_url+"/api/session",headers={"Authorization":"Bearer "+fixture.token}))
+        assert revoked.value.code == 401
 
-    now += (
-        manager.MANAGER_SESSION_TTL_SECONDS
-        - manager.MANAGER_SESSION_REFRESH_WINDOW_SECONDS
-        + 1
-    )
-    assert state.session(token) is not None
-    renewed_expiry = next(iter(state._sessions.values()))[2]
-
-    assert renewed_expiry > original_expiry
-    assert renewed_expiry == now + manager.MANAGER_SESSION_TTL_SECONDS
 
 
 def test_manager_serves_content_addressed_release_assets_directly(
@@ -1360,142 +1245,78 @@ def test_removed_legacy_manager_page_returns_not_found(
     assert denied.value.code == 404
 
 
-def test_remote_ui_login_requires_https(tmp_path, monkeypatch) -> None:
-    state = manager.ManagerState(tmp_path, "python")
-    state.capability_path.write_text("test-capability", encoding="ascii")
-    monkeypatch.setattr(
-        manager.Handler,
-        "_client_ip",
-        lambda _self: manager.ipaddress.ip_address("8.8.8.8"),
-    )
-
-    with _running_manager(state) as base_url:
-        request = Request(
-            f"{base_url}/auth/login",
-            data=b'{"username":"root","password":"secret"}',
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with pytest.raises(HTTPError) as denied:
-            urlopen(request)
-
-    assert denied.value.code == 400
-    assert "requires HTTPS" in denied.value.read().decode()
+def test_remote_ui_login_requires_https(tmp_path, monkeypatch):
+    from tests.manager_browser_fixture import manager_identity
+    fixture = manager_identity(tmp_path,monkeypatch)
+    monkeypatch.setattr(manager.Handler,"_client_ip",lambda _self:manager.ipaddress.ip_address("8.8.8.8"))
+    with _running_manager(fixture.state) as base_url:
+        with pytest.raises(HTTPError) as denied: urlopen(base_url+"/auth/oidc/start")
+        assert denied.value.code == 400 and "trusted HTTPS or private LAN" in denied.value.read().decode()
+    assert fixture.exchanges == []
 
 
-def test_public_manager_redirects_to_minimal_login_page_without_registration(
-    tmp_path, monkeypatch,
-) -> None:
-    monkeypatch.setenv("FACTORTESTER_REQUIRE_LOGIN_FOR_UI", "1")
-    monkeypatch.setenv("FACTORTESTER_ALLOW_PUBLIC_REGISTRATION", "0")
-    state = manager.ManagerState(tmp_path, "python")
-    monkeypatch.setattr(state, "worktrees", lambda: [])
 
-    with _running_manager(state) as base_url:
-        with urlopen(f"{base_url}/jobs?scope=mine") as response:
-            body = response.read().decode("utf-8")
-            assert response.status == 200
-            assert response.geturl().startswith(f"{base_url}/login?")
-        assert "登录 FactorTester" in body
-        assert "合规" in body
-        assert 'id="register-form"' not in body
-        assert "app-shell" not in body
-
-        with pytest.raises(HTTPError) as api_denied:
-            urlopen(f"{base_url}/api/jobs?scope=server")
+def test_public_manager_redirects_to_minimal_login_page_without_registration(tmp_path,monkeypatch):
+    from tests.manager_browser_fixture import manager_identity,redirect
+    fixture=manager_identity(tmp_path,monkeypatch,public=True)
+    with _running_manager(fixture.state) as base_url:
+        with urlopen(base_url+"/app") as response:
+            body=response.read().decode()
+            assert "<title>TradeResearch</title>" in body and 'register-form' not in body
+        with urlopen(base_url+"/api/public/entry") as response:
+            entry=json.loads(response.read())
+        assert entry["authentication_provider"] == "keycloak" and entry["public_registration_enabled"] is False
+        assert entry["compliance_notice"] == manager.PUBLIC_DEVICE_COMPLIANCE_NOTICE
+        with pytest.raises(HTTPError) as api_denied: urlopen(base_url+"/api/jobs?scope=mine")
         assert api_denied.value.code == 401
-
-        register = Request(
-            f"{base_url}/auth/register",
-            data=b'{"username":"new-user","password":"secret"}',
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with pytest.raises(HTTPError) as registration_denied:
-            urlopen(register)
-        assert registration_denied.value.code == 403
-        assert "合规" in registration_denied.value.read().decode()
+        login=redirect(base_url+"/login?next=/app")
+        assert login.headers["Location"] == "/auth/oidc/start?next=/app"
+        with pytest.raises(HTTPError) as registration:
+            urlopen(Request(base_url+"/auth/register",data=b'{"username":"new","password":"synthetic"}',
+                method="POST",headers={"Content-Type":"application/json"}))
+        assert registration.value.code == 410 and json.loads(registration.value.read())["code"] == "keycloak_registration_required"
 
 
-def test_public_manager_login_returns_the_authenticated_shell(
-    tmp_path, monkeypatch,
-) -> None:
-    monkeypatch.setenv("FACTORTESTER_REQUIRE_LOGIN_FOR_UI", "1")
-    monkeypatch.setenv("FACTORTESTER_ALLOW_PUBLIC_REGISTRATION", "0")
-    state = manager.ManagerState(tmp_path, "python")
-    monkeypatch.setattr(state, "worktrees", lambda: [])
-    monkeypatch.setattr(
-        manager,
-        "_authenticate_user",
-        lambda username, password: (
-            ("user@1", "user")
-            if (username, password) == ("user", "secret")
-            else (_ for _ in ()).throw(PermissionError("invalid"))
-        ),
-    )
 
-    with _running_manager(state) as base_url:
-        login = Request(
-            f"{base_url}/auth/login",
-            data=b'{"username":"user","password":"secret"}',
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urlopen(login) as response:
-            token = json.loads(response.read())["token"]
-        shell = Request(
-            f"{base_url}/jobs",
-            headers={"Authorization": f"Bearer {token}"},
-        )
-        with urlopen(shell) as response:
-            assert response.status == 200
+def test_public_manager_login_returns_the_authenticated_shell(tmp_path, monkeypatch):
+    from tests.manager_browser_fixture import manager_identity,sign_in
+    fixture=manager_identity(tmp_path,monkeypatch,username="user@1",public=True)
+    with _running_manager(fixture.state) as base_url:
+        callback=sign_in(base_url)
+        assert callback.headers["Location"] == "/app"
+        with urlopen(Request(base_url+"/app",headers={"Authorization":"Bearer "+fixture.token})) as response:
             assert b"<title>TradeResearch</title>" in response.read()
+        with urlopen(Request(base_url+"/api/session",headers={"Authorization":"Bearer "+fixture.token})) as response:
+            assert json.loads(response.read())["username"] == "user@1"
 
 
-def test_public_unregistered_device_goes_directly_to_compliance_page(
-    tmp_path, monkeypatch,
-) -> None:
-    monkeypatch.setenv("FACTORTESTER_REQUIRE_LOGIN_FOR_UI", "1")
-    monkeypatch.setenv("FACTORTESTER_REQUIRE_DEVICE_AUTH", "1")
-    monkeypatch.setenv("FACTORTESTER_ALLOW_PUBLIC_REGISTRATION", "0")
-    state = manager.ManagerState(tmp_path, "python")
-    monkeypatch.setattr(state, "worktrees", lambda: [])
-    monkeypatch.setattr(
-        manager.Handler,
-        "_client_ip",
-        lambda _self: manager.ipaddress.ip_address("8.8.8.8"),
-    )
 
-    with _running_manager(state) as base_url:
-        with urlopen(f"{base_url}/jobs") as response:
-            body = response.read().decode("utf-8")
-            assert response.geturl().startswith(f"{base_url}/compliance?")
-        assert manager.PUBLIC_DEVICE_COMPLIANCE_NOTICE in body
-        assert "用户与设备数量" in body
-        assert "login-form" not in body
-        assert "register-form" not in body
-        assert "app-shell" not in body
+def test_public_unregistered_device_goes_directly_to_compliance_page(tmp_path,monkeypatch):
+    from tests.manager_browser_fixture import manager_identity,redirect
+    fixture=manager_identity(tmp_path,monkeypatch,public=True)
+    fixture.state.require_device_auth=True
+    monkeypatch.setattr(manager.Handler,"_client_ip",lambda _self:manager.ipaddress.ip_address("8.8.8.8"))
+    with _running_manager(fixture.state) as base_url:
+        with urlopen(base_url+"/app") as response:
+            body=response.read().decode()
+            assert "<title>TradeResearch</title>" in body and 'register-form' not in body
+        with urlopen(base_url+"/api/public/entry") as response: entry=json.loads(response.read())
+        assert entry["compliance_notice"] == manager.PUBLIC_DEVICE_COMPLIANCE_NOTICE
+        assert entry["require_device_auth"] is True and entry["public_registration_enabled"] is False
+        with urlopen(base_url+"/api/device/summary") as response: summary=json.loads(response.read())
+        assert summary["public_device_total_count"] == summary["public_user_count"] == 0
+        assert summary["count_basis"] == "enabled_device_records"
+        assert "devices" not in summary and "users" not in summary
+        english=Request(base_url+"/compliance",headers={"Accept-Language":"en-US,en;q=0.9"})
+        with urlopen(english) as response: compliance=response.read().decode()
+        assert '<html lang="zh-Hans">' in compliance and manager.PUBLIC_DEVICE_COMPLIANCE_NOTICE in compliance
+        assert "login-form" not in compliance and "register-form" not in compliance
+        assert "白名单用户" not in manager.PUBLIC_DEVICE_COMPLIANCE_NOTICE
+        assert redirect(base_url+"/login?next=/app").headers["Location"] == "/auth/oidc/start?next=/app"
+        with pytest.raises(HTTPError) as denied:
+            urlopen(Request(base_url+"/api/session",headers=_visitor_request_headers("101.133.144.27:7998")))
+        assert denied.value.code == 401
 
-        with urlopen(f"{base_url}/api/device/summary") as response:
-            summary = json.loads(response.read())
-        assert summary["public_device_count"] == 0
-        assert summary["public_device_total_count"] == 0
-        assert summary["public_user_count"] == 0
-        assert "白名单用户" in manager.PUBLIC_DEVICE_COMPLIANCE_NOTICE
-
-        with urlopen(f"{base_url}/login?next=/jobs") as response:
-            login_body = response.read().decode("utf-8")
-        assert manager.PUBLIC_DEVICE_COMPLIANCE_NOTICE in login_body
-        assert "login-form" not in login_body
-
-        english = Request(
-            f"{base_url}/compliance",
-            headers={"Accept-Language": "en-US,en;q=0.9"},
-        )
-        with urlopen(english) as response:
-            english_body = response.read().decode("utf-8")
-        assert '<html lang="zh-Hans">' in english_body
-        assert manager.PUBLIC_DEVICE_COMPLIANCE_NOTICE in english_body
 
 
 def _visitor_request_headers(host: str, *, cookie: str = "") -> dict[str, str]:
@@ -1515,7 +1336,7 @@ class _NoRedirect(HTTPRedirectHandler):
 
 
 def test_ngrok_root_redirects_to_ip_compliance_with_visitor_grant(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, visitor_policy,
 ) -> None:
     monkeypatch.setenv("FACTORTESTER_REQUIRE_LOGIN_FOR_UI", "1")
     monkeypatch.setenv("FACTORTESTER_REQUIRE_DEVICE_AUTH", "1")
@@ -1586,86 +1407,43 @@ def test_ngrok_root_redirects_to_ip_compliance_with_visitor_grant(
                 cookie=visitor_cookie,
             ),
         )
-        with urlopen(visitor_login) as response:
-            visitor_login_body = response.read().decode("utf-8")
+        with pytest.raises(HTTPError) as visitor_login_redirect:
+            opener.open(visitor_login)
+        assert visitor_login_redirect.value.code == 303
+        assert visitor_login_redirect.value.headers['Location'] == '/auth/oidc/start?next=/jobs'
 
     assert 'class="visitor-entry"' in target_body
     assert f"grant={grant}" in target_body
     assert 'class="visitor-entry"' not in direct_body
     assert 'class="visitor-entry"' not in consumed_body
-    assert 'class="visitor-entry"' not in visitor_login_body
 
 
-def test_public_session_without_current_origin_device_key_redirects_via_ingress(
-    tmp_path, monkeypatch,
-) -> None:
-    monkeypatch.setenv("FACTORTESTER_REQUIRE_LOGIN_FOR_UI", "1")
-    monkeypatch.setenv("FACTORTESTER_REQUIRE_DEVICE_AUTH", "1")
-    monkeypatch.setenv("FACTORTESTER_PUBLIC_SERVER", "1")
-    monkeypatch.setenv(
-        "FACTORTESTER_MANAGER_PUBLIC_ENDPOINT",
-        "https://101.133.144.27:7998",
-    )
-    monkeypatch.setenv(
-        "FACTORTESTER_PUBLIC_VISITOR_ORIGINS",
-        "https://eloquence-drizzly-fencing.ngrok-free.dev",
-    )
-    state = manager.ManagerState(tmp_path, "python", server_id="public-main")
-    session_token, _, _ = state._issue_session("alice@default", "user")
+def test_public_session_without_current_origin_device_key_redirects_via_ingress(tmp_path,monkeypatch,visitor_policy):
+    from tests.manager_browser_fixture import manager_identity,redirect
+    monkeypatch.setenv("FACTORTESTER_MANAGER_PUBLIC_ENDPOINT","https://101.133.144.27:7998")
+    monkeypatch.setenv("FACTORTESTER_PUBLIC_VISITOR_ORIGINS","https://eloquence-drizzly-fencing.ngrok-free.dev")
+    fixture=manager_identity(tmp_path,monkeypatch,username="alice@default",server_id="public-main",public=True)
+    fixture.state.require_device_auth=True
+    with _running_manager(fixture.state) as base_url:
+        ingress=redirect(Request(base_url+"/jobs",headers=_visitor_request_headers(
+            "eloquence-drizzly-fencing.ngrok-free.dev",cookie="ft-manager-session="+fixture.token)))
+        assert ingress.headers["Location"].startswith("https://101.133.144.27:7998/compliance?")
+        query=parse_qs(urlparse(ingress.headers["Location"]).query)
+        assert query["grant"] and query["next"] == ["/jobs"]
+        request=Request(base_url+"/api/session",headers=_visitor_request_headers(
+            "101.133.144.27:7998",cookie="ft-manager-session="+fixture.token))
+        with urlopen(request) as response:
+            assert json.loads(response.read())["username"] == "alice@default"
+        # Interactive Keycloak identity is sufficient on a new device; a revoked
+        # session must never be revived from an obsolete local device session.
+        fixture.sessions.pop(fixture.token)
+        with pytest.raises(HTTPError) as revoked: urlopen(request)
+        assert revoked.value.code == 401
 
-    opener = build_opener(_NoRedirect())
-    with _running_manager(state) as base_url:
-        ingress = Request(
-            f"{base_url}/jobs",
-            headers=_visitor_request_headers(
-                "eloquence-drizzly-fencing.ngrok-free.dev",
-                cookie=f"ft-manager-session={session_token}",
-            ),
-        )
-        with pytest.raises(HTTPError) as ingress_redirect:
-            opener.open(ingress)
-        assert ingress_redirect.value.code == 303
-        ingress_location = ingress_redirect.value.headers["Location"]
-        assert ingress_location.startswith(
-            "https://101.133.144.27:7998/compliance?"
-        )
-        ingress_query = parse_qs(urlparse(ingress_location).query)
-        grant = ingress_query["grant"][0]
-        ingress_compliance = Request(
-            f"{base_url}/compliance?grant={grant}&next=%2Fjobs",
-            headers=_visitor_request_headers("101.133.144.27:7998"),
-        )
-        with urlopen(ingress_compliance) as response:
-            ingress_body = response.read().decode("utf-8")
-
-        direct_ip = Request(
-            f"{base_url}/jobs",
-            headers=_visitor_request_headers(
-                "101.133.144.27:7998",
-                cookie=f"ft-manager-session={session_token}",
-            ),
-        )
-        with pytest.raises(HTTPError) as direct_redirect:
-            opener.open(direct_ip)
-        assert direct_redirect.value.code == 303
-        direct_location = direct_redirect.value.headers["Location"]
-        assert direct_location.startswith("/compliance?next=/jobs")
-        direct_compliance = Request(
-            f"{base_url}{direct_location}",
-            headers=_visitor_request_headers("101.133.144.27:7998"),
-        )
-        with urlopen(direct_compliance) as response:
-            direct_body = response.read().decode("utf-8")
-            assert response.geturl().startswith(f"{base_url}/compliance?")
-
-    assert 'class="visitor-entry"' in ingress_body
-    assert 'class="visitor-entry"' not in direct_body
-    assert "login-form" not in ingress_body
-    assert "app-shell" not in direct_body
 
 
 def test_visitor_entry_redirects_to_ip_and_limits_anonymous_capabilities(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, visitor_policy,
 ) -> None:
     monkeypatch.setenv("FACTORTESTER_REQUIRE_LOGIN_FOR_UI", "1")
     monkeypatch.setenv("FACTORTESTER_REQUIRE_DEVICE_AUTH", "1")
@@ -1702,13 +1480,13 @@ def test_visitor_entry_redirects_to_ip_and_limits_anonymous_capabilities(
     with _running_manager(state) as base_url:
         with pytest.raises(HTTPError) as issued:
             opener.open(Request(
-                f"{base_url}/visitor?next=/jobs",
+                f"{base_url}/compliance?next=/jobs",
                 headers=ingress_headers,
             ))
         assert issued.value.code == 303
         issued_location = issued.value.headers["Location"]
         assert issued_location.startswith(
-            "https://101.133.144.27:7998/visitor?"
+            "https://101.133.144.27:7998/compliance?"
         )
         assert "eloquence-drizzly-fencing.ngrok-free.dev" not in issued_location
         target_query = parse_qs(urlparse(issued_location).query)
@@ -1776,9 +1554,8 @@ def test_visitor_entry_redirects_to_ip_and_limits_anonymous_capabilities(
         with pytest.raises(HTTPError) as login_denied:
             urlopen(login)
         login_payload = json.loads(login_denied.value.read())
-        assert login_denied.value.code == 403
-        assert login_payload["code"] == "visitor_login_forbidden"
-        assert login_payload["redirect"] == "/compliance?next=/"
+        assert login_denied.value.code == 410
+        assert login_payload["code"] == "keycloak_login_required"
 
         login_page = Request(
             f"{base_url}/login?next=/jobs",
@@ -1786,10 +1563,10 @@ def test_visitor_entry_redirects_to_ip_and_limits_anonymous_capabilities(
                 "101.133.144.27:7998", cookie=cookie,
             ),
         )
-        with urlopen(login_page) as response:
-            login_body = response.read().decode("utf-8")
-        assert 'class="visitor-entry"' not in login_body
-        assert 'href="/visitor?next=/' not in login_body
+        with pytest.raises(HTTPError) as account_login:
+            opener.open(login_page)
+        assert account_login.value.code == 303
+        assert account_login.value.headers['Location'] == '/auth/oidc/start?next=/jobs'
 
         with pytest.raises(HTTPError) as manual:
             opener.open(Request(
@@ -1800,150 +1577,80 @@ def test_visitor_entry_redirects_to_ip_and_limits_anonymous_capabilities(
         assert manual.value.headers["Location"].startswith("/compliance?")
 
 
-def test_public_compliance_page_bootstraps_device_login_with_visible_status() -> None:
+def test_public_compliance_page_bootstraps_device_login_with_visible_status():
     from server.manager.http.pages import compliance_page
+    body=compliance_page("/app").decode()
+    for value in ('id="device-auth-status"','role="status"','aria-live="polite"',
+                  "正在确认访问状态", "请使用账户登录", "连接暂时不可用", "暂时无法连接服务"):
+        assert value in body
+    for value in ('window.addEventListener("online",authenticate)', 'document.addEventListener("visibilitychange"',
+                  "MAX_AUTHENTICATION_RUNS=2", "scheduleAuthenticationRetry", "transientFailure",
+                  'window.addEventListener("load",startAuthentication', 'redirect:"error"',
+                  'mode:"same-origin"', 'credentials:"same-origin"', "window.isSecureContext===false",
+                  "challengeNetworkFailed", "verifyNetworkFailed", 'window.location.replace(verified.login_url||nextPath)'):
+        assert value in body
+    assert 'if(error?.status===403)break;' in body
+    assert 'const nextPath="/app"' in body
 
-    body = compliance_page("/jobs").decode("utf-8")
 
-    assert 'id="device-auth-status"' in body
-    assert 'role="status"' in body
-    assert "正在检查本浏览器的设备凭证" in body
-    assert "检测到已登记设备，正在自动登录" in body
-    assert "当前浏览器来源没有已登记的设备密钥" in body
-    assert "设备自动登录失败" in body
-    assert 'text.split("{"+key+"}").join(String(value))' in body
-    assert 'text.split("{{"+key+"}}")' not in body
-    assert 'window.addEventListener("online",authenticate)' in body
-    assert 'document.addEventListener("visibilitychange"' in body
-    assert "MAX_AUTHENTICATION_RUNS" in body
-    assert "scheduleAuthenticationRetry" in body
-    assert "transientFailure" in body
-    assert 'authenticate().finally(loadCount)' in body
-    assert 'window.addEventListener("load",startAuthentication' in body
-    assert "设备连接暂时失败，正在自动重试" in body
-    assert "签名阶段失败" in body
-    assert 'redirect:"error"' in body
-    assert 'mode:"same-origin"' in body
-    assert "challengeNetworkFailed" in body
-    assert "verifyNetworkFailed" in body
-    assert "window.isSecureContext===false" in body
-
-def test_public_device_auth_auto_logs_bound_user_and_blocks_account_switch(
-    tmp_path, monkeypatch,
-) -> None:
-    monkeypatch.setenv("FACTORTESTER_REQUIRE_LOGIN_FOR_UI", "1")
-    monkeypatch.setenv("FACTORTESTER_REQUIRE_DEVICE_AUTH", "1")
-    monkeypatch.setenv("FACTORTESTER_ALLOW_PUBLIC_REGISTRATION", "0")
-    state = manager.ManagerState(tmp_path, "python", server_id="public-main")
-    monkeypatch.setattr(manager.Handler, "_has_secure_ui_transport", lambda _self: True)
-    monkeypatch.setattr(manager.Handler, "_is_loopback_client", lambda _self: False)
-    monkeypatch.setattr(
-        state,
-        "login",
-        lambda *_values: pytest.fail(
-            "password login must not run on a device-gated public Manager"
-        ),
-    )
-    monkeypatch.setattr(
-        state.device_registry,
-        "verify",
-        lambda **_values: {
-            "device_id": "device-bound-to-alice",
-            "username": "alice@default",
-        },
-    )
-    bound_users = []
-
-    def login_device(username, **values):
-        bound_users.append(username)
-        return state._issue_session(
-            username,
-            "user",
-            authentication="device",
-            origin=str(values.get("origin") or ""),
-        )
-
-    monkeypatch.setattr(state, "login_device", login_device)
-
+def test_public_device_auth_auto_logs_bound_user_and_blocks_account_switch(tmp_path,monkeypatch):
+    from tests.manager_browser_fixture import manager_identity,sign_in
+    from tests.server.test_device_oidc_authorization import KEY,DEVICE
+    from server.identity import keycloak_device
+    fixture=manager_identity(tmp_path,monkeypatch,username="alice@default",server_id="public-main",public=True)
+    state=fixture.state
+    state.require_device_auth=True
+    monkeypatch.setattr(state.device_registry,"verify",lambda **_values:{"username":"alice@default","device_id":DEVICE,"public_key":KEY})
+    monkeypatch.setattr(state.device_registry,"key_binding",lambda **_values:{"public_key":KEY,"enabled":True})
+    monkeypatch.setattr(keycloak_device,"oidc_settings",lambda:{"issuer":fixture.authority.issuer})
+    allowed={"use":True}
+    expected=keycloak_device.device_resource_ref(server_id=state.server_id,identity_id="stable-0",device_id=DEVICE,public_key=KEY)
+    def decisions(token,*,resource_type,refs,scope,use_cache):
+        assert token == fixture.token and resource_type == "device" and scope == "use" and use_cache is False
+        assert refs == [(expected,expected)]
+        return {expected} if allowed["use"] else set()
+    monkeypatch.setattr(keycloak_device,"keycloak_authorized_objects",decisions)
     with _running_manager(state) as base_url:
-        password_login = Request(
-            f"{base_url}/auth/login",
-            data=b'{"username":"bob@default","password":"secret"}',
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with pytest.raises(HTTPError) as denied:
-            urlopen(password_login)
-        assert denied.value.code == 403
-        assert "device authentication required" in denied.value.read().decode()
-
-        challenge_request = Request(
-            f"{base_url}/api/device/challenge",
-            data=b'{"device_id":"device-bound-to-alice"}',
-            headers={
-                **_visitor_request_headers("101.133.144.27:7998"),
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        with urlopen(challenge_request) as response:
-            challenge = json.loads(response.read())
-        verify_request = Request(
-            f"{base_url}/api/device/verify",
-            data=json.dumps({
-                "challenge_id": challenge["challenge_id"],
-                "device_id": "device-bound-to-alice",
-                "public_key": {},
-                "signature": "ignored-by-test-seam",
-                "username": "bob@default",
-            }).encode(),
-            headers={
-                **_visitor_request_headers("101.133.144.27:7998"),
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        with urlopen(verify_request) as response:
-            authenticated = json.loads(response.read())
-            session_cookie = response.headers["Set-Cookie"].split(";", 1)[0]
-
-        home_request = Request(
-            f"{base_url}/",
-            headers={
-                "Host": "101.133.144.27:7998",
-                "Cookie": session_cookie,
-            },
-        )
-        with urlopen(home_request) as response:
-            assert response.status == 200
-
-    assert authenticated["username"] == "alice@default"
-    assert state.session(authenticated["token"]) is not None
-    assert bound_users == ["alice@default"]
+        def handoff():
+            with urlopen(Request(base_url+"/api/device/challenge",data=b"{}",method="POST",
+                headers={"Content-Type":"application/json"})) as response:
+                challenge=json.loads(response.read())
+            with urlopen(Request(base_url+"/api/device/verify",data=json.dumps({
+                "challenge_id":challenge["challenge_id"],"device_id":DEVICE,"public_key":KEY,
+                "signature":"registry-verified-test-proof","username":"other"}).encode(),method="POST",
+                headers={"Content-Type":"application/json"})) as response:
+                value=json.loads(response.read())
+                assert response.headers.get("Set-Cookie") is None
+            assert value["requires_keycloak"] is True and "token" not in value and "username" not in value
+            return value["login_url"]
+        callback=sign_in(base_url,start_path=handoff())
+        assert callback.headers["Location"] == "/app"
+        assert any("ft-manager-session="+fixture.token in value for value in callback.headers.get_all("Set-Cookie"))
+        fixture.exchange_token="synthetic-token-1"
+        mismatch=sign_in(base_url,start_path=handoff())
+        assert mismatch.headers["Location"] == "/app?auth_error=device"
+        fixture.exchange_token=fixture.token
+        allowed["use"]=False
+        revoked=sign_in(base_url,start_path=handoff())
+        assert revoked.headers["Location"] == "/app?auth_error=device"
 
 
-def test_device_session_is_bound_to_its_issuing_origin(tmp_path) -> None:
-    state = manager.ManagerState(tmp_path, "python", server_id="public-main")
-    device_token, _, _ = state._issue_session(
-        "alice@default",
-        "user",
-        authentication="device",
-        origin="https://101.133.144.27:7998",
-    )
-    password_token, _, _ = state._issue_session("alice@default", "user")
 
-    assert state.session_allows_device_origin(
-        device_token,
-        "https://101.133.144.27:7998",
-    )
-    assert not state.session_allows_device_origin(
-        device_token,
-        "https://eloquence-drizzly-fencing.ngrok-free.dev",
-    )
-    assert not state.session_allows_device_origin(
-        password_token,
-        "https://101.133.144.27:7998",
-    )
+def test_device_session_is_bound_to_its_issuing_origin(tmp_path):
+    from tests.server.test_device_oidc_authorization import KEY,DEVICE
+    from server.manager.domain.devices import device_public_key_digest
+    state=manager.ManagerState(tmp_path,"python",server_id="public-main")
+    def ticket():
+        return state.device_challenges.issue_device_login_ticket(username="alice@default",device_id=DEVICE,
+            origin="https://101.133.144.27:7998",public_key=KEY)
+    with pytest.raises(PermissionError):
+        state.device_challenges.consume_device_login_ticket(ticket(),origin="https://eloquence-drizzly-fencing.ngrok-free.dev")
+    value=ticket()
+    assert state.device_challenges.consume_device_login_ticket(value,origin="https://101.133.144.27:7998") == (
+        "alice@default",DEVICE,device_public_key_digest(KEY))
+    with pytest.raises(PermissionError):
+        state.device_challenges.consume_device_login_ticket(value,origin="https://101.133.144.27:7998")
+
 
 
 def test_direct_https_manager_accepts_public_ui_login_and_marks_cookie_secure(
@@ -1959,42 +1666,17 @@ def test_direct_https_manager_accepts_public_ui_login_and_marks_cookie_secure(
     assert "Secure;" in handler._session_cookie("session-token")
 
 
-def test_private_lan_ui_can_login_over_direct_http(
-    tmp_path, monkeypatch
-) -> None:
-    state = manager.ManagerState(tmp_path, "python")
-    state.capability_path.write_text("internal-capability", encoding="ascii")
-    monkeypatch.setattr(
-        manager.Handler,
-        "_client_ip",
-        lambda _self: manager.ipaddress.ip_address("10.98.184.25"),
-    )
-    monkeypatch.setattr(
-        manager,
-        "_authenticate_user",
-        lambda username, password: (
-            ("root@1", "super_admin")
-            if (username, password) == ("root", "secret")
-            else (_ for _ in ()).throw(PermissionError("invalid"))
-        ),
-    )
-    monkeypatch.setattr(state, "worktrees", lambda: [])
-
-    with _running_manager(state) as base_url:
-        login = Request(
-            f"{base_url}/auth/login",
-            data=b'{"username":"root","password":"secret"}',
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urlopen(login) as response:
-            session = json.loads(response.read())
-        request = Request(
-            f"{base_url}/api/worktrees",
-            headers={"Authorization": f"Bearer {session['token']}"},
-        )
-        with urlopen(request) as response:
+def test_private_lan_ui_can_login_over_direct_http(tmp_path, monkeypatch):
+    from tests.manager_browser_fixture import manager_identity,sign_in
+    fixture = manager_identity(tmp_path,monkeypatch,username="root@1",admin=True)
+    monkeypatch.setattr(manager.Handler,"_client_ip",lambda _self:manager.ipaddress.ip_address("10.98.184.25"))
+    monkeypatch.setattr(fixture.state,"worktrees",lambda:[])
+    with _running_manager(fixture.state) as base_url:
+        assert sign_in(base_url).headers["Location"] == "/app"
+        with urlopen(Request(base_url+"/api/worktrees",headers={"Authorization":"Bearer "+fixture.token})) as response:
             assert response.status == 200
+    assert fixture.exchanges[0][0].startswith("http://127.0.0.1:")
+
 
 
 def test_capability_token_is_created_atomically_with_owner_only_mode(
@@ -2773,8 +2455,9 @@ def test_service_env_adds_repo_harness_without_losing_pythonpath(
 def test_federation_settings_offer_only_online_service_ports(
     tmp_path, monkeypatch,
 ) -> None:
-    state = manager.ManagerState(tmp_path, "python", server_role="feat")
-    token, _, _ = state._issue_session("admin@default", "super_admin")
+    from tests.manager_browser_fixture import manager_identity
+    fixture=manager_identity(tmp_path,monkeypatch,username="admin@default",admin=True)
+    state, token = fixture.state, fixture.token
     routes = [
         manager.ServiceRoute(
             server_id=state.server_id,

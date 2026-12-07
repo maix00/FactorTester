@@ -1,0 +1,30 @@
+{
+  "raw_sha256": {
+    "result.json": "8319f8f9fec1c5e78b810883989630aa4a0bcd654cdf4acf07b6d5fcd0b2fc3f",
+    "phase1.json": "1b01985f0bf19de0f1e57d4eeaa0a9480250ad0202cf2f35e7321c947a4a3004"
+  },
+  "status": "market inspection passed; replay blocked",
+  "physical_contract_candidates": 22,
+  "roll_file_sha256": "447317b74609bca3f1b6dac0279cc23fd8d064a54f02cee521523b664fd93fda",
+  "public_metadata_sha256": "ac70c2181f12afd70a666776a756d444a6d8a3c6194284676892da6138f2bba8",
+  "missing_tables": [
+    "src_contract_lifecycle",
+    "historical_field_values"
+  ],
+  "settlement_price_column_present": false,
+  "cgroup": {
+    "memory_max": 1073741824,
+    "swap_max": 0,
+    "swap_current": 0,
+    "memory_peak": 465870848,
+    "events": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    }
+  },
+  "scope": "footer candidates and stable immutable DB; no factor or trading execution"
+}

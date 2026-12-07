@@ -4,9 +4,10 @@ from __future__ import annotations
 import re
 import sqlite3
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import pandas as pd
+if TYPE_CHECKING:
+    import pandas as pd
 
 
 class _ClosingConnection(sqlite3.Connection):
@@ -20,21 +21,33 @@ class _ClosingConnection(sqlite3.Connection):
 
 
 def connect_sqlite(
-    db_path: str | Path,
+    db_path: str | Path | None,
     *,
     foreign_keys: bool = False,
     readonly: bool = False,
     timeout: float = 30.0,
+    check_same_thread: bool = True,
 ) -> sqlite3.Connection:
-    path = Path(db_path)
-    if not readonly:
-        path.parent.mkdir(parents=True, exist_ok=True)
-    target = f"file:{path}?mode=ro" if readonly else str(path)
+    """Open a closing connection; None is SQLite's unnamed temporary disk DB.
+
+    Persistent owners may retain the connection and close it explicitly. Sharing
+    it across threads requires the caller's synchronization, as in product pages.
+    """
+    if db_path is None:
+        if readonly:
+            raise ValueError("an unnamed temporary database cannot be readonly")
+        target = ""
+    else:
+        path = Path(db_path)
+        if not readonly:
+            path.parent.mkdir(parents=True, exist_ok=True)
+        target = path.absolute().as_uri() + "?mode=ro" if readonly else str(path)
     conn = sqlite3.connect(
         target,
         timeout=timeout,
         factory=_ClosingConnection,
         uri=readonly,
+        check_same_thread=check_same_thread,
     )
     conn.row_factory = sqlite3.Row
     conn.execute(f"PRAGMA busy_timeout = {max(0, int(timeout * 1000))}")

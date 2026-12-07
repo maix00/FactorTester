@@ -4,15 +4,18 @@ from __future__ import annotations
 
 from typing import Any
 
-from server.modules.shared.factor_param_utils import (
-    factor_param_value_display,
+from server.services.factor_inputs.frozen_records import (
     frozen_factor_dependencies,
     frozen_factor_records_from_values,
-    normalize_factor_param_row,
     unique_frozen_factor_records,
 )
+from server.services.factor_inputs.rows import (
+    factor_param_value_display,
+    factor_param_value_storage,
+    normalize_factor_param_row,
+)
 from server.services.strategy_plans import normalize_strategy_plan
-from server.services.strategy_source_inspection import inspect_source
+from tools.strategy_contract.source_inspection import inspect_source
 from server.services.transient_strategy_sources import validate_entries
 
 
@@ -59,7 +62,7 @@ def instantiate_factor_metadata(
         or getattr(family, 'owner_ref', '')
         or '',
     ).strip().removeprefix('principal:')
-    from server.modules.shared.factor_param_resolver import resolve_factor_param_value
+    from server.services.factor_inputs.resolver import resolve_factor_param_value
     from tools.factors.factor_param_resolution import factor_param_resolver_scope
     with factor_param_resolver_scope(lambda value: resolve_factor_param_value(
         value, username=principal or None, frozen_by_ref=frozen_by_ref,
@@ -73,11 +76,27 @@ def instantiate_factor_metadata(
         *raw_dependencies,
         *frozen_factor_dependencies(family.params, normalized),
     ])
-    from server.modules.shared.factor_instance_metadata import (
+    from server.services.factor_inputs.instance_metadata import (
         build_factor_instance_metadata,
     )
     instance = build_factor_instance_metadata(
         family, factor, normalized, factor_dependencies=dependencies,
+    )
+    # Parameter editors may carry a composed Alpha expression directly (for
+    # example, a Bundle-bound column wrapped in a continuous-adjustment
+    # operator). The source-free alias composer intentionally renders scalar
+    # aliases; use the already-resolved Alpha graph for this case so its
+    # operator policy and exact expression remain visible in the formula.
+    from alpha.factor import FactorExpr as AlphaFactorExpr
+    from tools.parameters import DataColumnParam, FactorParam
+    composed_expression_input = any(
+        isinstance(parameter, (DataColumnParam, FactorParam))
+        and isinstance(normalized.get(parameter.alias), AlphaFactorExpr)
+        for parameter in family.params
+    )
+    resolved_math_expr = (
+        resolved_formula if composed_expression_input
+        else instance.get("resolved_math_expr") or resolved_formula
     )
     return {
         "factor_alias": str(factor.alias),
@@ -89,13 +108,20 @@ def instantiate_factor_metadata(
             )
             for parameter in family.params
         },
+        # The display map intentionally keeps concise aliases. Freeze the
+        # JSON-safe values separately so source-qualified columns and nested
+        # adjustment expressions survive RunSpec hydration.
+        "normalized_params_storage": {
+            parameter.alias: factor_param_value_storage(
+                parameter, normalized.get(parameter.alias),
+            )
+            for parameter in family.params
+        },
         # math_expr = 因子家族的_LATEX模板_（自包含，参数以 \textcolor{red}{alias} 占位，未做
         # 参数替换/嵌套叠加）。resolved_math_expr = 参数解析+嵌套因子叠加后的完整公式。
         # 前端查看模式渲染 resolved_math_expr；编辑/新建模式用 math_expr(模板)+参数列表现场叠加。
         "math_expr": str(template_formula or resolved_formula or ""),
-        "resolved_math_expr": str(
-            instance.get("resolved_math_expr") or resolved_formula or ""
-        ),
+        "resolved_math_expr": str(resolved_math_expr or ""),
         "resolved_math_expr_version": instance.get(
             "resolved_math_expr_version"
         ),

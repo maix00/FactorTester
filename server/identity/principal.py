@@ -26,18 +26,3 @@ class Principal:
             self.alias = self.name
             self.serial = 1
         self.desc = f"用户 {self.alias}"
-
-    @property
-    def testers(self) -> list:
-        return []
-
-    def add_tester(self, tester: object) -> None:
-        del tester
-
-    def remove_tester(self, tester: object) -> None:
-        del tester
-
-    def cleanup_testers(self) -> None:
-        from server.services.page_runtime import cleanup_user_pages
-
-        cleanup_user_pages(self)

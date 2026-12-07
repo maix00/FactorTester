@@ -3,7 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from tools.data.types import DataFreq
-from tools.factors.evaluation.batch import (
+from tools.factors.adapters.alpha.execution.batch import (
     PreparedEvaluationBatch,
     release_evaluation_batch,
 )

@@ -1,34 +1,27 @@
-"""Fill-time Chinese futures commissions using NautilusTrader's FeeModel API.
-
-FactorTester owns the frozen exchange-rule history. NautilusTrader remains the
-execution and accounting authority: this model supplies only the commission
-for the actual fill. The caller must classify each fill as opening, closing,
-or closing today's position from its order/position ledger. An ambiguous fill
-is rejected rather than charged at an arbitrary rate.
-"""
+"""Freeze point-in-time commission inputs for Nautilus's native fill model."""
 
 from __future__ import annotations
 
-from bisect import bisect_right
-from collections.abc import Iterable
+import hashlib
+import json
+import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
-from itertools import pairwise
-from typing import Literal
+from typing import Any
 
 import pandas as pd
 
+from server.services.nautilus_bridge.native_decimal import is_native_nonnegative_decimal
 from server.services.nautilus_bridge.trading_fields import (
-    MARKET_RULE_FIELDS,
-    EffectiveRule,
-    FrozenTradingFields,
+    TradingFieldSnapshot,
     TradingFieldEvent,
     TradingFieldSource,
-    iter_trading_field_timeline,
+    resolve_trading_field_values_at,
 )
-from tools.data.field_history import FieldHistoryProvider
+from traderesearch_data.rules import EffectiveTradingFieldProvider
 
-FeeAction = Literal["open", "close", "close_today"]
 FEE_FIELDS = (
     "OpenRatioByMoney", "OpenRatioByVolume",
     "CloseRatioByMoney", "CloseRatioByVolume",
@@ -36,7 +29,7 @@ FEE_FIELDS = (
 )
 
 
-def _event_ns(value: str, timezone: str) -> int:
+def _event_ns(value: str | datetime | pd.Timestamp, timezone: str) -> int:
     at = pd.Timestamp(value)
     if pd.isna(at):
         raise ValueError("fee rule has no effective timestamp")
@@ -52,14 +45,102 @@ class FeeRuleAt:
     rates: tuple[tuple[Decimal, Decimal], tuple[Decimal, Decimal],
                  tuple[Decimal, Decimal]]
 
-    def commission(self, action: FeeAction, quantity: Decimal, price: Decimal) -> Decimal:
-        if action not in {"open", "close", "close_today"}:
-            raise ValueError(f"unknown fill action {action!r}")
-        by_money, by_volume = self.rates[("open", "close", "close_today").index(action)]
-        return price * quantity * self.multiplier * by_money + quantity * by_volume
+
+def native_fee_schedule_payload(
+    schedules: Mapping[str, tuple[FeeRuleAt, ...]],
+) -> dict[str, list[tuple[int, str, tuple[tuple[str, str], ...]]]]:
+    """Serialize physical-contract rules once at the native engine boundary."""
+    return {
+        instrument: [
+            (rule.effective_ns, str(rule.multiplier), tuple(
+                (str(money), str(volume)) for money, volume in rule.rates
+            ))
+            for rule in rules
+        ]
+        for instrument, rules in schedules.items()
+    }
 
 
-def freeze_fee_schedule(timeline: Iterable[FrozenTradingFields]) -> tuple[FeeRuleAt, ...]:
+def native_fee_schedule_ref(payload: Mapping[str, object]) -> str:
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return "fee-schedule:sha256:" + hashlib.sha256(encoded).hexdigest()
+
+
+def historical_fee_schedule_refs(venues: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    return {
+        venue["name"]: fee["schedule_ref"]
+        for venue in venues
+        if (fee := venue["native_config"]["fee_model"])["type"] == "historical_schedule"
+    }
+
+
+def fee_schedules_for_venues(
+    venues: Iterable[Mapping[str, Any]], payload: object, *, allow_bound_source: bool = False,
+) -> dict[str, dict[str, tuple[FeeRuleAt, ...]]]:
+    """Verify explicit schedules and validate refs for tables supplied by the bound node."""
+    refs = historical_fee_schedule_refs(venues)
+    payload = {} if payload is None else payload
+    if not isinstance(payload, Mapping) or set(payload) - refs.keys():
+        raise ValueError("frozen fee schedules must match the historical fee Venues")
+    missing = refs.keys() - payload.keys()
+    if missing and (
+        not allow_bound_source or any(
+            not re.fullmatch(r"fee-schedule:sha256:[0-9a-f]{64}", refs[venue]) for venue in missing
+        )
+    ):
+        raise ValueError("historical fees need a frozen table or a content ref on a bound execution node")
+
+    def exact_decimal(value: object) -> Decimal:
+        if not isinstance(value, str) or len(value) > 64:
+            raise ValueError("fee amounts must be exact decimal text")
+        try:
+            result = Decimal(value)
+        except ArithmeticError as exc:
+            raise ValueError("invalid decimal fee amount") from exc
+        if not is_native_nonnegative_decimal(result) or str(result) != value:
+            raise ValueError("fee amount is outside the canonical native decimal range")
+        return result
+
+    def parse_rows(rows: object) -> tuple[FeeRuleAt, ...]:
+        if not isinstance(rows, (list, tuple)) or not rows:
+            raise ValueError("physical fee schedule is empty")
+        rules: list[FeeRuleAt] = []
+        for row in rows:
+            if not isinstance(row, (list, tuple)) or len(row) != 3:
+                raise ValueError("invalid historical fee row")
+            at, raw_multiplier, rates = row
+            if type(at) is not int or not 0 <= at < 2**64 or (rules and at <= rules[-1].effective_ns):
+                raise ValueError("fee effective times must be strictly ordered Unix nanoseconds")
+            multiplier = exact_decimal(raw_multiplier)
+            if not multiplier or (rules and rules[-1].multiplier != multiplier):
+                raise ValueError("physical fee schedule requires a constant positive multiplier")
+            if not isinstance(rates, (list, tuple)) or len(rates) != 3:
+                raise ValueError("fee row must define open, close, and close-today rates")
+            parsed = []
+            for rate in rates:
+                if not isinstance(rate, (list, tuple)) or len(rate) != 2:
+                    raise ValueError("fee rate requires notional and per-contract amounts")
+                parsed.append((exact_decimal(rate[0]), exact_decimal(rate[1])))
+            rules.append(FeeRuleAt(at, multiplier, (parsed[0], parsed[1], parsed[2])))
+        return tuple(rules)
+
+    result = {}
+    for venue, contracts in payload.items():
+        ref = refs[venue]
+        if not isinstance(contracts, Mapping) or not contracts:
+            raise ValueError(f"{venue} requires frozen physical fee schedules")
+        schedules = {}
+        for instrument, rows in contracts.items():
+            if not isinstance(instrument, str) or not instrument.endswith(f".{venue}"):
+                raise ValueError(f"historical fee schedule has an instrument outside {venue}")
+            schedules[instrument] = parse_rows(rows)
+        if native_fee_schedule_ref(native_fee_schedule_payload(schedules)) != ref:
+            raise ValueError(f"{venue} fee schedule differs from the frozen ref")
+        result[venue] = schedules
+    return result
+
+
+def freeze_fee_schedule(timeline: Iterable[TradingFieldSnapshot]) -> tuple[FeeRuleAt, ...]:
     """Compress streamed rule snapshots to fee changes without retaining bars."""
     instrument = None
     source = None
@@ -108,20 +189,9 @@ def freeze_fee_schedule(timeline: Iterable[FrozenTradingFields]) -> tuple[FeeRul
     return tuple(result)
 
 
-def _instrument_product_code(instrument: str) -> str | None:
-    """Limit candidate notices; unknown identities conservatively scan all."""
-    import re
-
-    parts = instrument.split("|")
-    name = parts[2] if len(parts) == 4 and parts[1] == "F" else parts[0]
-    match = re.match(r"[A-Za-z]+", name)
-    return match.group(0).upper() if match else None
-
-
 def freeze_fee_schedule_from_history(
     *, source: TradingFieldSource, instrument: str,
-    events: Iterable[TradingFieldEvent], provider: FieldHistoryProvider,
-    rules: Iterable[EffectiveRule],
+    events: Iterable[TradingFieldEvent], provider: EffectiveTradingFieldProvider,
 ) -> tuple[FeeRuleAt, ...]:
     """Resolve only historical rule boundaries, scanning market events once.
 
@@ -129,27 +199,34 @@ def freeze_fee_schedule_from_history(
     there is no market bar at that instant. A day-only change still fails
     closed in ``freeze_fee_schedule`` until a session boundary is supplied.
     """
-    frame = provider.frame
-    candidate_rows = frame[frame["field_name"].isin(MARKET_RULE_FIELDS)]
-    product = _instrument_product_code(instrument)
-    if product is not None:
-        candidate_rows = candidate_rows[
-            candidate_rows["instrument"].astype(str).str.upper().isin((product, "*"))
-        ]
-    boundaries = sorted({
-        _event_ns(str(value), source.timezone)
-        for value in candidate_rows["effective_timestamp"].dropna()
-    })
+    fields = ("VolumeMultiple", *FEE_FIELDS)
+    all_boundaries = getattr(provider, "effective_rule_boundaries", None)
+    if all_boundaries is None:
+        exact_times = provider.effective_timestamps(instrument, fields)
+        trading_days = None
+    else:
+        exact_times, trading_days = all_boundaries(instrument, fields)
+    boundaries = tuple(_event_ns(value, source.timezone) for value in exact_times)
 
     def sparse_events():
         previous_ns = None
         previous_day = None
         last_yielded_ns = None
         boundary_index = 0
+        day_index = 0
         for event in events:
-            current_ns = _event_ns(str(event.timestamp), source.timezone)
+            current_ns = _event_ns(event.timestamp, source.timezone)
             if previous_ns is not None and current_ns <= previous_ns:
                 raise ValueError("market events must be strictly time ordered")
+            day_boundary = event.trading_day != previous_day
+            if trading_days is not None:
+                if previous_day is not None and event.trading_day < previous_day:
+                    raise ValueError("physical fee trading days must be ordered")
+                next_index = day_index
+                while next_index < len(trading_days) and trading_days[next_index] <= event.trading_day:
+                    next_index += 1
+                day_boundary = next_index != day_index
+                day_index = next_index
             exact_boundary = False
             while boundary_index < len(boundaries) and boundaries[boundary_index] <= current_ns:
                 boundary_ns = boundaries[boundary_index]
@@ -162,8 +239,7 @@ def freeze_fee_schedule_from_history(
                 boundary = pd.Timestamp(boundary_ns, tz="UTC").tz_convert(source.timezone)
                 yield TradingFieldEvent(boundary, event.trading_day)
                 last_yielded_ns = boundary_ns
-            if (previous_ns is None or event.trading_day != previous_day
-                    or exact_boundary):
+            if previous_ns is None or day_boundary or exact_boundary:
                 yield event
                 last_yielded_ns = current_ns
             previous_ns, previous_day = current_ns, event.trading_day
@@ -171,60 +247,10 @@ def freeze_fee_schedule_from_history(
             # Validate the last observed trading day and source coverage.
             yield event
 
-    return freeze_fee_schedule(iter_trading_field_timeline(
-        source=source, instrument=instrument, events=sparse_events(),
-        provider=provider, rules=rules,
-    ))
-
-
-def make_nautilus_fee_model(
-    schedule: tuple[FeeRuleAt, ...], *,
-    clock: object,
-    currency: str,
-):
-    """Use the pinned NautilusTrader extension point at the actual fill time.
-
-    NautilusTrader supplies the pre-fill FIFO inventory allocation. Carried inventory is closed
-    first; fees are then split across open, close-today and close-yesterday quantities at the
-    historical rate effective at the fill timestamp. The adapter does not infer offsets from
-    buy/sell direction alone.
-    """
-    from nautilus_trader.execution import FeeModel
-    from nautilus_trader.model import Money
-
-    if not schedule or any(a.effective_ns >= b.effective_ns
-                           for a, b in pairwise(schedule)):
-        raise ValueError("invalid effective-dated fee schedule")
-    if not currency:
-        raise ValueError("commission currency is required")
-    boundaries = tuple(rule.effective_ns for rule in schedule)
-
-    class HistoricalFeeModel(FeeModel):
-        def _rule_at_fill(self):
-            now_ns = int(clock.timestamp_ns())
-            offset = bisect_right(boundaries, now_ns) - 1
-            if offset < 0:
-                raise ValueError("no historical fee rule effective at fill time")
-            return schedule[offset]
-
-        def get_commission(self, order, fill_quantity, fill_px, instrument):
-            rule = self._rule_at_fill()
-            amount = rule.commission(
-                "open", Decimal(str(fill_quantity)), Decimal(str(fill_px)),
-            )
-            return Money.from_str(f"{amount} {currency}")
-
-        def get_commission_with_position_context(
-            self, order, fill_quantity, fill_px, instrument, underlying_px,
-            open_qty, close_today_qty, close_yesterday_qty,
-        ):
-            rule = self._rule_at_fill()
-            price = Decimal(str(fill_px))
-            amount = (
-                rule.commission("open", Decimal(str(open_qty)), price)
-                + rule.commission("close_today", Decimal(str(close_today_qty)), price)
-                + rule.commission("close", Decimal(str(close_yesterday_qty)), price)
-            )
-            return Money.from_str(f"{amount} {currency}")
-
-    return HistoricalFeeModel()
+    return freeze_fee_schedule(
+        resolve_trading_field_values_at(
+            source=source, instrument=instrument, event=event,
+            provider=provider, fields=fields,
+        )
+        for event in sparse_events()
+    )

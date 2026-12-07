@@ -1,0 +1,74 @@
+{
+  "dry_run": true,
+  "expected": {
+    "source_revision": "a618425016ff62ea4f51d3e841fd86aa9a551bf0",
+    "alpha_revision": "1e88eda062556fbb415c253bf5ecc0d863088569",
+    "nautilus_revision": "850675772f632ceeb7f81dd7a42f645bff72e270",
+    "composition_lock_sha256": "53f69e79c4248205376df294f215fe26ec3c4a36eaa87385e3248727a1de9d1d",
+    "requirements_sha256": "cc2ca811806d7a3617ecfd4a327b9f0a571ed5749035e4149c8f2ca56949d0de",
+    "platform": "linux/amd64",
+    "python_abi": "cp314"
+  },
+  "image_id": null,
+  "admitted_for_offline_probe": false,
+  "blockers": [
+    "immutable_image_id_missing",
+    "linux_amd64_image_required",
+    "image_source_revision_mismatch",
+    "image_nautilus_revision_mismatch",
+    "matching_linux_native_receipt_required"
+  ],
+  "budgets_mib": {
+    "io_probe": 1024,
+    "worker_and_controller": 2048,
+    "data_io": 1024,
+    "rabbitmq": 512,
+    "couchdb": 1024,
+    "keycloak": 1200
+  },
+  "worker_cpus": 2,
+  "worker_children": 1,
+  "prefetch": 1,
+  "swap": false,
+  "total_runtime_budget_mib": 5808,
+  "container_entrypoint": "python",
+  "pull_policy": "never",
+  "production_registration": false,
+  "next_step": "inspect or prepare matching immutable runtime",
+  "receipt_limit": "An offline receipt is a claim from a trusted build/distribution; verify the actual binary inside the image before worker acceptance.",
+  "host_facts": {
+    "source": "operator independently verified on LeoMax; not a probe from this session",
+    "docker_linux_version": "29.7.2",
+    "cpu_count": 24,
+    "memory_total_bytes": 16466497536,
+    "storage_driver": "overlayfs",
+    "wsl_distribution": "docker-desktop",
+    "wsl_state": "Running",
+    "wsl_version": 2,
+    "containers": 0,
+    "images": [
+      {
+        "tag": "factortester-local-server-manager:latest",
+        "reported_size": "2.09 GB"
+      },
+      {
+        "tag": "wireguard:latest",
+        "reported_size": "22.9 MB"
+      },
+      {
+        "tag": "alpine/git",
+        "reported_size": "143 MB"
+      }
+    ]
+  },
+  "validation": {
+    "local_platform": "macOS arm64",
+    "focused_tests": 81,
+    "cross_process_io_rows": 8193,
+    "linux_execution": false,
+    "docker_commands_executed": false,
+    "image_pulls": 0,
+    "native_builds": 0,
+    "production_changes": false
+  }
+}

@@ -11,6 +11,16 @@ export function jobURL(job: JobReference, suffix = ""): string {
   if (job.service_port) params.set("port", String(job.service_port));
   return `/api/jobs/${encodeURIComponent(job.job_id)}${suffix}${params.size ? `?${params}` : ""}`;
 }
+export function supplementalJobPageArgs(
+  parent: JobReference, child: { job_id: string; port?: number; service_port?: number },
+): Record<string, string | number | undefined> {
+  const port = child.service_port || child.port;
+  return {
+    jobId: child.job_id, serverId: parent.server_id,
+    ...(port && port > 0 ? { servicePort: port } : {}),
+  };
+}
+
 export const terminalStatus = (status?: string): boolean => ["succeeded", "failed", "cancelled"].includes(status || "");
 export function progressPercent(progress: Record<string, unknown> | null, status?: string): number | undefined {
   if (status === "succeeded") return 100;
@@ -23,9 +33,11 @@ export function progressPercent(progress: Record<string, unknown> | null, status
 /** Current Manager envelope: routing metadata and task_detail.job stay distinct. */
 export function jobDetailOf(payload: Record<string, any>): Record<string, any> {
   const task = payload.task_detail || payload;
-  return { ...task, ...(task.job || {}),
-    progress: task.progress ?? task.job?.progress,
-    run_spec_hash: task.job?.run_spec_hash ?? task.run_spec_hash,
+  return { ...payload, ...task, ...(task.job || {}),
+    progress: task.progress ?? task.job?.progress ?? payload.progress,
+    run_spec_hash: task.job?.run_spec_hash ?? task.run_spec_hash ?? payload.run_spec_hash,
+    result_summary: task.results?.summary ?? task.result_summary ?? payload.result_summary,
+    error: task.results?.error ?? task.error ?? payload.error,
   };
 }
 export function runSpecURL(hash: string, serverID?: string): string {

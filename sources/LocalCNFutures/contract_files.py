@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 
@@ -15,6 +16,19 @@ EXCHANGE_SHORT_TO_ID = {
 }
 
 
+_EXCHANGE_ID_TO_SHORT = {exchange: suffix for suffix, exchange in EXCHANGE_SHORT_TO_ID.items()}
+_LISTED_CONTRACT_UID = re.compile(r"[A-Z]+\|F\|[A-Z0-9]+\|[0-9]+[A-Z]*")
+
+
+def product_code_from_contract_uid(contract_uid: str) -> str:
+    exchange, separator, remainder = contract_uid.partition("|F|")
+    product, delimiter, month = remainder.partition("|")
+    if (not separator or not delimiter or not product or not month
+            or "|" in month or exchange not in _EXCHANGE_ID_TO_SHORT):
+        raise ValueError("invalid LocalCNFutures settlement contract identity")
+    return f"{product}.{_EXCHANGE_ID_TO_SHORT[exchange]}"
+
+
 def portable_contract_filename(alias: str, suffix: str = ".parquet") -> str:
     """Return the Windows-safe filename used for newly generated data."""
     return f"{str(alias).replace('|', '_')}{suffix}"
@@ -23,6 +37,25 @@ def portable_contract_filename(alias: str, suffix: str = ".parquet") -> str:
 def resolve_contract_parquet_path(folder: str | Path, alias: str) -> Path:
     """Return the canonical cross-platform path for a contract."""
     return Path(folder) / portable_contract_filename(alias)
+
+
+def catalog_minute_contract_path(contract_uid: str) -> Path:
+    """Use the Local Bundle's physical member, even when other sources list the contract."""
+    from . import MINK_PRODUCT_DIR
+
+    if (_LISTED_CONTRACT_UID.fullmatch(contract_uid) is None
+            or contract_uid.split("|", 1)[0] not in _EXCHANGE_ID_TO_SHORT):
+        raise ValueError(f"unsupported LocalCNFutures contract UID: {contract_uid}")
+    return resolve_contract_parquet_path(MINK_PRODUCT_DIR, contract_uid)
+
+
+def find_catalog_contract(contract_uid: str):
+    """Resolve an explicitly selected Local contract without listing all products."""
+    from .CNFutures import CNFuturesContract, term_contract_has_day_data
+
+    if catalog_minute_contract_path(contract_uid).is_file() or term_contract_has_day_data(contract_uid):
+        return CNFuturesContract(contract_uid)
+    return None
 
 
 def contract_alias_from_path(path: str | Path) -> str:

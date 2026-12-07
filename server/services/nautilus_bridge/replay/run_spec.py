@@ -1,0 +1,325 @@
+"""Resolve frozen RunSpec inputs into the native replay boundary."""
+from __future__ import annotations
+
+from contextlib import ExitStack
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
+
+from server.jobs.report_outputs.definitions import selected_outputs_for_run
+from server.jobs.report_outputs.native_backtest import (
+    FACTOR_SERIES, FACTOR_SERIES_FILE, NATIVE_REPORT_FILES,
+)
+from .routed_catalogs import catalog_set_inputs, signal_catalog_aliases, term_curve_inputs
+from server.services.nautilus_bridge.replay import family_policy, factor_planning
+from server.services.nautilus_bridge.replay.strategy import (
+    run_strategy_families_replay,
+)
+from .factor_artifacts import (
+    MAX_FACTOR_ARTIFACT_BYTES, factor_artifact_directory, write_factor_manifest,
+)
+from tools.data.types.time_freq import DataFreq
+from traderesearch_data.nautilus import CatalogSet
+
+
+def run_strategy_family_run_spec(
+    *, job_spec: dict[str, Any], plan: dict[str, Any], output_dir: Path,
+    adjustment_reader=None, check_cancelled=None, catalog_stager=None,
+) -> dict[str, Any]:
+    """Resolve frozen factor roles and stage product catalogs from a Job RunSpec."""
+    if "catalog_inputs" in plan:
+        raise ValueError("RunSpec replay cannot accept prebuilt catalog inputs")
+    with ExitStack() as staging_scope:
+        return _run_strategy_family_run_spec(
+            job_spec=job_spec, plan=plan, output_dir=Path(output_dir),
+            adjustment_reader=adjustment_reader, staging_scope=staging_scope,
+            check_cancelled=check_cancelled, catalog_stager=catalog_stager,
+        )
+
+
+def _run_strategy_family_run_spec(
+    *, job_spec: dict[str, Any], plan: dict[str, Any], output_dir: Path,
+    adjustment_reader, staging_scope: ExitStack, check_cancelled, catalog_stager,
+) -> dict[str, Any]:
+    from server.services.nautilus_bridge.runtime_status import nautilus_runtime_status
+
+    runtime = nautilus_runtime_status()
+    if not runtime["compatible"]:
+        raise ValueError(
+            "Nautilus runtime unavailable or version-mismatched: "
+            f"found={runtime['version'] or 'missing'} expected={runtime['expected']}"
+        )
+
+    # Validate the frozen execution contract before resolving strategy code or
+    # staging market data.
+    run_spec_value = job_spec.get('run_spec') if isinstance(job_spec, dict) else None
+    configuration = run_spec_value.get('configuration') if isinstance(run_spec_value, dict) else None
+    analyses = configuration.get('analyses') if isinstance(configuration, dict) else None
+    backtest = analyses.get('backtest') if isinstance(analyses, dict) else None
+    execution = backtest.get('execution') if isinstance(backtest, dict) else None
+    contract = execution.get('nautilus_contract') if isinstance(execution, dict) else None
+    settings = contract.get('settings') if isinstance(contract, dict) else None
+    if not isinstance(settings, dict):
+        raise ValueError('strategy Job requires frozen Nautilus execution settings')
+    report_analysis = contract.get("report_analysis") or {}
+    selected_outputs = frozenset(selected_outputs_for_run(run_spec_value, "backtest"))
+    report_outputs = selected_outputs.intersection(NATIVE_REPORT_FILES)
+    from server.services.nautilus_bridge.config import (
+        NATIVE_BAR_REPLAY_CAPABILITIES,
+        compile_frozen_execution_plan,
+    )
+    from .settlement import frozen_run_settlement_inputs
+
+    if "settlement_inputs" in plan:
+        raise ValueError("settlement inputs must be frozen in the RunSpec")
+    settlement_pins = frozen_run_settlement_inputs(run_spec_value)
+    capabilities = NATIVE_BAR_REPLAY_CAPABILITIES
+    if settlement_pins is not None:
+        capabilities = capabilities | {"daily_settlement"}
+    from server.services.nautilus_bridge.historical_fees import (
+        fee_schedules_for_venues, historical_fee_schedule_refs,
+    )
+
+    source_fee_binding = plan.get("execution_binding") if run_spec_value.get("data_requirements") else None
+    venues = settings.get("venues") or ()
+    fee_refs = historical_fee_schedule_refs(venues)
+    fee_schedules = fee_schedules_for_venues(
+        venues, contract.get("historical_fee_schedules"),
+        allow_bound_source=bool(source_fee_binding),
+    )
+    if fee_refs:
+        capabilities = capabilities | {"historical_fee_schedule"}
+    execution_plan = compile_frozen_execution_plan(
+        settings, feed_kind='bar',
+        adapter_capabilities=capabilities,
+    )
+
+    if settlement_pins is not None and not execution_plan.instrument_execution_policy.requires_daily_settlement_adapter:
+        raise ValueError("settlement inputs were supplied for a disabled policy")
+
+    from .margin_schedule import parse_margin_schedules
+
+    margin_schedules = parse_margin_schedules(contract.get("historical_margin_schedules"), execution_plan.venues)
+    from .consumers import resolve_strategy_consumers
+
+    shared = configuration.get("shared") or {}
+    consumers = resolve_strategy_consumers(
+        plan.get("strategy_families"), shared=shared,
+        owner=str(job_spec.get("_owner") or job_spec.get("owner") or ""),
+    )
+    term_columns = factor_planning._required_term_curve_columns(
+        expression
+        for consumer in consumers
+        for expression in consumer["factor_bindings"].values()
+    )
+    from server.services.nautilus_bridge.catalog_plan import catalog_staging_requests, signal_products_for_staging
+
+    source_adapter = plan.get("source_adapter") or {}
+    window = plan.get("run_window") or {}
+    staging_requests = plan.get("catalog_staging") or catalog_staging_requests(run_spec_value)
+    signal_products = signal_products_for_staging(staging_requests)
+    factor_expressions = family_policy._family_factor_expressions(consumers)
+    adjustment_roots = factor_planning.adjustment_planning_roots(
+        factor_expressions, factor_mode=execution_plan.factor_mode,
+    )
+    adjustment_input_plans = factor_planning._required_adjustment_input_plans(
+        adjustment_roots, products=signal_products,
+        factor_mode=execution_plan.factor_mode,
+    )
+    adjustment_data_columns = factor_planning._required_adjustment_data_columns(
+        adjustment_roots, adjustment_input_plans=adjustment_input_plans,
+        factor_mode=execution_plan.factor_mode,
+    )
+    adjustment_operators = factor_planning._required_adjustment_operators(
+        adjustment_roots, factor_mode=execution_plan.factor_mode,
+    )
+    from server.services.nautilus_bridge.catalog_staging import stage_run_spec_catalogs
+    from server.services.nautilus_bridge.warmup import (
+        derive_catalog_history_requirement, freeze_warmup_settings,
+    )
+
+    data_start = str(window.get("start") or "")
+    performance_start = str(execution_plan.start_utc)
+    history_requirement = None
+    warmup_policy = execution_plan.factor_warmup or freeze_warmup_settings()
+    if warmup_policy.mode == "auto":
+        frequency = str(source_adapter.get("frequency") or "")
+        if not frequency:
+            raise ValueError("automatic factor warmup requires a frozen source frequency")
+        history_requirement = derive_catalog_history_requirement(
+            factor_expressions,
+            source_freq=DataFreq(frequency),
+            products=signal_products,
+            factor_mode=execution_plan.factor_mode,
+        )
+    if ("settlement_history_requirement" in run_spec_value
+            and run_spec_value["settlement_history_requirement"] != history_requirement):
+        raise ValueError("Alpha history differs from the frozen settlement plan")
+    if warmup_policy.mode == "custom":
+        from server.services.nautilus_bridge.catalog_staging import _ns
+
+        custom_start = warmup_policy.data_start_utc
+        if _ns(custom_start) > _ns(execution_plan.start_utc):
+            raise ValueError("custom warmup starts after the run window")
+        # The portable plan can already require an earlier frozen tape.
+        # Keep it intact: trimming can change periodic scope anchors even
+        # when the remaining bars satisfy a window's nominal history.
+        if _ns(custom_start) < _ns(data_start):
+            data_start = custom_start
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
+    catalog_root = Path(staging_scope.enter_context(TemporaryDirectory(
+        prefix=".nautilus-catalogs-", dir=output_dir.parent,
+    )))
+    if check_cancelled is not None:
+        check_cancelled()
+    stage_catalogs = catalog_stager or stage_run_spec_catalogs
+    settlement_staging = {}
+    if settlement_pins is not None:
+        settlement_staging = {
+            "settlement_inputs": settlement_pins,
+            "settlement_rule_set_ref": execution_plan.instrument_execution_policy.settlement_rule_set_ref,
+        }
+    catalogs = stage_catalogs(
+        staging_requests=staging_requests,
+        source_key=str(source_adapter.get("member_key") or ""),
+        frequency=str(source_adapter.get("frequency") or ""),
+        start_utc=data_start,
+        end_utc=str(window.get("end") or ""),
+        target_root=catalog_root,
+        max_input_bars=plan.get('max_input_bars'),
+        execution_binding=plan.get("execution_binding"),
+        job_owner=str(job_spec.get("_owner") or job_spec.get("owner") or ""),
+        term_columns=term_columns,
+        performance_start_utc=performance_start,
+        history_requirement=history_requirement,
+        **settlement_staging,
+    )
+    if check_cancelled is not None:
+        check_cancelled()
+    if not isinstance(catalogs, CatalogSet):
+        raise ValueError("RunSpec replay requires typed signal catalogs and physical execution routes")
+    if plan.get("session_calendar") is None:
+        try:
+            from server.services.nautilus_bridge.catalog_staging import (
+                build_run_spec_session_calendar,
+            )
+            plan["session_calendar"] = build_run_spec_session_calendar(
+                catalogs=catalogs,
+                timezone=(
+                    (contract.get("source_adapter") or {}).get("timezone")
+                    or settings.get("timezone")
+                ),
+            )
+        except (OSError, ValueError) as error:
+            # A fixed-window factor can still run.  A session-window factor
+            # must fail its own compilation instead of silently using 1 bar.
+            plan["session_calendar_error"] = str(error)
+    inputs, execution_inputs, execution_routes, catalog_set = catalog_set_inputs(catalogs)
+    signal_refs = catalog_set.signal_refs
+    term_curve_catalogs = term_curve_inputs(catalog_set)
+    aliases, ambiguous_aliases = signal_catalog_aliases(catalog_set)
+    selections = shared.get("product_selections")
+    routes = {row["strategy_id"]: row for row in execution_plan.strategy_venue_bindings}
+    for consumer in consumers:
+        selected = consumer.get("products")
+        route = routes.get(consumer["strategy_id"])
+        if route and selections is not None:
+            selected = []
+            for scope_ref in route["product_scope_refs"]:
+                scope = selections.get(scope_ref) if isinstance(selections, dict) else None
+                paths = (scope.get("paths") or scope.get("selected_paths")) if isinstance(scope, dict) else None
+                if not isinstance(paths, list) or not paths or any(
+                    not isinstance(path, str) or not path for path in paths
+                ):
+                    raise ValueError(f"strategy product group has no frozen paths: {scope_ref}")
+                selected.extend(paths)
+        if selected:
+            ambiguous = set(selected) & ambiguous_aliases
+            if ambiguous:
+                raise ValueError(
+                    f"strategy scope is ambiguous across frozen signal products: {sorted(ambiguous)}"
+                )
+            unknown = set(selected) - aliases.keys()
+            if unknown:
+                raise ValueError(f"strategy scope has no frozen catalog: {sorted(unknown)}")
+            consumer["products"] = list(dict.fromkeys(aliases[path] for path in selected))
+    # A portable plan's node budget bounds the sum across all catalogs.
+    # Do not multiply it by the number of selected products.
+    common=dict(inputs=inputs,output_dir=Path(output_dir),max_bars=8,
+                max_total_bars=plan.get('max_input_bars'),
+                execution_plan=execution_plan,session_calendar=plan.get('session_calendar'),
+                execution_inputs=execution_inputs,execution_routes=execution_routes,
+                input_transport="shared" if os.environ.get("TR_DATA_IO_SOCKET_PATH") else "catalog",
+                term_curve_catalogs=term_curve_catalogs,
+                report_outputs=report_outputs,
+                expected_market_inputs_sha256=job_spec.get("_expected_native_market_inputs_sha256"),
+                evaluation_split_date=report_analysis.get('evaluation_split_date'))
+    if settlement_pins is not None:
+        common["settlement_pins"] = settlement_pins
+    if fee_refs:
+        common["historical_fee_schedules"] = fee_schedules
+        if fee_refs.keys() - fee_schedules.keys():
+            common["source_fee_binding"] = source_fee_binding
+    if margin_schedules:
+        common["historical_margin_schedules"] = margin_schedules
+    adjustment_ratio_overrides = {}
+    adjustment_input_metrics = {
+        "source_rows": 0, "source_bytes": 0,
+        "source_reader_calls": 0, "rust_plan_evaluations": 0,
+    }
+    if adjustment_operators and signal_refs:
+        binding = plan.get("execution_binding") or {}
+        if not isinstance(binding, dict):
+            raise ValueError("strategy Job has no frozen adjustment source binding")
+        adjustment_ratio_overrides, adjustment_input_metrics = factor_planning.build_adjustment_ratio_overrides(
+            signal_refs=signal_refs,
+            operators=adjustment_operators,
+            plans=adjustment_input_plans,
+            data_columns=adjustment_data_columns,
+            bound_inputs=binding.get("adjustment_inputs") or (),
+            reader=adjustment_reader,
+        )
+    elif adjustment_data_columns or adjustment_input_plans:
+        raise ValueError("frozen adjustment columns require typed signal and source bindings")
+    common["adjustment_ratio_overrides"] = adjustment_ratio_overrides
+    common["adjustment_input_metrics"] = adjustment_input_metrics
+    factor_staging = None
+    if FACTOR_SERIES in selected_outputs:
+        output_dir.parent.mkdir(parents=True, exist_ok=True)
+        factor_staging = Path(staging_scope.enter_context(TemporaryDirectory(
+            prefix=".nautilus-factors-", dir=output_dir.parent,
+        )))
+        common["trace_path"] = factor_staging / FACTOR_SERIES_FILE
+        common["trace_max_bytes"] = MAX_FACTOR_ARTIFACT_BYTES
+    if check_cancelled is not None:
+        check_cancelled()
+        common["check_cancelled"] = check_cancelled
+    result = run_strategy_families_replay(**common, strategies=consumers)
+    if check_cancelled is not None:
+        check_cancelled()
+    layout = result.pop("factor_layout", None)
+    if factor_staging is not None:
+        if layout is None:
+            raise RuntimeError("native replay did not return the factor series layout")
+        result["factor_series"] = write_factor_manifest(factor_staging, layout)
+        os.replace(factor_staging, factor_artifact_directory(output_dir))
+    if len(consumers) == 1 and isinstance(
+        result.get("strategy_output_slots"), dict,
+    ):
+        consumer = consumers[0]
+        strategy_id = str(consumer["strategy_id"])
+        slots_by_strategy = result["strategy_output_slots"]
+        if strategy_id not in slots_by_strategy:
+            raise ValueError("native replay omitted the single strategy output slots")
+        slots = slots_by_strategy[strategy_id]
+        return {
+            **result,
+            "factor_roles": sorted(consumer["factor_bindings"]),
+            "publications": {
+                role: result["slices"] for role in consumer["factor_bindings"]
+            },
+            "factor_refs": dict(consumer["factor_refs"]),
+            "factor_output_slots": slots,
+        }
+    return result

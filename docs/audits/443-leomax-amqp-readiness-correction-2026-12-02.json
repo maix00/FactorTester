@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "base_revision": "44ac8760ed981e29341077989bdd0ee038374393",
+  "source_revision": "765b8ef060a29f9cfdf6853e88c8a4656c2e2cc1",
+  "preserved_failures": [
+    {
+      "sha256": "4d0d51e774d047d9d696e5681ece42ace977a87c2fbe7672572cdf59d9ccb565",
+      "status": "failed",
+      "peak_extra_bytes": 3406229556
+    },
+    {
+      "sha256": "53ab6c08f1f9cc309029b6dc97cf7cc7df9df0f441a1a2f974ba68f2e1a21c91",
+      "status": "failed",
+      "peak_extra_bytes": 3406892459
+    }
+  ],
+  "actual_rabbit_account": {
+    "uid": 999,
+    "gid": 999
+  },
+  "actual_observations": "cookie boundary passed; broker running without OOM; probe exited1; coordinating host reports AMQP ConnectionRefusedError during broker boot before listener complete",
+  "evidence_boundary": "Mac has raw result JSON only; complete container logs/listeners/config dump were not copied; no claim of independently reading them",
+  "source_configuration": "no custom Rabbit config mount or listener override; probe targets isolated127.0.0.1:5672; no listener configuration changed",
+  "fix": "bounded check_running + check_port_listener5672 + retained listeners output; existing runtime then performs bounded authenticated AMQP/vhost/channel handshake before any Job or worker; wrong-password rejection retained; broker exit/OOM checked throughout",
+  "new_retry_passed": false,
+  "focused_normal_hook_tests_passed": 23,
+  "baseline_free_bytes": 1020757929984,
+  "local_input_charge_bytes": 540163880,
+  "cumulative_cap_bytes": 4294967296,
+  "reserve_bytes": 268435456,
+  "historical_peak_extra_bytes": 3406892459,
+  "archive_name": "443-leomax-amqp-ready-queue-job-20261202.tar",
+  "archive_bytes": 174080,
+  "archive_sha256": "f14022a7cbccc4bb2b2d96a56f8369d4961125b95740d25428d8c9073bc2cb9b",
+  "manifest_sha256": "9ac2dcaa6e2a8472d33a5cff59a3304c2c739773ab7e97ee6917aa62217b6f0a",
+  "archive_file_hashes_verified": true,
+  "production_changed": false,
+  "image_build_or_pull": false,
+  "fund_group_rerun": false,
+  "official_reference": "https://www.rabbitmq.com/docs/man/rabbitmq-diagnostics.8"
+}

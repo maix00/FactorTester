@@ -5,20 +5,17 @@ from __future__ import annotations
 from collections import OrderedDict
 from datetime import datetime
 from math import isfinite
-from pathlib import Path
 from threading import RLock
 from typing import Any
 
-import orjson
-
-from server.jobs.artifacts import resolve_artifact_path
+from server.jobs.artifacts import load_json_artifact, resolve_artifact_path
 from server.manager.services.job_artifact_catalog import JobArtifactCatalog
 
 MAX_PAGE_SIZE = 200
 MAX_POINTS = 2_000
 _CACHE_ENTRY_BYTES = 32 * 1024 * 1024
 _CACHE_TOTAL_BYTES = 64 * 1024 * 1024
-_CACHE: OrderedDict[tuple[str, int, int], object] = OrderedDict()
+_CACHE: OrderedDict[tuple[str, int, str, int, int, int, int], object] = OrderedDict()
 _CACHE_BYTES = 0
 _CACHE_LOCK = RLock()
 
@@ -48,11 +45,12 @@ class JobArtifactQueryService:
         content_type = str(metadata.get("content_type") or "").lower()
         if "json" not in content_type:
             raise ValueError("only JSON artifacts support bounded queries")
-        path = resolve_artifact_path(str(metadata.get("relative_path") or ""))
-        expected_size = int(metadata.get("size_bytes") or 0)
-        if expected_size and path.stat().st_size != expected_size:
-            raise RuntimeError("artifact size metadata changed after registration")
-        return query_artifact_value(_load_json(path), request)
+        value = _load_json(
+            str(metadata.get("relative_path") or ""),
+            str(metadata.get("content_hash") or ""),
+            int(metadata.get("size_bytes") or 0),
+        )
+        return query_artifact_value(value, request)
 
 
 def query_artifact_value(
@@ -82,16 +80,22 @@ def _artifact_metadata(
     return None
 
 
-def _load_json(path: Path) -> object:
+def _load_json(relative_path: str, expected_hash: str, expected_size: int) -> object:
     global _CACHE_BYTES
+    path = resolve_artifact_path(relative_path)
     stat = path.stat()
-    key = (str(path), stat.st_size, stat.st_mtime_ns)
+    if expected_size and stat.st_size != expected_size:
+        raise RuntimeError("artifact size metadata changed after registration")
+    key = (
+        str(path), stat.st_size, expected_hash, stat.st_dev, stat.st_ino,
+        stat.st_mtime_ns, stat.st_ctime_ns,
+    )
     with _CACHE_LOCK:
         cached = _CACHE.get(key)
         if cached is not None:
             _CACHE.move_to_end(key)
             return cached
-    value = orjson.loads(path.read_bytes())
+    value = load_json_artifact(relative_path, expected_hash)
     if stat.st_size > _CACHE_ENTRY_BYTES:
         return value
     with _CACHE_LOCK:
@@ -113,7 +117,7 @@ def _table_query(
     model = _table_model(value)
     source_rows = model["rows"]
     filters = _filter_groups(request.get("filters"))
-    rows = [row for row in source_rows if _matches_filters(row, filters)]
+    rows = [row for row in source_rows if _matches_filters(row, filters)] if filters else source_rows
     facets = {
         key: sorted({
             candidate
@@ -153,6 +157,9 @@ def _series_query(
         raise TypeError("artifact does not contain a series collection")
     lower, upper = _range(request)
     maximum = _bounded_int(request.get("max_points"), 800, 20, MAX_POINTS)
+    sample_by = request.get("sample_by", "values")
+    if sample_by not in ("values", "drawdown", "max_drawdown"):
+        raise ValueError("invalid series sampling field")
     output = []
     source_points = 0
     visible_points = 0
@@ -168,7 +175,7 @@ def _series_query(
             if _in_range(timestamp, lower, upper)
         ]
         visible_points += len(visible)
-        values = raw_item.get("values")
+        values = raw_item.get(sample_by)
         values = values if isinstance(values, list) else []
         selected = _sample_indices(visible, values, maximum)
         projected = {

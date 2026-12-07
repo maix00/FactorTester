@@ -22,6 +22,13 @@ test("report math renders TeX while leaving code and factor identifiers intact",
   assert.match(html,/\$F:30m\|\$Rev:2/);assert.match(html,/<code>\$z\$<\/code>/);
 });
 
+test("report formulas sanitize CJK labels and factor parameter placeholders", () => {
+  const calls: string[] = [];
+  const engine = {renderToString:(value:string) => {calls.push(value);return `<span>${value}</span>`;}};
+  reportMarkdown('$$\n\\textcolor{red}{持有期} + $F\n$$',engine);
+  assert.deepEqual(calls,[String.raw`\textcolor{red}{\text{持有期}} + \$F`]);
+});
+
 test("report links can become safe buttons without changing ordinary links", () => {
   const html = reportMarkdown('[因子](factortester://factor/factor%3Av2%3Aabc) [external](https://example.com) [bad](javascript:alert(1))',null,
     href => href.startsWith('factortester://') ? 'a"b' : null);

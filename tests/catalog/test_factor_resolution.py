@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 
 from tools.cli.catalog import factor_resolution
-from tools.factors.formula_identity import (
+from tools.cli.identities.factor import (
     require_frozen_factor,
     require_frozen_factor_family,
 )

@@ -12,7 +12,7 @@ import {PropertyGroups} from "./property-groups.tsx";
 import {TRDataTable} from "./data-table.tsx";
 type Row=Record<string,any>;
 /** Only explicit source/version tabs hydrate executable-source metadata. */
-export function FactorFamilyDetail({family,fingerprint,onChanged}:{family:Row;fingerprint?:string;onChanged?:()=>void}):React.ReactElement {
+export function FactorFamilyDetail({family,fingerprint,onChanged,onOpenRelatedJobs,onOpenFactorTest}:{family:Row;fingerprint?:string;onChanged?:()=>void;onOpenRelatedJobs?:()=>void;onOpenFactorTest?:(factor:Row)=>void}):React.ReactElement {
  const {t}=useTranslation(),{session}=useAuth();
  const [tab,setTab]=useState('overview'),[version,setVersion]=useState(fingerprint||'current'),[exactVersion,setExactVersion]=useState('');
  const [versions,setVersions]=useState<Row[]|null>(null),[versionLimit,setVersionLimit]=useState(100),[source,setSource]=useState<{version:string;value:Row}|null>(null),[members,setMembers]=useState<Row[]|null>(null);
@@ -73,10 +73,11 @@ export function FactorFamilyDetail({family,fingerprint,onChanged}:{family:Row;fi
    <TRDataTable<Row> rows={(members||[]).slice((page-1)*size,page*size)} rowKey={row=>String(row.ref||row.factor_ref)} pagination={{page,pageSize:size,total:members?.length||0,onChange:(p,s)=>{setPage(p);setSize(s);}}} columns={[
     {key:'factor',title:t('catalog.factors'),render:(_,row)=><ObjectReference value={{kind:'factor',ref:String(row.ref||row.factor_ref),label:row.alias||row.factor_alias,owner:row.owner_username}}/>},
     {key:'owner',title:t('library.owner'),render:(_,row)=><ObjectReference value={{kind:'user',ref:String(row.owner_username||''),label:row.owner_alias}}/>},
+    ...(onOpenFactorTest?[{key:'test',title:t('catalogActions.testFactor'),render:(_:unknown,row:Row)=><Button size="small" type="link" disabled={!row.ref&&!row.factor_ref} onClick={()=>onOpenFactorTest(row)}>{t('catalogActions.testFactor')}</Button>}]:[]),
    ]}/>}
    <Button type="text" onClick={()=>{loaded.current={history:0,source:"",members:false};setRetry(value=>value+1);}}>{t('configuration.reload')}</Button>
  </Spin>}
- {canManage?<div className="tr-inline-actions"><Button danger disabled={busy} onClick={()=>void change('delete')}>{t('familyDetail.delete')}</Button>{session?.role==='super_admin'?<Button disabled={busy} onClick={()=>void change('transfer')}>{t(kind==='custom'?'familyDetail.makePublic':'familyDetail.makePrivate')}</Button>:null}</div>:null}
+ {onOpenRelatedJobs||canManage?<div className="tr-inline-actions">{onOpenRelatedJobs?<Button disabled={busy} onClick={onOpenRelatedJobs}>{t('jobs.relatedObject')}</Button>:null}{canManage?<><Button danger disabled={busy} onClick={()=>void change('delete')}>{t('familyDetail.delete')}</Button>{session?.role==='super_admin'?<Button disabled={busy} onClick={()=>void change('transfer')}>{t(kind==='custom'?'familyDetail.makePublic':'familyDetail.makePrivate')}</Button>:null}</>:null}</div>:null}
  <Modal open={!!impact} title={t(action==='delete'?'familyDetail.delete':'familyDetail.transfer')} onCancel={()=>{if(!busy)setImpact(null);}} onOk={()=>void confirm()} confirmLoading={busy} okButtonProps={{danger:action==='delete'}} cancelButtonProps={{disabled:busy}} okText={t('familyDetail.confirm')} cancelText={t('configuration.cancel')}>
   <PropertyGroups groups={[{key:'impact',title:t('familyDetail.impact'),items:[{key:'factors',label:t('catalog.factors'),value:impact?.factor_count},{key:'sets',label:t('catalog.sets'),value:impact?.factor_sets?.length||0},{key:'accounts',label:t('library.owner'),value:new Set((impact?.registrations||[]).map((row:Row)=>row.username)).size}]}]}/>
  </Modal></section>;

@@ -1,0 +1,213 @@
+"""TradeResearch source/scope adapter for Alpha-owned bar-search nodes."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pandas as pd
+from alpha.factor import (
+    BarSinceExpr as AlphaBarSinceExpr,
+    DEFAULT_NAN_POLICY,
+    MatchBarDistanceExpr as AlphaMatchBarDistanceExpr,
+    NanPolicy,
+    ScopeLengthDefault,
+)
+
+from alpha.factor import FactorExpr
+from tools.factors.adapters.alpha.expression import TradeResearchFactorExpr
+from tools.factors.adapters.alpha.refs import ConstExpr, _to_expr
+from tools.factors.adapters.alpha.scopes.lookback import (
+    BarCountScope,
+    LookbackScope,
+    SessionScope,
+    TradingDayScope,
+)
+
+SCOPE_LENGTH = ScopeLengthDefault()
+
+
+def _resolve_search_count(
+    expression: Any,
+    *,
+    source_freq: Any,
+    products: tuple[Any, ...],
+) -> int:
+    value = expression.value if isinstance(expression, ConstExpr) else expression
+    scope = BarCountScope(_to_expr(value))
+    return scope.resolved_count(source_freq=source_freq, products=products)
+
+
+def _search_plan_fields(
+    scope: LookbackScope | None,
+    lookback: FactorExpr | None,
+    *,
+    source_freq: Any,
+    products: tuple[Any, ...],
+) -> dict[str, Any]:
+    resolved_lookback = (
+        None if lookback is None else _resolve_search_count(
+            lookback, source_freq=source_freq, products=products,
+        )
+    )
+    partition = None
+    gap_ns = None
+    boundary = None
+
+    if isinstance(scope, BarCountScope):
+        raw_count = scope.count.value if isinstance(scope.count, ConstExpr) else None
+        count = scope.resolved_count(source_freq=source_freq, products=products)
+        if isinstance(raw_count, (str, pd.Timedelta)):
+            resolved_lookback = (
+                count if resolved_lookback is None
+                else min(resolved_lookback, count)
+            )
+        else:
+            partition = count
+    elif isinstance(scope, SessionScope):
+        gap_ns = int(pd.Timedelta(scope.gap).value)
+    elif isinstance(scope, TradingDayScope):
+        boundary = "trading_day_start"
+    elif scope is not None:
+        raise TypeError(f"unsupported bar-search scope {type(scope).__name__}")
+
+    return {
+        "partition": partition,
+        "lookback": resolved_lookback,
+        "gap_ns": gap_ns,
+        "boundary": boundary,
+    }
+
+
+class BarSinceOp(TradeResearchFactorExpr, AlphaBarSinceExpr):
+    """Host-context facade; Alpha owns search fields and node resolution."""
+
+    _partition_search_identity = ("BarSinceOp", "bar_since")
+
+    def __init__(
+        self,
+        condition: FactorExpr,
+        scope: LookbackScope | None = None,
+        *,
+        lookback: Any = None,
+        select: str = "nearest",
+        default: Any = SCOPE_LENGTH,
+        include_current: bool = True,
+        nan_policy: NanPolicy = DEFAULT_NAN_POLICY,
+    ) -> None:
+        if scope is not None and not isinstance(scope, LookbackScope):
+            raise TypeError(
+                "bar_since scope must be created by "
+                "scope_bars/scope_session/scope_trading_day"
+            )
+        AlphaBarSinceExpr.__init__(
+            self,
+            _to_expr(condition),
+            scope,
+            lookback=None if lookback is None else _to_expr(lookback),
+            select=select,
+            default=_to_expr(default),
+            include_current=include_current,
+            nan_policy=nan_policy,
+        )
+        self.op = "bar_since"
+        self.operands = (self.condition, self.default)
+
+    def alpha_search_plan_fields(
+        self, *, source_freq: Any, products: tuple[Any, ...],
+    ) -> dict[str, Any]:
+        return _search_plan_fields(
+            self.scope, self.lookback,
+            source_freq=source_freq, products=products,
+        )
+
+    @property
+    def op_name(self) -> str:
+        return "BAR_SINCE"
+
+
+class BarDistanceOp(TradeResearchFactorExpr, AlphaMatchBarDistanceExpr):
+    """Host constructor for Alpha's CURRENT/CANDIDATE match node."""
+
+    _partition_search_identity = ("BarDistanceOp", "bar_distance")
+
+    def __init__(
+        self,
+        value: FactorExpr,
+        condition: FactorExpr,
+        scope: LookbackScope | None = None,
+        *,
+        lookback: Any = None,
+        select: str = "nearest",
+        default: Any = SCOPE_LENGTH,
+        include_current: bool = False,
+        nan_policy: NanPolicy = DEFAULT_NAN_POLICY,
+    ) -> None:
+        if scope is not None and not isinstance(scope, LookbackScope):
+            raise TypeError(
+                "bar_distance scope must be created by "
+                "scope_bars/scope_session/scope_trading_day"
+            )
+        AlphaMatchBarDistanceExpr.__init__(
+            self,
+            _to_expr(value),
+            _to_expr(condition),
+            scope,
+            lookback=None if lookback is None else _to_expr(lookback),
+            select=select,
+            default=_to_expr(default),
+            include_current=include_current,
+            nan_policy=nan_policy,
+        )
+        self.op = "bar_distance"
+        self.operands = (self.value, self.condition, self.default)
+
+    def alpha_search_plan_fields(
+        self, *, source_freq: Any, products: tuple[Any, ...],
+    ) -> dict[str, Any]:
+        return _search_plan_fields(
+            self.scope, self.lookback,
+            source_freq=source_freq, products=products,
+        )
+
+    @property
+    def op_name(self) -> str:
+        return "BAR_DISTANCE"
+
+
+def bar_since(
+    condition: Any,
+    *,
+    scope: LookbackScope | None = None,
+    lookback: Any = None,
+    select: str = "nearest",
+    default: Any = SCOPE_LENGTH,
+    include_current: bool = True,
+    nan_policy: NanPolicy = DEFAULT_NAN_POLICY,
+) -> BarSinceOp:
+    if scope is None and lookback is None:
+        raise ValueError("bar search needs a partition scope or explicit lookback")
+    return BarSinceOp(
+        _to_expr(condition), scope, lookback=lookback, select=select,
+        default=default, include_current=include_current,
+        nan_policy=nan_policy,
+    )
+
+
+def bar_distance(
+    value: Any,
+    condition: Any,
+    *,
+    scope: LookbackScope | None = None,
+    lookback: Any = None,
+    select: str = "nearest",
+    default: Any = SCOPE_LENGTH,
+    include_current: bool = False,
+    nan_policy: NanPolicy = DEFAULT_NAN_POLICY,
+) -> BarDistanceOp:
+    if scope is None and lookback is None:
+        raise ValueError("bar search needs a partition scope or explicit lookback")
+    return BarDistanceOp(
+        _to_expr(value), _to_expr(condition), scope,
+        lookback=lookback, select=select, default=default,
+        include_current=include_current, nan_policy=nan_policy,
+    )

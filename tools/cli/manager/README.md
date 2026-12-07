@@ -15,7 +15,7 @@ Use `--help` at each boundary and `--json` for automation:
   it;
 - `server health|network|federation|database` — inspect TradeResearch runtime,
   federation, and redacted control-database status;
-- `jobs list|ports|show|cancel|retry|continue|approve` — inspect or explicitly
+- `jobs list|ports|show|cancel|retry|approve` — inspect or explicitly
   act on TradeResearch Jobs;
 - `artifacts list|download|delete` — inspect, transfer, or explicitly delete
   retained Job artifacts;
@@ -40,9 +40,21 @@ managed by an external tool. A `wireguard` declaration describes only an
 authenticated server-to-server capability; this CLI does not manage peers,
 keys, routes, or tunnel lifecycle.
 
-Manager sessions are stored in the platform credential store under a hash of
-the complete Manager URL. This CLI reuses the Keycloak session established in
-the TradeResearch web or desktop client; it never accepts a local username or
-password. The same administrator may use this CLI against multiple servers,
-but each URL needs its own session; a token from one server is never sent to
-another.
+`login` uses Keycloak OAuth device authorization and verifies the resulting
+Manager principal before saving an endpoint-scoped session. If the user has
+provided credentials and explicitly asked Codex to sign in, enter them only on
+the verified interactive Keycloak page emitted by that CLI invocation and
+complete its matching device approval; do not ask the user to repeat approval.
+Never pass credentials through a CLI option, shell, environment variable, log,
+or password grant. Without credentials and a self-sign-in instruction, ask the
+user to complete sign-in. Sessions are stored by the platform credential store
+(or the isolated client home used for acceptance) under the complete Manager
+URL. Each Manager URL has its own session; a token from one server is never
+sent to another.
+
+The CLI may not expose `--version`. Read the App-managed client's active release
+pointer and receipt for its version; read the Manager's health/inspection
+response separately. A source checkout SHA is not proof of the installed CLI
+version. Update the installed CLI only when required executable code is behind
+the checked-out source; text-only documentation changes do not require rebuilding
+the packaged runtime.

@@ -22,7 +22,7 @@ from tools.cli.core.run_input_dependencies import (
     option as run_input_option,
 )
 from tools.cli.core.run_submission import build_run_request
-from tools.cli.core.strategy_spec import load_spec
+from tools.strategy_contract.spec import load_spec
 from tools.cli.release.artifact_paths import artifact_destination
 from tools.cli.release.job_cache import job_cache_directory
 from tools.cli.release.profile import load_profile_root
@@ -535,34 +535,11 @@ def _requested_run_service_port() -> int | None:
     "backtest", "ic", "factor_evaluation", "factor_type_analysis",
 ]), required=True)
 @click.option("--retain-full", is_flag=True, help="预览完整结果保留模式。")
-@click.option("--output", "output_requests", multiple=True, help="预先生成的 Job 输出名，可重复；先用 job output-capabilities 查看。")
+@click.option("--output", "output_requests", multiple=True, help="本次生成的 Job 输出名，可重复；提供时替换已保存的选择。用 job output-capabilities 查看可选项。")
 @click.option("--configuration-snapshot-id", default="")
 @click.option(
     "--configuration-snapshot-revision",
     type=click.IntRange(min=1),
-)
-@click.option(
-    "--step",
-    "step_mode",
-    is_flag=True,
-    help="预览逐 flow backtest 模式。",
-)
-@click.option(
-    "--flow-profile",
-    is_flag=True,
-    help="启用可插拔的累计 Flow 计时；不改变 RunSpec 身份。",
-)
-@click.option(
-    "--flow-profile-min-ms",
-    type=click.FloatRange(min=0),
-    default=1000.0,
-    show_default=True,
-    help="仅报告累计耗时达到该阈值的 Flow。",
-)
-@click.option(
-    "--margin-execution-profile",
-    is_flag=True,
-    help="启用可插拔的保证金检查计数与阶段计时。",
 )
 @click.option(
     "--profile-factor-worktree",
@@ -603,10 +580,6 @@ def run_preview(
     output_requests: tuple[str, ...],
     configuration_snapshot_id: str,
     configuration_snapshot_revision: int | None,
-    step_mode: bool,
-    flow_profile: bool,
-    flow_profile_min_ms: float,
-    margin_execution_profile: bool,
     profile_factor_worktree: Path | None,
     factor_set_refs: tuple[str, ...],
     release_profile: Path | None,
@@ -619,12 +592,8 @@ def run_preview(
     preview_kwargs = build_run_request(
         analyses=analyses,
         retain_full=retain_full,
-        step_mode=step_mode,
         configuration_snapshot_id=configuration_snapshot_id,
         configuration_snapshot_revision=configuration_snapshot_revision,
-        flow_profile=flow_profile,
-        flow_profile_min_ms=flow_profile_min_ms,
-        margin_execution_profile=margin_execution_profile,
         profile_factor_worktree=profile_factor_worktree,
         factor_set_refs=factor_set_refs,
         strategy_spec_paths=strategy_spec_paths,
@@ -651,29 +620,11 @@ def run_preview(
     "backtest", "ic", "factor_evaluation", "factor_type_analysis",
 ]), required=True)
 @click.option("--retain-full", is_flag=True, help="在服务器配额内保留完整曲线和明细。")
-@click.option("--output", "output_requests", multiple=True, help="预先生成的 Job 输出名，可重复；先用 job output-capabilities 查看。")
+@click.option("--output", "output_requests", multiple=True, help="本次生成的 Job 输出名，可重复；提供时替换已保存的选择。用 job output-capabilities 查看可选项。")
 @click.option("--configuration-snapshot-id", default="")
 @click.option(
     "--configuration-snapshot-revision",
     type=click.IntRange(min=1),
-)
-@click.option("--step", "step_mode", is_flag=True, help="逐 flow 暂停，仅支持单个 backtest。")
-@click.option(
-    "--flow-profile",
-    is_flag=True,
-    help="启用可插拔的累计 Flow 计时；不改变 RunSpec 身份。",
-)
-@click.option(
-    "--flow-profile-min-ms",
-    type=click.FloatRange(min=0),
-    default=1000.0,
-    show_default=True,
-    help="仅报告累计耗时达到该阈值的 Flow。",
-)
-@click.option(
-    "--margin-execution-profile",
-    is_flag=True,
-    help="启用可插拔的保证金检查计数与阶段计时。",
 )
 @click.option(
     "--profile-factor-worktree",
@@ -746,10 +697,6 @@ def run_submit(
     output_requests: tuple[str, ...],
     configuration_snapshot_id: str,
     configuration_snapshot_revision: int | None,
-    step_mode: bool,
-    flow_profile: bool,
-    flow_profile_min_ms: float,
-    margin_execution_profile: bool,
     sample_use_file: Path | None,
     report_profile_id: str,
     report_workspace_id: str,
@@ -814,12 +761,8 @@ def run_submit(
     submit_kwargs = build_run_request(
         analyses=analyses,
         retain_full=retain_full,
-        step_mode=step_mode,
         configuration_snapshot_id=configuration_snapshot_id,
         configuration_snapshot_revision=configuration_snapshot_revision,
-        flow_profile=flow_profile,
-        flow_profile_min_ms=flow_profile_min_ms,
-        margin_execution_profile=margin_execution_profile,
         profile_factor_worktree=profile_factor_worktree,
         factor_set_refs=factor_set_refs,
         strategy_spec_paths=strategy_spec_paths,
@@ -1198,44 +1141,9 @@ def job_cancel(job_id: str) -> None:
 
 @job.command("retry")
 @click.argument("job_id")
-@click.option(
-    "--flow-profile",
-    is_flag=True,
-    help="在新 JobAttempt 中启用累计 Flow 计时。",
-)
-@click.option(
-    "--flow-profile-min-ms",
-    type=click.FloatRange(min=0),
-    default=1000.0,
-    show_default=True,
-)
-@click.option(
-    "--margin-execution-profile",
-    is_flag=True,
-    help="在新 JobAttempt 中启用保证金检查计数与阶段计时。",
-)
 @friendly_errors
-def job_retry(
-    job_id: str,
-    flow_profile: bool,
-    flow_profile_min_ms: float,
-    margin_execution_profile: bool,
-) -> None:
-    performance_profile = (
-        {
-            "kind": "cumulative_flow",
-            "min_total_ms": flow_profile_min_ms,
-        }
-        if flow_profile
-        else None
-    )
-    click.echo(_json(client_from_config().retry_job(
-        job_id,
-        performance_profile=performance_profile,
-        margin_execution_profile=(
-            {"kind": "cumulative"} if margin_execution_profile else None
-        ),
-    )))
+def job_retry(job_id: str) -> None:
+    click.echo(_json(client_from_config().retry_job(job_id)))
 
 
 @job.command("approve")
@@ -1256,27 +1164,6 @@ def job_pin(job_id: str) -> None:
 @friendly_errors
 def job_unpin() -> None:
     click.echo(_json(client_from_config().unpin_job()))
-
-
-@job.command("continue")
-@click.argument("job_id")
-@click.option("--until", default="", help="Replay until this timestamp, then pause.")
-@click.option("--end", "run_to_end", is_flag=True, help="Run the remaining backtest without pausing.")
-@click.option("--json", "as_json", is_flag=True, help="输出完整 job 响应。")
-@friendly_errors
-def job_continue(job_id: str, until: str, run_to_end: bool, as_json: bool) -> None:
-    if until and run_to_end:
-        raise click.ClickException("--until and --end are mutually exclusive")
-    action = "end" if run_to_end else "continue"
-    result = client_from_config().continue_job(job_id, action=action, until=until)
-    if as_json:
-        click.echo(_json(result))
-        return
-    click.echo(
-        f"job_id={result.get('job_id') or job_id} "
-        f"status={result.get('status') or '-'} action={action}"
-        + (f" until={until}" if until else "")
-    )
 
 
 @job.command("artifact")
@@ -1442,7 +1329,7 @@ def job_artifacts(job_id: str, as_json: bool) -> None:
 
 @job.command("generate")
 @click.argument("job_id")
-@click.option("--output", "output_requests", multiple=True, required=True, help="事后生成的输出名，可重复。")
+@click.option("--output", "output_requests", multiple=True, required=True, help="可事后生成的 IC 输出名，可重复。")
 @friendly_errors
 def job_generate(job_id: str, output_requests: tuple[str, ...]) -> None:
     click.echo(_json(client_from_config().generate_job_artifacts(

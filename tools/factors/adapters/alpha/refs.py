@@ -1,0 +1,419 @@
+# =============================================================================
+# TradeResearch data and parameter references for Alpha factor expressions
+# =============================================================================
+from __future__ import annotations
+
+import json
+import numpy as np
+import pandas as pd
+from functools import lru_cache
+from typing import (
+    TYPE_CHECKING, Any, Optional, Set
+)
+
+from tools.data.types import DataColumn, DataColumnRef, normalize_data_column
+from tools.data.types import DataFreq
+
+if TYPE_CHECKING:
+    from tools.products.Product import Product
+    from tools.data.providers import DataProviderProductTS as DataSource
+    from tools.data.views.ProductDataView import ProductDataView
+    from tools.parameters.Parameter import Parameter
+
+
+from alpha.factor.annotations import copy_annotation
+from alpha.factor import (
+    FactorExpr as AlphaFactorExpr,
+    ColumnRef as AlphaColumnRef,
+    ConstExpr as AlphaConstExpr,
+    ParamRef as AlphaParamRef,
+)
+from alpha.factor.category import CategoryBoolRef as AlphaCategoryBoolRef
+
+from alpha.factor import FactorExpr
+from .expression import EvaluateContext, TradeResearchFactorExpr
+
+
+_REALTIME_EXECUTION_MODES = frozenset({"paper", "live"})
+_PRECOMPUTED_NATIVE_ADJUSTED_COLUMNS = frozenset({
+    DataColumn.OPEN_ADJUSTED,
+    DataColumn.HIGH_ADJUSTED,
+    DataColumn.LOW_ADJUSTED,
+    DataColumn.CLOSE_ADJUSTED,
+})
+_NATIVE_ADJUSTED_RAW_COLUMNS = {
+    DataColumn.OPEN_ADJUSTED: DataColumn.OPEN,
+    DataColumn.HIGH_ADJUSTED: DataColumn.HIGH,
+    DataColumn.LOW_ADJUSTED: DataColumn.LOW,
+    DataColumn.CLOSE_ADJUSTED: DataColumn.CLOSE,
+}
+_NATIVE_ADJUSTED_NAMES = {
+    alias: column
+    for column in _NATIVE_ADJUSTED_RAW_COLUMNS
+    for alias in (column.name, column.value, f"DataColumn.{column.name}")
+}
+
+
+@lru_cache(maxsize=1)
+def _native_adjustment_parameters():
+    """The shared defaults behind native adjusted-column identities.
+
+    Keeping one parameter set across OA/HA/LA/CA means a factor cannot silently
+    use different roll rules for the four prices that make up one bar.
+    """
+    from tools.parameters import DataColumnParam, FactorParam, FinRangeParam
+
+    return (
+        FinRangeParam(
+            "ContinuousAdjustmentDirection",
+            value_space=["forward", "backward"],
+            default_value="forward",
+        ),
+        FactorParam(
+            "ContinuousAdjustmentNumerator",
+            default_value=DataColumn.CLOSE,
+        ),
+        FactorParam(
+            "ContinuousAdjustmentDenominator",
+            default_value=DataColumn.CLOSE,
+        ),
+        DataColumnParam("BundleAdjustedDataColumn", default_value=None),
+        FinRangeParam(
+            "ReuseBundleAdjustedData",
+            value_space=[False, True],
+            default_value=False,
+        ),
+    )
+
+
+def _default_adjustment_policy() -> dict[str, Any]:
+    from traderesearch_data.nautilus import ContinuousAdjustmentPolicy
+
+    return ContinuousAdjustmentPolicy.default().manifest()
+
+
+def _validate_column_execution_mode(
+    column: DataColumn | DataColumnRef,
+    ctx: EvaluateContext,
+) -> None:
+    mode = getattr(ctx, "execution_mode", "backtest")
+    if mode not in {"backtest", "paper", "live"}:
+        raise ValueError(f"unsupported factor execution mode: {mode!r}")
+    if mode not in _REALTIME_EXECUTION_MODES:
+        return
+
+    if isinstance(column, DataColumnRef):
+        from tools.factors.adapters.alpha.inputs.columns import is_raw_bundle_column
+
+        if not is_raw_bundle_column(column):
+            raise ValueError(
+                f"precomputed or unspecified Bundle adjustment column "
+                f"{column.bundle_id}/{column.member_id}/{column.column_key} "
+                f"cannot be used for {mode} factor calculation; provide a raw "
+                "column and apply adjustment in the real-time Alpha plan"
+            )
+        return
+
+    if column in _PRECOMPUTED_NATIVE_ADJUSTED_COLUMNS:
+        raise ValueError(
+            f"precomputed adjusted column {column.name} cannot be used for {mode} "
+            "factor calculation; provide a raw column and apply adjustment in the "
+            "real-time Alpha plan"
+        )
+
+
+
+
+
+class ColumnRef(TradeResearchFactorExpr, AlphaColumnRef):
+    """
+    数据列身份。原生复权 OHLC 列会在 resolve 时展开为带默认参数的复合因子。
+
+    示例：
+        close = ColumnRef(DataColumn.CLOSE_ADJUSTED)
+        high  = ColumnRef(DataColumn.HIGH_ADJUSTED)
+        vol   = ColumnRef(DataColumn.VOLUME)
+
+    原始列和 Bundle 列在运行时读取；复权枚举在运行时必须先展开为复权算子。
+    """
+
+    def __init__(self, column: DataColumn | DataColumnRef | str | dict):
+        self.column = normalize_data_column(column)
+        AlphaColumnRef.__init__(self, self.column)
+        self._adjustment_raw_ref = None
+        self._adjustment_param_refs = None
+
+    @property
+    def _operands(self) -> tuple[FactorExpr, ...]:
+        if self.column not in _NATIVE_ADJUSTED_RAW_COLUMNS:
+            return ()
+        if self._adjustment_raw_ref is None:
+            self._adjustment_raw_ref = ColumnRef(
+                _NATIVE_ADJUSTED_RAW_COLUMNS[self.column],
+            )
+        if self._adjustment_param_refs is None:
+            self._adjustment_param_refs = tuple(
+                ParamRef(param) for param in _native_adjustment_parameters()
+            )
+        return (self._adjustment_raw_ref, *self._adjustment_param_refs)
+
+    @property
+    def is_leaf_ref(self) -> bool:
+        return self.column not in _NATIVE_ADJUSTED_RAW_COLUMNS
+
+    @property
+    def required_columns(self) -> Set[str]:
+        """此列引用所需的数据列名（用于校验数据源是否兼容）。"""
+        if isinstance(self.column, DataColumnRef):
+            return {
+                self.column.column_key,
+                self.column.name,
+                self.column.factor_name_token,
+            }
+        if self.column in _NATIVE_ADJUSTED_RAW_COLUMNS:
+            raw_column = _NATIVE_ADJUSTED_RAW_COLUMNS[self.column]
+            return {raw_column.name, raw_column.value, DataColumn.CLOSE.name, DataColumn.CLOSE.value}
+        return {self.column.name, self.column.value}
+
+    def resolve(self, param_values: dict | None = None, *args, **kwargs) -> FactorExpr:
+        if self.column not in _NATIVE_ADJUSTED_RAW_COLUMNS:
+            return self
+        if kwargs.get("_continuous_adjustment_ratio_input"):
+            raise ValueError(
+                "continuous adjustment ratio inputs cannot contain another "
+                "continuous adjustment operator"
+            )
+        _raw, direction, numerator, denominator, bundle_adjusted_data, reuse_source_data = self._operands
+        from tools.factors.adapters.alpha.adjustment import adjust_column
+
+        expression = adjust_column(
+            ColumnRef(_NATIVE_ADJUSTED_RAW_COLUMNS[self.column]),
+            _default_adjustment_policy(),
+            direction=direction,
+            ratio_numerator=numerator,
+            ratio_denominator=denominator,
+            bundle_adjusted_data=bundle_adjusted_data,
+            reuse_source_data=reuse_source_data,
+        )
+        return copy_annotation(
+            self, expression.resolve(param_values=param_values, *args, **kwargs),
+        )
+
+    def _select_source(self, product: 'Product', freq: DataFreq,
+                       source: Optional['DataSource'] = None) -> Optional['DataSource']:
+        """
+        为给定品种选择数据源。返回 None 表示无需指定（ProductDataView 使用自己的加载逻辑）。
+
+        - 若 source 已指定：校验该品种在此 source+freq 下是否有数据
+        - 若未指定：遍历 DataSource 找到第一个可用且包含所需列的源
+        - 若无注册的数据源：返回 None，由 ProductDataView 自行加载
+        """
+        from tools.data.providers import DataProviderProductTS as DataSource
+
+        return DataSource.select_for_product(product, freq, source)
+
+    @property
+    def op_name(self) -> str:
+        return self.column.value
+
+    def _structural_key(self) -> tuple:
+        column = (
+            json.dumps(
+                self.column.manifest(), sort_keys=True,
+                separators=(",", ":"), ensure_ascii=False,
+            )
+            if isinstance(self.column, DataColumnRef)
+            else self.column
+        )
+        adjustment_inputs = tuple(operand._structural_key() for operand in self._operands)
+        key = ('ColumnRef', column)
+        return key + (('native_adjustment_inputs', adjustment_inputs),) if adjustment_inputs else key
+
+
+def expand_native_adjusted_column(node: AlphaFactorExpr) -> AlphaFactorExpr:
+    """Resolve reserved adjusted OHLC identities even on a vendor-native leaf."""
+    if not isinstance(node, AlphaColumnRef):
+        return node
+    column = node.column
+    if isinstance(column, str):
+        column = _NATIVE_ADJUSTED_NAMES.get(column)
+    if not isinstance(column, DataColumn) or column not in _NATIVE_ADJUSTED_RAW_COLUMNS:
+        return node
+    if isinstance(node, ColumnRef):
+        return node.resolve()
+    return copy_annotation(node, ColumnRef(column).resolve())
+
+
+class CategoryBoolRef(TradeResearchFactorExpr, AlphaCategoryBoolRef):
+    """A category membership selection evaluated as a boolean product panel."""
+
+    def __init__(self, category: Any, category_name: str):
+        from tools.products.categories.Category import Category
+
+        if not isinstance(category, Category):
+            raise TypeError("CategoryBoolRef requires a Category")
+        AlphaCategoryBoolRef.__init__(self, category, category_name)
+        self.category_name = category_name
+
+    @property
+    def is_leaf_ref(self) -> bool:
+        return True
+
+    @property
+    def op_name(self) -> str:
+        return f"CAT[{self.category.alias}:{self.category_name}]"
+
+    def _structural_key(self) -> tuple:
+        return AlphaCategoryBoolRef._structural_key(self)
+
+
+class ParamRef(TradeResearchFactorExpr, AlphaParamRef):
+    """
+    参数引用 — 表达式树的叶子节点，运行时从 FactorFamily 注册表取参数值。
+
+    示例：
+        window_param = WindowParam('W', 5)            # 2. WindowParam 来自 tools/parameters
+        close_ma = ColumnRef(DataColumn.CLOSE_ADJUSTED).rolling(window_param).mean()
+
+        # 等价于：close_ma = CLOSE.rolling(5).mean()，但窗口长度由外部参数化
+
+    支持的类型：
+      - DataColumnParam: 值会被 rectify 为 DataColumn 后用于列查找
+      - WindowParam: 值作为窗口参数传入 Alpha rolling 节点
+      - 任意 Parameter: 值直接作为标量参与表达式计算
+    """
+
+    def __init__(self, param: 'Parameter'):
+        AlphaParamRef.__init__(self, param)
+        self.param = param
+        self._nested_param_refs = None
+
+    @property
+    def _operands(self) -> tuple[FactorExpr, ...]:
+        if self._nested_param_refs is None:
+            from tools.parameters import DataColumnParam
+
+            nested_params = ()
+            if isinstance(self.param, DataColumnParam):
+                default = self.param.default_value
+                if isinstance(default, DataColumn) and default in _NATIVE_ADJUSTED_RAW_COLUMNS:
+                    nested_params = _native_adjustment_parameters()
+                elif isinstance(default, FactorExpr):
+                    nested_params = tuple(default.ordered_param_deps)
+            self._nested_param_refs = tuple(ParamRef(item) for item in nested_params)
+        return self._nested_param_refs
+
+    @property
+    def is_leaf_ref(self) -> bool:
+        return True
+
+    def resolve(self, param_values: dict | None = None, *args, **kwargs) -> FactorExpr:
+        """从宿主对象的注册表中取出当前参数值。若提供 param_values 则优先从中查找。"""
+        from tools.parameters import DataColumnParam, FactorParam
+        from alpha.factor import FactorExpr as AlphaFactorExpr
+        factor = None
+
+        if param_values is not None and self.param.alias in param_values:
+            value = param_values[self.param.alias]
+        else:
+            value = self.param.default_value
+        if isinstance(self.param, DataColumnParam):
+            if value is None:
+                resolved = ConstExpr(None)
+            elif isinstance(value, AlphaFactorExpr):
+                resolved = value.resolve(param_values=param_values, *args, **kwargs)
+            else:
+                resolved = ColumnRef(normalize_data_column(value)).resolve(
+                    param_values=param_values, *args, **kwargs,
+                )
+        elif isinstance(self.param, FactorParam):
+            from tools.factors.factor_param_resolution import resolve_factor_param_expr
+            value, factor = resolve_factor_param_expr(value)
+            if value is None:
+                resolved = ConstExpr(None)
+            else:
+                resolved = value
+                if not isinstance(resolved, AlphaFactorExpr):
+                    raise TypeError(f"参数 {self.param.alias} 需要 FactorExpr，收到 {type(value).__name__}")
+                resolved = resolved.resolve(param_values=param_values, *args, **kwargs)
+                if factor is not None:
+                    from alpha.factor.annotations import scoped_annotations
+                    family=getattr(factor,'family',None)
+                    label=f'{self.param.alias}.{getattr(family,"alias",self.param.alias)}'
+                    resolved=scoped_annotations(resolved,label)
+        else:
+            resolved = ConstExpr(value)
+
+        return copy_annotation(self,resolved)
+
+    @property
+    def op_name(self) -> str:
+        return f"${{{self.param.alias}}}"
+
+    def _structural_key(self) -> tuple:
+        nested = tuple(item._structural_key() for item in self._operands)
+        key = ('ParamRef', self.param.alias)
+        return key + (('nested_param_inputs', nested),) if nested else key
+
+class ConstExpr(TradeResearchFactorExpr, AlphaConstExpr):
+    """
+    常量表达式 — 标量、固定值或窗口/位移参数的叶子节点。
+
+    当 value 是 int/float/ndarray 时 → 参与 Alpha 表达式的 Rust 运算计划。
+
+    当 value 是 pd.Timedelta/DataFreq 时 → 窗口/位移参数，
+    evaluate() 直接返回 bar 数（int）。
+    """
+
+    def __init__(self, value: Any):
+        self.value = value
+
+    @property
+    def _alpha_constant_value(self) -> Any:
+        """Expose literals to Alpha simplification without importing this adapter."""
+        return self.value
+
+    def _alpha_constant_factory(self, value: Any) -> "ConstExpr":
+        return type(self)(value)
+
+    @property
+    def is_leaf_ref(self) -> bool:
+        return True
+
+    @property
+    def op_name(self) -> str:
+        return f"const({self.value})"
+
+    def _structural_key(self) -> tuple:
+        v = self.value
+        if isinstance(v, np.ndarray):
+            return ('ConstExpr', 'ndarray', str(v.dtype), tuple(v.shape), v.tobytes())
+        if isinstance(v, (pd.DataFrame, pd.Series)):
+            # A labelled frame is runtime input, not an immutable formula
+            # literal. Keep plan traversal/hash keys cheap and hashable without
+            # copying or serializing potentially multi-gigabyte panels.
+            return ('ConstExpr', type(v).__name__, id(v))
+        return ('ConstExpr', v)
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# 辅助：将标量/ndarray 转为 ConstExpr
+# ═════════════════════════════════════════════════════════════════════════════
+
+def _to_expr(value: Any) -> FactorExpr:
+    """将非 FactorExpr 值包装为 ConstExpr，将 Parameter 转为 ParamRef。"""
+    if isinstance(value, AlphaFactorExpr):
+        return value
+    from tools.parameters.Parameter import Parameter
+    if isinstance(value, Parameter):
+        return ParamRef(value)
+    return ConstExpr(value)  # type: ignore[arg-type]
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Layer 4: 滚动窗口算子
+# ═════════════════════════════════════════════════════════════════════════════
+
+# ═════════════════════════════════════════════════════════════════════════════
+# RollingBuilderAdapter — host window builder for Alpha rolling operators
+# ═════════════════════════════════════════════════════════════════════════════

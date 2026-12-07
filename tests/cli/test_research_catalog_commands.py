@@ -157,6 +157,19 @@ def test_publication_branch_read_keeps_route_and_offline_failure():
     assert len(calls) == 2
 
 
+def test_couchdb_branch_cli_carries_explicit_scope_and_frozen_version(monkeypatch):
+    from types import SimpleNamespace
+    calls = []
+    monkeypatch.setattr('tools.cli.commands.research_report_branch.client_from_config', lambda: SimpleNamespace(
+        read_publication_branch=lambda publication_id, **kwargs: calls.append((publication_id, kwargs)) or {'report_id':'r'}))
+    result = CliRunner().invoke(cli, ['research','reports','branch-read','--publication-id','p-'+'a'*64,
+        '--research-id','research:r','--report-id','report:r','--generation','7',
+        '--projection-hash','b'*64,'--server-id','source'])
+    assert result.exit_code == 0, result.output
+    assert calls == [('p-'+'a'*64, {'chapter_id':'','research_id':'research:r','report_id':'report:r',
+                                  'generation':7,'projection_hash':'b'*64,'server_id':'source'})]
+
+
 def test_server_branch_read_uses_manager_report_workspace_query_contract():
     from tools.cli.client_research import ResearchClientMixin
 

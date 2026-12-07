@@ -58,6 +58,15 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         );
         CREATE INDEX IF NOT EXISTS account_domain_entities_type
             ON account_domain_entities(entity_type, principal, updated_at DESC);
+        CREATE INDEX IF NOT EXISTS account_domain_revision_object_history
+            ON account_domain_entities(
+                principal,
+                json_extract(payload_json, '$.revision_manifest.object_ref'),
+                json_extract(payload_json, '$.revision_manifest.object_kind'),
+                CAST(json_extract(payload_json, '$.revision_manifest.created_at') AS REAL) DESC,
+                entity_id
+            )
+            WHERE entity_type='versioned_object_revision' AND deleted=0;
         CREATE INDEX IF NOT EXISTS account_domain_entities_remote_revision
             ON account_domain_entities(remote_revision);
 
@@ -541,6 +550,42 @@ class LocalAccountDomainStore:
                 (principal, entity_type, entity_id),
             ).fetchone()
         return _entity_row(row) if row is not None else None
+
+    def revision_entities_for_object(
+        self,
+        *,
+        principal: str,
+        object_ref: str,
+        object_kind: str,
+        offset: int = 0,
+        limit: int = 25,
+    ) -> list[dict[str, Any]]:
+        """Read one owner's bounded revision page through the object index."""
+        owner = str(principal or "").strip()
+        reference = str(object_ref or "").strip()
+        kind = str(object_kind or "").strip()
+        if not owner or not reference or not kind:
+            return []
+        bounded_limit = max(1, min(int(limit), 101))
+        bounded_offset = max(0, int(offset))
+        with connect_sqlite(self.path) as conn:
+            rows = conn.execute(
+                """
+                SELECT principal, entity_type, entity_id, payload_json,
+                       deleted, remote_revision, origin_manager_id, updated_at
+                FROM account_domain_entities INDEXED BY account_domain_revision_object_history
+                WHERE principal=? AND entity_type='versioned_object_revision'
+                  AND deleted=0
+                  AND json_extract(payload_json, '$.revision_manifest.object_ref')=?
+                  AND json_extract(payload_json, '$.revision_manifest.object_kind')=?
+                ORDER BY CAST(json_extract(
+                    payload_json, '$.revision_manifest.created_at'
+                ) AS REAL) DESC, entity_id
+                LIMIT ? OFFSET ?
+                """,
+                (owner, reference, kind, bounded_limit, bounded_offset),
+            ).fetchall()
+        return [_entity_row(row) for row in rows]
 
     def list_entities(
         self,

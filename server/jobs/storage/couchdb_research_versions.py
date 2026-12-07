@@ -198,8 +198,7 @@ def archive_report_version(store, document, *, parent=None):
     return ref
 
 
-def read_report_version(store, ref, *, identity, include_bytes=False):
-    """Require the caller's already-authorized report identity for every version."""
+def _verified_version(store, ref, identity):
     if not valid_version_ref(ref):
         raise ValueError("report version reference is invalid")
     value = _get(store, ref)
@@ -211,6 +210,12 @@ def read_report_version(store, ref, *, identity, include_bytes=False):
     keys = ("publication_id", "report_id", "research_id", "branch_ref", "owner_identity_id", "keycloak_resource_id")
     if not isinstance(document, dict) or any(not identity.get(k) or document.get(k) != identity[k] for k in keys):
         raise PermissionError("report version identity differs")
+    return value, document
+
+
+def read_report_version(store, ref, *, identity, include_bytes=False):
+    """Require the caller's already-authorized report identity for every version."""
+    value, document = _verified_version(store, ref, identity)
     result = deepcopy(document)
     result.update(_rev=ref, version_ref=ref, parent_version_ref=value["parent"])
     if include_bytes:
@@ -225,3 +230,50 @@ def read_report_version(store, ref, *, identity, include_bytes=False):
             result["_attachments"][name] = {"content_type": entry["content_type"],
                                            "data": base64.b64encode(data).decode("ascii")}
     return result
+
+
+MAX_HISTORY_STEPS = 4096
+MAX_HISTORY_METADATA_BYTES = 64 * 1024 * 1024
+
+
+def select_committed_report_version(store, head, *, generation, projection_hash):
+    """Resolve an exact snapshot only through this authorized HEAD's ancestry.
+
+    HEAD matches need no additional I/O. Older snapshots read bounded metadata,
+    never every historical attachment and never unrelated candidate versions.
+    """
+    if (type(generation) is not int or generation < 0
+            or not isinstance(projection_hash, str) or not _HEX.fullmatch(projection_hash)):
+        raise ValueError('frozen report generation and projection hash are required')
+    if (head.get('generation'), head.get('projection_hash')) == (generation, projection_hash):
+        return head, None
+    ref, seen, total = head.get('version_ref'), set(), 0
+    for step in range(MAX_HISTORY_STEPS):
+        if ref is None:
+            raise FileNotFoundError('frozen report version is not in committed history')
+        if ref in seen:
+            raise ValueError('report history contains a cycle')
+        seen.add(ref)
+        value = read_report_version(store, ref, identity=head)
+        total += len(_encoded(value))
+        if total > MAX_HISTORY_METADATA_BYTES:
+            raise ValueError('report history lookup exceeds its request budget')
+        if step == 0 and (value.get('generation'), value.get('projection_hash')) != (
+                head.get('generation'), head.get('projection_hash')):
+            raise ValueError('report HEAD differs from its immutable version')
+        if (value.get('generation'), value.get('projection_hash')) == (generation, projection_hash):
+            return value, ref
+        ref = value.get('parent_version_ref')
+    raise ValueError('report history lookup exceeds its request budget')
+
+
+def report_version_attachment(store, ref, *, identity, name, maximum_bytes=MAX_VERSION_BYTES):
+    """Read one hash-verified attachment, without materializing sibling bytes."""
+    value, _document = _verified_version(store, ref, identity)
+    entry = value.get('attachments', {}).get(name)
+    if not isinstance(entry, dict):
+        raise FileNotFoundError('report version attachment is unavailable')
+    if (type(maximum_bytes) is not int or not 0 < maximum_bytes <= MAX_VERSION_BYTES
+            or type(entry.get('size_bytes')) is not int or not 0 <= entry['size_bytes'] <= maximum_bytes):
+        raise ValueError('report version attachment exceeds its request budget')
+    return _load_bytes(store, {key: item for key, item in entry.items() if key != 'content_type'})

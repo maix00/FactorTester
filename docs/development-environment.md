@@ -42,7 +42,10 @@ NautilusTrader 由 `vendor/nautilus_trader` 固定版本提供；因子核心和
 
 构建使用 vendor 仓库锁定的 Rust toolchain、`maturin==1.15.0` 和开发 profile
 （默认 `opt-level=1`，降低 macOS Python 扩展链接体积），复用
-`.artifacts/nautilus-build/host-target`。测试会拒绝静默跳过扩展缺失、加载其他
+`.artifacts/nautilus-build/host-target`。本机编译移除成品的调试符号，默认单作业，
+Cargo target 与构建程序树各按 3 GiB 上限检查。默认缓存内两条内容完全相同的
+链接成品路径共用一个 inode，已安装的扩展和 Cargo 依赖仍可独立复用。
+测试会拒绝静默跳过扩展缺失、加载其他
 wheel 或版本不匹配的情况。
 
 alpha adapter 及两个公共因子策略的原生测试使用同一固定 Nautilus 源码：

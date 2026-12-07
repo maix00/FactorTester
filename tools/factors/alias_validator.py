@@ -11,6 +11,8 @@ from pathlib import Path
 import sys
 from typing import Any
 
+from alpha.factor.identity import split_factor_alias_identity
+
 from tools.factors.FactorFamily import FactorFamily
 
 
@@ -70,7 +72,7 @@ def factor_formula_identity(
     object_kind: str,
     blob_hash: str,
 ) -> dict[str, Any]:
-    family_alias = identity.split("|", 1)[0]
+    family_alias, _ = split_factor_alias_identity(identity)
     family = _load_factor_family(
         str(source_file.expanduser().resolve()), family_alias, blob_hash,
     )
@@ -82,7 +84,7 @@ def factor_formula_identity(
         }
     if object_kind != "factor":
         raise ValueError("factor object kind is invalid")
-    from server.modules.shared.factor_param_utils import (
+    from server.services.factor_inputs.rows import (
         factor_param_value_display,
         normalize_factor_param_row,
     )
@@ -106,7 +108,7 @@ def describe_factor_family(request: dict[str, Any]) -> dict[str, Any]:
     """Return frontend metadata for one family loaded by the engine helper."""
     source_file, family_name, blob_hash = _family_request(request)
     family = _load_factor_family(source_file, family_name, blob_hash)
-    from server.modules.shared.param_meta import serialize_param_meta
+    from server.services.factor_inputs.parameter_metadata import serialize_param_meta
 
     return {
         "family": str(family.alias),
@@ -125,7 +127,7 @@ def instantiate_factor_family(request: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(params, dict):
         raise ValueError("factor params must be an object")
     family = _load_factor_family(source_file, family_name, blob_hash)
-    from server.modules.shared.factor_param_utils import (
+    from server.services.factor_inputs.rows import (
         factor_param_value_display,
         normalize_factor_param_row,
     )
@@ -175,7 +177,12 @@ def _load_factor_family(
     module = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = module
     try:
-        spec.loader.exec_module(module)
+        from tools.factors.source_imports import normalize_factor_source_imports
+
+        source_code = normalize_factor_source_imports(
+            source_path.read_text(encoding="utf-8")
+        )
+        exec(compile(source_code, str(source_path), "exec"), module.__dict__)
         candidates = [
             value for value in vars(module).values()
             if (

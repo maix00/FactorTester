@@ -34,9 +34,9 @@ def test_bundle_multiselect_is_identity_scoped_and_independent_of_products_and_t
 
 
 def test_factor_template_product_groups_share_the_execution_scope_projection(monkeypatch):
-    from server.services.configuration_strategies import execution_groups
+    from server.services.strategy_scopes import execution_groups
     from server.services.frozen_product_scope import freeze_product_scope
-    from server.modules.shared.run_spec_resolution.freezing import _backtest_product_scope_refs
+    from server.services.run_spec_resolution.freezing import _backtest_product_scope_refs
     monkeypatch.setattr('server.modules.products.product_category_paths.resolve_product_scope_paths',lambda paths,**_:paths)
     configuration={'payload':{'schema_version':3,'shared':{'factors':[], 'product_selections':{'inline:products':{'paths':['T','TL']}}},
         'analyses':{'backtest':{'factor_strategy_bindings':[{'strategy_id':'s','product_group_ref':'inline:products'}]}},'ui':{}}}
@@ -45,3 +45,13 @@ def test_factor_template_product_groups_share_the_execution_scope_projection(mon
     frozen=freeze_product_scope(configuration,owner='alice',analyses=['backtest'])
     assert frozen['payload']['shared']['product_selections']['inline:products']['paths']==['T','TL']
     assert _backtest_product_scope_refs(backtest)==('inline:products',)
+
+
+def test_omitted_retention_uses_summary_and_explicit_full_is_preserved():
+    plan = document(configuration())
+    assert plan["run_spec"]["retention_mode"] == "summary"
+    plan["run_spec"].pop("retention_mode")
+    assert document(encode(plan))["run_spec"]["retention_mode"] == "summary"
+
+    plan["run_spec"]["retention_mode"] = "full"
+    assert document(encode(plan))["run_spec"]["retention_mode"] == "full"

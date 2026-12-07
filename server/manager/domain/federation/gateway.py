@@ -222,7 +222,12 @@ class FederatedGateway:
             assertion, identity_id = exchange_for_peer(self.state, binding,
                 token=str(delegated_user_token or ""), principal=principal)
             try:
-                options = {'max_response_bytes': 12 * 1024 * 1024} if kind == 'shared-report' else {}
+                # The RunSpec view carries the immutable configuration and its
+                # formatted JSON projection. Use the existing control response cap.
+                large_projection = kind == "shared-report" or (
+                    kind == "execution" and operation == "run-spec"
+                )
+                options = {"max_response_bytes": 12 * 1024 * 1024} if large_projection else {}
                 return NodeControlClient(binding.endpoint, key=self.state.node_key,
                     transport=self.transport).signed_json("/api/federation/public-data", {
                         "kind": kind, "operation": operation,

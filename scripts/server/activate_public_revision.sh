@@ -9,6 +9,12 @@ release_retention="${5:-${FACTORTESTER_PUBLIC_RELEASE_RETENTION:-3}}"
 native_build_id="${6:-}"
 prepare_only="${7:-0}"
 cleanup_releases="${8:-0}"
+python_cache_root="${9:-${TR_PUBLIC_PYTHON_CACHE_ROOT:-$container_root/python-deps-cache}}"
+if [[ -n "$python_cache_root" ]] && ! [[ "$python_cache_root" =~ ^/[A-Za-z0-9._/-]+$ &&
+  "$python_cache_root" != / && "$python_cache_root/" != *"/../"* && "$python_cache_root/" != *"/./"* ]]; then
+  echo "Python dependency cache must be a safe absolute directory" >&2
+  exit 2
+fi
 [[ "$cleanup_releases" == "0" || "$cleanup_releases" == "1" ]] || {
   echo "cleanup-releases must be 0 or 1" >&2
   exit 2
@@ -181,7 +187,7 @@ cache_plan="$(sudo env FACTORTESTER_PUBLIC_DOCKER_ENV_FILE="$next_env" \
   FACTORTESTER_NAUTILUS_VENDOR_REVISION="$nautilus_revision" \
   TR_PUBLIC_PYTHON_SOURCE_ROOT="$release_root/$old_revision" \
   TR_PUBLIC_PYTHON_SOURCE_IMAGE="$current_image" \
-  TR_PUBLIC_PYTHON_CACHE_ROOT="$container_root/python-deps-cache" \
+  TR_PUBLIC_PYTHON_CACHE_ROOT="$python_cache_root" \
   bash "$public_script" python-cache-plan)"
 # A prepare-only run may already have produced this exact image. Reusing it
 # must not reserve another build's disk/RAM or restart the native builder.
@@ -193,12 +199,12 @@ python3 "$release_path/scripts/server/public_prebuilt_image.py" \
 if [[ "$reuse_status" == "3" ]]; then
 snapshot_mib="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["snapshot_mib"])' <<< "$cache_plan")"
 sudo bash "$release_path/scripts/server/check_public_build_capacity.sh" \
-  --cache-root "$container_root/python-deps-cache" --snapshot-mib "$snapshot_mib"
+  --cache-root "$python_cache_root" --snapshot-mib "$snapshot_mib"
 sudo env FACTORTESTER_PUBLIC_DOCKER_ENV_FILE="$next_env" \
   FACTORTESTER_NAUTILUS_VENDOR_REVISION="$nautilus_revision" \
   TR_PUBLIC_PYTHON_SOURCE_ROOT="$release_root/$old_revision" \
   TR_PUBLIC_PYTHON_SOURCE_IMAGE="$current_image" \
-  TR_PUBLIC_PYTHON_CACHE_ROOT="$container_root/python-deps-cache" \
+  TR_PUBLIC_PYTHON_CACHE_ROOT="$python_cache_root" \
   bash "$public_script" build factortester-public
 elif [[ "$reuse_status" != "0" ]]; then
   exit "$reuse_status"
@@ -344,7 +350,7 @@ postgres_after="$(sudo docker inspect --format '{{.Id}}' "$postgres_after")"
 switched=0
 trap - ERR INT TERM
 if ! sudo env FACTORTESTER_PUBLIC_DOCKER_ENV_FILE="$production_env" \
-  TR_PUBLIC_PYTHON_CACHE_ROOT="$container_root/python-deps-cache" \
+  TR_PUBLIC_PYTHON_CACHE_ROOT="$python_cache_root" \
   bash "$public_script" python-cache-promote; then
   echo "Warning: Python dependency cache promotion failed; the verified application remains online" >&2
 fi

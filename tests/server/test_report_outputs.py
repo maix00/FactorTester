@@ -1,123 +1,44 @@
 import json
-import re
-from pathlib import Path
 
 import pytest
 
 from server.jobs.report_outputs import (
     build_report_artifacts,
-    default_output_requests,
     normalize_output_requests,
     output_capabilities,
     output_declarations,
     output_requests_for_analysis,
     output_requests_for_artifacts,
     result_retention_mode_for,
-    source_artifacts_for,
     validate_output_requests,
+    validate_test_output_requests,
 )
-from server.jobs.report_outputs.series import metrics_rows
-from server.jobs.report_outputs.execution_tables import order_rows
-
-
-def test_order_rows_keep_recorded_lifecycle_without_inventing_review_or_close_time() -> None:
-    source = {"order_audit": {"strategies": {"S": {
-        "orders": [{"order_id": "o1", "submitted_at": "2025-04-01T09:00:00+08:00",
-                    "status": "cancelled", "terminal_unfilled": 2}],
-        "actions": [
-            {"order_id": "o1", "action": "submit", "request_id": "r1",
-             "submitted_at": "2025-04-01T09:00:00+08:00"},
-            {"order_id": "o1", "action": "cancel", "request_id": "r2",
-             "submitted_at": "2025-04-01T09:02:00+08:00"},
-        ],
-        "attempts": [{"order_id": "o1", "attempt_id": "a1",
-                      "timestamp": "2025-04-01T09:01:00+08:00"}],
-    }}}}
-    rows = order_rows(source)
-    assert len(rows) == 1
-    assert [(fact["kind"], fact["timestamp"]) for fact in rows[0]["lifecycle"]] == [
-        ("action", "2025-04-01T09:00:00+08:00"),
-        ("attempt", "2025-04-01T09:01:00+08:00"),
-        ("action", "2025-04-01T09:02:00+08:00"),
-    ]
-    assert rows[0]["status"] == "cancelled"
-    assert all(fact.get("kind") != "review" for fact in rows[0]["lifecycle"])
-
-
-def _sample():
-    result = {
-        "groups": [{
-            "strategy_id": "strategy-a1",
-            "strategy_configuration_id": "configuration-a",
-            "name": "A1",
-            "timestamps": [1, 2, 3],
-            "total_equity": [100.0, 103.0, 101.0],
-            "metrics": {"Sharpe Ratio": 1.2},
-        }],
-        "metrics": {"A1": {"Sharpe Ratio": 1.2}},
-    }
-    source = {
-        "order_audit": {
-            "strategies": {
-                "A1": {
-                    "fills": [{"timestamp": 1, "product": "CU.SHF", "fee": 3.5}],
-                    "settlements": [{"timestamp": 2, "product": "CU.SHF", "fee": 1.5}],
-                }
-            }
-        },
-        "engine_result": {
-            "portfolios": {
-                "A1": {
-                    "equity_curve": {"1": 100.0, "2": 103.0, "3": 101.0},
-                    "notional_curve": {"1": {"CU.SHF": 1000.0}, "2": {"CU.SHF": 1100.0}},
-                    "margin_curve": {"1": {"CU.SHF": 120.0}, "2": {"CU.SHF": 130.0}},
-                }
-            }
-        },
-    }
-    return result, source
+from server.jobs.report_outputs.ic_definitions import IC_OUTPUT_DEFINITIONS
 
 
 def test_output_capabilities_and_aliases_are_declared() -> None:
     names = {item["name"] for item in output_capabilities()}
     assert {
-        "equity_curve", "fee_detail", "margin_detail", "ratio_detail",
-        "group_research_detail", "ic_holding_half_life",
+        "backtest_fills", "backtest_account", "backtest_factor_series",
+        "ic_holding_half_life",
     } <= names
     assert normalize_output_requests(["equity", "fees_detail", {"name": "margin"}]) == [
         "equity_curve", "fee_detail", "margin_detail",
     ]
     assert normalize_output_requests(["holding_half_life"]) == ["ic_holding_half_life"]
     capabilities = {item["name"]: item for item in output_capabilities()}
-    assert capabilities["factor_series"]["before_run"] is True
-    assert capabilities["factor_series"]["after_run"] is False
-    assert set(capabilities["factor_series"]["analyses"]) == {
-        "factor_evaluation", "ic", "backtest",
+    assert capabilities["factor_series_values"]["before_run"] is True
+    assert capabilities["factor_series_values"]["after_run"] is False
+    assert set(capabilities["factor_series_values"]["analyses"]) == {
+        "factor_evaluation", "ic",
     }
     assert capabilities["ic_holding_half_life"]["formats"] == ["svg", "json"]
     assert "ic_holding_half_life_data" in capabilities["ic_holding_half_life"]["artifacts"]
-    assert "ic_statistics_summary_data" in capabilities["ic_statistics"]["artifacts"]
-    assert "ic_quantile_portfolio_statistics_data" in capabilities["ic_statistics"]["artifacts"]
-    assert capabilities["fee_detail"]["required_sources"] == [{
-        "name": "order_audit",
-        "label": "订单、成交和结算手续费审计明细",
-    }]
-    assert source_artifacts_for(["fee_detail", "margin_detail"]) == {
-        "result", "order_audit", "group_execution",
-    }
-    assert source_artifacts_for(["cash_detail"]) == {"group_execution", "order_audit"}
-    group_detail = capabilities["group_research_detail"]
-    assert group_detail["presentation"] == "detail"
-    assert group_detail["viewer"] == "group_research_detail"
-    assert group_detail["before_run"] is True
-    assert group_detail["after_run"] is False
-    assert "result_retention_mode" not in group_detail
-    assert source_artifacts_for(["group_research_detail"]) == {
-        "strategy_analysis_source",
-    }
-    assert result_retention_mode_for(["group_research_detail"]) == "summary"
-    assert result_retention_mode_for(["fee_detail"]) == "summary"
-    assert result_retention_mode_for(["fee_detail"], requested="full") == "full"
+    assert capabilities["ic_statistics"]["artifacts"] == [
+        "ic_statistics_csv", "ic_statistics_data", "ic_statistics_receipt",
+    ]
+    assert capabilities["backtest_orders"]["artifacts"] == ["orders.csv", "orders.csv.gz"]
+    assert {"group_research_detail", "equity_curve", "order_detail", "turnover_detail"}.isdisjoint(names)
     declarations = output_declarations(["equity", "fees"])
     assert [(item["presentation"], item["viewer"]) for item in declarations] == [
         ("chart", "equity_curve"), ("table", "data_table"),
@@ -133,8 +54,28 @@ def test_output_capabilities_and_aliases_are_declared() -> None:
     assert "fee_detail_data" in declarations[1]["artifacts"]
 
 
+def test_retired_backtest_requests_still_describe_frozen_artifacts() -> None:
+    historical = ["equity_curve", "order_detail", "turnover_detail", "margin_detail"]
+    assert normalize_output_requests(historical) == historical
+    declarations = output_declarations(historical)
+    assert all(not item["before_run"] and not item["after_run"] for item in declarations)
+    assert [item["canonical_artifact"] for item in declarations] == [
+        "equity_curve_data", "order_detail_data", "turnover_detail_data", "margin_detail_data",
+    ]
+    margin = declarations[-1]
+    assert {item["name"] for item in margin["required_sources"]} == {
+        "result", "group_execution",
+    }
+    assert margin["result_retention_mode"] == "full"
+    assert result_retention_mode_for(["margin_detail"]) == "summary"
+    assert result_retention_mode_for(["margin_detail"], requested="full") == "full"
+
+
 def test_every_test_page_output_picker_has_compatible_candidates() -> None:
-    from tools.testers.settings.applications import backtest_setting_registry
+    from tools.testers.settings.applications import (
+        analysis_settings_registry,
+        nautilus_configuration_registry,
+    )
 
     analysis_by_application = {
         "group_test": "backtest",
@@ -144,7 +85,12 @@ def test_every_test_page_output_picker_has_compatible_candidates() -> None:
     }
     capabilities = output_capabilities()
     for application, analysis in analysis_by_application.items():
-        manifest = backtest_setting_registry.get(application).manifest()
+        registry = (
+            nautilus_configuration_registry
+            if application == "group_test"
+            else analysis_settings_registry
+        )
+        manifest = registry.get(application).manifest()
         has_picker = any(
             field["key"] == "output_requests"
             for field in manifest["run_fields"]
@@ -159,92 +105,6 @@ def test_every_test_page_output_picker_has_compatible_candidates() -> None:
             assert validate_output_requests([item["name"]], [analysis]) == [item["name"]]
 
 
-def test_registered_backtest_result_tabs_have_one_canonical_builder_path() -> None:
-    from server.jobs.report_outputs.definitions import OUTPUT_DEFINITIONS
-
-    model = Path(
-        "server/manager/web/test-modules/backtest/results/model.js"
-    ).read_text()
-    tab_artifacts = set(re.findall(
-        r'^\s*([a-z_]+_data):\s*\{surface:', model, re.MULTILINE,
-    ))
-    definitions = {
-        name: value for name, value in OUTPUT_DEFINITIONS.items()
-        if "backtest" in value.get("analyses", ())
-        and value.get("canonical_artifact")
-    }
-    assert tab_artifacts == {
-        value["canonical_artifact"] for value in definitions.values()
-    }
-
-    result, source = _sample()
-    source["engine_result"]["portfolios"]["A1"].update({
-        "cash_curve": {"1": 880.0},
-        "position_curve": {"1": {"CU.SHF": 2.0}},
-        "fill_turnover": {"average": 0.25, "total": 0.5, "observations": 2},
-    })
-    source["order_audit"]["strategies"]["A1"].update({
-        "orders": [{"order_id": "order-1"}],
-        "settlements": [{
-            "fill_id": "fill-1", "cash_before": 900.0, "cash_after": 880.0,
-            "margin_before": 100.0, "margin_after": 120.0,
-        }],
-    })
-    generated = {
-        item.name for item in build_report_artifacts(
-            result, source=source, requested=list(definitions),
-        )
-    }
-    assert tab_artifacts <= generated
-
-
-def test_backtest_series_outputs_preserve_strategy_identity() -> None:
-    result, source = _sample()
-    artifacts = build_report_artifacts(
-        result, source=source,
-        requested=("equity_curve", "metrics_over_time", "period_returns"),
-    )
-    payloads = {
-        artifact.name: json.loads(artifact.raw)
-        for artifact in artifacts
-        if artifact.name.endswith("_data")
-    }
-    equity = payloads["equity_curve_data"]["series"][0]
-    assert equity["strategy_id"] == "strategy-a1"
-    assert equity["strategy_configuration_id"] == "configuration-a"
-    metrics = payloads["metrics_over_time_data"]["rows"][0]
-    assert metrics["strategy_id"] == "strategy-a1"
-    period = payloads["period_returns_data"]["rows"][0]
-    assert period["strategy_id"] == "strategy-a1"
-    detail_declaration = output_declarations(["group_research_detail"])[0]
-    assert detail_declaration == {
-        "name": "group_research_detail",
-        "label": "分组研究详情",
-        "presentation": "detail",
-        "viewer": "group_research_detail",
-        "formats": ["json"],
-        "artifacts": [],
-        "before_run": True,
-        "after_run": False,
-        "required_sources": [
-            {"name": "strategy_analysis_source", "label": "按需计算策略分析所需的基础数据"},
-        ],
-        "result_retention_mode": "summary",
-    }
-    ic_declarations = output_declarations(["ic_statistics"])
-    assert [item["name"] for item in ic_declarations] == [
-        "ic_statistics", "ic_statistics_summary", "ic_rolling_stability",
-        "ic_period_diagnostics", "ic_quantile_portfolio_statistics",
-    ]
-    assert ic_declarations[1]["artifacts"][0] == "ic_statistics_summary_csv"
-    assert output_requests_for_artifacts([
-        "ic_statistics_summary_data", "ic_rolling_stability_csv",
-        "ic_period_diagnostics_data", "ic_quantile_portfolio_statistics_data",
-        "equity_curve_report",
-    ]) == [
-        "ic_statistics", "ic_rolling_stability", "ic_period_diagnostics",
-        "ic_quantile_portfolio_statistics", "equity_curve",
-    ]
 
 
 def test_ic_statistics_columns_follow_semantic_order() -> None:
@@ -336,236 +196,28 @@ def test_ic_quantile_portfolio_rows_include_non_primary_horizon_variants() -> No
     assert next(row for row in rows if row["forward_return_horizon"] == "MIN3")["source_scope"] == "forward_return_panel"
 
 
-def test_requested_reports_include_images_tables_and_receipts() -> None:
-    result, source = _sample()
-    artifacts = build_report_artifacts(
-        result,
-        source=source,
-        requested=[
-            "equity_curve", "returns_over_time", "metrics_over_time",
-            "fee_detail", "margin_detail", "ratio_detail",
-        ],
-    )
-    names = {item.name for item in artifacts}
-    assert {"equity_curve_report", "returns_over_time_report", "metrics_over_time_report"} <= names
-    assert {"fee_detail_csv", "margin_detail_csv", "ratio_detail_csv"} <= names
-    assert all(item.raw for item in artifacts)
-
-
-def test_optional_execution_and_portfolio_outputs_share_retained_sources() -> None:
-    result, source = _sample()
-    source["engine_result"]["portfolios"]["A1"].update({
-        "cash_curve": {"1": 880.0, "2": 870.0},
-        "position_curve": {"1": {"CU.SHF": 2.0}, "2": {"CU.SHF": 3.0}},
-        "fill_turnover": {
-            "average": 0.25, "total": 0.5, "observations": 2,
-            "source": "fill_audit",
-            "series": [{"timestamp": "1", "turnover": 0.25}],
-        },
-    })
-    source["order_audit"]["strategies"]["A1"]["orders"] = [{
-        "order_id": "order-1", "product": "CU.SHF", "side": "BUY",
-        "requested_quantity": 2.0, "filled_quantity": 2.0,
-    }]
-    source["order_audit"]["strategies"]["A1"]["fills"][0].update({
-        "fill_id": "fill-1", "order_id": "order-1", "price": 500.0,
-        "quantity": 2.0,
-    })
-    source["order_audit"]["strategies"]["A1"]["settlements"] = [{
-        "fill_id": "fill-1", "cash_before": 900.0, "cash_after": 880.0,
-        "margin_before": 100.0, "margin_after": 120.0,
-        "realized_pnl": 1.0, "fee": 3.5,
-        "account_id": "ledger-main", "cash_pool_id": "pool-main",
-    }]
-
-    artifacts = build_report_artifacts(
-        result, source=source, requested=[
-            "order_detail", "fill_detail", "cash_detail", "position_detail",
-            "exposure_detail", "turnover_detail", "drawdown_detail",
-            "period_returns",
-        ],
-    )
-    payloads = {
-        item.name: json.loads(item.raw)
-        for item in artifacts if item.extension == "json"
-    }
-    assert payloads["order_detail_data"]["rows"][0]["order_id"] == "order-1"
-    fill = payloads["fill_detail_data"]["rows"][0]
-    assert fill["cash_change"] == -20.0
-    assert fill["margin_change"] == 20.0
-    assert fill["account_id"] == "ledger-main"
-    assert fill["cash_pool_id"] == "pool-main"
-    assert payloads["cash_detail_data"]["rows"][0]["cash"] == 880.0
-    assert payloads["position_detail_data"]["rows"][0]["quantity"] == 2.0
-    assert payloads["exposure_detail_data"]["rows"][0]["gross_exposure"] == 1000.0
-    assert payloads["turnover_detail_data"]["rows"][0]["average"] == 0.25
-    assert payloads["turnover_detail_data"]["rows"][1]["turnover"] == 0.25
-    assert payloads["drawdown_detail_data"]["rows"]
-    assert payloads["period_returns_data"]["rows"]
-
-    post_run = build_report_artifacts(
-        result,
-        source={
-            "group_execution": {"engine_result": source["engine_result"]},
-            "order_audit": source["order_audit"],
-        },
-        requested=["cash_detail", "margin_detail", "fill_detail"],
-    )
-    post_run_payloads = {
-        item.name: json.loads(item.raw)
-        for item in post_run if item.extension == "json"
-    }
-    assert post_run_payloads["cash_detail_data"]["rows"][0]["cash"] == 880.0
-    assert post_run_payloads["margin_detail_data"]["rows"][0]["margin"] == 120.0
-    assert post_run_payloads["fill_detail_data"]["rows"][0]["fill_id"] == "fill-1"
-
-
-def test_fee_and_ratio_outputs_count_each_native_fill_once() -> None:
-    result = {"groups": [{
-        "name": "A1", "timestamps": [1, 2], "total_equity": [100.0, 110.0],
-    }]}
-    source = {"order_audit": {"strategies": {"A1": {
-        "fills": [{"fill_id": "fill-1", "timestamp": 1, "fee": 2.5}],
-        "settlements": [{"fill_id": "fill-1", "fee": 2.5}],
-    }}}}
-
-    artifacts = build_report_artifacts(
-        result, source=source, requested=["fee_detail", "ratio_detail"],
-    )
-    payloads = {
-        item.name: json.loads(item.raw)
-        for item in artifacts if item.extension == "json"
-    }
-    assert len(payloads["fee_detail_data"]["rows"]) == 1
-    aggregate = next(
-        row for row in payloads["ratio_detail_data"]["rows"]
-        if row["series"] == "__aggregate__"
-    )
-    assert aggregate["fee_total"] == 2.5
-    assert aggregate["gross_to_fee_ratio"] == 4.0
-
-
-def test_period_returns_include_the_first_move_after_previous_period_close() -> None:
-    result = {"groups": [{
-        "name": "A1",
-        "timestamps": [
-            "2025-01-31T00:00:00Z", "2025-02-01T00:00:00Z",
-            "2025-02-28T00:00:00Z",
-        ],
-        "total_equity": [100.0, 110.0, 121.0],
-    }]}
-
-    artifacts = build_report_artifacts(result, requested=["period_returns"])
-    rows = json.loads(next(
-        item.raw for item in artifacts if item.name == "period_returns_data"
-    ))["rows"]
-    monthly = {row["period"]: row["return"] for row in rows if row["frequency"] == "month"}
-    assert monthly["2025-01"] == 0.0
-    assert monthly["2025-02"] == pytest.approx(0.21)
-
-
-def test_audit_only_output_skips_equity_projection(monkeypatch) -> None:
-    from server.jobs.report_outputs import dataset as dataset_module
-
-    result, source = _sample()
-    monkeypatch.setattr(
-        dataset_module, "extract_series",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            AssertionError("equity projection must remain lazy"),
-        ),
-    )
-
-    reports = build_report_artifacts(
-        result, source=source, requested=["fee_detail"],
-    )
-
-    assert {item.name for item in reports} == {"fee_detail_csv", "fee_detail_data"}
-
-
-def test_cash_detail_uses_retained_settlement_without_dense_engine_curve() -> None:
-    reports = build_report_artifacts(
-        {},
-        source={"order_audit": {"strategies": {"A1": {
-            "fills": [{"fill_id": "fill-1", "timestamp": "2024-01-02T09:00:00"}],
-            "settlements": [{
-                "fill_id": "fill-1", "cash_before": 1000.0,
-                "cash_after": 970.0,
-            }],
-        }}}},
-        requested=["cash_detail"],
-    )
-    payload = json.loads(next(
-        item.raw for item in reports if item.name == "cash_detail_data"
-    ))
-    assert payload["rows"] == [{
-        "strategy": "A1", "timestamp": "2024-01-02T09:00:00",
-        "fill_id": "fill-1", "cash_before": 1000.0,
-        "cash_after": 970.0, "cash_change": -30.0,
-    }]
+def test_historical_artifact_declarations_do_not_dispatch_a_builder():
+    assert output_declarations(["equity_curve"])[0]["canonical_artifact"] == "equity_curve_data"
+    with pytest.raises(ValueError, match="unregistered derived outputs: equity_curve"):
+        build_report_artifacts({}, requested=["equity_curve"])
 
 
 def test_report_builder_emits_monotonic_output_progress() -> None:
-    result, source = _sample()
     observed = []
 
     build_report_artifacts(
-        result,
-        source=source,
-        requested=["fee_detail", "order_detail", "period_returns"],
+        {},
+        requested=["ic_statistics", "ic_period_diagnostics", "ic_autocorrelation"],
         progress=lambda completed, total, name: observed.append(
             (completed, total, name),
         ),
     )
 
     assert observed == [
-        (1, 3, "fee_detail"),
-        (2, 3, "order_detail"),
-        (3, 3, "period_returns"),
+        (1, 3, "ic_statistics"),
+        (2, 3, "ic_period_diagnostics"),
+        (3, 3, "ic_autocorrelation"),
     ]
-
-
-def test_equity_svg_formats_epoch_timestamps_and_account_currency() -> None:
-    result = {
-        "groups": [{
-            "name": "A1",
-            "base_currency": "CNY",
-            "timestamps": [1704178800000, 1704265200000],
-            "total_equity": [1_000_000.0, 1_010_000.0],
-        }],
-    }
-
-    artifacts = build_report_artifacts(
-        result, requested=["equity_curve"],
-    )
-
-    svg = next(
-        item.raw for item in artifacts if item.name == "equity_curve_report"
-    ).decode("utf-8")
-    assert "CNY" in svg
-    assert "2024" in svg
-    assert "1704178800000" not in svg
-    assert svg.lstrip().startswith("<svg")
-    assert "<!DOCTYPE" not in svg
-
-
-def test_metrics_svg_formats_epoch_timestamps() -> None:
-    result = {
-        "groups": [{
-            "name": "A1",
-            "timestamps": [1704178800000, 1704265200000],
-            "total_equity": [1_000_000.0, 1_010_000.0],
-        }],
-    }
-
-    artifacts = build_report_artifacts(
-        result, requested=["metrics_over_time"],
-    )
-
-    svg = next(
-        item.raw for item in artifacts if item.name == "metrics_over_time_report"
-    ).decode("utf-8")
-    assert "2024" in svg
-    assert "1704178800000" not in svg
 
 
 def test_requested_ic_outputs_include_series_and_statistics() -> None:
@@ -627,7 +279,8 @@ def test_requested_ic_outputs_include_series_and_statistics() -> None:
 
     artifacts = build_report_artifacts(
         result,
-        requested=["ic_series", "ic_statistics"], job_id="job-123",
+        requested=["ic_series", "ic_statistics", "ic_statistics_summary", "ic_period_diagnostics"],
+        job_id="job-123",
     )
 
     names = {item.name for item in artifacts}
@@ -869,6 +522,13 @@ def test_holding_period_numbers_are_inside_ic_statistics_table() -> None:
     assert rows[0]["forward_ic_half_life_crossing_seconds"] == 60.0
 
 
+def test_omitted_output_requests_opt_out_for_every_analysis() -> None:
+    capabilities = output_capabilities()
+    for analysis in {analysis for item in capabilities for analysis in item["analyses"]}:
+        assert validate_test_output_requests(None, [analysis]) == []
+    assert all(not item.get("default") for item in capabilities)
+
+
 def test_output_requests_are_validated_against_selected_analyses() -> None:
     assert validate_output_requests(["ic_series"], ["ic"]) == ["ic_series"]
     assert validate_output_requests(["equity_curve", "ic_statistics"], [
@@ -876,24 +536,92 @@ def test_output_requests_are_validated_against_selected_analyses() -> None:
     ]) == ["equity_curve", "ic_statistics"]
     with pytest.raises(ValueError, match="requires one of analyses: ic"):
         validate_output_requests(["ic_series"], ["backtest"])
-    assert default_output_requests(["ic"]) == [
-        "ic_series", "ic_statistics", "ic_holding_half_life",
-    ]
-    assert default_output_requests(["backtest"]) == []
     assert output_requests_for_analysis([
         "equity_curve", "ic_statistics",
     ], "ic") == ["ic_statistics"]
 
 
-def test_metrics_rows_keep_historical_max_drawdown_and_cumulative_metrics() -> None:
-    rows = metrics_rows([{
-        "label": "A1",
-        "timestamps": ["2025-01-01T00:00:00Z", "2025-06-01T00:00:00Z", "2026-01-01T00:00:00Z"],
-        "values": [100.0, 120.0, 90.0],
-    }])
+def test_new_runs_use_the_same_output_registration_as_the_picker() -> None:
+    choices: dict[str, set[str]] = {}
+    for item in output_capabilities():
+        if item["before_run"]:
+            for analysis in item["analyses"]:
+                choices.setdefault(analysis, set()).add(item["name"])
+                assert validate_test_output_requests([item["name"]], [analysis]) == [item["name"]]
+    assert choices["backtest"] == {
+        "backtest_report", "backtest_orders", "backtest_fills", "backtest_order_events", "backtest_positions",
+        "backtest_market_bars", "backtest_resting_prices", "backtest_portfolio_equity",
+        "backtest_account", "backtest_turnover", "backtest_factor_series",
+    }
+    factor_outputs = {"factor_series_values", "factor_series_overview", "factor_series_summary"}
+    assert choices["factor_evaluation"] == factor_outputs
+    assert choices["ic"] == factor_outputs | IC_OUTPUT_DEFINITIONS.keys()
+    assert "factor_type_analysis" not in choices
+    assert result_retention_mode_for(["ic_full_result"]) == "full"
+    assert result_retention_mode_for(["ic_statistics"]) == "summary"
+    assert output_requests_for_artifacts(["result"]) == []
 
-    assert rows[-1]["drawdown"] == rows[-1]["max_drawdown"]
-    assert rows[-1]["max_drawdown"] < 0
-    assert "annual_return" in rows[-1]
-    assert "sharpe_ratio" in rows[-1]
-    assert rows[-1]["annual_return"] < 0
+    for historical in ("equity_curve", "factor_series"):
+        with pytest.raises(ValueError, match="unavailable for a new test"):
+            validate_test_output_requests([historical], ["backtest"])
+        assert output_requests_for_analysis([historical], "backtest") == [historical]
+    with pytest.raises(ValueError, match="requires one of analyses: ic"):
+        validate_test_output_requests(["ic_series"], ["backtest"])
+
+
+def test_artifact_recovery_matches_declared_names_without_prefix_guesses():
+    assert output_requests_for_artifacts([
+        "result", "nautilus_receipt.json", "ic_statistics_user_notes.json",
+        "order_detail_unrelated.json", "orders.csv.gz", "orders.csv",
+        "fee_detail_data.json", "ic_statistics_data",
+    ]) == ["backtest_orders", "fee_detail", "ic_statistics"]
+
+
+def test_historical_factor_series_retains_its_viewer_contract_only():
+    from server.jobs.report_outputs import output_declarations
+
+    declaration, = output_declarations(["factor_series"])
+    assert declaration["viewer"] == "factor_series"
+    assert declaration["canonical_artifact"] == "factor_series_data"
+    assert "factor_series_overview_full" in declaration["rendition_artifacts"]
+    assert not declaration["before_run"] and not declaration["after_run"]
+    for analysis in ("backtest", "ic", "factor_evaluation"):
+        with pytest.raises(ValueError, match="unavailable for a new test"):
+            validate_test_output_requests(["factor_series"], [analysis])
+    with pytest.raises(ValueError, match="unregistered derived outputs"):
+        build_report_artifacts({}, requested=["factor_series"])
+
+
+def test_post_run_selection_only_accepts_outputs_registered_for_that_phase(monkeypatch) -> None:
+    for output in output_capabilities():
+        for analysis in output["analyses"]:
+            requests = [output["name"]]
+            if output["after_run"]:
+                assert validate_test_output_requests(
+                    requests, [analysis], phase="after_run",
+                ) == requests
+            else:
+                with pytest.raises(ValueError, match="unavailable for post-run generation"):
+                    validate_test_output_requests(requests, [analysis], phase="after_run")
+
+    with pytest.raises(ValueError, match="requires one of analyses: ic"):
+        validate_test_output_requests(["ic_series"], ["backtest"], phase="after_run")
+
+    monkeypatch.setitem(IC_OUTPUT_DEFINITIONS["ic_series"], "before_run", False)
+    # IC composes its registration from its own and the shared factor outputs.
+    assert validate_test_output_requests(["ic_series"], ["ic"], phase="after_run") == ["ic_series"]
+    with pytest.raises(ValueError, match="unavailable for a new test"):
+        validate_test_output_requests(["ic_series"], ["ic"])
+
+
+def test_frozen_output_selection_is_validated_across_analyses_then_projected():
+    from server.jobs.report_outputs.definitions import selected_outputs_for_run
+
+    run_spec = {
+        "analyses": ["backtest", "ic"],
+        "output_requests": ["ic_series", "backtest_fills"],
+    }
+    assert selected_outputs_for_run(run_spec, "backtest") == ["backtest_fills"]
+    assert selected_outputs_for_run(run_spec, "ic") == ["ic_series"]
+    with pytest.raises(ValueError, match="requires one of analyses: ic"):
+        selected_outputs_for_run({**run_spec, "analyses": ["backtest"]}, "backtest")

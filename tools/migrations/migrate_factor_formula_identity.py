@@ -27,7 +27,7 @@ if str(_REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPOSITORY_ROOT))
 
 import settings as Settings
-from tools.factors.formula_identity import (
+from tools.cli.identities.factor import (
     freeze_factor_identity,
     require_frozen_factor,
 )
@@ -93,12 +93,10 @@ def backfill_current_factor_source_versions(
             *list_factor_sources("custom"),
         ]
     if fingerprint_resolver is None:
-        from server.modules.custom_factors.catalog import (
-            _load_factor_family_from_source,
-        )
+        from tools.factors.source_loading import load_factor_family_from_source
 
         def fingerprint_resolver(source_code: str, factor_id: str) -> str:
-            factor_cls, _ = _load_factor_family_from_source(
+            factor_cls, _ = load_factor_family_from_source(
                 source_code, f"_formula_snapshot_{factor_id}",
             )
             if factor_cls is None:
@@ -880,7 +878,7 @@ def resolve_server_factor(request: dict[str, Any]) -> dict[str, Any]:
     # dependency scope. Legacy FactorParam aliases still need the same visible
     # library resolver; otherwise FactorFamily.get_factor() reaches the engine
     # seam without an adapter and aborts the whole release migration.
-    from server.modules.shared.factor_param_resolver import (
+    from server.services.factor_inputs.resolver import (
         resolve_factor_param_value,
     )
     from tools.factors.factor_param_resolution import factor_param_resolver_scope

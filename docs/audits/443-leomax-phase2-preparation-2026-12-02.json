@@ -1,0 +1,11 @@
+{
+  "archive": ".artifacts/acceptance/443-leomax-phase2-2026-12-02.tar",
+  "bytes": 30720,
+  "sha256": "aa7710334a2ec12635afae089fc7110364403c2f25fca149fd95923a431dc0c6",
+  "revision": "c7959edf5eebf0a23815c9c5989b6737f3dd0010",
+  "native_wheels_transferred": false,
+  "market_data_transferred": false,
+  "credentials_transferred": false,
+  "powershell_executed_here": false,
+  "local_hook_tests_passed": 77
+}

@@ -25,7 +25,7 @@ from server.modules.custom_factors.client_library import build_client_library_pr
 from tools.cli.release.research_reporting.references.factor_formula import (
     build_factor_reference,
 )
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 @pytest.fixture(autouse=True)
@@ -254,16 +254,12 @@ def test_public_source_applied_requires_superadmin_and_verifies_source(
     source = "class PublicAlpha:\n    pass\n"
     raw = source.encode()
     digest = hashlib.sha256(raw).hexdigest()
-    invalidated: list[str] = []
     monkeypatch.setattr(
         crud_routes, "_current_user_is_super_admin",
         lambda: "admin_console:manage" in tuple(session.get("test_keycloak_roles") or ()),
     )
     monkeypatch.setattr(
         editor_routes, "load_public_factor_source", lambda factor_id: source,
-    )
-    monkeypatch.setattr(
-        editor_routes, "invalidate_factor_family_cache", invalidated.append,
     )
     client = _app().test_client()
     payload = {"factors": [{
@@ -285,7 +281,6 @@ def test_public_source_applied_requires_superadmin_and_verifies_source(
 
     assert response.status_code == 200
     assert response.get_json()["applied"] == ["PublicAlpha"]
-    assert invalidated == ["PublicAlpha"]
 
 
 def test_embedded_library_api_is_sanitized_and_redacts_local_paths(
@@ -774,6 +769,8 @@ def test_validate_transient_factor_returns_instantiated_alias_and_formula() -> N
     assert payload["factor_alias"].startswith("UploadedMomentum|P:CA|N:5d")
     assert payload["normalized_params"]["N"] == "5d"
     assert r"\frac" in payload["math_expr"]
+    assert "tree_repr" in payload
+    assert "visual_graph" not in payload
 
 
 def test_validate_transient_factor_uses_defaults_when_params_are_omitted() -> None:
@@ -807,7 +804,7 @@ def test_validate_transient_duration_factor_supports_bar_distance_source() -> No
     _login(client)
     source = "\n".join((
         "from tools.factors import CANDIDATE, CURRENT, FactorFamily, scope_bars",
-        "from tools.factors.FactorExpr import CLOSE, VOLUME",
+        "from tools.factors import CLOSE, VOLUME",
         "from tools.parameters import FactorParam, WindowParam",
         "class DurationSignal(FactorFamily):",
         "    source_freq = '1m'",
@@ -871,6 +868,14 @@ def test_factor_operator_catalog_exposes_bar_search_operators() -> None:
     assert "WindowParam" in operators["bar_distance"]["desc"]
     assert "当前 scope 已积累的距离" in operators["bar_distance"]["desc"]
     assert "搜索范围直接写 scope_bars(K)" in operators["window_bars"]["desc"]
+    assert any(
+        group["key"] == "arithUnary"
+        and any(
+            operator["key"] == "tanh"
+            for operator in [*group["operators"], *group.get("more_operators", [])]
+        )
+        for group in groups
+    )
 
 
 def test_validate_factor_alias_accepts_unregistered_canonical_member(monkeypatch) -> None:

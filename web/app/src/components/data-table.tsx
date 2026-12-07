@@ -9,6 +9,7 @@ import { DetailsPanel } from "./details-panel.tsx";
 export type TRPagination = {
   page: number;
   pageSize: number;
+  pageSizeOptions?: number[];
   total: number;
   mode?: "cursor";
   hasMore?: boolean;
@@ -51,10 +52,11 @@ export function TRDataTable<T extends object>({
       dataSource={rows}
       loading={loading}
       size="middle"
-      locale={{ emptyText: <Empty description={empty || t("empty")} /> }}
+      locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty || t("empty")} /> }}
       pagination={pagination.mode === "cursor" ? false : {
         current: pagination.page,
         pageSize: pagination.pageSize,
+        pageSizeOptions: pagination.pageSizeOptions,
         ...(clientFiltering ? {} : {total: pagination.total}),
         showSizeChanger: true,
         hideOnSinglePage: pagination.hideOnSinglePage,
@@ -70,7 +72,3 @@ export function TRDataTable<T extends object>({
   return <>{mobile && !expanded ? <div className="tr-table-expand"><Button type="text" icon={<ExpandOutlined />} onClick={()=>setExpanded(true)}>{t("table.expand")}</Button></div> : null}
     {expanded ? <DetailsPanel title={t("table.title")} forceFullscreen landscape onClose={()=>setExpanded(false)}>{content}</DetailsPanel> : content}</>;
 }
-
-
-/** @deprecated use TRDataTable */
-export const FTDataTable = TRDataTable;

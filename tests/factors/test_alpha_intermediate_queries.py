@@ -2,12 +2,14 @@
 from types import SimpleNamespace
 import numpy as np
 import pandas as pd
+import pytest
+from alpha.factor.results import IntermediateIndex
 
 from tools.data.types import DataFreq, DataColumn
 from tools.factors import FactorFamily
-from tools.factors.expr import ColumnRef
-from tools.factors.evaluation.batch import PreparedEvaluationBatch, evaluate_factors
-from tools.factors.expr.timeline import build_panel_timeline
+from tools.factors.authoring import ColumnRef
+from tools.factors.adapters.alpha.execution.batch import PreparedEvaluationBatch, evaluate_factors
+from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 
 
 class _QueryFamily(FactorFamily):
@@ -25,7 +27,7 @@ class _Product:
 
 
 def test_batch_queries_share_one_plan_and_are_opt_in(monkeypatch):
-    import tools.factors.expr.rust_plan as compiler
+    import tools.factors.adapters.alpha.planning.batch as compiler
     product=_Product()
     times=pd.date_range('2026-01-05 09:01',periods=4,freq='min')
     preloaded={(product,'MIN1'):pd.DataFrame({'CLOSE':[1.,3.,5.,7.]},index=times)}
@@ -33,16 +35,17 @@ def test_batch_queries_share_one_plan_and_are_opt_in(monkeypatch):
     prepared=PreparedEvaluationBatch((product,),DataFreq.MIN1,times[0],times[-1],None,preloaded,timeline)
     factor=_QueryFamily().get_factor(**{'$F':'1m'})
     calls=[]
-    original=compiler.evaluate_rust_plan
+    original=compiler.evaluate_alpha_batch_plan
     def execute(expressions,context):
         calls.append(len(expressions))
         return original(expressions,context)
-    monkeypatch.setattr(compiler,'evaluate_rust_plan',execute)
+    monkeypatch.setattr(compiler,'evaluate_alpha_batch_plan',execute)
     context=evaluate_factors([factor],products=[product],freq=DataFreq.MIN1,
         start_dt=times[0],end_dt=times[-1],prepared=prepared,intermediates=('mean',))
     assert len(calls)==1
     value=factor.get_intermediate('mean')
-    assert value is context.shared_cache[factor._intermediate_alias_index['mean']]
+    key = IntermediateIndex(factor._expr).aliases['mean']
+    assert value is context.shared_cache[key]
     np.testing.assert_allclose(value[product],[1.,2.,4.,6.])
     np.testing.assert_allclose(factor.table[product],[2.,4.,8.,12.])
     for _ in range(10):assert factor.get_intermediate('mean') is value
@@ -50,13 +53,45 @@ def test_batch_queries_share_one_plan_and_are_opt_in(monkeypatch):
     evaluate_factors([factor],products=[product],freq=DataFreq.MIN1,
         start_dt=times[0],end_dt=times[-1],prepared=prepared)
     assert factor.get_intermediate('mean') is None
-    assert factor._intermediate_factor_data=={}
+    factor.clear()
+
+
+@pytest.mark.parametrize("native_failure", ["exception", "no_plan"])
+def test_batch_does_not_retry_each_factor_on_alpha_plan_failure(monkeypatch, native_failure):
+    from alpha.factor import compiler
+
+    product = _Product()
+    times = pd.date_range('2026-01-05 09:01', periods=4, freq='min')
+    preloaded = {
+        (product, 'MIN1'): pd.DataFrame({'CLOSE': [1., 3., 5., 7.]}, index=times),
+    }
+    timeline = build_panel_timeline((product,), DataFreq.MIN1, preloaded)
+    prepared = PreparedEvaluationBatch(
+        (product,), DataFreq.MIN1, times[0], times[-1], None, preloaded, timeline,
+    )
+    factor = _QueryFamily().get_factor(**{'$F': '1m'})
+    calls = 0
+
+    def fail_compile(_expressions, _context):
+        nonlocal calls
+        calls += 1
+        if native_failure == "exception":
+            raise RuntimeError("Alpha plan execution failed")
+        return None
+
+    monkeypatch.setattr(compiler, "compile_plan", fail_compile)
+    with pytest.raises(RuntimeError, match="Alpha plan execution failed|no Alpha Rust execution plan"):
+        evaluate_factors(
+            [factor], products=[product], freq=DataFreq.MIN1,
+            start_dt=times[0], end_dt=times[-1], prepared=prepared,
+        )
+    assert calls == 1
     factor.clear()
 
 
 def test_nested_compat_signal_annotations_do_not_reinvoke_node_constructor():
     from alpha.factor.annotations import scoped_annotations
-    from tools.factors.expr import SignalAlign
+    from tools.factors.authoring import SignalAlign
     inner=SignalAlign(ColumnRef(DataColumn.CLOSE).rolling(2).mean().as_intermediate('mean'),'3m')
     expression=inner+inner
     annotated=scoped_annotations(expression,'nested')

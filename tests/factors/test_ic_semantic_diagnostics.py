@@ -5,14 +5,14 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from server.modules.single_factor_test.ic import _ICComputeResult
-from server.modules.single_factor_test.ic_diagnostics import (
+from server.jobs.ic_analysis.execution import _ICComputeResult
+from server.jobs.ic_analysis.diagnostics import (
     _period_groups,
     _period_key,
     _period_keys,
     period_diagnostics,
 )
-from server.modules.single_factor_test.ic_response import (
+from server.jobs.ic_analysis.response import (
     IC_SERIES_DETAIL_MAX_POINTS,
     IC_SERIES_DETAIL_MAX_TOTAL_POINTS,
     _forward_ic_half_life_exponential,
@@ -21,14 +21,14 @@ from server.modules.single_factor_test.ic_response import (
 )
 from tools.data.types import DataFreq
 from tools.factors.temporal_support import TemporalSupport
-from tools.factors.tester_calc.single_factor_test.ic_diagnostics import (
+from tools.analytics.factor_analysis.ic_diagnostics import (
     _acf_half_life_diagnostic,
     filter_ic_metric_mapping,
     metric_semantics_catalog,
     normalize_ic_metric_selection,
     summarize_ic_series,
 )
-from tools.factors.tester_calc.single_factor_test.ic_half_life import (
+from tools.analytics.factor_analysis.ic_half_life import (
     evaluate_forward_ic_decay_curve,
     fit_forward_ic_half_life,
     fit_ic_series_ar1_half_life,
@@ -374,7 +374,7 @@ def test_server_response_keeps_quantile_portfolio_category_structured() -> None:
 
 
 def test_signal_screening_panel_projects_source_bars_to_daily_signal_without_repeating() -> None:
-    from server.modules.single_factor_test.ic_response import _signal_screening_panel
+    from server.jobs.ic_analysis.response import _signal_screening_panel
 
     source_index = pd.MultiIndex.from_arrays(
         [
@@ -398,7 +398,7 @@ def test_signal_screening_panel_projects_source_bars_to_daily_signal_without_rep
 
 
 def test_signal_screening_panel_deduplicates_repeated_signal_timestamps() -> None:
-    from server.modules.single_factor_test.ic_response import _signal_screening_panel
+    from server.jobs.ic_analysis.response import _signal_screening_panel
 
     source_index = pd.MultiIndex.from_arrays(
         [
@@ -426,7 +426,7 @@ def test_signal_screening_panel_deduplicates_repeated_signal_timestamps() -> Non
 
 
 def test_screening_signal_index_uses_one_trading_day_for_daily_factor() -> None:
-    from server.modules.single_factor_test.ic import screening_signal_index
+    from server.jobs.ic_analysis.execution import screening_signal_index
 
     source_index = pd.MultiIndex.from_arrays(
         [

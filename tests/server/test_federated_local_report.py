@@ -46,9 +46,10 @@ def test_signed_peer_report_uses_delegated_target_identity_and_live_decisions(tm
     class ReportService:
         def __init__(self, *, state, store): assert store == 'target-couch'
         def read(self, *, session, research_id, report_id, publication_ref, branch_ref, attachment,
-                 metadata_only=False, requires_edit=False):
+                 metadata_only=False, requires_edit=False, expected_generation=None, expected_projection_hash=''):
             assert current_verified_identity() == ('target-token', identity)
             assert session == identity and research_id == RESEARCH and report_id == REPORT
+            assert (expected_generation, expected_projection_hash) == (7, 'f'*64)
             if not live['report'] or (requires_edit and not live['edit']): raise PermissionError('report access revoked')
             calls.append((publication_ref, branch_ref, attachment))
             if attachment: return {'content': b'exact-report-object', 'content_type': 'image/png'}
@@ -68,7 +69,8 @@ def test_signed_peer_report_uses_delegated_target_identity_and_live_decisions(tm
     request = {'kind': 'shared-report', 'operation': 'read', 'requester_server_id': 'source',
                'identity_id': 'stable-person', 'delegation_assertion': 'source-assertion',
                'principal': 'attacker-provided', 'payload': {'research_id': RESEARCH,
-                    'report_id': REPORT, 'publication_ref': PUBLICATION}}
+                    'report_id': REPORT, 'publication_ref': PUBLICATION,
+                    'expected_generation': 7, 'expected_projection_hash': 'f'*64}}
     if source_kind == 'catalog':
         request['payload']['source_kind'] = 'catalog'
     try:
@@ -101,7 +103,7 @@ def test_signed_peer_report_uses_delegated_target_identity_and_live_decisions(tm
 def test_browser_remote_report_does_not_fall_back_to_local_or_stale(tmp_path, monkeypatch, source_kind):
     from server.identity import server_admission
     from server.manager.http import research_catalog_routes as routes
-    from server.modules.single_factor_test import execution_nodes
+    from server.modules.nautilus_workbench import execution_nodes
     session = {'username': 'source-name'}
     calls, responses = [], []
     gateway = SimpleNamespace(public_data=lambda route, **kw: calls.append((route, kw)) or {

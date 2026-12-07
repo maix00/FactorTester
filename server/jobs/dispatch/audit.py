@@ -6,13 +6,15 @@ import sqlite3
 import time
 from pathlib import Path
 
+from tools.data.sqlite.db import connect_sqlite
+
 
 def append_audit(db_path: str | Path, *, action: str, actor: str,
                  job_id: str = "", attempt: int = 0, detail: str = "",
                  idempotent: bool = False) -> None:
     if idempotent and not str(job_id or "").strip():
         raise ValueError("idempotent audit requires an operation identity")
-    with sqlite3.connect(db_path) as conn:
+    with connect_sqlite(db_path, timeout=5) as conn:
         if idempotent:
             conn.execute("BEGIN IMMEDIATE")
         conn.execute("""
@@ -43,7 +45,7 @@ def append_audit(db_path: str | Path, *, action: str, actor: str,
 
 
 def list_audit(db_path: str | Path, *, limit: int = 50) -> list[dict]:
-    with sqlite3.connect(db_path) as conn:
+    with connect_sqlite(db_path, timeout=5) as conn:
         conn.row_factory = sqlite3.Row
         try:
             rows = conn.execute(

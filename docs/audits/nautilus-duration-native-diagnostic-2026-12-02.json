@@ -1,0 +1,120 @@
+{
+  "adjustment_inputs": {
+    "input_gather_seconds": 0.188899,
+    "rust_plan_evaluations": 0,
+    "source_bytes": 265132,
+    "source_reader_calls": 2,
+    "source_rows": 3341
+  },
+  "data_io_process_peak_rss": 158089216,
+  "data_start_utc": "2024-01-01T00:00:00Z",
+  "factor_input_sha256": "fbeda02f33b4586bddbbc2a2f8c698a9e31e14caf8cc27e19bc81af18e101243",
+  "factor_source_sha256": {
+    "SgChgDurDay": "fadff76b7343ccca69e5429db37ef7384d0974f34cc0d7489d48733c71b1fa52",
+    "SgChgPct": "5723ad8721907007b9dae3554b8480528589fac915f11a765c87e3ecab2bf381",
+    "TsDurDev": "578fb89793fccc7ca6b243cb3bae094b58bf53c0ef8d921951813c2de01845ce",
+    "TsHistCmp": "290bd372df6f03eed5e7f187dda2b55c05c96ed7b5ee4a1343874972696f65cb"
+  },
+  "fees": {
+    "contracts": 22,
+    "fee_schedule_ref": "fee-schedule:sha256:e3b5222c02b601e1bb3baed291139d3af0805e61e9825ce5a3d9f800d1b67aa4",
+    "provider": "FieldHistory:market_rules:exchange",
+    "rules": 22,
+    "seconds": 1.416
+  },
+  "formal_window_utc": [
+    "2025-02-03T01:00:00Z",
+    "2026-05-27T07:00:00Z"
+  ],
+  "historical_source_evidence": null,
+  "margin_target_ratio": 0.02,
+  "modes": {
+    "incremental": {
+      "bars": 1151610,
+      "commission_cny": "2781.00",
+      "comparison": {
+        "finite_values": [
+          318,
+          318
+        ],
+        "rows": 81075,
+        "sha256": "d63fab7a50fecb49d1798ab69b1a5d7774b17e5eed9e078b6cb5af1b4f859154"
+      },
+      "fill_clock_bounds_ns": [
+        1738805460000000000,
+        1779845460000000000
+      ],
+      "fills": 97,
+      "fills_sha256": "e70795dc8636d908e7a56f67d5d448f68c5d216d85c1297a811084a8df6e5048",
+      "inventory_roll_events": 3366,
+      "native_plan_nodes": 32,
+      "order_clock_bounds_ns": [
+        1738739700000000001,
+        1779779700000000001
+      ],
+      "orders": 97,
+      "orders_sha256": "3bd17bd95fd4ae55cea4f68fa27f793f5b1af00e74aa1b3a9038292e3906dde0",
+      "precompute_passes": 0,
+      "process_peak_rss": 393068544,
+      "seconds": 7.493
+    },
+    "precomputed": {
+      "bars": 1151610,
+      "commission_cny": "2781.00",
+      "comparison": {
+        "finite_values": [
+          318,
+          318
+        ],
+        "rows": 81075,
+        "sha256": "d63fab7a50fecb49d1798ab69b1a5d7774b17e5eed9e078b6cb5af1b4f859154"
+      },
+      "fill_clock_bounds_ns": [
+        1738805460000000000,
+        1779845460000000000
+      ],
+      "fills": 97,
+      "fills_sha256": "e70795dc8636d908e7a56f67d5d448f68c5d216d85c1297a811084a8df6e5048",
+      "inventory_roll_events": 3366,
+      "native_plan_nodes": 32,
+      "order_clock_bounds_ns": [
+        1738739700000000001,
+        1779779700000000001
+      ],
+      "orders": 97,
+      "orders_sha256": "3bd17bd95fd4ae55cea4f68fa27f793f5b1af00e74aa1b3a9038292e3906dde0",
+      "precompute_passes": 1,
+      "process_peak_rss": 404881408,
+      "seconds": 13.653
+    }
+  },
+  "parity": {
+    "commission_cny": true,
+    "comparison": true,
+    "fills_sha256": true,
+    "orders_sha256": true
+  },
+  "roll_ratio_counts": {
+    "bundle-installation:17cd299c40fc12435b10897c17aa1b8ffb83416de6ae1e5782f57f3d5cc48449/Local@1/LocalCNFuturesMIN1/Product/Futures/ContinuousSeries/_products/T.CFE::primary_raw": 10,
+    "bundle-installation:17cd299c40fc12435b10897c17aa1b8ffb83416de6ae1e5782f57f3d5cc48449/Local@1/LocalCNFuturesMIN1/Product/Futures/ContinuousSeries/_products/TL.CFE::primary_raw": 10
+  },
+  "runtime": {
+    "cpu_count": 10,
+    "machine": "arm64",
+    "native_extension_sha256": "d8e061a1e902b16019b875c6f67f8e9e31e51ed74aa3a2f47cbb41cf5b9a6c47",
+    "nautilus_trader": "2.0.0rc8",
+    "platform": "macOS-26.5-arm64-arm-64bit-Mach-O",
+    "py_alpha_lib": "0.3.1",
+    "python": "3.14.0",
+    "repository_dirty": false,
+    "repository_revision": "7cb94a1a3b1be4d9e86f0f8c97143854e88ab92a"
+  },
+  "scope": "locally re-frozen factors, native roll and diagnostic strategy",
+  "staging_process_peak_rss": 1015889920,
+  "temporary_artifact_bytes_peak": 125708400,
+  "threshold": {
+    "entry": 0.0,
+    "exit": 0.0,
+    "side_mode": "long_only"
+  }
+}

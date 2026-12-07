@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import ast
 import os
 import re
 from typing import Any
@@ -74,7 +75,6 @@ def factor_expr_operators(group_filter: str, as_json: bool) -> None:
 @click.option("--owner-username", default="", help="custom 因子的 owner；默认当前登录用户。")
 @click.option("--include-subordinates", is_flag=True, help="允许从下级用户可见因子中解析。")
 @click.option("--source-code/--no-source-code", default=False, help="是否输出源码。")
-@click.option("--debug-graph/--no-debug-graph", default=False, help="兼容调试：输出后端残留 graph JSON。")
 @click.option("--json", "as_json", is_flag=True, help="输出机器可读 JSON。")
 @friendly_errors
 def describe_factor(
@@ -83,7 +83,6 @@ def describe_factor(
     owner_username: str,
     include_subordinates: bool,
     source_code: bool,
-    debug_graph: bool,
     as_json: bool,
 ) -> None:
     """返回某个因子家族的源码摘要、参数和 FactorExpr 算子树。"""
@@ -156,12 +155,10 @@ def describe_factor(
     )
     if source_code:
         payload["source_code"] = factor.get("source_code") or ""
-    if debug_graph and validation.get("visual_graph") is not None:
-        payload["debug_graph"] = validation.get("visual_graph")
     if as_json:
         click.echo(json.dumps(payload, ensure_ascii=False, indent=2))
         return
-    _print_factor_description(payload, include_source=source_code, include_debug_graph=debug_graph)
+    _print_factor_description(payload, include_source=source_code)
 
 
 @factor_library.command("family-delete")
@@ -287,7 +284,7 @@ def _operator_keys_from_tree(tree_repr: str) -> list[str]:
     return keys
 
 
-def _print_factor_description(payload: dict[str, Any], *, include_source: bool, include_debug_graph: bool) -> None:
+def _print_factor_description(payload: dict[str, Any], *, include_source: bool) -> None:
     factor = payload.get("factor") or {}
     click.echo(f"因子家族: {factor.get('name') or factor.get('id')}")
     click.echo(f"来源: {factor.get('source')}")
@@ -335,11 +332,6 @@ def _print_factor_description(payload: dict[str, Any], *, include_source: bool, 
     if include_source and payload.get("source_code"):
         click.echo("源码:")
         click.echo(str(payload.get("source_code") or ""))
-    if include_debug_graph and payload.get("debug_graph") is not None:
-        import json
-
-        click.echo("debug_graph:")
-        click.echo(json.dumps(payload.get("debug_graph"), ensure_ascii=False, indent=2))
 
 
 _SOURCE_TOKEN_TO_TREE_KEYS = {
@@ -404,13 +396,59 @@ def _source_tree_checks(source: str, tree_repr: str, operator_keys: list[str]) -
 def _source_operator_tokens(source: str) -> list[str]:
     tokens: list[str] = []
     seen: set[str] = set()
+    rolling_method_to_token = {
+        "mean": "rolling_mean",
+        "std": "rolling_std",
+        "min": "rolling_min",
+        "max": "rolling_max",
+        "var": "rolling_var",
+        "sum": "rolling_sum",
+        "ema": "rolling_ema",
+        "corr": "rolling_corr",
+        "skew": "rolling_skew",
+        "median": "rolling_median",
+        "quantile": "rolling_quantile",
+        "mad": "rolling_mad",
+        "linreg_slope": "rolling_linreg_slope",
+        "linreg_r2": "rolling_linreg_r2",
+        "linreg_tstat": "rolling_linreg_tstat",
+        "linreg_resid_std": "rolling_linreg_resid_std",
+        "argmax": "rolling_argmax",
+        "argmin": "rolling_argmin",
+    }
+
+    def is_rolling_builder(node: ast.AST) -> bool:
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+            return False
+        if node.func.attr == "rolling":
+            return True
+        if node.func.attr in {"truncate", "semantics"}:
+            return is_rolling_builder(node.func.value)
+        return False
+
+    try:
+        syntax = ast.parse(source)
+    except SyntaxError:
+        syntax = None
+    if syntax is not None:
+        for node in ast.walk(syntax):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in rolling_method_to_token
+                and is_rolling_builder(node.func.value)
+            ):
+                seen.add(rolling_method_to_token[node.func.attr])
+
     for token in _SOURCE_TOKEN_TO_TREE_KEYS:
+        if token.startswith("rolling_"):
+            continue
         if re.search(rf"(?<![A-Za-z0-9_]){re.escape(token)}\s*\(", source):
             seen.add(token)
-            tokens.append(token)
+    tokens.extend(token for token in _SOURCE_TOKEN_TO_TREE_KEYS if token in seen)
     # Unary minus can be normalized away by FactorFamily, so it is intentionally
     # checked only when explicit .neg() is used.
-    return [token for token in tokens if token in seen]
+    return tokens
 
 
 def _family_source_id(source_code: str) -> str:

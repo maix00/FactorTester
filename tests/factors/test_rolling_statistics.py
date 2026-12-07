@@ -6,51 +6,39 @@ import pytest
 from tools.data.types import DataFreq
 from tools.data.types import DataColumn
 from tools.factors import FactorFamily
-from tools.factors.FactorExpr import ColumnRef
-from tools.factors.expr import (
-    EvaluateContext,
-    FactorExpr,
-    build_panel_timeline,
-)
+from tools.factors.authoring import ColumnRef
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.adapters.alpha.inputs.timeline import build_panel_timeline
 from tools.parameters import TypeParam
-
-
-class _FrameExpr(FactorExpr):
-    def __init__(self, frame: pd.DataFrame):
-        self.frame = frame
-
-    def _evaluate(self, ctx):
-        return self.frame
-
-    def _structural_key(self):
-        return ("RollingStatisticsFrame",)
-
-    def _get_alias(self):
-        return "FRAME"
-
-    def _to_latex(self, subst=None):
-        return "F_t"
 
 
 class _ParameterizedQuantileFamily(FactorFamily):
     @staticmethod
     def factor_expr():
         probability = TypeParam("M", default_value=0.9, typ=(int, float))
-        return ColumnRef(DataColumn.CLOSE).rolling_quantile(probability, 3)
+        return ColumnRef(DataColumn.CLOSE).rolling(3).quantile(probability)
 
 
-def _evaluate(expr: FactorExpr) -> pd.DataFrame:
+def _evaluate(expr, values) -> pd.DataFrame:
     return expr.evaluate(
-        ctx=EvaluateContext(products=["A"], freq=DataFreq.MIN1, cache={})
+        ctx=EvaluateContext(
+            products=["A"], freq=DataFreq.MIN1, cache={},
+            preloaded={
+                ("A", DataFreq.MIN1.name): pd.DataFrame(
+                    {DataColumn.CLOSE.name: values},
+                ),
+            },
+        ),
     )
 
 
 def test_robust_rolling_statistics_use_the_current_window():
-    values = _FrameExpr(pd.DataFrame({"A": [1.0, 100.0, 3.0, 4.0]}))
+    values = [1.0, 100.0, 3.0, 4.0]
+    close = ColumnRef(DataColumn.CLOSE)
 
-    median = _evaluate(values.rolling_median(3))
-    quantile = _evaluate(values.rolling_quantile(0.25, 3))
-    mad = _evaluate(values.rolling_mad(3))
+    median = _evaluate(close.rolling(3).median(), values)
+    quantile = _evaluate(close.rolling(3).quantile(0.25), values)
+    mad = _evaluate(close.rolling(3).mad(), values)
 
     assert median.iloc[-1, 0] == 4.0
     assert quantile.iloc[-1, 0] == 3.5
@@ -58,21 +46,20 @@ def test_robust_rolling_statistics_use_the_current_window():
 
 
 def test_rolling_quantile_rejects_out_of_range_probability():
-    values = _FrameExpr(pd.DataFrame({"A": [1.0, 2.0]}))
-
     with pytest.raises(ValueError, match="between 0 and 1"):
-        values.rolling_quantile(1.1, 2)
+        ColumnRef(DataColumn.CLOSE).rolling(2).quantile(1.1)
 
 
 def test_rolling_quantile_accepts_scalar_parameter_after_resolution():
-    values = _FrameExpr(pd.DataFrame({"A": [1.0, 2.0, 3.0, 4.0]}))
+    values = [1.0, 2.0, 3.0, 4.0]
+    close = ColumnRef(DataColumn.CLOSE)
     probability = TypeParam("M", default_value=0.9, typ=(int, float))
-    expression = values.rolling_quantile(probability, 3)
+    expression = close.rolling(3).quantile(probability)
 
     assert "M" in expression.to_latex()
 
     resolved = expression.resolve(param_values={"M": 0.5})
-    assert _evaluate(resolved).iloc[-1, 0] == 3.0
+    assert _evaluate(resolved, values).iloc[-1, 0] == 3.0
 
 
 def test_factor_family_builds_formula_before_quantile_parameter_resolution():
@@ -83,37 +70,15 @@ def test_factor_family_builds_formula_before_quantile_parameter_resolution():
 
 
 def test_robust_rolling_statistics_ignore_missing_observations():
-    values = _FrameExpr(
-        pd.DataFrame({"A": [1.0, float("nan"), 3.0, 5.0]})
-    )
+    values = [1.0, float("nan"), 3.0, 5.0]
+    close = ColumnRef(DataColumn.CLOSE)
 
-    from tools.factors.expr.window_semantics import NanPolicy
+    from alpha.factor.semantics import NanPolicy
 
     semantics = {"min_periods": 1, "nan_policy": NanPolicy.SKIP}
-    assert _evaluate(values.rolling(4).semantics(**semantics).median()).iloc[-1, 0] == 3.0
-    assert _evaluate(values.rolling(4).semantics(**semantics).quantile(0.25)).iloc[-1, 0] == 2.0
-    assert _evaluate(values.rolling(4).semantics(**semantics).mad()).iloc[-1, 0] == pytest.approx(2.0)
-
-
-def test_fluent_rolling_builder_exposes_new_statistics():
-    values = _FrameExpr(pd.DataFrame({"A": [1.0, 2.0, 4.0, 5.0]}))
-
-    pairs = (
-        (values.rolling(4).median(), values.rolling_median(4)),
-        (values.rolling(4).quantile(0.25), values.rolling_quantile(0.25, 4)),
-        (values.rolling(4).mad(), values.rolling_mad(4)),
-        (values.rolling(4).linreg_slope(), values.rolling_linreg_slope(4)),
-        (values.rolling(4).linreg_r2(), values.rolling_linreg_r2(4)),
-        (values.rolling(4).linreg_tstat(), values.rolling_linreg_tstat(4)),
-        (
-            values.rolling(4).linreg_resid_std(),
-            values.rolling_linreg_resid_std(4),
-        ),
-    )
-
-    for fluent, direct in pairs:
-        pd.testing.assert_frame_equal(_evaluate(fluent), _evaluate(direct))
-        assert fluent._structural_key() == direct._structural_key()
+    assert _evaluate(close.rolling(4).semantics(**semantics).median(), values).iloc[-1, 0] == 3.0
+    assert _evaluate(close.rolling(4).semantics(**semantics).quantile(0.25), values).iloc[-1, 0] == 2.0
+    assert _evaluate(close.rolling(4).semantics(**semantics).mad(), values).iloc[-1, 0] == pytest.approx(2.0)
 
 
 def test_new_rolling_statistics_compact_asynchronous_product_sessions():
@@ -122,10 +87,7 @@ def test_new_rolling_statistics_compact_asynchronous_product_sessions():
         "2025-01-01 09:01",
         "2025-01-01 09:02",
     ])
-    values = _FrameExpr(pd.DataFrame(
-        {"A": [1.0, float("nan"), 3.0], "B": [10.0, 20.0, 30.0]},
-        index=index,
-    ))
+    values = ColumnRef(DataColumn.CLOSE)
     preloaded = {
         ("A", "MIN1"): pd.DataFrame(
             {"CLOSE": [1.0, 3.0]}, index=index[[0, 2]],
@@ -137,15 +99,16 @@ def test_new_rolling_statistics_compact_asynchronous_product_sessions():
     context = EvaluateContext(
         products=["A", "B"],
         freq=DataFreq.MIN1,
+        preloaded=preloaded,
         cache={},
         panel_timeline=build_panel_timeline(
             ["A", "B"], DataFreq.MIN1, preloaded,
         ),
     )
 
-    median = values.rolling_median(2).evaluate(ctx=context)
-    quantile = values.rolling_quantile(0.5, 2).evaluate(ctx=context)
-    slope = values.rolling_linreg_slope(3).evaluate(ctx=context)
+    median = values.rolling(2).median().evaluate(ctx=context)
+    quantile = values.rolling(2).quantile(0.5).evaluate(ctx=context)
+    slope = values.rolling(3).linreg_slope().evaluate(ctx=context)
 
     assert median.loc[index[2], "A"] == 2.0
     assert median.loc[index[2], "B"] == 25.0

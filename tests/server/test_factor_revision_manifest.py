@@ -7,7 +7,7 @@ from copy import deepcopy
 import pytest
 
 from server.services import factor_revisions
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 def _factor(*, self_fingerprint: str = "b" * 64) -> dict:
@@ -80,7 +80,7 @@ def test_execution_resolves_frozen_records_without_reloading_current_catalog(
         "run_spec_version": 3,
         "configuration": frozen_configuration["payload"],
     }
-    from server.modules.shared import factor_param_resolver
+    from server.services.factor_inputs import resolver as factor_param_resolver
 
     resolved = []
 

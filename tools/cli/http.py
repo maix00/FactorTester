@@ -190,7 +190,7 @@ class HttpSession:
                 Path(self.cookie_jar.filename).unlink(missing_ok=True)
                 self.cookie_jar = LWPCookieJar(str(cookie_file))
         handlers = [HTTPCookieProcessor(self.cookie_jar), _OriginBoundRedirect()]
-        if self.persist_cookies and not certificate_pem:
+        if not certificate_pem:
             from .native_session import certificate_for
             certificate_pem = certificate_for(self.base_url)
         if certificate_pem:

@@ -22,15 +22,17 @@ from server.modules.custom_factors.factor_library_store import (
     save_factor_param_config,
 )
 from server.modules.products.product_group_store import load_product_groups
-from server.modules.shared.factor_param_utils import (
-    build_factor_param_item,
-    factor_param_value_storage,
+from server.services.factor_inputs.frozen_records import (
     frozen_factor_records_from_values,
     hydrate_frozen_factor_params,
-    normalize_factor_param_row,
     sanitize_factor_record_dependencies,
-    serialize_factor_param_rows,
     unique_frozen_factor_records,
+)
+from server.services.factor_inputs.rows import (
+    build_factor_param_item,
+    factor_param_value_storage,
+    normalize_factor_param_row,
+    serialize_factor_param_rows,
 )
 from server.services.factor_registry import (
     factor_group_key,
@@ -42,7 +44,7 @@ from tools.data.account_manage import (
     get_account,
 )
 from tools.factors.factor_param_resolution import factor_param_resolver_scope
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 from tools.parameters import FactorParam
 
 
@@ -119,7 +121,7 @@ def _freeze_alias_factor_param_rows(username, factor_family, params_list: list) 
     if not factor_params:
         return params_list
     # 延迟导入：factor_param_resolver 在模块层反向依赖本模块，顶部导入会成环。
-    from server.modules.shared.factor_param_resolver import (
+    from server.services.factor_inputs.resolver import (
         _find_visible_factor,
         _params_list_to_dict,
     )
@@ -167,7 +169,7 @@ def _configuration_factor_resolver(
 ):
     """Resolve stored FactorParam refs only from this config's frozen DAG."""
     frozen_by_ref = _configuration_frozen_factor_map(config, values)
-    from server.modules.shared.factor_param_resolver import resolve_factor_param_value
+    from server.services.factor_inputs.resolver import resolve_factor_param_value
     return factor_param_resolver_scope(lambda value: resolve_factor_param_value(
         value, username=username, frozen_by_ref=frozen_by_ref,
     ))

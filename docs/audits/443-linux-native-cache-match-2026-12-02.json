@@ -1,0 +1,71 @@
+{
+  "build_id": "96d4197085f5ab3892f5544258286af1c357bb8442cc598b0d562426576f20ab",
+  "platform": "linux/amd64",
+  "nautilus_revision": "850675772f632ceeb7f81dd7a42f645bff72e270",
+  "alpha_revision": "1e88eda062556fbb415c253bf5ecc0d863088569",
+  "wheels": [
+    {
+      "name": "nautilus_trader-2.0.0rc8-cp314-cp314-manylinux_2_39_x86_64.whl",
+      "bytes": 56082033,
+      "sha256": "0d766a072fce3d2a7fa6d01ef8ecac1842057678cd0222a3120db56a7c17e6d2",
+      "tags": [
+        "cp314-cp314-manylinux_2_39_x86_64"
+      ],
+      "binaries": [
+        {
+          "path": "nautilus_trader/_libnautilus.cpython-314-x86_64-linux-gnu.so",
+          "bytes": 172828096,
+          "sha256": "cb59c51a0d8a0da600b1b9148fee7351a26e3c98ec10948c596bbb5a2146cdd7"
+        }
+      ],
+      "facade_files_verified": 56,
+      "uncompressed_bytes": 174623844
+    },
+    {
+      "name": "py_alpha_lib-0.3.1-cp314-abi3-manylinux_2_34_x86_64.whl",
+      "bytes": 1711863,
+      "sha256": "4fb4acf37a77ac8cb113b6184ac124235c07b2143d75ed0c878a79a75023b1af",
+      "tags": [
+        "cp314-abi3-manylinux_2_34_x86_64"
+      ],
+      "binaries": [
+        {
+          "path": "alpha/algo/_algo.abi3.so",
+          "bytes": 6450376,
+          "sha256": "dd144eb162f0d0c4c3e199bb42c618da245b6c141459a619fe1503fbd10f4204"
+        }
+      ],
+      "facade_files_verified": 0,
+      "uncompressed_bytes": 7216280
+    }
+  ],
+  "wheel_bytes": 57793896,
+  "source_identity_matches": true,
+  "native_compilation_required": false,
+  "stage_hardlinked": true,
+  "linux_execution_verified": false,
+  "fixture": {
+    "root": ".artifacts/acceptance/443-linux-fixture-2026-12-02",
+    "files": 9,
+    "bytes": 26674,
+    "metadata": {
+      "products": 2,
+      "factor_source_rows": 0,
+      "accounts_or_jobs_copied": false,
+      "bytes": 24576
+    },
+    "keycloak_import_tested": false,
+    "services_started": false,
+    "secrets_committed": false
+  },
+  "source_revision_at_audit": "2e98c73e542ac5843ac5e1b01260605c6cdfe741",
+  "uncompressed_wheel_bytes": 181840124,
+  "candidate_runtime_image_verified": false,
+  "verification": {
+    "focused_tests_passed": 91,
+    "native_rebuilds": 0,
+    "container_starts": 0,
+    "image_pulls": 0,
+    "keycloak_import_tested": false
+  }
+}

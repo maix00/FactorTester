@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "receipt_sha256": "7e4567a325b6eaea2ebfc2eff3ed4c6f8141c0f137862431a24fd47a5fc47a38",
+  "status": "passed",
+  "probe": {
+    "active_introspection": true,
+    "platform_live_session": true,
+    "issuer": "http://127.0.0.1:8080/realms/tr443-isolated",
+    "audience": "tr-manager",
+    "introspecting_client_in_audience": true,
+    "subject_present": true,
+    "wrong_issuer_rejected": true,
+    "wrong_audience_rejected": true,
+    "tampered_token_rejected": true,
+    "status": "passed",
+    "actual_keycloak": true,
+    "wrong_client_secret_rejected": true,
+    "elapsed_seconds": 29.318521213999997,
+    "human_login_tested": false,
+    "manager_job_submission_tested": false,
+    "production_registered": false,
+    "couchdb_tested": false,
+    "revoked_token_tested": false,
+    "orders": 0,
+    "memory_peak_bytes": 46915584,
+    "memory_max_bytes": 1073741824,
+    "memory_swap_max_bytes": 0
+  },
+  "service_cgroup": {
+    "memory_peak": 1134424064,
+    "memory_max": 2684354560,
+    "swap_max": 0
+  },
+  "cumulative_peak_extra_bytes": 3408028257,
+  "original_baseline_free_bytes": 1020757929984,
+  "original_local_input_bytes": 540163880,
+  "evidence_boundary": "actual isolated Keycloak service identity and platform live introspection; not human login/revocation/use-grant/Manager HTTP Job/central CouchDB; exact raw result hash independently checked",
+  "production_changed": false,
+  "next": "qualify smallest authenticated generic Job and central artifact path without production node registration or authentication stubs"
+}

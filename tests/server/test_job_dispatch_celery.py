@@ -64,6 +64,22 @@ def test_celery_app_is_single_concurrency_and_json_only():
     assert "factortester.execute_job" in app.tasks
 
 
+def test_celery_worker_uses_deployment_rss_recycle_threshold(monkeypatch):
+    pytest.importorskip("celery")
+    monkeypatch.delenv("FACTORTESTER_WORKER_MAX_MEMORY_KB", raising=False)
+    monkeypatch.setenv("GTHT_JOB_WORKER_RECYCLE_PEAK_RSS_BYTES", str(1024**3))
+    app = create_app(broker_url="memory://", queue="q")
+    assert app.conf.worker_max_memory_per_child == 1_048_576
+
+
+def test_explicit_celery_recycle_threshold_takes_precedence(monkeypatch):
+    pytest.importorskip("celery")
+    monkeypatch.setenv("GTHT_JOB_WORKER_RECYCLE_PEAK_RSS_BYTES", str(1024**3))
+    monkeypatch.setenv("FACTORTESTER_WORKER_MAX_MEMORY_KB", "1234")
+    app = create_app(broker_url="memory://", queue="q")
+    assert app.conf.worker_max_memory_per_child == 1234
+
+
 def test_payload_reaches_worker_and_writes_result(tmp_path):
     repository = JobRepository(tmp_path / "jobs.db")
     _queued(repository)
@@ -138,6 +154,94 @@ def test_worker_app_registers_target_heartbeat(monkeypatch, tmp_path):
     monkeypatch.setenv("FACTORTESTER_SERVICE_PORT", "8001")
     assert worker_app.heartbeat_target_once()
     assert JobRepository(tmp_path / "jobs.db").worker_target_online("local-docker", 8001)
+
+
+def test_worker_ready_starts_heartbeat_thread_once_after_pool_start(monkeypatch):
+    pytest.importorskip("celery")
+    import importlib
+
+    from celery.signals import worker_ready
+    from server.jobs.dispatch import worker_app
+
+    monkeypatch.setenv("FACTORTESTER_BROKER_URL", "memory://")
+    worker_app = importlib.reload(worker_app)
+    monkeypatch.setattr(worker_app, "_heartbeat_started", False)
+    monkeypatch.setenv("TR_MANAGER_ENDPOINT", "https://manager.example")
+    calls = []
+    monkeypatch.setattr(worker_app, "heartbeat_target_once", lambda: calls.append("beat"))
+
+    class ThreadStub:
+        created = []
+
+        def __init__(self, *, target, name, daemon):
+            self.target = target
+            self.name = name
+            self.daemon = daemon
+            self.started = False
+            self.created.append(self)
+
+        def start(self):
+            self.started = True
+
+    monkeypatch.setattr(worker_app.threading, "Thread", ThreadStub)
+
+    assert ThreadStub.created == []
+    assert calls == []
+    worker_ready.send(sender=object())
+    assert len(ThreadStub.created) == 1
+    assert ThreadStub.created[0].started is True
+    assert ThreadStub.created[0].daemon is True
+    assert calls == []  # The first network registration runs in the thread.
+
+    worker_ready.send(sender=object())
+    assert len(ThreadStub.created) == 1
+
+
+def test_ready_heartbeat_retries_identity_startup_refusal_without_restarting_worker(monkeypatch):
+    from urllib.error import URLError
+    from server.jobs.dispatch import worker_app
+
+    monkeypatch.setattr(worker_app, "_heartbeat_started", False)
+    monkeypatch.setenv("TR_MANAGER_ENDPOINT", "https://manager.example")
+    monkeypatch.setenv("FACTORTESTER_TARGET_HEARTBEAT_SECONDS", "5")
+    attempts = []
+    waits = []
+    threads = []
+
+    def register():
+        attempts.append("register")
+        if len(attempts) == 1:
+            raise URLError(ConnectionRefusedError(111, "Connection refused"))
+        return True
+
+    class StopProbe(BaseException):
+        pass
+
+    class EventStub:
+        def wait(self, interval):
+            waits.append(interval)
+            if len(waits) == 2:
+                raise StopProbe()
+
+    class ThreadStub:
+        def __init__(self, *, target, name, daemon):
+            self.target = target
+            threads.append(self)
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(worker_app, "heartbeat_target_once", register)
+    monkeypatch.setattr(worker_app.threading, "Thread", ThreadStub)
+    monkeypatch.setattr(worker_app.threading, "Event", EventStub)
+    worker_app._start_target_heartbeat()
+    assert attempts == []  # No identity I/O on the worker-ready callback.
+    with pytest.raises(StopProbe):
+        threads[0].target()
+    assert attempts == ["register", "register"]
+    assert waits == [5.0, 5.0]
+    worker_app._start_target_heartbeat()
+    assert len(threads) == 1
 
 
 def test_remote_node_uses_target_queue_without_broker_remote_control(monkeypatch):

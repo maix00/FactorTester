@@ -9,7 +9,9 @@ description: 使用 TradeResearch Manager CLI 检查和操作已授权的应用�
 
 ## 登录与实现
 
-Manager CLI 由用户登录。不得索取、提取或转移登录凭据。可以使用已有的有效登录；未登录时，仅暂缓必须认证的运行时操作，继续已授权的代码实现、本地测试，以及通过现有脚本执行的独立授权部署。不得因为 CLI 登录阻塞实现。
+Manager CLI 使用 Keycloak OAuth 设备授权。用户已提供凭据并明确要求代为登录时，可在本次 CLI 发出且已核验的 Keycloak 验证页输入凭据，并完成对应设备批准；不得把凭据放入命令参数、shell、环境变量、日志或 password grant。用户已批准后不再要求重复批准。没有凭据或代登录指示时，才请用户完成该验证页登录。登录后用 `status --json` 核验主体，并且只在对应 Manager URL 使用该会话。
+
+不得复制浏览器 cookie、跨 URL 复用 token，或把 Manager 会话当成主机凭据。未登录只暂缓依赖身份的运行时操作；继续已授权的代码实现、本地测试，以及通过现有脚本执行的独立授权部署。
 
 ```bash
 traderesearch-manager status --json

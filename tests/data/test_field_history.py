@@ -473,6 +473,30 @@ def test_field_history_contract_specific_rule_overrides_product_level_rule() -> 
     assert contract_value.contract_code == "2606"
 
 
+def test_rule_boundaries_only_include_the_selected_physical_contract_and_exchange():
+    rows = [
+        {
+            "provider": "exchange-notice", "source_key": f"rule-{position}",
+            "instrument": instrument, "instrument_type": "future", "field_name": "OpenRatioByVolume",
+            "contract_codes": codes, "contract_scope_type": scope, "exchange": exchange,
+            "scope_type": "exchange_default" if instrument == "*" else "product",
+            "effective_trading_day": day, "effective_timestamp": timestamp, "value": position,
+        }
+        for position, (instrument, codes, scope, exchange, day, timestamp) in enumerate((
+            ("AU", [], "all", "SHFE", "2025-01-01", None),
+            ("AU", ["2506"], "include", "SHFE", "2025-01-03", "2025-01-02 21:00"),
+            ("AU", ["2508"], "include", "SHFE", "2025-01-04", None),
+            ("*", [], "all", "DCE", "2025-01-05", None),
+        ), start=1)
+    ]
+    provider = FieldHistoryProvider.from_records(rows)
+    field = ("OpenRatioByVolume",)
+    exact, days = provider.effective_rule_boundaries("AU2506.SHFE", field)
+    assert exact == (pd.Timestamp("2025-01-02 21:00"),)
+    assert days == (pd.Timestamp("2025-01-01").date(),)
+    assert provider.effective_rule_boundaries("AU.SHFE", field)[1] is None
+
+
 def test_field_history_exchange_default_rule_fills_product_gap() -> None:
     provider = FieldHistoryProvider.from_records([
         {
@@ -729,3 +753,56 @@ def test_field_history_vectorized_from_contract_scope_matches_single_lookup() ->
 
     assert old_values.iloc[0] == 4
     assert new_values.iloc[0] == 2
+
+
+def test_field_history_audit_cli_avoids_retired_backtest_runtime(monkeypatch, capsys) -> None:
+    from types import SimpleNamespace
+
+    import tools.data.field_history as field_history
+
+    class Product:
+        name = "BZ.DCE"
+
+        def __str__(self) -> str:
+            return self.name
+
+    product = Product()
+    timestamp = pd.Timestamp("2026-01-05 21:00:00", tz="Asia/Shanghai")
+    provider = object()
+    resolved = SimpleNamespace(
+        value=100,
+        instrument="BZ",
+        contract_code="2604",
+        effective_trading_day=pd.Timestamp("2026-01-06"),
+        effective_timestamp=timestamp,
+        provider="test",
+        source_key="test/rules",
+    )
+
+    monkeypatch.setattr(field_history, "_load_provider_from_sqlite_path", lambda _path: provider)
+    monkeypatch.setattr(field_history, "load_market_rule_field_provider", lambda: provider)
+    monkeypatch.setattr(field_history, "_product_from_name", lambda _name: product)
+    monkeypatch.setattr(
+        field_history,
+        "historical_fields_frame_for_products",
+        lambda _products, index, **_kwargs: {
+            "MaxLimitOrderVolume": pd.DataFrame(
+                {product: [100]}, index=pd.DatetimeIndex(index),
+            ),
+        },
+    )
+    monkeypatch.setattr(
+        field_history,
+        "resolve_historical_field_values_for_product",
+        lambda *_args, **_kwargs: {"MaxLimitOrderVolume": resolved},
+    )
+
+    assert field_history.main([
+        "BZ.DCE", timestamp.isoformat(),
+        "--fields", "MaxLimitOrderVolume",
+        "--trading-day", "2026-01-06",
+    ]) == 0
+    output = capsys.readouterr().out
+    assert "value=100" in output
+    assert "via=FieldHistoryProvider" in output
+    assert "MarketDataModule" not in output

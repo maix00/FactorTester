@@ -26,9 +26,10 @@ Status: proposed
 当前回测模块已经把“类初始化”和“类注册”分开：
 
 1. `ExecutableModule.__init_subclass__` 只为 `FieldRef`、`Flow` 等类内声明补全 owner；
-2. `_ALL_MODULE_CLASSES` 显式列出允许使用的模块类；
-3. `ModuleRegistry.__init__` 校验空 key 和重复 key，再构建 `_by_key`；
-4. 调用方通过 registry 查类或创建实例。
+2. `tools/testers/backtest/modules/catalog.py` 通过 `BACKTEST_MODULE_CLASSES`
+   显式列出兼容执行器允许使用的模块类；
+3. 新 Nautilus 策略不依赖这份兼容模块清单，由 TradeResearch 策略家族合同冻结，
+   再交给 Alpha/Nautilus 执行路径。
 
 因此，文件头所说的 “self-registers” 并不是 metaclass 自动登记；真实代码仍以显式类清单
 作为权威来源。`TestModule` 应沿用这种可审计语义，并把命名进一步改准确。

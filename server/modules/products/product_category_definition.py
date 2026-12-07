@@ -16,7 +16,7 @@ _GENERATED_LABEL = "Others"
 
 def migrate_legacy_category_id(value: object) -> str:
     """Map retired provider IDs during the one-time local migration only."""
-    from server.modules.shared.price_services import (
+    from server.services.product_catalog import (
         CN_FUTURES_COMPOSITE_CATEGORY_ID,
         CN_FUTURES_DAY_NIGHT_CATEGORY_ID,
         CN_FUTURES_SECTOR_CATEGORY_ID,
@@ -74,7 +74,7 @@ def canonical_category_reference(value: object) -> str:
     raw = str(value or "").strip()
     if not raw:
         return raw
-    from server.modules.shared.price_services import normalize_product_category_id
+    from server.services.product_catalog import normalize_product_category_id
 
     try:
         return normalize_product_category_id(raw)
@@ -402,7 +402,7 @@ def _migrate_user_category_id(username: str, value: object) -> str:
 
 
 def _is_provider_category_id(value: object) -> bool:
-    from server.modules.shared.price_services import (
+    from server.services.product_catalog import (
         CN_FUTURES_COMPOSITE_CATEGORY_ID,
         available_product_categories,
     )
@@ -464,7 +464,7 @@ def source_category_items(category_id: str) -> list[dict[str, Any]]:
         _source_category_members,
     )
     from tools.products.classifier_paths import classifier_object_path
-    from server.modules.shared.price_services import (
+    from server.services.product_catalog import (
         CN_FUTURES_COMPOSITE_CATEGORY_ID,
         CN_FUTURES_DAY_NIGHT_CATEGORY_ID,
         CN_FUTURES_SECTOR_CATEGORY_ID,
@@ -496,7 +496,7 @@ def source_category_items(category_id: str) -> list[dict[str, Any]]:
 
 
 def source_category_definitions() -> list[dict[str, Any]]:
-    from server.modules.shared.price_services import available_product_categories
+    from server.services.product_catalog import available_product_categories
 
     return available_product_categories()
 

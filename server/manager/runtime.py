@@ -205,7 +205,6 @@ class ManagerState(
         state_root: Path | None = None,
         fixed_daemon_socket: str | Path | None = None,
         session_db_path: Path | None = None,
-        extra_services: tuple[tuple[int, Path], ...] = (),
         fixed_source: Path | None = None,
     ) -> None:
         self.repo = repo.resolve()
@@ -238,15 +237,6 @@ class ManagerState(
             or os.environ.get("FACTORTESTER_FIXED_BRANCH")
             or ("main" if self.server_role == "main" else "")
         ).strip()
-        self.extra_services = tuple(
-            (int(port), Path(path).resolve())
-            for port, path in extra_services
-        )
-        for port, path in self.extra_services:
-            if not 1 <= port <= 65535:
-                raise ValueError("service port must be between 1 and 65535")
-            if not path.is_dir():
-                raise ValueError(f"service source does not exist: {path}")
         self.fixed_daemon_socket = (
             str(
                 fixed_daemon_socket
@@ -496,6 +486,7 @@ class ManagerState(
             conversation_items_reader=self.agent_app_server.conversation_items,
         )
         self.test_authoring = TestAuthoringService()
+        self.test_authoring.local_service_port = self.preferred_service_port
         self.test_authoring.strategy_library = self.strategy_library
         # The Manager exposes several application projections from one Python
         # process.  Their first call imports overlapping FactorTester packages;

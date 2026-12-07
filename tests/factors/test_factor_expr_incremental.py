@@ -3,11 +3,13 @@ from __future__ import annotations
 import pandas as pd
 
 from tools.data.types import DataColumn
-from tools.factors.expr import ColumnRef
+from tools.factors.authoring import ColumnRef
 
 
 def test_factor_expr_compiles_to_bounded_incremental_executor() -> None:
-    expression = ColumnRef(DataColumn.CLOSE).rolling_mean(2)
+    expression = ColumnRef(DataColumn.CLOSE).rolling(2).semantics(
+        min_periods=1,
+    ).mean()
     executor = expression.compile_incremental(products=("A",))
     timestamps = pd.date_range("2026-01-01 09:01", periods=3, freq="min")
 

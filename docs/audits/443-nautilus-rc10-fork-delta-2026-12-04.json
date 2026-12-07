@@ -1,0 +1,845 @@
+{
+  "date": "2026-12-04",
+  "fork_head": "850675772f632ceeb7f81dd7a42f645bff72e270",
+  "candidate_tag": "v2.0.0rc10",
+  "candidate_sha": "09d9233f940a52eeba235063367dc3338cd15313",
+  "merge_base": "c6e6ff1a7bb0c10e9b3dc4d1996ab7610056be25",
+  "fork_only_commits": 18,
+  "candidate_only_commits": 796,
+  "fork_changes_from_merge_base": "70 files changed, 5847 insertions(+), 207 deletions(-)",
+  "commits": [
+    {
+      "sha": "3062db1d1166cd88031e679a2d738f2d99c74aff",
+      "subject": "Add lot-aware position accounting and settlement basis",
+      "paths": [
+        "crates/model/benches/position_replay_criterion.rs",
+        "crates/model/src/enums.rs",
+        "crates/model/src/events/position/adjusted.rs",
+        "crates/model/src/position.rs",
+        "crates/model/src/python/enums.rs",
+        "crates/model/src/python/events/position/adjusted.rs",
+        "crates/model/src/python/mod.rs",
+        "crates/model/src/python/position.rs",
+        "python/nautilus_trader/model/__init__.pyi"
+      ]
+    },
+    {
+      "sha": "d0c6a0a7f62174c7faaf1e6a57bab41de41070b1",
+      "subject": "Support next-Bar-open orders and OHLC allocation",
+      "paths": [
+        "crates/execution/src/matching_engine/config.rs",
+        "crates/execution/src/matching_engine/mod.rs",
+        "crates/execution/src/matching_engine/tests.rs",
+        "crates/execution/tests/integration/matching_engine.rs"
+      ]
+    },
+    {
+      "sha": "f4679571b40baa1a4b18b69d28fbd5e93f28f8c9",
+      "subject": "Configure per-instrument position cost basis",
+      "paths": [
+        "crates/execution/src/engine/config.rs",
+        "crates/execution/src/engine/mod.rs",
+        "crates/execution/src/matching_engine/mod.rs",
+        "crates/execution/src/models/fee.rs",
+        "crates/execution/src/python/config.rs",
+        "crates/execution/src/python/fee.rs",
+        "python/nautilus_trader/execution/__init__.pyi"
+      ]
+    },
+    {
+      "sha": "31fff2f1c3fab0db847d121ddb16f99769c698f1",
+      "subject": "build: allow Apple compact-unwind linker fallback",
+      "paths": [
+        "crates/pyo3/src/lib.rs"
+      ]
+    },
+    {
+      "sha": "6800ea1150fa66e49fe2b67cfc4907fd378e1ffc",
+      "subject": "feat: issue 443 strategy family trading rules",
+      "paths": [
+        "crates/adapters/sandbox/examples/databento_cme.rs",
+        "crates/adapters/sandbox/src/config.rs",
+        "crates/adapters/sandbox/src/execution.rs",
+        "crates/adapters/sandbox/src/python/config.rs",
+        "crates/adapters/sandbox/tests/integration/execution.rs",
+        "crates/backtest/src/config.rs",
+        "crates/backtest/src/engine.rs",
+        "crates/backtest/src/exchange.rs",
+        "crates/backtest/src/execution_client.rs",
+        "crates/backtest/src/node.rs",
+        "crates/backtest/src/python/config.rs",
+        "crates/backtest/src/python/engine.rs",
+        "crates/backtest/src/python/mod.rs",
+        "crates/common/benches/codecs/measure.rs",
+        "crates/common/src/cache/mod.rs",
+        "crates/common/src/clients/execution.rs",
+        "crates/common/src/messages/execution/mod.rs",
+        "crates/common/src/messages/execution/transfer.rs",
+        "crates/event_store/src/capture/builtins.rs",
+        "crates/execution/Cargo.toml",
+        "crates/execution/src/engine/mod.rs",
+        "crates/execution/src/engine/settlement.rs",
+        "crates/execution/src/engine/stubs.rs",
+        "crates/execution/src/matching_engine/mod.rs",
+        "crates/live/src/node/config.rs",
+        "crates/live/src/python/client/mod.rs",
+        "crates/live/src/python/config.rs",
+        "crates/live/src/python/mod.rs",
+        "crates/portfolio/src/manager.rs",
+        "crates/portfolio/src/portfolio.rs",
+        "crates/risk/src/engine/mod.rs",
+        "crates/system/src/kernel.rs",
+        "crates/trading/src/python/strategy.rs",
+        "crates/trading/src/strategy/mod.rs",
+        "python/nautilus_trader/adapters/sandbox/__init__.pyi",
+        "python/nautilus_trader/backtest/__init__.pyi",
+        "python/nautilus_trader/live/__init__.pyi",
+        "python/nautilus_trader/live/clients.py",
+        "python/nautilus_trader/trading/__init__.pyi"
+      ]
+    },
+    {
+      "sha": "b6dddd2d067d50d331895d106c57093421d52bd2",
+      "subject": "Expose bounded timestamp-aligned catalog query sessions",
+      "paths": [
+        "crates/persistence/src/catalog/session.rs",
+        "crates/persistence/src/common/datafusion.rs",
+        "crates/persistence/src/python/backend/parquet/catalog.rs",
+        "crates/persistence/src/python/mod.rs"
+      ]
+    },
+    {
+      "sha": "55012adc322fcde5e34903c4fd7efd437c474c6e",
+      "subject": "Expose native catalog replay on configured engines with bounded queries",
+      "paths": [
+        "crates/backtest/src/node.rs",
+        "crates/backtest/src/python/engine.rs",
+        "crates/persistence/src/backend/parquet/catalog/mod.rs",
+        "crates/persistence/src/catalog/traits.rs"
+      ]
+    },
+    {
+      "sha": "01a1e56793d66fc19770e192bbb70dfdac09b968",
+      "subject": "Report per-source replay counts without per-row bookkeeping",
+      "paths": [
+        "crates/backtest/src/node.rs",
+        "crates/backtest/src/python/engine.rs"
+      ]
+    },
+    {
+      "sha": "1c4c1b83c04de1e051fbc866aea254bf62139623",
+      "subject": "Allow downstream composition to provide one Python module entry point",
+      "paths": [
+        "crates/pyo3/Cargo.toml",
+        "crates/pyo3/src/lib.rs"
+      ]
+    },
+    {
+      "sha": "fd9b4e1ea467e3e344ff06416bc1ca12505424f7",
+      "subject": "Expose native replay and Arrow normalization hooks",
+      "paths": [
+        "crates/backtest/src/node.rs",
+        "crates/persistence/src/common/datafusion.rs"
+      ]
+    },
+    {
+      "sha": "2741f673c2523be256f4ef9ebb9039edc5ec7a93",
+      "subject": "feat: add Bar volume participation fill model (refs #443)",
+      "paths": [
+        "crates/execution/src/matching_engine/mod.rs",
+        "crates/execution/src/models/fill.rs",
+        "crates/execution/src/python/fill.rs",
+        "crates/execution/src/python/mod.rs",
+        "python/nautilus_trader/execution/__init__.pyi"
+      ]
+    },
+    {
+      "sha": "5bd2da18b4ad87dc59782c6b2538963ed6173200",
+      "subject": "Count cached backtest results without cloning positions",
+      "paths": [
+        "crates/backtest/src/engine.rs",
+        "crates/common/src/cache/position.rs",
+        "crates/common/src/cache/tests.rs"
+      ]
+    },
+    {
+      "sha": "6a00739bd615cd907b0488895bb842a6b9bc5c61",
+      "subject": "Expose borrowed position archive frames for report batches",
+      "paths": [
+        "crates/common/src/cache/position.rs",
+        "crates/common/src/cache/tests.rs"
+      ]
+    },
+    {
+      "sha": "5cdb2a4a05df01bf322bdeff19d7e7a26ee6392f",
+      "subject": "Assert archive frames have their own position IDs",
+      "paths": [
+        "crates/common/src/cache/tests.rs"
+      ]
+    },
+    {
+      "sha": "fd730b85fc6929718b5eb7b60f834db28208445c",
+      "subject": "Reserve two opening and closing fills for new position histories",
+      "paths": [
+        "crates/model/src/position.rs"
+      ]
+    },
+    {
+      "sha": "105ae2fa90b1f9e21e05461b553139079cb15abb",
+      "subject": "Build portfolio analysis from borrowed account and position histories",
+      "paths": [
+        "crates/analysis/src/analyzer.rs",
+        "crates/common/src/cache/mod.rs",
+        "crates/common/src/cache/position.rs",
+        "crates/portfolio/src/portfolio.rs"
+      ]
+    },
+    {
+      "sha": "313d3a03bca46399faea2dfd766edd50679aa0f2",
+      "subject": "Expose native fee model installation before instrument registration",
+      "paths": [
+        "crates/backtest/src/engine.rs",
+        "crates/backtest/src/exchange.rs"
+      ]
+    },
+    {
+      "sha": "850675772f632ceeb7f81dd7a42f645bff72e270",
+      "subject": "Opt in to effective-dated matching instrument data updates",
+      "paths": [
+        "crates/backtest/src/engine.rs",
+        "crates/backtest/src/python/engine.rs"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "crates/adapters/sandbox/examples/databento_cme.rs",
+      "fork_delta_sha256": "38de048e9e54bdf1e3532986e3b0b7fa1a98074acdfa63690590f018fed17fb4",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/adapters/sandbox/src/config.rs",
+      "fork_delta_sha256": "93c0e62666bb68f1d50cd55c4647ea3fb8e484368f862a2278feeb8213d800b2",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/adapters/sandbox/src/execution.rs",
+      "fork_delta_sha256": "64891cef668ed6e49e9d1969fbb95cfa5dbeae90ef11b4ed5f27412d7c254be9",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/adapters/sandbox/src/python/config.rs",
+      "fork_delta_sha256": "e62f5521929f2e6eb4d43143e90c01b45807d48bfb8268ded4e6e2bf1dac842f",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/adapters/sandbox/tests/integration/execution.rs",
+      "fork_delta_sha256": "f515cd17a2e98024685831d9a5295eb9b60272039d59cf2c4be36d705685a675",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/analysis/src/analyzer.rs",
+      "fork_delta_sha256": "724c30c8b6318d6808cff422561da2f7acc66d7eff7de1054be00d4e342a06af",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "from_account_refs_with_snapshots",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/backtest/src/config.rs",
+      "fork_delta_sha256": "cdba3c5c732e5db6cd3193e7b3a64accf33933d8260bc5a6ac086a21ecad9540",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "bar_volume_allocation",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/backtest/src/engine.rs",
+      "fork_delta_sha256": "d6f736dc67dc7b8167e04d9878918758c6378170245f8fcbc5adb9151f6c072a",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "set_venue_fee_model",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "update_instrument",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "enable_instrument_data_updates",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/backtest/src/exchange.rs",
+      "fork_delta_sha256": "84f2c93174444de8d749990055d8dfaeb22f8fc20b6ecf1537f4cb50d37a42f0",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "set_fee_model_before_instruments",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "update_instrument",
+          "candidate_same_path_symbol_present": true
+        },
+        {
+          "name": "try_adjust_account_transfer",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "instrument_expiration",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/backtest/src/execution_client.rs",
+      "fork_delta_sha256": "bb836b095c1ea673f48d79f5b54e5c34dcdd758a72ffaa91648479cb22020d31",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/backtest/src/node.rs",
+      "fork_delta_sha256": "bf88da3a8ab9c817194b6d68b0c0968ca8c7f2b356aaa92de02d1b4f00b12e4a",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "replay_catalogs",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "merge_streams",
+          "candidate_same_path_symbol_present": true
+        },
+        {
+          "name": "stream_chunks",
+          "candidate_same_path_symbol_present": true
+        }
+      ]
+    },
+    {
+      "path": "crates/backtest/src/python/config.rs",
+      "fork_delta_sha256": "f3192a2035ceb2d883c5504891726ba2571bbc60b3adf1cb0fe7ce5bfa292520",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/backtest/src/python/engine.rs",
+      "fork_delta_sha256": "6a88d2e9d05b3475b9a39b27699749344be1f119e4fa674a731b7d7c20b3ebb7",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/backtest/src/python/mod.rs",
+      "fork_delta_sha256": "bbf30c83c98018266c2a15de8f28f5b0aab645d597063397e5caaad9476d60bd",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/common/benches/codecs/measure.rs",
+      "fork_delta_sha256": "876a3d875b1d639bb4757db6537c2a1cac788f8e7d1710c6be474b05d43110a3",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/common/src/cache/mod.rs",
+      "fork_delta_sha256": "0e4503d2f6b96ae779546de7c45f4d1895c98ff7f8109c1c2e0bc2267da6f477",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "update_position_from_trading_day_end",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "account_refs",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/common/src/cache/position.rs",
+      "fork_delta_sha256": "f4a8bcb02a752457d7a6d4ff6857231fb51abd97728771990333de937a87f997",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "position_snapshots_total_count",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "position_snapshot_refs",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "position_snapshot_refs_for",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "position_snapshot_ref",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/common/src/cache/tests.rs",
+      "fork_delta_sha256": "6a4c8279723e5985094e46c1b230650eaff2f1599b709df5d8f81c85c66d3405",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/common/src/clients/execution.rs",
+      "fork_delta_sha256": "b7336a9cdae0716de6892c6a6b8429fd36a4df94a1b76789098845f81ac68ee3",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/common/src/messages/execution/mod.rs",
+      "fork_delta_sha256": "7cfc8d47e1c2b745c4d7df8071523f384c9cf81cbf689d6a8d217920964a910a",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/common/src/messages/execution/transfer.rs",
+      "fork_delta_sha256": "39635c83c7fa73c03696884e42905fa9e37aae1b5d1fe4fcaef647cf7b4b5588",
+      "candidate_path_exists": false,
+      "added_public_function_names": [
+        {
+          "name": "new_checked",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/event_store/src/capture/builtins.rs",
+      "fork_delta_sha256": "9bb12606badc524fbde85ca32546ebab04831b960b6b3b31805bfc8ed1e84df1",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/execution/Cargo.toml",
+      "fork_delta_sha256": "f7c8180fc12c4bc998045b218419b8a62b660928407dfb2f799fd22b34e888a5",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/execution/src/engine/config.rs",
+      "fork_delta_sha256": "6e49654de22215356ce2e0fb7c679f64ac2620e3fdbe79c2f7a4de95fb235589",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "position_cost_basis_for",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/execution/src/engine/mod.rs",
+      "fork_delta_sha256": "4c8984f2d633f18759a5e0123aea3b50c649589ea40d749cd68e90c925d29780",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/execution/src/engine/settlement.rs",
+      "fork_delta_sha256": "4ee1290b98c30df64b91e55cc3269d9f52279528de4730d5d41af642f8446838",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "roll_trading_day_inventory",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/execution/src/engine/stubs.rs",
+      "fork_delta_sha256": "55088d6d515e8846405c35d044a5fc7da864502f854f8161773b8049e658b4ef",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "with_simulated_funds_transfer",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "with_live_funds_transfer",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "transfer_commands",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "transfer_adjustments",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/execution/src/matching_engine/config.rs",
+      "fork_delta_sha256": "77c175867a5a6f3c66a1beb73748c2a01c7a0c2b135b5b1b47ae69a0d425e1d4",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "new",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "parse_remainder_leg",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "from_parts",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/execution/src/matching_engine/mod.rs",
+      "fork_delta_sha256": "0b08249f0098a918bdcb9e25f9a31532b815a95108f8b973d099c1ff9b4adb2e",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/execution/src/matching_engine/tests.rs",
+      "fork_delta_sha256": "746c78f200dafd1da804ec9d2810fc40b3051adcee0a10e710e34a0386cd1b6b",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/execution/src/models/fee.rs",
+      "fork_delta_sha256": "8197055d2e785d10f3f29ebb689cc85c85f0f75d61f4b3eeb345a8fe25b4ab93",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/execution/src/models/fill.rs",
+      "fork_delta_sha256": "1cf4d0e3a8d516b64a04b93c17a08bdd6ce474e6e0ccddcd3a4e7e2d308f1f18",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "new",
+          "candidate_same_path_symbol_present": true
+        }
+      ]
+    },
+    {
+      "path": "crates/execution/src/python/config.rs",
+      "fork_delta_sha256": "b0461ef7884d5e60cf9780605ce19c8697199de627f37700c25fb867a17a40c2",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/execution/src/python/fee.rs",
+      "fork_delta_sha256": "d7a73e445573457b57e4a21faeab414b95100dabe7b55c006ae9dbb9c76efd94",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/execution/src/python/fill.rs",
+      "fork_delta_sha256": "24909956a1b3bec4e74a06b9b3550e5ceff9e12d12c7a4b1ddf3a9173ee374d7",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/execution/src/python/mod.rs",
+      "fork_delta_sha256": "1c1daae1fb9cc9ce3798c8f8a10d358be9ed9541bca46e7d9d49247f763336b7",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/execution/tests/integration/matching_engine.rs",
+      "fork_delta_sha256": "9f988096b0b232d0ecfc58edc2a33dba89503bb673692bb7fd6f0ffa751ac114",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/live/src/node/config.rs",
+      "fork_delta_sha256": "5ba0f0eb180b900380ab1a2b1b3612c038e2c25fd8b1b8b10629ca2e0fdfe536",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/live/src/python/client/mod.rs",
+      "fork_delta_sha256": "0e93d49e7d8cd3fc23fc034e055c9218ee0d15a6473a079ff9a1950f8de20b77",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/live/src/python/config.rs",
+      "fork_delta_sha256": "121ad73c1b05e1d69b84093e3a467e734b060c5c9d1b36cb550dff5b40b931ba",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/live/src/python/mod.rs",
+      "fork_delta_sha256": "0f401ce76572dbebe56a55c79287bedb49a935c2d887980b5b49871a661a73c5",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/model/benches/position_replay_criterion.rs",
+      "fork_delta_sha256": "17310247fc0c1fe7ba8588c6f5777440d46251e3adb4728c757539c92581d302",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/model/src/enums.rs",
+      "fork_delta_sha256": "52c6d8025861d68d4dd6a09b1e6eccc43165fa369d0779703ffdad1cb02c2250",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/model/src/events/position/adjusted.rs",
+      "fork_delta_sha256": "03793756caa3bbba4d5cf7bf57165427ada0f4de004339e37c90e85bcf446e54",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "with_settlement_price",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/model/src/position.rs",
+      "fork_delta_sha256": "dbfbec38ef3ba3fbe652eb7caca7634bc161395807674575603b6887695c3b66",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "opening",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "new_checked_with_cost_basis",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "allocate_fill",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "allocate_fill_fifo",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "apply_trading_day_end",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "try_daily_settlement_pnl",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "margin_reference_price",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/model/src/python/enums.rs",
+      "fork_delta_sha256": "722b5003000f79d7643eead745c08bc9bc93a8e9c37728fc2f9009a044c93ce6",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "name",
+          "candidate_same_path_symbol_present": true
+        },
+        {
+          "name": "value",
+          "candidate_same_path_symbol_present": true
+        }
+      ]
+    },
+    {
+      "path": "crates/model/src/python/events/position/adjusted.rs",
+      "fork_delta_sha256": "d8cc94a3b169f3ce6f2b34730347d7165ee00edea7366879c820a728007e1829",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/model/src/python/mod.rs",
+      "fork_delta_sha256": "e20de0d5b79010a676a9b1dd61026c1f546de43f0b9dca4a3afb37e192ca9eef",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/model/src/python/position.rs",
+      "fork_delta_sha256": "5c95bb8446fc0564b3f12e3fc4bfebe1e37b678019e7f643f75661f03b49b487",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/persistence/src/backend/parquet/catalog/mod.rs",
+      "fork_delta_sha256": "67d552df8dceff62f0d33091131360a439595a920792067782715d9e3d8a2e95",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/persistence/src/catalog/session.rs",
+      "fork_delta_sha256": "c5f0225f38fe50903ff5ab70e33a989d74b68c7d144ef74ef06cc472e795447b",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/persistence/src/catalog/traits.rs",
+      "fork_delta_sha256": "e1c0e9613f92488d85ecec69b44335319fe88b2c4f3f90afde7789936b6e4517",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/persistence/src/common/datafusion.rs",
+      "fork_delta_sha256": "ced2f51194119159ede6d20322d5e1ded6d24f901e47660491dc9ac946b2fd3e",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "set_query_memory_limit",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "cast_record_batch_to_schema",
+          "candidate_same_path_symbol_present": true
+        }
+      ]
+    },
+    {
+      "path": "crates/persistence/src/python/backend/parquet/catalog.rs",
+      "fork_delta_sha256": "32938bb33b70ad4377edb0df7578bb0468d10a2ab9f328d6ea799e4ce9d3d715",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "next_batch",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "close",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "query_bar_batches",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/persistence/src/python/mod.rs",
+      "fork_delta_sha256": "eea898827f2194e796584854c26575d9f9e6d031be8bc24fddf9ae2d5c224ed2",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/portfolio/src/manager.rs",
+      "fork_delta_sha256": "3b5edcd40d391a93e7e0611f78c2bc3f6d4e8797a6971e919198d580c7a1c66e",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/portfolio/src/portfolio.rs",
+      "fork_delta_sha256": "9e1b2293a2f0374ce80d4f64e8d6c3a75fcaa33dc38ff700469db300678ed454",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "register_instrument_updates",
+          "candidate_same_path_symbol_present": false
+        },
+        {
+          "name": "revalue_instrument",
+          "candidate_same_path_symbol_present": false
+        }
+      ]
+    },
+    {
+      "path": "crates/pyo3/Cargo.toml",
+      "fork_delta_sha256": "bcb3945fdfa177a3da2bbce327eb726d9173f929440e56853212de71ba1964af",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/pyo3/src/lib.rs",
+      "fork_delta_sha256": "18f8df53ad410ec84fa995bdd6541b898274a23c67ffbb75f23baba08160de3f",
+      "candidate_path_exists": true,
+      "added_public_function_names": [
+        {
+          "name": "_libnautilus",
+          "candidate_same_path_symbol_present": true
+        }
+      ]
+    },
+    {
+      "path": "crates/risk/src/engine/mod.rs",
+      "fork_delta_sha256": "005b2db436e75713d77346436102eac00522ba2c4cbd6695ba63d8ff56a964e9",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/system/src/kernel.rs",
+      "fork_delta_sha256": "c0e865cdc152829e70c46a992012a3e1fddaa345237ab79ddffbf815f7fddd8f",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/trading/src/python/strategy.rs",
+      "fork_delta_sha256": "e470093346544ccfbb82950d84f7dbedcfebd47753e9d285a1f2eb114ff518bb",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "crates/trading/src/strategy/mod.rs",
+      "fork_delta_sha256": "302d54489b2a919f68ba0cd299f1bb7f07c48ca655fe605e3e25ff657085a410",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "python/nautilus_trader/adapters/sandbox/__init__.pyi",
+      "fork_delta_sha256": "ca77e2ca60e5e58c226f28e199142fe032e8bcef6953cb77da037c1466b1d0e2",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "python/nautilus_trader/backtest/__init__.pyi",
+      "fork_delta_sha256": "014d0d6971cb756efa874876f933c1ed336a26f0cc249520edb9c7a49c26b0b3",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "python/nautilus_trader/execution/__init__.pyi",
+      "fork_delta_sha256": "664b464f6947cefd66a83429845a5ef99d6fe9c07f2ebef8665f2037427cc8ef",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "python/nautilus_trader/live/__init__.pyi",
+      "fork_delta_sha256": "fed61b77397e4fdea4ed3c2921c70bce2e64c5062ac4a8181471179ff2f604b5",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "python/nautilus_trader/live/clients.py",
+      "fork_delta_sha256": "80e656ac96a1f1c60a41ac6c2ab992a0e9348515f7c3c0329b091d866ddb9189",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "python/nautilus_trader/model/__init__.pyi",
+      "fork_delta_sha256": "094bcbb0d25e2f2a7e0d50bb60fe8ad4f9df39599456e2ad14ed4a64128aef48",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    },
+    {
+      "path": "python/nautilus_trader/trading/__init__.pyi",
+      "fork_delta_sha256": "78dc062fa36e0432f4d19dd3d1d7781e74fcbccacad4ac399076b424278074c4",
+      "candidate_path_exists": true,
+      "added_public_function_names": []
+    }
+  ],
+  "limits": "Read-only full fork-delta inventory and same-path function-name comparison; presence is not semantic equivalence, absence is not proof no upstream replacement exists. No checkout, merge, dependency/build or production change."
+}

@@ -1,0 +1,22 @@
+{
+  "feat": "18a854826948e66dcc24682a6ce3b06805f22068",
+  "task": "6cda0931df23f956b1471b5fda240105982fc131",
+  "evidence": [
+    {
+      "path": ".artifacts/acceptance/443-release-green-20261207/tr443-feat-and-task-push-final-20261207.log",
+      "sha256": "8b37e6b4fe92ab14444631ba3f44c04a73d815c7aec285de8f1872ab955534da"
+    },
+    {
+      "path": ".artifacts/acceptance/443-release-green-20261207/tr443-public-job-preflight-summary-20261207.json",
+      "sha256": "e39e25c1efead2b12279cb551a924485f01a3a2dfe5c7deda29d5d2afcc252b3"
+    },
+    {
+      "path": ".artifacts/acceptance/443-release-green-20261207/tr443-public-post-relocation-health-20261207.json",
+      "sha256": "07b802ece337a976f5bcf63ada7bc843a7836d56517b7e6e2c506b508da38bd4"
+    },
+    {
+      "path": ".artifacts/acceptance/443-release-green-20261207/tr443-retired-namespace-focused-final-20261207.log",
+      "sha256": "80071ed94599c6431e0b14f30276d70abbe99a903071164021175b6735df17f0"
+    }
+  ]
+}

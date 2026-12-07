@@ -56,3 +56,16 @@ def test_unreceipted_wheel_is_not_reused(tmp_path):
     repo, cache, _, _, new = setup(tmp_path)
     (cache / 'runtime/checksums.sha256').unlink()
     assert reuse(repo, cache, new, 'linux/amd64') is None
+
+
+def test_exact_standalone_receipt_survives_a_failed_composed_build(tmp_path):
+    repo, cache, wheel, revision, _ = setup(tmp_path)
+    (cache / "runtime/checksums.sha256").unlink()
+    (wheel.parent / "checksums.sha256").write_text(
+        f"{hashlib.sha256(wheel.read_bytes()).hexdigest()}  {wheel.name}\n"
+    )
+    result = reuse(repo, cache, revision, "linux/amd64")
+    assert result["reused_revision"] == revision
+    assert Path(result["wheel"]) == wheel
+    wheel.write_bytes(b"damaged")
+    assert reuse(repo, cache, revision, "linux/amd64") is None

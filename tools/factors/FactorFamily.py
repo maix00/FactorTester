@@ -8,37 +8,35 @@
 #
 # 功能：
 #   - get_factor() / get_factors() — 创建 Factor 实例
-#   - test()            — 一键运行 IC / 分组收益测试并持久化结果
 #   - 内置 Returns — 收益率因子族
 #
 # =============================================================================
 from __future__ import annotations
 
-import json
 import threading
 import uuid
-import pandas as pd
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, cast
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, cast
 
+import pandas as pd
+from alpha.factor import CompositeExpr as AlphaCompositeExpr
+from alpha.factor import FactorExpr
+from alpha.factor.identity import parse_factor_alias, render_factor_alias
+
+from tools.data.types import DataFreq, UniqueNameObject
 from tools.decorators import factor_workspace
-from tools.factors.Factors import Factor
-from tools.factors.FactorExpr import (
-    FactorExpr,
-    CompositeExpr,
-    SignalAlign,
-)
-from tools.data.types import DataFreq
+from tools.factors.adapters.alpha.signal_align import SignalAlign
+from tools.factors.adapters.alpha.evaluation.factor import Factor
+from tools.factors.adapters.alpha.composite import CompositeExprAdapter
 from tools.factors.Parameters import FactorFreqParam, ReverseParam
-from tools.data.types import UniqueNameObject
 from tools.parameters import Parameter
 from tools.parameters.Parameter import FactorParam
-
 
 if TYPE_CHECKING:
     pass
 
-# ── 从 FactorTester 导入用户前缀上下文（避免循环导入） ──
-from tools.factors.FactorTester import _active_user_prefix
+from tools.factors.runtime_context import _active_user_prefix
+
 
 @factor_workspace
 class FactorFamily(UniqueNameObject, FactorExpr):
@@ -53,7 +51,7 @@ class FactorFamily(UniqueNameObject, FactorExpr):
 
     核心流程：
       get_factor(**params) → Factor（已解析 = 无 ParamRef，可直接 evaluate）
-      test(products, time_range) → IC + 分组回测 + 结果持久化
+      表达式由 Alpha 执行；IC 与回测通过独立 Research Job 提交。
 
     关键属性：
         math_expr (LaTeX), desc (中文名), description (Markdown)
@@ -107,7 +105,7 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         # alias 保持纯净；冻结对象以 family_ref 作为语义身份。
         # 直接调用 UniqueObject.__new__（跳过 FactorExpr 的 object.__new__）
         if frozen_identity is not None:
-            from tools.factors.formula_identity import require_frozen_factor_family
+            from tools.cli.identities.factor import require_frozen_factor_family
             frozen_identity = require_frozen_factor_family(frozen_identity)
             if family_ref not in {None, "", frozen_identity["ref"]}:
                 raise ValueError("family_ref conflicts with frozen identity")
@@ -135,33 +133,46 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         )
         
         if not hasattr(instance, '_initialized'):
-            _expr = expr if expr is not None else getattr(cls, 'expression', None)
+            _expr = expr
             # 声明式因子：expression 类属性未设置时，尝试调用 factor_expr() 静态方法
             _from_factor_expr = False
             if _expr is None and hasattr(cls, 'factor_expr'):
                 _expr = getattr(cls, 'factor_expr')()
                 _from_factor_expr = True
+            if _expr is None:
+                if hasattr(cls, 'factor_expr'):
+                    # 有 factor_expr 但返回了 None — 这不应该发生
+                    raise ValueError(f"{cls.__name__}.factor_expr() 返回了 None")
+                raise ValueError(
+                    f"{cls.__name__} must define an Alpha FactorExpr via "
+                    "factor_expr() or expr=; legacy func()/params factors are unsupported"
+                )
+            if not isinstance(_expr, FactorExpr):
+                raise TypeError(
+                    f"{cls.__name__} factor expression must be an Alpha FactorExpr, "
+                    f"got {type(_expr).__module__}.{type(_expr).__name__}"
+                )
 
             # 声明式因子自动剥离 factor_expr() 最外层自然 neg，并将 $Rev 默认值设为 1
             # 处理两种情况：
             #   1. 真正的最外层 neg：return -expr          → 剥离 neg, $Rev 默认=1
             #   2. 分子带 neg 的分式：return -A / B        → 剥离分子 neg, $Rev 默认=1
-            # 例：MmMADevRat 定义 return -P.rolling_mean(N)/(P+1e-10)
-            #     → 剥离后 _expr = P.rolling_mean(N)/(P+1e-10)，$Rev 默认=1
+            # 例：MmMADevRat 定义 return -P.rolling(N).mean()/(P+1e-10)
+            #     → 剥离后 _expr = P.rolling(N).mean()/(P+1e-10)，$Rev 默认=1
             _has_natural_neg = False
             declared_intermediate = _expr if getattr(_expr, '_is_intermediate', False) else None
             if _from_factor_expr and _expr is not None:
-                if isinstance(_expr, CompositeExpr) and _expr.op == 'neg':
+                if isinstance(_expr, (CompositeExprAdapter, AlphaCompositeExpr)) and _expr.op == 'neg':
                     # 情况 1：最外层即 neg
                     _expr = _expr.operands[0]
                     _has_natural_neg = True
-                elif isinstance(_expr, CompositeExpr) and len(_expr.operands) > 0:
+                elif isinstance(_expr, (CompositeExprAdapter, AlphaCompositeExpr)) and len(_expr.operands) > 0:
                     # 情况 2：检查第一个操作数是否 neg
                     first_op = _expr.operands[0]
-                    if isinstance(first_op, CompositeExpr) and first_op.op == 'neg':
+                    if isinstance(first_op, (CompositeExprAdapter, AlphaCompositeExpr)) and first_op.op == 'neg':
                         # 剥离第一个操作数的 neg，用 -1 乘法实现等价变换（如果 op 支持）
                         if _expr.op in ('div', 'mul'):
-                            _expr = CompositeExpr(
+                            _expr = CompositeExprAdapter(
                                 _expr.op,
                                 first_op.operands[0],
                                 *_expr.operands[1:],
@@ -176,12 +187,6 @@ class FactorFamily(UniqueNameObject, FactorExpr):
             _math = math_expr if math_expr is not None else getattr(cls, 'math_expr', None)
             _extra = extra_params if extra_params is not None else getattr(cls, 'extra_params', None)
             _signal_freq = signal_freq if signal_freq is not None else getattr(cls, 'signal_freq', '1d')
-
-            if _expr is None:
-                if hasattr(cls, 'factor_expr'):
-                    # 有 factor_expr 但返回了 None — 这不应该发生
-                    raise ValueError(f"{cls.__name__}.factor_expr() 返回了 None")
-                # 否则：旧式因子，手动实现 func()/params，不需要 expr，允许继续
 
             # 声明式因子：从表达式树自动收集参数（避免子类重复声明 params 列表）
             if _from_factor_expr:
@@ -335,26 +340,12 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         若无参数则直接返回家族别名。
         """
         normalized = self._normalize_param_kwargs(**params)
-        ordered_keys = sorted(
-            (k for k in normalized.keys() if k in self.params_dict),
-            key=lambda k: (k.startswith('$'), type(self.params_dict[k]).__name__, self.params_dict[k].alias),
+        return render_factor_alias(
+            self.alias,
+            self.params_dict,
+            normalized,
+            factor_param_type=FactorParam,
         )
-
-        parts = []
-        for key in ordered_keys:
-            value = normalized[key]
-            param = self.params_dict[key]
-            val_alias = param._value_space.alias(value)
-            if val_alias:
-                if key == '$Rev':
-                    if val_alias == '1':
-                        parts.append(key)
-                elif isinstance(param, FactorParam):
-                    parts.append(f"{key}:[{val_alias}]")
-                else:
-                    parts.append(f"{key}:{val_alias}")
-        params_str = '|'.join(parts)
-        return f"{self.alias}|{params_str}" if params_str else self.alias
 
     def parse_alias(self, alias: str) -> dict[str, Any]:
         """Parse this family's canonical alias into normalized parameters.
@@ -363,100 +354,16 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         Nested ``FactorParam`` aliases may contain ``|`` inside ``[...]`` and
         therefore cannot be parsed with a plain string split.
         """
-        text = str(alias or "").strip()
-        if text == self.alias:
-            return {}
-        prefix = f"{self.alias}|"
-        if not text.startswith(prefix):
-            raise ValueError(f"Factor alias {text!r} does not belong to family {self.alias!r}")
-
-        parsed: dict[str, Any] = {}
-        legacy_bracketed: set[str] = set()
-        for part in self._split_alias_parts(text[len(prefix):]):
-            if ":" in part:
-                key, raw_value = part.split(":", 1)
-            else:
-                key, raw_value = part, "1"
-            if key not in self.params_dict:
-                raise ValueError(
-                    f"Unknown parameter {key!r} in factor alias {text!r}; "
-                    f"available: {list(self.params_dict)}"
-                )
-            if key in parsed:
-                raise ValueError(f"Duplicate parameter {key!r} in factor alias {text!r}")
-            param = self.params_dict[key]
-            if raw_value.startswith("[") and raw_value.endswith("]"):
-                raw_value = raw_value[1:-1]
-                if not isinstance(param, FactorParam):
-                    legacy_bracketed.add(key)
-            parsed[key] = self._value_from_alias(param, raw_value)
-
-        canonical = self.get_alias(**parsed)
-        accepted = {canonical}
-        if legacy_bracketed:
-            legacy = canonical
-            for key in legacy_bracketed:
-                alias = self.params_dict[key]._value_space.alias(parsed[key])
-                legacy = legacy.replace(
-                    f"|{key}:{alias}", f"|{key}:[{alias}]",
-                )
-            accepted.add(legacy)
-        if text not in accepted:
-            raise ValueError(f"Non-canonical factor alias {text!r}; expected {canonical!r}")
-        return parsed
+        return parse_factor_alias(
+            alias,
+            self.alias,
+            self.params_dict,
+            factor_param_type=FactorParam,
+        )
 
     def factor_from_alias(self, alias: str) -> Factor:
         """Create a one-off Factor from an alias without page/session storage."""
         return self.get_factor(**self.parse_alias(alias))
-
-    @staticmethod
-    def _split_alias_parts(text: str) -> list[str]:
-        parts: list[str] = []
-        start = 0
-        depth = 0
-        for index, char in enumerate(text):
-            if char == "[":
-                depth += 1
-            elif char == "]":
-                depth -= 1
-                if depth < 0:
-                    raise ValueError(f"Unbalanced brackets in factor alias parameters: {text!r}")
-            elif char == "|" and depth == 0:
-                if index > start:
-                    parts.append(text[start:index])
-                start = index + 1
-        if depth:
-            raise ValueError(f"Unbalanced brackets in factor alias parameters: {text!r}")
-        if start < len(text):
-            parts.append(text[start:])
-        return parts
-
-    @staticmethod
-    def _value_from_alias(param: Parameter, raw_value: str) -> Any:
-        candidates: list[Any] = [raw_value]
-        try:
-            decoded = json.loads(raw_value)
-        except (TypeError, ValueError, json.JSONDecodeError):
-            decoded = raw_value
-        if decoded != raw_value:
-            from tools.factors.FactorExpr import ConstExpr
-            if (
-                isinstance(param, FactorParam)
-                and isinstance(getattr(param, 'default_value', None), ConstExpr)
-            ):
-                candidates.insert(0, decoded)
-            else:
-                candidates.append(decoded)
-        candidates.extend(getattr(param, "_fin_values", ()))
-
-        for candidate in candidates:
-            try:
-                value = param._value_space.rectify(candidate)
-                if value in param and param._value_space.alias(value) == raw_value:
-                    return value
-            except (TypeError, ValueError):
-                continue
-        raise ValueError(f"Cannot parse value alias {raw_value!r} for parameter {param.alias!r}")
 
     @factor_workspace
     def get_factor(self, **kwargs) -> Factor:
@@ -469,7 +376,6 @@ class FactorFamily(UniqueNameObject, FactorExpr):
     def get_factors(
         self,
         params_list: Optional[list] = None,
-        page_uuid: Optional[str] = None,
         factor_refs: Optional[Dict[str, str]] = None,
         **kwargs,
     ) -> List[Factor]:
@@ -489,7 +395,7 @@ class FactorFamily(UniqueNameObject, FactorExpr):
         返回：
             Factor 列表，同时写入 self.factors
         """
-        from tools.factors.FactorExpr import SignalAlign, CompositeExpr
+        from tools.factors.adapters.alpha.signal_align import SignalAlign
 
         normalized_kwargs = self._normalize_param_kwargs(**kwargs) if kwargs else {}
         if normalized_kwargs:
@@ -530,25 +436,22 @@ class FactorFamily(UniqueNameObject, FactorExpr):
             }
 
             # 解析表达式树：将 ParamRef 替换为实际值 → func_expr（纯因子逻辑，不含对齐）
-            if self._expr is not None:
-                func_expr = self.resolve(self._expr, param_values=param_values, caller=self)
-                if not func_expr._is_intermediate:
-                    func_expr = func_expr.as_intermediate()
-                bp = getattr(self, 'basepoint', 'last')
-                dbp = getattr(self, 'daily_basepoint', None)
-                ess = getattr(self, 'end_session_skip', False)
-                esg = getattr(self, 'end_session_gap', pd.Timedelta('3hours'))
-                resolved_expr = SignalAlign(
-                    operand=func_expr,
-                    signal_freq=signal_freq if signal_freq is not None else '1d',
-                    basepoint=bp, daily_basepoint=dbp,
-                    end_session_skip=ess, end_session_gap=esg,
-                )
-                if is_reversed:
-                    resolved_expr = CompositeExpr('neg', resolved_expr)
-                    func_expr = CompositeExpr('neg', func_expr)
-            else:
-                continue
+            func_expr = self.resolve(self._expr, param_values=param_values, caller=self)
+            if not func_expr._is_intermediate:
+                func_expr = func_expr.as_intermediate()
+            bp = getattr(self, 'basepoint', 'last')
+            dbp = getattr(self, 'daily_basepoint', None)
+            ess = getattr(self, 'end_session_skip', False)
+            esg = getattr(self, 'end_session_gap', pd.Timedelta('3hours'))
+            resolved_expr = SignalAlign(
+                operand=func_expr,
+                signal_freq=signal_freq if signal_freq is not None else '1d',
+                basepoint=bp, daily_basepoint=dbp,
+                end_session_skip=ess, end_session_gap=esg,
+            )
+            if is_reversed:
+                resolved_expr = CompositeExprAdapter('neg', resolved_expr)
+                func_expr = CompositeExprAdapter('neg', func_expr)
 
             factor = Factor(
                 expr=resolved_expr,
@@ -558,13 +461,6 @@ class FactorFamily(UniqueNameObject, FactorExpr):
                 factor_ref=(factor_refs or {}).get(factor_alias),
                 owner_ref=self.owner_ref,
             )
-
-            if page_uuid:
-                try:
-                    from server.services.factor_registry import set_page_factor
-                    set_page_factor(str(page_uuid), factor_alias, factor)
-                except Exception:
-                    pass
 
             for key, value in current_params.items():
                 self.params_dict[key].register(factor, value)

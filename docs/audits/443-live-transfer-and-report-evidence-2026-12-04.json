@@ -1,0 +1,378 @@
+{
+  "base": "64490302a",
+  "snapshot": "12ec78c5b",
+  "commits": [
+    "4cdeccd73",
+    "12ec78c5b"
+  ],
+  "full": {
+    "sha": "12ec78c5b",
+    "passed": 6473,
+    "failed": 28,
+    "errors": 0,
+    "skipped": 11,
+    "seconds": 676.17,
+    "original_failure_ids_still_failing": 28,
+    "new_failure_ids": [],
+    "log_sha256": "08bdd1b0ed726a40a9f291fd797465538f9c4743e7890b9a9adec9ec413e146b",
+    "raw_receipts": ".artifacts/acceptance/443-transfer-report-slice-20261204"
+  },
+  "fixed_original_ids": [
+    "tests/scripts/test_worktree_manager_object_transfer.py::test_manager_object_ticket_and_7997_upload_promote_research_attachment",
+    "tests/scripts/test_worktree_manager_object_transfer.py::test_public_research_destination_promotes_verified_upload",
+    "tests/scripts/test_worktree_manager_object_transfer.py::test_public_research_object_store_resolves_attachment_without_base64",
+    "tests/server/test_job_dispatch_smoke.py::test_create_probe_enqueues_only_target_port",
+    "tests/server/test_local_report_publication.py::test_initial_publication_registers_only_report_and_reuses_it_for_branches"
+  ],
+  "pending_modules": {
+    "tests/scripts/test_workspace_assistance_behavior.py": 2,
+    "tests/scripts/test_worktree_flask_manager.py": 25,
+    "tests/server/test_report_collaboration_http.py": 1
+  },
+  "logs_sha256": {
+    "full-suite.log": "08bdd1b0ed726a40a9f291fd797465538f9c4743e7890b9a9adec9ec413e146b",
+    "object-initial-policy-denial.log": "d0bdc8b240bf3c1a0f3b9c598d9595ea02d43ad82c7df755d19d9d4303c58ccd",
+    "object-owner-diagnostic.log": "af5425c1dcead6a7483a9e5319e11dcfcfe81ccfd531eacef88866365e366aa0",
+    "object-fixed.log": "1d511faa93da769d35c19efb233db448f7f8b3831d06556509cdfac4c4e1b22d",
+    "object-revocation.log": "1e2c396f86f81dcfd5dcd5da74fc1cf40859916cb9651f01d2f90168b54e8943",
+    "object-hook.log": "ba550224a129cc1a8afb68b68d9f3bc88811752e552e2507df0b0574113e3e52",
+    "job-report-focused.log": "56a1c7a9069042ba710f37998d4aa0857325521f288a180dfb9a3aa8783c2b80",
+    "job-report-hook.log": "509ed3d63ffde0cf89d291f40ff20d41c1022c35abd833bc98ccb2d7b14f308e"
+  },
+  "runtime": {
+    "python": "3.14.0",
+    "sqlite": "3.53.2"
+  },
+  "cleanup": {
+    "bundles": [
+      {
+        "path": "test_research_directory_naviga0/harness.js",
+        "size_bytes": 4653996,
+        "sha256": "d88ed0812d89159413ae293836006d2d77a365ad89a0ce65c83782f4aeca85d0"
+      },
+      {
+        "path": "test_research_directory_naviga0/harness.css",
+        "size_bytes": 108765,
+        "sha256": "a452e43899b4ea0a6ba92e4110188be7bece94f1234770fc2a344d9d3b06ba66"
+      },
+      {
+        "path": "test_shared_assistant_panels_d0/harness.js",
+        "size_bytes": 3742585,
+        "sha256": "a97284d15be7fac9a120db2541acebfec1693a34c896004f772f90a8f46c0b74"
+      },
+      {
+        "path": "test_shared_assistant_panels_d0/harness.css",
+        "size_bytes": 91216,
+        "sha256": "d64ff72bc3d6741513166218c4492609046cf5f9bf93cd5055515bf962bd86da"
+      },
+      {
+        "path": "test_research_sharing_uses_key0/harness.js",
+        "size_bytes": 3611181,
+        "sha256": "7b08c2223e0e1f8793105b63ad375691a06be29d491d3c64d4f89a719de1688d"
+      },
+      {
+        "path": "test_research_sharing_uses_key0/harness.css",
+        "size_bytes": 92659,
+        "sha256": "d30f3fdf7e95b642cc09606931bdcb9048cd22b589aee5231facf7b52c18051f"
+      },
+      {
+        "path": "test_family_versions_are_lazy_0/harness.js",
+        "size_bytes": 3523435,
+        "sha256": "f9eb26160690b9ccd1d9029498088d23bd56ae48db1aa8027f6423a39f137075"
+      },
+      {
+        "path": "test_family_versions_are_lazy_0/harness.css",
+        "size_bytes": 91216,
+        "sha256": "d64ff72bc3d6741513166218c4492609046cf5f9bf93cd5055515bf962bd86da"
+      },
+      {
+        "path": "test_local_report_reader_uses_0/local.js",
+        "size_bytes": 4476300,
+        "sha256": "f0d8b4949c7282828d20ec9a3bb451d002ce4bfaa5eacadbe03122df713acb2f"
+      },
+      {
+        "path": "test_local_report_reader_uses_0/local.css",
+        "size_bytes": 215059,
+        "sha256": "b537e7722a9e2262ca5285281857d8b4f4203ddff77b95f1efcad4905b2db158"
+      },
+      {
+        "path": "test_local_research_capability0/harness.js",
+        "size_bytes": 4653545,
+        "sha256": "00a1c6f56b9ca3153b9aa2665121b9feb725d57e91be213f8cb6b342e9462b0a"
+      },
+      {
+        "path": "test_local_research_capability0/harness.css",
+        "size_bytes": 108765,
+        "sha256": "a452e43899b4ea0a6ba92e4110188be7bece94f1234770fc2a344d9d3b06ba66"
+      },
+      {
+        "path": "test_existing_composition_is_e0/harness.js",
+        "size_bytes": 4040969,
+        "sha256": "0c026af851b90fd327b911642bb025c66bafffb8290ea4c75f37d43589692998"
+      },
+      {
+        "path": "test_existing_composition_is_e0/harness.css",
+        "size_bytes": 96199,
+        "sha256": "a2589a8e60cd88da8f60c20df88c712e05ff9c58ef266e1d8992c43498c5daee"
+      },
+      {
+        "path": "test_category_scope_filter_and0/harness.js",
+        "size_bytes": 4040969,
+        "sha256": "76835fe7ec3f9493ec76b70ae1d22e495ef8033c181e6b59f5e0bb37f5259fd1"
+      },
+      {
+        "path": "test_category_scope_filter_and0/harness.css",
+        "size_bytes": 96199,
+        "sha256": "a2589a8e60cd88da8f60c20df88c712e05ff9c58ef266e1d8992c43498c5daee"
+      },
+      {
+        "path": "test_source_category_title_ove0/harness.js",
+        "size_bytes": 4040969,
+        "sha256": "140d70fb1c74e3b7c786cbe126ce2ad2411723ecff2095e6c571288405d7da09"
+      },
+      {
+        "path": "test_source_category_title_ove0/harness.css",
+        "size_bytes": 96199,
+        "sha256": "a2589a8e60cd88da8f60c20df88c712e05ff9c58ef266e1d8992c43498c5daee"
+      },
+      {
+        "path": "test_research_create_survives_0/harness.js",
+        "size_bytes": 7284955,
+        "sha256": "58d4806b63ec86cf9d861a2923eae9421835bee23ed2b84378ecf792fcf2a56c"
+      },
+      {
+        "path": "test_research_create_survives_0/harness.css",
+        "size_bytes": 300550,
+        "sha256": "e490f570254f2ac771a09225353bf00a68b9230e6e8b12b9d4f5203fa410437c"
+      },
+      {
+        "path": "test_category_scope_filter_and1/harness.js",
+        "size_bytes": 4040969,
+        "sha256": "455fb359034da765e4983cfa35a2b19fca560d4fc5338768d70a3a937954d7b6"
+      },
+      {
+        "path": "test_category_scope_filter_and1/harness.css",
+        "size_bytes": 96199,
+        "sha256": "a2589a8e60cd88da8f60c20df88c712e05ff9c58ef266e1d8992c43498c5daee"
+      },
+      {
+        "path": "test_one_sync_loop_survives_pa0/harness.js",
+        "size_bytes": 1843651,
+        "sha256": "eb8153c8d34b690b6ab3d99f59d824ccfd5fa5d5e69eb511efcca73a9b849580"
+      },
+      {
+        "path": "test_report_editor_recovers_af0/harness.js",
+        "size_bytes": 4461170,
+        "sha256": "3aab8f39dbd8b6db66afdf857f51a18acc0334d39a285514e7f2ff0f0d9ad19b"
+      },
+      {
+        "path": "test_report_editor_recovers_af0/harness.css",
+        "size_bytes": 215059,
+        "sha256": "b537e7722a9e2262ca5285281857d8b4f4203ddff77b95f1efcad4905b2db158"
+      },
+      {
+        "path": "test_research_creation_uses_th0/create.js",
+        "size_bytes": 2687811,
+        "sha256": "99877bf1f81be08cbe6975d532aafd4e6436b37abca6d715c4e84d8bbb637662"
+      },
+      {
+        "path": "test_research_creation_uses_th0/create.css",
+        "size_bytes": 92659,
+        "sha256": "d30f3fdf7e95b642cc09606931bdcb9048cd22b589aee5231facf7b52c18051f"
+      },
+      {
+        "path": "test_mobile_header_notificatio0/harness.js",
+        "size_bytes": 6960193,
+        "sha256": "437ca4273adaf05b76c2f0cd781ef847d4355c5d306bf494177d0cbe886a1b3b"
+      },
+      {
+        "path": "test_mobile_header_notificatio0/harness.css",
+        "size_bytes": 158186,
+        "sha256": "84ad470fa613b8e64767d43de218d5cce19107686b09513d7c4f6fdd3f8e35a9"
+      },
+      {
+        "path": "test_catalog_refreshes_composi0/harness.js",
+        "size_bytes": 4040969,
+        "sha256": "34e3b6f761f1feba719ed4cbe115bdda5d7bfc5a5096b82554664c47115e3d63"
+      },
+      {
+        "path": "test_catalog_refreshes_composi0/harness.css",
+        "size_bytes": 96199,
+        "sha256": "a2589a8e60cd88da8f60c20df88c712e05ff9c58ef266e1d8992c43498c5daee"
+      },
+      {
+        "path": "test_retired_page_and_restored0/harness.js",
+        "size_bytes": 6289674,
+        "sha256": "75696fed738f13178f375e721276a23ef09b54a226442fd81b36ab98d7462389"
+      },
+      {
+        "path": "test_retired_page_and_restored0/harness.css",
+        "size_bytes": 144771,
+        "sha256": "35425d531f1207424425315dd9c83a8f7fc98e0a38b78ad77fdf684e92c5ff49"
+      },
+      {
+        "path": "test_trading_selects_and_check0/harness.js",
+        "size_bytes": 3796461,
+        "sha256": "ed8f3d932605828e8c6bf8b99a7d5cbef847fda7ae5453e1ca37cad4194120ce"
+      },
+      {
+        "path": "test_trading_selects_and_check0/harness.css",
+        "size_bytes": 103408,
+        "sha256": "8cf035a4d4096c8880ffa4d1e16d70586861625f67121d7c795fdff16e2465a1"
+      },
+      {
+        "path": "test_app_intent_configuration_0/harness.js",
+        "size_bytes": 1116709,
+        "sha256": "efc06bb187db4f368d0c920287e0f4fe732bae58030e644f6940a844d70d7073"
+      },
+      {
+        "path": "test_local_research_status_dis0/harness.js",
+        "size_bytes": 3729602,
+        "sha256": "0244c05fa8a6f3c9be5db6bae884d10df8cec23c6462faa10c43f0a3c0746d7f"
+      },
+      {
+        "path": "test_local_research_status_dis0/harness.css",
+        "size_bytes": 108765,
+        "sha256": "dc9de2dd151d0180082372bdbfed2c316fbf5fe2b3697e41ff976b12fd0be057"
+      },
+      {
+        "path": "test_trading_selects_and_check1/harness.js",
+        "size_bytes": 3796461,
+        "sha256": "2727a4bbf6bbdfbca8dff35fd90502ff601f2014f9ccaac42ce1ea070030a976"
+      },
+      {
+        "path": "test_trading_selects_and_check1/harness.css",
+        "size_bytes": 103408,
+        "sha256": "8cf035a4d4096c8880ffa4d1e16d70586861625f67121d7c795fdff16e2465a1"
+      },
+      {
+        "path": "test_factor_family_set_and_par0/harness.js",
+        "size_bytes": 3719673,
+        "sha256": "e3bbbcd7d4badd3042df5020744bf8662e2222979a02b218fc499c890ed242fc"
+      },
+      {
+        "path": "test_factor_family_set_and_par0/harness.css",
+        "size_bytes": 93227,
+        "sha256": "3cc54f21e1a6f763dbaf225e0c5346d7a3c5975573407fa9bd38c5eba9a85f95"
+      },
+      {
+        "path": "test_product_group_members_are0/harness.js",
+        "size_bytes": 4040969,
+        "sha256": "f65a352d4999a777fbe40f02d85cbe6ac141c27a3107549cd015fc1aba4927d8"
+      },
+      {
+        "path": "test_product_group_members_are0/harness.css",
+        "size_bytes": 96199,
+        "sha256": "a2589a8e60cd88da8f60c20df88c712e05ff9c58ef266e1d8992c43498c5daee"
+      },
+      {
+        "path": "test_frozen_run_spec_displays_0/harness.js",
+        "size_bytes": 3293385,
+        "sha256": "dc652226a9a802be17fe7553238dd50a52249221436e269279e770b853dfdca4"
+      },
+      {
+        "path": "test_composition_selects_disti1/harness.js",
+        "size_bytes": 4040969,
+        "sha256": "bd16a2b21d73004ee6d1e88420355a1d28e07f541441a5734575e7eaefe0d2b2"
+      },
+      {
+        "path": "test_composition_selects_disti1/harness.css",
+        "size_bytes": 96199,
+        "sha256": "a2589a8e60cd88da8f60c20df88c712e05ff9c58ef266e1d8992c43498c5daee"
+      },
+      {
+        "path": "test_account_entry_uses_shared0/harness.js",
+        "size_bytes": 8600349,
+        "sha256": "91e44c8f5039e2a7f75e4f9616076c8d00d64699f204c2a407555f5182243253"
+      },
+      {
+        "path": "test_account_entry_uses_shared0/harness.css",
+        "size_bytes": 313965,
+        "sha256": "42c26440ce98c7f0bcbe419e2575ff150328d088fbdc80ae3ea56b8d665ceeb0"
+      },
+      {
+        "path": "test_source_category_rename_ac0/harness.js",
+        "size_bytes": 4040969,
+        "sha256": "980aa208ed6afc91f7cd7f992100e121109cb8d5fb4596e05857bac7621b27b7"
+      },
+      {
+        "path": "test_source_category_rename_ac0/harness.css",
+        "size_bytes": 96199,
+        "sha256": "a2589a8e60cd88da8f60c20df88c712e05ff9c58ef266e1d8992c43498c5daee"
+      },
+      {
+        "path": "test_product_group_members_are1/harness.js",
+        "size_bytes": 4040969,
+        "sha256": "0b43920833a5b69aaa21e1f991b30c7ff24d535ec552157a6ffbaa3ca6b20547"
+      },
+      {
+        "path": "test_product_group_members_are1/harness.css",
+        "size_bytes": 96199,
+        "sha256": "a2589a8e60cd88da8f60c20df88c712e05ff9c58ef266e1d8992c43498c5daee"
+      },
+      {
+        "path": "test_composition_selects_disti0/harness.js",
+        "size_bytes": 4040969,
+        "sha256": "440aaa02e7ba7fed45b8e146f6efb6b779cce687921076f5aaf2336e56c2cee2"
+      },
+      {
+        "path": "test_composition_selects_disti0/harness.css",
+        "size_bytes": 96199,
+        "sha256": "a2589a8e60cd88da8f60c20df88c712e05ff9c58ef266e1d8992c43498c5daee"
+      },
+      {
+        "path": "test_manager_connection_settin0/harness.js",
+        "size_bytes": 3939219,
+        "sha256": "ab102b129409d7dc517a4ce7b19d9375dbc418f24a451ba69f99afa8502885e4"
+      },
+      {
+        "path": "test_manager_connection_settin0/harness.css",
+        "size_bytes": 96380,
+        "sha256": "cccefc9bae95ec7ab016a89c3ea8a45309f87b40d0362b7068b91ba32fddc73b"
+      },
+      {
+        "path": "test_product_group_reference_o1/harness.js",
+        "size_bytes": 4040969,
+        "sha256": "0171df83b732f306ea81632795fc4861ea6f04636ad53b55f84bb1d1aaa92dff"
+      },
+      {
+        "path": "test_product_group_reference_o1/harness.css",
+        "size_bytes": 96199,
+        "sha256": "a2589a8e60cd88da8f60c20df88c712e05ff9c58ef266e1d8992c43498c5daee"
+      },
+      {
+        "path": "test_product_group_reference_o0/harness.js",
+        "size_bytes": 4040969,
+        "sha256": "8b30eb87ef1183f5dadde2b70dcb5d8d4c4e4fef6d1494f80cdfaed45351d7e4"
+      },
+      {
+        "path": "test_product_group_reference_o0/harness.css",
+        "size_bytes": 96199,
+        "sha256": "a2589a8e60cd88da8f60c20df88c712e05ff9c58ef266e1d8992c43498c5daee"
+      },
+      {
+        "path": "test_local_report_reader_with_0/rpc.js",
+        "size_bytes": 4507765,
+        "sha256": "29130dccc0f2024359b6aab1d5887f0524b8284cbb61879497f6c0679a233a27"
+      },
+      {
+        "path": "test_local_report_reader_with_0/rpc.css",
+        "size_bytes": 215059,
+        "sha256": "b537e7722a9e2262ca5285281857d8b4f4203ddff77b95f1efcad4905b2db158"
+      },
+      {
+        "path": "test_native_overflow_rows_fit_0/harness.js",
+        "size_bytes": 7237887,
+        "sha256": "41e621dc6a9d0320c1868f2b99c68262cf80844c6c68075b4c1baa8f4d26d4a2"
+      },
+      {
+        "path": "test_native_overflow_rows_fit_0/harness.css",
+        "size_bytes": 300544,
+        "sha256": "377b72cdd368e0eaa5cc8de38de99b136e7c39a2939974a2c053ea09f711d31a"
+      }
+    ],
+    "bytes": 150525684,
+    "retained": "TSX fixtures, screenshots, raw receipts, market data, native/cache dependencies and other worktrees"
+  },
+  "scope": "Synthetic directory, real isolated loopback HTTP and local repositories; no production, live credentials, trades, native rebuild, #454 writes or push."
+}

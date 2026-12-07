@@ -1,0 +1,71 @@
+{
+  "status": "reproduced_source_offset_defect",
+  "source_commit": "1004ca830fa255b03453d153c54ecb5a3dd17a61",
+  "source_adapter_sha256": "13ceec2afdb21d3a41dea905c0e520ec6b424a1e87e58f2c47f896e5680e5df2",
+  "source_receipt_sha256": "cf2e416e23f24fa417cfb1eb2a3cd2e8b5e404149c3378c93f216d9e8c028270",
+  "full_snapshot_counts": {
+    "same_instant": true,
+    "same_rows": false,
+    "utc_asof": "2026-12-02T17:17:29.267667+00:00",
+    "offset_asof": "2026-12-03T01:17:29.267667+08:00",
+    "utc_rows": 1492,
+    "offset_rows": 1493,
+    "utc_sha256": "696ae493c8cda36686d3e993a11960759f04f2a4d674be909b0fa8f13f95491a",
+    "offset_sha256": "f66f1ede09c9f15f5d7bc47aa442837ca0a5db2d099b95bd740226be34b29310",
+    "historical_publication_inferred": false
+  },
+  "minimal_input": {
+    "same_instant": true,
+    "same_rows": false,
+    "utc_asof": "2026-12-02T17:17:29.267667+00:00",
+    "offset_asof": "2026-12-03T01:17:29.267667+08:00",
+    "utc_rows": 0,
+    "offset_rows": 1,
+    "utc_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "offset_sha256": "0617bf9968d0267412ae272c83fd382c16187bdc0629b02d99174f958ab3e485",
+    "different_rows": [
+      {
+        "product_ref": "cn_public_fund_share:006827",
+        "economic_date": "2026-12-03",
+        "provider_event_date": "2026-12-03",
+        "event_date_role": "provider_FSRQ_not_independently_legal_clock_verified",
+        "provider_action_raw_value": 0.02,
+        "cash_per_share": 0.02,
+        "cash_per_10_shares": 0.2,
+        "provider_action_value": 0.02,
+        "provider_action_value_unit": "CNY_per_share",
+        "remark": "\u5206\u7ea2",
+        "actual_payment_at": null,
+        "source_ref": "raw_sha256:207dc28bb3856801657ba7896cb4fc30fe718e6a3d681af213c85127750d2488",
+        "captured_at": "2026-12-02T22:04:36.877947+08:00",
+        "published_at": null,
+        "available_at": null,
+        "valid_from": null,
+        "valid_to": null,
+        "capture_display_timezone": "Asia/Taipei",
+        "publication_time_unknown": true,
+        "revision_semantics": "actual_capture_is_observation_proof_not_historical_publication",
+        "source_stale": false
+      }
+    ],
+    "historical_publication_inferred": false
+  },
+  "one_row_sha256": "dd7e7ae3494898aa1a9ddc9b047ad261c0260714fa2bf0b916eb378433d434f1",
+  "original_snapshot_unchanged": true,
+  "expected_invariant": "One decision instant selects identical observed rows regardless of timestamp offset. Compare captured_at as an aware instant; economic_date remains a source civil date under an explicit source calendar, never visitor/UTC date.",
+  "expected_for_this_row": "Under the already used +08 source calendar, both decisions include this row (1/1), since capture is strictly before decision and economic date is the source calendar day. Source owner must declare this civil-date calendar explicitly.",
+  "historical_pit_expected": 0,
+  "source_fix_applied": false,
+  "owner": "fund_scraper",
+  "recommended_regressions": [
+    "same instant UTC/+08",
+    "strict equality at captured_at excluded",
+    "UTC/Paris/New York DST offsets preserve membership",
+    "economic dates not reinterpreted as UTC timestamps"
+  ],
+  "fix_boundary": "New source-owned adapter revision; never modify old snapshot bytes, fill publication clocks, or change platform auth.",
+  "acceptance_code_revision": "678dcc327",
+  "original_receipt_sha256": "1b8a168133c0cb6ace245f2aab28031fe5a9d22f7f0168243eac6d022a96ab88",
+  "producer_scope": "Use exact source commit1004ca8/v13 for stable minimal proof. v14 source0a74a33 reproduces corresponding1507/1508 full input mismatch; new revisions must not overwrite either sealed snapshot.",
+  "source_owner_handoff_status": "Ready for fund-selection source owner via coordinating chat; no source fix or remote message performed here."
+}

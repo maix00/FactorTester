@@ -23,9 +23,9 @@ Status: accepted.
 - A settings tab is a list of sections. Selecting a section opens a detail page
   with a back button; returning restores the settings list and bottom tabs.
 - Workspace is a list of open/recent pages on narrow screens.
-- Embedded legacy pages use `presentation=embedded` so they keep their own
-  topbar under the mobile tabs; `presentation=canvas` is reserved for
-  stack-style pages that provide their own header.
+- React pages embedded in another React surface omit duplicate page chrome;
+  stack-style pages provide their own header through the shared presentation
+  contract.
 
 ## Layering
 
@@ -38,7 +38,14 @@ Dockview workspace
 
 No page creates its own global notification host.
 
-The generic page iframe fallback has been removed after mapping builtin modules to React surfaces. Restored `settings` and `account` desktop panes open the existing global settings overlay and are removed from Dockview; standalone account rendering reuses FunctionPage and PropertyGroups. Mobile keeps its existing settings list/detail navigation; unknown or retired page IDs show a localized notice. Job HTML report sandbox frames remain independent. This does not retire the remaining agent-chat adapter or certify whole-platform parity.
+The generic page iframe fallback and legacy IIFE page modules have been removed.
+Former page URLs redirect to the React shell, while retired legacy static assets
+are unavailable. Restored `settings` and `account` desktop panes open the global
+settings overlay and are removed from Dockview; standalone account rendering
+reuses FunctionPage and PropertyGroups. Mobile keeps its settings list/detail
+navigation; unknown or retired page IDs show a localized notice. Job HTML report
+sandbox frames remain independent. React's assistant still uses an explicitly
+allow-listed compatibility adapter; that helper is not a legacy page surface.
 
 Ordinary settings share SettingsFields/PropertyGroups with compact control rows and the existing small Ant controls; they do not enlarge every row to fit default-size buttons. Account permissions are read-only projections of the current verified session roles/capabilities; the compatibility `manager` boolean is not displayed as service availability. Per-object access remains scoped to each object. Browser settings label the release section “Client” and preserve the existing signed macOS download channel and unavailable-platform states; only a desktop host with its actual native bridges uses the update label. Native-only Manager/orientation controls remain capability-based, independent of viewport width.
 

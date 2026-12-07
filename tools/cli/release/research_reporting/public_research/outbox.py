@@ -23,7 +23,7 @@ from .storage import atomic_json
 
 SCHEMA_VERSION = 1
 _PENDING_STATES = frozenset({"pending", "syncing"})
-_OPERATION_KINDS = frozenset({"publish", "revoke"})
+_OPERATION_KINDS = frozenset({"publish", "revoke", "couchdb_publish"})
 
 
 class PublicResearchOutbox:
@@ -47,6 +47,7 @@ class PublicResearchOutbox:
         public_title: str,
         show_profile: bool,
         uploads: tuple[ResearchObjectUpload, ...],
+        couchdb_binding: dict[str, Any] | None = None,
     ) -> str:
         report_id = _required(report_id, "report_id")
         projection_hash = _required(
@@ -54,7 +55,8 @@ class PublicResearchOutbox:
             "projection_hash",
         )
         publication_key = str(publication_key or report_id).strip()
-        operation_id = _operation_id("publish", publication_key, projection_hash)
+        kind = "couchdb_publish" if couchdb_binding is not None else "publish"
+        operation_id = _operation_id(kind, publication_key, projection_hash)
         operation_dir = self.root / operation_id
         with self._locked():
             self._mark_previous_publish_operations_locked(
@@ -81,7 +83,8 @@ class PublicResearchOutbox:
             atomic_json(operation_dir / "manifest.json", {
                 "schema_version": SCHEMA_VERSION,
                 "operation_id": operation_id,
-                "kind": "publish",
+                "kind": kind,
+                **({"couchdb_binding": dict(couchdb_binding)} if couchdb_binding is not None else {}),
                 "state": "pending",
                 "owner_ref": _required(owner_ref, "owner_ref"),
                 "profile_ref": str(profile_ref or ""),
@@ -132,7 +135,7 @@ class PublicResearchOutbox:
         manifest = _read_json(operation_dir / "manifest.json")
         _validate_manifest(manifest, operation_id)
         value = {"manifest": manifest, "directory": operation_dir}
-        if manifest["kind"] != "publish":
+        if manifest["kind"] not in {"publish", "couchdb_publish"}:
             return value
         value["projection"] = _read_json(operation_dir / "projection.json")
         uploads: list[ResearchObjectUpload] = []
@@ -199,7 +202,7 @@ class PublicResearchOutbox:
             except ValueError:
                 continue
             if (
-                manifest.get("kind") == "publish"
+                manifest.get("kind") in {"publish", "couchdb_publish"}
                 and str(manifest.get("publication_key") or manifest.get("report_id"))
                 == publication_key
                 and manifest.get("state") in _PENDING_STATES
@@ -243,7 +246,7 @@ def _validate_manifest(value: dict[str, Any], operation_id: str) -> None:
         }
     ):
         raise ValueError("public research outbox manifest is invalid")
-    if value["kind"] == "publish":
+    if value["kind"] in {"publish", "couchdb_publish"}:
         objects = value.get("objects")
         if not isinstance(objects, list):
             raise ValueError("public research publish outbox objects are invalid")

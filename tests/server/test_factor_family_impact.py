@@ -2,7 +2,7 @@ import json
 import sqlite3
 
 from server.modules.custom_factors.family_impact import factor_set_impacts
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 from tools.factors.factor_set_identity import freeze_factor_set_identity
 
 

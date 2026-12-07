@@ -1,0 +1,10 @@
+{
+  "archive": ".artifacts/acceptance/443-leomax-market-audit-2026-12-02.tar",
+  "bytes": 40960,
+  "sha256": "8c77e052fe325ff5ea07454f5f1c29ae867b21bb66a3c0c2fe1f87c0814a988a",
+  "source_revision": "9ba42f89d45a552f327eedfb474ec4b0e39c576c",
+  "normal_affected_hook_tests": 116,
+  "docker_or_windows_audit_run_here": false,
+  "market_data_copied": false,
+  "purpose": "Read-only existing LeoMax source admission; no data migration or formal registration."
+}

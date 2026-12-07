@@ -1,8 +1,8 @@
-from tools.factors.expr.streaming.calendar_window import (
+from server.services.nautilus_bridge.session_calendar import (
     TradingCalendarWindow,
     TradingSession,
+    TradingSessionSummary,
 )
-from tools.factors.expr.streaming.incremental import resolve_trading_day_window
 
 
 def _calendar():
@@ -21,12 +21,6 @@ def test_250_sessions_have_variable_minute_bar_count():
     )
 
 
-def test_250d_resolves_to_250_sessions_not_250_bars():
-    assert resolve_trading_day_window(
-        "250d", calendar_window=_calendar(), current_session=259,
-    ) == 125 * 300 + 125 * 200
-
-
 def test_night_session_is_labelled_by_next_trading_day():
     sessions = (
         TradingSession("2025-02-03", 0, 1_000, 10),
@@ -39,57 +33,24 @@ def test_night_session_is_labelled_by_next_trading_day():
     assert window.eviction_session(2, 2) == 0
 
 
-def test_calendar_from_bars_merges_night_and_day_into_one_session():
-    from types import SimpleNamespace
-
+def test_frozen_summary_merges_night_and_day_into_one_session():
+    summary = TradingSessionSummary()
     day = "2025-02-04"
-    bars = [
-        SimpleNamespace(trading_day=day,
-                        clock=SimpleNamespace(interval_open_ns=0, interval_end_ns=10)),
-        SimpleNamespace(trading_day=day,
-                        clock=SimpleNamespace(interval_open_ns=20, interval_end_ns=30)),
-        SimpleNamespace(trading_day="2025-02-05",
-                        clock=SimpleNamespace(interval_open_ns=40, interval_end_ns=50)),
-    ]
-    window = TradingCalendarWindow.from_bars(bars)
-    assert window.sessions[0].trading_day == day
-    assert window.sessions[0].start_ns == 0
-    assert window.sessions[0].end_ns == 30
-    assert window.sessions[0].bar_count == 2
-
-
-def test_sub_day_duration_is_fixed_bar_count():
-    from tools.factors.expr.streaming.incremental import _resolve_window_bars
-
-    assert _resolve_window_bars("30m", "1m") == 30
-    assert _resolve_window_bars("8h", "1m") == 480
-
-
-def test_multi_day_duration_requires_calendar():
-    import pytest
-    from tools.factors.expr.streaming.incremental import (
-        UnsupportedStreamingFactor,
-        _resolve_window_bars,
-    )
-
-    with pytest.raises(UnsupportedStreamingFactor):
-        _resolve_window_bars("250d", "1m")
+    summary.add(day, 0, 10)
+    summary.add(day, 20, 30)
+    summary.add("2025-02-05", 40, 50)
+    sessions = summary.sessions()
+    assert sessions[0].trading_day == day
+    assert sessions[0].start_ns == 0
+    assert sessions[0].end_ns == 30
+    assert sessions[0].bar_count == 2
 
 
 def test_contract_bars_use_max_count_not_sum():
-    from types import SimpleNamespace
-    from tools.factors.expr.streaming.calendar_window import TradingCalendarWindow
-
-    def bar(day, contract, start, end):
-        return SimpleNamespace(
-            trading_day=day, contract_uid=contract,
-            clock=SimpleNamespace(interval_open_ns=start, interval_end_ns=end),
-        )
-
-    calendar = TradingCalendarWindow.from_contract_bars([
-        bar("2026-01-05", "a", 1, 2),
-        bar("2026-01-05", "a", 2, 3),
-        bar("2026-01-05", "b", 1, 4),
-        bar("2026-01-06", "a", 5, 6),
-    ])
+    summary = TradingSessionSummary()
+    summary.add("2026-01-05", 1, 2, contract="a")
+    summary.add("2026-01-05", 2, 3, contract="a")
+    summary.add("2026-01-05", 1, 4, contract="b")
+    summary.add("2026-01-06", 5, 6, contract="a")
+    calendar = TradingCalendarWindow(summary.sessions())
     assert [session.bar_count for session in calendar.sessions] == [2, 1]

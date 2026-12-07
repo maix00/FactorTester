@@ -1,4 +1,4 @@
-"""Reuse a checksummed standalone alpha wheel when only the NT adapter changed."""
+"""Reuse a checksummed standalone Alpha wheel for the same source and platform."""
 from __future__ import annotations
 import argparse
 import hashlib
@@ -37,12 +37,13 @@ def reuse(repo: Path, cache: Path, revision: str, platform: str) -> dict | None:
     arch = tags[platform]
     desired = source_identity(repo, revision)
     target = cache / ('alpha-' + revision)
-    for candidate in sorted(cache.glob('alpha-*')):
+    candidates = [target, *(path for path in sorted(cache.glob('alpha-*')) if path != target)]
+    for candidate in candidates:
         previous = candidate.name.removeprefix('alpha-')
-        if not re.fullmatch(r"[0-9a-f]{40}", previous) or previous == revision:
+        if not re.fullmatch(r"[0-9a-f]{40}", previous):
             continue
         try:
-            equivalent = source_identity(repo, previous) == desired
+            equivalent = previous == revision or source_identity(repo, previous) == desired
         except subprocess.CalledProcessError:
             continue
         if not equivalent:
@@ -52,12 +53,13 @@ def reuse(repo: Path, cache: Path, revision: str, platform: str) -> dict | None:
             continue
         target.mkdir(parents=True, exist_ok=True)
         destination = target / wheels[0].name
-        if destination.exists():
-            if hashlib.sha256(destination.read_bytes()).hexdigest() != digest:
-                raise ValueError('existing alpha wheel differs; preserve for inspection')
-        else:
-            # Hard links keep original bytes and avoid another full artifact copy.
-            os.link(wheels[0], destination)
+        if destination != wheels[0]:
+            if destination.exists():
+                if hashlib.sha256(destination.read_bytes()).hexdigest() != digest:
+                    raise ValueError('existing alpha wheel differs; preserve for inspection')
+            else:
+                # Hard links keep original bytes and avoid another full artifact copy.
+                os.link(wheels[0], destination)
         receipt = {'source_revision': revision, 'reused_revision': previous,
                    'source_identity': hashlib.sha256(desired).hexdigest(),
                    'platform': platform, 'sha256': digest, 'wheel': str(destination)}

@@ -6,7 +6,7 @@
 
 import pytest
 
-from server.modules.shared import factor_param_utils as fpu
+from server.services.factor_inputs import rows as fpu
 from tools.parameters import FactorParam
 
 

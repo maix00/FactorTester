@@ -37,10 +37,13 @@ export function TestBenchPage(): React.ReactElement {
   const configurationInstance = { ...instance, active: instance.active !== false && tab === "configuration" };
   const jobsInstance = { ...instance, active: instance.active !== false && tab === "jobs" };
 
+  const localClient = hasDesktopClientBridge(window);
   return <section className="tr-test-bench-page" aria-label={t("nav.test-bench", { defaultValue: "Test bench" })}>
     <div className="tr-test-bench">
-      {!instance.mobile || hasDesktopClientBridge(window) ? <header className="tr-function-header tr-test-bench-header"><h1>{t("nav.test-bench")}</h1><div className="tr-function-actions">{hasDesktopClientBridge(window) ? <LocalNodeAccess /> : null}</div></header> : null}
-      <Tabs activeKey={tab} onChange={selectTab} items={[
+      <Tabs className="tr-workbench-tabs" activeKey={tab} onChange={selectTab} tabBarExtraContent={{
+        left: !instance.mobile ? <h1 className="tr-test-bench-title">{t("nav.test-bench")}</h1> : undefined,
+        right: localClient ? <LocalNodeAccess /> : undefined,
+      }} items={[
         { key: "configuration", label: t("nav.configuration", { defaultValue: "Test" }), children: <PageInstanceProvider value={configurationInstance}><TestConfigurationPage embedded /></PageInstanceProvider> },
         { key: "jobs", label: t("nav.jobs", { defaultValue: "Task queue" }), children: <PageInstanceProvider value={jobsInstance}><JobsPage embedded /></PageInstanceProvider> },
       ]} />

@@ -120,6 +120,7 @@ class PageAssistanceStore:
         self._workspace_leases: dict[tuple[str, str, str], float] = {}
         self._sequence = 0
         self._results: dict[int, dict] = {}
+        self._result_scopes: dict[int, tuple[str, str]] = {}
 
     def _prune(self) -> None:
         threshold = time.time() - self.ttl_seconds
@@ -457,6 +458,12 @@ class PageAssistanceStore:
             "error": str(value.get("error") or ""),
         }
         with self._condition:
+            self._require_live_scope(principal, profile_id)
+            previous = self._results.get(sequence)
+            if previous is not None and self._result_scopes.get(sequence) == (principal, profile_id):
+                if any(previous.get(key) != value for key, value in result.items()):
+                    raise ValueError("assistance acknowledgment result conflict")
+                return deepcopy(previous)
             application = next((
                 item
                 for key, items in self._applications.items()
@@ -470,6 +477,7 @@ class PageAssistanceStore:
             result["target_tab_id"] = str(application.get("tab_id") or "")
             result["target_revision"] = application.get("expected_revision")
             self._results[sequence] = result
+            self._result_scopes[sequence] = (principal, profile_id)
             for key, items in list(self._applications.items()):
                 retained = [item for item in items if item["sequence"] != sequence]
                 if retained:

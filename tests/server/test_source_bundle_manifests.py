@@ -195,9 +195,11 @@ def test_source_adapter_contract_import_has_no_platform_or_engine_dependencies()
     code = """
 import sys
 from traderesearch_data.nautilus import NautilusAdapterContract
-from sources.LocalCNFutures.nautilus_adapter import CONTRACT_MIN1, CONTRACT_DAY1
+from sources.LocalCNFutures.nautilus_adapter import CONTRACT_MIN1, CONTRACT_DAY1, SIGNAL_MIN1
 assert isinstance(CONTRACT_MIN1, NautilusAdapterContract)
 assert CONTRACT_DAY1.frequency == 'DAY1'
+assert SIGNAL_MIN1.member_key == 'LocalCNFuturesMIN1'
+assert SIGNAL_MIN1.instrument_scope == 'continuous_signal'
 assert NautilusAdapterContract.__module__ == 'traderesearch_data.nautilus'
 assert not any(name == 'tools' or name.startswith(('tools.', 'server.', 'nautilus_trader.')) for name in sys.modules)
 """
@@ -258,6 +260,107 @@ def test_catalog_set_preserves_multiple_contracts_per_product(tmp_path):
             authority="Local", bundle_id="Local", member_id="m", product_ref="T",
             source_product_ref="T.SHFE", contract_uid="CFFEX|F|T|2403",
             catalog_dir="not-a-path", bar_type="T2403.CFFEX-1-MINUTE-LAST-EXTERNAL",
+        )
+
+
+def test_catalog_set_keeps_signal_series_and_point_in_time_routes_distinct(tmp_path):
+    from dataclasses import replace
+    import pytest
+    from traderesearch_data.nautilus import (
+        CatalogMemberRef, CatalogSet, ExecutionRouteRef, SignalCatalogRef,
+    )
+
+    physical = (
+        CatalogMemberRef(
+            authority="NodeA", bundle_id="BundleA", member_id="ContractsMIN1",
+            product_ref="T.CFE", source_product_ref="T.CFE",
+            contract_uid="CFFEX|F|T|2503", catalog_dir=tmp_path / "2503",
+            bar_type="T2503.CFFEX-1-MINUTE-LAST-EXTERNAL",
+        ),
+        CatalogMemberRef(
+            authority="NodeB", bundle_id="BundleB", member_id="ContractsMIN1",
+            product_ref="T.CFE", source_product_ref="T.CFE",
+            contract_uid="CFFEX|F|T|2503", catalog_dir=tmp_path / "node-b-2503",
+            bar_type="T2503.CFFEX-1-MINUTE-LAST-EXTERNAL",
+        ),
+    )
+    signals = (
+        SignalCatalogRef(
+            authority="NodeA", bundle_id="BundleA", member_id="ContinuousMIN1",
+            series_ref="primary_adjusted_v1", product_ref="T.CFE@NodeA/primary",
+            source_product_ref="T.CFE",
+            instrument_id="T-CONT.CFE", catalog_dir=tmp_path / "continuous-a",
+            bar_type="T-CONT.CFE-1-MINUTE-LAST-EXTERNAL",
+            price_basis="causal_back_adjustment:v1",
+        ),
+        SignalCatalogRef(
+            authority="NodeA", bundle_id="BundleA", member_id="ContinuousMIN1",
+            series_ref="secondary_adjusted_v1", product_ref="T.CFE@NodeA/secondary",
+            source_product_ref="T.CFE",
+            instrument_id="T-CONT-SECONDARY.CFE", catalog_dir=tmp_path / "continuous-secondary",
+            bar_type="T-CONT-SECONDARY.CFE-1-MINUTE-LAST-EXTERNAL",
+            price_basis="causal_back_adjustment:v1",
+        ),
+        SignalCatalogRef(
+            authority="NodeB", bundle_id="BundleB", member_id="ContinuousMIN1",
+            series_ref="primary_adjusted_v1", product_ref="T.CFE@NodeB/primary",
+            source_product_ref="T.CFE",
+            instrument_id="T-CONT.CFE", catalog_dir=tmp_path / "continuous-b",
+            bar_type="T-CONT.CFE-1-MINUTE-LAST-EXTERNAL",
+            price_basis="causal_back_adjustment:v1",
+        ),
+    )
+    routes = (
+        ExecutionRouteRef(
+            signal_ref=signals[0], execution_ref=physical[0],
+            effective_at_ns=100, observed_at_ns=120, mapping_ref="roll:1",
+            availability_basis="source_timestamp",
+        ),
+        ExecutionRouteRef(
+            signal_ref=signals[1], execution_ref=physical[0],
+            effective_at_ns=100, observed_at_ns=120, mapping_ref="roll:1-secondary",
+            availability_basis="source_timestamp",
+        ),
+        ExecutionRouteRef(
+            signal_ref=signals[2], execution_ref=physical[1],
+            effective_at_ns=200, observed_at_ns=180, mapping_ref="roll:2",
+            availability_basis="first_bar_observation",
+        ),
+    )
+    value = CatalogSet(physical, signals, routes)
+    assert value.products() == (
+        "T.CFE@NodeA/primary", "T.CFE@NodeA/secondary", "T.CFE@NodeB/primary",
+    )
+    assert value.by_product("T.CFE") == physical
+    assert value.signal_refs == signals
+    assert value.execution_routes == routes
+    assert not hasattr(signals[0], "contract_uid")
+    assert signals[0].series_ref != signals[1].series_ref
+    assert routes[2].observed_at_ns < routes[2].effective_at_ns
+    assert value.route_at("T.CFE@NodeB/primary", 200) == routes[2]
+    with pytest.raises(ValueError, match="no point-in-time execution route"):
+        value.route_at("T.CFE@NodeB/primary", 199)
+    with pytest.raises(ValueError, match="no point-in-time execution route"):
+        value.route_at("T.CFE@NodeA/primary", 119)
+
+    with pytest.raises(ValueError, match="physical catalog identity"):
+        CatalogSet(physical, signals[:1], (routes[0], ExecutionRouteRef(
+            signal_ref=signals[0], execution_ref=CatalogMemberRef(
+                authority="NodeC", bundle_id="BundleC", member_id="ContractsMIN1",
+                product_ref="T.CFE", source_product_ref="T.CFE",
+                contract_uid="CFFEX|F|T|2503", catalog_dir=tmp_path / "node-c-2503",
+                bar_type="T2503.CFFEX-1-MINUTE-LAST-EXTERNAL",
+            ),
+            effective_at_ns=200, observed_at_ns=220, mapping_ref="roll:3",
+            availability_basis="source_timestamp",
+        )))
+    with pytest.raises(ValueError, match="signal product_ref must distinguish"):
+        CatalogSet(physical, (signals[0], replace(signals[1], product_ref="T.CFE@NodeA/primary")))
+    with pytest.raises(ValueError, match="non-negative"):
+        ExecutionRouteRef(
+            signal_ref=signals[0], execution_ref=physical[0],
+            effective_at_ns=200, observed_at_ns=-1, mapping_ref="roll:bad",
+            availability_basis="source_timestamp",
         )
 
 

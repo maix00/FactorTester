@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 
 struct TestJobArtifactColumnPresentation: Hashable {
     let presentation: String
@@ -72,62 +71,5 @@ extension TestJobsService {
                 withJSONObject: value, options: [.sortedKeys]
               ) else { return String(describing: value) }
         return String(data: data, encoding: .utf8) ?? ""
-    }
-}
-
-struct TestJobArtifactTableView: View {
-    let table: TestJobArtifactTable
-    let openReference: (ResearchDocumentTypedLink) -> Void
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 7) {
-                GridRow {
-                    ForEach(table.visibleColumns, id: \.self) { column in
-                        Text(column).font(.caption.bold())
-                    }
-                }
-                Divider().gridCellUnsizedAxes(.horizontal)
-                ForEach(table.rows.indices, id: \.self) { index in
-                    GridRow {
-                        ForEach(table.visibleColumns, id: \.self) { column in
-                            cell(column: column, row: table.rows[index])
-                        }
-                    }
-                }
-            }
-            .padding(10)
-        }
-        .background(.quaternary.opacity(0.24), in: RoundedRectangle(cornerRadius: 7))
-    }
-
-    @ViewBuilder
-    private func cell(column: String, row: [String: String]) -> some View {
-        let label = row[column] ?? ""
-        if let presentation = table.presentation(for: column),
-           let target = table.referenceTarget(column: column, row: row) {
-            Button {
-                openReference(.init(
-                    kind: presentation.kind,
-                    targetRef: target,
-                    label: label
-                ))
-            } label: {
-                Label(
-                    label,
-                    systemImage: ResearchDocumentTypedLinkPresentation.symbol(
-                        for: presentation.kind
-                    )
-                )
-                .foregroundStyle(
-                    ResearchDocumentTypedLinkPresentation.color(
-                        for: presentation.kind
-                    )
-                )
-            }
-            .buttonStyle(.plain)
-        } else {
-            Text(label).font(.caption).textSelection(.enabled)
-        }
     }
 }

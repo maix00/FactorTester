@@ -115,3 +115,25 @@ def test_fee_parquet_import_adds_only_missing_contract_snapshot_keys(tmp_path: P
     assert len(loaded) == 2
     assert loaded.loc[loaded['InstrumentID'] == 'A2605', 'OpenRatioByMoney'].iloc[0] == 0.9
     assert loaded.loc[loaded['InstrumentID'] == 'A2609', 'OpenRatioByMoney'].iloc[0] == 0.0004
+
+
+def test_catalog_fee_snapshot_reuses_current_rows_and_leaves_asof_queries_independent(monkeypatch):
+    rows = pd.DataFrame({"contract_key": ["A2605", "A2605", "A2609"], "multiplier": [10, 20, 30]})
+    calls = []
+
+    def load(day=None, *, allow_latest_fallback=True):
+        calls.append((day, allow_latest_fallback))
+        return rows.copy()
+
+    monkeypatch.setattr(FeeData, "load_contract_rows_for_date", load)
+    with FeeData.reuse_latest_contract_fees():
+        pd.testing.assert_series_equal(FeeData.get_contract_fee_row("a2605.DCE"), rows.iloc[0])
+        pd.testing.assert_series_equal(FeeData.get_contract_fee_row("A2609"), rows.iloc[2])
+        assert FeeData.get_contract_fee_row("A2611") is None
+        assert calls == [(None, True)]
+        FeeData.get_contract_fee_row("A2605", "2026-06-02")
+        FeeData.get_contract_fee_row("A2605", allow_latest_fallback=False)
+        assert calls[-2:] == [("2026-06-02", True), (None, False)]
+    FeeData.get_contract_fee_row("A2605")
+    assert calls[-1] == (None, True)
+    assert len(calls) == 4

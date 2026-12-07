@@ -6,7 +6,8 @@ import settings as Settings
 from server.jobs.models import JobRecord
 from server.jobs.repository.sqlite import JobRepository
 from server.jobs.states import JobStatus
-from server.modules.single_factor_test import sft_bp
+from server.modules.research import research_bp
+from tests.server.research_auth_support import ISSUER, bind_verified_research_identity
 
 
 def test_dispatch_status_api_reports_outbox_and_workers(tmp_path, monkeypatch):
@@ -15,7 +16,8 @@ def test_dispatch_status_api_reports_outbox_and_workers(tmp_path, monkeypatch):
     monkeypatch.setenv("FACTORTESTER_SERVICE_PORT", "8001")
     app = Flask(__name__)
     app.secret_key = "test"
-    app.register_blueprint(sft_bp)
+    bind_verified_research_identity(app)
+    app.register_blueprint(research_bp)
     client = app.test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
@@ -24,7 +26,7 @@ def test_dispatch_status_api_reports_outbox_and_workers(tmp_path, monkeypatch):
         JobRecord(
             job_id="dispatch-status-job",
             run_id="run",
-            owner="alice",
+            owner="alice", owner_issuer=ISSUER, owner_subject="alice-id",
             workspace_id="ws",
             kind="backtest",
             status=JobStatus.SUBMITTED,
@@ -49,20 +51,19 @@ def test_dispatch_status_api_reports_outbox_and_workers(tmp_path, monkeypatch):
 
 
 def test_job_stream_emits_persisted_progress_before_daemon_reset(tmp_path, monkeypatch):
-    from server.modules.single_factor_test import backtest_job_reads
-
     monkeypatch.setattr(Settings, "CACHE_DB_PATH", tmp_path / "jobs.sqlite")
     monkeypatch.setenv("FACTORTESTER_SERVICE_PORT", "8000")
     app = Flask(__name__)
     app.secret_key = "test"
-    app.register_blueprint(sft_bp)
+    bind_verified_research_identity(app)
+    app.register_blueprint(research_bp)
     client = app.test_client()
     with client.session_transaction() as session:
         session["username"] = "alice"
     repository = JobRepository()
     repository.create(
         JobRecord(
-            job_id="stream-progress", run_id="run", owner="alice", workspace_id="ws",
+            job_id="stream-progress", run_id="run", owner="alice", owner_issuer=ISSUER, owner_subject="alice-id", workspace_id="ws",
             kind="backtest", status=JobStatus.SUBMITTED, deployment_id="local-docker",
             service_port=0, run_spec_hash="b" * 64, job_spec={},
         )

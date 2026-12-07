@@ -11,8 +11,11 @@ import hashlib
 import json
 import sqlite3
 from pathlib import Path
+
 from typing import Any, Callable, Iterable
 from urllib.parse import quote, urlencode
+
+from tools.data.sqlite.db import connect_sqlite
 
 from server.identity.keycloak_authorization import (
     AuthorizationUnavailable,
@@ -51,8 +54,7 @@ def legacy_authorization_snapshot_sha256(database: str | Path) -> str:
     Length-delimited JSON and fixed table/column order avoid ambiguous joins.
     The digest is a cutover guard, not an authorization decision or ACL store.
     """
-    uri = Path(database).expanduser().resolve().as_uri() + "?mode=ro"
-    with sqlite3.connect(uri, uri=True) as db:
+    with connect_sqlite(Path(database).expanduser().resolve(), readonly=True, timeout=5) as db:
         db.execute("BEGIN")
         return legacy_authorization_snapshot_digest(db)
 

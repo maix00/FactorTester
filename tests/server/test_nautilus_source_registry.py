@@ -179,3 +179,26 @@ def test_runtime_projection_discovers_a_new_source_without_a_hardcoded_list(monk
     assert loaded == [True]
     assert registry.capabilities()[0].member_key == "UserProvidedMIN1"
     assert registry.capabilities()[0].adapter_id is None
+
+
+def test_installed_source_binding_checks_fingerprint_without_product_probes():
+    from dataclasses import replace
+    from sources.registry import installed_bundles
+    from traderesearch_data.bundles import bundle_content_fingerprint
+    from traderesearch_data.execution import BundleInstallation
+    from server.services.nautilus_bridge.source_registry import from_server_sources
+
+    bundle, = (bundle for bundle in installed_bundles()
+               if any(member.id == CONTRACT_MIN1.member_key for member in bundle.members))
+    installation = BundleInstallation(
+        "manager", "node", "test", bundle.bundle_id, bundle.version, bundle_content_fingerprint(bundle), "platform",
+    )
+    registry = from_server_sources()
+    kwargs = {"adapter_id": CONTRACT_MIN1.adapter_id, "frequency": "MIN1"}
+    source = registry.resolve_installed_member(CONTRACT_MIN1.member_key, installation=installation, **kwargs)
+    assert source.adapter == CONTRACT_MIN1
+    assert "FieldHistory:market_rules:exchange" in source.bundle_related_members
+    with pytest.raises(UnsupportedNautilusSource, match="differs from binding"):
+        registry.resolve_installed_member(
+            CONTRACT_MIN1.member_key, installation=replace(installation, bundle_version="stale"), **kwargs,
+        )

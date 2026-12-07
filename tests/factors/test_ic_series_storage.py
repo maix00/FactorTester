@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from server.modules.single_factor_test.ic import _compact_ic_series
+from server.jobs.ic_analysis.execution import _compact_ic_series
 
 
 def test_compact_ic_series_drops_auxiliary_levels_and_compresses_long_roots():

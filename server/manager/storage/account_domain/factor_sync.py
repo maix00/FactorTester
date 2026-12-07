@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from server.modules.shared.factor_preview_latex import RESOLVED_MATH_EXPR_VERSION
+from alpha.factor.presentation.serialized_formula import RESOLVED_MATH_EXPR_VERSION
 
 
 _FACTOR_KEYS = (

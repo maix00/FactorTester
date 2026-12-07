@@ -73,6 +73,26 @@ def test_publishes_selected_report_and_rechecks_after_version_storage():
     assert document['owner_identity_id'] == 'stable-alice' and document['keycloak_resource_id'] == 'resource-1'
 
 
+def test_frozen_publication_reads_original_bytes_after_head_advances_and_rechecks_access():
+    service, _catalog, store, auth = harness()
+    first = publish(service)
+    newer = report(generation=2, title='later', body=b'new picture')
+    service.publish(session=SESSION, research_id='research-1', report_id='report-1',
+                    branch_ref='main', projection=newer, expected_revision=first['revision'])
+    selection = dict(session=SESSION, research_id='research-1', report_id='report-1',
+                     publication_ref=first['publication_id'], expected_generation=first['generation'],
+                     expected_projection_hash=first['projection_hash'])
+    value = service.read(**selection)
+    assert value['projection']['title'] == 'selected'
+    assert value['publication']['projection_hash'] == first['projection_hash']
+    assert service.read(**selection, attachment='research_asset/image-1')['content'] == b'picture'
+    assert service.read(session=SESSION, research_id='research-1', report_id='report-1',
+                        publication_ref=first['publication_id'])['projection']['title'] == 'later'
+    auth['read'] = False
+    with pytest.raises(PermissionError):
+        service.read(**selection)
+
+
 @pytest.mark.parametrize('which', ['admit', 'write', 'share'])
 def test_current_public_admission_and_exact_report_scopes_are_required(which):
     service, _catalog, store, auth = harness()

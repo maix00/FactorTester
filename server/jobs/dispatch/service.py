@@ -62,6 +62,8 @@ def run_forever(*, interval: float | None = None) -> None:
     )
     LOGGER.info("job dispatcher started interval=%.2fs", seconds)
     while True:
+        from server.jobs.source_tasks.schedules import due_once
+        due_once(repository)
         planning = planner.run_once(limit=10)
         if planning["claimed"]:
             LOGGER.info("job planning %s", planning)

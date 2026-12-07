@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from server.services.research_configurations import validate_payload
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 def _factor() -> dict:

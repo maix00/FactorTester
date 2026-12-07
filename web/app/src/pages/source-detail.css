@@ -1,0 +1,22 @@
+.tr-source-bundle-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tr-source-bundle-columns li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.tr-source-bundle-columns code,
+.tr-source-bundle-columns small {
+  color: var(--tr-color-text-secondary, #687385);
+  font-size: 12px;
+}

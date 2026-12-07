@@ -5,8 +5,7 @@ import pandas as pd
 import pytest
 
 import tools.factors as public_factors
-import tools.factors.expr as public_expr
-from tools.data.types import DataFreq
+from tools.data.types import DataColumn, DataFreq
 from tools.factors import (
     CANDIDATE as PUBLIC_CANDIDATE,
 )
@@ -19,45 +18,49 @@ from tools.factors import (
 from tools.factors import (
     scope_bars as public_scope_bars,
 )
-from tools.factors.expr import (
+from alpha.factor import (
     CANDIDATE,
     CURRENT,
-    EvaluateContext,
+)
+from tools.factors.adapters.alpha.expression import EvaluateContext
+from tools.factors.authoring import (
     SignalAlign,
     bar_since,
     scope_bars,
     scope_session,
     scope_trading_day,
 )
-from tools.factors.expr.core import FactorExpr
-from tools.factors.expr.timeline import PanelTimeline
-from tools.factors.FactorExpr import CLOSE_RAW, VOLUME
+from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
+from tools.factors.adapters.alpha.columns import (
+    CLOSE_RAW,
+    VOLUME,
+)
 from tools.parameters import FactorParam, WindowParam
 
 
-class _FrameExpr(FactorExpr):
-    _rust_frame_input = True
-    def __init__(self, frame: pd.DataFrame):
-        self.frame = frame
-
-    def _evaluate(self, ctx: EvaluateContext) -> pd.DataFrame:
-        return self.frame
-
-    def _structural_key(self) -> tuple:
-        return ("frame", id(self))
-
-    def _to_latex(self, subst=None) -> str:
-        return "X"
-
-    def _get_alias(self) -> str:
-        return "X"
-
-
-def _ctx(products=("A",)) -> EvaluateContext:
-    return EvaluateContext(products=products, freq=DataFreq.MIN1, cache={})
+def _ctx(
+    products=("A",), *, index=None, values: pd.DataFrame | None = None,
+    panel_timeline: PanelTimeline | None = None,
+) -> EvaluateContext:
+    if values is not None:
+        index = values.index
+        products = tuple(values.columns)
+    preloaded = {
+        (product, DataFreq.MIN1.name): pd.DataFrame(
+            {DataColumn.CLOSE.name: values[product]}, index=index,
+        )
+        for product in products
+    } if values is not None else {}
+    return EvaluateContext(
+        products=products, freq=DataFreq.MIN1, cache={},
+        preloaded=preloaded, panel_timeline=panel_timeline,
+    )
 
 
-def _timeline_ctx(index: pd.Index, products=("A",)) -> EvaluateContext:
+def _timeline_ctx(
+    index: pd.Index, products=("A",),
+    values: pd.DataFrame | None = None,
+) -> EvaluateContext:
     timeline = PanelTimeline(
         index=index,
         products=products,
@@ -65,49 +68,45 @@ def _timeline_ctx(index: pd.Index, products=("A",)) -> EvaluateContext:
         observed_mask=pd.DataFrame(True, index=index, columns=products),
         same_session=True,
     )
-    return EvaluateContext(
-        products=products,
-        freq=DataFreq.MIN1,
-        cache={},
-        panel_timeline=timeline,
-    )
+    return _ctx(products, index=index, values=values, panel_timeline=timeline)
 
 
 def test_bar_since_defaults_to_nearest_match_in_fixed_bar_scope():
     index = pd.date_range("2026-01-01 09:01", periods=7, freq="min")
-    condition = _FrameExpr(pd.DataFrame(
-        {"A": [False, True, False, False, True, False, False]},
-        index=index,
-    ))
+    values = pd.DataFrame({"A": [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0]}, index=index)
+    condition = CLOSE_RAW > 0
 
-    result = bar_since(condition, scope=None, lookback=4, default=4).evaluate(ctx=_ctx())
+    result = bar_since(
+        condition, scope=None, lookback=4, default=4,
+    ).evaluate(ctx=_ctx(values=values))
 
     np.testing.assert_allclose(result["A"], [4, 0, 1, 2, 0, 1, 2])
 
 
 def test_bar_since_can_select_farthest_match_in_fixed_bar_scope():
     index = pd.date_range("2026-01-01 09:01", periods=7, freq="min")
-    condition = _FrameExpr(pd.DataFrame(
-        {"A": [False, True, False, True, True, False, False]},
-        index=index,
-    ))
+    values = pd.DataFrame({"A": [0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0]}, index=index)
+    condition = CLOSE_RAW > 0
 
     result = bar_since(
         condition,
         scope=None, lookback=4,
         select="farthest",
         default=4,
-    ).evaluate(ctx=_ctx())
+    ).evaluate(ctx=_ctx(values=values))
 
     np.testing.assert_allclose(result["A"], [4, 0, 1, 2, 3, 4, 3])
 
 
 def test_bar_since_omitted_default_tracks_scope_and_explicit_nan_remains_missing():
     index = pd.date_range("2026-01-01 09:01", periods=4, freq="min")
-    condition = _FrameExpr(pd.DataFrame({"A": [False] * 4}, index=index))
+    values = pd.DataFrame({"A": [0.0] * 4}, index=index)
+    condition = CLOSE_RAW > 0
 
-    dynamic = bar_since(condition, scope=None, lookback=2).evaluate(ctx=_ctx())
-    missing = bar_since(condition, scope=None, lookback=2, default=np.nan).evaluate(ctx=_ctx())
+    dynamic = bar_since(condition, scope=None, lookback=2).evaluate(ctx=_ctx(values=values))
+    missing = bar_since(
+        condition, scope=None, lookback=2, default=np.nan,
+    ).evaluate(ctx=_ctx(values=values))
 
     np.testing.assert_allclose(dynamic["A"], [0, 1, 2, 2])
     assert missing["A"].isna().all()
@@ -115,33 +114,32 @@ def test_bar_since_omitted_default_tracks_scope_and_explicit_nan_remains_missing
 
 def test_bar_since_can_exclude_current_bar_without_losing_distance():
     index = pd.date_range("2026-01-01 09:01", periods=4, freq="min")
-    condition = _FrameExpr(pd.DataFrame(
-        {"A": [True, False, True, False]}, index=index,
-    ))
+    values = pd.DataFrame({"A": [1.0, 0.0, 1.0, 0.0]}, index=index)
+    condition = CLOSE_RAW > 0
 
     result = bar_since(
         condition,
         scope=None, lookback=2,
         default=8,
         include_current=False,
-    ).evaluate(ctx=_ctx())
+    ).evaluate(ctx=_ctx(values=values))
 
     np.testing.assert_allclose(result["A"], [8, 1, 2, 1])
 
 
 def test_bar_distance_matches_nearest_dynamic_historical_candidate():
     index = pd.date_range("2026-01-01 09:01", periods=6, freq="min")
-    value = _FrameExpr(pd.DataFrame(
-        {"A": [100.0, 100.05, 100.2, 100.21, 100.5, 100.51]},
-        index=index,
-    ))
+    values = pd.DataFrame(
+        {"A": [100.0, 100.05, 100.2, 100.21, 100.5, 100.51]}, index=index,
+    )
+    value = CLOSE_RAW
     condition = (CURRENT - CANDIDATE).abs() / CURRENT.abs() >= 0.001
 
     result = value.bar_distance(
         condition,
         scope=None, lookback=3,
         default=3,
-    ).evaluate(ctx=_ctx())
+    ).evaluate(ctx=_ctx(values=values))
 
     np.testing.assert_allclose(result["A"], [3, 3, 1, 2, 1, 2])
 
@@ -153,16 +151,17 @@ def test_bar_distance_condition_embedding_signal_align_evaluates_whole_expressio
     # expression; treating every CompositeExpr as a pointwise op raised
     # "unsupported pointwise op: SIGNAL_ALIGN".
     index = pd.date_range("2026-01-01 09:01", periods=720, freq="min")
-    value = _FrameExpr(pd.DataFrame({"A": np.full(720, 100.0)}, index=index))
-    formed = SignalAlign(_FrameExpr(pd.DataFrame(
-        {"A": np.zeros(720, dtype=bool)}, index=index,
-    )), "1d")
+    values = pd.DataFrame({"A": np.full(720, 100.0)}, index=index)
+    value = CLOSE_RAW
+    # This test exercises expression embedding, so define a causal daily clock
+    # instead of inferring a close from the finite synthetic input batch.
+    formed = SignalAlign(CLOSE_RAW > 0, "1d", daily_basepoint="09:01")
 
     result = value.bar_distance(
         formed,
         scope=None, lookback=60,
         default=60.0,
-    ).evaluate(ctx=_ctx())
+    ).evaluate(ctx=_ctx(values=values))
 
     assert list(result.columns) == ["A"]
     assert result["A"].notna().all()
@@ -173,19 +172,21 @@ def test_bar_distance_default_tracks_available_scope_length():
         "2026-01-01 09:01", "2026-01-01 09:02", "2026-01-01 09:03",
         "2026-01-01 21:01", "2026-01-01 21:02",
     ])
-    values = _FrameExpr(pd.DataFrame({"A": [1.0] * 5}, index=index))
+    frame = pd.DataFrame({"A": [1.0] * 5}, index=index)
+    values = CLOSE_RAW
 
     result = values.bar_distance(
         CANDIDATE < CURRENT,
         scope=scope_session(),
-    ).evaluate(ctx=_timeline_ctx(index))
+    ).evaluate(ctx=_timeline_ctx(index, values=frame))
 
     np.testing.assert_allclose(result["A"], [0, 1, 2, 0, 1])
 
 
 def test_bars_accepts_a_duration_window_without_window_bars_wrapper():
     index = pd.date_range("2026-01-01 09:01", periods=5, freq="min")
-    value = _FrameExpr(pd.DataFrame({"A": [1.0, 1.0, 2.0, 2.0, 3.0]}, index=index))
+    frame = pd.DataFrame({"A": [1.0, 1.0, 2.0, 2.0, 3.0]}, index=index)
+    value = CLOSE_RAW
     maximum = WindowParam("K", default_value="3m")
     expr = value.bar_distance(
         CANDIDATE < CURRENT,
@@ -193,26 +194,22 @@ def test_bars_accepts_a_duration_window_without_window_bars_wrapper():
         default=9,
     ).resolve(param_values={"K": pd.Timedelta("3m")})
 
-    result = expr.evaluate(ctx=EvaluateContext(
-        products=("A",), freq=DataFreq.MIN1, cache={},
-    ))
+    result = expr.evaluate(ctx=_ctx(values=frame))
 
     np.testing.assert_allclose(result["A"], [9, 9, 1, 2, 1])
 
 
 def test_bar_distance_can_select_farthest_dynamic_historical_candidate():
     index = pd.date_range("2026-01-01 09:01", periods=5, freq="min")
-    value = _FrameExpr(pd.DataFrame(
-        {"A": [10.0, 11.0, 12.0, 13.0, 14.0]},
-        index=index,
-    ))
+    values = pd.DataFrame({"A": [10.0, 11.0, 12.0, 13.0, 14.0]}, index=index)
+    value = CLOSE_RAW
 
     result = value.bar_distance(
         CANDIDATE < CURRENT,
         scope=None, lookback=3,
         select="farthest",
         default=3,
-    ).evaluate(ctx=_ctx())
+    ).evaluate(ctx=_ctx(values=values))
 
     np.testing.assert_allclose(result["A"], [3, 1, 2, 3, 3])
 
@@ -222,16 +219,14 @@ def test_bar_since_session_scope_resets_after_session_gap():
         "2026-01-01 09:01", "2026-01-01 09:02", "2026-01-01 09:03",
         "2026-01-01 21:01", "2026-01-01 21:02",
     ])
-    condition = _FrameExpr(pd.DataFrame(
-        {"A": [True, False, False, False, True]},
-        index=index,
-    ))
+    values = pd.DataFrame({"A": [1.0, 0.0, 0.0, 0.0, 1.0]}, index=index)
+    condition = CLOSE_RAW > 0
 
     result = bar_since(
         condition,
         scope=scope_session(),
         default=9,
-    ).evaluate(ctx=_timeline_ctx(index))
+    ).evaluate(ctx=_timeline_ctx(index, values=values))
 
     np.testing.assert_allclose(result["A"], [0, 1, 2, 9, 0])
 
@@ -243,7 +238,8 @@ def test_bar_since_session_scope_uses_finest_multiindex_time_level():
     index = pd.MultiIndex.from_arrays(
         [timestamps.normalize(), timestamps], names=["DAY1", "MIN1"],
     )
-    condition = _FrameExpr(pd.DataFrame({"A": [True, False, False]}, index=index))
+    values = pd.DataFrame({"A": [1.0, 0.0, 0.0]}, index=index)
+    condition = CLOSE_RAW > 0
     timeline = PanelTimeline(
         index=index,
         products=("A",),
@@ -254,7 +250,11 @@ def test_bar_since_session_scope_uses_finest_multiindex_time_level():
 
     result = bar_since(condition, scope=scope_session(), default=7).evaluate(
         ctx=EvaluateContext(
-            products=("A",), freq=DataFreq.MIN1, cache={}, panel_timeline=timeline,
+            products=("A",), freq=DataFreq.MIN1, cache={},
+            preloaded={("A", DataFreq.MIN1.name): pd.DataFrame(
+                {DataColumn.CLOSE.name: values["A"]}, index=index,
+            )},
+            panel_timeline=timeline,
         ),
     )
 
@@ -263,9 +263,8 @@ def test_bar_since_session_scope_uses_finest_multiindex_time_level():
 
 def test_bar_since_counts_each_products_observed_bars_on_async_panel():
     index = pd.date_range("2026-01-01 09:01", periods=5, freq="min")
-    condition = _FrameExpr(pd.DataFrame(
-        {"A": [True, False, False, False, False]}, index=index,
-    ))
+    values = pd.DataFrame({"A": [1.0, 0.0, 0.0, 0.0, 0.0]}, index=index)
+    condition = CLOSE_RAW > 0
     observed = pd.DataFrame(
         {"A": [True, False, True, False, True]}, index=index,
     )
@@ -279,7 +278,11 @@ def test_bar_since_counts_each_products_observed_bars_on_async_panel():
 
     result = bar_since(condition, scope=None, lookback=2, default=6).evaluate(
         ctx=EvaluateContext(
-            products=("A",), freq=DataFreq.MIN1, cache={}, panel_timeline=timeline,
+            products=("A",), freq=DataFreq.MIN1, cache={},
+            preloaded={("A", DataFreq.MIN1.name): pd.DataFrame(
+                {DataColumn.CLOSE.name: values["A"]}, index=index,
+            )},
+            panel_timeline=timeline,
         ),
     )
 
@@ -291,13 +294,14 @@ def test_bar_distance_trading_day_scope_cannot_match_previous_day():
         "2026-01-01 14:59", "2026-01-01 15:00",
         "2026-01-02 09:01", "2026-01-02 09:02",
     ])
-    value = _FrameExpr(pd.DataFrame({"A": [1.0, 2.0, 10.0, 11.0]}, index=index))
+    values = pd.DataFrame({"A": [1.0, 2.0, 10.0, 11.0]}, index=index)
+    value = CLOSE_RAW
 
     result = value.bar_distance(
         CANDIDATE < CURRENT,
         scope=scope_trading_day(),
         default=8,
-    ).evaluate(ctx=_timeline_ctx(index))
+    ).evaluate(ctx=_timeline_ctx(index, values=values))
 
     np.testing.assert_allclose(result["A"], [8, 1, 8, 1])
 
@@ -324,7 +328,7 @@ class _DurationFamily(FactorFamily):
 
 
 def test_lookback_scope_public_api_has_only_explicit_scope_names():
-    for module in (public_factors, public_expr):
+    for module in (public_factors,):
         assert hasattr(module, "scope_bars")
         assert hasattr(module, "scope_session")
         assert hasattr(module, "scope_trading_day")
@@ -361,7 +365,7 @@ def test_factor_family_can_resolve_and_evaluate_duration_bar_search_params():
 
 
 def test_bar_search_identity_and_latex_include_scope_and_selection():
-    value = _FrameExpr(pd.DataFrame({"A": [1.0]}))
+    value = CLOSE_RAW
     nearest = value.bar_distance(
         CANDIDATE < CURRENT, scope=scope_bars(3), default=3,
     )
@@ -377,9 +381,52 @@ def test_bar_search_identity_and_latex_include_scope_and_selection():
     assert r"\underset" not in nearest.to_latex()
 
 
+def test_bar_distance_current_bar_choice_has_distinct_identity_and_native_output():
+    import json
+
+    from alpha import FactorPlanState
+    from alpha.factor.semantics import NanPolicy
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
+    from tools.factors.authoring import bar_distance
+
+    condition = CANDIDATE <= CURRENT
+    scope = scope_bars(4)
+    past = CLOSE_RAW.bar_distance(condition, scope=scope, default=9)
+    current = bar_distance(
+        CLOSE_RAW, condition, scope=scope, default=9, include_current=True,
+    )
+    assert past._structural_key() == (
+        "BarDistanceOp", "bar_distance",
+        (CLOSE_RAW._structural_key(), condition._structural_key(), past.default._structural_key()),
+        "partition-search:v2", scope.structural_key(), None, "nearest", "propagate",
+    )
+    assert past.semantic_fingerprint() != current.semantic_fingerprint()
+    assert current._structural_key() == CLOSE_RAW.bar_distance(
+        condition, scope=scope, default=9, include_current=True,
+    )._structural_key()
+    assert past.semantic_fingerprint() != CLOSE_RAW.bar_distance(
+        condition, scope=scope, default=9, nan_policy=NanPolicy.SKIP,
+    ).semantic_fingerprint()
+
+    index = pd.date_range("2026-01-01 09:01", periods=4, freq="min")
+    values = [1.0, 2.0, 3.0, 4.0]
+    context = _ctx(values=pd.DataFrame({"A": values}, index=index))._replace(
+        shared_cache_keys=frozenset((past._structural_key(), current._structural_key())),
+    )
+    for expression, expected in ((past, [9, 1, 1, 1]), (current, [0, 0, 0, 0])):
+        np.testing.assert_array_equal(expression.evaluate(ctx=context)["A"], expected)
+        spec = alpha_plan_spec(expression, source_freq=DataFreq.MIN1, products=("A",))
+        state = FactorPlanState(json.dumps({k: v for k, v in spec.items() if k != "key_tuples"}), 1)
+        result = [
+            state.update_at(stamp.value, np.array([value]))[0]
+            for stamp, value in zip(index, values, strict=True)
+        ]
+        np.testing.assert_array_equal(result, expected)
+
+
 def test_bar_search_latex_formats_selection_parentheses_and_resolved_scope():
     maximum = FactorParam("K", default_value=3)
-    expr = _FrameExpr(pd.DataFrame({"A": [1.0]})).bar_distance(
+    expr = CLOSE_RAW.bar_distance(
         CANDIDATE < CURRENT,
         scope=scope_bars(maximum),
     ).resolve(param_values={"K": 3})
@@ -397,13 +444,13 @@ def test_bar_search_latex_formats_selection_parentheses_and_resolved_scope():
     assert r"\end{aligned}\right\}" in latex
     # The search body is a single-column continuation.  Alignment markers
     # would move parts of the condition into separate columns in KaTeX.
-    assert r"X_t &" not in latex
-    assert r"X_t:=X,\\" in latex
+    assert r"C_t &" not in latex
+    assert r"X_t:=C_t,\\" in latex
     assert r"\right\}]" not in latex
 
 
 def test_bar_since_latex_uses_argmin_or_argmax_over_named_scope():
-    condition = _FrameExpr(pd.DataFrame({"A": [True]}))
+    condition = CLOSE_RAW > 0
 
     nearest = bar_since(condition, scope=scope_trading_day())
     farthest = bar_since(

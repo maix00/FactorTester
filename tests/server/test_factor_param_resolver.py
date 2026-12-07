@@ -1,20 +1,21 @@
 import pytest
 
-from server.modules.shared import factor_param_resolver
+from server.services.factor_inputs import resolver as factor_param_resolver
+from server.modules.custom_factors import factor_library_service
 from server.services import factor_registry
 from server.services.factor_source_catalog import FactorSourceCatalog
 from server.services import transient_factor_sources
-from server.modules.shared.factor_param_utils import (
+from server.services.factor_inputs.rows import (
     factor_param_value_storage,
     normalize_factor_param_row,
 )
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 
 
 def _source(value: int) -> str:
     return f'''from tools.factors import FactorFamily
 from tools.data.types import DataColumn
-from tools.factors.FactorExpr import ColumnRef
+from tools.factors import ColumnRef
 
 class VersionProbe(FactorFamily):
     @staticmethod
@@ -23,13 +24,13 @@ class VersionProbe(FactorFamily):
 '''
 
 
-def _frozen_probe(source: str) -> dict:
-    factor_cls, _ = factor_param_resolver._load_factor_family_from_source(
+def _frozen_probe(source: str, parameters: dict | None = None) -> dict:
+    factor_cls, _ = factor_param_resolver.load_factor_family_from_source(
         source, "VersionProbe",
     )
     assert factor_cls is not None
     family = factor_cls()
-    normalized = normalize_factor_param_row(family, {})
+    normalized = normalize_factor_param_row(family, parameters or {})
     factor = family.get_factor(**normalized)
     expression = getattr(factor, "_source_expr", None) or factor.expr
     return freeze_factor_identity(
@@ -50,7 +51,7 @@ def _frozen_probe(source: str) -> dict:
 def test_find_visible_factor_uses_factor_library_overview(monkeypatch) -> None:
     monkeypatch.setattr(factor_param_resolver, "current_user", lambda: "alice")
     monkeypatch.setattr(
-        factor_param_resolver,
+        factor_library_service,
         "build_factor_library_overview",
         lambda username, include_subordinates, authorized_owners: {
             "factors": [{"factor_alias": "PxVWAP|$F:1m"}]
@@ -70,7 +71,7 @@ def test_find_visible_factor_accepts_explicit_worker_owner(monkeypatch) -> None:
     )
     seen = []
     monkeypatch.setattr(
-        factor_param_resolver,
+        factor_library_service,
         "build_factor_library_overview",
         lambda username, include_subordinates, authorized_owners: (
             seen.append((username, include_subordinates, authorized_owners))
@@ -260,3 +261,25 @@ def test_inline_transient_factor_resolves_from_embedded_source(monkeypatch) -> N
 
     resolved_expression = getattr(resolved, "_source_expr", None) or resolved.expr
     assert resolved_expression.semantic_fingerprint() == frozen["identity"]["self_formula_fingerprint"]
+
+
+def test_implicit_alpha_search_predicate_resolves_a_frozen_factor_param():
+    from alpha.factor import CANDIDATE, CURRENT
+    from tools.factors.adapters.alpha.columns import CLOSE_RAW
+    from tools.factors.adapters.alpha.refs import ParamRef
+    from tools.factors.authoring import scope_bars
+    from tools.factors.factor_param_resolution import factor_param_resolver_scope
+    from tools.parameters import FactorParam
+
+    parameter = FactorParam("Threshold", 0)
+    source = _source(3)
+    frozen = {**_frozen_probe(source), "source_kind": "transient", "source_code": source}
+
+    implicit = CLOSE_RAW.bar_distance(CURRENT - CANDIDATE > parameter, scope=scope_bars(3))
+    explicit = CLOSE_RAW.bar_distance(CURRENT - CANDIDATE > ParamRef(parameter), scope=scope_bars(3))
+    values = {"Threshold": frozen}
+    with factor_param_resolver_scope(lambda value: factor_param_resolver._resolve_frozen_factor(value)):
+        implicit_bound = implicit.resolve(param_values=values)
+        explicit_bound = explicit.resolve(param_values=values)
+
+    assert implicit_bound.semantic_fingerprint() == explicit_bound.semantic_fingerprint()

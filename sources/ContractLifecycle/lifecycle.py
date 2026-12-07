@@ -405,6 +405,7 @@ def read_contract_lifecycle(
     product_code: str | None = None,
     contract_code: str | None = None,
     db_path: str | None = None,
+    readonly: bool = False,
 ) -> pd.DataFrame:
     clauses = []
     params: list[Any] = []
@@ -424,6 +425,7 @@ def read_contract_lifecycle(
         f"source_query_date, source_function, fetched_at "
         f"FROM {CONTRACT_LIFECYCLE_TABLE}{where} ORDER BY exchange, contract_code"
     )
-    with connect_sqlite(db_path or CACHE_DB_PATH) as conn:
-        ensure_schema(conn)
+    with connect_sqlite(db_path or CACHE_DB_PATH, readonly=readonly) as conn:
+        if not readonly:
+            ensure_schema(conn)
         return pd.read_sql_query(sql, conn, params=params)

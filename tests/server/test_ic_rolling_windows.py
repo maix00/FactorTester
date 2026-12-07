@@ -6,7 +6,7 @@ import pandas as pd
 
 from server.jobs.report_outputs.builders import build_report_artifacts
 from server.jobs.result_projection import persisted_result_summary
-from server.modules.single_factor_test.ic_rolling import (
+from server.jobs.ic_analysis.rolling import (
     build_factor_rolling_ic,
     normalize_rolling_window_specs,
 )
@@ -117,6 +117,6 @@ def test_stability_table_is_independent_and_projection_keeps_summary_rows() -> N
     assert projected["rolling_ic_schema"] == "ic-rolling-v3"
     assert projected["factors"][0]["rolling_ic_stability"][0]["rolling_mean_ic_p50"] == 0.1
 
-    artifacts = build_report_artifacts(summary, requested=["ic_statistics"])
+    artifacts = build_report_artifacts(summary, requested=["ic_rolling_stability"])
     names = {item.name for item in artifacts}
     assert {"ic_rolling_stability_csv", "ic_rolling_stability_data"} <= names

@@ -6,7 +6,7 @@ from tools.data.sqlite.account_manager.factor_param_config import save_factor_pa
 from tools.data.sqlite.account_manager.factor_set import save_factor_set, list_factor_sets, factor_set_history
 from server.modules.custom_factors.family_transfer import family_change_impact, transfer_family
 from server.modules.custom_factors.factor_library_store import load_factor_param_config
-from tools.factors.formula_identity import freeze_factor_identity
+from tools.cli.identities.factor import freeze_factor_identity
 from tools.factors.factor_set_identity import freeze_factor_set_identity
 
 SOURCE='class CA(FactorFamily):\n    @staticmethod\n    def factor_expr():\n        return OPEN\n'

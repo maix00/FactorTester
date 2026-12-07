@@ -43,14 +43,14 @@ def test_history_factor_rejects_unrelated_ref_without_loading_source(monkeypatch
 
 def test_removed_member_detail_reads_historical_source_not_current(monkeypatch,tmp_path):
     import settings
-    from tools.factors.formula_identity import freeze_factor_identity
+    from tools.cli.identities.factor import freeze_factor_identity
     from tools.factors.factor_set_identity import freeze_factor_set_identity
     from tools.data.sqlite.factor_source_versions import record_factor_formula_version
     from tools.data.sqlite.factor_source_store import upsert_factor_source,delete_factor_source
     from server.modules.custom_factors.crud_routes import _family_formula_fingerprint
     from tools.data.sqlite.account_manager.factor_set import delete_factor_set
     monkeypatch.setattr(settings,'CACHE_DB_PATH',tmp_path/'db.sqlite')
-    source='from tools.factors import FactorFamily\nfrom tools.factors.expr import OPEN\n\nclass Historical(FactorFamily):\n    @staticmethod\n    def factor_expr():\n        return OPEN\n'
+    source='from tools.factors import FactorFamily\nfrom tools.factors import OPEN\n\nclass Historical(FactorFamily):\n    @staticmethod\n    def factor_expr():\n        return OPEN\n'
     fp=_family_formula_fingerprint(source,'Historical')
     frozen=freeze_factor_identity(owner_ref='public',family_alias='Historical',factor_alias='Historical',
         family_formula_fingerprint=fp,self_formula_fingerprint='b'*64,params={'$F':'1d','$Rev':0})

@@ -4,17 +4,17 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from server.modules.single_factor_test.ic_rolling import (
+from server.jobs.ic_analysis.rolling import (
     ROLLING_DETAIL_MAX_OBSERVATIONS,
     _rolling_rows,
     build_rolling_window_payload,
     rolling_stability_summary,
 )
-from server.modules.single_factor_test.ic_rolling_fast import (
+from server.jobs.ic_analysis.rolling_fast import (
     fast_rolling_metrics,
     fast_rolling_metrics_many,
 )
-from server.modules.single_factor_test.ic_rolling_params import RollingWindowSpec
+from server.jobs.ic_analysis.rolling_params import RollingWindowSpec
 from tools.factors.temporal_support import TemporalSupport
 
 

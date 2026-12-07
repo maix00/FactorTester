@@ -3,9 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import { usePageInstance } from "../page-instance.ts";
 import type { Path } from "./draft.ts";
 
-export type ConfigurationView = { page: "overview" | "strategies" | "catalog" | "settings" | "json" | "preview"; id?: string; path?: Path }
+export type ConfigurationView = { page: "overview" | "strategies" | "catalog" | "settings" | "outputs" | "venues" | "json" | "preview"; id?: string; path?: Path }
   | { page: "strategy" | "field"; id?: string; path?: Path };
-const pages = new Set(["overview", "strategies", "catalog", "settings", "json", "preview", "strategy", "field"]);
+const pages = new Set(["overview", "strategies", "catalog", "settings", "outputs", "venues", "json", "preview", "strategy", "field"]);
 export function readConfigurationView(search: string): ConfigurationView {
   const params = new URLSearchParams(search);
   const page = params.get("tr_config") || "overview";

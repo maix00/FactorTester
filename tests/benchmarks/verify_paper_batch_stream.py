@@ -73,14 +73,14 @@ def main():
 
     from alpha import FactorPlanState
     from alpha.algo import _algo
-    from server.modules.shared.factor_param_resolver import _resolve_frozen_factor
+    from server.services.factor_inputs.resolver import _resolve_frozen_factor
     from sources.LocalCNFutures.CNFutures import get_all_futures
     from tools.data.types import DataFreq, finest_index
-    from tools.factors.alpha_plan import alpha_plan_spec
-    from tools.factors.expr.core import EvaluateContext
-    from tools.factors.expr.rust_plan import evaluate_rust_plan
-    from tools.factors.expr.streaming.calendar_window import TradingCalendarWindow, TradingSession
-    from tools.factors.expr.timeline import PanelTimeline
+    from tools.factors.adapters.alpha.planning.spec import alpha_plan_spec
+    from tools.factors.adapters.alpha.expression import EvaluateContext
+    from tools.factors.adapters.alpha.planning.batch import evaluate_alpha_batch_plan
+    from server.services.nautilus_bridge.session_calendar import TradingCalendarWindow, TradingSession
+    from tools.factors.adapters.alpha.inputs.timeline import PanelTimeline
 
     products = [product for product in get_all_futures() if product.name == args.product]
     if len(products) != 1:
@@ -111,7 +111,7 @@ def main():
     ctx = EvaluateContext(products=[product], freq=DataFreq.MIN1,
                           preloaded={(product, DataFreq.MIN1.name): values}, cache={}, panel_timeline=timeline)
     started = time.perf_counter()
-    batch = evaluate_rust_plan([factor.expr], ctx)
+    batch = evaluate_alpha_batch_plan([factor.expr], ctx)
     batch_seconds = time.perf_counter() - started
     if batch is None:
         raise ValueError('batch factor is not supported')

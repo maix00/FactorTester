@@ -4,7 +4,7 @@
 
 ## 决策
 
-源码发布与原生编译解耦。原生构建身份由 Nautilus、alpha、组合运行时源码及目标平台决定；普通 Web/Python 更新不重编译 Rust。成品校验后复用，源代码变化由同一个 Cargo target 增量编译，构建串行化以防缓存争用。镜像的系统依赖/CLI 工具层先于原生包层。
+源码发布与原生编译解耦。原生构建身份由 Nautilus fork 的实际 submodule SHA、其记录的上游基线、alpha、组合运行时源码及目标平台决定；普通 Web/Python 更新不重编译 Rust。上游版本不是永久常量；选择并合并新上游提交按 [ADR-162](162-nautilus-execution-and-results.md) 执行。成品校验后复用，源代码变化由同一个 Cargo target 增量编译，构建串行化以防缓存争用。镜像的系统依赖/CLI 工具层先于原生包层。
 
 wheel 不继续作为每次发布的 Git 二进制改动；用 BuildKit 命名上下文接收独立、校验过的 alpha 与组合 Nautilus wheel。发布前确保目标主机有对应身份的产物，网络只在缺失或校验失败时传输。服务切换前完成包导入检查；缺包阻止发布，不回退旧 Python 执行路径。
 

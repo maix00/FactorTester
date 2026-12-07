@@ -24,11 +24,29 @@ from .worker import DispatchWorker, JobExecutor
 TASK_NAME = "factortester.execute_job"
 PLAN_TASK_NAME = "factortester.jobs.plan"
 EXECUTOR_ENV = "FACTORTESTER_NAUTILUS_EXECUTOR"
-DEFAULT_EXECUTOR = "server.services.nautilus_bridge.job_executor:execute_nautilus_job"
+DEFAULT_EXECUTOR = "server.jobs.dispatch.executor_app:executor"
+DEFAULT_WORKER_MAX_MEMORY_KB = 3_500_000
+
+
+def _worker_max_memory_kb() -> int:
+    """Resolve Celery's post-task recycle threshold from deployment settings.
+
+    ``worker_max_memory_per_child`` is a recycle trigger, not a hard memory
+    limit. Prefer the explicit Celery setting when present; otherwise translate
+    the deployment's byte-valued RSS threshold into Celery's KiB unit.
+    """
+    explicit_kb = os.environ.get("FACTORTESTER_WORKER_MAX_MEMORY_KB")
+    if explicit_kb is not None:
+        return max(1, int(explicit_kb))
+    configured_bytes = os.environ.get("GTHT_JOB_WORKER_RECYCLE_PEAK_RSS_BYTES")
+    if configured_bytes is None:
+        return DEFAULT_WORKER_MAX_MEMORY_KB
+    threshold_bytes = max(1, int(configured_bytes))
+    return max(1, (threshold_bytes + 1023) // 1024)
 
 
 class DispatchExecutorUnavailable(RuntimeError):
-    """No complete Nautilus Job executor is installed in this worker image."""
+    """No complete Job executor is installed in this worker image."""
 
 
 def repository_from_env() -> JobRepository:
@@ -51,12 +69,12 @@ def resolve_executor() -> JobExecutor:
         module = importlib.import_module(module_name)
     except ImportError as exc:
         raise DispatchExecutorUnavailable(
-            f"Nautilus Job executor is not installed: {module_name}"
+            f"Job executor is not installed: {module_name}"
         ) from exc
     candidate = getattr(module, attribute, None)
     if candidate is None or not hasattr(candidate, "execute"):
         raise DispatchExecutorUnavailable(
-            f"Nautilus Job executor is not callable: {target}"
+            f"Job executor is not callable: {target}"
         )
     return candidate
 
@@ -131,6 +149,8 @@ def execute_plan_payload(
     record = repo.load(message.job_id)
     if record is None or record.attempt != message.attempt:
         return {"status": "stale", "job_id": message.job_id}
+    if not message.matches(record):
+        return {"status": "invalid_dispatch", "job_id": message.job_id}
     if record.status is not JobStatus.PLANNING:
         return {"status": "duplicate", "job_id": message.job_id}
     if planner is None:
@@ -224,9 +244,7 @@ def create_app(
         # node's target queue ACL and is unnecessary on execution-only nodes.
         worker_enable_remote_control=not bool(os.environ.get("TR_MANAGER_ENDPOINT")),
         worker_max_tasks_per_child=max(1, int(os.environ.get("FACTORTESTER_WORKER_MAX_TASKS", "1"))),
-        worker_max_memory_per_child=max(
-            1, int(os.environ.get("FACTORTESTER_WORKER_MAX_MEMORY_KB", "3500000"))
-        ),
+        worker_max_memory_per_child=_worker_max_memory_kb(),
         task_track_started=True,
         broker_connection_retry_on_startup=True,
         timezone="UTC",

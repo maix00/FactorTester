@@ -72,10 +72,11 @@ def _verified_artifacts(values: Iterable[dict[str, Any]]) -> list[dict[str, str]
         expected = str(value.get("content_hash") or "").strip()
         if not name or name in names or not path.is_file() or not expected:
             raise ValueError("自定义分析生成物清单无效")
-        if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-            raise RuntimeError(f"生成物完整性校验失败: {name}")
-        if path.stat().st_size > MAX_ARTIFACT_BYTES:
-            raise ValueError(f"生成物过大，不能用于自定义分析: {name}")
+        with path.open("rb") as stream:
+            if os.fstat(stream.fileno()).st_size > MAX_ARTIFACT_BYTES:
+                raise ValueError(f"生成物过大，不能用于自定义分析: {name}")
+            if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                raise RuntimeError(f"生成物完整性校验失败: {name}")
         names.add(name)
         result.append({
             "name": name,

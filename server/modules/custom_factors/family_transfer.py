@@ -10,7 +10,7 @@ from tools.data.sqlite.db import connect_sqlite
 from tools.data.sqlite.factor_source_store import get_factor_source_record, upsert_factor_source, delete_factor_source
 from tools.data.sqlite.factor_source_versions import record_factor_formula_version, _ensure_schema as ensure_versions
 from tools.data.sqlite.account_manager.factor_param_config import ensure_factor_param_config_schema
-from tools.factors.formula_identity import freeze_factor_identity, require_frozen_factor
+from tools.cli.identities.factor import freeze_factor_identity, require_frozen_factor
 from server.manager.storage.account_domain.local import LocalAccountDomainStore
 from server.manager.storage.account_domain.payloads import public_payload
 from server.modules.custom_factors.family_impact import factor_set_impacts, factor_matches_family, apply_set_family_change
@@ -141,8 +141,8 @@ def transfer_family(kind,principal,alias,*,expected_revision):
         record_factor_formula_version(kind,principal if kind=='custom' else '',alias,source['source_code'],
             family_formula_fingerprint=fingerprint,connection=conn,mirror=mirror)
         delete_factor_source(kind,principal if kind=='custom' else '',alias,connection=conn,mirror=mirror)
-    from server.services.factor_registry import invalidate_custom_factor_cache, invalidate_factor_family_cache
-    invalidate_custom_factor_cache(principal,alias);invalidate_factor_family_cache(alias)
+    from server.services.factor_registry import invalidate_custom_factor_cache
+    invalidate_custom_factor_cache(principal, alias)
     return {'success':True,'target_kind':target_kind,'preserved_factors':len(replacements[principal]),
             'affected_factor_sets':len(sets),'affected_users':sorted({u for u,_,_ in configs}|{s['username'] for s in sets}|{'__public__'})}
 
@@ -172,6 +172,6 @@ def delete_family(kind,principal,alias,*,expected_revision):
         apply_set_family_change(conn,mirror,owner_ref=principal if kind=='custom' else 'public',family_alias=alias)
         if source:
             delete_factor_source(kind,principal if kind=='custom' else '',alias,connection=conn,mirror=mirror)
-    from server.services.factor_registry import invalidate_custom_factor_cache,invalidate_factor_family_cache
-    invalidate_custom_factor_cache(principal,alias);invalidate_factor_family_cache(alias)
+    from server.services.factor_registry import invalidate_custom_factor_cache
+    invalidate_custom_factor_cache(principal, alias)
     return {'success':True,'affected_users':sorted({u for u,_,_ in configs}|{s['username'] for s in sets}|{'__public__'})}

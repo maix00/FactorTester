@@ -5,6 +5,8 @@ from flask import Flask
 from server.modules.shared import shared_bp
 from server.modules.shared import protocol_manifest as routes
 from server.services.protocol_manifest import protocol_manifest
+from tests.keycloak_research_fixture import ResearchIdentityFixture
+from tests.manager_keycloak_fixture import install_manager_identity
 
 
 def _app() -> Flask:
@@ -14,7 +16,9 @@ def _app() -> Flask:
     return app
 
 
-def test_protocol_manifest_is_compact_deterministic_and_authenticated() -> None:
+def test_protocol_manifest_is_compact_deterministic_and_authenticated(monkeypatch) -> None:
+    authority = ResearchIdentityFixture(["alice"])
+    install_manager_identity(monkeypatch, authority, server_id="local", token_alias="manager-token")
     client = _app().test_client()
 
     response = client.get(
@@ -26,10 +30,15 @@ def test_protocol_manifest_is_compact_deterministic_and_authenticated() -> None:
     with client.session_transaction() as session:
         session["username"] = "alice"
 
+    # Flask legacy session data alone is not a verified Keycloak identity.
+    assert client.get("/api/protocol-manifest").status_code == 401
+    client.set_cookie("ft-manager-session", "manager-token")
     first = client.get("/api/protocol-manifest").get_json()
     second = client.get("/api/protocol-manifest").get_json()
 
     assert first == second
+    from server.identity.server_admission import clear_server_admission_cache
+    clear_server_admission_cache()
     assert first == {"success": True, **protocol_manifest()}
     assert first["protocol"] == {
         "name": "factortester-remote-research",

@@ -8,6 +8,7 @@ import threading
 from contextlib import contextmanager
 from types import SimpleNamespace
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 
 import pytest
 
@@ -70,6 +71,15 @@ def _running(server):
         thread.join(timeout=2)
 
 
+def _report_catalog(path, authority, owner, report_id):
+    catalog = authority.catalog(path)
+    with authority.as_user(owner):
+        research = catalog.create_research(owner_ref=owner, title="Transfer", profile_ref="self")
+        catalog.register_report(research["research_id"], actor=owner,
+                                report_id=report_id, profile_ref="self")
+    return catalog
+
+
 def test_research_object_reference_is_opaque_after_publication_split() -> None:
     object_id = research_object_id("pub-1", "attachment:sha256:" + "a" * 64)
 
@@ -122,7 +132,11 @@ def test_public_research_object_store_resolves_attachment_without_base64(
 ) -> None:
     raw = b"factor-source"
     digest = hashlib.sha256(raw).hexdigest()
-    library = PublicResearchLibrary(tmp_path, storage_server_id="public-1")
+    from tests.keycloak_research_fixture import ResearchIdentityFixture
+    authority = ResearchIdentityFixture(["owner", "reader"])
+    catalog = _report_catalog(tmp_path / "catalog.sqlite", authority, "owner", "report-1")
+    library = PublicResearchLibrary(tmp_path, storage_server_id="public-1",
+                                   read_authorizer=catalog.can_read_publication)
     projection = {
         "schema_version": 2,
         "report_id": "report-1",
@@ -147,20 +161,17 @@ def test_public_research_object_store_resolves_attachment_without_base64(
         "projection": projection,
     })
     store = PublicResearchObjectStore(library)
-    value = store.resolve(
-        receipt["publication_id"],
-        TransferObjectKind.RESEARCH_ATTACHMENT,
-        f"attachment:sha256:{digest}",
-        "owner",
-    )
+    with authority.as_user("owner"):
+        value = store.resolve(receipt["publication_id"], TransferObjectKind.RESEARCH_ATTACHMENT,
+                              f"attachment:sha256:{digest}", "owner")
+        metadata = store.metadata(receipt["publication_id"], TransferObjectKind.RESEARCH_ATTACHMENT,
+                                  f"attachment:sha256:{digest}", "owner")
 
     assert value.path.read_bytes() == raw
-    assert store.metadata(
-        receipt["publication_id"],
-        TransferObjectKind.RESEARCH_ATTACHMENT,
-        f"attachment:sha256:{digest}",
-        "owner",
-    )["size_bytes"] == len(raw)
+    assert metadata["size_bytes"] == len(raw)
+    with authority.as_user("reader"), pytest.raises(PermissionError):
+        store.resolve(receipt["publication_id"], TransferObjectKind.RESEARCH_ATTACHMENT,
+                      f"attachment:sha256:{digest}", "reader")
 
 
 def test_detach_object_bytes_rehashes_source_free_projection() -> None:
@@ -193,7 +204,11 @@ def test_detach_object_bytes_rehashes_source_free_projection() -> None:
 def test_public_research_destination_promotes_verified_upload(tmp_path) -> None:
     raw = b"attachment uploaded over 7997"
     digest = hashlib.sha256(raw).hexdigest()
-    library = PublicResearchLibrary(tmp_path / "research", storage_server_id="node-a")
+    from tests.keycloak_research_fixture import ResearchIdentityFixture
+    authority = ResearchIdentityFixture(["alice", "reader"])
+    catalog = _report_catalog(tmp_path / "catalog.sqlite", authority, "alice", "report-upload")
+    library = PublicResearchLibrary(tmp_path / "research", storage_server_id="node-a",
+                                   read_authorizer=catalog.can_read_publication)
     receipt = library.sync({
         "report_id": "report-upload",
         "owner_ref": "alice",
@@ -236,11 +251,8 @@ def test_public_research_destination_promotes_verified_upload(tmp_path) -> None:
 
     assert target.read_bytes() == raw
     assert not staged.exists()
-    assert library.attachment(
-        receipt["publication_id"],
-        f"attachment:sha256:{digest}",
-        "alice",
-    )[0] == raw
+    with authority.as_user("alice"):
+        assert library.attachment(receipt["publication_id"], f"attachment:sha256:{digest}", "alice")[0] == raw
 
 
 def test_profile_workspace_origin_adapter_resolves_safe_file_and_rejects_symlink(
@@ -280,12 +292,17 @@ def test_manager_object_ticket_and_7997_upload_promote_research_attachment(
         "python",
         server_id="local-feat",
         state_root=tmp_path / "manager-state",
+        managed_organizations=("fixture-org",),
     )
-    token = "user-token"
-    monkeypatch.setattr(state, "session", lambda supplied: {
-        "username": "alice", "keycloak_subject": "alice-subject",
-        "keycloak_issuer": "https://identity.example/realms/trade", "tr_identity_id": "alice-stable-id",
-    } if supplied == token else None)
+    from tests.keycloak_research_fixture import ResearchIdentityFixture
+    from tests.manager_keycloak_fixture import install_manager_identity
+    from server.identity.keycloak_research_transfer import KeycloakResearchTransferAuthorization
+    authority = ResearchIdentityFixture(["alice", "reader"])
+    install_manager_identity(monkeypatch, authority, server_id=state.server_id)
+    catalog = _report_catalog(tmp_path / "catalog.sqlite", authority, "alice", "report-route")
+    state.research_catalog = catalog
+    state.public_research.read_authorizer = catalog.can_read_publication
+    token = "synthetic-token-0"
     receipt = state.public_research.sync({
         "report_id": "report-route",
         "owner_ref": "alice",
@@ -309,6 +326,19 @@ def test_manager_object_ticket_and_7997_upload_promote_research_attachment(
         },
     })
     research_store = PublicResearchObjectStore(state.public_research)
+    class Evaluator:
+        adapter = authority
+        def evaluate(self, identity, *, candidates):
+            user = next(user for user in authority.users.values()
+                        if user['attributes']['tr_identity_id'] == [identity])
+            token = next(token for token, session in authority.sessions.items()
+                         if session['keycloak_subject'] == user['id'])
+            return {(kind, ref, scope): authority.permitted(token,
+                    resource_type=kind, resource_ref=ref, scope=scope)
+                    for kind, ref, scopes in candidates for scope in scopes}
+    authority.user_by_identity_id = lambda identity: next(
+        (user for user in authority.users.values() if user['attributes']['tr_identity_id'] == [identity]), None)
+    transfer_authority = KeycloakResearchTransferAuthorization(catalog, evaluator_factory=Evaluator)
     data_runtime = DataPlaneRuntime(
         server_id=state.server_id,
         transfer_database=state.transfer_database_path,
@@ -316,7 +346,7 @@ def test_manager_object_ticket_and_7997_upload_promote_research_attachment(
             origin_resolver=ObjectOriginRegistry(
                 adapters={
                     TransferObjectKind.RESEARCH_ATTACHMENT.value: (
-                        PublicResearchOriginAdapter(research_store)
+                        PublicResearchOriginAdapter(research_store, authorization=transfer_authority)
                     ),
                 },
                 fallback=lambda _transfer: tmp_path / "not-an-origin",
@@ -356,8 +386,11 @@ def test_manager_object_ticket_and_7997_upload_promote_research_attachment(
                 "Content-Type": "application/json",
             },
         )
-        with urlopen(access_request) as response:
-            access = json.loads(response.read())["access"]
+        try:
+            with urlopen(access_request) as response:
+                access = json.loads(response.read())["access"]
+        except HTTPError as error:
+            pytest.fail(f"normal owner upload failed: {error.code} {error.read().decode()}")
         with urlopen(Request(
             access["url"],
             data=raw,
@@ -385,7 +418,7 @@ def test_manager_object_ticket_and_7997_upload_promote_research_attachment(
         )
         with urlopen(download_request) as response:
             download = json.loads(response.read())
-        assert state.transfer_store.require(download["access"]["transfer_id"]).principal_identity_id == "alice-stable-id"
+        assert state.transfer_store.require(download["access"]["transfer_id"]).principal_identity_id == "stable-0"
         with urlopen(Request(
             download["access"]["url"],
             headers={
@@ -394,11 +427,28 @@ def test_manager_object_ticket_and_7997_upload_promote_research_attachment(
         )) as response:
             assert response.read() == raw
 
-    assert state.public_research.attachment(
-        receipt["publication_id"],
-        f"attachment:sha256:{digest}",
-        "alice",
-    )[0] == raw
+        reader_request = Request(download_request.full_url, data=download_request.data,
+                                 method="POST", headers={"Authorization": "Bearer synthetic-token-1",
+                                                         "Content-Type": "application/json"})
+        with pytest.raises(HTTPError) as denied:
+            urlopen(reader_request)
+        assert denied.value.code == 403
+        authority.grant(actor="alice", kind="research_report", ref="report-route",
+                        target="reader", scopes=["read", "use"])
+        with urlopen(reader_request) as response:
+            reader_access = json.loads(response.read())["access"]
+        read_bytes = Request(reader_access["url"], headers={"Authorization": f"Bearer {reader_access['bearer']}"})
+        with urlopen(read_bytes) as response:
+            assert response.read() == raw
+        authority.grant(actor="alice", kind="research_report", ref="report-route",
+                        target="reader", scopes=[])
+        # A previously issued capability must still consult the source's live policy.
+        with pytest.raises(HTTPError) as revoked:
+            urlopen(read_bytes)
+        assert revoked.value.code == 403, revoked.value.read().decode()
+
+    with authority.as_user("alice"):
+        assert state.public_research.attachment(receipt["publication_id"], f"attachment:sha256:{digest}", "alice")[0] == raw
 
 
 def test_factor_source_origin_adapter_materializes_hash_bound_source(tmp_path) -> None:

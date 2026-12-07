@@ -71,7 +71,10 @@ def main():
     from server.jobs.storage.couchdb_reports import CouchDBObjectStore
     store=CouchDBObjectStore(args.couch_url,os.environ['FACTORTESTER_COUCHDB_DB'],username=credentials['username'],password=credentials['password'])
     import base64
-    req=urllib.request.Request(args.couch_url+'/'+store.database,data=b'',method='PUT',headers={'Authorization':'Basic '+base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()})
+    token = base64.b64encode(f"{credentials['username']}:{credentials['password']}".encode()).decode()
+    couch_headers = {"Authorization": "Basic " + token}
+    database_url = f"{args.couch_url.rstrip('/')}/{store.database}"
+    req = urllib.request.Request(database_url, data=b"", method="PUT", headers=couch_headers)
     with urllib.request.urlopen(req):pass
     manager=args.manager_id;node={"node-a":"node-b","node-b":"node-c"}[args.node_client]
     os.environ['FACTORTESTER_JOB_DB']=str(args.root/'manager-jobs.sqlite')
@@ -97,27 +100,34 @@ def main():
     bundle=next(bundle for bundle in installed_bundles() if bundle.bundle_id=='Local')
     installation=BundleInstallation(manager,node,'local-fixture','Local',bundle.version,bundle_content_fingerprint(bundle),'platform')
     target=ServiceDeployment(manager,node,'native-backtest','candidate-v1',('backtest',))
-    offers=[];requirements=[];catalogs={}
-    for item in old_plan['catalog_inputs'].values():
-        receipt=json.loads((Path(item['catalog_dir'])/'factor_tester_catalog_receipt.json').read_text())
-        uid=item['contract_uid'];catalogs[uid]=item
-        req=BarRequirement(uid,'1-MINUTE-LAST-EXTERNAL','raw','interval-end-available-at-close',('open','high','low','close','volume'),receipt['first_available_ns'],receipt['last_available_ns'])
-        requirements.append(req)
-        offers.append(BarOffer(installation,'LocalCNFuturesContractMIN1',uid,req.bar_spec,req.price_basis,req.time_semantics,req.fields,req.start_ns,req.end_ns,True))
+    from tests.benchmarks.native_t_tl_job import T_TL_SIGNAL_PATHS
+
+    frozen_requirements = fixture.job_spec["run_spec"].get("data_requirements") or ()
+    requirements = [BarRequirement(**{**row, "fields": tuple(row["fields"])})
+                    for row in frozen_requirements]
+    if len(requirements) != len(T_TL_SIGNAL_PATHS) or {
+        req.product_ref for req in requirements
+    } != set(T_TL_SIGNAL_PATHS):
+        raise ValueError("remote acceptance requires a Job created by --t-tl-window")
+    offers = [
+        BarOffer(
+            installation, "LocalCNFuturesContractMIN1", req.product_ref, req.bar_spec,
+            req.price_basis, req.time_semantics, req.fields, req.start_ns, req.end_ns, True,
+        )
+        for req in requirements
+    ]
     from tests.nautilus_source_fixture import resolved_contract_minute_source
     adapter=resolved_contract_minute_source().adapter
     runtime={key:getattr(adapter,key) for key in ('member_key','adapter_id','frequency','instrument_scope','clock_policy')}
     descriptor={'target':asdict(target),'service_port':8000,'offers':[asdict(x) for x in offers],
-        'runtime_adapters':{x.source_ref:runtime for x in offers},
-        # Staged source fixture is node-local only; never sent at registration.
-        'catalog_inputs':catalogs}
+        'runtime_adapters':{x.source_ref:runtime for x in offers}}
     descriptor_path=args.root/'node-descriptor.json';descriptor_path.write_text(json.dumps(descriptor))
     remote=RemoteJobRepository(client,descriptor);route=remote.register()
     service=ExecutionNodeService(repo,manager_id=manager)
     binding=service.bind(target=asdict(target),requirements=[asdict(x) for x in requirements],
         selections={x.product_ref:offers[i].source_ref for i,x in enumerate(requirements)},test_type='backtest')
     run_spec=copy.deepcopy(fixture.job_spec['run_spec'])
-    from server.modules.shared.factor_param_utils import unique_frozen_factor_records
+    from server.services.factor_inputs.frozen_records import unique_frozen_factor_records
     shared=run_spec['configuration']['shared']
     shared['factors']=unique_frozen_factor_records(shared['factors'])
     run_spec['data_requirements']=[asdict(x) for x in requirements]
@@ -135,8 +145,11 @@ def main():
         contract.update(scope_refs(contract))
         settings=contract['settings']
     settings['product_scope_refs']=[scope]
-    run_spec['configuration']['shared']['product_selections']={scope:{'paths':list(catalogs)}}
+    run_spec['configuration']['shared']['product_selections']={scope:{'paths':[req.product_ref for req in requirements]}}
     families=copy.deepcopy(old_plan['strategy_families'])
+    for family in families:
+        family.pop("products", None)
+        family["product_scope_ref"] = scope
     backtest['groups']=[{'id':family['strategy_id'],'product_path_selection_id':scope} for family in families]
     specs=[{**family,'template_kind':family['kind']} for family in families]
     if args.saved_plan:
@@ -152,12 +165,12 @@ def main():
             revision_ref=templates[family['kind']]['revision_ref'],product_group_ref=scope,
             factor_bindings={role:value['ref'] for role,value in family['factor_roles'].items()},
             parameters={**{item['key']:item['default'] for item in templates[family['kind']]['parameters'] if 'default' in item},**family['parameters']}) for family in families]
-    spec={'_owner':'alice','run_spec':run_spec,'execution_binding':binding,'strategy_specs':specs}
+    run_spec['strategy_plan'] = specs
+    spec={'_owner':'alice','run_spec':run_spec,'execution_binding':binding}
     job_id='remote-'+uuid.uuid4().hex[:12]
     if args.federated:
         from server.services.research_run_context import create_manager_run_context,MANAGER_RUN_CONTEXT_KEY
         from server.services.research_configurations import validate_payload
-        from server.jobs.report_outputs import default_output_requests
         from server.manager.domain.federation import ServiceRoute
         from server.manager.domain.federation.gateway import FederatedGateway
         import hashlib,orjson
@@ -180,8 +193,8 @@ def main():
         prepared=dict(owner='alice',workspace_id=run_spec['workspace_id'],analyses=['backtest'],
             configuration=dict(configuration_id=run_spec['configuration_id'],revision=1,fingerprint=fingerprint,payload=configuration),
             frozen_configuration=dict(configuration_id=run_spec['configuration_id'],revision=1,fingerprint=fingerprint,payload=configuration),run_spec=run_spec,task_name='federated native acceptance',
-            acting_profile_ref='',acting_profile_name='',retention_mode='full',step_mode=False,
-            performance_profile=None,margin_execution_profile=None,output_requests=default_output_requests(['backtest']),
+            acting_profile_ref='',acting_profile_name='',retention_mode='full',
+            output_requests=list(run_spec.get('output_requests', [])),
             strategy_specs=specs)
         from server.services.federated_factor_sources import portable_source_path
         portable = {}
@@ -199,7 +212,7 @@ def main():
             from server.services import research_configurations
             from server.services.execution_plans import document
             from server.manager.services.execution_plan_resolution import resolve
-            from server.modules.single_factor_test.execution_nodes import visible_targets
+            from server.modules.nautilus_workbench.execution_nodes import visible_targets
             stored=research_configurations.create_workspace_configuration(owner='alice',workspace_id='remote-fixture',payload=configuration)
             editable=document(configuration)
             editable['execution']={'mode':'auto','manager_id':manager,'bundles':[{'bundle_id':'Local','owner':'platform'}]}
@@ -254,14 +267,16 @@ def main():
         assert record.run_spec_hash==preview['response']['run_spec_hash']
     else:
         record=repo.create(JobRecord(job_id=job_id,run_id='run-'+job_id,owner='alice',workspace_id='fixture',kind='backtest',status=JobStatus.SUBMITTED,
-            deployment_id=route['route_id'],service_port=8000,runner_path='server.modules.single_factor_test.process_runners:run_group',
+            deployment_id=route['route_id'],service_port=8000,runner_path='server.services.nautilus_bridge.job_executor:execute_nautilus_job',
             source_revision='candidate-v1',job_spec=spec,run_spec_hash=canonical_hash(run_spec),retention_mode='full'))
-    env={k:v for k,v in os.environ.items() if not k.startswith(('FACTORTESTER_','TRADERESEARCH_','GTHT_JOB_','TR_'))}
+    from tests.benchmarks.native_t_tl_job import isolated_worker_environment
+
+    env = isolated_worker_environment()
     env.update(TR_MANAGER_ENDPOINT=endpoint,TR_EXECUTION_NODE_ID=node,TR_OIDC_ISSUER=issuer,TR_OIDC_CLIENT_ID=args.node_client,
         TR_OIDC_CLIENT_SECRET_FILE=str(args.oidc_fixture_dir/(args.node_client+'.secret')),
         TR_NODE_DESCRIPTOR_FILE=str(descriptor_path),TR_NODE_STATE_DIR=str(args.root/'node-private'),
         FACTORTESTER_BROKER_URL=args.broker,FACTORTESTER_JOB_QUEUE='tr.remote.acceptance',
-        FACTORTESTER_NAUTILUS_CATALOG_ROOT='/tmp',GTHT_JOB_ARTIFACT_ROOT=str(args.root/'node-artifacts'))
+        GTHT_JOB_ARTIFACT_ROOT=str(args.root/'node-artifacts'))
     publisher=KombuPublisher(args.broker,queue='tr.remote.acceptance')
     planner=PlanningDispatcher(repo,publisher,target_online=repo.worker_target_online)
     outbox=DispatchOutbox(repo.db_path);outbox.ensure_schema()
@@ -296,18 +311,23 @@ def main():
             assert len(result['strategy_publications'])==len(families)
             assert result['orders']>0 and current.report_ref
             report=store.get_report(current.report_ref)
-            for name,stored in report['attachments'].items():
-                import hashlib
-                data=store.get_attachment(current.report_ref,stored)
-                assert hashlib.sha256(data).hexdigest()==stored.split('.')[0]
-            import csv,io,hashlib
-            fills=list(csv.DictReader(io.StringIO(store.get_attachment(current.report_ref,report['attachments']['fills.csv']).decode())))
-            fields=['instrument_id','order_side','last_qty','last_px','commission','ts_event']
-            normalized=[[row.get(key) for key in fields] for row in fills]
-            if not fills or not all(any(value is not None for value in row) for row in normalized):
-                raise AssertionError('fill comparison has no real execution fields')
-            fill_digest=canonical_hash(normalized)
-            receipt={'run_spec_hash':record.run_spec_hash,'fills_sha256':fill_digest,'fill_columns':list(fills[0]),'job_id' :job_id,'manager_id':manager,'node_id':node,'status':current.status.value,
+            from tests.benchmarks.native_report_verification import verify_report_attachments
+
+            report_url = database_url + "/" + urllib.parse.quote(current.report_ref, safe=":")
+            def open_attachment(stored):
+                request = urllib.request.Request(
+                    report_url + "/" + urllib.parse.quote(stored, safe=""), headers=couch_headers,
+                )
+                return urllib.request.urlopen(request, timeout=10)
+
+            verification = verify_report_attachments(
+                report["attachments"], result, open_attachment, compare_fills=True,
+                receipt_sha256=repo.load_artifact(
+                    job_id=job_id, name="nautilus_receipt.json", owner="alice",
+                )["content_hash"],
+            )
+            fill_digest = verification.fills_sha256
+            receipt={'run_spec_hash':record.run_spec_hash,'fills_sha256':fill_digest,'fill_columns':verification.fill_columns,'job_id' :job_id,'manager_id':manager,'node_id':node,'status':current.status.value,
                 'seconds':time.perf_counter()-started,'authoring_freeze_seconds':authoring_seconds,'acceptance_total_seconds':time.perf_counter()-acceptance_started,'sampled_worker_peak_rss_bytes':max(rss),
                 'manager_job_db':str(repo.db_path),'node_has_manager_job_db':False,
                 'saved_plan_roundtrip':args.saved_plan,'stale_binding_rejected':args.saved_plan,'saved_configuration_runspec_compiler':args.saved_plan,'automatic_matching':args.automatic,'cross_manager_job_reads':args.federated,'cross_manager_discovery_preview_submit':args.federated,'origin_manager':origin if args.federated else manager,'real_broker':True,'real_native_strategy':True,'authenticated_http':True,'authentication':'real Keycloak service account and introspection',

@@ -44,14 +44,14 @@ class FederationPublicDataRoutesMixin:
                 node = authenticated_node(self, method="POST", body=body)
                 if str(request.get("requester_server_id") or "") != node.node_id:
                     raise PermissionError("requesting Manager does not match the signed node")
-                operations = ({"targets", "resolve-selection", "preview", "submit", "job"}
+                operations = ({"targets", "resolve-selection", "preview", "submit", "job", "run-spec"}
                               if kind == "execution" else {"read"})
                 if operation not in operations:
                     raise ValueError("unsupported delegated operation")
                 if not isinstance(payload, dict):
                     raise TypeError("federated execution payload must be an object")
                 write_operation = kind == 'execution' and (operation == 'submit' or
-                    (operation == 'job' and payload.get('suffix') == '/cancel'))
+                    (operation == 'job' and payload.get('suffix') in {'/approve', '/cancel'}))
                 scope = 'write' if write_operation else 'read'
                 delegated = accept_from_peer(self.state, bound_peer(self.state, node.node_id),
                     assertion=str(request.get("delegation_assertion") or ""),
@@ -106,7 +106,7 @@ class FederationPublicDataRoutesMixin:
                     or type(payload.get('requires_publish', False)) is not bool
                     or type(payload.get('requires_edit', False)) is not bool
                     or payload.get('source_kind', 'local') not in ('local', 'catalog')
-                    or set(payload) - {'research_id', 'report_id', 'publication_ref', 'branch_ref', 'attachment', 'metadata_only', 'requires_publish', 'requires_edit', 'source_kind'}):
+                    or set(payload) - {'research_id', 'report_id', 'publication_ref', 'branch_ref', 'attachment', 'metadata_only', 'requires_publish', 'requires_edit', 'source_kind', 'expected_generation', 'expected_projection_hash', 'profile_ref'}):
                 raise PermissionError('verified report reader is required')
             store = report_store_from_environment()
             if payload.get('source_kind') == 'catalog':
@@ -117,8 +117,11 @@ class FederationPublicDataRoutesMixin:
             result = service.read(session=context[1], research_id=payload.get('research_id'),
                 report_id=payload.get('report_id'), publication_ref=str(payload.get('publication_ref') or ''),
                 branch_ref=str(payload.get('branch_ref') or ''), attachment=str(payload.get('attachment') or ''),
+                **({key: payload.get(key) for key in ('expected_generation', 'expected_projection_hash')}
+                   if 'expected_generation' in payload or 'expected_projection_hash' in payload else {}),
                 **({'metadata_only': True} if payload.get('metadata_only') else {}),
                 **({'requires_publish': True} if payload.get('requires_publish') else {}),
+                **({'profile_ref': payload['profile_ref']} if payload.get('profile_ref') else {}),
                 **({'requires_edit': True} if payload.get('requires_edit') else {}))
             if payload.get('attachment'):
                 return {'content_base64': base64.b64encode(result['content']).decode('ascii'),
@@ -128,7 +131,7 @@ class FederationPublicDataRoutesMixin:
             if viewer is None:
                 raise PermissionError("execution nodes require an account identity")
             if operation == "resolve-selection":
-                from server.modules.single_factor_test.execution_nodes import bind_prepared_execution
+                from server.modules.nautilus_workbench.execution_nodes import bind_prepared_execution
                 prepared = payload["prepared"]
                 if not isinstance(prepared,dict):raise ValueError("input requirements are required")
                 prepared = {**prepared,"owner":viewer}
@@ -138,9 +141,22 @@ class FederationPublicDataRoutesMixin:
                 value = self.state.test_authoring.node_job_operation(
                     job_id=str(payload.get("job_id") or ""), suffix=suffix, owner=viewer)
                 return {"response": value.payload, "status": value.status}
+            if operation == "run-spec":
+                from server.services.research_runs import load_run_spec
+                digest = payload.get("run_spec_hash")
+                if set(payload) != {"run_spec_hash"} or not isinstance(digest, str):
+                    raise ValueError("run_spec_hash is required")
+                value = load_run_spec(run_spec_hash=digest, owner=viewer)
+                return {"run_spec": value, "source_server_id": self.state.server_id}
             if operation == "targets":
-                from server.modules.single_factor_test.execution_nodes import visible_targets
+                from server.modules.nautilus_workbench.execution_nodes import visible_targets
                 return {"targets": visible_targets(viewer), "manager_id": self.state.server_id}
+            if operation == "data-column-options":
+                from server.modules.nautilus_workbench.execution_nodes import data_column_options_for_query
+                filters = payload.get("filters")
+                if not isinstance(filters, dict):
+                    raise ValueError("data-column option filters are required")
+                return data_column_options_for_query(viewer, filters)
             if operation in {"preview", "submit"}:
                 path = "/api/runs/preview" if operation == "preview" else "/api/runs"
                 request = payload.get("request")

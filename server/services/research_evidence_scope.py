@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 from tools.cli.factor_subject_refs import validate_factor_subject_ref
-from tools.factors.formula_identity import require_frozen_factor
+from tools.cli.identities.factor import require_frozen_factor
 
 _REF = re.compile(r"^evidence:[a-z_]+:sha256:[0-9a-f]{64}$")
 

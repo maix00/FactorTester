@@ -121,7 +121,7 @@ createRoot(document.getElementById('root')!).render(<Harness/>);
                     assert "/api/research/r1" in page.evaluate("window.fixture.requests")
                     detail = page.get_by_test_id("detail")
                     for label in ("详情", "研究报告", "证据", "研究身份", "研究工作区"):
-                        assert detail.get_by_role("tab", name=label, exact=True).is_visible()
+                        detail.get_by_role("tab", name=label, exact=True).wait_for(state="visible")
                     assert detail.get_by_role("button", name="打开编辑器").count() == 0
                     assert detail.locator('iframe[src*="/researches/"]').count() == 0
                     page.wait_for_function("window.fixture.context()?.researchId === 'r1'")

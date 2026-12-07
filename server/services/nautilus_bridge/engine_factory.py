@@ -9,20 +9,27 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from server.services.nautilus_bridge.config import (
     FrozenExecutionPlan,
     UnsupportedExecutionConfig,
 )
 
+if TYPE_CHECKING:
+    from server.services.nautilus_bridge.historical_fees import FeeRuleAt
+
+REPLAY_BAR_CACHE_CAPACITY = 128
+
 
 def build_backtest_engine(
     plan: FrozenExecutionPlan,
     instruments_by_strategy: Mapping[str, Sequence[Any]],
     *,
-    fee_models_by_venue: Mapping[str, Any] | None = None,
+    historical_fee_schedules: Mapping[str, Mapping[str, tuple[FeeRuleAt, ...]]] | None = None,
+    settlement_eligibility: Mapping[str, bool] | None = None,
     trader_id: str = "FT-BACKTEST",
+    bypass_logging: bool = False,
 ) -> Any:
     """Construct one native BacktestEngine with all frozen venues/instruments.
 
@@ -30,39 +37,6 @@ def build_backtest_engine(
     function verifies each InstrumentId venue against that strategy's frozen
     route, then registers the unique instrument union exactly once.
     """
-    historical_fee_venues = {
-        str(item["name"])
-        for item in plan.venues
-        if item.get("native_config", {}).get("fee_model", {}).get("type") == "historical_schedule"
-    }
-    if historical_fee_venues:
-        if not isinstance(fee_models_by_venue, Mapping):
-            raise UnsupportedExecutionConfig(
-                "venues.native_config.fee_model.schedule_ref",
-                "historical fee schedules need per-Venue Nautilus FeeModels",
-            )
-        missing = historical_fee_venues - set(map(str, fee_models_by_venue))
-        unexpected = set(map(str, fee_models_by_venue)) - historical_fee_venues
-        if missing or unexpected:
-            detail = []
-            if missing:
-                detail.append("missing " + ", ".join(sorted(missing)))
-            if unexpected:
-                detail.append("unexpected " + ", ".join(sorted(unexpected)))
-            raise UnsupportedExecutionConfig(
-                "fee_models_by_venue", "historical FeeModel mapping must match the frozen Venues: "
-                + "; ".join(detail),
-            )
-    elif fee_models_by_venue:
-        raise UnsupportedExecutionConfig(
-            "fee_models_by_venue", "no Venue selects a historical FeeModel schedule",
-        )
-    if plan.instrument_execution_policy.requires_daily_settlement_adapter:
-        raise UnsupportedExecutionConfig(
-            "instrument_execution_policy.daily_settlement",
-            "the engine factory requires the frozen official settlement-event stream before enabling DMTM",
-        )
-
     routes = {str(item["strategy_id"]): item for item in plan.strategy_venue_bindings}
     if set(instruments_by_strategy) != set(routes):
         raise UnsupportedExecutionConfig(
@@ -121,8 +95,24 @@ def build_backtest_engine(
             "venues", "configured Venues must exactly match the venues in resolved strategy instruments",
         )
 
+    fee_payloads = _historical_fee_payloads(venues, resolved, historical_fee_schedules or {})
+    if plan.instrument_execution_policy.requires_daily_settlement_adapter and (
+        settlement_eligibility is None
+        or set(settlement_eligibility) != set(resolved)
+        or any(type(eligible) is not bool for eligible in settlement_eligibility.values())
+    ):
+        raise UnsupportedExecutionConfig(
+            "instrument_execution_policy.daily_settlement",
+            "the engine factory requires frozen settlement eligibility for each physical instrument",
+        )
+
     from nautilus_trader.backtest import BacktestEngine
-    from nautilus_trader.config import BacktestEngineConfig
+    from nautilus_trader.common import CacheConfig, LogLevel
+    from nautilus_trader.config import (
+        BacktestEngineConfig,
+        DataEngineConfig,
+        LoggerConfig,
+    )
     from nautilus_trader.execution import (
         BestPriceFillModel,
         CappedOptionFeeModel,
@@ -142,6 +132,7 @@ def build_backtest_engine(
         ThreeTierFillModel,
         TieredNotionalOptionFeeModel,
         TwoTierFillModel,
+        VolumeParticipationFillModel,
     )
     from nautilus_trader.model import (
         AccountType,
@@ -167,6 +158,7 @@ def build_backtest_engine(
 
     overrides = _resolved_cost_basis_overrides(
         plan, instrument_scopes, InstrumentId, PositionCostBasis,
+        settlement_eligibility=settlement_eligibility or {},
     )
     execution_config = ExecutionEngineConfig(
         position_cost_basis=PositionCostBasis.from_str(
@@ -176,13 +168,31 @@ def build_backtest_engine(
     )
     engine = BacktestEngine(config=BacktestEngineConfig(
         trader_id=TraderId.from_str(trader_id),
+        cache=CacheConfig(bar_capacity=REPLAY_BAR_CACHE_CAPACITY),
         exec_engine=execution_config,
+        bypass_logging=bool(bypass_logging),
+        # Large replays persist order events as artifacts instead of emitting per-event INFO lines.
+        logging=LoggerConfig(stdout_level=LogLevel.WARNING, bypass_logging=bool(bypass_logging)),
+        # Keep internally aggregated continuous Bars aligned to actual source
+        # events across trading-session gaps.
+        data_engine=DataEngineConfig(time_bars_build_with_no_updates=False),
     ))
     try:
         for name, config in venues.items():
             native = config["native_config"]
+            venue = Venue.from_str(name)
+            # Nautilus requires a model when creating the venue. Historical venues
+            # replace this initial model before registering any instruments.
+            fee_model = (
+                MakerTakerFeeModel(Decimal(0), Decimal(0))
+                if name in fee_payloads else _venue_fee_model(
+                    config, Money, FixedFeeModel, PerContractFeeModel,
+                    MakerTakerFeeModel, ProbabilityPriceFeeModel,
+                    CappedOptionFeeModel, TieredNotionalOptionFeeModel, InstrumentId,
+                )
+            )
             engine.add_venue(
-                venue=Venue.from_str(name),
+                venue=venue,
                 oms_type=OmsType.from_str(config["oms_type"]),
                 account_type=AccountType.from_str(config["account_type"]),
                 starting_balances=[Money.from_str(value) for value in config["starting_balances"]],
@@ -206,13 +216,9 @@ def build_backtest_engine(
                     SizeAwareFillModel=SizeAwareFillModel,
                     CompetitionAwareFillModel=CompetitionAwareFillModel,
                     MarketHoursFillModel=MarketHoursFillModel,
+                    VolumeParticipationFillModel=VolumeParticipationFillModel,
                 ),
-                fee_model=_venue_fee_model(
-                    plan, config, fee_models_by_venue, Money,
-                    FixedFeeModel, PerContractFeeModel,
-                    MakerTakerFeeModel, ProbabilityPriceFeeModel,
-                    CappedOptionFeeModel, TieredNotionalOptionFeeModel, InstrumentId,
-                ),
+                fee_model=fee_model,
                 latency_model=_latency_model(native["latency_model"], StaticLatencyModel),
                 book_type=BookType.from_str(native["book_type"]),
                 routing=native["routing"],
@@ -239,6 +245,10 @@ def build_backtest_engine(
                 bar_volume_weights_bps=native["bar_volume_weights_bps"],
                 bar_volume_remainder_to=native["bar_volume_remainder_to"],
             )
+            if name in fee_payloads:
+                from nautilus_trader._libnautilus import install_historical_fee_model
+
+                install_historical_fee_model(engine, venue, fee_payloads[name])
         for instrument in resolved.values():
             engine.add_instrument(instrument)
     except Exception:
@@ -264,6 +274,8 @@ def _resolved_cost_basis_overrides(
     scopes_by_instrument: Mapping[str, set[tuple[str, ...]]],
     instrument_id_type: Any,
     basis_type: Any,
+    *,
+    settlement_eligibility: Mapping[str, bool],
 ) -> dict[Any, Any]:
     policy = plan.instrument_execution_policy
     if not (policy.cost_basis_scope_overrides or policy.cost_basis_instrument_overrides):
@@ -274,7 +286,7 @@ def _resolved_cost_basis_overrides(
             str(policy.resolve_for_instrument(
                 instrument_id,
                 product_scope_refs=scope,
-                daily_settlement_eligible=False,
+                daily_settlement_eligible=settlement_eligibility.get(instrument_id, False),
             )["position_cost_basis"])
             for scope in scopes
         }
@@ -289,31 +301,44 @@ def _resolved_cost_basis_overrides(
     return result
 
 
-def _fee_model_for_venue(
-    plan: FrozenExecutionPlan, venue_id: str,
-    fee_models_by_venue: Mapping[str, Any] | None,
-    maker_taker_fee_model: Any, per_contract_fee_model: Any, money_type: Any,
-) -> Any:
-    if plan.fee == "historical_schedule":
-        model = (fee_models_by_venue or {}).get(venue_id)
-        if model is None:
+def _historical_fee_payloads(venues, instruments, schedules):
+    historical = {
+        name: venue["native_config"]["fee_model"]["schedule_ref"]
+        for name, venue in venues.items()
+        if venue["native_config"]["fee_model"]["type"] == "historical_schedule"
+    }
+    if set(schedules) != set(historical):
+        raise UnsupportedExecutionConfig(
+            "historical_fee_schedules", "fee schedules must match the historical fee Venues",
+        )
+    if not historical:
+        return {}
+
+    from server.services.nautilus_bridge.historical_fees import (
+        native_fee_schedule_payload,
+        native_fee_schedule_ref,
+    )
+
+    payloads = {}
+    for venue, ref in historical.items():
+        contract_ids = {identity for identity, instrument in instruments.items()
+                        if str(instrument.id.venue) == venue}
+        schedule = schedules[venue]
+        if set(schedule) != contract_ids:
             raise UnsupportedExecutionConfig(
-                "fee_models_by_venue", f"Venue {venue_id} has no compiled historical Nautilus FeeModel",
+                "historical_fee_schedules", f"{venue} requires a fee schedule for each physical contract",
             )
-        return model
-    if plan.fee == "zero":
-        return maker_taker_fee_model(Decimal(0), Decimal(0))
-    if plan.fee == "per_contract":
-        values = dict(plan.fee_details)
-        commission = money_type.from_str(f"{values['amount']} {values['currency']}")
-        return per_contract_fee_model(commission)
-    raise UnsupportedExecutionConfig("fee_mode", f"unsupported compiled fee mode {plan.fee!r}")
+        payload = native_fee_schedule_payload(schedule)
+        if native_fee_schedule_ref(payload) != ref:
+            raise UnsupportedExecutionConfig(
+                "historical_fee_schedules", f"{venue} fee schedule differs from the frozen ref",
+            )
+        payloads[venue] = payload
+    return payloads
 
 
 def _venue_fee_model(
-    plan: FrozenExecutionPlan,
     venue: Mapping[str, Any],
-    fee_models_by_venue: Mapping[str, Any] | None,
     money_type: Any,
     fixed_fee_model: Any,
     per_contract_fee_model: Any,
@@ -326,23 +351,11 @@ def _venue_fee_model(
     spec = venue["native_config"]["fee_model"]
     model_type = spec["type"]
     venue_id = str(venue["name"])
-    if model_type == "unconfigured":
+    if model_type in {"unconfigured", "inherit"}:
         raise UnsupportedExecutionConfig(
             f"venues.{venue_id}.native_config.fee_model",
             "Nautilus requires an explicit FeeModel for every simulated Venue",
         )
-    if model_type == "inherit":
-        return _fee_model_for_venue(
-            plan, venue_id, fee_models_by_venue,
-            maker_taker_fee_model, per_contract_fee_model, money_type,
-        )
-    if model_type == "historical_schedule":
-        model = (fee_models_by_venue or {}).get(venue_id)
-        if model is None:
-            raise UnsupportedExecutionConfig(
-                "fee_models_by_venue", f"Venue {venue_id} has no compiled Nautilus FeeModel",
-            )
-        return model
     if model_type == "zero":
         return maker_taker_fee_model(Decimal(0), Decimal(0))
     if model_type in {"fixed", "per_contract"}:
@@ -395,6 +408,7 @@ def _fill_model(config: Mapping[str, Any], **constructors: Any) -> Any:
         "size_aware": "SizeAwareFillModel",
         "competition_aware": "CompetitionAwareFillModel",
         "market_hours": "MarketHoursFillModel",
+        "volume_participation": "VolumeParticipationFillModel",
     }.get(model_type)
     constructor = constructors.get(class_name)
     if constructor is None:
@@ -408,6 +422,8 @@ def _fill_model(config: Mapping[str, Any], **constructors: Any) -> Any:
     )
     if model_type == "competition_aware":
         return constructor(*args, liquidity_factor=float(config["liquidity_factor"]))
+    if model_type == "volume_participation":
+        return constructor(float(config["participation_rate"]), *args)
     return constructor(*args)
 
 

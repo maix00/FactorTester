@@ -23,6 +23,7 @@ import re
 import sqlite3
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from enum import Enum
 from functools import lru_cache
 from typing import Any, Protocol, cast
@@ -301,6 +302,45 @@ class FieldHistoryProvider:
     @classmethod
     def from_records(cls, records: Iterable[Mapping[str, Any]]) -> "FieldHistoryProvider":
         return cls(pd.DataFrame(list(records)))
+
+    def effective_timestamps(
+        self, instrument: Any, fields: Iterable[str], *,
+        instrument_type: str | None = "future",
+    ) -> tuple[pd.Timestamp, ...]:
+        """Return candidate exact boundaries from the same scope as point lookups."""
+        timestamps, _ = self.effective_rule_boundaries(instrument, fields, instrument_type=instrument_type)
+        return timestamps
+
+    def effective_rule_boundaries(
+        self, instrument: Any, fields: Iterable[str], *,
+        instrument_type: str | None = "future",
+    ) -> tuple[tuple[pd.Timestamp, ...], tuple[date, ...] | None]:
+        """Return exact and day-only candidate boundaries for a fixed contract.
+
+        A product-level identity may switch contracts between trading days.
+        Its day-only boundaries are unknown, so consumers must sample each day.
+        """
+        identity = _resolve_field_instrument_identity(instrument, instrument_type=instrument_type)
+        # A string names a fixed physical contract. Object adapters can
+        # resolve a day-dependent contract even when their name parses as one.
+        contract_code = identity.contract_code if isinstance(instrument, str) else None
+        timestamps: set[pd.Timestamp] = set()
+        days: set[date] = set()
+        for name in fields:
+            try:
+                subset = self._subset(
+                    identity.product_code, name, identity.instrument_type, exchange=identity.exchange,
+                )
+            except MissingHistoricalField:
+                # Point lookups validate that a required field has an eligible value.
+                continue
+            if contract_code:
+                subset = _filter_contract_scope(subset, contract_code)
+            exact = _series(subset, "effective_timestamp")
+            timestamps.update(exact.dropna())
+            if contract_code:
+                days.update(_series(subset[exact.isna()], "effective_trading_day").dt.date)
+        return tuple(sorted(timestamps)), tuple(sorted(days)) if contract_code else None
 
     def resolve_by_trading_day(
         self,
@@ -2329,24 +2369,8 @@ def _timestamps_for_historical_field_index(index: Iterable[Any]) -> list[Any]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run a MarketDataModule-style historical-field lookup."""
+    """Inspect historical market-rule fields without starting a backtest runtime."""
     import argparse
-    import importlib.util
-    from pathlib import Path
-
-    from tools.testers.backtest.engines.native.state import BacktestRunState
-    from tools.testers.backtest.engines.native.scheduler import EventQueue, FlowContext
-
-    repo_root = Path(__file__).resolve().parents[2]
-    market_data_path = str(repo_root / "tools/testers/backtest/modules/market_data.py")
-    market_data_spec = importlib.util.spec_from_file_location("_field_history_market_data_audit", market_data_path)
-    if market_data_spec is None or market_data_spec.loader is None:
-        raise RuntimeError(f"cannot load MarketDataModule from {market_data_path}")
-    market_data_module = importlib.util.module_from_spec(market_data_spec)
-    market_data_spec.loader.exec_module(market_data_module)
-    MarketDataModule = market_data_module.MarketDataModule
-    current_historical_fields_at = market_data_module.current_historical_fields_at
-    historical_field_frames_for_market_data = market_data_module.historical_field_frames_for_market_data
 
     try:
         from settings import CACHE_DB_PATH
@@ -2381,38 +2405,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     timestamp = _localise_timestamp(args.timestamp, str(args.timezone))
     if args.trading_day:
         resolver = TimestampTradingDayResolver({_normalise_timestamp_key(timestamp): args.trading_day})
-        price_frame = pd.DataFrame({product: [1.0]}, index=pd.DatetimeIndex([_normalise_timestamp_key(timestamp)]))
     else:
         price_frame = _price_frame_for_market_data_query(product, timestamp)
         resolver = build_trading_day_resolver_from_market_data(price_frame)
     trading_day = resolver.resolve_trading_day(timestamp, _instrument_name(product))
-    raw_prices = pd.DataFrame({product: [1.0]}, index=pd.DatetimeIndex([_normalise_timestamp_key(timestamp)]))
-    historical_field_frames = historical_field_frames_for_market_data(
+    timestamp_key = _normalise_timestamp_key(timestamp)
+    historical_field_frames = historical_fields_frame_for_products(
         [product],
-        raw_prices.index,
+        [timestamp_key],
         provider=provider,
         trading_day_resolver=resolver,
         field_names=tuple(args.fields),
-        policy=str(HistoricalFieldFallbackPolicy.STRICT_HISTORICAL.value),
+        instrument_type=args.instrument_type,
+        fallback=HistoricalFieldFallbackPolicy.STRICT_HISTORICAL,
     )
-
-    account = BacktestRunState()
-    setattr(account, "raw_market_data", {
-        "raw_prices": raw_prices,
-        "historical_field_provider": provider,
-        "trading_day_resolver": resolver,
-        "historical_field_policy": str(HistoricalFieldFallbackPolicy.STRICT_HISTORICAL.value),
-        "historical_field_names": tuple(args.fields),
-        "historical_field_frames": historical_field_frames,
-    })
-    setup_ctx = FlowContext(timestamp=None, event_queue=EventQueue())
-    MarketDataModule.load_raw_market_data.compute(account, setup_ctx)
-    MarketDataModule.causal_valuation.compute(account, setup_ctx)
-
-    event_ctx = FlowContext(timestamp=_normalise_timestamp_key(timestamp), event_queue=EventQueue())
-    MarketDataModule.lookup_historical_fields_on_signal.compute(account, event_ctx)
-    module_values = current_historical_fields_at(account, _normalise_timestamp_key(timestamp))
-    product_values = module_values.get(str(product), {})
 
     print(f"db={args.db}")
     print(
@@ -2429,21 +2435,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     for field_name in args.fields:
         resolved = resolved_values[str(field_name)]
-        module_value = product_values.get(str(field_name))
+        frame = historical_field_frames[str(field_name)]
+        module_value = (
+            frame.at[timestamp_key, product]
+            if timestamp_key in frame.index and product in frame.columns
+            else None
+        )
         print(
             f"{field_name}: value={module_value} "
             f"product={resolved.instrument} contract={resolved.contract_code or '-'} "
             f"effective_day={resolved.effective_trading_day.date()} "
             f"effective_timestamp={resolved.effective_timestamp or '-'} "
-            f"provider={resolved.provider}/{resolved.source_key} via=MarketDataModule"
+            f"provider={resolved.provider}/{resolved.source_key} via=FieldHistoryProvider"
         )
     return 0
 
 
 if __name__ == "__main__":
     # Manual audit case:
-    # Product query goes through Product -> market-data trading_day mapping ->
-    # FieldHistoryProvider, matching the MarketDataModule consumption shape.
+    # This audit intentionally uses the field-provider layer directly; it does
+    # not instantiate the retired Python backtest runtime.
     AUDIT_PRODUCT = "BZ.DCE"
     AUDIT_PRODUCT = "DCE|F|BZ|2604"
     AUDIT_TIMESTAMP = "2026-03-09 21:00:00+08:00"

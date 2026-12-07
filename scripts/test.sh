@@ -53,4 +53,10 @@ fi
 
 echo "[test] cmd=python -m pytest -q ${*:-<full suite>}"
 
-conda run --no-capture-output -n "${ENV_NAME}" python -m pytest -q "$@"
+# Vendored dependencies carry their own suites and environment assumptions.
+# Root acceptance runs the TradeResearch suite; vendor suites are invoked from
+# their own workspaces when explicitly needed.
+conda run --no-capture-output -n "${ENV_NAME}" python -m pytest -q \
+  --ignore=vendor/nautilus_trader \
+  --ignore=vendor/py-alpha-lib \
+  "$@"

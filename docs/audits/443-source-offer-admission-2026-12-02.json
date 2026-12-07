@@ -1,0 +1,74 @@
+{
+  "observed_date": "2026-12-02 Asia/Taipei",
+  "checkout_before_review": "a0df6227d",
+  "review_closed_utc": "2026-12-02T03:28:51Z",
+  "scope": "read-only existing authorized public host metadata; local code and synthetic tests; no production changes",
+  "node_descriptor": {
+    "sha256": "37877fa5319be08f919de788b032416642c7f8fc82477cd6d50dd91584f618a4",
+    "offers": 0,
+    "runtime_adapters": 0,
+    "market_endpoint_configured": false,
+    "registrations_wrapper": false,
+    "read_only_bind_mount": true
+  },
+  "runtime_mounts": {
+    "/data": "read-only bind",
+    "/config/node.json": "read-only bind",
+    "/opt/factortester/.settings": "read-only bind",
+    "/shared-cache": "writable bind"
+  },
+  "deployed_sources": {
+    "worker_revision": "823a4a67c3e417ecaf4b6f3574d2035ea68880d7",
+    "remote_py_sha256": "367bafb01ff6ea41e134176c156941f3b7125c1fcdc301d49269182f729531d7",
+    "node_service_py_sha256": "277dd595366beb918087413777eb553cf62aef7579d13a91f9d2e6ecd05b3201",
+    "both_match_revision_files": true,
+    "generic_inventory_command_present": false,
+    "local_contract_inventory_present": false,
+    "local_bundle": {
+      "bundle_id": "Local",
+      "schema_version": 1,
+      "version": "1",
+      "member_count": 5,
+      "manifest_sha256": "c72def6bcc6faf085d7856108ca27342f1e8ba2a33d30fd924fb1c9d6d914675",
+      "execution_inventory_members": []
+    }
+  },
+  "issue_443_inventory": {
+    "commit": "0e8df0aa1",
+    "command": "scripts/server/execution_node_inventory.py",
+    "source_entrypoint": "sources.LocalCNFutures.execution_inventory:inventory_contract_bars",
+    "manifest": "sources/Local/bundle.json",
+    "max_explicit_bindings": 64,
+    "max_input_json_bytes_each": 1048576,
+    "max_total_footer_bytes": 8388608,
+    "max_row_groups_per_file": 1024,
+    "candidate_only": true,
+    "applies_descriptor": false,
+    "footer_coverage_proves_no_gaps": false
+  },
+  "conclusions": [
+    "The descriptor itself contains zero offers; this is not evidence that Manager dropped a nonempty inventory.",
+    "Heartbeat forwards explicit descriptor metadata; it does not discover installations or scan mounted products.",
+    "Current descriptor produces the expected empty inventory. #443 adds candidate review tooling absent from the deployed revision, but merely deploying it would not populate offers.",
+    "Installed Bundle metadata is not a validated installation, selected product binding, source offer, full data-coverage proof or trading-rule admission.",
+    "Empty user-visible target projection remains a separate authorization/directory question; zero offers does not itself hide an authorized node."
+  ],
+  "leomax_access": {
+    "machine_details_independently_verified": false,
+    "remote_host_execution_tool_exposed": false,
+    "named_ssh_alias_present": false,
+    "network_probe_or_unknown_target_access": false,
+    "read_only_selfcheck_authorized_by_task": true,
+    "selfcheck_executed": false,
+    "blocker": "No established execution channel to LeoMax from this session; user can run the documented read-only PowerShell commands."
+  },
+  "verification": {
+    "focused_tests_passed": 47,
+    "warning_as_error_tests_passed": 34,
+    "native_builds": 0,
+    "public_source_inventory_commands_executed": 0,
+    "production_registrations": 0,
+    "permission_changes": 0,
+    "normal_hook_after_response_cleanup_passed": 25
+  }
+}

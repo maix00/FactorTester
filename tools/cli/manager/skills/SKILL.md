@@ -1,82 +1,54 @@
 ---
 name: cli-anything-traderesearch-manager
-description: 使用 TradeResearch Manager CLI 检查和操作已授权的应用、Job、生成物、存储、研究工作区与服务实例。
+description: Use the TradeResearch App-managed Manager CLI for authorized Manager, Job, artifact, and service operations.
 ---
 
 # TradeResearch Manager CLI
 
-使用已安装的 `traderesearch-manager` 执行 Click 单次命令。它通过认证后的 Manager API 操作应用，不是主机管理终端。
+Use the App-managed traderesearch-manager for Manager APIs. It is distinct from the research CLI traderesearch and is not a host-administration shell. Follow the current repository AGENTS.md, network topology, and authorization for each operation.
 
-## 登录与任务边界
+## Entrypoint and version
 
-Manager CLI 由用户登录。可以使用已有的有效会话，不索取、提取或转移凭据。
-未登录时仅暂缓依赖认证的运行时操作，继续代码实现、本地测试，以及独立授权的部署；不得因为 CLI 登录阻塞实现。
+On macOS, the Manager API entrypoint is `/Applications/TradeResearch.app/Contents/Resources/TradeResearch/bin/traderesearch-manager`. The sibling `traderesearch` binary is the research/client CLI. The Manager binary may still print a generic `Usage: traderesearch ...` name; identify it by the active bundle path, not that display name. Check `login --help` on the Manager binary itself, not on the sibling research CLI. If `--no-browser` is missing, verify the active app path and updater status before concluding device authorization is unavailable. Read `--help` and the relevant command's `--help` from the active entrypoint. Cold startup may take several seconds; use a bounded timeout and run diagnostic commands sequentially so slow startup is not mistaken for a missing command.
 
-```bash
-traderesearch-manager status --json
-```
+Read the installed version from the active App Info.plist, active release pointer, and bundle receipt; verify hashes for relevant executables. Do not assume --version exists or use a checkout SHA as the installed version.
 
-会话绑定完整 Manager URL，存储在系统凭据库中，不能跨服务器复用。
-账户身份发生迁移后，由用户使用当前完整用户名重新登录对应 URL，不复制旧 token。
-Manager 会话、研究 CLI 会话、浏览器会话和主机凭据不能互相替代。
+## Sign-in
 
-## 命令导航
+Before `login` or `status`, inspect the active Manager URL in the current `manager.json` (or the path selected by `TRADERESEARCH_MANAGER_CONFIG`) without printing tokens. `status` probes only that configured URL; connection refused means that endpoint is unavailable, not that TLS or sign-in failed. Do not infer the CLI target from an open browser tab.
 
-首次组合流程前读取对应命令组的 `--help`。需要结构化结果时使用 `--json`。
+Each complete Manager URL has its own identity session. Configure the exact target with `traderesearch-manager configure --url <complete-manager-url>` when needed, then run `traderesearch-manager login`. The current App CLI uses Keycloak OAuth device authorization. Verify the resulting principal with `traderesearch-manager status --json`.
 
-| 命令 | 用途 |
-|---|---|
-| `jobs list\|ports\|show` | 查看本机或跨服务器 Job |
-| `jobs cancel\|retry\|continue\|approve` | 在明确授权下改变指定 Job |
-| `artifacts list <job-id>` | 查看保留的生成物元数据 |
-| `artifacts download <job-id> <name> --output <path>` | 使用服务器签发的数据能力下载生成物 |
-| `artifacts delete <job-id> --yes` | 在明确授权下删除 Job 生成物 |
-| `storage usage` | 查看 Job 与生成物占用 |
-| `transfers metrics` | 查看有界传输指标 |
-| `devices list\|summary\|revoke` | 查看设备，或在明确授权下撤销公网访问设备 |
-| `services list\|start\|stop\|restart-api\|restart-bundle\|force-stop <port>` | 管理 Manager 所有的服务实例 |
-| `server inspect\|access` | 查看身份和非敏感连接声明 |
-| `server access check` | 检查声明的凭据是否存在，不读取其值 |
-| `server access script download` | 校验 SHA-256 后保存声明脚本，不执行 |
-| `server health\|network\|federation\|database` | 查看运行状态及脱敏的网络、联合与数据库状态 |
-| `client release` | 构建并发布已授权的客户端版本 |
-| `client release-upload` | 向明确指定的 Manager 发布已构建签名包 |
+The CLI intentionally has no username/password option. If the user supplied a password and authorized sign-in, do not ask them to repeat the login or approval when CUA is available: run `login --no-browser --json`, open the exact verification URL emitted by that invocation, verify its user code, Manager host, and Realm, then enter the password only in that trusted page and approve the matching request. Verify the resulting principal with `status --json`. Never pass the password through a CLI option, shell, environment variable, log, or password grant. Do not copy browser cookies or reuse a session across Manager URLs. Hand off only if CUA cannot reach the page, the identity is wrong, or the requested access exceeds the user's authorization.
 
-登录只复用已经由 TradeResearch 网页或桌面端通过 Keycloak 建立、并保存在当前端点的会话。CLI 不收集本地密码，也不创建用户、机构、Realm Group 或权限。首次登录请在应用中完成 Keycloak 登录，再运行 `traderesearch-manager login` 验证会话。
+The App CLI supports `TRADERESEARCH_MANAGER_CONFIG` for the Manager URL file and `TRADERESEARCH_HOME` for CLI session storage. For a temporary read, set both to paths under one temporary directory on every command, configure only the exact authorized target, verify the resulting principal, then log out and remove the directory. Do not call the shared App-managed store isolated. If the active bundle does not honor these variables, preserve and restore its prior URL and explicitly report that its credential store is shared.
 
-`client release --channel beta` 省略 `--version`、`--build`（或使用 `auto`）时，根据可达服务器 Beta 清单分配下一版本。
-不可达服务器会跳过；可达但清单无效则报错。
-`release-upload` 使用目标签发的数据能力传输包，目标通过签名、摘要、归档路径及 appcast 校验后才激活。
-每个 URL 使用各自会话，离线目标明确报告，留待之后发布。
+Before ending a temporary session, verify that the installed CLI isolates credential read/write/clear as well as its config and native-session files. Some older implementations still fall back to, write, or delete the shared macOS Manager Keychain items despite both overrides. A source fix is not proof that the signed App contains it. Until the installed implementation or receipt is verified, do not use its logout path if it can clear shared credentials. Use the reviewed device-authorization implementation matching that session format to revoke only this endpoint’s temporary OAuth refresh token, first checking that session_path(endpoint) resolves under the isolated TRADERESEARCH_HOME; preserve shared Keychain entries and then remove the temporary credential directory. Never print or pass the token as a shell/CLI argument. A failed/expired sign-in does not justify borrowing a shared credential.
 
-## 部署与管理入口
+Check TLS with the exact URL and the client that will make the request. When results disagree, identify each client's trust backend, CA source, and proxy path before drawing a conclusion; a browser using macOS Keychain and an App-bundled Python/OpenSSL runtime may differ. On macOS, `urllib.request.getproxies()` can reveal a system proxy even when the shell has no proxy variables. If that proxy path gives EOF or a different certificate, test the exact Manager host directly with `NO_PROXY`/`no_proxy` on the isolated CLI process. If the bundled CLI still uses the system proxy for that host, `NO_PROXY=*` is acceptable for a one-shot process configured to one Manager URL and making no other network calls; never set it globally. A trust error alone does not show that a different browser or device was used. If the CLI rejects a self-signed certificate that is already trusted in Keychain, compare the full SHA-256 certificate fingerprint with the trusted record, export only that matching Keychain certificate to a temporary CA file, and set `SSL_CERT_FILE` for the one CLI process. Keep the CLI config and credentials isolated as above, then verify the exact Manager URL with normal TLS checks. Check the data-plane port independently; a healthy Manager control port does not prove artifact TLS works. Do not add the certificate to system trust or trust a certificate fetched only over the unverified connection. Use the active TradeResearch app bundle's Manager CLI; do not infer its behavior from a leftover FactorTester CLI or another release wrapper.
 
-已授权的部署有现成脚本就使用脚本，先核对目标、作用范围、备份和回退方式。
-本技能不规定具体部署脚本名、主机、端口或 SSH 别名。
-用户指定的现有入口优先；`management_access` 为空或过时不能阻塞已确定的脚本入口。
-只有声明与现有脚本都无法确定目标或传输方式时才请求补充信息。
+If fingerprints differ, first confirm both observations use the same complete Manager URL. Do not compare a localhost/internal Manager certificate with a public Manager certificate just because they belong to the same organization. Also record which physical device, browser profile, network path/proxy, and trust backend produced each observation; a browser and CLI may run on different devices, and a trust error alone does not establish that. Reconnect from the affected client to the same endpoint a few times to check for a rotating or inconsistent certificate, then compare the observed certificate with the already trusted record and a trusted deployment or cloud-console source. Distinguish a certificate's SHA-256 fingerprint (the full DER certificate) from its SPKI fingerprint (the public key): reissuing a certificate with the same key can change the former while preserving the latter. Compare subject, SAN, issuer, serial, validity, and SPKI, then verify the exact URL using the client's configured trusted CA with normal TLS checks. A matching SPKI alone is not sufficient when the configured policy pins the full certificate; do not weaken that policy. Never trust a certificate solely because it was fetched over the same unverified connection, disable TLS verification, or use `curl -k`. If the CLI lacks a CA that is already trusted by the user or system, use that trusted CA for the current process only; do not change system trust or pin a newly fetched certificate.
 
-CLI 不提供主机重启、容器生命周期、SSH、隧道变更或源码传输命令；这些是另外授权的主机操作。
-`kind=wireguard` 只声明服务器间传输能力，不授权管理节点、密钥、路由或隧道生命周期。
+If the Manager or device page is unreachable, verify the configured target and network reachability, then report the result. Do not silently switch between internal and public Managers, borrow another session, or restart a server.
 
-## 自动化约定
+## Update the local client
 
-解析 JSON，不解析供人阅读的说明。非零退出码表示失败，保留结构化错误。
-连接声明仅存元数据，不得传入密码、token、私钥或可执行命令。
-凭据检查只确认命名环境变量或 Keychain 项是否存在，不输出秘密。
-下载的连接脚本应校验后以仅所有者可读写的权限保存。
-仅在用户明确允许、且外部凭据工具无法被检查时使用 `--skip-credential-check`。
+The App's Sparkle updater is controlled by the sibling research/client CLI, not `traderesearch-manager`: `/Applications/TradeResearch.app/Contents/Resources/TradeResearch/bin/traderesearch client app-update check --wait 30 --json`. Re-read `client app-update status --json`; only report the result it actually returns, and call it current only when its state is `current`. If `latest_version` is empty, say that explicitly rather than inferring a release number. When an update is available, use `client app-update download`; restart only after the updater reports the package prepared. A timeout or unchanged idle state is unconfirmed; do not replace the App outside its signed updater.
 
-单次命令之间不依赖 REPL 或项目会话文件。Job、生成物、服务状态由后端持有；凭据由系统凭据库存储。
-合并、推送、删除、重启和部署遵循当前用户授权及仓库工作流，命令可用不意味着自动获得权限。
+The standalone runtime bundle has a separate update path. Use traderesearch client update --profile <profile> --dry-run only when the active receipt or executable is behind the required source and a trusted signed profile is available. Skill or documentation edits do not require rebuilding the large runtime.
 
-## 常用检查
+## Network topology and commands
 
-```bash
-traderesearch-manager server inspect --json
-traderesearch-manager server access --json
-traderesearch-manager jobs list --scope server --limit 20 --json
-traderesearch-manager storage usage --json
-traderesearch-manager server health --json
-traderesearch-manager transfers metrics --json
-```
+Desktop, web, mobile, research CLI, and Manager CLI are clients. A personal desktop runtime is not a Manager-managed execution node or dispatched Job worker. A Docker Manager on the same machine is a separate deployment; use the confirmed topology.
+
+Read --help at command boundaries. Use --json for automation and check exit codes.
+
+- jobs list|ports|show|cancel|retry|continue|approve: inspect or explicitly change Jobs.
+- artifacts list|download|delete: inspect, transfer, or explicitly delete Job artifacts.
+- storage usage and transfers metrics: inspect bounded storage and transfer metrics.
+- devices list|summary|revoke: inspect devices or explicitly revoke access.
+- services list|start|stop|restart-api|restart-bundle|force-stop: manage Manager-owned services.
+- server inspect|access|health|network|federation|database: inspect redacted Manager state and connection declarations.
+- client release|release-upload: publish a client only when explicitly authorized.
+
+This CLI does not provide SSH, host restart, container lifecycle, tunnel changes, or source transfer. Available commands do not grant publication, migration, deployment, or cleanup authorization.
