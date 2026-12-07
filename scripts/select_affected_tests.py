@@ -2176,5 +2176,18 @@ EXACT_PATH_TESTS["scripts/test/verify_screening_legacy_client.js"] = (
     "tests/scripts/test_legacy_frontend_retirement.py", "tests/scripts/test_screening_workbench_browser.py",
 )
 
+# Retained source hydration must survive the exact dispatched attempt's runners.
+for _source_scope_caller in (
+    "server/jobs/dispatch/retained_sources.py", "server/jobs/dispatch/celery_app.py",
+    "server/jobs/dispatch/worker.py", "server/jobs/dispatch/research_runners.py",
+    "server/jobs/planning/runners.py",
+):
+    EXACT_PATH_TESTS[_source_scope_caller] = tuple(dict.fromkeys((
+        *EXACT_PATH_TESTS.get(_source_scope_caller, ()),
+        "tests/server/test_job_retained_source_scope.py",
+        "tests/server/test_job_dispatch_planning.py",
+        "tests/server/test_job_dispatch_worker.py",
+    )))
+
 if __name__ == "__main__":
     raise SystemExit(main())

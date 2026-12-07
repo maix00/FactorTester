@@ -163,11 +163,13 @@ def execute_plan_payload(
         "kind": record.kind,
         "runner_path": record.runner_path,
         "_owner": record.owner,
+        "job_id": record.job_id,
+        "attempt": record.attempt,
     })
     sink = _PlanSink()
     try:
-        from contextlib import nullcontext
-        source_scope = repo.source_context(record) if hasattr(repo, "source_context") else nullcontext()
+        from .retained_sources import repository_source_scope
+        source_scope = repository_source_scope(repo, record)
         if hasattr(repo, "source_context"):
             payload_value["transient_factor_source_scope_id"] = ""
         with source_scope:
