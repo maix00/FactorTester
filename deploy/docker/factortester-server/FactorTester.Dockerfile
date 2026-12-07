@@ -82,6 +82,7 @@ USER factortester
 FROM manager-runtime AS traderesearch-local-cli-builder
 USER root
 COPY tools/cli /runtime/tools/cli
+COPY tools/strategy_contract /runtime/tools/strategy_contract
 COPY deploy/docker/factortester-public/traderesearch-cli /build/traderesearch-cli
 RUN python -m compileall -q -b /runtime \
     && find /runtime -type f -name '*.py' -delete \

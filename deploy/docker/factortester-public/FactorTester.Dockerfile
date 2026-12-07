@@ -65,6 +65,7 @@ RUN chmod 0755 /usr/bin/bwrap
 FROM factortester-public-deps AS traderesearch-cli-builder
 
 COPY tools/cli /runtime/tools/cli
+COPY tools/strategy_contract /runtime/tools/strategy_contract
 COPY deploy/docker/factortester-public/traderesearch-cli /build/traderesearch-cli
 RUN python -m compileall -q -b /runtime \
     && find /runtime -type f -name '*.py' -delete \
