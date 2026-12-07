@@ -142,7 +142,7 @@ file and do not print rendered Compose output containing it.
 
 Set `TR_DISPATCH_IMAGE`, `TR_BROKER_URL`, `TR_CONTROL_JOB_DB_ROOT`,
 `TR_CONTROL_JOB_DB_NAME`, `TR_CONTROL_DEPLOYMENT_ID`, `TR_CONTROL_SERVICE_PORT`
-and `TR_CONTROL_NETWORK` and `TR_DISPATCH_RUNTIME_SETTINGS` to reviewed existing deployment values.
+and `TR_CONTROL_NETWORK`, `TR_CONTROL_RUNTIME_USER` and `TR_DISPATCH_RUNTIME_SETTINGS` to reviewed existing deployment values.
 The readonly runtime settings must declare `data_dir: /control-jobs` and the
 exact `sqlite_db_path: /control-jobs/<actual Job DB basename>`; no price-source
 paths, user tokens or secrets belong in this file. The dispatcher
@@ -161,3 +161,9 @@ qualify the publisher only, not the compute workload. Roll back by stopping and
 removing only this new dispatcher service, retaining its configuration, the
 central DB, original queue permissions and all Job evidence. No new image build
 or database migration is required.
+
+Run the dispatcher as the existing Manager business UID:GID that owns the Job
+DB directory and WAL files. Do not chmod that directory or grant root DAC
+capabilities: a failed write-access preflight must be fixed by the correct
+existing runtime identity. The image Manager entrypoint normally selects its
+business user; the dispatcher deliberately bypasses that entrypoint.
