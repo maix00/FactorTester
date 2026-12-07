@@ -1,0 +1,39 @@
+{
+  "candidate_main": "6be6a9b99dcc417c129a4e182bb11e5028ccfb81",
+  "task_fix": "5dbfeb635",
+  "feat": "1daa1c9c972b873615adeb850b58e059293e2a57",
+  "qualified_full_main": "3ca0ead454067d096e9b3a96cfb4bdaeadeb2e7b",
+  "tests": {
+    "full_passed": 6567,
+    "full_skipped": 11,
+    "packaging_scope_passed": 247
+  },
+  "public_running_at_preparation": "a69d6bbaa7bfc4893da8199578ce0772b06da23d",
+  "activation_performed": false,
+  "native_build_id": "96d4197085f5ab3892f5544258286af1c357bb8442cc598b0d562426576f20ab",
+  "python_dependency_identity": "98d928a7e66f8ec1238c59a6851b3f2ea95e64c989165f700188e61e4a18dd45",
+  "cleanup": {
+    "scope": "exact private reclaimable cache IDs created by the failed Dec 7 candidate build, children before parents",
+    "freed_bytes": 1584836608,
+    "old_cache_and_running_containers_preserved": true
+  },
+  "receipts": [
+    {
+      "path": ".artifacts/acceptance/443-cli-container-deploy-20261207/tr443-public-owned-failed-cache-cleanup-20261207.json",
+      "sha256": "b15166c973b81b9b53dae5b5529d3a628a1cdf0b45590f21e34e8f894e9dcdcd"
+    },
+    {
+      "path": ".artifacts/acceptance/443-cli-container-deploy-20261207/tr443-public-owned-failed-cache-cleanup-complete-20261207.json",
+      "sha256": "5d29c17d0fb01c7d0833ca019ec0bd82c0b98a25dc52c7633d9d06519b585000"
+    },
+    {
+      "path": ".artifacts/acceptance/443-cli-container-deploy-20261207/tr443-public-build-resource-sample-20261207.txt",
+      "sha256": "752d55ed71d58e84e1c2bc12cf59a534a48a7d1ac836e1cb2e4e2558a72194a5"
+    },
+    {
+      "path": ".artifacts/acceptance/443-cli-container-deploy-20261207/tr443-cli-package-main-push-20261207.log",
+      "sha256": "510d3c547882664db937870134216e41a0c6d2359c80fb1aa4bf095365622275"
+    }
+  ],
+  "status": "candidate-building-not-yet-activated"
+}

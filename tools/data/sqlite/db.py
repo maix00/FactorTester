@@ -25,11 +25,14 @@ def connect_sqlite(
     *,
     foreign_keys: bool = False,
     readonly: bool = False,
+    uri: bool = False,
     timeout: float = 30.0,
     check_same_thread: bool = True,
 ) -> sqlite3.Connection:
     """Open a closing connection; None is SQLite's unnamed temporary disk DB.
 
+    ``uri=True`` also enables readonly URI attachments on writable snapshots;
+    the destination remains an encoded literal filesystem path.
     Persistent owners may retain the connection and close it explicitly. Sharing
     it across threads requires the caller's synchronization, as in product pages.
     """
@@ -41,12 +44,15 @@ def connect_sqlite(
         path = Path(db_path)
         if not readonly:
             path.parent.mkdir(parents=True, exist_ok=True)
-        target = path.absolute().as_uri() + "?mode=ro" if readonly else str(path)
+        if readonly:
+            target = path.absolute().as_uri() + "?mode=ro"
+        else:
+            target = path.absolute().as_uri() if uri else str(path)
     conn = sqlite3.connect(
         target,
         timeout=timeout,
         factory=_ClosingConnection,
-        uri=readonly,
+        uri=readonly or uri,
         check_same_thread=check_same_thread,
     )
     conn.row_factory = sqlite3.Row

@@ -1,0 +1,144 @@
+{
+  "status": "control-plane-published-execution-update-rolled-back-pending-queue-permission",
+  "date": "2026-12-07 Asia/Taipei",
+  "main": "6be6a9b99dcc417c129a4e182bb11e5028ccfb81",
+  "image_id": "sha256:035107a4471d7a513f899907300be8f9873322987bccae76286b34efcb6b4845",
+  "base_feat": "1daa1c9c972b873615adeb850b58e059293e2a57",
+  "execution_revision": "823a4a67c3e417ecaf4b6f3574d2035ea68880d7",
+  "execution_ready_after_rollback": true,
+  "new_node_registered": false,
+  "broker_permissions_changed": false,
+  "database_backup_restored_for_verification": true,
+  "postgres_public_tables_restore_checked": 11,
+  "postgres_container_preserved": true,
+  "graph_migration_work_required": false,
+  "jobs": {
+    "count": 449,
+    "ref_set_sha256": "72222d91af624600e0810d377b711a2546b3c345c2319c3432227e22a8c906f0",
+    "full_before_after_equal": true,
+    "statuses": {
+      "succeeded": 375,
+      "failed": 70,
+      "cancelled": 4
+    },
+    "active": 0
+  },
+  "historical_readback": {
+    "job": "b9f55303ad454ccc85df3de83cb114ef",
+    "artifact": "equity_curve_receipt",
+    "bytes": 246,
+    "sha256": "26c499846e9e7389937bdaa48a8cff0f3e77141d4fc5ed402c296eebd73ee213",
+    "verified_on_7997": true
+  },
+  "react_smoke": {
+    "url": "https://101.133.144.27:7998/app",
+    "principal": "maxjjw",
+    "flow": "organization sign-in -> Test workbench -> existing server Jobs",
+    "nonblank": true,
+    "console_errors_or_warnings": 0,
+    "viewport": "1057x736",
+    "mobile_checked": false,
+    "all_pages_checked": false
+  },
+  "blocking_permission": {
+    "principal": "tr-public-node",
+    "vhost": "/",
+    "exact_queue": "factortester.jobs.node-a2415d225a536f6687e2e3c7a9fdeb65602bf85c6dd6a133053168da56c89601.8000",
+    "observed": "AMQP Queue.declare 403 ACCESS_REFUSED",
+    "proposal_applied": false,
+    "scope": "add only the new exact queue to configure/write/read; preserve existing patterns for rollback"
+  },
+  "tests": {
+    "qualified_main_full": {
+      "passed": 6567,
+      "skipped": 11
+    },
+    "packaging_focused_normal_hook": 247,
+    "image_revision_guard": 2
+  },
+  "storage": {
+    "root_free_bytes_at_final": 14577000448,
+    "below_next_15gib_build_admission": true,
+    "own_successful_build_cache_records_remaining": 0,
+    "old_build_cache_records_preserved": 7,
+    "no_additional_build_or_image_download_needed_for_node_retry": true
+  },
+  "receipts": [
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/broker-permission-proposal.json",
+      "sha256": "8ba0543a51552a947f02af4e3951a0c822a0ad1b992e386a49b63c6d100c6aa2"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-node-version-declaration-test-20261207.log",
+      "sha256": "bd62b94c67a1572dcdceb5796dab1562fca08d5a8447568a2a61191f500ddd20"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-node-versioned-binding-update-reviewed.py",
+      "sha256": "c35d18b65a2acf44eec50f9e2fc2778fa8b3e5d4022688c0147770dfd587244a"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-activate-6be6a9b99-20261207.log",
+      "sha256": "f839b92b59b1ee32e7f491228b7f808a0c5f83cb316741853e0d00275a5af008"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-equity-curve-download-post-cutover-20261207.json",
+      "sha256": "5ab54e145abb35f04ec0d6bd49490df8264d9cb4d4b69caf79a5a05414f5679a"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-job-post-cutover-summary-20261207.json",
+      "sha256": "5cfa5a4e18dd15f2451ec50880c5f77900fa6ddfcbfbd0da385b7601d9c15302"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-job-pre-cutover-summary-20261207.json",
+      "sha256": "e39e25c1efead2b12279cb551a924485f01a3a2dfe5c7deda29d5d2afcc252b3"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-node-existing-broker-permissions-20261207.json",
+      "sha256": "4628302160197d98dab0cc5f17835f59038ef279f2b296a8815469e637448a99"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-node-image-rollback-20261207.json",
+      "sha256": "967181efcdc81531678ba4861cfbe3683b439d7230c1b59802df3ebf2104e118"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-node-image-update-20261207.json",
+      "sha256": "0d1f6b78ab429c6d3a4cb20033af46e7ace8f997574380994739760754cbb88b"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-node-isolated-import-probe-20261207.json",
+      "sha256": "df23b41293a29d524aaf8418655ec2ebd7a20c56443b303908a8107a8df1fdf4"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-node-owned-import-probe-20261207.json",
+      "sha256": "5082a915df380f6c4d532d5346aba151cf1b7425c66bde1f308a34d0c5708a3b"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-node-versioned-binding-update-reviewed-20261207.stderr",
+      "sha256": "62e3240d56f2ea8c155ca058d6fd22d25e8a7b941c2727987f5d8b85f9f1cc1e"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-node-versioned-update-20261207.stderr",
+      "sha256": "7884637126d796b9032b9f2c00f1decec50491d56221c6435182296aef80b3c1"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-prepare-6be6a9b99-20261207.log",
+      "sha256": "1cff778ce6d1986fb13d2dc93f6fd4ac342e513e3bd910a1e945c5bb89075dc9"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-release-final-status-20261207.json",
+      "sha256": "d288bb07f3811ae3aa59380d1755f69ad028f5ee10be390a9602e8746e3eac92"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-running-version-20261207.json",
+      "sha256": "51ce6bdbebb13cf2d80d7708e594abe505dc110d284b39c18cc67bc457a5e2df"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-successful-build-cache-inventory-20261207.jsonl",
+      "sha256": "aa7cbfeca192845cbf1b31b25a6228705d616cabbc0e7b54499a73963d3816dd"
+    },
+    {
+      "path": ".artifacts/acceptance/443-public-release-final-20261207/tr443-public-worker-amqp-error-20261207.json",
+      "sha256": "8fb94886aeb3cc2b890946d6bcfad5d4da66492c1e4031aafc20e3fbc349456c"
+    }
+  ]
+}

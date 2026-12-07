@@ -127,3 +127,37 @@ use `--apply-job '<job_id>'` to reconcile one reviewed attempt. The repair
 rechecks the frozen inputs and the worker's current heartbeat before inserting
 the pending outbox entry. It preserves the frozen Job payload and attempt.
 After reconciliation, monitor the existing outbox and Job status.
+
+## Manager-owned dispatcher with an existing broker and execution nodes
+
+`compose.dispatcher.yaml` is the separate, publisher-only deployment contract.
+It reuses a qualified application image (`pull_policy: never`), the already
+configured broker URL/queue permissions and one existing external control
+network. It creates no broker, worker, Manager, database, port binding or network.
+The central Job DB parent directory is mounted at `/control-jobs`; it must be
+exactly the Manager-owned database, with its WAL siblings. Never mount this
+central database on a remote execution node. The publisher needs no user token
+or execution-node OIDC secret; keep the existing broker URL in an owner-only env
+file and do not print rendered Compose output containing it.
+
+Set `TR_DISPATCH_IMAGE`, `TR_BROKER_URL`, `TR_CONTROL_JOB_DB_ROOT`,
+`TR_CONTROL_JOB_DB_NAME`, `TR_CONTROL_DEPLOYMENT_ID`, `TR_CONTROL_SERVICE_PORT`
+and `TR_CONTROL_NETWORK` and `TR_DISPATCH_RUNTIME_SETTINGS` to reviewed existing deployment values.
+The readonly runtime settings must declare `data_dir: /control-jobs` and the
+exact `sqlite_db_path: /control-jobs/<actual Job DB basename>`; no price-source
+paths, user tokens or secrets belong in this file. The dispatcher
+uses normal planning/outbox claims and publisher confirms. Startup also recovers
+expired leases, and the loop checks registered source-task schedules: inventory
+pending Jobs, leases and schedules before activation. A ready worker alone does
+not establish that a dispatcher is running.
+
+Before activation, render privately, verify the image ID and database identity,
+check available host resources, then run the existing
+`server.jobs.dispatch.preflight --json` in a one-off container with this contract.
+It has a 256 MiB memory/no-swap limit, 0.5 CPU, 64 PIDs, readonly root and 16 MiB
+tmpfs. Observe actual memory/OOM and confirm the owner-authorized Job completes
+and selected central attachments read back with matching hashes. These limits
+qualify the publisher only, not the compute workload. Roll back by stopping and
+removing only this new dispatcher service, retaining its configuration, the
+central DB, original queue permissions and all Job evidence. No new image build
+or database migration is required.

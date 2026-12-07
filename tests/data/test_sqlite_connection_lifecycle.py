@@ -191,3 +191,20 @@ def test_readonly_uri_preserves_literal_punctuation_and_refuses_mutation(tmp_pat
             reader.execute('DELETE FROM sample')
     with connect_sqlite(path, readonly=True) as verifier:
         assert verifier.execute('SELECT value FROM sample').fetchone()[0] == 9
+
+
+def test_writable_uri_connection_keeps_literal_filename_and_attaches_readonly(tmp_path):
+    source = tmp_path / "source #?.sqlite"
+    target = tmp_path / "target #?.sqlite"
+    with connect_sqlite(source) as writer:
+        writer.execute("CREATE TABLE sample(value INTEGER)")
+        writer.execute("INSERT INTO sample VALUES(7)")
+    with connect_sqlite(target, uri=True) as connection:
+        connection.execute("CREATE TABLE receipt(value INTEGER)")
+        connection.execute("ATTACH DATABASE ? AS source", (source.as_uri() + "?mode=ro",))
+        assert connection.execute("SELECT value FROM source.sample").fetchone()[0] == 7
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            connection.execute("DELETE FROM source.sample")
+    assert target.is_file()
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        connection.execute("SELECT 1")
