@@ -636,6 +636,9 @@ def test_celery_worker_budget_changes_select_focused_contract_tests():
     assert mode == "SCOPED"
     assert set(targets) == {
         "tests/server/test_job_dispatch_celery.py",
+        "tests/server/test_job_dispatch_worker.py",
+        "tests/server/test_job_dispatch_planning.py",
+        "tests/server/test_job_retained_source_scope.py",
         "tests/scripts/test_public_container_deployment.py",
     }
 
@@ -694,6 +697,8 @@ def test_nautilus_execution_bridge_selects_only_its_focused_tests():
         "tests/server/test_nautilus_bridge_position_offsets.py",
         "tests/server/test_job_repository.py",
         "tests/server/test_job_dispatch_planning.py",
+        "tests/server/test_job_dispatch_worker.py",
+        "tests/server/test_job_retained_source_scope.py",
         "tests/server/test_run_spec_factor_resolution.py",
         "tests/server/test_factor_evaluation_frozen_input.py",
         "tests/server/test_ic_grouped_production_tracer.py",

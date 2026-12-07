@@ -106,8 +106,8 @@ class DispatchWorker:
         beat = threading.Thread(target=heartbeat, name="job-lease-heartbeat", daemon=True)
         beat.start()
         try:
-            from contextlib import nullcontext
-            source_scope = self.repository.source_context(record) if hasattr(self.repository, "source_context") else nullcontext()
+            from .retained_sources import repository_source_scope
+            source_scope = repository_source_scope(self.repository, record)
             with source_scope:
                 outcome = executor.execute(
                     record, message,
