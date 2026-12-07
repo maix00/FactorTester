@@ -87,6 +87,8 @@ RETIRED_LEGACY_FRONTEND_TEST_PATHS = (
 # Precise ownership mappings for modules that previously expanded to most of
 # the repository. Add the directly affected tests here when a domain changes.
 EXACT_PATH_TESTS = {
+    "deploy/docker/job-dispatch/README.md": ("tests/scripts/test_central_job_dispatcher_compose.py", "tests/server/test_job_dispatch_service.py"),
+    "deploy/docker/job-dispatch/compose.dispatcher.yaml": ("tests/scripts/test_central_job_dispatcher_compose.py", "tests/server/test_job_dispatch_service.py"),
     "tests/benchmarks/fixtures/managed-image-admissions/report-read-failure.json": ("tests/benchmarks/test_managed_job_chain.py",),
     "web/app/src/components/nautilus-job-results.tsx": (
         "tests/scripts/test_nautilus_job_results_browser.py",
@@ -2052,7 +2054,10 @@ for _execution_compose in ('deploy/docker/execution-node/compose.yaml','deploy/d
     EXACT_PATH_TESTS[_execution_compose] = ('tests/scripts/test_public_container_deployment.py','tests/scripts/test_execution_only_compose_render.py')
 for _source_inventory in ('scripts/server/prepare_execution_node.py','sources/LocalCNFutures/execution_inventory.py','sources/LocalCNFutures/minute_compat.py'):
     EXACT_PATH_TESTS[_source_inventory] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get(_source_inventory,()),'tests/products/test_local_execution_inventory.py','tests/products/test_local_minute_compat.py','tests/scripts/test_execution_node_inventory.py')))
-EXACT_PATH_TESTS['sources/LocalCNFutures/metadata_snapshot.py'] = ('tests/products/test_local_metadata_snapshot.py',)
+EXACT_PATH_TESTS['sources/LocalCNFutures/metadata_snapshot.py'] = (
+    'tests/products/test_local_metadata_snapshot.py',
+    'tests/data/test_sqlite_connection_lifecycle.py',
+)
 
 # Retiring relation-derived picker ACLs must keep explicit scoped sharing usable.
 EXACT_PATH_TESTS["tests/server/test_research_catalog_keycloak_session.py"] = (

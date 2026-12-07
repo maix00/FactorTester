@@ -1,0 +1,43 @@
+# Manager-owned publisher only. Execution nodes never mount this Job database.
+name: traderesearch-central-dispatch
+services:
+  dispatcher:
+    image: ${TR_DISPATCH_IMAGE:?set a qualified immutable application image}
+    pull_policy: never
+    entrypoint: []
+    command: [python, -m, server.jobs.dispatch.service]
+    restart: unless-stopped
+    read_only: true
+    init: true
+    tmpfs: ["/tmp:rw,size=16m,mode=1777"]
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      PYTHONDONTWRITEBYTECODE: '1'
+      HOME: /tmp
+      FACTORTESTER_BROKER_URL: ${TR_BROKER_URL:?set existing authorized publisher broker URL}
+      FACTORTESTER_JOB_QUEUE: ${TR_JOB_QUEUE:-factortester.jobs}
+      FACTORTESTER_JOB_DB: /control-jobs/${TR_CONTROL_JOB_DB_NAME:?set actual central Job DB basename}
+      FACTORTESTER_DEPLOYMENT_ID: ${TR_CONTROL_DEPLOYMENT_ID:?set actual Manager deployment identity}
+      FACTORTESTER_SERVICE_PORT: ${TR_CONTROL_SERVICE_PORT:?set actual business port}
+    volumes:
+      - type: bind
+        source: ${TR_CONTROL_JOB_DB_ROOT:?set existing central Job DB parent directory}
+        target: /control-jobs
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${TR_DISPATCH_RUNTIME_SETTINGS:?set central dispatcher runtime settings file}
+        target: /opt/factortester/.settings
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [control]
+networks:
+  control:
+    external: true
+    name: ${TR_CONTROL_NETWORK:?set existing broker control network}
