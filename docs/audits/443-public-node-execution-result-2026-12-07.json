@@ -22,9 +22,10 @@
     "source_factory_commit_passed": 126,
     "dispatcher_commit_passed": 96,
     "retained_source_commit_and_each_push_passed": 235,
-    "main_retained_source_integration_passed": 134
+    "main_retained_source_integration_passed": 134,
+    "task_branch_push_passed": 417
   },
   "raw_receipt_manifest": ".artifacts/acceptance/443-public-node-repair-20261207/manifest.json",
-  "raw_receipt_manifest_sha256": "785b4696496b66137b9a2db4fe112b762c85fc62ea4ae3f5fee88b9e36aabf3b",
+  "raw_receipt_manifest_sha256": "449d6ebc5644aa890430f7f3daa7a623387b4212b50ee889cfffa7534a8d405d",
   "production_data_or_existing_permissions_weakened": false
 }
