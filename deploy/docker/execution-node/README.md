@@ -17,6 +17,28 @@ D-drive layout needs `source_data_dirs.LocalCNFutures=/data/LocalCNFutures`;
 Worker (and optional market) mount it read-only at the runtime's existing settings path;
 do not mount the Manager's database or settings into an execution-only node.
 
+LocalCNFutures also needs its source-owned product metadata. An empty node-private
+`metadata.sqlite` does not provide that catalog. When the existing source SQLite
+database also contains accounts or Jobs, never copy or mount the whole database.
+The explicit operator command below exports only the product catalog, lifecycle
+and historical-field tables into a new bounded (16 MiB maximum) read view:
+
+```sh
+python sources/LocalCNFutures/metadata_snapshot.py \
+  --source /operator-owned/mixed.sqlite \
+  --output /node-owned/source-metadata/local-snapshot.sqlite
+```
+
+Run from the qualified source checkout on the source owner, not during discovery,
+heartbeat or worker startup. Preserve the receipt and snapshot hash; grant the
+existing runtime UID read access only to this new derivative file and mount the
+source-metadata directory read-only. Set the runtime settings `sqlite_db_path` to
+its container path. The worker bootstrap still uses its separate private metadata
+cache for execution bookkeeping; Jobs remain on Manager. No original source file
+or clock is changed. Null availability stays null, and zero lifecycle rows stay
+zero: this export alone does not establish historical trading readiness. Re-export
+only by an explicit source update, using a new filename and freezing that version.
+
 Manager owns its Job repository, dispatcher and RabbitMQ. The node connects to
 that broker with ACLs restricted to its target queue. Distinct Managers use
 independent registrations/worker instances; connect independent brokers through

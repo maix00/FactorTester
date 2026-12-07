@@ -2052,6 +2052,7 @@ for _execution_compose in ('deploy/docker/execution-node/compose.yaml','deploy/d
     EXACT_PATH_TESTS[_execution_compose] = ('tests/scripts/test_public_container_deployment.py','tests/scripts/test_execution_only_compose_render.py')
 for _source_inventory in ('scripts/server/prepare_execution_node.py','sources/LocalCNFutures/execution_inventory.py','sources/LocalCNFutures/minute_compat.py'):
     EXACT_PATH_TESTS[_source_inventory] = tuple(dict.fromkeys((*EXACT_PATH_TESTS.get(_source_inventory,()),'tests/products/test_local_execution_inventory.py','tests/products/test_local_minute_compat.py','tests/scripts/test_execution_node_inventory.py')))
+EXACT_PATH_TESTS['sources/LocalCNFutures/metadata_snapshot.py'] = ('tests/products/test_local_metadata_snapshot.py',)
 
 # Retiring relation-derived picker ACLs must keep explicit scoped sharing usable.
 EXACT_PATH_TESTS["tests/server/test_research_catalog_keycloak_session.py"] = (
