@@ -17,6 +17,7 @@ import tempfile
 TABLES = ("local_cnfutures_products", "src_contract_lifecycle", "historical_field_values")
 _READABLE = frozenset((*TABLES, "src_local_cnfutures_discovered_products",
                        "src_local_cnfutures_observed_sessions", "src_local_cnfutures_sectors",
+                       "derived_artifact_coverage",
                        "sqlite_master", "sqlite_schema"))
 MAX_BYTES = 16 * 1024**2
 MAX_ROWS = 100_000

@@ -14,7 +14,11 @@ def fixture(path, *, wal=False):
     db.executescript("""
         CREATE TABLE src_local_cnfutures_discovered_products(product TEXT, captured_at TEXT);
         INSERT INTO src_local_cnfutures_discovered_products VALUES ('T.CFE', NULL);
-        CREATE VIEW local_cnfutures_products AS SELECT * FROM src_local_cnfutures_discovered_products;
+        CREATE TABLE derived_artifact_coverage(product_name TEXT, artifact_key TEXT);
+        INSERT INTO derived_artifact_coverage VALUES ('T.CFE', 'local-continuous');
+        CREATE VIEW local_cnfutures_products AS
+            SELECT d.product, d.captured_at FROM src_local_cnfutures_discovered_products d
+            LEFT JOIN derived_artifact_coverage c ON c.product_name=d.product;
         CREATE TABLE src_contract_lifecycle(contract_uid TEXT, available_at TEXT);
         CREATE TABLE historical_field_values(product TEXT, value REAL, available_at TEXT);
         INSERT INTO historical_field_values VALUES ('T.CFE', 0.25, NULL);
