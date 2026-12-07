@@ -13,6 +13,7 @@ def test_central_dispatcher_is_bounded_existing_image_only():
     assert service['command'] == ['python', '-m', 'server.jobs.dispatch.service']
     assert service['entrypoint'] == [] and service['pull_policy'] == 'never'
     assert not set(service).intersection({'build', 'ports', 'privileged', 'network_mode'})
+    assert service['user'].startswith('${TR_CONTROL_RUNTIME_USER:?')
     assert service['read_only'] is True
     assert service['mem_limit'] == service['memswap_limit'] == '256m'
     assert service['cpus'] == 0.5 and service['pids_limit'] == 64
