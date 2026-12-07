@@ -14,6 +14,8 @@ from pathlib import Path
 import sqlite3
 import tempfile
 
+from tools.data.sqlite.db import connect_sqlite
+
 TABLES = ("local_cnfutures_products", "src_contract_lifecycle", "historical_field_values")
 _READABLE = frozenset((*TABLES, "src_local_cnfutures_discovered_products",
                        "src_local_cnfutures_observed_sessions", "src_local_cnfutures_sectors",
@@ -37,7 +39,8 @@ def export_snapshot(source: Path, output: Path, *, max_bytes: int = MAX_BYTES,
     os.close(fd)
     db = None
     try:
-        db = sqlite3.connect(temporary, isolation_level=None, timeout=5, uri=True)
+        db = connect_sqlite(temporary, timeout=5, uri=True)
+        db.isolation_level = None
         db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 1024**2)
         db.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, 128)
         db.execute("PRAGMA page_size=4096")

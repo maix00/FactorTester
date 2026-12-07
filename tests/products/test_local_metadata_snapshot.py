@@ -114,3 +114,16 @@ def test_invalid_or_exhausted_budget_leaves_no_output(tmp_path, budget):
         export_snapshot(source, output, **budget)
     assert not output.exists()
     assert not list(tmp_path.glob(".source-metadata-*"))
+
+
+def test_export_connection_factory_honors_readonly_attached_source(tmp_path):
+    from tools.data.sqlite.db import connect_sqlite
+
+    source = tmp_path / "source.sqlite"
+    writer = fixture(source)
+    writer.close()
+    with connect_sqlite(tmp_path / "snapshot.sqlite", timeout=5, uri=True) as connection:
+        connection.execute("ATTACH DATABASE ? AS source", (source.as_uri() + "?mode=ro",))
+        assert connection.execute("SELECT count(*) FROM source.accounts").fetchone()[0] == 1
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            connection.execute("DELETE FROM source.accounts")
