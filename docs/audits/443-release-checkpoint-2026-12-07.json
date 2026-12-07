@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "checkpoint_date": "2026-12-07",
+  "source_commit": "bc720627264450fa7b34dea9a7cee00aabe5a5b7",
+  "source_worktree_clean_before_evidence": true,
+  "test_gate": {
+    "kind": "normal pre-commit full Python and JS/Playwright",
+    "python_passed": 6567,
+    "python_skipped": 11,
+    "python_failed": 0,
+    "python_seconds": 796.31,
+    "js_passed": true,
+    "hooks_bypassed": false
+  },
+  "local_feat_commit": "651277e655dead0c5f96c0018a1945bf45ed109f",
+  "remote_feat_commit": "68a9b142085ac96c65203084b1dcd5583fc27c62",
+  "remote_main_commit": "2adc3bad30c201a36f699065bd88a81be74b2bde",
+  "public_preflight": {
+    "observed_at_utc": "2026-12-07T02:22:33.279174+00:00",
+    "root_free_bytes": 15717306368,
+    "data_free_bytes": 22640295936,
+    "mutations": false,
+    "services": [
+      {
+        "name": "factortester-public-factortester-public-1",
+        "image": "factortester-public:a69d6bbaa7bfc4893da8199578ce0772b06da23d",
+        "state": "running",
+        "health": "healthy",
+        "oom_killed": "false"
+      },
+      {
+        "name": "factortester-couchdb",
+        "image": "sha256:971687e2c73177902ee7f561c7990ba494e83827d103969ae8bde842890f5946",
+        "state": "running",
+        "health": "healthy",
+        "oom_killed": "false"
+      },
+      {
+        "name": "factortester-public-postgresql-control-1",
+        "image": "factortester-postgresql-control:15.18",
+        "state": "running",
+        "health": "healthy",
+        "oom_killed": "false"
+      },
+      {
+        "name": "traderesearch-execution-node-worker-1",
+        "image": "factortester-public:823a4a67c3e417ecaf4b6f3574d2035ea68880d7",
+        "state": "running",
+        "health": "not-configured",
+        "oom_killed": "false"
+      },
+      {
+        "name": "traderesearch-execution-node-data-io-1",
+        "image": "factortester-public:823a4a67c3e417ecaf4b6f3574d2035ea68880d7",
+        "state": "running",
+        "health": "healthy",
+        "oom_killed": "false"
+      }
+    ]
+  },
+  "capacity": {
+    "default_same_filesystem_required_bytes": 18253611008,
+    "separate_snapshot_root_required_bytes": 16106127360,
+    "separate_snapshot_root_shortfall_bytes": 388820992,
+    "staging_not_yet_charged": true,
+    "limits_lowered": false
+  },
+  "production_deployed_this_checkpoint": false,
+  "pending": [
+    "Integrate final cache fix into feat and complete normal push gates",
+    "Satisfy measured build and staging capacity with protected rollback retained",
+    "Verify active Jobs and current worker using normal authorized interfaces",
+    "Prepare backup/rollback, publish and verify actual business behavior"
+  ],
+  "raw_evidence_sha256": {
+    "tr443-public-cache-commit-full.log": "600081de55a0834a1c3086b2f5b4a7b5433c9ca1a0933aa70a51d72b0c7dbecd",
+    "tr443-feat-native-runtime-check-3.log": "8cbca0997b2438d6bd7f4a2b00ef20757cb84c7cf59aced9b7fd97b50925ebb7",
+    "tr443-public-release-resume-20261207.json": "b1ba8bb3bc288990f1d004171fc5b77db88d96c9bea501a874dbd634506b50de",
+    "tr443-public-execution-project-resume-20261207.txt": "297c886a979bf23bed682da2879748a26c7fb51aa8571a52ac1e73b253f94e5c",
+    "tr443-stale-endpoint-cleanup-20261207.json": "049b6ffc26e90dcc5e252b6a8cb6db3f661c3f5ab97626446fe542383af1240c",
+    "tr443-public-release-final-preflight-20261207.json": "5c17ee1171a56df97204fc5d72e6fe7b0c56dbd0738b3062e82380094d6e2756",
+    "tr443-feat-native-runtime-check.log": "3970ec0d7459fd60d973c51baca2a905611029c11f83797eb248f6811b41bb49",
+    "tr443-feat-native-runtime-check-2.log": "598a50d5c8c9155efbb20e17a3ab092bfe5c301f4834b57e02c90a54cbbcebf1",
+    "tr443-feat-old-cache-cleanup.json.log": "2689223381c0e0532e37ee322930a5d3350bd0441e58aa06f027b893ce0315d1",
+    "tr443-feat-runtime-dedup.json.log": "8f902abad9ad4cccc8fbf3177b2236449e66ca776ca0ba9b430475bb63526ced"
+  },
+  "temporary_cleanup": {
+    "operation": "remove expired own endpoint and public-CA staging",
+    "removed_files": 2,
+    "reclaimed_bytes": 1569,
+    "credential_store_touched": false
+  },
+  "native_runtime_check": {
+    "worktree": "local feat",
+    "compilation_completed": true,
+    "peak_compilation_cache_mib": 2955,
+    "peak_compilation_process_tree_rss_mib": 2232,
+    "initial_import_path_mismatch": true,
+    "resolution": "Use the intended worktree Python paths; reuse completed Cargo outputs. The final normal build check exited 0; Cargo finished in 0.28s.",
+    "final_cache_mib": 2841,
+    "limits_raised": false
+  },
+  "read_only_query_correction": "The preliminary optional Docker Health template failed for the worker. Project listing and a corrected map lookup confirm the worker is running with no configured Health field; it was not missing."
+}
