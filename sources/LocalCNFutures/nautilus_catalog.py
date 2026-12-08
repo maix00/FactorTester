@@ -35,7 +35,7 @@ from server.services.nautilus_bridge.market_data import (
 )
 from server.services.nautilus_bridge.settlement_input import SettlementCatalogInput, settlement_digest_scope
 from server.services.nautilus_bridge.source_registry import from_server_sources
-from .contract_files import catalog_minute_contract_path, find_catalog_contract
+from .contract_files import catalog_minute_contract_path, classifier_contract_uid, find_catalog_contract
 from .instrument_fields import instrument_fields
 from .treasury_sessions import final_treasury_session
 
@@ -703,7 +703,10 @@ def _contract_requests(request: CatalogLoadRequest) -> tuple[CatalogStagingReque
                 else selected_path
             )
             if path not in expanded:
-                if "/_products/" not in path:
+                contract_uid = classifier_contract_uid(path)
+                if contract_uid is not None:
+                    expanded[path] = (contract_uid,)
+                elif "/_products/" not in path:
                     parts = path.split("|")
                     if len(parts) != 4 or parts[1] != "F":
                         raise ValueError(f"unsupported source contract reference: {path}")
@@ -792,7 +795,7 @@ def _execution_contracts_for_routes(
          if ("/ContinuousSeries/_products/" in path or "/_series/" in path)
          else path)
         for path in _selected_paths(request, role="execution")
-        if "/_products/" in path
+        if "/_products/" in path and classifier_contract_uid(path) is None
     }
     routed = tuple(dict.fromkeys(
         str(item["contract_uid"]) for _ref, item in observations

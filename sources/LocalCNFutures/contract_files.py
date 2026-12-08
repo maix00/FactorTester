@@ -49,6 +49,21 @@ def catalog_minute_contract_path(contract_uid: str) -> Path:
     return resolve_contract_parquet_path(MINK_PRODUCT_DIR, contract_uid)
 
 
+def classifier_contract_uid(reference: str) -> str | None:
+    """Resolve only this source's registered physical classifier leaf.
+
+    A physical leaf is an exact contract selection, never a parent-product
+    scope. Reuse the canonical UID validator without listing products or
+    reading the underlying price file; staging still verifies its existence.
+    """
+    prefix = "Product/FuturesContract/CNFuturesContract/_products/"
+    if not reference.startswith(prefix):
+        return None
+    uid = reference[len(prefix):]
+    catalog_minute_contract_path(uid)
+    return uid
+
+
 def find_catalog_contract(contract_uid: str):
     """Resolve an explicitly selected Local contract without listing all products."""
     from .CNFutures import CNFuturesContract, term_contract_has_day_data

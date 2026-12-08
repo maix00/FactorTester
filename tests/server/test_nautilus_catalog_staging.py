@@ -1004,6 +1004,19 @@ def test_signal_routes_use_explicit_product_scope_for_contracts_missing_from_dat
         _execution_contracts_for_routes(
             request("CFFEX|F|T|2403"), observations, ("CFFEX|F|T|2403",),
         )
+    with pytest.raises(ValueError, match="outside the frozen execution scope"):
+        _execution_contracts_for_routes(
+            request("Product/FuturesContract/CNFuturesContract/_products/CFFEX|F|T|2403"),
+            observations, ("CFFEX|F|T|2403",),
+        )
+    from dataclasses import replace
+    physical_path = "Product/FuturesContract/CNFuturesContract/_products/CFFEX|F|T|2403"
+    physical_signal = replace(signal, source_product_ref=physical_path)
+    with pytest.raises(ValueError, match="outside the frozen execution scope"):
+        _execution_contracts_for_routes(
+            request(physical_path), [(physical_signal, {"contract_uid": "CFFEX|F|T|2506"})],
+            ("CFFEX|F|T|2403",),
+        )
 
 
 def test_same_product_term_curves_keep_bundle_and_node_identity(tmp_path):
@@ -1540,6 +1553,31 @@ def test_bundle_resolves_products_once_per_run_and_uses_actual_run_window(monkey
     available[:] = ["CFFEX|F|T|2406"]
     assert _contract_requests(request)[0].paths == ("CFFEX|F|T|2406",)
     assert len(calls) == 2  # no stale expansion shared between executions
+
+
+@pytest.mark.parametrize("uid", ["CFFEX|F|T|2403", "CFFEX|F|TL|2403"])
+def test_physical_classifier_leaf_resolves_exact_uid_without_parent_scan(monkeypatch, tmp_path, uid):
+    from sources.LocalCNFutures import CNFutures as source
+    from sources.LocalCNFutures.nautilus_catalog import _contract_requests
+    from traderesearch_data.nautilus import CatalogLoadRequest, CatalogStagingRequest
+    monkeypatch.setattr(source, "get_all_futures", lambda: pytest.fail("physical selection must not scan parents"))
+    path = "Product/FuturesContract/CNFuturesContract/_products/" + uid
+    request = CatalogLoadRequest(
+        source_key="LocalCNFuturesContractMIN1", frequency="MIN1",
+        bundle_id="Local", bundle_version="1", bundle_fingerprint="sha256:" + "a" * 64,
+        member_id="LocalCNFuturesContractMIN1", related_members=("FieldHistory:market_rules:exchange",),
+        staging_requests=(CatalogStagingRequest((path, uid, path), role="execution"),),
+        start_utc="2024-01-03T01:35:00Z", end_utc="2024-01-03T01:45:00Z",
+        start_ns=1704245700000000000, end_ns=1704246300000000000, target_root=tmp_path,
+    )
+    assert _contract_requests(request) == (CatalogStagingRequest((uid,), role="execution"),)
+
+
+@pytest.mark.parametrize("uid", ["", "../T2403", "UNKNOWN|F|T|2403", "CFFEX|O|T|2403", "CFFEX|F|T|2403/extra"])
+def test_physical_classifier_leaf_keeps_strict_source_uid_validation(uid):
+    from sources.LocalCNFutures.contract_files import classifier_contract_uid
+    with pytest.raises(ValueError, match="unsupported LocalCNFutures contract UID"):
+        classifier_contract_uid("Product/FuturesContract/CNFuturesContract/_products/" + uid)
 
 def test_physical_lifecycle_uses_exchange_dates_and_local_timezone(monkeypatch):
     import pandas as pd
