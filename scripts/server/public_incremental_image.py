@@ -98,7 +98,11 @@ def plan_changes(source, base_revision, revision):
             raise ValueError('incremental image cannot change links, submodules or file types')
         if path.startswith(NON_RUNTIME) or path in HOST_ONLY:
             continue
-        if not path.startswith(RUNTIME_PREFIXES):
+        # The Dockerfile copies Bundle-owned Python modules as application
+        # bytes too. Native files, data and installation manifests in that
+        # tree remain outside this source-only incremental route.
+        source_module = path.startswith('sources/') and path.endswith('.py')
+        if not (path.startswith(RUNTIME_PREFIXES) or source_module):
             raise ValueError('changed build/runtime input requires a normal build: ' + path)
         if len(items)>=MAX_FILES:
             raise ValueError('application patch has too many files')

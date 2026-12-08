@@ -4,6 +4,13 @@ from pathlib import Path
 from scripts import select_affected_tests as selector
 
 
+def test_incremental_assembler_keeps_complete_public_build_and_cli_gate():
+    assert selector.select({"scripts/server/public_incremental_image.py"}) == selector.select({
+        "deploy/docker/factortester-public/FactorTester.Dockerfile",
+    })
+    assert selector.select({"scripts/server/unmapped_release_tool.py"}) == ("FULL", [])
+
+
 def test_container_images_select_real_package_and_build_admission_contracts():
     required = {
         "tests/scripts/test_container_cli_package.py",

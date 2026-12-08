@@ -953,6 +953,14 @@ EXACT_PATH_TESTS = {
         "tests/data/test_factor_source_versions.py",
     ),
 }
+# App-only image assembly shares the full public image's admission, native
+# identity and actual CLI-package contracts. Unknown release tools still use
+# FULL; this explicit boundary avoids rerunning unrelated UI/data suites on
+# every integration of the same already-qualified assembler change.
+EXACT_PATH_TESTS["scripts/server/public_incremental_image.py"] = EXACT_PATH_TESTS[
+    "deploy/docker/factortester-public/FactorTester.Dockerfile"
+]
+
 FACTOR_PLAN_TESTS = (
     "tests/factors/test_bar_search.py",
     "tests/factors/test_complex_match_rust.py",
