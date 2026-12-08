@@ -1,0 +1,367 @@
+{
+  "status": "passed",
+  "stage": "public physical-contract functional Job and central owner readback",
+  "runtime_revision": "6eb489272d1d986f5f9b0e6d188574d1d5e278a6",
+  "image_id": "sha256:96e7e25041533cae760c08ccedccf6be01ed04b5dee91df180d42cc163c4feea",
+  "source_commits": [
+    "860735e3d",
+    "4597b762a",
+    "30d7ac845"
+  ],
+  "job_id": "6a3bd8a36f954a2ebbb3b9b494f75531",
+  "run_id": "957aacc802544a9893c455afd86ae1a7",
+  "frozen_run_spec_sha256": "a3b172f4a34bf739163841edaf8ec070d88c7b4e59fe5058f1954a8a3d97f128",
+  "started_at_taipei": "2026-12-08T12:19:09.605678+08:00",
+  "finished_at_taipei": "2026-12-08T12:19:14.996813+08:00",
+  "elapsed_seconds": 5.391135215759277,
+  "native_result": {
+    "engine": "nautilus_trader",
+    "bars": 562,
+    "orders": 2,
+    "factor_mode": "precomputed",
+    "input_transport": "shared",
+    "python_factor_bar_callbacks": 0,
+    "market_inputs_sha256": "ed3f2ec056a201817adb141f478e966881169bb0abd6b93a24981060ba587938"
+  },
+  "incremental_image": {
+    "revision": "6eb489272d1d986f5f9b0e6d188574d1d5e278a6",
+    "base_image_id": "sha256:a6b4cd2c2c8d4e8373d109e62d49dea155b891299bc0eb8baa2f0c0f2f77c577",
+    "image_id": "sha256:96e7e25041533cae760c08ccedccf6be01ed04b5dee91df180d42cc163c4feea",
+    "shared_layers": 39,
+    "added_layers": 1,
+    "added_image_bytes": 222327,
+    "patch_bytes": 218726,
+    "cli_files": 0,
+    "native_sha256": "cb59c51a0d8a0da600b1b9148fee7351a26e3c98ec10948c596bbb5a2146cdd7",
+    "manifest_sha256": "819f34286728aa02d63c1263308c8a92dea6cc42336b6b14bdf901cc03d7a58d",
+    "wheel_builds": 0,
+    "dependency_installs": 0,
+    "native_builds": 0,
+    "assembly_cgroup_peak_bytes": 29970432,
+    "elapsed_seconds": 4.507034289999865
+  },
+  "isolated_linux_same_image": {
+    "image_id": "sha256:96e7e25041533cae760c08ccedccf6be01ed04b5dee91df180d42cc163c4feea",
+    "owned_container": "tr443-linux-shared-replay-2396fd9a",
+    "network": "none",
+    "memory_limit": 1073741824,
+    "zero_swap": true,
+    "cpus": 1,
+    "readonly_root": true,
+    "production_registration": false,
+    "credentials_mounted": false,
+    "exit_code": 0,
+    "oom": false,
+    "status": "passed",
+    "probe": {
+      "status": "passed",
+      "actual_catalog_child": true,
+      "data_io_pid": 8,
+      "controller_pid": 1,
+      "input_transport": "shared",
+      "bars": 562,
+      "orders": 2,
+      "cache_policy": {
+        "max_bytes": 134217728,
+        "max_entry_bytes": 33554432,
+        "max_entries": 256,
+        "consumers": 2
+      },
+      "elapsed_seconds": 3.1174144619726576,
+      "peak_rss_bytes": 263323648,
+      "cgroup_peak_bytes": 938065920,
+      "metadata_sha256_unchanged": "2836a318a0a3ae9efd221d99bf3c91a7a32cd5d07daa1a0a0542cbb449ef2ca8",
+      "frozen_run_spec_sha256": "a3b172f4a34bf739163841edaf8ec070d88c7b4e59fe5058f1954a8a3d97f128"
+    },
+    "owned_container_removed": true
+  },
+  "cache_repair": {
+    "applied": true,
+    "revision": "6eb489272d1d986f5f9b0e6d188574d1d5e278a6",
+    "image_id": "sha256:96e7e25041533cae760c08ccedccf6be01ed04b5dee91df180d42cc163c4feea",
+    "cache_pool": "/data/traderesearch-node-cache/remote-main-compute-128m32m-c2-v1",
+    "policy": {
+      "max_bytes": 134217728,
+      "max_entry_bytes": 33554432,
+      "max_entries": 256,
+      "consumers": 2
+    },
+    "manager_cache_policy_hash_unchanged": "adfea25be25797174e666b197d081eb4aa7ecb5b719d1746f3d95f435f9a30ce",
+    "budgets_unchanged": true,
+    "host_config_semantic_equal_except_cache_bind": true,
+    "owner_uid": 1000,
+    "network_identity_acl_unchanged": true,
+    "old_cache_removed": false,
+    "rollback_env": "/opt/factortester-container/execution-node/node.env.before-isolated-cache-pool-6eb489272",
+    "worker_ready": true,
+    "worker_restarts": 0,
+    "oom": false
+  },
+  "cross_platform_parity": {
+    "status": "passed",
+    "mac_catalog_vs_linux_shared": true,
+    "rows": [
+      {
+        "transport": "catalog",
+        "factor_mode": "precomputed",
+        "orders": 2,
+        "fills": 2,
+        "factor_values_sha256": "45cde9288d2fdfdf341f6ebf2b80676ad0dc963fb8009104f75bfe825573ba7a",
+        "orders_semantic_sha256": "1abb2a8e734936a7c30a09ad2e870a6069f2f36c3984858a2a3821ffc915747e",
+        "fills_semantic_sha256": "7cea14fcce2590e7eb646e951498af3f35723e36cefa4db76af2b7b5d3415a55",
+        "equity_sha256": "991ab2cf6669063c82d1d1365120c63a1a7cff569a2fd3026398bc6a51142267",
+        "market_inputs_sha256": "ed3f2ec056a201817adb141f478e966881169bb0abd6b93a24981060ba587938"
+      },
+      {
+        "transport": "shared",
+        "factor_mode": "precomputed",
+        "orders": 2,
+        "fills": 2,
+        "factor_values_sha256": "45cde9288d2fdfdf341f6ebf2b80676ad0dc963fb8009104f75bfe825573ba7a",
+        "orders_semantic_sha256": "1abb2a8e734936a7c30a09ad2e870a6069f2f36c3984858a2a3821ffc915747e",
+        "fills_semantic_sha256": "7cea14fcce2590e7eb646e951498af3f35723e36cefa4db76af2b7b5d3415a55",
+        "equity_sha256": "991ab2cf6669063c82d1d1365120c63a1a7cff569a2fd3026398bc6a51142267",
+        "market_inputs_sha256": "ed3f2ec056a201817adb141f478e966881169bb0abd6b93a24981060ba587938"
+      }
+    ],
+    "differences": []
+  },
+  "owner_artifacts_and_history": {
+    "status": "passed",
+    "job_id": "6a3bd8a36f954a2ebbb3b9b494f75531",
+    "owner_identity_verified": true,
+    "report_ref": "report:6a3bd8a36f954a2ebbb3b9b494f75531:1",
+    "artifacts": [
+      {
+        "name": "nautilus_receipt.json",
+        "bytes": 2518,
+        "sha256": "40c164eea8ffe7e5a2ae4be3cf97ffa2af2b1ff8b3f4133b1bdc7d908e268bb8"
+      },
+      {
+        "name": "portfolio_equity.json",
+        "bytes": 227,
+        "sha256": "991ab2cf6669063c82d1d1365120c63a1a7cff569a2fd3026398bc6a51142267"
+      },
+      {
+        "name": "orders.csv",
+        "bytes": 970,
+        "sha256": "64b21afd9ed807a7f5b129d45df34711ef3ab3a9ddc0789ade3501f78d3a6e7c"
+      },
+      {
+        "name": "fills.csv",
+        "bytes": 759,
+        "sha256": "aa34498e0dc957064811475b1e2e2cfb8d8b936df4c51bc3f01697c1f8a9318f"
+      },
+      {
+        "name": "factor_series.jsonl.gz",
+        "bytes": 4264,
+        "sha256": "47dbccbacecd6b130ce1c31949ed70f8657847a39bc3e58ced89db84f73551fc"
+      },
+      {
+        "name": "factor_series_manifest.json",
+        "bytes": 1887,
+        "sha256": "fed29c375bba3953825bbb483d159fa256dec8a2eb2c0ba0777da3b26a4501a0"
+      }
+    ],
+    "orders": 2,
+    "fills": 2,
+    "factor_values_match_mac_and_linux_fixture": true,
+    "equity_matches_mac_and_linux_fixture": true,
+    "original_history_count": 449,
+    "original_history_refset_sha256": "72222d91af624600e0810d377b711a2546b3c345c2319c3432227e22a8c906f0",
+    "current_manager_total": 454,
+    "pages": 5,
+    "known_acceptance_jobs_added": 5,
+    "historical_artifact_sha256": "26c499846e9e7389937bdaa48a8cff0f3e77141d4fc5ed402c296eebd73ee213",
+    "all_access_through_normal_owner_api_and_capability_download": true,
+    "api_list_may_trigger_lazy_projection": true,
+    "worker_files_or_database_credentials_not_used": true,
+    "metadata_keys": [
+      "artifact_kind",
+      "artifact_role",
+      "content_hash",
+      "content_type",
+      "created_at",
+      "deleted_at",
+      "file_name",
+      "job_id",
+      "logical_path",
+      "name",
+      "relative_path",
+      "retention_mode",
+      "size_bytes",
+      "state",
+      "title_zh"
+    ]
+  },
+  "couchdb_owner_read": {
+    "status": "passed",
+    "report_ref": "report:6a3bd8a36f954a2ebbb3b9b494f75531:1",
+    "registered_keycloak_resource_present": true,
+    "normal_manager_forwarded_owner_authorization": true,
+    "computed_attachment_manifest_sha256": "46667bc69dfe915d72c031df8225d8cc7628b036a247f1aaa9b5fe76f9d29744",
+    "couch_revision": "5-3ca67c82b725c12d47dd80099ec2e156",
+    "actual_couch_attachments_read": [
+      {
+        "name": "fills.csv",
+        "bytes": 759,
+        "sha256": "aa34498e0dc957064811475b1e2e2cfb8d8b936df4c51bc3f01697c1f8a9318f"
+      },
+      {
+        "name": "nautilus_receipt.json",
+        "bytes": 2518,
+        "sha256": "40c164eea8ffe7e5a2ae4be3cf97ffa2af2b1ff8b3f4133b1bdc7d908e268bb8"
+      },
+      {
+        "name": "orders.csv",
+        "bytes": 970,
+        "sha256": "64b21afd9ed807a7f5b129d45df34711ef3ab3a9ddc0789ade3501f78d3a6e7c"
+      },
+      {
+        "name": "portfolio_equity.json",
+        "bytes": 227,
+        "sha256": "991ab2cf6669063c82d1d1365120c63a1a7cff569a2fd3026398bc6a51142267"
+      }
+    ],
+    "direct_database_credentials_used": false,
+    "local_worker_files_used": false
+  },
+  "resources": {
+    "status": "passed",
+    "observed_unix": 1796704056.261578,
+    "services": [
+      {
+        "container": "factortester-public-factortester-public-1",
+        "image_id": "sha256:96e7e25041533cae760c08ccedccf6be01ed04b5dee91df180d42cc163c4feea",
+        "running": true,
+        "health": "healthy",
+        "restarts": 0,
+        "oom": false,
+        "memory_limit": 3221225472,
+        "memory_swap_limit": 6442450944,
+        "memory_peak": 448307200,
+        "readonly_root": false,
+        "nano_cpus": 0
+      },
+      {
+        "container": "traderesearch-execution-node-worker-1",
+        "image_id": "sha256:96e7e25041533cae760c08ccedccf6be01ed04b5dee91df180d42cc163c4feea",
+        "running": true,
+        "health": null,
+        "restarts": 0,
+        "oom": false,
+        "memory_limit": 1073741824,
+        "memory_swap_limit": 1073741824,
+        "memory_peak": 1039278080,
+        "readonly_root": false,
+        "nano_cpus": 2000000000
+      },
+      {
+        "container": "traderesearch-execution-node-data-io-1",
+        "image_id": "sha256:96e7e25041533cae760c08ccedccf6be01ed04b5dee91df180d42cc163c4feea",
+        "running": true,
+        "health": "healthy",
+        "restarts": 0,
+        "oom": false,
+        "memory_limit": 536870912,
+        "memory_swap_limit": 536870912,
+        "memory_peak": 65626112,
+        "readonly_root": false,
+        "nano_cpus": 2000000000
+      },
+      {
+        "container": "traderesearch-central-dispatch-dispatcher-1",
+        "image_id": "sha256:96e7e25041533cae760c08ccedccf6be01ed04b5dee91df180d42cc163c4feea",
+        "running": true,
+        "health": null,
+        "restarts": 0,
+        "oom": false,
+        "memory_limit": 268435456,
+        "memory_swap_limit": 268435456,
+        "memory_peak": 33468416,
+        "readonly_root": true,
+        "nano_cpus": 500000000
+      }
+    ],
+    "active_jobs": 0,
+    "acceptance_statuses": {
+      "0d136a8a06934ba28189ddc1252cde09": "failed",
+      "24a60ef704a3442180791bad093dcb71": "failed",
+      "58cf6bbc22b547c2915901535e1f576c": "failed",
+      "6a3bd8a36f954a2ebbb3b9b494f75531": "succeeded",
+      "f73a50ec949d4ed791835b56cb7f37eb": "failed"
+    },
+    "queue": "factortester.jobs.node-6e23b4fc9c75ef65ef7a8a17a989ba00c3d59983396f4cfa9efbfd844dec7fee.8000",
+    "queue_consumers": 1,
+    "all_queues_empty": true,
+    "broker_permissions_unchanged_after_cache_fix": true,
+    "cache_policies": {
+      "manager": {
+        "policy": {
+          "consumers": 4,
+          "max_bytes": 536870912,
+          "max_entries": 256,
+          "max_entry_bytes": 67108864
+        },
+        "sha256": "adfea25be25797174e666b197d081eb4aa7ecb5b719d1746f3d95f435f9a30ce"
+      },
+      "node": {
+        "policy": {
+          "consumers": 2,
+          "max_bytes": 134217728,
+          "max_entries": 256,
+          "max_entry_bytes": 33554432
+        },
+        "sha256": "4bea086c354097e682c420713c5d1319667a8c489edd83f00ea5b07147e368ce"
+      }
+    },
+    "source_metadata_unchanged": true,
+    "runtime_hostconfig_differences_after_cache_normalization": {
+      "traderesearch-execution-node-worker-1": [
+        "Binds"
+      ],
+      "traderesearch-execution-node-data-io-1": [
+        "Binds"
+      ]
+    },
+    "root_available_bytes": 13350350848,
+    "data_available_bytes": 20814974976
+  },
+  "completed_worktree_cleanup": {
+    "removed_checkout": "/Users/maxdeux/.codex/worktrees/lwc-530/Codes",
+    "removed_branch": "fix/issue-455-lwc-530-compat",
+    "git_submodule_structural_force_required": true,
+    "uncommitted_or_ignored_files_present_at_remove": false,
+    "evidence_files_preserved": 12,
+    "parent_settings_preserved": true,
+    "other_worktrees_changed": false
+  },
+  "limitations": [
+    "functional window uses current 20261013 source trading specifications and explicit 3.5 CNY/contract fee assumption; not 2024 PIT rule validation",
+    "one actual terminal equity observation; no invented opening point or full return/drawdown claim",
+    "not full historical T/TL roll replay or large-window memory acceptance",
+    "production worker peak close to existing 1 GiB cap; no quota increase",
+    "isolated fixture processes and real public owner/queue/storage path are separate evidence"
+  ],
+  "no_live_trades": true,
+  "no_new_node_registration": true,
+  "authorization_or_ownership_checks_weakened": false,
+  "cli_cleanup": {
+    "normal_keycloak_refresh_revocation_completed": true,
+    "isolated_credential_file_absent": true,
+    "owned_cli_directory_removed": true,
+    "browser_session_and_shared_mac_keychain_unchanged": true,
+    "authoring_and_failed_jobs_preserved": true
+  },
+  "disposable_fixture_cache_cleanup": {
+    "owned_disposable_cache_contents_removed": [
+      "/data/traderesearch-release-checkpoints/6eb489272/linux-cache-fixture/cache",
+      "/data/traderesearch-release-checkpoints/6eb489272/linux-cache-fixture/cache-c2"
+    ],
+    "previous_allocated_bytes": 1957888,
+    "owned_empty_pool_paths_retained_for_reproduction": true,
+    "fixture_scripts_outputs_and_failure_receipts_preserved": true,
+    "production_cache_or_market_data_removed": false,
+    "global_prune": false
+  }
+}
