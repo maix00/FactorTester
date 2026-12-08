@@ -24,14 +24,14 @@ TEST_MODULES = {
 # justify a narrower selection.
 IMPACT = {
     "cli": ("cli", "release", "scripts", "server", "catalog"),
-    "factors": ("factors", "calc", "group", "testers", "server",
+    "factors": ("factors", "calc", "testers", "server",
                 "catalog", "data", "migrations", "release", "scripts"),
-    "testers": ("testers", "group", "server", "release", "factors", "scripts"),
+    "testers": ("testers", "server", "release", "factors", "scripts"),
     "data": ("data", "sources", "products", "factors", "testers",
              "calc", "catalog", "scripts", "server"),
     "products": ("products", "data", "sources", "testers", "factors", "server"),
     "sources": ("sources", "data", "products", "testers"),
-    "analytics": ("analytics", "testers", "group", "server"),
+    "analytics": ("analytics", "testers", "server"),
     "traderules": ("traderules", "testers"),
     "migrations": ("migrations", "server", "release", "data"),
     "templates": ("templates", "server", "release"),
