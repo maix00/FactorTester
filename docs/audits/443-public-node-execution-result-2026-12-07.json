@@ -1,0 +1,31 @@
+{
+  "observed_date": "2026-12-07 Asia/Taipei",
+  "source_main": "8ecde4106eed51604e915d4401df5bf53226b53c",
+  "retained_source_fix": "00f570efd",
+  "runtime_image_revision": "6be6a9b99dcc417c129a4e182bb11e5028ccfb81",
+  "old_exact_queue_permission_applied": true,
+  "node_ready_and_real_source_offers": 2,
+  "real_job_id": "0d136a8a06934ba28189ddc1252cde09",
+  "real_run_id": "c19b0503a5fc49719b3d4a7492f271d5",
+  "real_job_result": "failed during planning: nested empty transient scope shadowed retained source",
+  "real_rust_compute_completed": false,
+  "new_result_artifact_readback_completed": false,
+  "new_dispatcher_rolled_back": true,
+  "dispatcher_memory_peak_bytes": 35622912,
+  "unused_own_metadata_bytes_removed": 2109672,
+  "root_free_bytes": 14544203776,
+  "next_build_root_minimum_bytes": 16106127360,
+  "new_queue": "factortester.jobs.node-fa563513e231668303cee9ab15fed90b42b568c3cca893ddf18840c520872603.8000",
+  "new_queue_permission_applied": false,
+  "native_rebuild_required": false,
+  "gates": {
+    "source_factory_commit_passed": 126,
+    "dispatcher_commit_passed": 96,
+    "retained_source_commit_and_each_push_passed": 235,
+    "main_retained_source_integration_passed": 134,
+    "task_branch_push_passed": 417
+  },
+  "raw_receipt_manifest": ".artifacts/acceptance/443-public-node-repair-20261207/manifest.json",
+  "raw_receipt_manifest_sha256": "449d6ebc5644aa890430f7f3daa7a623387b4212b50ee889cfffa7534a8d405d",
+  "production_data_or_existing_permissions_weakened": false
+}
