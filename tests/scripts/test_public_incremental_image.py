@@ -44,11 +44,25 @@ def test_app_only_delta_carries_exact_bytes_without_importing_source(repository)
     'deploy/requirements-public-linux.txt','vendor/py-alpha-lib/source.py',
     'native/runtime.rs','deploy/docker/factortester-public/FactorTester.Dockerfile',
     'scripts/server/public_python_dependencies.py',
+    'sources/LocalCNFutures/plugin.so', 'sources/LocalCNFutures/requirements.txt',
+    'sources/LocalCNFutures/bundle.json',
 ])
 def test_dependency_native_and_build_input_changes_require_normal_build(repository,path):
     root,git,write,base=repository;write(path,'changed\n');revision=commit(git)
     with pytest.raises(ValueError,match='normal build'):
         layer.plan_changes(root,base,revision)
+
+
+def test_source_owned_python_is_an_application_copy_and_never_executes(repository):
+    root,git,write,base=repository
+    path='sources/LocalCNFutures/contract_files.py'
+    write(path,"raise RuntimeError('source must never execute during assembly planning')\n")
+    revision=commit(git)
+    plan=layer.plan_changes(root,base,revision)
+    assert [item['path'] for item in plan['files']]==[path]
+    assert plan['files'][0]['new_size']==(root/path).stat().st_size
+    dockerfile=Path(__file__).resolve().parents[2]/'deploy/docker/factortester-public/FactorTester.Dockerfile'
+    assert 'COPY sources sources' in dockerfile.read_text().splitlines()
 
 
 def test_dirty_or_wrong_candidate_and_oversized_delta_are_rejected(repository,monkeypatch):
