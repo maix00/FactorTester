@@ -65,8 +65,23 @@ Set `TR_MANAGER_ID` to the owning Manager's stable identity, and set a distinct
 `TR_EXECUTION_NODE_ID` for each installed node. The Compose project maps
 `TR_MANAGER_ID` to the legacy cache-scope variable `FACTORTESTER_SERVER_ID` so
 the Manager and colocated worker use the same shared-cache authority; it must
-never be inferred from the worker container hostname. Point `TR_SHARED_CACHE_ROOT`
-at the same host directory the Manager mounts as `FACTORTESTER_STATE_ROOT/shared-columnar`.
+never be inferred from the worker container hostname. A Manager and node may share
+`TR_SHARED_CACHE_ROOT` **only when their complete resource policy is identical**:
+`TR_SHARED_DATA_CACHE_BYTES`, `TR_SHARED_DATA_ENTRY_BYTES`, the cache entry limit,
+and `TR_DATA_QUERY_CONCURRENCY`. The policy is stored once at the host cache root,
+not once per authority/owner subdirectory. Inspect the existing `policy.json`
+before mounting an established root; changing a scope or hostname cannot make
+incompatible budgets share that root.
+
+If the node has a smaller budget than the Manager, assign it a dedicated
+owner-controlled cache directory. Its worker, catalog subprocesses and Data I/O
+producer must all use that same directory and policy. Preserve the smaller
+budget; do not raise it to match the Manager, replace a live policy, or delete
+in-use cache files. A different cache pool changes buffer reuse only, not source
+identity, authorization or the declared physical storage domain. Verify actual
+multi-process staging and shared-input replay with the same image before a
+normal Job; a healthy Data I/O ping alone does not exercise its lazy cache
+factory. Keep the old mount available for rollback until acceptance succeeds.
 Also configure the deployment descriptor,
 Keycloak issuer/client/secret and explicit audience. Manager needs execution
 introspection credentials plus scoped federation and market clients. Tokens
