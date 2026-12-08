@@ -1449,3 +1449,9 @@ def test_screening_integration_keeps_actual_dispatch_identity_and_ui_coverage():
     }.items():
         mode, targets = selector.select({path})
         assert mode == "SCOPED" and required <= set(targets)
+
+
+def test_retired_group_suite_keeps_current_server_coverage_on_fresh_checkout():
+    for name in ("factors", "testers", "analytics"):
+        assert "group" not in selector.IMPACT[name]
+        assert "server" in selector.IMPACT[name]

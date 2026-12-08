@@ -38,3 +38,76 @@
 ## 验收与回退
 
 逐入口核对同一 Job/合约/时间范围的源 bar、因子值、事件 ID、逐笔账本与策略/账户/资金池筛选结果；覆盖空值、历史 Job、乱序范围响应、移动端尺寸和 macOS 嵌入。记录冷/热加载体积与交互延迟，避免把 Node 合成数据误称为浏览器性能。未通过的入口保留 Highcharts；回退只恢复该入口的渲染选择，不修改 Job、数据库或因子结果。
+
+## 2026-12-08 — v5.3.0 独立兼容候选（#455，尚未整合）
+
+候选位于 `fix/issue-455-lwc-530-compat`，基线 `origin/feat@908f08384`。
+未合入 feat/main、未推送候选分支、未部署公网、未改变节点权限或交易状态。
+本段记录候选资格，不改写此前5.2.1发布的历史。
+
+### 来源与单一制品
+
+- [官方v5.3.0](https://github.com/tradingview/lightweight-charts/releases/tag/v5.3.0) 注解tag对象
+  `3ace79a29e65292119683d241d1b09b910b2d341`，解析到完整提交
+  `0bad38a070220e6315aa779bb80483fe97cf6d1b`；官方npm5.3.0的gitHead相同。
+- 原gitlink `b2ce010e4ad59f6556c9ed60e2b2b30feccdd2d1` 与官方5.2.1/npm gitHead完全相同，
+  该已固定点没有项目自有fork补丁。fork当前master另为9f0bbbd85，不将其当作原固定点。
+  已实测从配置的maix00 fork按完整5.3.0 SHA fetch成功；没有创建/推送fork标签或分支。
+- 官方npm完整性：
+  `sha512-w16fu2/FteUkIJdgc9G2tOCKs1fwFSqnqF8+kMgHGv0uGIfcfpEJhziSaQbML1yrkbeg4nQXV3msjmhBzhLNhw==`。
+  既有vendoring脚本固定版本、SHA、SRI，显式使用官方registry下载并校验全tar包，再保存standalone产物。
+- 浏览器JS SHA256：`338a625ece52c5b85fb026e222dad5d0f365f745060afbfae96bda91636142e9`。
+  `static/vendor/lightweight-charts/UPSTREAM`仍是版本/完整性manifest。LICENSE/NOTICE逐字与新源相同；
+  两者相对原版本没有字节差异，TV内置署名标识保留。不新增npm图表依赖、第二份库或其他依赖升级。
+- JS从197,922到198,600字节（+678）；确定性gzip从62,046到62,346字节（+300）。
+  这是制品体积，不是网络延迟、交互p95或浏览器内存基准。
+
+### 浏览器与集成证据
+
+Browser插件/skill未提供，按前端测试技能使用仓库已有GTHT Playwright与已安装Chrome，
+只访问隔离127.0.0.1临时HTTP fixture。价格与API响应均为合成样本；不是公网Job、真实金融结论或撮合验收。
+
+同一最终库级探针：5.2.1为6失败/2通过，5.3.0为8通过：
+
+1. Asia/Taipei中规范YYYY-MM-DD保持原日；生产构建拒绝非补零/斜线日期（2例）。
+2. historical update在其他序列时间点插入、替换whitespace、更新whitespace，均保留后一根bar及另一序列（3例）。
+3. 桌面1280×800与移动390×844，多序列重复setData、极窄逻辑范围、范围恢复、拖拽中新增bar、锚点与移动点击（2例）。
+4. 实际canvas Bezier控制点及截图确认平段不产生邻点外过冲（1例）。应用当前仍用原来的直线绘图；不借此引入曲线选项或更改因子值。
+
+范围读取必须等待真实绘制。首次探针同步读取了尚未生效的范围，已校正并对两版本重跑；
+范围/拖拽最终两版都通过，不能把初次测试桩的失败算作升级收益。
+
+现有React页面旧版5项、新版5项均通过：产品K线/成交量/持仓量横屏与缩放拖拽/触控、
+回测结果净值/回撤/保留账本及历史表、非Bar因子序列的产品切换与日期。
+Native结果视口1120×820及390×820使用Asia/Taipei；非Bar原有America/New_York日期检查保留。
+捕获并解释正常缺附件用例的预期404；未发现未解释的控制台错误或页面异常。
+候选正常提交hook共118项通过，TypeScript检查及262项前端测试通过。
+所有测试直接复用现有Node依赖，不重新打包未改动的React应用。
+
+截图经人工查看，保存在 `/Users/maxdeux/.codex/visualizations/2026/12/08/lwc530/`；
+原始日志/来源JSON在本轮 `/tmp/tr-lwc530-*`，资格manifest放独立工作树的ignored
+`.artifacts/acceptance/455-lwc530/`。截图显示的稀疏合成序列沿用既有留白/排版，本轮不重做设计。
+Safari、真实iOS/macOS WebView、完整交易台页面与生产数据/账户/Job链未验证。
+
+### 隔离环境和门禁说明
+
+全新checkout暴露测试选择器仍指向已退役的空tests/group目录。独立提交移除不存在的目录目标，
+保留原先已包含的tests/server迁移覆盖，并增加fresh-checkout回归；没有删测试或放宽门禁。
+选择器的存在性检查需要已固定Alpha/Nautilus测试源码，复用现有Git对象建立临时detached源码checkout，
+未升级这两个依赖。
+
+首次提交时共享绝对hooksPath误选了原工作树脚本，触发一次同pin原生缓存打包（Cargo完成0.37秒，
+该脚本资格检查失败，未形成提交）。之后显式使用本工作树**同一份**`.githooks`执行正常检查，
+选择器正确只选前端相关测试，不跳过hook。原工作树和#443工作树tracked内容均保持干净，
+原#443固定原生扩展的只读导入校验仍通过；临时wheel目录已自动消失，保留原共享编译缓存，未盲删/重置。
+该次误调用已单独保留日志，不宣称整个过程完全未触发原生打包。
+资格检查结束后移除本轮两份临时依赖源码checkout及48,226,304字节浏览器fixture目录；
+截图、原始日志、固定LWC源码和原共享依赖/编译缓存保留。
+本候选自己的worktree级hooksPath已修正到自身`.githooks`，未改变其他工作树配置。
+若在候选工作树重跑选择器的依赖源码存在性用例，先恢复相同pin的源码checkout/正常初始化submodule；无需编译原生扩展。
+
+### 接受与回退
+
+用户验收整合前维持独立候选。接受时将gitlink、固定vendoring版本/SRI、standalone JS及UPSTREAM视作一个原子版本组，
+按正常集成门禁再次检查。回退只还原这一版本组到5.2.1；不改源数据、日期时钟、因子/策略/撮合、Job或权限。
+选择器的fresh-checkout修复是独立提交，可单独保留或审查。公网原节点问题仍按#443独立处理。

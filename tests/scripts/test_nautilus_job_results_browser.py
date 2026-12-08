@@ -84,7 +84,7 @@ createRoot(document.getElementById("root")!).render(
             browser = playwright.chromium.launch(channel="chrome", headless=True)
             try:
                 for width in (1120, 390):
-                    page = browser.new_page(viewport={"width": width, "height": 820})
+                    page = browser.new_page(viewport={"width": width, "height": 820}, timezone_id="Asia/Taipei")
                     errors = []
                     issued = []
                     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -153,6 +153,7 @@ createRoot(document.getElementById("root")!).render(
                         page.get_by_text("回撤", exact=True).click()
                         expect(page.get_by_label("回撤 · CFFEX-001", exact=True)).to_be_visible()
                         assert metrics == ["values", "drawdown"]
+                        page.screenshot(path=str(tmp_path / f"native-equity-{width}.png"), animations="disabled")
                         page.get_by_role("tab", name="结果文件").click()
                     expect(page.get_by_text(file, exact=True)).to_be_visible()
                     if ledger_only or historical:
