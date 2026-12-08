@@ -1,0 +1,58 @@
+{
+  "status": "passed",
+  "kind": "local_native_real_physical_contract_parity",
+  "original_frozen_run_spec_sha256": "a3b172f4a34bf739163841edaf8ec070d88c7b4e59fe5058f1954a8a3d97f128",
+  "original_frozen_mode": "precomputed",
+  "comparison_variant": "explicit local incremental-mode-only variant; historical Run unchanged",
+  "production_job": false,
+  "historical_trading_rules_validated": false,
+  "full_roll_window": false,
+  "results": [
+    {
+      "mode": "precomputed",
+      "bars": 562,
+      "orders": 2,
+      "fills": 2,
+      "market_inputs_sha256": "ed3f2ec056a201817adb141f478e966881169bb0abd6b93a24981060ba587938",
+      "factor_values_sha256": "45cde9288d2fdfdf341f6ebf2b80676ad0dc963fb8009104f75bfe825573ba7a",
+      "factor_rows": 270,
+      "orders_semantic_sha256": "1abb2a8e734936a7c30a09ad2e870a6069f2f36c3984858a2a3821ffc915747e",
+      "fills_semantic_sha256": "7cea14fcce2590e7eb646e951498af3f35723e36cefa4db76af2b7b5d3415a55",
+      "portfolio_equity_sha256": "991ab2cf6669063c82d1d1365120c63a1a7cff569a2fd3026398bc6a51142267",
+      "artifacts": {
+        "outputs/fills.csv": "9782ad596c3722e90a5ca47edc81663f5759c2c705820f0bb73224470ef3aad7",
+        "outputs/nautilus_receipt.json": "19b4b0d379f32b2d0f35389ff8e6cd8f11957592cce25c957edf3cf194ec6f99",
+        "outputs/orders.csv": "cd849077879678ad7e79cde8755624b9c0c0cf748aac2074d608aa76db564d05",
+        "outputs/portfolio_equity.json": "991ab2cf6669063c82d1d1365120c63a1a7cff569a2fd3026398bc6a51142267",
+        "outputs-factors/factor_series.jsonl.gz": "47dbccbacecd6b130ce1c31949ed70f8657847a39bc3e58ced89db84f73551fc",
+        "outputs-factors/factor_series_manifest.json": "fed29c375bba3953825bbb483d159fa256dec8a2eb2c0ba0777da3b26a4501a0"
+      },
+      "warmup_order_exclusion": true,
+      "fills_after_signal": true,
+      "python_factor_bar_callbacks": 0
+    },
+    {
+      "mode": "incremental",
+      "bars": 562,
+      "orders": 2,
+      "fills": 2,
+      "market_inputs_sha256": "ed3f2ec056a201817adb141f478e966881169bb0abd6b93a24981060ba587938",
+      "factor_values_sha256": "45cde9288d2fdfdf341f6ebf2b80676ad0dc963fb8009104f75bfe825573ba7a",
+      "factor_rows": 270,
+      "orders_semantic_sha256": "1abb2a8e734936a7c30a09ad2e870a6069f2f36c3984858a2a3821ffc915747e",
+      "fills_semantic_sha256": "7cea14fcce2590e7eb646e951498af3f35723e36cefa4db76af2b7b5d3415a55",
+      "portfolio_equity_sha256": "991ab2cf6669063c82d1d1365120c63a1a7cff569a2fd3026398bc6a51142267",
+      "artifacts": {
+        "outputs/fills.csv": "8f0b7c1ae30a5a24f68055ef13e70b9a5e97344a5da60a703b18aec706cf0563",
+        "outputs/nautilus_receipt.json": "3297368ea217311d77f0c529b9157022488f17075fcec0c7244ce1820c8a28b0",
+        "outputs/orders.csv": "a532c62e2a8267e841d48da53d5853d3d47a208f0498181b42c9b3fa54099a72",
+        "outputs/portfolio_equity.json": "991ab2cf6669063c82d1d1365120c63a1a7cff569a2fd3026398bc6a51142267",
+        "outputs-factors/factor_series.jsonl.gz": "47dbccbacecd6b130ce1c31949ed70f8657847a39bc3e58ced89db84f73551fc",
+        "outputs-factors/factor_series_manifest.json": "fed29c375bba3953825bbb483d159fa256dec8a2eb2c0ba0777da3b26a4501a0"
+      },
+      "warmup_order_exclusion": true,
+      "fills_after_signal": true,
+      "python_factor_bar_callbacks": 0
+    }
+  ]
+}
