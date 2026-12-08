@@ -134,6 +134,9 @@ EXACT_PATH_TESTS = {
         "tests/server/test_asset_bundles.py",
     ),
     "scripts/chart-workbench/vendor_lightweight_charts.py": (
+        "tests/scripts/test_lightweight_charts_vendor.py",
+        "tests/scripts/test_lightweight_charts_browser.py",
+        "tests/scripts/test_mobile_chart_expand_browser.py",
         "tests/server/test_asset_bundles.py",
     ),
     "server/services/nautilus_bridge/version.py": (
@@ -2188,6 +2191,22 @@ for _source_scope_caller in (
         "tests/server/test_job_dispatch_planning.py",
         "tests/server/test_job_dispatch_worker.py",
     )))
+
+# The source gitlink and standalone assets form one chart dependency.
+for _chart_release_path in (
+    "vendor/lightweight-charts",
+    "static/vendor/lightweight-charts/lightweight-charts.standalone.production.js",
+    "static/vendor/lightweight-charts/LICENSE", "static/vendor/lightweight-charts/NOTICE",
+    "static/vendor/lightweight-charts/UPSTREAM",
+):
+    EXACT_PATH_TESTS[_chart_release_path] = (
+        "tests/scripts/test_lightweight_charts_vendor.py",
+        "tests/scripts/test_lightweight_charts_browser.py",
+        "tests/scripts/test_mobile_chart_expand_browser.py",
+        "tests/scripts/test_nautilus_job_results_browser.py",
+        "tests/scripts/test_nonbar_factor_browser.py",
+        "tests/server/test_asset_bundles.py",
+    )
 
 if __name__ == "__main__":
     raise SystemExit(main())

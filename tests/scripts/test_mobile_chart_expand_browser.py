@@ -32,7 +32,7 @@ createRoot(document.getElementById('root')!).render(<PageInstanceProvider value=
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chrome', headless=True)
             try:
-                page = browser.new_page(viewport={'width':390, 'height':844}, locale='zh-CN', has_touch=True)
+                page = browser.new_page(viewport={'width':390, 'height':844}, locale='zh-CN', timezone_id='Asia/Taipei', has_touch=True)
                 page.set_default_timeout(8000)
                 assets = {'lightweight-charts.standalone.production.js':ROOT / 'static/vendor/lightweight-charts/lightweight-charts.standalone.production.js'}
                 asset_requests = []
@@ -64,7 +64,7 @@ createRoot(document.getElementById('root')!).render(<PageInstanceProvider value=
                   const el=document.querySelector('.tr-landscape-table-modal .ant-modal');
                   return el && getComputedStyle(el).opacity === '1';
                 }''')
-                page.screenshot(path='/tmp/tr-mobile-chart-landscape.png')
+                page.screenshot(path=str(tmp_path / 'mobile-chart-landscape.png'))
                 page.mouse.click(200, 400)
                 detail = dialog.locator('.ft-lightweight-price-detail')
                 detail.wait_for(state='visible')
