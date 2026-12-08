@@ -19,9 +19,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "vendor" / "lightweight-charts"
 TARGET = ROOT / "static" / "vendor" / "lightweight-charts"
-VERSION = "5.2.1"
-SOURCE_COMMIT = "b2ce010e4ad59f6556c9ed60e2b2b30feccdd2d1"
-NPM_INTEGRITY = "sha512-IVwoK1RLFiLPubaKIjNbtjWLnpPMqiABSrTay6whmNa8L1+19292VtHJ+BWyPUuLCwF0tcQlhEWd1CLB2a1nsQ=="
+VERSION = "5.3.0"
+SOURCE_COMMIT = "0bad38a070220e6315aa779bb80483fe97cf6d1b"
+NPM_INTEGRITY = "sha512-w16fu2/FteUkIJdgc9G2tOCKs1fwFSqnqF8+kMgHGv0uGIfcfpEJhziSaQbML1yrkbeg4nQXV3msjmhBzhLNhw=="
 ASSETS = (
     "lightweight-charts.standalone.production.js",
     "LICENSE",
@@ -61,7 +61,8 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory(prefix="ft-lightweight-charts-") as folder:
         result = subprocess.run(
-            ["npm", "pack", f"lightweight-charts@{VERSION}", "--json", "--pack-destination", folder],
+            ["npm", "pack", f"lightweight-charts@{VERSION}", "--registry=https://registry.npmjs.org",
+             "--json", "--pack-destination", folder],
             check=True, capture_output=True, text=True,
         )
         filename = json.loads(result.stdout)[0]["filename"]
