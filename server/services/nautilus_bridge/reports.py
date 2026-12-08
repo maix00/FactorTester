@@ -50,6 +50,17 @@ def _write_turnover_report(engine: Any, directory: Path, limit: int):
     }
 
 
+def equity_snapshot_end_ns(window: dict) -> int:
+    """Include only the attested final signal publication microstep."""
+    end = window.get("performance_end_ns", (1 << 64) - 1)
+    publication = window.get("performance_publication_end_ns", end)
+    if (type(end) is not int or type(publication) is not int
+            or not 0 <= end <= publication <= (1 << 64) - 1
+            or publication - end > 1):
+        raise ValueError("equity publication bound differs from its source window")
+    return publication
+
+
 def export_backtest_reports(
     engine: Any,
     destination: Path,
@@ -103,7 +114,7 @@ def export_backtest_reports(
             write_backtest_equity(
                 engine, str(equity), max_artifact_bytes,
                 window.get("performance_start_ns", 0),
-                window.get("performance_end_ns", (1 << 64) - 1),
+                equity_snapshot_end_ns(window),
             )
             files.append(equity)
         return_segments = None
