@@ -134,6 +134,7 @@ class MarketBar:
     row_number: int
     continuous_product: str | None = None
     settlement_price: Decimal | None = None
+    signal_product_ref: str | None = None
 
     def __post_init__(self) -> None:
         if not self.contract_uid or not self.instrument_code:
@@ -496,7 +497,7 @@ def to_nautilus_bar(bar: MarketBar, bar_type: object, *,
     Continuous product bars have a rolling identity and must travel as a
     separate factor/market-data signal stream, not a tradable instrument.
     """
-    if bar.continuous_product is not None:
+    if bar.continuous_product is not None or bar.signal_product_ref is not None:
         raise ValueError("continuous product bar cannot be a tradable NT Bar")
     if bar.instrument_code != instrument_spec.instrument_code:
         raise ValueError("bar instrument differs from frozen contract spec")
@@ -537,7 +538,7 @@ def to_nautilus_open_quote(
     """
     from nautilus_trader.model import Price, Quantity, QuoteTick
 
-    if bar.continuous_product is not None:
+    if bar.continuous_product is not None or bar.signal_product_ref is not None:
         raise ValueError("continuous product has no tradable opening quote")
     if bid <= 0 or ask < bid or bid_size < 0 or ask_size < 0:
         raise ValueError("invalid opening quote")

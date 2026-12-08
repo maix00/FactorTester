@@ -145,6 +145,11 @@ def build_contract_spec(
 
 def _signal_selection(path: str) -> dict[str, str]:
     """Resolve an independent series-product ref or its legacy nested path."""
+    from .physical_signal_catalog import physical_signal_selection
+
+    physical = physical_signal_selection(str(path))
+    if physical is not None:
+        return physical
     value = str(path)
     product_prefix = "Product/Futures/ContinuousSeries/_products/"
     legacy_root = "Product/Futures/CNFutures"
@@ -270,7 +275,8 @@ def _stage_term_curve_catalog(
     end_day = datetime.fromtimestamp(
         request.end_ns / 1_000_000_000, timezone,
     ).date()
-    term_product = re.sub(r"(?:_S|-S)(?=\.)", "", selection["backing_product_name"])
+    term_product = (product.name if "physical_contract_uid" in selection else
+                    re.sub(r"(?:_S|-S)(?=\.)", "", selection["backing_product_name"]))
     scanner = dataset.scanner(
         columns=sorted(required),
         filter=(
@@ -507,6 +513,10 @@ def _iter_signal_bar_groups(
     ],
 ):
     """Scan one MIN1 Parquet once and fan out bounded rows to series variants."""
+    from .physical_signal_catalog import iter_physical_signal_groups
+    if selections and any("physical_contract_uid" in item for item in selections):
+        yield from iter_physical_signal_groups(selections, start_ns=start_ns, end_ns=end_ns)
+        return
     import pyarrow.parquet as pq
 
     if not selections or len(selections) > 6:
@@ -1036,6 +1046,10 @@ def _stage_signal_execution_catalogs(request: CatalogLoadRequest) -> CatalogSet:
             signal_root.mkdir()
             created.append(signal_root)
         selections = [(path, _signal_selection(path)) for path in signal_paths]
+        for _path, selection in selections:
+            selection["signal_member_id"] = (
+                request.member_id if "physical_contract_uid" in selection else request.signal_member_id
+            )
         effective_policies = []
         for _path, selection in selections:
             effective_policies.append(
@@ -1066,7 +1080,7 @@ def _stage_signal_execution_catalogs(request: CatalogLoadRequest) -> CatalogSet:
             for index, _path, selection in group:
                 product_ref = (
                     f"{authority}/{request.bundle_id}@{request.bundle_version}/"
-                    f"{request.signal_member_id}/{selection['series_ref']}"
+                    f"{selection['signal_member_id']}/{selection['series_ref']}"
                 )
                 target = signal_root / hashlib.sha256(
                     product_ref.encode("utf-8")
@@ -1079,7 +1093,7 @@ def _stage_signal_execution_catalogs(request: CatalogLoadRequest) -> CatalogSet:
                     bundle_id=request.bundle_id,
                     bundle_version=request.bundle_version,
                     bundle_fingerprint=request.bundle_fingerprint,
-                    member_id=request.signal_member_id,
+                    member_id=selection["signal_member_id"],
                     source_manager_id=request.source_manager_id,
                     source_node_id=request.source_node_id,
                     source_installation_ref=request.source_installation_ref,
@@ -1108,7 +1122,7 @@ def _stage_signal_execution_catalogs(request: CatalogLoadRequest) -> CatalogSet:
             ):
                 ref = SignalCatalogRef(
                     authority=authority, bundle_id=request.bundle_id,
-                    member_id=request.signal_member_id,
+                    member_id=selection["signal_member_id"],
                     series_ref=selection["series_ref"],
                     product_ref=write_request.signal_product_ref,
                     source_product_ref=selection["source_product_ref"],
