@@ -17,7 +17,7 @@ from traderesearch_data.execution import BundleInstallation
 from traderesearch_data.nautilus import (
     CatalogHistoryRequirement, CatalogLoadRequest, CatalogSet, CatalogStagingRequest,
     CatalogSettlementPin,
-    NautilusCatalogLoader,
+    NautilusCatalogLoader, SignalCatalogRef,
 )
 
 from .catalog_identity import read_signal_catalog_receipt
@@ -249,7 +249,21 @@ def _verify_bound_catalog_set(result: CatalogSet, request: CatalogLoadRequest) -
                 ref.bundle_fingerprint, ref.source_manager_id,
                 ref.source_node_id, ref.source_installation_ref,
             )
-            if actual != identity or ref.member_id != member_id or ref.source_revision is None:
+            expected_member = member_id
+            if isinstance(ref, SignalCatalogRef) and ref.member_id == request.member_id:
+                paths = {path for item in request.staging_requests
+                         if item.role == "signal" for path in item.paths}
+                matching = [route.execution_ref for route in result.execution_routes
+                            if route.signal_ref == ref]
+                if (ref.price_basis != "raw" or ref.series_ref != ref.source_product_ref
+                        or ref.source_product_ref not in paths or not matching
+                        or any(item.member_id != request.member_id
+                               or item.source_product_ref != ref.source_product_ref
+                               or item.source_revision != ref.source_revision
+                               for item in matching)):
+                    raise ValueError("raw physical signal differs from its frozen source binding")
+                expected_member = request.member_id
+            if actual != identity or ref.member_id != expected_member or ref.source_revision is None:
                 raise ValueError("staged catalog differs from the bound Bundle installation")
             if not ref.catalog_dir.resolve().is_relative_to(root):
                 raise ValueError("staged catalog escapes the selected source staging root")

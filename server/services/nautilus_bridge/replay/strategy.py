@@ -302,6 +302,16 @@ def run_strategy_families_replay(*,inputs,strategies,output_dir,execution_plan: 
         policy=execution_plan.factor_warmup or freeze_warmup_settings(),
         trading_start_utc=execution_plan.start_utc, end_utc=execution_plan.end_utc,
     )
+    # The signal adapter publishes a selected source close one nanosecond
+    # later, after the physical execution Bar. Retain that exact final native
+    # equity snapshot without admitting another source Bar or trading period.
+    from ..catalog import SIGNAL_PUBLICATION_DELAY_NS
+
+    logical_end = warmup["performance_end_ns"]
+    if any(row[2].get("last_source_available_ns") == logical_end
+           and row[2].get("last_available_ns") == logical_end + SIGNAL_PUBLICATION_DELAY_NS
+           for row in opened.values()):
+        warmup = {**warmup, "performance_publication_end_ns": logical_end + SIGNAL_PUBLICATION_DELAY_NS}
     for consumer in consumers:
         consumer["trading_start_ns"] = warmup["trading_start_ns"]
         consumer["trading_end_ns"] = warmup["performance_end_ns"]

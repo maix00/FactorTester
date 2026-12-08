@@ -122,7 +122,7 @@ class CatalogReceipt:
 
 @dataclass(frozen=True)
 class SignalCatalogReceipt:
-    """Frozen Parquet output for one non-tradable continuous signal series."""
+    """Frozen Parquet output for one non-tradable source signal projection."""
 
     schema_version: int
     engine: str
@@ -505,14 +505,14 @@ SIGNAL_PUBLICATION_DELAY_NS = 1
 
 
 def _to_nautilus_signal_bar(bar: MarketBar, bar_type: object):
-    """Convert a continuous value to a signal-only Equity Bar.
+    """Convert a source value to a signal-only Equity Bar.
 
     The Equity's dedicated SIGNAL venue is deliberately separate from every
     execution venue. The factor runtime consumes this ID; family strategies
     receive only physical contract IDs from ExecutionRouteRef.
     """
-    if bar.continuous_product is None:
-        raise ValueError("signal Bar must retain its continuous product identity")
+    if (bar.signal_product_ref or bar.continuous_product) is None:
+        raise ValueError("signal Bar must retain its source product identity")
     if bar.volume != bar.volume.to_integral_value():
         raise ValueError("futures signal volume must be integral contract count")
     from nautilus_trader.model import Bar, Price, Quantity
@@ -667,7 +667,7 @@ def stage_signal_minute_catalog_group(
             for sink, bar in zip(sinks, row, strict=True):
                 request = sink["request"]
                 if (not isinstance(bar, MarketBar)
-                        or bar.continuous_product != request.series_ref
+                        or (bar.signal_product_ref or bar.continuous_product) != request.series_ref
                         or Path(bar.source_path).resolve() != source):
                     raise TypeError("signal group Bar lost its exact series or source identity")
                 selected_count = int(sink["selected_count"]) + 1
@@ -690,7 +690,8 @@ def stage_signal_minute_catalog_group(
                         raw_symbol=symbol, currency=Currency.from_str("CNY"),
                         price_precision=9, price_increment=Price.from_str("0.000000001"),
                         lot_size=Quantity.from_int(1), ts_event=0, ts_init=0,
-                        info={"factor_tester_role": "continuous_signal", "execution_allowed": False},
+                        info={"factor_tester_role": ("raw_contract_signal" if bar.signal_product_ref else "continuous_signal"),
+                              "execution_allowed": False},
                     )
                     bar_type = BarType.from_str(
                         f"{instrument.id}-1-MINUTE-LAST-EXTERNAL"
