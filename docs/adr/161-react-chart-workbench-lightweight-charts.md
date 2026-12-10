@@ -111,3 +111,15 @@ Safari、真实iOS/macOS WebView、完整交易台页面与生产数据/账户/J
 用户验收整合前维持独立候选。接受时将gitlink、固定vendoring版本/SRI、standalone JS及UPSTREAM视作一个原子版本组，
 按正常集成门禁再次检查。回退只还原这一版本组到5.2.1；不改源数据、日期时钟、因子/策略/撮合、Job或权限。
 选择器的fresh-checkout修复是独立提交，可单独保留或审查。公网原节点问题仍按#443独立处理。
+
+## 2026-12-10：5.4.0 候选验证
+
+- 官方 v5.4.0 注解标签对象 `cb202b21debbf58815b2f73d35c4d2f494adb5f7`，
+  解析到提交 `09f8159f48e7ce48472c8f15a8d99c7d5240fd74`。配置的 maix00 fork
+  已同步原始官方标签，并核对远端标签及解引用 SHA；未改写 fork 分支。
+- 官方 npm SRI 与浏览器制品 SHA256 见 UPSTREAM；继续使用单一 standalone 制品。
+- 现有前端 npm check 的 262 项测试和 TypeScript 检查已通过。
+- Chrome 真实渲染探针，Asia/Taipei，1280×800 与 390×844 两种视口均通过：
+  两序列历史插入及随后追加更新，保留原后续数据和另一序列，确认实际加载版本 5.4.0。
+  数据为合成样本，不代表实盘或生产验收。结果位于候选工作树 .artifacts/acceptance/lwc540。
+- 恢复工作树时仅复制已校验候选文件及固定依赖，未修改原有 feat/main 工作树。
