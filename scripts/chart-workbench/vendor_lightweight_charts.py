@@ -19,9 +19,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "vendor" / "lightweight-charts"
 TARGET = ROOT / "static" / "vendor" / "lightweight-charts"
-VERSION = "5.3.0"
-SOURCE_COMMIT = "0bad38a070220e6315aa779bb80483fe97cf6d1b"
-NPM_INTEGRITY = "sha512-w16fu2/FteUkIJdgc9G2tOCKs1fwFSqnqF8+kMgHGv0uGIfcfpEJhziSaQbML1yrkbeg4nQXV3msjmhBzhLNhw=="
+VERSION = "5.4.0"
+SOURCE_COMMIT = "09f8159f48e7ce48472c8f15a8d99c7d5240fd74"
+NPM_INTEGRITY = "sha512-DElrN5H4pUYve0///f+BlhfIZpR9jrBuFp/ti+sawcJZld/0Jy3ydlBg2iDExfYUKP7qyeAkrQtlDuhlMd8LKw=="
 ASSETS = (
     "lightweight-charts.standalone.production.js",
     "LICENSE",
